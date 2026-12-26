@@ -12,6 +12,14 @@
  *   - `code-social-none…`: a user token with no Pages (`no_pages`).
  *   - `code-social-down…`: Meta down on `me/accounts`.
  *   - any other code: #100, "Invalid verification code format."
+ * WhatsApp message templates (`/<waba>/message_templates`, PW_ONLY=whatsapp2), by bearer token:
+ *   - `wa-good…`: two pages of templates (the second page's `next` points at graph.facebook.com,
+ *     which neither side may follow); a POST is taken (PENDING), except `payment_pending` (refused
+ *     with Meta's user-facing title and message) and `order_link` (no status: the caller's PENDING).
+ *   - `wa-empty…`: no templates; a POST is taken.
+ *   - `wa-denied…`: #100 with error_user_title / error_user_msg on both.
+ *   - `wa-boom…`: the read answers 503 with a plain-text body; a POST 500 / #2.
+ *   - `wa-odd…`: `data` is an object (TS trips over it; Rust hands the list back).
  */
 
 const TRACE = 'FakeTrace0001'
@@ -21,6 +29,8 @@ const err = (status: number, code: number, message: string, more: Record<string,
 
 /** Answer one request under `/meta`; `path` has the `/meta` prefix removed. */
 export function meta(path: string, method: string, headers: Headers, body: string, query: URLSearchParams = new URLSearchParams()): Response {
+  const wa = whatsappTemplates(path, method, headers, body, query)
+  if (wa) return wa
   const social = socialConnect(path, method, query)
   if (social) return social
   const events = /^\/v[0-9.]+\/([^/]+)\/events$/.exec(path)
@@ -93,6 +103,59 @@ function socialConnect(path: string, method: string, q: URLSearchParams): Respon
         { id: '710000000000002', name: 'Second Page' },
       ],
     })
+  }
+  return null
+}
+
+/** WhatsApp's message templates on a business account: the list (paged) and a submission. */
+function whatsappTemplates(path: string, method: string, headers: Headers, body: string, q: URLSearchParams): Response | null {
+  const m = /^\/(v[0-9.]+)\/([^/]+)\/message_templates$/.exec(path)
+  if (!m) return null
+  const [, version, waba] = m
+  const token = (headers.get('authorization') ?? '').replace(/^Bearer /, '')
+  const denied = () =>
+    err(400, 100, '(#100) Invalid parameter', { error_user_title: 'Not allowed', error_user_msg: '  This account cannot manage message templates.  ' })
+  if (method === 'GET') {
+    if (token.startsWith('wa-denied')) return denied()
+    if (token.startsWith('wa-boom')) return new Response('upstream down', { status: 503 })
+    if (token.startsWith('wa-odd')) return Response.json({ data: { name: 'order_placed' } })
+    if (token.startsWith('wa-empty')) return Response.json({ data: [], paging: {} })
+    if (!token.startsWith('wa-good')) return err(401, 190, 'Invalid OAuth access token - Cannot parse access token')
+    const body = (text: string) => [{ type: 'HEADER', format: 'TEXT', text: 'Update' }, { type: 'BODY', text }]
+    if (q.get('after') === 'p2') {
+      return Response.json({
+        data: [
+          { name: 'delivered', language: 'en', status: 'PAUSED', category: 'UTILITY', id: '9002' },
+          { name: 'payment_received', language: 'hi', status: 'IN_APPEAL', category: 'UTILITY', rejected_reason: 'NONE', id: '9003' },
+          { name: 'order_cancelled', language: 'en', status: 'APPROVED', category: 'UTILITY', components: null, id: '9004' },
+          'not-a-template',
+        ],
+        paging: { cursors: { after: 'p3' }, next: `https://graph.facebook.com/${version}/${waba}/message_templates?after=p3` },
+      })
+    }
+    return Response.json({
+      data: [
+        { name: 'login_code', language: 'en', status: 'APPROVED', category: 'AUTHENTICATION', rejected_reason: 'NONE', components: body('{{1}} is your verification code.'), id: '9010' },
+        { name: 'order_placed', language: 'en_US', status: 'APPROVED', category: 'UTILITY', components: body('Hi {{1}}, {{2}} has received order #{{3}} for {{4}}.'), id: '9011' },
+        { name: 'order_placed', language: 'en', status: 'PENDING', category: 'UTILITY', components: body('Hi {{1}}, {{2}} has your order #{{3}}.'), id: '9012' },
+        { name: 'order_shipped', language: 'en', status: 'rejected', rejected_reason: 'INVALID_FORMAT', category: 'UTILITY', id: '9013' },
+        { name: 'no_language', status: 'APPROVED', id: '9014' },
+        { name: 'summer_sale', language: 'en', status: 'APPROVED', category: 'MARKETING', components: [{ type: 'BODY', text: 'Hi {{1}}, {{1}} our sale ends {{2}}.' }, { type: 'BUTTONS' }], id: '9015' },
+      ],
+      paging: { cursors: { after: 'p2' }, next: `http://${headers.get('host') ?? '127.0.0.1'}/meta/${version}/${waba}/message_templates?after=p2&limit=200` },
+    })
+  }
+  if (method === 'POST') {
+    let sent: { name?: unknown } = {}
+    try {
+      sent = JSON.parse(body)
+    } catch {}
+    if (token.startsWith('wa-denied')) return denied()
+    if (token.startsWith('wa-boom')) return err(500, 2, 'Service temporarily unavailable', { is_transient: true })
+    if (!token.startsWith('wa-good') && !token.startsWith('wa-empty')) return err(401, 190, 'Invalid OAuth access token - Cannot parse access token')
+    if (sent.name === 'payment_pending') return err(400, 100, 'Invalid parameter', { error_subcode: 2388024, error_user_title: 'Message template already exists', error_user_msg: 'There is already English (US) content for this template.' })
+    if (sent.name === 'order_link') return Response.json({ id: '9100' })
+    return Response.json({ id: '9101', status: 'PENDING', category: 'UTILITY' })
   }
   return null
 }

@@ -45,7 +45,7 @@ if (stepUp) process.env.STEP_UP_ENFORCE = '1'
 // PW_ONLY=outside1: local fakes of outside services (fake_outside.ts, port PW_FAKE_PORT, default 4659);
 // both sides trust the fake's origin, so neither ever reaches a real service.
 // Every `outside*` section (outside1, outside-meta, outside-pay, ...) shares the one fake server.
-const wantsOutside = ((process.env.PW_ONLY ?? '').split(',').filter(Boolean).length === 0) || (process.env.PW_ONLY ?? '').split(',').some((k) => k.startsWith('outside'))
+const wantsOutside = ((process.env.PW_ONLY ?? '').split(',').filter(Boolean).length === 0) || (process.env.PW_ONLY ?? '').split(',').some((k) => k.startsWith('outside') || k === 'whatsapp2')
 const fakes = wantsOutside ? (await import('./fake_outside')).startFakes(Number(process.env.PW_FAKE_PORT ?? 4659)) : null
 if (fakes) process.env.GROWTHBOOK_TRUSTED_ORIGINS = fakes.origin
 if (fakes) process.env.UMAMI_TRUSTED_ORIGINS = fakes.origin
@@ -153,6 +153,10 @@ const gwFakes = { ...gwFakesMod, ts: gwFakesMod.startGatewayFakes(), rs: gwFakes
 for (const v of ['CASHFREE_BASE_URL', 'SNAPMINT_BASE_URL', 'VELOCITY_BASE_URL', 'DECENTRO_BASE_URL']) process.env[v] = gwFakes.ts.url
 // outside-pay: a made-up Connect Razorpay app (only the authorize URL is built from it).
 Object.assign(process.env, { RAZORPAY_OAUTH_CLIENT_ID: 'pw-oauth-client', RAZORPAY_OAUTH_CLIENT_SECRET: 'pw-oauth-secret' })
+// billing2 (only when named): UPI AutoPay on with made-up platform keys (both sides reach only their
+// Razorpay fake through RAZORPAY_BASE_URL); billing2-sales also sets a made-up sales store id.
+if ((process.env.PW_ONLY ?? '').split(',').includes('billing2')) Object.assign(process.env, { PLATFORM_RAZORPAY_KEY_ID: rzpMod.FAKE_KEY_ID, PLATFORM_RAZORPAY_KEY_SECRET: rzpMod.FAKE_KEY_SECRET, PLATFORM_RAZORPAY_WEBHOOK_SECRET: rzpMod.FAKE_WEBHOOK_SECRET })
+if ((process.env.PW_ONLY ?? '').split(',').includes('billing2-sales')) process.env.PLATFORM_SALES_STORE_ID = '0f0e0d0c-0b0a-4909-8807-0605040302c0'
 // content12 (only when named): the Shopify importer's calls go to a local Shopify fake per side
 // (tools/shopify_fake.ts): api-rs through API_RS_SHOPIFY_FAKE (in the env it is spawned with), TS
 // through a fetch shim; a made-up platform Shopify app for appInstall / startAppInstall.
@@ -10299,12 +10303,12 @@ if (want('leftovers4')) {
   await write('customerAccounts.get: WhatsApp test mode + SMS log, own apps', 'customerAccounts.get', undefined)
   await write('checkoutSettings.phoneCode: WhatsApp test mode', 'checkoutSettings.phoneCode', undefined)
   await write('marketing.setup: WhatsApp connected', 'marketing.setup', undefined)
-  await write('marketing.campaigns.whatsappTemplates: asks Meta', 'marketing.campaigns.whatsappTemplates', undefined, 'fallback')
+  await write('marketing.campaigns.whatsappTemplates: WhatsApp without an account id (not_listable)', 'marketing.campaigns.whatsappTemplates', undefined)
   await write('customerAccounts.save: WhatsApp and email', 'customerAccounts.save', { loginMethods: ['whatsapp', 'email'], providers: { google: { enabled: true, credentials: 'own' } } })
   await write('customerAccounts.save: Truecaller own app half filled (refused)', 'customerAccounts.save', { providers: { truecaller: { enabled: true, credentials: 'own' } } })
   await both((sql) => sql`update store set notifications = jsonb_set(notifications, '{providers,whatsapp,useTextMessages}', '"false"') where id = ${storeId}`)
   await fresh()
-  await write('checkoutSettings.phoneCode: WhatsApp template mode asks Meta', 'checkoutSettings.phoneCode', undefined, 'fallback')
+  await write('checkoutSettings.phoneCode: WhatsApp template mode, no account id (no_template)', 'checkoutSettings.phoneCode', undefined)
   // Embedded Signup account.
   await write('platformApps.whatsapp: no account', 'platformApps.whatsapp', undefined)
   await both((sql) => sql`insert into platform_account (id, store_id, platform, external_id, status, detail, created_at, updated_at) values ('0f0e0d0c-0b0a-4909-8807-060504030201', ${storeId}, 'whatsapp', '1234567890', 'active', ${sql.json({ phoneNumberId: '1234567', displayPhone: '+91 90000 00000', pin: 'v2.x.y.z', registered: 'yes' } as never)}, '2026-12-01T10:11:12.345678Z', '2026-12-01T10:11:12Z')`)
@@ -10407,6 +10411,273 @@ if (want('leftovers5')) {
   await write('billing.quote (not in Rust)', 'billing.quote', { plan: 'pro', interval: 'month' }, 'fallback')
   await write('billing.usageBillCsv: no such bill', 'billing.usageBillCsv', { id: '0f0e0d0c-0b0a-4909-8807-0605040302b1' })
   await write('billing.usageBillCsv: not a uuid (zod)', 'billing.usageBillCsv', { id: 'nope' }, 'fallback')
+  await restore()
+  await fresh()
+}
+// ---- whatsapp2 (unswept when written): the WhatsApp setup and template calls against the Meta fake
+// (fake_meta.ts `whatsappTemplates`; procs/whatsapp2.rs). platformApps.whatsappSetup /
+// whatsappTemplates / submitWhatsappTemplates, inbox.whatsappTemplates, and leftovers4's Meta
+// branches (checkoutSettings.phoneCode in template mode, marketing.campaigns.whatsappTemplates with
+// a WhatsApp channel). `outside` also compares the requests each side sent to the fake. The fake's
+// bearer token decides Meta's answer (wa-good, wa-empty, wa-denied, wa-boom, wa-odd).
+// The store's apps, notifications, name, Embedded Signup account and the test conversation are put back.
+if (want('whatsapp2') && fakes) {
+  const { encryptSecret } = await import('../../../packages/core/src/index')
+  const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
+  const [orig] = (await oTs`select apps, notifications, name from store where id = ${storeId}`) as { apps: unknown; notifications: unknown; name: string }[]
+  const restore = () =>
+    both(async (sql) => {
+      await sql`update store set apps = ${sql.json((orig?.apps ?? null) as never)}, notifications = ${sql.json((orig?.notifications ?? null) as never)}, name = ${orig?.name ?? 'Waimers'} where id = ${storeId}`
+      await sql`delete from platform_account where store_id = ${storeId} and platform = 'whatsapp'`
+      await sql`delete from inbox_conversation where id = ${fid('wa2Conv')}`
+    })
+  const install = async (ids: string[], on: boolean) => {
+    await both(async (sql) => {
+      const [s] = await sql`select apps from store where id = ${storeId}`
+      const apps = (s?.apps ?? {}) as { installed?: string[] }
+      const inst = (apps.installed ?? []).filter((x) => !ids.includes(x))
+      await sql`update store set apps = ${sql.json({ ...apps, installed: on ? [...inst, ...ids] : inst } as never)} where id = ${storeId}`
+    })
+    await fresh()
+  }
+  /** The store's WhatsApp channel: on, with this (encrypted) token and these other fields. */
+  const channel = async (token: string, more: Record<string, string> = {}, enabled = true) => {
+    const whatsapp = { phoneNumberId: '1234567', accessToken: enc(token), businessAccountId: ' 998877 ', useTextMessages: 'false', ...more }
+    await both((sql) => sql`update store set notifications = ${sql.json({ enabled: enabled ? ['whatsapp'] : [], providers: { whatsapp }, off: ['order_edited'], recoverAbandoned: true } as never)} where id = ${storeId}`)
+    await fresh()
+  }
+
+  // ---- nothing connected ----
+  await install(['whatsapp'], false)
+  await both((sql) => sql`update store set notifications = ${sql.json({ enabled: [], providers: {} } as never)} where id = ${storeId}`)
+  await fresh()
+  await outside('platformApps.whatsappSetup: app not installed', 'platformApps.whatsappSetup', undefined)
+  await outside('platformApps.whatsappTemplates: app not installed', 'platformApps.whatsappTemplates', undefined)
+  await outside('platformApps.submitWhatsappTemplates: not connected (412)', 'platformApps.submitWhatsappTemplates', { ids: ['order_placed'] })
+  await outside('platformApps.submitWhatsappTemplates: no ids (zod)', 'platformApps.submitWhatsappTemplates', { ids: [] }, 'fallback')
+  await outside('platformApps.submitWhatsappTemplates: not a WhatsApp message (zod)', 'platformApps.submitWhatsappTemplates', { ids: ['staff_weekly_report_x'] }, 'fallback')
+  await outside('platformApps.submitWhatsappTemplates: no input (zod)', 'platformApps.submitWhatsappTemplates', undefined, 'fallback')
+  await install(['whatsapp'], true)
+  await outside('platformApps.whatsappSetup: installed, nothing saved', 'platformApps.whatsappSetup', undefined)
+  await outside('platformApps.whatsappTemplates: installed, nothing saved (specs, no call)', 'platformApps.whatsappTemplates', undefined)
+
+  // ---- connected by hand (wa-good: two pages, the third link is graph.facebook.com and is not followed) ----
+  await channel('wa-good-token-0001')
+  await outside('platformApps.whatsappSetup: manual channel', 'platformApps.whatsappSetup', undefined)
+  await outside('platformApps.whatsappTemplates: two pages of statuses', 'platformApps.whatsappTemplates', undefined)
+  await outside('checkoutSettings.phoneCode: login_code approved (ready)', 'checkoutSettings.phoneCode', undefined)
+  await outside('marketing.campaigns.whatsappTemplates: approved ones', 'marketing.campaigns.whatsappTemplates', undefined)
+  await outside('platformApps.submitWhatsappTemplates: mixed (existing, refused, no status, submitted)', 'platformApps.submitWhatsappTemplates', {
+    ids: ['order_placed', 'order_shipped', 'delivered', 'payment_received', 'order_cancelled', 'payment_pending', 'order_link', 'login_code', 'order_edited'],
+  })
+  // Store language en_US: order_placed's en_US copy is the match now.
+  await channel('wa-good-token-0001', { templateLanguage: ' en_US ' })
+  await outside('platformApps.whatsappTemplates: en_US', 'platformApps.whatsappTemplates', undefined)
+  await outside('checkoutSettings.phoneCode: login_code not approved in en_US', 'checkoutSettings.phoneCode', undefined)
+
+  await channel('wa-empty-token-0001')
+  await outside('platformApps.whatsappTemplates: none on the account', 'platformApps.whatsappTemplates', undefined)
+  await outside('checkoutSettings.phoneCode: no templates (no_template)', 'checkoutSettings.phoneCode', undefined)
+  await outside('marketing.campaigns.whatsappTemplates: none approved (not_listable)', 'marketing.campaigns.whatsappTemplates', undefined)
+  await outside('platformApps.submitWhatsappTemplates: code template by hand, utility submitted', 'platformApps.submitWhatsappTemplates', { ids: ['login_code', 'delivered'] })
+
+  await channel('wa-denied-token-0001')
+  await outside('platformApps.whatsappTemplates: Meta refuses (error, list still there)', 'platformApps.whatsappTemplates', undefined)
+  await outside('checkoutSettings.phoneCode: Meta refuses (no_template)', 'checkoutSettings.phoneCode', undefined)
+  await outside('marketing.campaigns.whatsappTemplates: Meta refuses (error)', 'marketing.campaigns.whatsappTemplates', undefined)
+  await outside('platformApps.submitWhatsappTemplates: list unreadable, submissions refused', 'platformApps.submitWhatsappTemplates', { ids: ['order_placed', 'order_placed'] })
+
+  await channel('wa-boom-token-0001')
+  await outside('platformApps.whatsappTemplates: Meta down (HTTP 503)', 'platformApps.whatsappTemplates', undefined)
+  await outside('marketing.campaigns.whatsappTemplates: Meta down (HTTP 503)', 'marketing.campaigns.whatsappTemplates', undefined)
+  await outside('platformApps.submitWhatsappTemplates: Meta down on submit', 'platformApps.submitWhatsappTemplates', { ids: ['delivered'] })
+
+  await channel('wa-odd-token-0001')
+  await outside('platformApps.whatsappTemplates: odd list (TypeError in TS)', 'platformApps.whatsappTemplates', undefined, 'fallback')
+  await outside('marketing.campaigns.whatsappTemplates: odd list (TypeError in TS)', 'marketing.campaigns.whatsappTemplates', undefined, 'fallback')
+  await outside('platformApps.submitWhatsappTemplates: odd list ignored, submitted', 'platformApps.submitWhatsappTemplates', { ids: ['delivered'] })
+
+  // No WhatsApp Business Account ID: no call anywhere.
+  await channel('wa-good-token-0001', { businessAccountId: '  ' })
+  await outside('platformApps.whatsappSetup: no account id', 'platformApps.whatsappSetup', undefined)
+  await outside('platformApps.whatsappTemplates: no account id (no_waba)', 'platformApps.whatsappTemplates', undefined)
+  await outside('platformApps.submitWhatsappTemplates: no account id (412)', 'platformApps.submitWhatsappTemplates', { ids: ['delivered'] })
+  await outside('checkoutSettings.phoneCode: no account id (no_template)', 'checkoutSettings.phoneCode', undefined)
+  await outside('marketing.campaigns.whatsappTemplates: no account id (not_listable)', 'marketing.campaigns.whatsappTemplates', undefined)
+  // Saved but switched off; a phone number id that is not numeric.
+  await channel('wa-good-token-0001', {}, false)
+  await outside('platformApps.whatsappSetup: channel off', 'platformApps.whatsappSetup', undefined)
+  await channel('wa-good-token-0001', { phoneNumberId: '12ab' })
+  await outside('platformApps.whatsappSetup: bad number id (no channel)', 'platformApps.whatsappSetup', undefined)
+  await outside('platformApps.whatsappTemplates: bad number id (no_connection)', 'platformApps.whatsappTemplates', undefined)
+  // Test mode.
+  await channel('wa-good-token-0001', { useTextMessages: 'true' })
+  await outside('platformApps.whatsappSetup: test mode', 'platformApps.whatsappSetup', undefined)
+
+  // ---- Embedded Signup account ----
+  await channel('wa-good-token-0001')
+  await both((sql) => sql`insert into platform_account (id, store_id, platform, external_id, status, detail, created_at, updated_at) values ('0f0e0d0c-0b0a-4909-8807-0605040302a1', ${storeId}, 'whatsapp', '998877', 'active', ${sql.json({ phoneNumberId: '1234567', displayPhone: ' +91 98100 12345 ', verifiedName: 'Parity Store', quality: 'GREEN', limit: 'TIER_1K', coexistence: 'yes', registered: 'no', pin: 'v2.x.y.z' } as never)}, '2026-12-01T10:11:12.345678Z', '2026-12-01T10:11:12Z')`)
+  await fresh()
+  await outside('platformApps.whatsappSetup: signup account', 'platformApps.whatsappSetup', undefined)
+  await both((sql) => sql`update platform_account set status = 'restricted', detail = ${sql.json({ displayPhone: '12345', registered: 'yes' } as never)} where store_id = ${storeId} and platform = 'whatsapp'`)
+  await fresh()
+  await outside('platformApps.whatsappSetup: restricted account, short number', 'platformApps.whatsappSetup', undefined)
+  await outside('platformApps.completeWhatsapp: hands back (Embedded Signup)', 'platformApps.completeWhatsapp', { code: 'code-0123456789', wabaId: '998877', phoneNumberId: '1234567' }, 'fallback')
+
+  // ---- store names the spec algorithm must follow ----
+  await both((sql) => sql`update store set name = ${'  Kinja   &  Co '} where id = ${storeId}`)
+  await fresh()
+  await outside('platformApps.whatsappTemplates: spaced store name', 'platformApps.whatsappTemplates', undefined)
+  await outside('platformApps.whatsappSetup: spaced store name', 'platformApps.whatsappSetup', undefined)
+  await both((sql) => sql`update store set name = ${'Shöp 1042'} where id = ${storeId}`)
+  await fresh()
+  await outside('platformApps.whatsappTemplates: store name with a number', 'platformApps.whatsappTemplates', undefined)
+  // "your" is a word refund_issued's field drop depends on: Rust hands back.
+  await both((sql) => sql`update store set name = ${'Your'} where id = ${storeId}`)
+  await fresh()
+  await outside('platformApps.whatsappTemplates: store name "Your" (hands back)', 'platformApps.whatsappTemplates', undefined, 'fallback')
+  await both((sql) => sql`update store set name = ${''} where id = ${storeId}`)
+  await fresh()
+  await outside('platformApps.whatsappSetup: empty store name (sample name in previews)', 'platformApps.whatsappSetup', undefined)
+  await both((sql) => sql`update store set name = ${orig?.name ?? 'Waimers'} where id = ${storeId}`)
+  await fresh()
+
+  // ---- inbox.whatsappTemplates ----
+  const [buyer] = (await oTs`select customer_id from "order" where customer_id is not null and status <> 'draft' order by placed_at desc nulls last limit 1`) as { customer_id: string }[]
+  await both((sql) => sql`insert into inbox_conversation (id, store_id, channel, status, contact_name, last_message_at, last_sender, customer_id) values (${fid('wa2Conv')}, ${storeId}, 'whatsapp', 'open', ${'  Ravi   Kumar '}, now(), 'shopper', ${buyer?.customer_id ?? null})`)
+  await install(['inbox'], false)
+  await outside('inbox.whatsappTemplates: Inbox not installed', 'inbox.whatsappTemplates', { id: fid('wa2Conv') })
+  await install(['inbox'], true)
+  await outside('inbox.whatsappTemplates: approved templates and facts', 'inbox.whatsappTemplates', { id: fid('wa2Conv') })
+  // TS runs the list and the facts side by side: with no account id neither side calls Meta, so
+  // a missing conversation cannot race a Meta request.
+  await channel('wa-good-token-0001', { businessAccountId: '' })
+  await outside('inbox.whatsappTemplates: missing conversation (404)', 'inbox.whatsappTemplates', { id: NOPE })
+  await outside('inbox.whatsappTemplates: not a uuid (zod)', 'inbox.whatsappTemplates', { id: 'abc' }, 'fallback')
+  await both((sql) => sql`update inbox_conversation set customer_id = null where id = ${fid('wa2Conv')}`)
+  await fresh()
+  await channel('wa-denied-token-0001')
+  await outside('inbox.whatsappTemplates: no customer, Meta refuses', 'inbox.whatsappTemplates', { id: fid('wa2Conv') })
+
+  await restore()
+  await fresh()
+}
+// PW_ONLY=billing2 (unswept when written): billing2.rs. The run's env decides (set at the top):
+// billing2 alone turns on UPI AutoPay with made-up platform keys on the Razorpay fakes and leaves
+// PLATFORM_SALES_STORE_ID unset (paying refuses with 412); adding billing2-sales sets a made-up sales
+// store (bill links signed; placing a sales order hands back). Razorpay requests are compared per case.
+if (want('billing2')) {
+  const sales = Boolean(process.env.PLATFORM_SALES_STORE_ID)
+  const autopayOn = Boolean(process.env.PLATFORM_RAZORPAY_KEY_ID && process.env.PLATFORM_RAZORPAY_KEY_SECRET && process.env.PLATFORM_RAZORPAY_WEBHOOK_SECRET)
+  const tables = ['store_plan', 'plan_payment', 'usage_bill', 'app_purchase', 'autopay_mandate', 'ai_usage'] as const
+  const saved: Record<string, Record<string, unknown>[]> = {}
+  for (const t of tables) saved[t] = (await oTs.unsafe(`select * from ${t} where store_id = $1`, [storeId])) as Record<string, unknown>[]
+  const restore = () =>
+    both(async (sql) => {
+      for (const t of tables) {
+        await sql.unsafe(`delete from ${t} where store_id = $1`, [storeId])
+        for (const r of saved[t] ?? []) await sql`insert into ${sql(t)} ${sql(r as never)}`
+      }
+    })
+  const sent = (log: { method: string; path: string; query: string; body: unknown; authOk: boolean }[]) => JSON.stringify(log)
+  const bwrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    rzpFake.ts.log.length = 0
+    rzpFake.rs.log.length = 0
+    await write(name, path, input, expect)
+    // On a fallback TS ran twice; compare only when Rust ran the call.
+    if (expect === 'port' && sent(rzpFake.ts.log) !== sent(rzpFake.rs.log)) {
+      results.push({ name: `${name}: Razorpay requests`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `ts ${sent(rzpFake.ts.log)} rs ${sent(rzpFake.rs.log)}`.slice(0, 600) })
+    }
+  }
+  const clear = () => both(async (sql) => { for (const t of tables) await sql.unsafe(`delete from ${t} where store_id = $1`, [storeId]) })
+  const day = 86_400_000
+  const now = Date.now()
+  const at = (d: number) => new Date(now + d * day)
+  const month = new Date(now + 330 * 60_000).toISOString().slice(0, 7)
+  const prev = (() => { const [y, m] = month.split('-').map(Number) as [number, number]; return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}` })()
+
+  // 1. No plan row: view makes the 14-day Growth trial (same row on both sides; times masked by the harness).
+  await clear()
+  await fresh()
+  await bwrite('billing.view: no plan row (trial made)', 'billing.view', undefined)
+  await bwrite('billing.quote: trial → Pro (charged now, full month)', 'billing.quote', { plan: 'pro', interval: 'month' })
+  await bwrite('billing.quote: bad plan (zod)', 'billing.quote', { plan: 'gold', interval: 'month' }, 'fallback')
+  await bwrite('billing.quote: bad interval (zod)', 'billing.quote', { plan: 'pro', interval: 'week' }, 'fallback')
+  await clear()
+  await fresh()
+  await bwrite('billing.choose: no plan row (TS commits the row before refusing)', 'billing.choose', { plan: 'pro', interval: 'month' }, 'fallback')
+  await bwrite('billing.buyApp: priced app, no plan row', 'billing.buyApp', { pluginId: 'google-search-console' }, 'fallback')
+
+  // 2. An active Growth month half used, founding offer taken, bills, fee bills, AI use.
+  await clear()
+  await both(async (sql) => {
+    await sql`insert into store_plan (id, store_id, plan, interval, status, period_start, period_end, fair_use_notice_month, founding_offer_at) values (${fid('b2plan')}, ${storeId}, 'growth', 'month', 'active', ${at(-15)}, ${at(15)}, ${prev}, ${at(-100)})`
+    const pp = (k: string, num: number, plan: string, status: string, start: number, end: number, extra: Record<string, unknown> = {}) =>
+      sql`insert into plan_payment ${sql({ id: fid(k), store_id: storeId, plan, interval: 'month', sales_order_id: fid(`${k}o`), sales_order_number: num, amount_paise: 117_882, period_start: at(start), period_end: at(end), status, prorated: false, credit_paise: 0, founding_offer: true, paid_at: status === 'paid' ? at(start) : null, created_at: at(start), ...extra } as never)}`
+    await pp('b2p1', 901, 'growth', 'paid', -45, -15)
+    await pp('b2p2', 902, 'growth', 'paid', -15, 15)
+    await pp('b2p3', 903, 'growth', 'due', 13, 43, { founding_offer: false })
+    const ub = (k: string, m: string, status: string, total: number, extra: Record<string, unknown> = {}) =>
+      sql`insert into usage_bill ${sql({ id: fid(k), store_id: storeId, month: m, orders_counted: 230, fee_orders: 30, fee_paise: total, carried_in_paise: 0, total_paise: total, lines: sql.json([{ plan: 'growth', basisPoints: 75, orders: 30, feePaise: total }] as never), status, ...extra } as never)}`
+    await ub('b2u1', '2026-09', 'due', 12_345, { sales_order_id: fid('b2u1o'), sales_order_number: 801 })
+    await ub('b2u2', '2026-08', 'merged', 10_001, { sales_order_id: fid('b2u2o'), sales_order_number: 802, merged_into_sales_order_id: fid('b2p3o') })
+    await ub('b2u3', '2026-07', 'carried', 0, { lines: sql.json([] as never) })
+    await ub('b2u4', '2026-06', 'carried', 4_000, { lines: sql.json([] as never) })
+    await sql`insert into ai_usage (id, store_id, month, feature, calls, input_tokens, output_tokens, credit_millis) values (${fid('b2ai')}, ${storeId}, ${month}, 'pw', 3, 1000, 234, 1500)`
+    await sql`insert into app_purchase ${sql({ id: fid('b2a1'), store_id: storeId, plugin_id: 'google-search-console', status: 'active', sales_order_id: fid('b2a1o'), sales_order_number: 701, amount_paise: 23_482, period_start: at(-10), period_end: at(20), paid_at: at(-10), created_at: at(-10) } as never)}`
+  })
+  await fresh()
+  await bwrite('billing.view: active month, bills, fee bills, founding offer', 'billing.view', undefined)
+  await bwrite('billing.apps: a bought app (links when a sales store is set)', 'billing.apps', undefined)
+  await bwrite('billing.quote: Pro now (prorated, founding credit)', 'billing.quote', { plan: 'pro', interval: 'month' })
+  await bwrite('billing.quote: Growth yearly (credit, a year from now)', 'billing.quote', { plan: 'growth', interval: 'year' })
+  await bwrite('billing.quote: Starter (scheduled)', 'billing.quote', { plan: 'starter', interval: 'month' })
+  await bwrite('billing.quote: same plan', 'billing.quote', { plan: 'growth', interval: 'month' })
+  await bwrite('billing.choose: same plan (409)', 'billing.choose', { plan: 'growth', interval: 'month' })
+  await bwrite('billing.choose: merged fees on the due bill (claim would change rows)', 'billing.choose', { plan: 'pro', interval: 'month' }, 'fallback')
+  await bwrite('billing.choose: Starter (scheduled for the period end)', 'billing.choose', { plan: 'starter', interval: 'month' })
+  await bwrite('billing.choose: zod', 'billing.choose', { plan: 'pro' }, 'fallback')
+  await bwrite('billing.buyApp: included on Growth', 'billing.buyApp', { pluginId: 'reviews' })
+  await bwrite('billing.buyApp: bought already', 'billing.buyApp', { pluginId: 'google-search-console' })
+  await bwrite('billing.buyApp: not a priced app', 'billing.buyApp', { pluginId: 'pwb-none' })
+  await bwrite('billing.buyApp: empty id (zod)', 'billing.buyApp', { pluginId: '' }, 'fallback')
+  await both((sql) => sql`delete from app_purchase where store_id = ${storeId}`)
+  await both((sql) => sql`update usage_bill set merged_into_sales_order_id = null, status = 'paid' where store_id = ${storeId} and status = 'merged'`)
+  await fresh()
+  await bwrite('billing.buyApp: for sale', 'billing.buyApp', { pluginId: 'emi-pay-later' }, sales ? 'fallback' : 'port')
+  await bwrite('billing.buyCredits', 'billing.buyCredits', undefined, sales ? 'fallback' : 'port')
+  await bwrite('billing.choose: Pro now', 'billing.choose', { plan: 'pro', interval: 'month' }, sales ? 'fallback' : 'port')
+  await both((sql) => sql`update store_plan set unlimited = true where store_id = ${storeId}`)
+  await fresh()
+  await bwrite('billing.view: unlimited (no nudge, no founding)', 'billing.view', undefined)
+  await bwrite('billing.quote: unlimited (409)', 'billing.quote', { plan: 'pro', interval: 'month' })
+  await bwrite('billing.choose: unlimited (409)', 'billing.choose', { plan: 'pro', interval: 'month' })
+  await both((sql) => sql`update store_plan set unlimited = false where store_id = ${storeId}`)
+
+  // 3. AutoPay (keys from the run's env; off answers 412 / no-op in leftovers5).
+  await both((sql) => sql`insert into autopay_mandate (id, store_id, plan, interval, subscription_id, status, short_url) values (${fid('b2m1')}, ${storeId}, 'growth', 'month', 'sub_pwold_1', 'halted', 'https://rzp.io/i/old')`)
+  await fresh()
+  await bwrite('billing.startAutopay: founding month, an old halted mandate', 'billing.startAutopay', undefined)
+  await both((sql) => sql`update autopay_mandate set status = 'active' where store_id = ${storeId} and status = 'created'`)
+  await fresh()
+  await bwrite('billing.startAutopay: already on (502)', 'billing.startAutopay', undefined)
+  await both((sql) => sql`insert into autopay_mandate (id, store_id, plan, interval, subscription_id, status) values (${fid('b2m2')}, ${storeId}, 'growth', 'month', 'sub_pwfail_1', 'created')`)
+  await fresh()
+  await bwrite('billing.cancelAutopay: two open, one refused at Razorpay (#1957: still cancelled)', 'billing.cancelAutopay', undefined)
+  await bwrite('billing.cancelAutopay: none open', 'billing.cancelAutopay', undefined)
+  await both((sql) => sql`update store_plan set next_plan = 'pro', founding_offer_at = null where store_id = ${storeId}`)
+  await fresh()
+  await bwrite('billing.startAutopay: the scheduled plan, no founding', 'billing.startAutopay', undefined)
+
+  // 4. The usage bill CSV: a Starter period over this month (50 orders free, then 1%).
+  await both(async (sql) => {
+    await sql`insert into plan_payment ${sql({ id: fid('b2p9'), store_id: storeId, plan: 'starter', interval: 'month', sales_order_id: fid('b2p9o'), sales_order_number: 990, amount_paise: 58_882, period_start: new Date('2020-01-01T00:00:00Z'), period_end: new Date('2035-01-01T00:00:00Z'), status: 'paid', prorated: true, credit_paise: 0, founding_offer: false, paid_at: new Date('2020-01-01T00:00:00Z'), created_at: new Date('2020-01-01T00:00:00Z') } as never)}`
+    await sql`insert into usage_bill (id, store_id, month, orders_counted, fee_orders, fee_paise, total_paise, status) values (${fid('b2c1')}, ${storeId}, ${month}, 0, 0, 0, 0, 'due'), (${fid('b2c2')}, ${storeId}, '2019-01', 0, 0, 0, 0, 'carried')`
+  })
+  await fresh()
+  await bwrite('billing.usageBillCsv: this month under Starter', 'billing.usageBillCsv', { id: fid('b2c1') })
+  await bwrite('billing.usageBillCsv: a month with no orders', 'billing.usageBillCsv', { id: fid('b2c2') })
+  await bwrite('billing.view: Starter period, fees this month', 'billing.view', undefined)
   await restore()
   await fresh()
 }

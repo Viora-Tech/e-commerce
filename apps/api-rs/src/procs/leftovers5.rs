@@ -52,12 +52,17 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "apps.uninstallMany" => uninstall_many(ctx, i).await,
         "apps.disconnect" => disconnect(ctx, i).await,
         "billing.autopay" => autopay(ctx).await,
-        "billing.apps" => billing_apps(ctx).await,
-        "billing.startAutopay" => start_autopay(),
+        "billing.apps" => match billing_apps(ctx).await {
+            Err(Out::Fallback(w)) if w == "billing2" => return super::billing2::call(ctx, path, i).await,
+            other => other,
+        },
+        // billing2.rs: AutoPay on Razorpay, the plan view, quotes, choosing and buying (26 Dec).
+        "billing.startAutopay" => match start_autopay() {
+            Err(Out::Fallback(_)) => return super::billing2::call(ctx, path, i).await,
+            other => other,
+        },
         "billing.cancelAutopay" => cancel_autopay(ctx, i).await,
-        "billing.buyApp" | "billing.buyCredits" | "billing.choose" => Err(back("bills on the sales store and makes a pay link (money: TS)")),
-        "billing.view" => Err(back("loadPlanView (usage, founding offer, next bill) is not in Rust")),
-        "billing.quote" => Err(back("loadPlanChangeQuote (proration) is not in Rust")),
+        "billing.buyApp" | "billing.buyCredits" | "billing.choose" | "billing.view" | "billing.quote" => return super::billing2::call(ctx, path, i).await,
         "billing.usageBillCsv" => usage_bill_csv(ctx, i).await,
         _ => return None,
     })
@@ -433,7 +438,7 @@ async fn autopay(ctx: &Ctx<'_>) -> R<V> {
     Ok(V::obj().set("available", autopay_on()).set("mandate", mandate).build())
 }
 
-/// `startAutopay`: with AutoPay off TS refuses before anything; on, it asks Razorpay.
+/// `startAutopay`: with AutoPay off TS refuses before anything; on, billing2.rs asks Razorpay.
 fn start_autopay() -> R<V> {
     if !autopay_on() {
         return Err(Out::Err(RpcError::new("PRECONDITION_FAILED", 412, "UPI AutoPay is not switched on yet.")));
@@ -451,7 +456,8 @@ async fn cancel_autopay(ctx: &Ctx<'_>, i: In) -> R<V> {
         )
         .await?;
         if open.is_some() {
-            return Err(back("AutoPay cancel asks Razorpay (money: TS)"));
+            // billing2.rs cancels it at Razorpay (TS order, #1957 kept).
+            return super::billing2::call(ctx, "billing.cancelAutopay", i).await.unwrap_or_else(|| Err(back("billing2 has no cancelAutopay")));
         }
     }
     let out = V::obj().set("ok", true).build();
@@ -469,7 +475,7 @@ async fn billing_apps(ctx: &Ctx<'_>) -> R<V> {
     .await?;
     // A bill's link needs the sales store's storefront origin and the order token (TS).
     if !rows.is_empty() && std::env::var_os("PLATFORM_SALES_STORE_ID").is_some() {
-        return Err(back("app bill links on the sales store (storefront origin + order token)"));
+        return Err(back("billing2"));
     }
     let access = super::shell::store_app_access(ctx, Utc::now()).await?;
     let bills: Vec<V> = rows
@@ -517,7 +523,8 @@ async fn usage_bill_csv(ctx: &Ctx<'_>, i: In) -> R<V> {
     if found.is_none() {
         return Err(Out::Err(RpcError::new("NOT_FOUND", 404, "That bill was not found.")));
     }
-    Err(back("usage bill CSV (loadMonthFeeInputs, feeOrderRows) is not in Rust"))
+    let month: String = found.expect("checked").get(0);
+    super::billing2::usage_bill_csv_file(ctx, month).await
 }
 
 #[cfg(test)]

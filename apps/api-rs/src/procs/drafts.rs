@@ -369,7 +369,7 @@ mod tests {
 
 /// `new URL(STOREFRONT_URL).origin` (env default `http://localhost:3100`); None when the value
 /// is not a URL TS would accept (TS would fail to start; Rust hands the call back).
-fn storefront_fallback() -> Option<(String, String)> {
+pub(super) fn storefront_fallback() -> Option<(String, String)> {
     let raw = std::env::var("STOREFRONT_URL").unwrap_or_else(|_| "http://localhost:3100".into());
     let (scheme, rest) = raw.split_once("://")?;
     let scheme = scheme.to_ascii_lowercase();

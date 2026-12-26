@@ -2084,3 +2084,42 @@ pay link); `cargo check` clean, not built or swept:
   memory for 15 min, and Rust has no booking parcel engine; see the comment in money19).
 - Sweep cases: `PW_ONLY=money22` (money20/money21 cases D4-D6, P4, P5 now expect a port).
   See docs/handoff/changes/2026-12-26-api-rs-money-drafts.md.
+
+## Billing round 2 and WhatsApp setup (unswept, 26 Dec)
+
+Answered from Rust (`procs/billing2.rs`, reached through leftovers5's billing specs):
+`billing.view` (`loadPlanView`: `ensureStorePlan`, `planUsage`, plan bills and fee bills with their
+signed sales-store links, `feeEstimate`, `monthPace`, `upgradeNudge`, `foundingView`),
+`billing.quote` (`loadPlanChangeQuote` / `quotePlanChange`, founding prices), `billing.usageBillCsv`
+(`loadMonthFeeInputs`, `feeOrderRows`, en-IN times), `billing.apps` with app bills and
+`PLATFORM_SALES_STORE_ID` set (signed `order-view` links), the 14-day trial row when a store has
+none, `billing.startAutopay` and `billing.cancelAutopay` with the platform Razorpay keys (Razorpay
+through `RAZORPAY_BASE_URL`, tests only; TS `autopay.ts` now reads the same through `testBaseUrl`;
+#1957 copied on purpose), `billing.choose` up to a scheduled downgrade / 409s / "no sales store"
+412, `billing.buyApp` and `billing.buyCredits` up to their 409 / 412. `resolveBillingEnv` reads the
+sales store's primary hostname with `app.store_id` switched for that one SELECT.
+
+Hands back: placing a sales order (`createPlanBill`, `createAppBill`, `buyAiCredits`:
+`createDraft` + `convertDraft` + `createPaymentAttempt` on the sales store, each in its own TS
+transaction, so any sales store set means `choose` charges / `buyApp` / `buyCredits` go to TS);
+`choose` without a sales store when TS's fee claim would change rows or the plan row is new;
+`buyApp` on a priced app with no plan row; unknown plan ids; a usage bill month not `YYYY-MM`; a
+CSV row at midnight IST. TS bug filed: #1962 (a failed plan change releases the fees from the
+still-due plan bill, so they can be paid twice; Rust hands that case back). Sweep cases written,
+not run: `PW_ONLY=billing2` (AutoPay keys on the Razorpay fakes) and
+`PW_ONLY=billing2,billing2-sales` (a made-up sales store). Security notes: scratchpad
+`billing2-security-review.md`.
+
+WhatsApp setup and templates (`procs/whatsapp2.rs`): `platformApps.whatsappSetup`,
+`platformApps.whatsappTemplates`, `platformApps.submitWhatsappTemplates`, `inbox.whatsappTemplates`,
+and leftovers4's Meta branches (`checkoutSettings.phoneCode` in template mode, raced against 5 s;
+`marketing.campaigns.whatsappTemplates` with a WhatsApp channel). TS's WhatsApp package now takes
+`META_GRAPH_BASE_URL` (+ `/v26.0`, the `testBaseUrl` rule, read at call time via `graphApi()`), so
+`tools/fake_meta.ts` (message templates, by bearer token `wa-good` / `wa-empty` / `wa-denied` /
+`wa-boom` / `wa-odd`) stands in for both sides. Template specs are data embedded in whatsapp2.rs
+(`SPECS_JSON`, written with a sentinel store name by a generator kept in the session scratchpad
+`wa2gen/gen.ts`, self-checked against `whatsappTemplateSpec`: 0 mismatches). Hands back:
+`platformApps.completeWhatsapp` (core `platform-apps/whatsapp-signup.ts` hard-codes
+graph.facebook.com and draws a random PIN), store names the spec algorithm could treat differently
+(U+0130, U+212A, …), odd Meta answers on the read-only lists, a token that is not a plain header
+value, an account id outside `[A-Za-z0-9_.-]`. Sweep cases written, not run: `PW_ONLY=whatsapp2`.

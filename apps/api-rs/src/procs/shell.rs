@@ -218,7 +218,7 @@ fn plan_limits(plan: &str) -> Option<(i64, i64)> {
     }
 }
 /// `APP_PRICING`: (id, includedFrom, pricePaise), in its key order.
-const APP_PRICING: [(&str, &str, i64); 7] = [
+pub(super) const APP_PRICING: [(&str, &str, i64); 7] = [
     ("reviews", "growth", 19_900),
     ("back-in-stock", "growth", 14_900),
     ("forms", "growth", 9_900),

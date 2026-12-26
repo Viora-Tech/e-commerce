@@ -5,12 +5,10 @@
 //!   `validateConfig` = `kit_batch15::provider_errors`), then the dev log channel or the platform
 //!   email sender. Decrypted with `SETTINGS_SECRET` only: every caller here passes no previous keys.
 //! - `customerAccounts.get` / `save` (`availableLoginMethods`, `loginReadiness`, `maskedOwnLoginApps`).
-//! - `checkoutSettings.phoneCode` (`checkoutCodeReadiness`): hands back when a WhatsApp channel in
-//!   template mode is connected (Meta is asked for the template status at graph.facebook.com,
-//!   which the WhatsApp package does not let a fake stand in for).
+//! - `checkoutSettings.phoneCode` (`checkoutCodeReadiness`): a WhatsApp channel in template mode
+//!   asks Meta for the template status through `whatsapp2::code_template_approved`.
 //! - `marketing.setup` (`marketingChannels`, `storeSender`, segments), and
-//!   `marketing.campaigns.whatsappTemplates` when no WhatsApp channel can carry marketing (with one,
-//!   listing its templates asks Meta: hands back).
+//!   `marketing.campaigns.whatsappTemplates` (with a WhatsApp channel, `whatsapp2::marketing_list`).
 //! - `platformApps.whatsapp`, `platformApps.disconnectWhatsapp`, `platformApps.whatsappMessages`.
 //!
 //! `checkoutSettings.phoneCode`, `platformApps.whatsapp` and `platformApps.whatsappMessages` are
@@ -117,7 +115,7 @@ fn platform_chan() -> Chan {
 }
 
 /// providers.json's notification factories: (plugin, id).
-fn notification_factories() -> &'static [(String, String)] {
+pub(super) fn notification_factories() -> &'static [(String, String)] {
     static F: OnceLock<Vec<(String, String)>> = OnceLock::new();
     F.get_or_init(|| {
         let all: Value = serde_json::from_str(include_str!("providers.json")).expect("providers.json");
@@ -130,7 +128,7 @@ fn notification_factories() -> &'static [(String, String)] {
 
 /// `decryptProviderSettings(s, secret, previous)` over every provider; one blob that does not open
 /// throws in TS (a 500), so it hands back.
-fn decrypt_providers(providers: &Value, ring: &Keyring, what: &str) -> R<Map<String, Value>> {
+pub(super) fn decrypt_providers(providers: &Value, ring: &Keyring, what: &str) -> R<Map<String, Value>> {
     let mut out = Map::new();
     let Some(ps) = providers.as_object() else { return Ok(out) };
     for (id, cfg) in ps {
@@ -490,14 +488,21 @@ async fn phone_code(ctx: &Ctx<'_>, i: In) -> R<V> {
         if wa.is_empty() {
             ("not_connected", sms)
         } else {
+            let mut state = "no_template";
+            let empty = Map::new();
             for c in &wa {
-                let text_mode = chans.providers.get(&c.id).and_then(|p| p.get("useTextMessages")).and_then(Value::as_str) == Some("true");
-                if !text_mode {
-                    // `templateStatuses()` asks graph.facebook.com (no fake can stand in).
-                    return Err(back("phoneCode: WhatsApp template status needs Meta"));
+                let cfg = chans.providers.get(&c.id).and_then(Value::as_object).unwrap_or(&empty);
+                let text_mode = cfg.get("useTextMessages").and_then(Value::as_str) == Some("true");
+                if text_mode {
+                    continue;
+                }
+                // `templateStatuses()` asks Meta (whatsapp2.rs) whether `login_code` is approved.
+                if super::whatsapp2::code_template_approved(cfg).await? {
+                    state = "ready";
+                    break;
                 }
             }
-            ("no_template", sms)
+            (state, sms)
         }
     };
     let out = V::obj().set("whatsapp", whatsapp).set("sms", sms).set("accountRequired", account_required).build();
@@ -529,13 +534,19 @@ async fn marketing_setup(ctx: &Ctx<'_>) -> R<V> {
         .build())
 }
 
-async fn marketing_templates(ctx: &Ctx<'_>) -> R<V> {
+/// `whatsappTemplates(tx, storeId, marketingDeps(..))`; also `inbox.whatsappTemplates`' list.
+pub(super) async fn marketing_templates(ctx: &Ctx<'_>) -> R<V> {
     super::drafts::storefront_origin(ctx).await?;
     let chans = store_channels(ctx).await?;
     let (_, whatsapp) = marketing_channels(&chans.list);
-    if whatsapp.is_some() {
-        // `listTemplates()` asks graph.facebook.com.
-        return Err(back("whatsappTemplates: listing templates needs Meta"));
+    if let Some(c) = whatsapp {
+        if c.id != "whatsapp" {
+            return Err(back(format!("whatsappTemplates: channel {} is not known to Rust", c.id)));
+        }
+        // `listTemplates()` asks Meta (whatsapp2.rs).
+        let empty = Map::new();
+        let cfg = chans.providers.get(&c.id).and_then(Value::as_object).unwrap_or(&empty);
+        return super::whatsapp2::marketing_list(cfg).await;
     }
     Ok(V::obj().set("ok", false).set("reason", "no_channel").build())
 }

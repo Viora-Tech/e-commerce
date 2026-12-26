@@ -7,6 +7,7 @@ export {
   buildTextPayload,
   type FetchLike,
   GRAPH_API,
+  graphApi,
   graphRetryable,
   templateParams,
   WhatsappChannel,

@@ -36,6 +36,21 @@ export type FetchLike = (input: string, init: RequestInit) => Promise<Response>
 /** Same Graph version as Sales channels (META_GRAPH_VERSION in @commerce/core); v22.0 stops 20 May 2027. */
 export const GRAPH_API = 'https://graph.facebook.com/v26.0'
 
+const LOOPBACK = /^[a-z][a-z0-9+.-]*:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?([/?#]|$)/i
+
+/**
+ * The Graph address calls go to, read at call time: `GRAPH_API`, or `META_GRAPH_BASE_URL` +
+ * `/v26.0` when that is set (the api-rs parity sweep's local Meta fake). Same rule as
+ * `testBaseUrl` in @commerce/payments: with NODE_ENV=production only a loopback address is taken,
+ * so a stray variable on the live server can never send a store's token to another host.
+ */
+export function graphApi(): string {
+  const base = process.env.META_GRAPH_BASE_URL
+  if (!base) return GRAPH_API
+  if (process.env.NODE_ENV === 'production' && !LOOPBACK.test(base)) return GRAPH_API
+  return `${base.replace(/\/+$/, '')}/v26.0`
+}
+
 /**
  * Body parameters for each approved template, in the order the template's
  * {{1}} {{2}} ... placeholders expect. Merchants create templates named after
@@ -389,7 +404,7 @@ export class WhatsappChannel implements NotificationChannel {
   /** Approved templates on the business account, for the campaign picker. */
   async listTemplates(): Promise<ChannelTemplate[]> {
     if (!this.config.businessAccountId) return []
-    const url = `${GRAPH_API}/${this.config.businessAccountId}/message_templates?limit=200&fields=name,language,status,category,components`
+    const url = `${graphApi()}/${this.config.businessAccountId}/message_templates?limit=200&fields=name,language,status,category,components`
     const res = await this.fetchImpl(url, {
       method: 'GET',
       headers: { authorization: `Bearer ${this.config.accessToken}` },
@@ -465,7 +480,7 @@ export class WhatsappChannel implements NotificationChannel {
   private async postGraph(payload: unknown): Promise<WhatsappTextResult> {
     let res: Response
     try {
-      res = await this.fetchImpl(`${GRAPH_API}/${this.config.phoneNumberId}/messages`, {
+      res = await this.fetchImpl(`${graphApi()}/${this.config.phoneNumberId}/messages`, {
         method: 'POST',
         headers: {
           authorization: `Bearer ${this.config.accessToken}`,

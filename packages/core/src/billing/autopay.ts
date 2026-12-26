@@ -12,6 +12,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { siteConfig } from '@commerce/config/site'
 import { autopayMandate, type Db, order, payment, storePlan, withStore } from '@commerce/db'
+import { testBaseUrl } from '@commerce/payments'
 import { and, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { CommerceError } from '../errors'
 import { applyPaymentStatus } from '../payments/confirm'
@@ -21,7 +22,9 @@ import { loadFoundingState } from './founding-offer-service'
 import { type BillingInterval, PLANS, type PlanId } from './plans'
 import { type BillingEnv, createPlanBill } from './service'
 
-const API = 'https://api.razorpay.com/v1'
+// Tests only: RAZORPAY_BASE_URL points these calls at a local fake (the gateway adapter and
+// api-rs read the same variable). Unset, Razorpay's own host.
+const api = () => `${testBaseUrl('RAZORPAY_BASE_URL') ?? 'https://api.razorpay.com'}/v1`
 const GST = 1.18
 
 export type AutopayConfig = {
@@ -48,7 +51,7 @@ export class AutopayError extends CommerceError {
 async function rzp<T>(cfg: AutopayConfig, path: string, body: unknown): Promise<T> {
   let res: Response
   try {
-    res = await cfg.fetch(`${API}${path}`, {
+    res = await cfg.fetch(`${api()}${path}`, {
       method: 'POST',
       headers: {
         authorization: `Basic ${Buffer.from(`${cfg.keyId}:${cfg.keySecret}`).toString('base64')}`,

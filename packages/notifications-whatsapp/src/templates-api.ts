@@ -1,7 +1,7 @@
 import type { ChannelTemplateSpec, ChannelTemplateStatus } from '@commerce/notifications'
 import {
   type FetchLike,
-  GRAPH_API,
+  graphApi,
   type GraphTemplate,
   param,
   type WhatsappConfig,
@@ -57,9 +57,10 @@ export async function fetchTemplateStatuses(
   timeoutMs: number,
 ): Promise<ChannelTemplateStatus[]> {
   const waba = needsWaba(config)
+  const api = graphApi()
   const out: ChannelTemplateStatus[] = []
   let url: string | undefined =
-    `${GRAPH_API}/${waba}/message_templates?limit=200&fields=name,language,status,category,rejected_reason`
+    `${api}/${waba}/message_templates?limit=200&fields=name,language,status,category,rejected_reason`
   for (let page = 0; url && page < MAX_TEMPLATE_PAGES; page += 1) {
     const res = await fetchImpl(url, {
       method: 'GET',
@@ -85,7 +86,7 @@ export async function fetchTemplateStatuses(
     }
     // Only follow Meta's own next-page link.
     const next: string | undefined = json.paging?.next
-    url = next?.startsWith(`${GRAPH_API}/`) ? next : undefined
+    url = next?.startsWith(`${api}/`) ? next : undefined
   }
   return out
 }
@@ -101,7 +102,7 @@ export async function postTemplate(
   if (spec.category !== 'UTILITY') {
     throw new Error('Code templates are set up in WhatsApp Manager, not submitted from here')
   }
-  const res = await fetchImpl(`${GRAPH_API}/${waba}/message_templates`, {
+  const res = await fetchImpl(`${graphApi()}/${waba}/message_templates`, {
     method: 'POST',
     headers: {
       authorization: `Bearer ${config.accessToken}`,

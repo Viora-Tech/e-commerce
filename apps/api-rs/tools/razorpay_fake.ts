@@ -57,6 +57,22 @@ export function startRazorpayFake() {
       if (req.headers.get('authorization') === basic(FAKE_KEY_ID, 'pw-blank-secret')) return new Response('', { status: 500 })
       if (!authOk) return json(401, { error: { code: 'BAD_REQUEST_ERROR', description: 'The api key provided is invalid' } })
       if (url.pathname === '/v1/orders' && req.method === 'GET') return json(200, { entity: 'collection', count: 0, items: [] })
+      // billing2: UPI AutoPay (platform keys). Plans and subscriptions get numbered ids; a plan
+      // whose item name holds `pwfail` is refused; cancelling `sub_pwfail…` is refused.
+      if (url.pathname === '/v1/plans' && req.method === 'POST') {
+        const b = (body ?? {}) as { item?: { name?: string } }
+        if (String(b.item?.name ?? '').includes('pwfail')) return refused()
+        return json(200, { id: `plan_pw_${next++}`, entity: 'plan' })
+      }
+      if (url.pathname === '/v1/subscriptions' && req.method === 'POST') {
+        const n = next++
+        return json(200, { id: `sub_pw_${n}`, entity: 'subscription', status: 'created', short_url: `https://rzp.io/i/pw${n}` })
+      }
+      const sc = /^\/v1\/subscriptions\/([^/]+)\/cancel$/.exec(url.pathname)
+      if (sc && req.method === 'POST') {
+        if ((sc[1] ?? '').startsWith('sub_pwfail')) return refused()
+        return json(200, { id: sc[1], entity: 'subscription', status: 'cancelled' })
+      }
       const m = /^\/v1\/payments\/([^/]+)\/(refunds|refund|capture)$/.exec(url.pathname)
       if (!m) return json(404, { error: { code: 'BAD_REQUEST_ERROR', description: 'The requested URL was not found on the server.' } })
       const [, pay, what] = m as unknown as [string, string, string]
