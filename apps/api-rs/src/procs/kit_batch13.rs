@@ -216,7 +216,7 @@ pub async fn search_filters(ctx: &Ctx<'_>, _i: In) -> R<V> {
 }
 
 /// `dedupeGroups`: repeats dropped (the first wins), keys only on keyed sources, no empty labels.
-fn dedupe_groups(c: &Value) -> R<Value> {
+pub(super) fn dedupe_groups(c: &Value) -> R<Value> {
     let keyed = ["option", "metafield", "tagGroup"];
     let mut seen: Vec<String> = Vec::new();
     let mut out = Vec::new();

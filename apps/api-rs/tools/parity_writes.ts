@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -7285,6 +7285,55 @@ if (want('inbox1')) {
   await write('inbox.blocks.remove', 'inbox.blocks.remove', { id: fid('ibB1') })
   await write('inbox.blocks.remove: gone', 'inbox.blocks.remove', { id: fid('ibB1') })
 }
+// PW_ONLY=search1 (unswept when written): Settings → Notifications branding and the Search &
+// discovery writes (boost rules, pins, picked recommendations, filters). Plain database work, no outside calls.
+if (want('search1')) {
+  const searchApp = async (on: boolean) => {
+    await both((sql) => sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb)) x where x <> 'search') || ${on ? '["search"]' : '[]'}::jsonb)
+      where id = ${storeId}`)
+    await fresh()
+  }
+  await write('notifications.branding', 'notifications.branding', undefined)
+
+  const prods = ((await oTs`select id from product where store_id = ${storeId} order by created_at, id limit 4`) as { id: string }[]).map((r) => r.id)
+  const [S1, S2, S3, S4] = prods
+  await searchApp(false)
+  await write('search.boosts.setRules: not installed', 'search.boosts.setRules', { rules: [] })
+  await write('search.filters.set: not installed', 'search.filters.set', { config: null })
+  await searchApp(true)
+  await write('setRules: three, one repeated', 'search.boosts.setRules', { rules: [
+    { field: 'tag', value: ' sale ', action: 'boost' }, { field: 'vendor', value: 'Acme', action: 'bury' }, { field: 'tag', value: 'sale', action: 'bury' }, { field: 'type', value: 'Mouse', action: 'boost' },
+  ] })
+  await write('setRules: blank value (zod)', 'search.boosts.setRules', { rules: [{ field: 'tag', value: '  ', action: 'boost' }] }, 'fallback')
+  await write('setRules: unknown field (zod)', 'search.boosts.setRules', { rules: [{ field: 'sku', value: 'x', action: 'boost' }] }, 'fallback')
+  await write('setRules: replace with one', 'search.boosts.setRules', { rules: [{ field: 'vendor', value: 'Zeta', action: 'boost' }] })
+  await write('setRules: clear', 'search.boosts.setRules', { rules: [] })
+  if (S1 && S2 && S3) {
+    await write('setPins: two products', 'search.boosts.setPins', { term: '  Wireless   KEYBOARD? ', productIds: [S2, S1, S2] })
+    await write('setPins: same term other spelling', 'search.boosts.setPins', { term: 'wireless keyboard', productIds: [S3, NOPE] })
+    await write('setPins: second term', 'search.boosts.setPins', { term: '"mouse"', productIds: [S1] })
+    await write('setPins: unknown ids only', 'search.boosts.setPins', { term: 'pad', productIds: [NOPE] })
+    await write('setPins: punctuation only term', 'search.boosts.setPins', { term: '???', productIds: [S1] })
+    await write('setPins: non-ASCII term', 'search.boosts.setPins', { term: 'café', productIds: [S1] }, 'fallback')
+    await write('setPins: remove one term', 'search.boosts.setPins', { term: 'MOUSE', productIds: [] })
+    await write('setPins: not a uuid (zod)', 'search.boosts.setPins', { term: 'x', productIds: ['nope'] }, 'fallback')
+    await write('recommendations.set: related', 'search.recommendations.set', { productId: S1, intent: 'related', productIds: [S3, S2, S1, NOPE] })
+    await write('recommendations.set: complementary', 'search.recommendations.set', { productId: S1, intent: 'complementary', productIds: S4 ? [S4] : [S2] })
+    await write('recommendations.set: clear related', 'search.recommendations.set', { productId: S1, intent: 'related', productIds: [] })
+    await write('recommendations.set: unknown product, no picks', 'search.recommendations.set', { productId: NOPE, intent: 'related', productIds: [] })
+    await write('recommendations.set: bad intent (zod)', 'search.recommendations.set', { productId: S1, intent: 'upsell', productIds: [] }, 'fallback')
+  }
+  await write('filters.set: groups with a repeat', 'search.filters.set', { config: { groups: [{ source: 'availability' }, { source: 'price' }, { source: 'availability' }] } })
+  await write('filters.set: null (defaults)', 'search.filters.set', { config: null })
+  await write('filters.set: bad source (zod)', 'search.filters.set', { config: { groups: [{ source: 'colour' }] } }, 'fallback')
+  await both(async (sql) => {
+    await sql`delete from search_pin where store_id = ${storeId}`
+    await sql`delete from product_recommendation where store_id = ${storeId}`
+  })
+  await fresh()
+}
+
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
 const ported = results.filter((r) => r.kind === 'port')
