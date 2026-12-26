@@ -1,4 +1,4 @@
-# api-rs money rounds 16 + 17: refunds, Cancel order, drafts, packing, exchange (unswept)
+# api-rs money rounds 16-18: refunds, Cancel order, drafts, packing, exchange, routing (unswept)
 
 Branch rust-move. Written in bulk; `cargo check` only (no exe built, no sweep run: the main
 agent builds and sweeps). The harness section is `PW_ONLY=money16`.
@@ -106,3 +106,18 @@ and returns. Every case also compares:
 - the discount's use count.
 
 For the reship cases, `store.shipping` is set to `{}` and put back afterwards.
+
+## Round 18 (`PW_ONLY=money18`)
+
+- `sf_discounts.rs` is a copy of storefront-rs `actions/discounts.rs`. The changes: imports through `sf_shim.rs` (a `WTx` over the api-rs transaction, plus `deal_arm_b`), `IndexMap` replaced by an ordered Vec (api-rs has no indexmap crate), and `context_for` made public.
+- `orders.checkDraftDiscount` is `checkDraftDiscountCode` (`checkCodeOn` + `applyDiscount`). It is a read with no activity row.
+  - Hands back: custom items, lines without a variant, codes limited to customer segments.
+- Stock routing is `routeOrder` and `routeAndReserve` inside `watchStockCrossings`, reusing orders4's `family` / `sellable` / `write_crossings`. `orders.reserveDraft` now holds routed stock.
+  - Hands back: bundles, products with a pre-order switch or campaign, no fulfilling location, and refusals (CannotShipToState / OutOfStock are unmapped in TS, so TS answers 500).
+- `orders.convertDraft` answers its refusals:
+  - 404 for an unknown draft;
+  - 409 "already placed";
+  - 400 when there are no lines or no shipping address.
+  - Placing the order and a checkout draft hand back.
+- Not done this round: `quoteDraftShipping`, placing a draft, `orders.edit`/`editPreview`, `orders.replacement` (read), `billing.*`.
+- The section sets LOC to fulfil online orders and restores it afterwards. Routing expectations become "fallback" when V1/V2 is a bundle or may be on pre-order.

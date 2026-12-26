@@ -462,8 +462,8 @@ fn js_date(s: &str) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(s).ok().map(|d| d.with_timezone(&Utc))
 }
 
-/// `orders.reserveDraft` (`reserveDraft`). Answered when the draft holds no shelf stock to route
-/// (no catalogue lines, or gift cards only); any line `routeAndReserve` would route hands back.
+/// `orders.reserveDraft` (`reserveDraft`): the draft's lines routed and held like a checkout
+/// (kit_writes_money18 `route_and_reserve`); its hand-backs apply (bundles, pre-orders).
 pub async fn orders_reserve_draft(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_m17_reserve_draft"), &i)?;
     let order = uid_at(&input, "id")?;
@@ -471,22 +471,36 @@ pub async fn orders_reserve_draft(ctx: &Ctx<'_>, i: In) -> R<V> {
     if until <= now() {
         return Err(back("reserveDraft: a date in the past (DraftHoldInPast, a TS 500)"));
     }
-    let o = query_opt_c(ctx, r#"select "status", "draft_reserved" from "order" where "order"."id" = $1 for update"#, &[&order]).await?;
+    let o = query_opt_c(ctx, r#"select "status", "draft_reserved", "shipping_address_id" from "order" where "order"."id" = $1 for update"#, &[&order]).await?;
     let Some(o) = o.filter(|o| o.get::<_, String>(0) == "draft") else {
         return Err(Out::Err(RpcError::new("NOT_FOUND", 404, "Draft not found")));
     };
-    let lines = query_c(ctx, r#"select "variant_id", "gift_card", "quantity" from "order_line" where "order_line"."order_id" = $1"#, &[&order]).await?;
-    if lines.iter().any(|l| l.get::<_, Option<Uuid>>(0).is_some() && !l.get::<_, bool>(1) && l.get::<_, i32>(2) > 0) {
-        return Err(back("reserveDraft: lines to route and hold (routeAndReserve)"));
-    }
     // `releaseDraftHold`: a hold already on it is given back first.
     let held: Option<Value> = o.get(1);
     if let Some(list) = held.as_ref().and_then(Value::as_array).filter(|a| !a.is_empty()) {
         super::kit_writes_orders5::release_reserved(ctx, list).await?;
         exec_c(ctx, r#"update "order" set "draft_reserved" = null, "reserved_until" = null where "order"."id" = $1"#, &[&order]).await?;
     }
-    exec_c(ctx, r#"update "order" set "draft_reserved" = '[]'::jsonb, "reserved_until" = $1 where "order"."id" = $2"#, &[&until, &order]).await?;
-    let out = V::obj().set("reservedUntil", V::Date(until)).set("units", 0i64).build();
+    let lines = query_c(ctx, r#"select "id", "variant_id", "gift_card", "quantity" from "order_line" where "order_line"."order_id" = $1"#, &[&order]).await?;
+    let ship_to: Option<Uuid> = o.get(2);
+    let state: Option<String> = match ship_to {
+        Some(a) => query_opt_c(ctx, r#"select "state_code" from "address" where "address"."id" = $1"#, &[&a]).await?.map(|r| r.get(0)),
+        None => None,
+    };
+    let route: Vec<super::kit_writes_money18::RouteLine> = lines
+        .iter()
+        .filter_map(|l| {
+            l.get::<_, Option<Uuid>>(1).map(|v| super::kit_writes_money18::RouteLine { key: l.get::<_, Uuid>(0).to_string(), variant: v, quantity: i64::from(l.get::<_, i32>(3)), gift_card: l.get(2) })
+        })
+        .collect();
+    let reserved = match super::kit_writes_money18::route_and_reserve(ctx, &route, state.as_deref()).await? {
+        Ok(r) => r,
+        Err(code) => return Err(back(format!("reserveDraft: {code} (TS throws it unmapped, a 500)"))),
+    };
+    let held_json: Vec<Value> = reserved.iter().map(|(v, l, q)| json!({ "variantId": v.to_string(), "locationId": l.to_string(), "quantity": q })).collect();
+    let units: i64 = reserved.iter().map(|r| r.2).sum();
+    exec_c(ctx, r#"update "order" set "draft_reserved" = $1, "reserved_until" = $2 where "order"."id" = $3"#, &[&Value::Array(held_json), &until, &order]).await?;
+    let out = V::obj().set("reservedUntil", V::Date(until)).set("units", units).build();
     record_change(ctx, "orders.reserveDraft", &i, &out).await;
     Ok(out)
 }

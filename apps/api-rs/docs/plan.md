@@ -1384,6 +1384,23 @@ Still on TS: `quoteDraftShipping`, `checkDraftDiscount`, `convertDraft`, `orders
 
 The four `in_m16_*` programs were regenerated with `tools/zod_input.ts`; the output matched the hand-written ones. Harness section: `money17`.
 
+## Writes, round 18: draft code check, stock routing (unswept, 26 Dec)
+
+`kit_writes_money18.rs`, plus `sf_discounts.rs` and `sf_shim.rs`:
+- `orders.checkDraftDiscount` runs the storefront's discount evaluator. `sf_discounts.rs` is a copy of storefront-rs `actions/discounts.rs`; keep the two in step until the engine moves into crates/commerce-rules.
+- `routeOrder` + `routeAndReserve` are ported, with the stock-crossing outbox rows. `orders.reserveDraft` now routes and holds stock.
+  - Hands back: bundles, lines that may be on pre-order, no location that fulfils online orders, and routing refusals (TS 500).
+- `orders.convertDraft`: refusals only. Placing the order hands back (`taxParcels`, parcels, order number, store credit, payment row).
+
+Still on TS:
+- `quoteDraftShipping`. The storefront's zone engine has no courier quoter.
+- Placing a draft (`convertDraft`).
+- `orders.edit` and `orders.editPreview`.
+- `orders.replacement` (the read).
+- `billing.*`.
+
+Harness section: `money18`.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

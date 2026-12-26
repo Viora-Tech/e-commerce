@@ -1,9 +1,10 @@
 //! Guards and dispatch for money rounds 16 and 17: refund options, Cancel order, settling a
 //! received return with a refund or store credit (kit_writes_money16); the draft market, taking
 //! over a checkout draft, holding a draft's items, packing by hand, exchange and re-ship
-//! refusals (kit_writes_money17). Each guard copies the TS
+//! refusals (kit_writes_money17); the draft code check and convertDraft's refusals
+//! (kit_writes_money18). Each guard copies the TS
 //! procedure's `can(...)`; `orders.cancel`'s extra grants (`cancelNeeds`) are checked inside.
-use super::{kit_writes_money16 as m16, kit_writes_money17 as m17, In, Spec, R};
+use super::{kit_writes_money16 as m16, kit_writes_money17 as m17, kit_writes_money18 as m18, In, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -26,6 +27,9 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("orders.fulfil", write("orders.fulfil")),
     ("returns.exchange", write("orders.write")),
     ("returns.reship", write("orders.fulfil")),
+    // Round 18.
+    ("orders.checkDraftDiscount", read("drafts.write")),
+    ("orders.convertDraft", write("drafts.write")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -40,6 +44,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "orders.fulfil" => m17::orders_fulfil(ctx, i).await,
         "returns.exchange" => m17::returns_exchange(ctx, i).await,
         "returns.reship" => m17::returns_reship(ctx, i).await,
+        "orders.checkDraftDiscount" => m18::orders_check_draft_discount(ctx, i).await,
+        "orders.convertDraft" => m18::orders_convert_draft(ctx, i).await,
         _ => return None,
     })
 }
