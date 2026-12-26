@@ -94,6 +94,11 @@ fn tds_for_credit(settings: &Value, year_credited: i64, year_tds: i64, credit: i
 
 struct Candidate {
     affiliate: Uuid,
+    name: String,
+    code: String,
+    hint: Option<String>,
+    commissions: i64,
+    blocker: Option<&'static str>,
     gross: i64,
     tds: i64,
     clawback: i64,
@@ -138,7 +143,7 @@ async fn candidates(ctx: &Ctx<'_>, settings: &Value, at: Ts) -> R<Vec<Candidate>
     // rust-api-ok: one row per affiliate with approved commissions, as payoutCandidates reads them
     let rows = query_c(
         ctx,
-        r#"select "affiliate_commission"."affiliate_id", "affiliate"."payout_hint", "affiliate"."has_pan", "affiliate"."gst_registered", "affiliate"."review_reasons", sum("affiliate_commission"."commission_paise")::int, sum("affiliate_commission"."tds_paise")::int from "affiliate_commission" inner join "affiliate" on "affiliate"."id" = "affiliate_commission"."affiliate_id" where ("affiliate_commission"."status" = 'approved' and "affiliate_commission"."payout_id" is null) group by "affiliate_commission"."affiliate_id", "affiliate"."name", "affiliate"."code", "affiliate"."payout_hint", "affiliate"."has_pan", "affiliate"."gst_registered", "affiliate"."review_reasons""#,
+        r#"select "affiliate_commission"."affiliate_id", "affiliate"."payout_hint", "affiliate"."has_pan", "affiliate"."gst_registered", "affiliate"."review_reasons", sum("affiliate_commission"."commission_paise")::int, sum("affiliate_commission"."tds_paise")::int, "affiliate"."name", "affiliate"."code", count(*)::int from "affiliate_commission" inner join "affiliate" on "affiliate"."id" = "affiliate_commission"."affiliate_id" where ("affiliate_commission"."status" = 'approved' and "affiliate_commission"."payout_id" is null) group by "affiliate_commission"."affiliate_id", "affiliate"."name", "affiliate"."code", "affiliate"."payout_hint", "affiliate"."has_pan", "affiliate"."gst_registered", "affiliate"."review_reasons""#,
         &[],
     )
     .await?;
@@ -157,8 +162,18 @@ async fn candidates(ctx: &Ctx<'_>, settings: &Value, at: Ts) -> R<Vec<Candidate>
         let owed = gross - clawback;
         let gst = gst_paise(settings, registered, owed);
         let pan_needed = require_pan && !has_pan && credited.get(&affiliate).copied().unwrap_or(0) > threshold;
-        let blocked = owed <= 0 || owed < min_payout || hint.as_deref().map_or(true, str::is_empty) || pan_needed || review.as_array().is_some_and(|a| !a.is_empty());
-        out.push(Candidate { affiliate, gross, tds, clawback, gst, net: net_paise(gross, clawback, gst, tds), registered, ready: !blocked });
+        let blocker = if owed <= 0 || owed < min_payout {
+            Some("below_minimum")
+        } else if hint.as_deref().map_or(true, str::is_empty) {
+            Some("no_details")
+        } else if pan_needed {
+            Some("no_pan")
+        } else if review.as_array().is_some_and(|a| !a.is_empty()) {
+            Some("review")
+        } else {
+            None
+        };
+        out.push(Candidate { affiliate, name: r.get(7), code: r.get(8), hint, commissions: r.get::<_, i32>(9) as i64, blocker, gross, tds, clawback, gst, net: net_paise(gross, clawback, gst, tds), registered, ready: blocker.is_none() });
     }
     Ok(out)
 }
@@ -536,4 +551,46 @@ mod tests {
         assert_eq!(blocklist_hint("email", "ab.c@ex.com"), "ab•••@ex.com");
         assert_eq!(blocklist_hint("pan", "ABCDE1234F"), "•••234F");
     }
+}
+
+/// `affiliates.payouts.candidates` (`payoutCandidates`).
+pub async fn aff_payouts_candidates(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let settings = super::kit_batch3::affiliates_program(ctx).await?;
+    let list = candidates(ctx, &settings, now()).await?;
+    Ok(V::A(
+        list.into_iter()
+            .map(|c| {
+                V::obj()
+                    .set("affiliateId", c.affiliate.to_string())
+                    .set("name", c.name)
+                    .set("code", c.code)
+                    .set("payoutHint", c.hint.map(V::S).unwrap_or(V::Null))
+                    .set("grossPaise", c.gross)
+                    .set("tdsPaise", c.tds)
+                    .set("clawbackPaise", c.clawback)
+                    .set("gstPaise", c.gst)
+                    .set("gstRegistered", c.registered)
+                    .set("netPaise", c.net)
+                    .set("commissions", c.commissions)
+                    .set("ready", c.ready)
+                    .set("blocker", c.blocker.map(|b| V::S(b.into())).unwrap_or(V::Null))
+                    .build()
+            })
+            .collect(),
+    ))
+}
+
+/// `affiliates.commissions.dueCount` (`countDueCommissions`).
+pub async fn aff_commissions_due_count(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    super::kit_batch3::affiliates_program(ctx).await?;
+    let n: i32 = query_one_c(
+        ctx,
+        r#"select count(*)::int from "affiliate_commission" inner join "order" on "order"."id" = "affiliate_commission"."order_id" where ("affiliate_commission"."status" = 'pending' and "affiliate_commission"."flag" is null and "affiliate_commission"."eligible_at" <= $1 and ("order"."payment_method" = 'cod' or "order"."checkout_paid_at" is not null or "order"."payment_status" = any($2)))"#,
+        &[&now(), &vec!["paid", "partially_refunded", "refunded"]],
+    )
+    .await?
+    .get(0);
+    let out = V::J(json!(n));
+    record_change(ctx, "affiliates.commissions.dueCount", &_i, &out).await;
+    Ok(out)
 }

@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -6011,6 +6011,27 @@ if (want('outside-meta') && fakes) {
   await outside('social.deleteAutomation: missing', 'social.deleteAutomation', { id: NOPE })
   await outside('social.disconnect', 'social.disconnect', { id: acct })
   await outside('social.disconnect: missing', 'social.disconnect', { id: NOPE })
+}
+
+// ---- apps8: affiliate reads, quantity-break extras, loyalty emails, search synonyms (unswept) ----
+if (want('apps8')) {
+  const P = ((await oTs`select id from product where store_id = ${storeId} and status = 'active' order by id limit 2`) as { id: string }[]).map((r) => r.id)
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["affiliates","quantity-breaks","search","loyalty"]'::jsonb) x))
+      where id = ${storeId}`
+  })
+  await fresh()
+  await write('affiliates.payouts.candidates', 'affiliates.payouts.candidates', undefined)
+  await write('affiliates.commissions.dueCount', 'affiliates.commissions.dueCount', undefined)
+  await write('affiliates.trend: weeks', 'affiliates.trend', {})
+  await write('affiliates.trend: months', 'affiliates.trend', { by: 'month' })
+  await write('affiliates.ledgerCsv', 'affiliates.ledgerCsv', undefined)
+  await write('quantityBreaks.extraProducts', 'quantityBreaks.extraProducts', { ids: [P[0], P[1], P[0], NOPE] })
+  await write('quantityBreaks.extraProducts: none', 'quantityBreaks.extraProducts', { ids: [] })
+  await write('loyalty.emails', 'loyalty.emails', undefined)
+  await write('search.synonyms.set', 'search.synonyms.set', { groups: [[' Mouse ', 'MICE', 'mouse'], ['pad'], ['Glass   Pad', 'glasspad', 'glass pad']] })
+  await write('search.synonyms.set: clear', 'search.synonyms.set', { groups: [] })
 }
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length

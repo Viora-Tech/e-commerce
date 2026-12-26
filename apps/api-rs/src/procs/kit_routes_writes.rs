@@ -430,6 +430,10 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("loyalty.members.import", write("customers.write")),
     ("loyalty.members.resetAll", write("customers.write")),
     ("loyalty.redemptions.cancel", write("customers.write")),
+    ("search.synonyms.set", write("online_store.write")), // apps group 8, unswept
+    ("affiliates.commissions.dueCount", write("marketing.read")), // TS logs these reads as changes
+    ("quantityBreaks.extraProducts", write("discounts.read")), // TS logs these reads as changes
+    ("loyalty.emails", write("settings.read")), // TS logs these reads as changes
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -820,6 +824,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "loyalty.members.import" => super::kit_writes_loyalty::loyalty_members_import(ctx, i).await,
         "loyalty.members.resetAll" => super::kit_writes_loyalty::loyalty_members_reset_all(ctx, i).await,
         "loyalty.redemptions.cancel" => super::kit_writes_loyalty::loyalty_redemptions_cancel(ctx, i).await,
+        "search.synonyms.set" => super::kit_writes_apps8::search_synonyms_set(ctx, i).await,
+        "affiliates.commissions.dueCount" => super::kit_writes_apps6::aff_commissions_due_count(ctx, i).await,
+        "quantityBreaks.extraProducts" => super::kit_writes_apps8::qb_extra_products(ctx, i).await,
+        "loyalty.emails" => super::kit_writes_apps8::loyalty_emails(ctx, i).await,
         "staff.invite" => {
             let r = crate::ba::invites::staff_invite(ctx, &i).await;
             if let Ok(v) = &r {

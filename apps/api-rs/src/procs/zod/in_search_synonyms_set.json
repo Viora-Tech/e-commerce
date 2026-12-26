@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["groups",{"t":"arr","el":{"t":"arr","el":{"t":"str","ops":["trim",{"min":1},{"max":60}]},"max":20},"max":200}]]}

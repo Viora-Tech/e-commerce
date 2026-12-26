@@ -852,6 +852,14 @@ program is now made on first use as in TS (`defaultProgram`); `apps6` 23/23 on 2
 Not started: loyalty points writes (need `changeStoreCredit` and the store credit ledger in Rust),
 AI calls (need a Vercel AI SDK compatible client), Judge.me import, portal domain, aftercare steps.
 
+## Apps group 8 (unswept, 26 Dec): affiliate reads, extras, loyalty emails, synonyms
+
+`src/procs/kit_writes_apps8.rs` + `kit_writes_apps6.rs`: `affiliates.payouts.candidates`,
+`affiliates.commissions.dueCount`, `affiliates.trend` (hands back when two top products tie on
+units), `affiliates.ledgerCsv` (hands back when two commissions share a placed time),
+`quantityBreaks.extraProducts`, `loyalty.emails`, `search.synonyms.set` (non-ASCII words hand
+back). Sweep section `apps8`.
+
 ## Loyalty points, Judge.me preview, AI sweep (unswept, 26 Dec)
 
 - `src/procs/kit_writes_loyalty.rs`: `loyalty.adjust`, `loyalty.members.import`,
