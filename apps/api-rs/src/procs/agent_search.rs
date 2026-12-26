@@ -15,8 +15,8 @@
 //!
 //! A name starting with `test` is not a change (`isRecordedChange`): no activity row.
 //! Hands back: input zod refuses (non-string, under 2 or over 200 characters after trim), a
-//! search with a NUL or a character JS and Rust split differently (U+FEFF, U+0085), a non-ASCII
-//! search when the store has search pins (NFKC is not available without a new crate), a handle
+//! search with a NUL or a character JS and Rust split differently (U+FEFF, U+0085), a pin term
+//! whose 100-character cut would split an emoji (TS would keep a lone surrogate), a handle
 //! `new URL` would percent-encode, a slice that would cut an emoji in half (TS would answer a
 //! lone surrogate), odd stored pre-order overrides, `STOREFRONT_URL` TS would refuse.
 use super::ai_client::{is_js_ws, js_trim, u16len, u16slice};
@@ -499,7 +499,34 @@ fn edge(c: char) -> bool {
     is_js_ws(c) || "\"'`\u{201c}\u{201d}\u{2018}\u{2019}.,!?;:()[]{}".contains(c)
 }
 
+/// `normaliseSearchQuery` (core discovery/query.ts): NFKC, lower case, control characters
+/// (`\p{Cc}`) made spaces, runs of `\s` made one space, edge quotes and punctuation trimmed, cut
+/// to 100 UTF-16 units, trimmed. None when the cut would split an emoji (JS keeps half of it).
+pub(super) fn normalise_search_query(raw: &str) -> Option<String> {
+    use unicode_normalization::UnicodeNormalization;
+    let nfkc: String = raw.nfkc().collect();
+    let lower = nfkc.to_lowercase();
+    let no_cc: String = lower.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
+    let mut one = String::new();
+    let mut in_ws = false;
+    for c in no_cc.chars() {
+        if is_js_ws(c) {
+            if !in_ws {
+                one.push(' ');
+            }
+            in_ws = true;
+        } else {
+            one.push(c);
+            in_ws = false;
+        }
+    }
+    let cut = one.trim_matches(edge);
+    let sliced = u16slice(cut, 100)?;
+    Some(js_trim(&sliced).to_string())
+}
+
 /// `normaliseSearchQuery` for an ASCII search (NFKC changes nothing there).
+#[cfg(test)]
 fn normalise_ascii(raw: &str) -> String {
     let lower = raw.to_ascii_lowercase();
     let no_cc: String = lower.chars().map(|c| if c.is_control() { ' ' } else { c }).collect();
@@ -523,14 +550,16 @@ fn normalise_ascii(raw: &str) -> String {
 
 /// `searchBoostsFor` + `compileBoosts` + `boostClauses`: (pin, pinned, adjust).
 async fn boosts(ctx: &Ctx<'_>, query: &str) -> R<Boost> {
-    let term = if query.is_ascii() {
-        normalise_ascii(query)
-    } else {
-        let any = query_opt_c(ctx, "select 1 from search_pin limit 1", &[]).await?;
-        if any.is_some() {
-            return Err(back("non-ASCII search with search pins (NFKC not available)"));
+    let term = match normalise_search_query(query) {
+        Some(t) => t,
+        None => {
+            // TS looks up a term ending in half an emoji: no pin can match it, unless TS stored one.
+            let any = query_opt_c(ctx, "select 1 from search_pin limit 1", &[]).await?;
+            if any.is_some() {
+                return Err(back("search pin term cut through an emoji"));
+            }
+            String::new()
         }
-        String::new()
     };
     let rows = query_c(
         ctx,
@@ -1008,6 +1037,11 @@ mod tests {
     fn normalise_like_ts() {
         assert_eq!(normalise_ascii("  Wireless   KEYBOARD? "), "wireless keyboard");
         assert_eq!(normalise_ascii("'mouse'"), "mouse");
+        assert_eq!(normalise_search_query("  Wireless   KEYBOARD? ").as_deref(), Some("wireless keyboard"));
+        // NFKC: full-width letters, the "ﬁ" ligature, a non-breaking space.
+        assert_eq!(normalise_search_query("ＭＯＵＳＥ\u{a0}ﬁx").as_deref(), Some("mouse fix"));
+        assert_eq!(normalise_search_query("“Café”").as_deref(), Some("café"));
+        assert_eq!(normalise_search_query("Cafe\u{301}").as_deref(), Some("café"));
     }
 
     #[test]

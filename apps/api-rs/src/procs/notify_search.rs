@@ -7,7 +7,8 @@
 //! Left on TS: `notifications.preview`, `previewDesign`, `previewBranding` and `sendTest` all draw
 //! the email with `renderEmail` (React Email / MJML), which Rust does not have.
 //!
-//! Hands back (before anything is written): a pin search term that is not ASCII (NFKC), product
+//! Hands back (before anything is written): a pin search term whose 100-character cut would split
+//! an emoji (JS keeps a lone surrogate), product
 //! ids not in lower-case form, recommendation picks for a product that is not in the store (TS fails on the foreign key), pins or picks in an order the database leaves open.
 use super::kit_writes_a::parse_in;
 use super::writes::{record_change, NEW_ID_SQL};
@@ -126,10 +127,10 @@ pub async fn search_set_rules(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(out)
 }
 
-/// `normaliseSearchQuery` for ASCII text (anything else hands back: NFKC).
+/// `normaliseSearchQuery` (NFKC included); a cut through an emoji hands back.
 fn normalise_query(raw: &str) -> R<String> {
     if !raw.is_ascii() {
-        return Err(hand_back("non-ASCII search term (NFKC)"));
+        return super::agent_search::normalise_search_query(raw).ok_or_else(|| hand_back("search term cut through an emoji (JS keeps half of it)"));
     }
     let lower: String = raw.to_ascii_lowercase().chars().map(|c| if c.is_ascii_control() { ' ' } else { c }).collect();
     let mut squashed = String::new();
@@ -306,6 +307,7 @@ mod tests {
         assert_eq!(normalise_query("  Wireless   KEYBOARD? ").ok(), Some("wireless keyboard".to_string()));
         assert_eq!(normalise_query("\"'mouse'\"").ok(), Some("mouse".to_string()));
         assert_eq!(normalise_query("a\tb").ok(), Some("a b".to_string()));
-        assert!(normalise_query("café").is_err());
+        assert_eq!(normalise_query("Café ").ok(), Some("café".to_string()));
+        assert_eq!(normalise_query("ｗｉｒｅｌｅｓｓ").ok(), Some("wireless".to_string()));
     }
 }
