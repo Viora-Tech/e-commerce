@@ -10292,7 +10292,7 @@ if (want('files5')) {
       await write('indiaPostLabel: COD, registered, not connected', 'shipments.indiaPostLabel', { waybill: 'EF987600001IN' })
       await write('indiaPostLabel: prepaid, no weight, lower-case and spaces', 'shipments.indiaPostLabel', { waybill: '  ef500000002in ' })
       await write('indiaPostLabel: no provider_ref', 'shipments.indiaPostLabel', { waybill: 'EF987600003IN' })
-      await write('indiaPostLabel: cod=1e3 (JS Number)', 'shipments.indiaPostLabel', { waybill: 'EF987600004IN' }, 'fallback')
+      await write('indiaPostLabel: cod=1e3 (JS Number)', 'shipments.indiaPostLabel', { waybill: 'EF987600004IN' })
       // shipment_provider_waybill is unique: two parcels with one number cannot exist; a cancelled one is asked instead.
       await write('indiaPostLabel: a cancelled parcel', 'shipments.indiaPostLabel', { waybill: 'EF987600005IN' })
       // Connected, with a customer id (plain text in settings: decryptProviderSettings leaves it).
@@ -10463,7 +10463,7 @@ if (want('files5') && fakeS3) {
   await write('makeRecordedPdf check: differs', 'gstInvoices.recordedPdfCheck', { id: fid('g5Idiff') })
   await write('makeRecordedPdf check: without details', 'gstInvoices.recordedPdfCheck', { id: fid('g5Inonum') })
   await write('makeRecordedPdf check: unknown', 'gstInvoices.recordedPdfCheck', { id: NOPE })
-  await write('makeRecordedPdf check: bad snapshot (Zod message stays in TS)', 'gstInvoices.recordedPdfCheck', { id: fid('g5Ibad') }, 'fallback')
+  await write('makeRecordedPdf check: bad snapshot (Zod message stays in TS)', 'gstInvoices.recordedPdfCheck', { id: fid('g5Ibad') })
   await write('makeRecordedPdf: takes the order figures, lines and totals', 'gstInvoices.makeRecordedPdf', { id: fid('g5Izero') })
   await write('makeRecordedPdf: twice', 'gstInvoices.makeRecordedPdf', { id: fid('g5Izero') })
   await write('makeRecordedPdf: differs, not confirmed', 'gstInvoices.makeRecordedPdf', { id: fid('g5Idiff') })
