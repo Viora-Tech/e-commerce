@@ -362,6 +362,8 @@ fn index_settings(synonyms: &Value) -> Value {
             "disableOnAttributes": ["skus", "handle"],
         },
         "synonyms": synonyms_map(synonyms),
+        // documents.ts: deep pages up to 1000 hits.
+        "pagination": { "maxTotalHits": 1000 },
     })
 }
 
