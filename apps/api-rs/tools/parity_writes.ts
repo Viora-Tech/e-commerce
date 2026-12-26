@@ -11260,8 +11260,8 @@ if (only.includes('billing3') && process.env.PLATFORM_SALES_STORE_ID === B3_SALE
   await fresh()
   await write('billing.choose: trial → Pro with a due fee (fee line)', 'billing.choose', { plan: 'pro', interval: 'month' })
   // A fee whose own sales order is paid: settled, not billed again; one whose order is open is cancelled.
-  const [paidOrder] = (await oTs`select id, number from "order" where store_id = ${B3_SALES} and status = 'open' order by created_at asc limit 1`) as { id: string; number: number }[]
-  const [openOrder] = (await oTs`select id, number from "order" where store_id = ${B3_SALES} and status = 'open' order by created_at desc limit 1`) as { id: string; number: number }[]
+  const [paidOrder] = (await oTs`select id, number from "order" where store_id = ${B3_SALES} and status = 'open' order by number asc limit 1`) as { id: string; number: number }[]
+  const [openOrder] = (await oTs`select id, number from "order" where store_id = ${B3_SALES} and status = 'open' order by number desc limit 1`) as { id: string; number: number }[]
   await b3Clear()
   await b3Trial()
   if (paidOrder) {
