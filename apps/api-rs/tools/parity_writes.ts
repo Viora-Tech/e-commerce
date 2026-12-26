@@ -327,6 +327,8 @@ const queuesOn = (url: string) => ({
   // apps7, content12, outside-meta, outside-ms: the app jobs queue (`{apps}-jobs`, lib/api.ts's appJobs), only when one is named.
   // outside-ms: meilisearch.reindex's job id (`<store>:meilisearch:reindex-<ms>`) is masked by bullMask's 13-digit rule.
   ...((process.env.PW_ONLY ?? '').split(',').some((x) => ['apps7', 'content12', 'outside-meta', 'outside-ms', 'finance1', 'store3'].includes(x)) ? { appJobs: new Queue('{apps}-jobs', { connection: createConnection(url) }) } : {}),
+  // content11: storeData.requestExport queues the full export (lib/api.ts's storeExport) instead of building it inline.
+  ...((process.env.PW_ONLY ?? '').split(',').includes('content11') ? { storeExport: new Queue('{store}-export', { connection: createConnection(url) }) } : {}),
   ...(fakeS3 ? { mediaProcess: new Queue('{media}-process', { connection: createConnection(url) }), mediaVideo: new Queue('{media}-video', { connection: createConnection(url) }) } : {}),
 })
 const queuesTs = queuesOn(BULL_TS)
@@ -4643,7 +4645,7 @@ if (want('content13')) {
   await write('audience: whatsapp, everyone', 'marketing.campaigns.audience', { kind: 'whatsapp', segmentId: null })
   await write('audience: email, a segment', 'marketing.campaigns.audience', { kind: 'email', segmentId: k('S1') })
   await write('audience: unknown segment', 'marketing.campaigns.audience', { kind: 'email', segmentId: NOPE })
-  await write('marketing.setup (stays in TS)', 'marketing.setup', undefined, 'fallback')
+  await write('marketing.setup', 'marketing.setup', undefined)
 
   // ---- notifications ----
   await write('notifications.overview', 'notifications.overview', undefined)
