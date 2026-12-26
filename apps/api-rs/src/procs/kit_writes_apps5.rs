@@ -490,7 +490,7 @@ async fn program_of(ctx: &Ctx<'_>, program_id: Option<Uuid>) -> R<Prog> {
 
 /// `freeSlug`: `creators`, else `creators-2`...
 async fn free_slug(ctx: &Ctx<'_>, wanted: &str, except: Option<&Uuid>) -> R<String> {
-    let s = slugify(wanted).ok_or_else(|| back("non-ASCII program slug"))?;
+    let s = slugify(wanted);
     let cut: String = s.chars().take(32).collect();
     let base = match cut.trim_end_matches('-') {
         "" => "program".to_string(),
@@ -947,7 +947,7 @@ pub async fn aff_decide_code(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 /// `freeCode`: a free referral code from a name (`asha-k`, else `asha-k2`...).
 async fn free_code(ctx: &Ctx<'_>, wanted: &str) -> R<String> {
-    let s = slugify(wanted).ok_or_else(|| back("non-ASCII name (slugify)"))?;
+    let s = slugify(wanted);
     let cut: String = s.chars().take(24).collect();
     let mut base = match cut.trim_end_matches('-') {
         "" => "partner".to_string(),

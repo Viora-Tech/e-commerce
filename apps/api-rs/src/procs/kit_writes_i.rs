@@ -300,7 +300,7 @@ async fn check_draft(ctx: &Ctx<'_>, d: &Draft, current: Option<&Value>) -> R<()>
 
 /// `freeHandle`: `gulf`, then `gulf-2`...
 async fn free_handle(ctx: &Ctx<'_>, name: &str) -> R<String> {
-    let slug = slugify(name).ok_or_else(|| back("non-ASCII market name (slugify)"))?;
+    let slug = slugify(name);
     let base: String = slug.chars().take(60).collect();
     let base = if base.is_empty() { "market".to_string() } else { base };
     let like = format!("{base}-%");

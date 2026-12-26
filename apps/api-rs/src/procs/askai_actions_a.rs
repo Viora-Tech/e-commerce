@@ -856,7 +856,7 @@ fn uuids(v: &Value, k: &str) -> AR<Vec<Uuid>> {
 
 /// `uniqueCollectionHandle` (copy of kit_writes_c's): the slug, else slug-2, slug-3, ...
 async fn unique_collection_handle(ctx: &Ctx<'_>, base: &str) -> AR<String> {
-    let slug = slugify(base).ok_or_else(|| fallback("handle: non-ASCII text (slugify)"))?;
+    let slug = slugify(base);
     let slug = if slug.is_empty() { "collection".to_string() } else { slug };
     let like = format!("{slug}-%");
     let rows = query_c(ctx, r#"select "id"::text, "handle" from "collection" where "collection"."handle" = $1 OR "collection"."handle" LIKE $2"#, &[&slug, &like]).await?;

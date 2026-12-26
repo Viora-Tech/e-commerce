@@ -295,7 +295,7 @@ fn product_cols(w: &Value) -> R<Vec<(&'static str, Param)>> {
 
 /// `uniqueHandle`.
 async fn unique_handle(ctx: &Ctx<'_>, base: &str, except: Option<&Uuid>) -> R<String> {
-    let slug = slugify(base).ok_or_else(|| back("handle: non-ASCII text (slugify)"))?;
+    let slug = slugify(base);
     let slug = if slug.is_empty() { "product".to_string() } else { slug };
     let like = format!("{slug}-%");
     let rows = query_c(ctx, r#"select "id", "handle" from "product" where "product"."handle" = $1 OR "product"."handle" LIKE $2"#, &[&slug, &like]).await?;

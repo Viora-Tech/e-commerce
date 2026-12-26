@@ -86,17 +86,25 @@ pub(super) fn now() -> chrono::DateTime<chrono::Utc> {
     super::edits::now_ms()
 }
 
-/// core `slugify` for ASCII text (NFKD and mark stripping change nothing there); None hands back.
-pub(super) fn slugify(input: &str) -> Option<String> {
-    if !input.is_ascii() {
-        return None;
-    }
-    let lower = input.to_ascii_lowercase();
+/// `s.normalize('NFKD').replace(/\p{M}/gu, '')`: compatibility decomposition, then every
+/// combining mark dropped (`é` → `e`, full-width `Ａ` → `A`, `ﬁ` → `fi`).
+pub(super) fn nfkd_no_marks(s: &str) -> String {
+    use unicode_normalization::UnicodeNormalization;
+    static MARK: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let mark = MARK.get_or_init(|| regex::Regex::new(r"\p{M}").expect("mark regex"));
+    let d: String = s.nfkd().collect();
+    mark.replace_all(&d, "").into_owned()
+}
+
+/// core `slugify`: NFKD, marks dropped, lower case, runs outside `[a-z0-9]` as one dash, dashes
+/// off both ends, at most 200 characters (all ASCII by then).
+pub(super) fn slugify(input: &str) -> String {
+    let lower = nfkd_no_marks(input).to_lowercase();
     let mut out = String::new();
     let mut gap = false;
     for c in lower.chars() {
         if c.is_ascii_lowercase() || c.is_ascii_digit() {
-            if gap {
+            if gap && !out.is_empty() {
                 out.push('-');
             }
             gap = false;
@@ -105,11 +113,8 @@ pub(super) fn slugify(input: &str) -> Option<String> {
             gap = true;
         }
     }
-    // Leading runs became nothing above only when the slug was empty; JS strips both ends.
-    let trimmed = out.trim_matches('-').to_string();
-    let leading_gap = lower.chars().next().is_some_and(|c| !(c.is_ascii_lowercase() || c.is_ascii_digit()));
-    let s = if leading_gap { trimmed.trim_start_matches('-').to_string() } else { trimmed };
-    Some(s.chars().take(200).collect())
+    out.truncate(200);
+    out
 }
 
 /// `firstFree`: `slug`, then `slug-2`, `slug-3`…
@@ -128,7 +133,7 @@ fn first_free(slug: &str, taken: &[String]) -> String {
 }
 
 async fn unique_blog_handle(ctx: &Ctx<'_>, base: &str, except: Option<uuid::Uuid>) -> R<String> {
-    let slug = slugify(base).ok_or_else(|| back("handle: non-ASCII text (slugify NFKD)"))?;
+    let slug = slugify(base);
     let slug = if slug.is_empty() { "blog".to_string() } else { slug };
     let like = format!("{slug}-%");
     let rows = query_c(ctx, r#"select "id", "handle" from "blog" where ("blog"."handle" = $1 or "blog"."handle" ilike $2)"#, &[&slug, &like]).await?;
@@ -137,7 +142,7 @@ async fn unique_blog_handle(ctx: &Ctx<'_>, base: &str, except: Option<uuid::Uuid
 }
 
 async fn unique_article_handle(ctx: &Ctx<'_>, blog_id: uuid::Uuid, base: &str, except: Option<uuid::Uuid>) -> R<String> {
-    let slug = slugify(base).ok_or_else(|| back("handle: non-ASCII text (slugify NFKD)"))?;
+    let slug = slugify(base);
     let slug = if slug.is_empty() { "post".to_string() } else { slug };
     let like = format!("{slug}-%");
     let rows = query_c(
@@ -843,9 +848,20 @@ mod tests {
 
     #[test]
     fn slugs_and_paths() {
-        assert_eq!(slugify("  Hello, World! ").as_deref(), Some("hello-world"));
-        assert_eq!(slugify("--a--b--").as_deref(), Some("a-b"));
-        assert_eq!(slugify("é"), None);
+        assert_eq!(slugify("  Hello, World! "), "hello-world");
+        assert_eq!(slugify("--a--b--"), "a-b");
+        assert_eq!(slugify("Café Crème"), "cafe-creme");
+        assert_eq!(slugify("Ｇｌａｓｓ　Ｐａｄ"), "glass-pad");
+        assert_eq!(slugify("Talongames 幻 Maboroshi"), "talongames-maboroshi");
+        assert_eq!(slugify("🔥 Hot ﬁnds 🔥"), "hot-finds");
+        assert_eq!(slugify("İstanbul Ⅻ"), "istanbul-xii");
+        assert_eq!(slugify("é"), "e");
+        assert_eq!(slugify("幻"), "");
+        let f = |n: &str| super::super::kit_writes_content9::safe_filename(n).ok();
+        assert_eq!(f("Café Crème.JPG").as_deref(), Some("cafe-creme"));
+        assert_eq!(f("Ｐｈｏｔｏ　１.png").as_deref(), Some("photo-1"));
+        assert_eq!(f("🔥_hot__pic .jpeg").as_deref(), Some("-hot-pic"));
+        assert_eq!(f("幻.png").as_deref(), Some("file"));
         assert_eq!(first_free("news", &["news".into(), "news-2".into()]), "news-3");
         assert_eq!(norm_path("Products//Old-Tee/?x=1").as_deref(), Some("/products/old-tee"));
         assert_eq!(norm_path("/a%20b"), None);

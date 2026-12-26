@@ -53,7 +53,7 @@ const NEEDS_CONDITION: &str = "An automatic collection needs at least one condit
 
 /// `uniqueCollectionHandle`.
 async fn unique_collection_handle(ctx: &Ctx<'_>, base: &str, except_id: Option<&str>) -> R<String> {
-    let slug = slugify(base).ok_or_else(|| back("handle: non-ASCII text (slugify)"))?;
+    let slug = slugify(base);
     let slug = if slug.is_empty() { "collection".to_string() } else { slug };
     let like = format!("{slug}-%");
     let rows = query_c(ctx, r#"select "id"::text, "handle" from "collection" where "collection"."handle" = $1 OR "collection"."handle" LIKE $2"#, &[&slug, &like]).await?;

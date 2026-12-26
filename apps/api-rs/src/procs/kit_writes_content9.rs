@@ -250,16 +250,27 @@ fn core_500(why: &str) -> Out {
     back(format!("{why} (TS answers 500)"))
 }
 
-/// `safeFilename`: the file name without its extension, as a slug of at most 60 characters.
-/// Non-ASCII names (NFKD folding) are TS's.
+/// `safeFilename`: the name without a last `.ext` (ASCII letters and digits), NFKD, only
+/// `[\w\s-]` kept, trimmed, runs of `[\s_]` as one dash, lower case, at most 60, else `file`.
 pub(super) fn safe_filename(name: &str) -> R<String> {
-    if !name.is_ascii() {
-        return Err(back("non-ASCII file name (NFKD)"));
+    use unicode_normalization::UnicodeNormalization;
+    // `/\.[a-z0-9]+$/i` without the `u` flag: ASCII only (no Kelvin sign or long s).
+    let base = regex::Regex::new(r"\.[A-Za-z0-9]+$").expect("re").replace(name, "").to_string();
+    let ws = super::ai_client::is_js_ws;
+    let kept: String = base.nfkd().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-' || ws(*c)).collect();
+    let mut slug = String::new();
+    let mut run = false;
+    for c in kept.trim_matches(ws).chars() {
+        if ws(c) || c == '_' {
+            if !run {
+                slug.push('-');
+            }
+            run = true;
+        } else {
+            slug.push(c.to_ascii_lowercase());
+            run = false;
+        }
     }
-    let base = regex::Regex::new(r"(?i)\.[a-z0-9]+$").expect("re").replace(name, "").to_string();
-    let kept: String = base.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-' || c.is_ascii_whitespace() || *c == '\u{b}').collect();
-    let trimmed = kept.trim_matches(|c: char| c.is_ascii_whitespace() || c == '\u{b}');
-    let slug = regex::Regex::new(r"[\s_\x0b]+").expect("re").replace_all(trimmed, "-").to_lowercase();
     let slug: String = slug.chars().take(60).collect();
     Ok(if slug.is_empty() { "file".to_string() } else { slug })
 }

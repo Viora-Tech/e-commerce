@@ -23,14 +23,12 @@ fn len16(s: &str) -> usize {
     s.encode_utf16().count()
 }
 
-/// `keyFromName` for ASCII names (the NFKD step is a no-op there); None hands back.
-fn key_from_name(name: &str) -> Option<String> {
-    if !name.is_ascii() {
-        return None;
-    }
+/// `keyFromName`: NFKD, marks dropped, lower case, runs outside `[a-z0-9]` as one `_`, `_` off
+/// both ends, `f_` before a key that does not start with a letter, at most 64, never empty.
+fn key_from_name(name: &str) -> String {
     let mut base = String::new();
     let mut gap = false;
-    for c in name.to_ascii_lowercase().chars() {
+    for c in super::kit_writes_a::nfkd_no_marks(name).to_lowercase().chars() {
         if c.is_ascii_lowercase() || c.is_ascii_digit() {
             base.push(c);
             gap = false;
@@ -43,7 +41,7 @@ fn key_from_name(name: &str) -> Option<String> {
     let key = if base.starts_with(|c: char| c.is_ascii_lowercase()) { base.to_string() } else { format!("f_{base}") };
     let cut: String = key.chars().take(64).collect();
     let cut = cut.trim_end_matches('_');
-    Some(if cut.is_empty() { "field".into() } else { cut.to_string() })
+    if cut.is_empty() { "field".into() } else { cut.to_string() }
 }
 
 /// `InvalidMetaobject` through `invalidToBadRequest`: 400 with the problems and no field errors.
@@ -265,7 +263,7 @@ async fn definition_valid(ctx: &Ctx<'_>, write: &Value) -> R<()> {
 
 /// `uniqueDefinitionType`.
 async fn unique_definition_type(ctx: &Ctx<'_>, base: &str, except: Option<&str>) -> R<String> {
-    let key = key_from_name(base).ok_or_else(|| back("content type handle from a non-ASCII name (NFKD)"))?;
+    let key = key_from_name(base);
     let like = format!("{key}_%");
     let rows = query_c(ctx, r#"select "id"::text, "type" from "metaobject_definition" where ("metaobject_definition"."type" = $1 or "metaobject_definition"."type" ilike $2)"#, &[&key, &like]).await?;
     let mut taken: Vec<String> = vec!["new".into()];
@@ -535,7 +533,7 @@ pub async fn mo_create_metafield_definition(ctx: &Ctx<'_>, i: In) -> R<V> {
     metafield_rules(ctx, &write).await?;
     let key = match s_at(&write, "key") {
         Some(k) => k.to_string(),
-        None => key_from_name(s_at(&write, "name").unwrap_or_default()).ok_or_else(|| back("field key from a non-ASCII name (NFKD)"))?,
+        None => key_from_name(s_at(&write, "name").unwrap_or_default()),
     };
     let owner = s_at(&write, "ownerType").unwrap_or_default();
     let ns = s_at(&write, "namespace").unwrap_or("custom");
@@ -1260,10 +1258,13 @@ mod tests {
 
     #[test]
     fn keys_from_names() {
-        assert_eq!(key_from_name("Size guide").unwrap(), "size_guide");
-        assert_eq!(key_from_name("  9 lives!").unwrap(), "f_9_lives");
-        assert_eq!(key_from_name("!!!").unwrap(), "f");
-        assert!(key_from_name("Café").is_none());
+        assert_eq!(key_from_name("Size guide"), "size_guide");
+        assert_eq!(key_from_name("  9 lives!"), "f_9_lives");
+        assert_eq!(key_from_name("!!!"), "f");
+        assert_eq!(key_from_name("Café"), "cafe");
+        assert_eq!(key_from_name("Ｓｉｚｅ　ｇｕｉｄｅ"), "size_guide");
+        assert_eq!(key_from_name("🎁 Gift note"), "gift_note");
+        assert_eq!(key_from_name("幻"), "f");
     }
 
     #[test]

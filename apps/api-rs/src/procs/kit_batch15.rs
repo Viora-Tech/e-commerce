@@ -780,6 +780,24 @@ fn uniq_ids(xs: impl Iterator<Item = String>) -> R<Vec<uuid::Uuid>> {
     Ok(out)
 }
 
+/// JS `Number(x)` for a JSON value (None for NaN): what a loose `<` turns the right side into.
+fn js_to_number(v: &Value) -> Option<f64> {
+    match v {
+        Value::Null => Some(0.0),
+        Value::Bool(b) => Some(if *b { 1.0 } else { 0.0 }),
+        Value::Number(n) => n.as_f64(),
+        Value::String(t) => super::askai_actions::js_number(t),
+        // `String([x])` is `String(x)` (null → ""); two or more join with a comma, never a number.
+        Value::Array(xs) => match xs.as_slice() {
+            [] => Some(0.0),
+            [Value::Null] => Some(0.0),
+            [x @ (Value::Number(_) | Value::String(_) | Value::Array(_))] => js_to_number(x),
+            _ => None,
+        },
+        Value::Object(_) => None,
+    }
+}
+
 /// `productCards`: title, first picture, lowest price and the variant "Add to cart" adds.
 pub(super) async fn inbox_product_cards(ctx: &Ctx<'_>, ids: &[uuid::Uuid]) -> R<serde_json::Map<String, Value>> {
     let mut out = serde_json::Map::new();
@@ -826,41 +844,40 @@ pub(super) async fn inbox_product_cards(ctx: &Ctx<'_>, ids: &[uuid::Uuid]) -> R<
         };
         let free = |v: &tokio_postgres::Row| v.get::<_, Option<i32>>(4).unwrap_or(0) as i64 - v.get::<_, Option<i32>>(5).unwrap_or(0) as i64;
         let in_stock = |v: &tokio_postgres::Row| -> R<bool> { Ok(!v.get::<_, bool>(3) || free(v) > 0) };
+        // `resolvePreorderSettings` then `s.limit == null || Math.max(0, reserved - onHand) < s.limit`,
+        // with JS's loose `<` for a limit that is not a plain number. A non-object override (a
+        // falsy one, or one without `enabled`/`limit` keys) leaves the product's settings.
         let preorderable = |v: &tokio_postgres::Row| -> R<bool> {
             let o: Option<Value> = v.get(6);
-            let (on, limit) = match o {
-                None | Some(Value::Null) => (base_on, base_limit.map(i64::from)),
+            let (on, limit): (bool, Option<Value>) = match o {
                 Some(Value::Object(m)) => {
                     let on = base_on && m.get("enabled") != Some(&Value::Bool(false));
                     let limit = match m.get("limit") {
-                        None | Some(Value::Null) => base_limit.map(i64::from),
-                        Some(Value::Number(n)) if n.is_i64() => n.as_i64(),
-                        Some(_) => return Err(hand_back("a pre-order override limit that is not a whole number")),
+                        None | Some(Value::Null) => base_limit.map(Value::from),
+                        Some(x) => Some(x.clone()),
                     };
                     (on, limit)
                 }
-                Some(_) => return Err(hand_back("a pre-order override that is not an object")),
+                _ => (base_on, base_limit.map(Value::from)),
             };
             if !on || v.get::<_, Option<i32>>(2).is_none() {
                 return Ok(false);
             }
-            Ok(limit.is_none_or(|l| (-free(v)).max(0) < l))
+            let short = (-free(v)).max(0) as f64;
+            Ok(match limit {
+                None => true,
+                Some(l) => js_to_number(&l).is_some_and(|n| short < n),
+            })
         };
-        // The first match in price order; a tie on price between two that match hands back.
+        // `own.find(...)`: the first match in the SQL's price order. Both sides run the same
+        // `order by price_paise asc` on the same rows, so Postgres hands both the same tie order.
         let pick = |test: &dyn Fn(&tokio_postgres::Row) -> R<bool>| -> R<Option<usize>> {
-            let mut hit: Option<usize> = None;
             for (k, v) in own.iter().enumerate() {
                 if test(v)? {
-                    match hit {
-                        None => hit = Some(k),
-                        Some(h) if own[h].get::<_, Option<i32>>(2) == v.get::<_, Option<i32>>(2) => {
-                            return Err(hand_back("two variants at one price both buyable"))
-                        }
-                        Some(_) => {}
-                    }
+                    return Ok(Some(k));
                 }
             }
-            Ok(hit)
+            Ok(None)
         };
         let buyable = match pick(&in_stock)? {
             Some(k) => Some(k),

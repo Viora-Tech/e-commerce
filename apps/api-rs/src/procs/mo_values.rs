@@ -738,7 +738,7 @@ fn display_name(key: Option<&str>, fields: &Map<String, Value>, handle: &str) ->
 
 /// `uniqueEntryHandle`: the slug, else `slug-2`, `slug-3`… among this type's entries.
 async fn unique_entry_handle(ctx: &Ctx<'_>, definition_id: &str, base: &str, except_id: Option<&str>) -> R<String> {
-    let slug = slugify(base).ok_or_else(|| back("handle: non-ASCII text (slugify)"))?;
+    let slug = slugify(base);
     let slug = if slug.is_empty() { "entry".to_string() } else { slug };
     let def: uuid::Uuid = definition_id.parse().map_err(|_| back("definition id"))?;
     let like = format!("{slug}-%");
@@ -811,7 +811,7 @@ pub async fn mo_update_entry(ctx: &Ctx<'_>, i: In) -> R<V> {
     let Some(def) = definition(ctx, &cur_def).await? else { return Err(invalid(DEFINITION_GONE)) };
     let values = valid_entry_values(ctx, &def.fields, fields_in(write)?).await?;
     let handle = match s_at(write, "handle").filter(|h| !h.is_empty()) {
-        Some(h) if slugify(h).ok_or_else(|| back("handle: non-ASCII text (slugify)"))? != cur_handle => {
+        Some(h) if slugify(h) != cur_handle => {
             unique_entry_handle(ctx, &def.id, h, Some(&id_raw)).await?
         }
         _ => cur_handle,

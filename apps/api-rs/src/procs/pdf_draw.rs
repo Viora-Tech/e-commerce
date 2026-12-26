@@ -387,6 +387,16 @@ fn cluster_texts(font: &super::pdf_font::Font, chars: &[char], gids: &[u16]) -> 
             out[gi] = Some(chars[ci].to_string());
         }
     }
+    // Devanagari's pre-base vowel sign ि is moved in front of its consonant cluster and often
+    // drawn with a GSUB width variant the cmap does not name. fontkit keeps each glyph's own
+    // code points through substitutions, so that first glyph reads back as ि alone and the
+    // conjunct after it gets the rest ("िप्रं" for प्रिं).
+    if out.first().is_some_and(Option::is_none) {
+        if let Some(ci) = (0..chars.len()).find(|&ci| !taken[ci] && chars[ci] == '\u{93f}') {
+            taken[ci] = true;
+            out[0] = Some('\u{93f}'.to_string());
+        }
+    }
     let rest: String = chars.iter().zip(&taken).filter(|(_, t)| !**t).map(|(c, _)| *c).collect();
     if !rest.is_empty() {
         match out.iter().position(Option::is_none) {

@@ -2202,3 +2202,31 @@ New crates (owner OK 26 Dec): `rustybuzz`, `unicode-normalization`, `image` (jpe
 - Sweep cases written, not run: `PW_ONLY=files3` (Devanagari, CJK and kerning challans),
   `files4` (Devanagari sticker name), `search1` and `ai2` (NFKC terms), `avatar1` (new; the fake
   S3, bucket compared without the WebP body).
+
+## Gaps B: equal-price variants, SEO draft for a limited member, NFKD handles (unswept, 26 Dec)
+
+- Inbox product cards (`kit_batch15::inbox_product_cards`, used by `inbox.cards`,
+  `inbox.suggestReplies` and `inbox.training.scenario`): `productCards` takes `own.find(...)`, the
+  first match in the SQL's `order by price_paise asc`. Both sides run that same query on the same
+  rows, so Postgres hands both the same tie order; the "two variants at one price both buyable"
+  hand-back is gone (no `id` tie-breaker added: that would change what TS picks). A pre-order
+  override `limit` that is not a whole number is compared as JS does (`Math.max(0, reserved -
+  onHand) < limit` with `Number(limit)`: strings, booleans, one-item lists; NaN never passes),
+  and an override that is not an object leaves the product's settings (as `!override` / missing
+  keys do in TS). ai2 cases 'guest on a product page', 'store policies 2 (past answer)' and
+  'learning off' now expect a port.
+- 'non-owner: seo.assistantDraft for a page' was a harness gap, not a Rust one: TS was called
+  without a `rateLimit`, so its AI burst limit (20 per 5 minutes) lived in the in-process
+  fallback that `ai2Case`'s Redis reset cannot clear, and TS refused the section's 21st AI call
+  with a 429 (no model call, no activity row) while Rust's reset Redis let it through. The ai2
+  section now passes TS the admin's Redis limiter (as content11 and outside-send do); the
+  follow-on 'seo.assistantApply for a page' activity-row gap goes with it. `seo_ai.rs` unchanged.
+- NFKD (`unicode-normalization`): `kit_writes_a::nfkd_no_marks` = `normalize('NFKD')` +
+  `/\p{M}/gu` strip; core `slugify` (blogs, articles, collections, markets, metaobject entries,
+  affiliate program slugs and codes, Ask AI collections, `products.generateHandle`),
+  `keyFromName` (content type handles, field keys) and `safeFilename` (media keys; its
+  `/\.[a-z0-9]+$/i` is ASCII-only, as JS without `u`) are full ports. The "non-ASCII … (slugify /
+  NFKD)" hand-backs are gone. New cases with accented, full-width, emoji and CJK input in `blog`,
+  `metaobjects`, `collections` and the files (presign) sections; the old non-ASCII cases there (and
+  `markets.create: non-ASCII name`) now
+  expect a port. Left: a percent-encoded name in `media.uploadFromUrl` (content10, URL rules).

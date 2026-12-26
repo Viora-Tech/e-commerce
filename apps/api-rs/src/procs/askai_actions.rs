@@ -666,7 +666,7 @@ fn coerce(kind: &str, value: &Value) -> Option<Value> {
 }
 
 /// JS `Number(text)` (None for NaN).
-fn js_number(text: &str) -> Option<f64> {
+pub(super) fn js_number(text: &str) -> Option<f64> {
     let t = js_trim(text);
     if t.is_empty() {
         return Some(0.0);

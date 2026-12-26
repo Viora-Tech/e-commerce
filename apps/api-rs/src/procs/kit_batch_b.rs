@@ -2388,7 +2388,7 @@ pub async fn returns_list(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---------------------------------------------------------------- products.generateHandle
 
-/// `products.generateHandle` (`uniqueHandle`); a title outside ASCII hands back (NFKD).
+/// `products.generateHandle` (`uniqueHandle`): core `slugify`, else `product`; then `-2`, `-3`…
 pub async fn generate_handle(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
     let title = i.opt_str("title", 1, 200)?.ok_or_else(|| super::bad_input("title"))?;
@@ -2396,23 +2396,7 @@ pub async fn generate_handle(ctx: &Ctx<'_>, i: In) -> R<V> {
         Some(e) => Some(uid(&e)?),
         None => None,
     };
-    if !title.is_ascii() {
-        return Err(back("title outside ASCII"));
-    }
-    let mut slug = String::new();
-    let mut dash = false;
-    for c in title.to_ascii_lowercase().chars() {
-        if c.is_ascii_lowercase() || c.is_ascii_digit() {
-            if dash && !slug.is_empty() {
-                slug.push('-');
-            }
-            dash = false;
-            slug.push(c);
-        } else {
-            dash = true;
-        }
-    }
-    slug.truncate(200);
+    let slug = super::kit_writes_a::slugify(&title);
     let slug = if slug.is_empty() { "product".to_string() } else { slug };
     let taken: HashSet<String> = query_c(
         ctx,

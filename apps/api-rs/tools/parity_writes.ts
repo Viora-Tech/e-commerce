@@ -800,7 +800,16 @@ if (want('blog')) {
   await write('createBlog: every field', 'blog.createBlog', { title: ' Tips ', handle: 'news', commentPolicy: 'open', templateSuffix: 'alt', seoTitle: ' SEO ', seoDescription: '' })
   await write('createBlog: punctuation title', 'blog.createBlog', { title: '--Hello,  World!!--' })
   await write('createBlog: blank title (zod)', 'blog.createBlog', { title: '   ' }, 'fallback')
-  await write('createBlog: non-ASCII title', 'blog.createBlog', { title: 'CafÃ© news' }, 'fallback')
+  await write('createBlog: non-ASCII title', 'blog.createBlog', { title: 'CafÃ© news' })
+  // gapsB (unswept): core slugify's NFKD + mark strip, ported (accents, full-width, emoji, CJK).
+  await write('createBlog: accented title (NFKD)', 'blog.createBlog', { title: 'Cre\u0300me bru\u0302le\u0301e — Café' })
+  await write('createBlog: full-width title (NFKD)', 'blog.createBlog', { title: 'Ｐａｒｉｔｙ　Ｎｅｗｓ　２' })
+  await write('createBlog: emoji and CJK title', 'blog.createBlog', { title: '🔥 幻 Hot ﬁnds Ⅻ 🎁' })
+  await write('createBlog: only CJK (falls to blog)', 'blog.createBlog', { title: '幻影' })
+  await write('generateHandle: accented title', 'products.generateHandle', { title: 'Çafé Crème Brûlée' })
+  await write('generateHandle: full-width title', 'products.generateHandle', { title: 'Ｇｌａｓｓ　Ｐａｄ　Ｐｒｏ' })
+  await write('generateHandle: emoji title', 'products.generateHandle', { title: '🎮 İstanbul Gamer ✨' })
+  await write('generateHandle: only emoji (product)', 'products.generateHandle', { title: '🎮✨' })
   await write('createBlog: bad handle (zod)', 'blog.createBlog', { title: 'X', handle: 'Bad Handle' }, 'fallback')
   await write('updateBlog: title', 'blog.updateBlog', { id: fid('B2'), write: { title: 'Guides renamed' } })
   await write('updateBlog: taken handle gets -2', 'blog.updateBlog', { id: fid('B2'), write: { title: 'Guides', handle: 'news', commentPolicy: 'moderated', templateSuffix: 'x', seoTitle: 't' } })
@@ -933,7 +942,11 @@ if (want('content-types')) {
   await write('createDefinition: reserved handle', 'metaobjects.createDefinition', { name: 'X', type: 'new', fields: [] })
   await write('createDefinition: every rule problem', 'metaobjects.createDefinition', { name: 'Bad', displayNameKey: 'zz', fields: [field('a', 'A', 'boolean', { list: true }), field('a', 'A2', 'number_integer', { validations: { min: '1', max: 'x' } }), field('d', 'D', 'date', { validations: { min: '2023-02-29', max: 5 } }), field('c', 'C', 'choice', { validations: { choices: ['p', 'p'], currency: 'USD' } }), field('r', 'R', 'metaobject_reference', { validations: { metaobjectDefinitionId: NOPE } }), field('m', 'M', 'measurement', { validations: { ratingMax: 3, minLength: 5, maxLength: 2 } }), field('g', 'G', 'group', { validations: { subfields: [] } }), field('t', 'T', 'single_line_text', { validations: { subfields: [], min: 3, max: 1 } })] })
   await write('createDefinition: rule content type not a uuid (zod)', 'metaobjects.createDefinition', { name: 'X', fields: [field('r', 'R', 'metaobject_reference', { validations: { metaobjectDefinitionId: 'not-a-uuid' } })] }, 'fallback')
-  await write('createDefinition: non-ASCII name', 'metaobjects.createDefinition', { name: 'CafÃ©', fields: [] }, 'fallback')
+  await write('createDefinition: non-ASCII name', 'metaobjects.createDefinition', { name: 'CafÃ©', fields: [] })
+  // gapsB (unswept): keyFromName's NFKD + mark strip, ported.
+  await write('createDefinition: accented name (NFKD)', 'metaobjects.createDefinition', { name: 'Guía de tallas', fields: [] })
+  await write('createDefinition: full-width name (NFKD)', 'metaobjects.createDefinition', { name: 'Ｓｉｚｅ　Ｃｈａｒｔ', fields: [] })
+  await write('createDefinition: emoji name', 'metaobjects.createDefinition', { name: '🎁 Gift notes', fields: [] })
   await write('createDefinition: bad key (zod)', 'metaobjects.createDefinition', { name: 'X', fields: [field('Bad Key', 'A', 'single_line_text')] }, 'fallback')
   await write('fromPreset: faq', 'metaobjects.fromPreset', { preset: 'faq' })
   await write('fromPreset: size guide, own name', 'metaobjects.fromPreset', { preset: 'size_guide', name: ' Parity sizes ' })
@@ -1118,7 +1131,8 @@ if (want('entries')) {
   await write('createEntry: unknown content type', 'metaobjects.createEntry', { definitionId: NOPE2, fields: {} })
   await write('createEntry: more value problems', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'x'.repeat(41), stars: 6, w: { value: -1, unit: 'kg' }, lnk: { url: '/a', label: 'x'.repeat(201) }, price: { amount: -5 }, tags: 'notalist', rows: 'x', n: '1.5', u: 'nope' } })
   await write('createEntry: second problem set', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'ok', rows: [{ name: 'a' }, 'x'], tags: [5], dec: '1e3', at: '2026-10-02T10:00:05.5Z', c: ' #A1B2C3 ' } })
-  await write('createEntry: non-ASCII handle', 'metaobjects.createEntry', { definitionId: fid('D3'), handle: 'CafÃ©', fields: { q: 'x' } }, 'fallback')
+  await write('createEntry: non-ASCII handle', 'metaobjects.createEntry', { definitionId: fid('D3'), handle: 'CafÃ©', fields: { q: 'x' } })
+  await write('createEntry: full-width and emoji handle (NFKD)', 'metaobjects.createEntry', { definitionId: fid('D3'), handle: 'Ｅｎｔｒｙ 🎉 Ünö', fields: { q: 'x' } })
   await write('createEntry: definition not a uuid (zod)', 'metaobjects.createEntry', { definitionId: 'x', fields: {} }, 'fallback')
   await write('createEntry: 30 February', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'x', at: '2026-02-30T10:00Z' } }, 'fallback')
   await write('createEntry: non-ASCII link', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'x', u: 'https://bÃ¼cher.de' } }, 'fallback')
@@ -1160,7 +1174,8 @@ if (want('collections')) {
   await write('collections.create: automatic, no condition', 'collections.create', { title: 'X', kind: 'automatic' })
   await write('collections.create: product missing', 'collections.create', { title: 'X', kind: 'manual', productIds: [NOPE2] }, 'fallback')
   await write('collections.create: product twice', 'collections.create', { title: 'X', kind: 'manual', productIds: [P1, P1] }, 'fallback')
-  await write('collections.create: non-ASCII title', 'collections.create', { title: 'CafÃ©', kind: 'manual' }, 'fallback')
+  await write('collections.create: non-ASCII title', 'collections.create', { title: 'CafÃ©', kind: 'manual' })
+  await write('collections.create: full-width and emoji title (NFKD)', 'collections.create', { title: '✨ Ｇｌａｓｓ Pads — Édition', kind: 'manual' })
   await write('collections.update: title + members', 'collections.update', { id: fid('CM'), write: { title: 'Parity manual 2', productIds: [P2], seoDescription: null } })
   await write('collections.update: new handle', 'collections.update', { id: fid('CM'), write: { handle: 'parity-manual-new' } })
   await write('collections.update: auto to manual', 'collections.update', { id: fid('CA'), write: { kind: 'manual', productIds: [P1] } })
@@ -1715,7 +1730,7 @@ if (want('settings7')) {
   await write('markets.create: own domain', 'markets.create', { name: 'Dom', countries: ['US'], currency: 'USD', storeDomainId: NOPE2 }, 'fallback')
   await write('markets.create: language', 'markets.create', { name: 'Lang', countries: ['US'], currency: 'USD', locale: 'xx' }, 'fallback')
   await write('markets.create: zero rate', 'markets.create', { name: 'Zero', countries: ['US'], currency: 'USD', manualRate: '0.00' }, 'fallback')
-  await write('markets.create: non-ASCII name', 'markets.create', { name: 'Ãœmlaut', countries: ['AT'], currency: 'EUR' }, 'fallback')
+  await write('markets.create: non-ASCII name', 'markets.create', { name: 'Ãœmlaut', countries: ['AT'], currency: 'EUR' })
   await write('markets.update', 'markets.update', { id: fid('iMG'), name: 'Gulf 2', countries: ['AE', 'OM'], manualRate: '0.05', locales: ['ar', 'en'] })
   await write('markets.update: primary prices', 'markets.update', { id: fid('iMP'), currency: 'USD' })
   await write('markets.update: primary name', 'markets.update', { id: fid('iMP'), name: 'Bharat', locales: ['hi'] })
@@ -4463,7 +4478,10 @@ if (want('content9') && fakeS3) {
   }
   await s3write('presign: not an image or mp4', 'media.presign', { filename: 'a.html', contentType: 'text/html', size: 8 })
   await s3write('presign: a photo over 10 MB', 'media.presign', { filename: 'big.jpg', contentType: 'IMAGE/JPEG', size: 11 * 1024 * 1024 })
-  await s3write('presign: a non-ASCII name', 'media.presign', { filename: 'cafÃ©.png', contentType: 'image/png', size: 8 }, 'fallback')
+  await s3write('presign: a non-ASCII name', 'media.presign', { filename: 'cafÃ©.png', contentType: 'image/png', size: 8 })
+  // gapsB (unswept): safeFilename's NFKD, ported.
+  await s3write('presign: accented, full-width and emoji name (NFKD)', 'media.presign', { filename: 'Ｐｈｏｔｏ　Crème 🔥_pic.PNG', contentType: 'image/png', size: 8 })
+  await s3write('presign: only emoji name (file)', 'media.presign', { filename: '🔥🔥.webp', contentType: 'image/webp', size: 8 })
 
   // ---- media.confirm ----
   const seed = (key: string, type: string, body = png) => () => s3.seed(key, body, type)
@@ -7616,6 +7634,13 @@ async function ai2Case(name: string, path: string, input: unknown, expect: 'port
   } else r.name += ` (${sent.ts.length} ts / ${sent.rs.length} rs requests, all same)`
 }
 if (want('ai2') && aiFake) {
+  // TS's AI burst limit (20 per 5 minutes) as the admin's: Redis, the key ai2Case resets. The
+  // in-process fallback can't be reset, so TS refused the 21st call of the section with a 429
+  // ('non-owner: seo.assistantDraft for a page') while Rust's reset Redis let it through.
+  const ai2PrevLimit = tsRateLimit
+  tsRateLimit = (await import('../../../packages/core/src/rate-limit/redis-store')).createRedisRateLimitStore(
+    (await import('../../../packages/queue/src/redis')).sharedRedis(process.env.REDIS_URL as string),
+  )
   const ib = (k: string) => fid(`ai2${k}`)
   // Message ids in insertion order (the thread and the past answers read `order by id`).
   const base = randomUUID().slice(0, 24)
@@ -7658,7 +7683,7 @@ if (want('ai2') && aiFake) {
       (${mid(10)}, ${storeId}, ${ib('C4')}, 'shopper', 'text', 'boom: the model is down for this one', null)`
   })
   await fresh()
-  await ai2Case('inbox.suggestReplies: guest on a product page', 'inbox.suggestReplies', { id: ib('C1') }, 'fallback')
+  await ai2Case('inbox.suggestReplies: guest on a product page', 'inbox.suggestReplies', { id: ib('C1') })
   await ai2Case('inbox.suggestReplies: reply not due (no model call)', 'inbox.suggestReplies', { id: ib('C2') })
   await ai2Case('inbox.suggestReplies: unknown chat', 'inbox.suggestReplies', { id: NOPE })
   await ai2Case('inbox.suggestReplies: bad id (zod)', 'inbox.suggestReplies', { id: 'nope' }, 'fallback')
@@ -7668,13 +7693,13 @@ if (want('ai2') && aiFake) {
   await ai2Case('inbox.summarise: unknown chat', 'inbox.summarise', { id: NOPE, language: 'en' })
   await ai2Case('inbox.summarise: bad language (zod)', 'inbox.summarise', { id: ib('C1'), language: 'fr' }, 'fallback')
   await ai2Case('inbox.training.scenario: sales 2', 'inbox.training.scenario', { category: 'sales', index: 2 })
-  await ai2Case('inbox.training.scenario: store policies 2 (past answer)', 'inbox.training.scenario', { category: 'store_policies', index: 2 }, 'fallback')
+  await ai2Case('inbox.training.scenario: store policies 2 (past answer)', 'inbox.training.scenario', { category: 'store_policies', index: 2 })
   await ai2Case('inbox.training.scenario: support 7 wraps', 'inbox.training.scenario', { category: 'support', index: 7 })
   await ai2Case('inbox.training.scenario: index 1001 (zod)', 'inbox.training.scenario', { category: 'sales', index: 1001 }, 'fallback')
   // Learning off: no past team answers in the prompt.
   await both((sql) => sql`update store set apps = jsonb_set(apps, '{settings,inbox,ai,learn}', 'false'::jsonb) where id = ${storeId}`)
   await fresh()
-  await ai2Case('inbox.training.scenario: learning off', 'inbox.training.scenario', { category: 'store_policies', index: 2 }, 'fallback')
+  await ai2Case('inbox.training.scenario: learning off', 'inbox.training.scenario', { category: 'store_policies', index: 2 })
   // A signed-in shopper with an open cart: getCart is not ported (falls back before any model call).
   if (buyer) {
     await both(async (sql) => {
@@ -7821,6 +7846,7 @@ if (want('ai2') && aiFake) {
   await fresh()
   await write('non-owner: seo.assistantApply needs approval (falls back)', 'seo.assistantApply', { changes: [{ resource: 'page', id: s2('G1'), seoTitle: 'x', seoDescription: '' }] }, 'fallback')
   headers.set('cookie', ownerCookie)
+  tsRateLimit = ai2PrevLimit
 }
 
 // ---- apps7: Judge.me import and loyalty points (unswept) ----
