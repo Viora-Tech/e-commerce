@@ -8628,11 +8628,9 @@ if (want('outside-meta') && fakes) {
   await outside('social.retryTarget', 'social.retryTarget', { id: tgt })
   await outside('social.retryTarget: nothing to retry', 'social.retryTarget', { id: tgt })
   // An X account of its own: the post already has a target on the Instagram one (unique post+account).
-  let [xa] = (await oTs`select id from social_account where network = 'x'`) as { id: string }[]
-  if (!xa) {
-    xa = { id: fid('meta-x-acct') }
-    await run(`insert into social_account (id, store_id, network, external_id, name, token_enc) values ('${xa.id}', '${storeId}', 'x', 'x-1', 'Parity X', '')`)
-  }
+  // Our own X account with one id on both copies (an X account made by a call has a new id per side).
+  const xa = { id: fid('meta-x-acct') }
+  await run(`insert into social_account (id, store_id, network, external_id, name, token_enc) values ('${xa.id}', '${storeId}', 'x', 'x-pw', 'Parity X', '') on conflict do nothing`)
   await run(`insert into social_post_target (id, store_id, post_id, account_id, status) values ('${tgtX}', '${storeId}', '${post}', '${xa.id}', 'ready_manual')`)
   await fresh()
   await outside('social.posts: all (X link)', 'social.posts', { tab: 'all' })
