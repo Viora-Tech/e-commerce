@@ -1,7 +1,7 @@
 /**
  * Write parity, group A (settings, content, SEO), with a FULL database diff per case.
  *
- * Two copies of commerce_apirs (CREATE DATABASE … TEMPLATE), the same fixtures in both. Each case
+ * Two copies of commerce_apirs (CREATE DATABASE â€¦ TEMPLATE), the same fixtures in both. Each case
  * runs the TS procedure on one copy and api-rs on the other, then:
  *   - the two answers are compared (new ids and fresh timestamps masked),
  *   - every public table is hashed on both copies; any table whose hash moved on either copy in
@@ -10,9 +10,9 @@
  * A Rust hand-back (501 fallback) is replayed through TS on the Rust copy (what the admin does)
  * and must have written nothing. commerce_apirs itself is never written; both copies are dropped.
  *
- *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
+ *   cd packages/api && API_RS_BIN=â€¦/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings â†’ Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -206,6 +206,7 @@ const { Queue } = await import(Bun.resolveSync('bullmq', join(API_DIR, '../queue
 const { createConnection } = await import('../../../packages/queue/src/redis')
 const { THEME_SCREENSHOT_QUEUE } = await import('../../../packages/core/src/theme/screenshot')
 const { AUTOMATION_STEP_QUEUE } = await import('../../../packages/core/src/automations/engine/jobs')
+const { THEME_CONVERT_QUEUE } = await import('../../../packages/core/src/theme/convert-job')
 const bullTs = createConnection(BULL_TS)
 const bullRs = createConnection(BULL_RS)
 await bullTs.flushdb()
@@ -213,6 +214,8 @@ await bullRs.flushdb()
 // TS's queues as admin's lib/api.ts makes them; a replay on the Rust copy queues on the Rust db.
 const queuesOn = (url: string) => ({
   themeScreenshots: new Queue(THEME_SCREENSHOT_QUEUE, { connection: createConnection(url) }),
+  // themes2: `themes.code.publish` / `publishAll` queue the theme convert job for an imported theme.
+  themeConvert: new Queue(THEME_CONVERT_QUEUE, { connection: createConnection(url) }),
   automationSteps: new Queue(AUTOMATION_STEP_QUEUE, { connection: createConnection(url) }),
   // outside-meta: the sales channel sync queue (@commerce/core CHANNEL_SYNC_QUEUE).
   channelSync: new Queue('{channels}-sync', { connection: createConnection(url) }),
@@ -447,6 +450,17 @@ const mask = (v: unknown): unknown => {
     // A pixel test event the app sends itself gets a random (v4) event id on each copy; ids a case seeds keep theirs.
     if ('event_name' in o && 'connection_id' in o && o.origin === 'test' && typeof o.event_id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4/.test(o.event_id) && !Object.values(ids).includes(o.event_id)) v = { ...(v as object), event_id: '<random>' }
     if (typeof o.action === 'string' && o.action.startsWith('shipping.packages.') && typeof o.resource_id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4/.test(o.resource_id)) v = { ...o, resource_id: '<random>' }
+    // themes2: a saved custom section's id is crypto.randomUUID() (v4) in TS, gen_random_uuid() in Rust.
+    const newV4 = (s: unknown) => typeof s === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(s) && !Object.values(ids).includes(s)
+    if ('block' in o && 'name' in o && 'thumbnail' in o && 'createdAt' in o && newV4(o.id)) v = { ...o, id: '<random>' }
+    if (o.action === 'themes.customSections.save') {
+      const j = o.json && typeof o.json === 'object' ? (o.json as Record<string, unknown>) : null
+      v = {
+        ...o,
+        ...(newV4(o.resource_id) ? { resource_id: '<random>' } : {}),
+        ...(j && newV4(j.id) ? { json: { ...j, id: '<random>' } } : {}),
+      }
+    }
     return Object.fromEntries(
       Object.entries(v as object)
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -541,7 +555,7 @@ async function fix1915(path: string, t: { status: number; body: unknown }) {
   const reg = getRegistries().forStore(row?.apps?.installed ?? [])[kind] as { get(id: string): unknown }
   for (const [id, cfg] of Object.entries(j.providers)) {
     if (reg.get(id.split('~')[0] as string) || !cfg || typeof cfg !== 'object') continue
-    for (const [k, v] of Object.entries(cfg)) if (typeof v === 'string' && v) cfg[k] = `••••${v.slice(-4)}`
+    for (const [k, v] of Object.entries(cfg)) if (typeof v === 'string' && v) cfg[k] = `â€¢â€¢â€¢â€¢${v.slice(-4)}`
   }
 }
 type Result = { name: string; path: string; ok: boolean; answer: boolean; db: boolean; kind: 'port' | 'fallback'; note: string; touched: string[] }
@@ -607,7 +621,7 @@ if (want('blog')) {
   await write('createBlog: every field', 'blog.createBlog', { title: ' Tips ', handle: 'news', commentPolicy: 'open', templateSuffix: 'alt', seoTitle: ' SEO ', seoDescription: '' })
   await write('createBlog: punctuation title', 'blog.createBlog', { title: '--Hello,  World!!--' })
   await write('createBlog: blank title (zod)', 'blog.createBlog', { title: '   ' }, 'fallback')
-  await write('createBlog: non-ASCII title', 'blog.createBlog', { title: 'Café news' }, 'fallback')
+  await write('createBlog: non-ASCII title', 'blog.createBlog', { title: 'CafÃ© news' }, 'fallback')
   await write('createBlog: bad handle (zod)', 'blog.createBlog', { title: 'X', handle: 'Bad Handle' }, 'fallback')
   await write('updateBlog: title', 'blog.updateBlog', { id: fid('B2'), write: { title: 'Guides renamed' } })
   await write('updateBlog: taken handle gets -2', 'blog.updateBlog', { id: fid('B2'), write: { title: 'Guides', handle: 'news', commentPolicy: 'moderated', templateSuffix: 'x', seoTitle: 't' } })
@@ -740,11 +754,11 @@ if (want('content-types')) {
   await write('createDefinition: reserved handle', 'metaobjects.createDefinition', { name: 'X', type: 'new', fields: [] })
   await write('createDefinition: every rule problem', 'metaobjects.createDefinition', { name: 'Bad', displayNameKey: 'zz', fields: [field('a', 'A', 'boolean', { list: true }), field('a', 'A2', 'number_integer', { validations: { min: '1', max: 'x' } }), field('d', 'D', 'date', { validations: { min: '2023-02-29', max: 5 } }), field('c', 'C', 'choice', { validations: { choices: ['p', 'p'], currency: 'USD' } }), field('r', 'R', 'metaobject_reference', { validations: { metaobjectDefinitionId: NOPE } }), field('m', 'M', 'measurement', { validations: { ratingMax: 3, minLength: 5, maxLength: 2 } }), field('g', 'G', 'group', { validations: { subfields: [] } }), field('t', 'T', 'single_line_text', { validations: { subfields: [], min: 3, max: 1 } })] })
   await write('createDefinition: rule content type not a uuid (zod)', 'metaobjects.createDefinition', { name: 'X', fields: [field('r', 'R', 'metaobject_reference', { validations: { metaobjectDefinitionId: 'not-a-uuid' } })] }, 'fallback')
-  await write('createDefinition: non-ASCII name', 'metaobjects.createDefinition', { name: 'Café', fields: [] }, 'fallback')
+  await write('createDefinition: non-ASCII name', 'metaobjects.createDefinition', { name: 'CafÃ©', fields: [] }, 'fallback')
   await write('createDefinition: bad key (zod)', 'metaobjects.createDefinition', { name: 'X', fields: [field('Bad Key', 'A', 'single_line_text')] }, 'fallback')
   await write('fromPreset: faq', 'metaobjects.fromPreset', { preset: 'faq' })
   await write('fromPreset: size guide, own name', 'metaobjects.fromPreset', { preset: 'size_guide', name: ' Parity sizes ' })
-  await write('fromPreset: Hindi name', 'metaobjects.fromPreset', { preset: 'lookbook', name: 'लुकबुक' })
+  await write('fromPreset: Hindi name', 'metaobjects.fromPreset', { preset: 'lookbook', name: 'à¤²à¥à¤•à¤¬à¥à¤•' })
   await write('fromPreset: unknown (zod)', 'metaobjects.fromPreset', { preset: 'nope' }, 'fallback')
   await write('updateDefinition: add a field', 'metaobjects.updateDefinition', { id: fid('D1'), write: { name: 'Parity FAQ', fields: [field('q', 'Question', 'single_line_text'), field('n', 'Count', 'number_integer'), field('a', 'Answer', 'multi_line_text')] } })
   await write('updateDefinition: filled field changes type', 'metaobjects.updateDefinition', { id: fid('D1'), write: { name: 'Parity FAQ', fields: [field('q', 'Question', 'multi_line_text')] } })
@@ -925,10 +939,10 @@ if (want('entries')) {
   await write('createEntry: unknown content type', 'metaobjects.createEntry', { definitionId: NOPE2, fields: {} })
   await write('createEntry: more value problems', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'x'.repeat(41), stars: 6, w: { value: -1, unit: 'kg' }, lnk: { url: '/a', label: 'x'.repeat(201) }, price: { amount: -5 }, tags: 'notalist', rows: 'x', n: '1.5', u: 'nope' } })
   await write('createEntry: second problem set', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'ok', rows: [{ name: 'a' }, 'x'], tags: [5], dec: '1e3', at: '2026-10-02T10:00:05.5Z', c: ' #A1B2C3 ' } })
-  await write('createEntry: non-ASCII handle', 'metaobjects.createEntry', { definitionId: fid('D3'), handle: 'Café', fields: { q: 'x' } }, 'fallback')
+  await write('createEntry: non-ASCII handle', 'metaobjects.createEntry', { definitionId: fid('D3'), handle: 'CafÃ©', fields: { q: 'x' } }, 'fallback')
   await write('createEntry: definition not a uuid (zod)', 'metaobjects.createEntry', { definitionId: 'x', fields: {} }, 'fallback')
   await write('createEntry: 30 February', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'x', at: '2026-02-30T10:00Z' } }, 'fallback')
-  await write('createEntry: non-ASCII link', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'x', u: 'https://bücher.de' } }, 'fallback')
+  await write('createEntry: non-ASCII link', 'metaobjects.createEntry', { definitionId: fid('D3'), fields: { q: 'x', u: 'https://bÃ¼cher.de' } }, 'fallback')
   await write('updateEntry: values, same handle', 'metaobjects.updateEntry', { id: fid('E2'), write: { definitionId: fid('D3'), handle: 'alpha', fields: { q: 'Alpha new', n: 3 } } })
   await write('updateEntry: new handle', 'metaobjects.updateEntry', { id: fid('E2'), write: { definitionId: fid('D3'), handle: 'Alpha 2', status: 'draft', fields: { q: 'Alpha' } } })
   await write('updateEntry: no handle keeps', 'metaobjects.updateEntry', { id: fid('E3'), write: { definitionId: fid('D3'), fields: { q: 'Three' } } })
@@ -967,7 +981,7 @@ if (want('collections')) {
   await write('collections.create: automatic, no condition', 'collections.create', { title: 'X', kind: 'automatic' })
   await write('collections.create: product missing', 'collections.create', { title: 'X', kind: 'manual', productIds: [NOPE2] }, 'fallback')
   await write('collections.create: product twice', 'collections.create', { title: 'X', kind: 'manual', productIds: [P1, P1] }, 'fallback')
-  await write('collections.create: non-ASCII title', 'collections.create', { title: 'Café', kind: 'manual' }, 'fallback')
+  await write('collections.create: non-ASCII title', 'collections.create', { title: 'CafÃ©', kind: 'manual' }, 'fallback')
   await write('collections.update: title + members', 'collections.update', { id: fid('CM'), write: { title: 'Parity manual 2', productIds: [P2], seoDescription: null } })
   await write('collections.update: new handle', 'collections.update', { id: fid('CM'), write: { handle: 'parity-manual-new' } })
   await write('collections.update: auto to manual', 'collections.update', { id: fid('CA'), write: { kind: 'manual', productIds: [P1] } })
@@ -986,7 +1000,7 @@ if (want('locations')) {
   await write('updateLocation: line2 sent', 'inventory.updateLocation', { id: LOC, name: 'Main', line2: 'Block B' })
   await write('updateLocation: bad state', 'inventory.updateLocation', { id: LOC, name: 'Main', stateCode: 'ZZ' })
   await write('updateLocation: unknown', 'inventory.updateLocation', { id: NOPE2, name: 'Main' })
-  await write('updateLocation: non-ASCII state', 'inventory.updateLocation', { id: LOC, name: 'Main', stateCode: 'é' }, 'fallback')
+  await write('updateLocation: non-ASCII state', 'inventory.updateLocation', { id: LOC, name: 'Main', stateCode: 'Ã©' }, 'fallback')
 }
 
 if (want('stock') && V1 && V2 && LOC) {
@@ -1137,7 +1151,7 @@ if (want('stockdocs') && LOC) {
   await write('suppliers.save: edit with contacts', 'suppliers.save', { id: fid('SU1'), name: 'Parity Traders Co', contacts: [] })
   await write('suppliers.save: unknown', 'suppliers.save', { id: NOPE2, name: 'Nobody here' })
   await write('suppliers.save: phone (libphonenumber hook)', 'suppliers.save', { name: 'Phone Co', phone: ' 98765 43210 ' }, 'fallback')
-  await write('suppliers.save: non-ASCII name', 'suppliers.save', { name: 'Café supplies' }, 'fallback')
+  await write('suppliers.save: non-ASCII name', 'suppliers.save', { name: 'CafÃ© supplies' }, 'fallback')
   await write('suppliers.bulkUpdate: currency + terms', 'suppliers.bulkUpdate', { ids: [fid('SU1'), NOPE2], currency: 'USD', paymentTerms: ' net 15 ' })
   await write('suppliers.bulkUpdate: clear terms', 'suppliers.bulkUpdate', { ids: [fid('SU1')], country: 'us', paymentTerms: '' })
   await write('suppliers.bulkUpdate: nothing', 'suppliers.bulkUpdate', { ids: [fid('SU1')] })
@@ -1522,7 +1536,7 @@ if (want('settings7')) {
   await write('markets.create: own domain', 'markets.create', { name: 'Dom', countries: ['US'], currency: 'USD', storeDomainId: NOPE2 }, 'fallback')
   await write('markets.create: language', 'markets.create', { name: 'Lang', countries: ['US'], currency: 'USD', locale: 'xx' }, 'fallback')
   await write('markets.create: zero rate', 'markets.create', { name: 'Zero', countries: ['US'], currency: 'USD', manualRate: '0.00' }, 'fallback')
-  await write('markets.create: non-ASCII name', 'markets.create', { name: 'Ümlaut', countries: ['AT'], currency: 'EUR' }, 'fallback')
+  await write('markets.create: non-ASCII name', 'markets.create', { name: 'Ãœmlaut', countries: ['AT'], currency: 'EUR' }, 'fallback')
   await write('markets.update', 'markets.update', { id: fid('iMG'), name: 'Gulf 2', countries: ['AE', 'OM'], manualRate: '0.05', locales: ['ar', 'en'] })
   await write('markets.update: primary prices', 'markets.update', { id: fid('iMP'), currency: 'USD' })
   await write('markets.update: primary name', 'markets.update', { id: fid('iMP'), name: 'Bharat', locales: ['hi'] })
@@ -1642,7 +1656,7 @@ if (want('orders2')) {
   await write('orders.tagMany: add', 'orders.tagMany', { ids: [O1, O2, NOPE2], tags: [' VIP ', 'vip', 'Gift'], action: 'add' })
   await write('orders.tagMany: add again', 'orders.tagMany', { ids: [O1], tags: ['gift', 'New'], action: 'add' })
   await write('orders.tagMany: remove', 'orders.tagMany', { ids: [O1, O2, O3], tags: ['GIFT', 'nothing'], action: 'remove' })
-  await write('orders.tagMany: non-ASCII', 'orders.tagMany', { ids: [O1], tags: ['Café'], action: 'add' }, 'fallback')
+  await write('orders.tagMany: non-ASCII', 'orders.tagMany', { ids: [O1], tags: ['CafÃ©'], action: 'add' }, 'fallback')
   await write('orders.tagMany: no ids (zod)', 'orders.tagMany', { ids: [], tags: ['a'], action: 'add' }, 'fallback')
   await write('orders.archiveMany: archive', 'orders.archiveMany', { ids: [O1, O2, ODRAFT, NOPE2, O1].filter(Boolean), archived: true })
   await write('orders.archiveMany: again', 'orders.archiveMany', { ids: [O1], archived: true })
@@ -1675,7 +1689,7 @@ if (want('orders2')) {
   await write('serials.correct: blank', 'serials.correct', { id: fid('o2S1'), serial: ' \t ' })
   await write('serials.correct: too long', 'serials.correct', { id: fid('o2S1'), serial: 'A'.repeat(101) })
   await write('serials.correct: unknown', 'serials.correct', { id: NOPE2, serial: 'X1' })
-  await write('serials.correct: non-ASCII', 'serials.correct', { id: fid('o2S1'), serial: 'Ü-1' }, 'fallback')
+  await write('serials.correct: non-ASCII', 'serials.correct', { id: fid('o2S1'), serial: 'Ãœ-1' }, 'fallback')
   await write('serials.writeOff', 'serials.writeOff', { ids: [fid('o2S1'), fid('o2S2'), fid('o2S3'), fid('o2S4'), fid('o2S7'), NOPE2], reason: '  dropped  ' })
   await write('serials.writeOff: removed already', 'serials.writeOff', { ids: [fid('o2S6')] })
   await write('serials.writeOff: no reason', 'serials.writeOff', { ids: [fid('o2S5')], reason: '  ' })
@@ -1904,7 +1918,7 @@ if (want('apps')) {
   await write('cartUpsell.setTraffic', 'cartUpsell.setTraffic', { percent: 30 })
   await write('cartUpsell.setTraffic: 100 (zod)', 'cartUpsell.setTraffic', { percent: 100 }, 'fallback')
   await write('cartUpsell.setDiscountLive: off', 'cartUpsell.setDiscountLive', { id: ap('D1'), live: false })
-  await write('cartUpsell.setDiscountLive: not the app’s', 'cartUpsell.setDiscountLive', { id: ap('D2'), live: false })
+  await write('cartUpsell.setDiscountLive: not the appâ€™s', 'cartUpsell.setDiscountLive', { id: ap('D2'), live: false })
   await write('cartUpsell.keepApprovedSuggestion', 'cartUpsell.keepApprovedSuggestion', { productId: P1 })
   await write('cartUpsell.keepApprovedSuggestion: none', 'cartUpsell.keepApprovedSuggestion', { productId: P2 })
   await write('cartUpsell.saveNeverSuggest', 'cartUpsell.saveNeverSuggest', { productIds: [P1, P1, NOPE2] })
@@ -2043,7 +2057,7 @@ if (want('apps2')) {
   await write('cartUpsell.deactivateCart: main', 'cartUpsell.deactivateCart', { id: aq('CA') })
   await write('cartUpsell.deleteCart: main, another takes over', 'cartUpsell.deleteCart', { id: aq('CA') }, 'fallback')
   await write('cartUpsell.deleteDiscount', 'cartUpsell.deleteDiscount', { id: aq('D4') })
-  await write('cartUpsell.deleteDiscount: not the app’s', 'cartUpsell.deleteDiscount', { id: aq('D5') })
+  await write('cartUpsell.deleteDiscount: not the appâ€™s', 'cartUpsell.deleteDiscount', { id: aq('D5') })
   await write('cartUpsell.deleteDiscount: unknown', 'cartUpsell.deleteDiscount', { id: NOPE2 })
   // Affiliates
   await write('affiliates.remove', 'affiliates.remove', { id: aq('AF') })
@@ -2104,7 +2118,7 @@ if (want('apps3')) {
   await fresh()
   // saveDraft
   await write('cartUpsell.saveDraft: main', 'cartUpsell.saveDraft', { config: { settings: { title: ' My cart ' }, sections: [{ key: 'notes', enabled: true }, { key: 'checkout', enabled: false }] } })
-  await write('cartUpsell.saveDraft: cart, ids are the server’s', 'cartUpsell.saveDraft', { cartId: ar('CC'), config: { upsells: { discountId: NOPE2 } } })
+  await write('cartUpsell.saveDraft: cart, ids are the serverâ€™s', 'cartUpsell.saveDraft', { cartId: ar('CC'), config: { upsells: { discountId: NOPE2 } } })
   await write('cartUpsell.saveDraft: custom HTML (sanitize-html)', 'cartUpsell.saveDraft', { config: { custom: { html: '<b>Hi</b>' } } }, 'fallback')
   await write('cartUpsell.saveDraft: bad config', 'cartUpsell.saveDraft', { config: { settings: { widthRem: 'x' } } }, 'fallback')
   await write('cartUpsell.saveDraft: duplicate break quantities (refine)', 'cartUpsell.saveDraft', { config: { productOffers: { breaks: [{ id: 'brk2', tiers: [{ quantity: 2, percent: 0, label: 'A' }, { quantity: 2, percent: 10, label: 'B' }] }] } } }, 'fallback')
@@ -2321,7 +2335,7 @@ if (want('apps6')) {
     await sql`delete from affiliate_commission where store_id = ${storeId}`
     await sql`delete from affiliate_blocklist where store_id = ${storeId}`
     await sql`insert into affiliate (id, store_id, code, name, status, payout_hint, has_pan, gst_registered, created_at, updated_at) values
-      (${au('B1')}, ${storeId}, 'auone', 'Payee One', 'approved', 'UPI ab•••@okaxis', true, false, ${past}, ${past}),
+      (${au('B1')}, ${storeId}, 'auone', 'Payee One', 'approved', 'UPI abâ€¢â€¢â€¢@okaxis', true, false, ${past}, ${past}),
       (${au('B2')}, ${storeId}, 'autwo', 'No Details', 'approved', null, false, false, ${past}, ${past}),
       (${au('B3')}, ${storeId}, 'authree', 'GST Payee', 'approved', 'Bank account ending 1234', true, true, ${past}, ${past})`
     await sql`insert into affiliate_payout (id, store_id, affiliate_id, gross_paise, tds_paise, clawback_paise, gst_paise, net_paise, status, created_at) values
@@ -2646,7 +2660,7 @@ if (want('catalog10')) {
   await write('products.bulkEdit: bundle stock cell', 'products.bulkEdit', { rows: [{ variantId: fid('mVB'), stock: { [loc]: 5 } }] })
   await write('products.bulkEdit: bundle same count', 'products.bulkEdit', { rows: [{ variantId: fid('mVB'), stock: { [loc]: 1 } }] })
   await write('products.bulkEdit: component stock cell', 'products.bulkEdit', { rows: [{ variantId: fid('mV2'), stock: { [loc]: 5 } }] })
-  // Bundle stock through the routed adjustStock (kit_writes_orders4): mVB is made of 2 × mV2.
+  // Bundle stock through the routed adjustStock (kit_writes_orders4): mVB is made of 2 Ã— mV2.
   await write('inventory.edit: bundle adjust', 'inventory.edit', { variantId: fid('mVB'), locationId: loc, mode: 'adjust', value: 1, reason: 'received', note: 'Box' })
   await write('inventory.edit: bundle set (mirrors)', 'inventory.edit', { variantId: fid('mVB'), locationId: loc, mode: 'set', value: 9, reason: 'correction' })
   await write('inventory.edit: bundle part down', 'inventory.edit', { variantId: fid('mV2'), locationId: loc, mode: 'adjust', value: -7, reason: 'damaged' })
@@ -2751,7 +2765,7 @@ if (want('catalog12')) {
   const row = (o: Record<number, string>) => header.map((_, k) => o[k] ?? '')
   const rows = [
     header,
-    row({ 0: 'parity-q-new', 1: 'Parity Q, new', 2: '<p>Hello <b>there</b></p><P>Line&nbsp;two<BR />three &amp; "more"\nstill</p>', 3: 'Parity', 4: 'Mouse', 5: 'Gaming, gaming , Wireless', 6: 'TRUE', 7: 'Colour', 8: 'Black', 9: 'Size', 10: 'M', 11: 'PQ-BLK-M', 12: '85', 13: '5', 14: '₹1,299.00', 15: '1499', 17: 'TRUE', 18: 'https://x.test/a.jpg', 19: '700', 20: 'zzz' }),
+    row({ 0: 'parity-q-new', 1: 'Parity Q, new', 2: '<p>Hello <b>there</b></p><P>Line&nbsp;two<BR />three &amp; "more"\nstill</p>', 3: 'Parity', 4: 'Mouse', 5: 'Gaming, gaming , Wireless', 6: 'TRUE', 7: 'Colour', 8: 'Black', 9: 'Size', 10: 'M', 11: 'PQ-BLK-M', 12: '85', 13: '5', 14: 'â‚¹1,299.00', 15: '1499', 17: 'TRUE', 18: 'https://x.test/a.jpg', 19: '700', 20: 'zzz' }),
     row({ 0: 'parity-q-new', 8: 'White', 10: 'M', 11: 'PQ-WHT-M', 12: '85.5', 13: '-3', 14: '1299.5', 16: 'false' }),
     row({ 0: 'parity-q-new', 18: 'https://x.test/b.jpg' }),
     row({ 0: 'parity-q-new', 8: 'Black', 10: 'M', 11: 'PQ-DUP', 14: '1' }),
@@ -2974,7 +2988,7 @@ if (want('orders3')) {
   await write('returns.restock: one scanned', 'returns.restock', { id: fid('o3R9'), serials: [' p3-005 ', 'P3-005'] })
   await write('returns.restock: holds exchange stock', 'returns.restock', { id: fid('o3R10') }, 'fallback')
   await write('returns.restock: unknown', 'returns.restock', { id: NOPE2 })
-  await write('returns.restock: non-ASCII scan, nothing left to move', 'returns.restock', { id: fid('o3R1'), serials: ['Ü1'] })
+  await write('returns.restock: non-ASCII scan, nothing left to move', 'returns.restock', { id: fid('o3R1'), serials: ['Ãœ1'] })
   await write('returns.restock: bad id (zod)', 'returns.restock', { id: 'x' }, 'fallback')
   // returns.receive
   await write('returns.receive: good, restocks by the rule', 'returns.receive', { id: fid('o3R2'), condition: 'good', note: '  boxed  ' })
@@ -2987,7 +3001,7 @@ if (want('orders3')) {
   await write('returns.receive: requested', 'returns.receive', { id: fid('o3R11'), condition: 'good' })
   await write('returns.receive: exchange already sent', 'returns.receive', { id: fid('o3R7'), condition: 'good' }, 'fallback')
   await write('returns.receive: unknown', 'returns.receive', { id: NOPE2, condition: 'good' })
-  await write('returns.receive: non-ASCII scan', 'returns.receive', { id: fid('o3R4'), condition: 'good', serials: ['Ü1'] }, 'fallback')
+  await write('returns.receive: non-ASCII scan', 'returns.receive', { id: fid('o3R4'), condition: 'good', serials: ['Ãœ1'] }, 'fallback')
   await write('returns.receive: bad condition (zod)', 'returns.receive', { id: fid('o3R4'), condition: 'new' }, 'fallback')
   // serials.add
   await write('serials.add: typed and pasted', 'serials.add', {
@@ -3003,7 +3017,7 @@ if (want('orders3')) {
   await write('serials.add: too many', 'serials.add', { variantId: VW, serials: ['A1'], list: Array.from({ length: 1000 }, (_, i) => `M${i}`).join('\n') })
   await write('serials.add: unknown location', 'serials.add', { variantId: VW, serials: ['P3A-LOC'], locationId: NOPE2 }, 'fallback')
   await write('serials.add: nothing (zod refine)', 'serials.add', { variantId: VW, list: '   ' }, 'fallback')
-  await write('serials.add: non-ASCII', 'serials.add', { variantId: VW, serials: ['Ä-1'] }, 'fallback')
+  await write('serials.add: non-ASCII', 'serials.add', { variantId: VW, serials: ['Ã„-1'] }, 'fallback')
   // serials.importRows (heavy 'bulk')
   await write('serials.importRows: mixed file', 'serials.importRows', {
     rows: [
@@ -3342,7 +3356,7 @@ if (want('orders5')) {
       await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved) select ${fid(`o5IL${v}`)}, ${storeId}, ${v}, ${LOC}, 0, 0 where not exists (select 1 from inventory_level where variant_id = ${v} and location_id = ${LOC})`
       await sql`update inventory_level set on_hand = ${onHand}, reserved = ${reserved}, fulfils_online = true where variant_id = ${v} and location_id = ${LOC}`
     }
-    // VB is made from 2 × VC1 and 1 × VC2; VX from #1's variant.
+    // VB is made from 2 Ã— VC1 and 1 Ã— VC2; VX from #1's variant.
     await sql`insert into variant_component (id, store_id, variant_id, component_variant_id, quantity) values
       (${fid('o5VC1')}, ${storeId}, ${VB}, ${VC1}, 2),
       (${fid('o5VC2')}, ${storeId}, ${VB}, ${VC2}, 1),
@@ -3454,7 +3468,7 @@ if (want('content5')) {
     await sql`insert into page (id, store_id, handle, title, data, published_at) values
       (${k('PL')}, ${storeId}, 'c5-live', 'C5 live', '{}'::jsonb, ${past}),
       (${k('PH')}, ${storeId}, 'c5-hidden', 'C5 hidden', '{}'::jsonb, null),
-      (${k('PU')}, ${storeId}, 'c5-Ã¼nÃ¯ code', 'C5 unicode', '{}'::jsonb, ${past})`
+      (${k('PU')}, ${storeId}, 'c5-ÃƒÂ¼nÃƒÂ¯ code', 'C5 unicode', '{}'::jsonb, ${past})`
     await sql`insert into automation_workflow (id, store_id, name, status, origin, trigger_type, draft_definition, created_at, updated_at) values
       (${k('W')}, ${storeId}, 'Parity c5 runs', 'on', 'automations', 'order.paid', ${sql.json(def('order.paid') as never)}, ${past}, ${past})`
     await sql`insert into automation_version (id, store_id, workflow_id, number, definition, published_at) values (${k('V')}, ${storeId}, ${k('W')}, 1, ${sql.json(def('order.paid') as never)}, ${past})`
@@ -4004,7 +4018,7 @@ if (want('orders13')) {
   await write('orders.takeOver: cancelled import', 'orders.takeOver', { orderId: I3?.id })
   await write('orders.takeOver: unknown', 'orders.takeOver', { orderId: NOPE2 })
   await write('customerAccounts.saveApp: facebook', 'customerAccounts.saveApp', { provider: 'facebook', fields: { appId: ' 123 ', appSecret: 'fb-secret' } })
-  await write('customerAccounts.saveApp: google with the secret masked', 'customerAccounts.saveApp', { provider: 'google', fields: { clientId: 'g-new', clientSecret: '••••-old' } })
+  await write('customerAccounts.saveApp: google with the secret masked', 'customerAccounts.saveApp', { provider: 'google', fields: { clientId: 'g-new', clientSecret: 'â€¢â€¢â€¢â€¢-old' } })
   await write('customerAccounts.saveApp: missing fields', 'customerAccounts.saveApp', { provider: 'apple', fields: { teamId: 'T1' } })
   await write('preorders.campaigns.create: plain', 'preorders.campaigns.create', { name: ' Spring drop ', productIds: products.slice(0, 2), members: products[0] ? [{ productId: products[0], variantIds: pv ? [pv.id] : [], limit: 5 }] : [], variantLimits: pv ? [{ variantId: pv.id, limit: 3 }] : [] })
   await write('preorders.campaigns.create: deposit and discount', 'preorders.campaigns.create', { name: 'Deposit', paymentMode: 'fixed', depositPaise: 50000, discountType: 'percentage', discountValue: 10, shipsInDays: 30, channels: ['online_store'] })
@@ -4268,7 +4282,7 @@ if (want('content9') && fakeS3) {
   }
   await s3write('presign: not an image or mp4', 'media.presign', { filename: 'a.html', contentType: 'text/html', size: 8 })
   await s3write('presign: a photo over 10 MB', 'media.presign', { filename: 'big.jpg', contentType: 'IMAGE/JPEG', size: 11 * 1024 * 1024 })
-  await s3write('presign: a non-ASCII name', 'media.presign', { filename: 'café.png', contentType: 'image/png', size: 8 }, 'fallback')
+  await s3write('presign: a non-ASCII name', 'media.presign', { filename: 'cafÃ©.png', contentType: 'image/png', size: 8 }, 'fallback')
 
   // ---- media.confirm ----
   const seed = (key: string, type: string, body = png) => () => s3.seed(key, body, type)
@@ -4632,17 +4646,17 @@ if (want('settings9')) {
   await write('store.updateGeneral: email (hands back)', 'store.updateGeneral', { name: 'S9', contactEmail: 'a@b.co', contactPhone: '', address: {}, timezone: 'Asia/Kolkata' }, 'fallback')
   // Zod refuses {} on both sides; Rust hands a refusal back so TS words the issues.
   await write('store.updateTheme: unchanged settings', 'store.updateTheme', {}, 'fallback')
-  // Notification and courier settings: secrets are compared decrypted (mask's <enc:…>).
+  // Notification and courier settings: secrets are compared decrypted (mask's <enc:â€¦>).
   await write('store.updateNotifications: log channel', 'store.updateNotifications', { enabled: ['log'], providers: { log: {} } })
   await write('store.updateNotifications: WhatsApp keys saved, not on', 'store.updateNotifications', { enabled: ['log'], providers: { log: {}, whatsapp: { phoneNumberId: '1234567890', accessToken: 'EAAG-parity-token-9876' } } })
-  await write('store.updateNotifications: masked token kept', 'store.updateNotifications', { enabled: ['log'], providers: { log: {}, whatsapp: { phoneNumberId: '1234567890', accessToken: '••••9876' } } })
-  await write('store.updateNotifications: WhatsApp on, bad id', 'store.updateNotifications', { enabled: ['whatsapp'], providers: { whatsapp: { phoneNumberId: 'abc', accessToken: '••••9876' } } })
+  await write('store.updateNotifications: masked token kept', 'store.updateNotifications', { enabled: ['log'], providers: { log: {}, whatsapp: { phoneNumberId: '1234567890', accessToken: 'â€¢â€¢â€¢â€¢9876' } } })
+  await write('store.updateNotifications: WhatsApp on, bad id', 'store.updateNotifications', { enabled: ['whatsapp'], providers: { whatsapp: { phoneNumberId: 'abc', accessToken: 'â€¢â€¢â€¢â€¢9876' } } })
   await write('store.updateNotifications: SES missing fields', 'store.updateNotifications', { enabled: ['ses'], providers: { ses: { region: '', fromEmail: 'nope' } } })
   await write('store.updateNotifications: unknown channel', 'store.updateNotifications', { enabled: ['pigeon'], providers: {} })
   await write('store.updateShipping: courier keys saved, not on', 'store.updateShipping', { enabled: ['fake'], providers: { delhivery: { apiToken: 'dlv-parity-token-1234', clientName: 'Parity', pickupLocationName: 'Home', originPincode: '110001' } } })
-  await write('store.updateShipping: masked token, base URL moved', 'store.updateShipping', { enabled: [], providers: { delhivery: { apiToken: '••••1234', baseUrl: 'https://evil.example.com' } } })
-  await write('store.updateShipping: Delhivery on, bad base URL', 'store.updateShipping', { enabled: ['delhivery'], providers: { delhivery: { apiToken: '••••1234', clientName: 'Parity', pickupLocationName: 'Home', originPincode: '110001', baseUrl: 'http://track.delhivery.com' } } })
-  await write('store.updateShipping: Delhivery on', 'store.updateShipping', { enabled: ['delhivery'], providers: { delhivery: { apiToken: '••••1234', clientName: 'Parity', pickupLocationName: 'Home', originPincode: '110 001' } } })
+  await write('store.updateShipping: masked token, base URL moved', 'store.updateShipping', { enabled: [], providers: { delhivery: { apiToken: 'â€¢â€¢â€¢â€¢1234', baseUrl: 'https://evil.example.com' } } })
+  await write('store.updateShipping: Delhivery on, bad base URL', 'store.updateShipping', { enabled: ['delhivery'], providers: { delhivery: { apiToken: 'â€¢â€¢â€¢â€¢1234', clientName: 'Parity', pickupLocationName: 'Home', originPincode: '110001', baseUrl: 'http://track.delhivery.com' } } })
+  await write('store.updateShipping: Delhivery on', 'store.updateShipping', { enabled: ['delhivery'], providers: { delhivery: { apiToken: 'â€¢â€¢â€¢â€¢1234', clientName: 'Parity', pickupLocationName: 'Home', originPincode: '110 001' } } })
   await write('store.updateShipping: origin PIN set by the merchant', 'store.updateShipping', { enabled: ['fake'], providers: {}, policy: { originPincode: '560001' }, originPincodeSet: true })
   await write('store.updateShipping: bad origin PIN (zod)', 'store.updateShipping', { enabled: [], providers: {}, policy: { originPincode: '012345' } }, 'fallback')
 }
@@ -6244,7 +6258,7 @@ async function aiCase(name: string, path: string, input: unknown, expect: 'port'
     let at = 0
     while (at < a.length && a[at] === b[at]) at++
     r.ok = false
-    r.note = `requests differ (${sent.ts.length} ts / ${sent.rs.length} rs) at ${at}: ts …${a.slice(Math.max(0, at - 60), at + 140)} | rs …${b.slice(Math.max(0, at - 60), at + 140)} ${r.note}`
+    r.note = `requests differ (${sent.ts.length} ts / ${sent.rs.length} rs) at ${at}: ts â€¦${a.slice(Math.max(0, at - 60), at + 140)} | rs â€¦${b.slice(Math.max(0, at - 60), at + 140)} ${r.note}`
   } else r.name += ` (${sent.ts.length} ts / ${sent.rs.length} rs requests, all same)`
 }
 if (want('ai1') && aiFake) {
@@ -6407,7 +6421,7 @@ if (want('outside-gsc') && fakes) {
   await outside('searchConsole.report: after disconnect', 'searchConsole.report', undefined)
   await setGsc(null)
 }
-// PW_ONLY=outside-pay (payments and EMI, unswept when written): Settings › Payments saves, the
+// PW_ONLY=outside-pay (payments and EMI, unswept when written): Settings â€º Payments saves, the
 // gateways' Test connection against the per-side local fakes (razorpay_fake.ts, gateway_fakes.ts;
 // each side's requests are compared), Connect Razorpay's state, emi.*.
 // The test-connection budget (5 per 5 minutes) is reset before each such call: Rust's in Redis,
@@ -6469,7 +6483,7 @@ if (want('outside-pay')) {
   // Test connection: each gateway with good keys, bad keys and the gateway down.
   await setPay(base)
   await limited('payments.testConnection: razorpay good', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: rzpFake.FAKE_KEY_SECRET } })
-  await limited('payments.testConnection: razorpay masked = saved', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: '••••cret' } })
+  await limited('payments.testConnection: razorpay masked = saved', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'â€¢â€¢â€¢â€¢cret' } })
   await limited('payments.testConnection: razorpay refused', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'wrong' } })
   await limited('payments.testConnection: razorpay down', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'pw-down-secret' } })
   await limited('payments.testConnection: razorpay bare 500', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'pw-blank-secret' } })
@@ -6501,7 +6515,7 @@ if (want('outside-pay')) {
   await setPay(base, ['cashfree'])
   await limited('payments.connect: not installed', 'payments.connect', { providerId: 'razorpay', fields: { keyId: KEY } })
 
-  // Live ⇄ Test and Active/Inactive.
+  // Live â‡„ Test and Active/Inactive.
   await setPay({ ...base, providers: { razorpay: rzpSaved } })
   await limited('payments.switchMode: no live keys', 'payments.switchMode', { providerId: 'razorpay', mode: 'live' })
   await limited('payments.switchMode: already test', 'payments.switchMode', { providerId: 'razorpay', mode: 'test' })
@@ -6542,7 +6556,7 @@ if (want('outside-pay')) {
   await setPay(base)
   await both((sql) => sql`insert into payment_gateway_health (store_id, gateway, unhealthy_since, last_error, updated_at) values (${storeId}, 'razorpay', ${past}, 'The api key provided is invalid', ${past})`)
   await pay('payments.gatewayAlerts: one refused gateway', 'payments.gatewayAlerts', undefined)
-  await limited('payments.connect: passing keys end the incident', 'payments.connect', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: '••••cret', webhookSecret: '••••hook' } })
+  await limited('payments.connect: passing keys end the incident', 'payments.connect', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'â€¢â€¢â€¢â€¢cret', webhookSecret: 'â€¢â€¢â€¢â€¢hook' } })
   await pay('payments.gatewayAlerts: none left', 'payments.gatewayAlerts', undefined)
 
   // Connect Razorpay: the signed state (masked: checked against SETTINGS_SECRET), the callback.
@@ -6606,7 +6620,7 @@ if (want('outside-pay')) {
   await both((sql) => sql`delete from store_domain where id in (${fid('pwDom1')}, ${fid('pwDom2')})`)
   await fresh()
 
-  // payments.testOrderLink: the ₹1 draft product (made once), a fresh cart, the signed link.
+  // payments.testOrderLink: the â‚¹1 draft product (made once), a fresh cart, the signed link.
   await pay('payments.testOrderLink: first time', 'payments.testOrderLink', undefined)
   await pay('payments.testOrderLink: product reused', 'payments.testOrderLink', undefined)
   await both((sql) => sql`update product set preorder_enabled = true where handle = 'payment-test' and store_id = ${storeId}`)
@@ -6638,17 +6652,17 @@ if (want('outside-pay')) {
   await pay('emi.tryVariant: gone', 'emi.tryVariant', { variantId: NOPE })
   await pay('emi.tryVariant: app off', 'emi.tryVariant', { variantId: fid('VX1') })
   await pay('emi.settings.save: on, every provider', 'emi.settings.save', { enabled: true, providers: ['razorpay', 'snapmint', 'velocity', 'cashfree'], minPricePaise: 100000, razorpay: { noCostMonths: [3, 6], minOrderPaise: 300000 } })
-  await pay('emi.tryVariant: ₹500 (below the lowest)', 'emi.tryVariant', { variantId: fid('VX1') })
-  await pay('emi.tryVariant: ₹900', 'emi.tryVariant', { variantId: fid('VY1') })
+  await pay('emi.tryVariant: â‚¹500 (below the lowest)', 'emi.tryVariant', { variantId: fid('VX1') })
+  await pay('emi.tryVariant: â‚¹900', 'emi.tryVariant', { variantId: fid('VY1') })
   await setPay({ enabled: ['razorpay', 'snapmint', 'velocity'], providers: { razorpay: rzpSaved, snapmint: { merchantId: 'SM_1', merchantKey: enc('k'), merchantToken: enc('t'), mode: 'test' }, velocity: { merchantId: 'VM1', apiKey: 'k', apiSecret: enc('s'), webhookSecret: enc('w'), emiType: 'pay_in_4', minOrderRupees: '500', maxOrderRupees: ' 1,00,000 ', mode: 'live' } }, methods: [{ id: 'emi', on: true }], adjustments: { snapmint: { type: 'fixed', value: 4900 } } }, ['razorpay', 'snapmint', 'velocity', 'emi-pay-later'], { enabled: true, providers: ['snapmint', 'velocity', 'razorpay'], minPricePaise: 50000, offersText: ' No cost EMI ', placements: { productPage: true, cart: true, checkout: true, tiles: true, offersLine: true, securedBy: false }, razorpay: { minOrderPaise: 0, noCostMonths: [12] } })
   await pay('emi.tryVariant: three providers, fee, velocity limits', 'emi.tryVariant', { variantId: fid('VY1') })
-  await pay('emi.tryVariant: ₹500', 'emi.tryVariant', { variantId: fid('VX1') })
+  await pay('emi.tryVariant: â‚¹500', 'emi.tryVariant', { variantId: fid('VX1') })
   await both((sql) => sql`delete from discount where id in (${fid('pwE1')}, ${fid('pwE2')}, ${fid('pwE3')}, ${fid('pwE4')}, ${fid('pwE5')}, ${fid('pwE6')})`)
   await setPay(base)
   maskHookSecret = false
   tsRateLimit = null
 }
-// PW_ONLY=outside-send / outside-send-ses (unswept when written): Settings → Notifications → Sender
+// PW_ONLY=outside-send / outside-send-ses (unswept when written): Settings â†’ Notifications â†’ Sender
 // email, and umami.report against the Umami fake. TS and api-rs each keep their own offline
 // identities (dev) or their own identities on the SES fake, so both sides see the same story.
 if ((want('outside-send') || want('outside-send-ses')) && fakes) {
@@ -6697,7 +6711,7 @@ if ((want('outside-send') || want('outside-send-ses')) && fakes) {
   await send(`sender ${tag}: check (dev verifies .test)`, 'notifications.checkSenderEmail', undefined)
   await send(`sender ${tag}: same domain, new name`, 'notifications.setSenderEmail', { email: `team@${d(sesMode ? 'p' : 'shop')}`, displayName: null })
   if (sesMode) {
-    await send('sender ses: new domain, verified at once (old removed)', 'notifications.setSenderEmail', { email: `shop@${d('v')}`, displayName: 'वाइमर्स' })
+    await send('sender ses: new domain, verified at once (old removed)', 'notifications.setSenderEmail', { email: `shop@${d('v')}`, displayName: 'à¤µà¤¾à¤‡à¤®à¤°à¥à¤¸' })
     await send('sender ses: verified without MAIL FROM', 'notifications.setSenderEmail', { email: `shop@${d('v-nomf')}` })
     await send('sender ses: check retries MAIL FROM', 'notifications.checkSenderEmail', undefined)
     await send('sender ses: create refused', 'notifications.setSenderEmail', { email: `shop@${d('bad')}` })
@@ -6779,7 +6793,7 @@ if ((want('outside-send') || want('outside-send-ses')) && fakes) {
   await report('umami.report: private address refused (error state)', { range: { key: '7d' } })
   await setUmami(null)
 }
-// PW_ONLY=outside-domains (domains round, unswept when written): Settings › Domains changes and the
+// PW_ONLY=outside-domains (domains round, unswept when written): Settings â€º Domains changes and the
 // Affiliates portal address with DOMAIN_PROVIDER=dev (no outside call). PW_ONLY=outside-domains-cf
 // (run it ALONE): the same flows with DOMAIN_PROVIDER=cloudflare, Cloudflare's custom hostnames on
 // fake_cloudflare.ts and DNS on fake_dns.ts (one provider per run: api-rs reads its env once).
@@ -6823,7 +6837,7 @@ if ((want('outside-domains') && !domainsCf) || domainsCf) {
   await outside('connect: platform root', 'domains.connect', { hostname: 'shop.waimers.store' })
   await outside('connect: the CNAME target', 'domains.connect', { hostname: 'shops.waimers.localhost' })
   await outside('connect: blank (zod)', 'domains.connect', { hostname: '   ' }, 'fallback')
-  await outside('connect: non-ASCII (hands back)', 'domains.connect', { hostname: 'café.test' }, 'fallback')
+  await outside('connect: non-ASCII (hands back)', 'domains.connect', { hostname: 'cafÃ©.test' }, 'fallback')
   if (!domainsCf) {
     await outside('connect: apex + www twin', 'domains.connect', { hostname: 'Brand-PW.test', includeWwwTwin: true })
     await syncDomains()
@@ -7327,7 +7341,7 @@ if (want('store1')) {
       (${k1('O1')}, ${storeId}, 'St1 option', ${sql.json({ speed: 'standard', strategy: 'cheapest' })}, 90, ${past}, ${past})`
     await sql`insert into delivery_route_rule (id, store_id, name, config, position, created_at, updated_at) values
       (${k1('R1')}, ${storeId}, 'St1 pads', ${sql.json({ target: { kind: 'collections', values: [C1] }, routes: [{ carrier: 'delhivery' }] })}, 90, ${past}, ${past})`
-    // A twin of C1 ("…s" dropped) with a product C1 leaves out.
+    // A twin of C1 ("â€¦s" dropped) with a product C1 leaves out.
     await sql`update collection set title = 'St1 Glass pads' where id = ${C1 as string}`
     await sql`update collection set title = 'st1 glasspad' where id = ${C2 as string}`
     await sql`delete from collection_product where collection_id in (${C1 as string}, ${C2 as string})`
@@ -7383,8 +7397,8 @@ if (want('store2')) {
   await write('store.storageMigrationStatus', 'store.storageMigrationStatus', undefined)
   await write('store.updateStorage: local only', 'store.updateStorage', { enabled: ['local'], providers: { local: {} } })
   await write('store.updateStorage: R2 keys saved, not on', 'store.updateStorage', { enabled: ['local'], providers: { local: {}, r2: { accountId: '0123456789abcdef0123456789abcdef', accessKeyId: 'st2-key', secretAccessKey: 'st2-secret-9876', bucket: 'b', publicBaseUrl: 'https://cdn.example.test' } } })
-  await write('store.updateStorage: masked secret kept', 'store.updateStorage', { enabled: ['local'], providers: { local: {}, r2: { accountId: '0123456789abcdef0123456789abcdef', accessKeyId: 'st2-key', secretAccessKey: '••••9876', bucket: 'b', publicBaseUrl: 'https://cdn.example.test' } } })
-  await write('store.updateStorage: R2 on, bad account', 'store.updateStorage', { enabled: ['r2'], providers: { r2: { accountId: 'nope', accessKeyId: 'k', secretAccessKey: '••••9876', bucket: 'b', publicBaseUrl: 'ftp://x' } } })
+  await write('store.updateStorage: masked secret kept', 'store.updateStorage', { enabled: ['local'], providers: { local: {}, r2: { accountId: '0123456789abcdef0123456789abcdef', accessKeyId: 'st2-key', secretAccessKey: 'â€¢â€¢â€¢â€¢9876', bucket: 'b', publicBaseUrl: 'https://cdn.example.test' } } })
+  await write('store.updateStorage: R2 on, bad account', 'store.updateStorage', { enabled: ['r2'], providers: { r2: { accountId: 'nope', accessKeyId: 'k', secretAccessKey: 'â€¢â€¢â€¢â€¢9876', bucket: 'b', publicBaseUrl: 'ftp://x' } } })
   await write('store.updateStorage: unknown provider', 'store.updateStorage', { enabled: ['pigeon'], providers: {} })
   await write('store.updateStorage: bad shape (zod)', 'store.updateStorage', { enabled: [''] }, 'fallback')
   await write('store.getStorage: after save', 'store.getStorage', undefined)
@@ -7471,7 +7485,7 @@ if (want('store4')) {
   await courierWrite('store.courierStates', 'store.courierStates', undefined)
   await courierWrite('store.verifyShipping', 'store.verifyShipping', undefined)
   await tested('store.testDelhiveryConnection: saved keys', 'store.testDelhiveryConnection', { fields: {} })
-  await tested('store.testDelhiveryConnection: masked token kept', 'store.testDelhiveryConnection', { fields: { apiToken: '••••real', clientName: 'PARITY' } })
+  await tested('store.testDelhiveryConnection: masked token kept', 'store.testDelhiveryConnection', { fields: { apiToken: 'â€¢â€¢â€¢â€¢real', clientName: 'PARITY' } })
   await tested('store.testDelhiveryConnection: token refused', 'store.testDelhiveryConnection', { fields: { apiToken: 'FAKE-BAD-TOKEN' } })
   await tested('store.testDelhiveryConnection: bad PIN', 'store.testDelhiveryConnection', { fields: { originPincode: '12' } })
   await tested('store.testShiprocketConnection: saved keys', 'store.testShiprocketConnection', { fields: {} })
@@ -7522,7 +7536,7 @@ if (want('store5')) {
   platformCtx = false
   tsRateLimit = null
 }
-// ---- email1: Settings ΓåÆ Notifications previews and staff.resendInvitation (email_preview.rs,
+// ---- email1: Settings Î“Ã¥Ã† Notifications previews and staff.resendInvitation (email_preview.rs,
 // email_invites.rs, swept 40/40). The previews are React Email filled from the templates
 // tools/render_preview_emails.ts wrote; html/subject/text are compared byte for byte. The resend
 // cases hand back unless the harness gives api-rs a platform sender (AUTH_MAIL_FAKE +
@@ -7610,8 +7624,8 @@ if (want('people1')) {
       (${fid('ppA3')}, ${storeId}, ${own?.user_id}, 'products.update', ${sql.json({})}, ${sql.json({})}, 'Parity own ask', 'expired', 'products.write', true, 'admin', ${hr(-10)}, ${hr(-42)}),
       (${fid('ppA4')}, ${storeId}, ${own?.user_id}, 'products.update', ${sql.json({})}, ${sql.json({})}, 'Parity own mcp', 'proposed', 'products.write', false, 'mcp', ${hr(5)}, ${hr(-43)})`
     await sql`insert into api_grant (id, store_id, kind, name, user_id, scopes, hint, access_hash, created_at, last_used_at) values
-      (${fid('ppG1')}, ${storeId}, 'token', 'Parity token', ${own?.user_id}, ${sql.json({ orders: 'read' })}, 'kmc_…abcd', ${'h'.repeat(64)}, ${past}, ${hr(-3)}),
-      (${fid('ppG2')}, ${storeId}, 'oauth', 'Claude Desktop', ${own?.user_id}, ${sql.json({ products: 'write' })}, 'kmc_…wxyz', ${'g'.repeat(64)}, ${past}, ${hr(-2)})`
+      (${fid('ppG1')}, ${storeId}, 'token', 'Parity token', ${own?.user_id}, ${sql.json({ orders: 'read' })}, 'kmc_â€¦abcd', ${'h'.repeat(64)}, ${past}, ${hr(-3)}),
+      (${fid('ppG2')}, ${storeId}, 'oauth', 'Claude Desktop', ${own?.user_id}, ${sql.json({ products: 'write' })}, 'kmc_â€¦wxyz', ${'g'.repeat(64)}, ${past}, ${hr(-2)})`
   })
   await fresh()
   // Sidebar pins (any member).
@@ -7699,7 +7713,7 @@ if (want('inbox1')) {
   await write('inbox.blocks.remove', 'inbox.blocks.remove', { id: fid('ibB1') })
   await write('inbox.blocks.remove: gone', 'inbox.blocks.remove', { id: fid('ibB1') })
 }
-// PW_ONLY=search1 (unswept when written): Settings → Notifications branding and the Search &
+// PW_ONLY=search1 (unswept when written): Settings â†’ Notifications branding and the Search &
 // discovery writes (boost rules, pins, picked recommendations, filters). Plain database work, no outside calls.
 if (want('search1')) {
   const searchApp = async (on: boolean) => {
@@ -7729,7 +7743,7 @@ if (want('search1')) {
     await write('setPins: second term', 'search.boosts.setPins', { term: '"mouse"', productIds: [S1] })
     await write('setPins: unknown ids only', 'search.boosts.setPins', { term: 'pad', productIds: [NOPE] })
     await write('setPins: punctuation only term', 'search.boosts.setPins', { term: '???', productIds: [S1] })
-    await write('setPins: non-ASCII term', 'search.boosts.setPins', { term: 'café', productIds: [S1] }, 'fallback')
+    await write('setPins: non-ASCII term', 'search.boosts.setPins', { term: 'cafÃ©', productIds: [S1] }, 'fallback')
     await write('setPins: remove one term', 'search.boosts.setPins', { term: 'MOUSE', productIds: [] })
     await write('setPins: not a uuid (zod)', 'search.boosts.setPins', { term: 'x', productIds: ['nope'] }, 'fallback')
     await write('recommendations.set: related', 'search.recommendations.set', { productId: S1, intent: 'related', productIds: [S3, S2, S1, NOPE] })
@@ -7870,13 +7884,13 @@ if (want('upsell1')) {
   await write('cartUpsell.carts: backwards period (refine)', 'cartUpsell.carts', { from: to, to: from }, 'fallback')
   await write('cartUpsell.discounts', 'cartUpsell.discounts', undefined)
   await write('cartUpsell.discount', 'cartUpsell.discount', { id: u('D2') })
-  await write('cartUpsell.discount: not the app’s', 'cartUpsell.discount', { id: u('D3') })
+  await write('cartUpsell.discount: not the appâ€™s', 'cartUpsell.discount', { id: u('D3') })
   await write('cartUpsell.saveDiscount: new, published', 'cartUpsell.saveDiscount', { form: { title: ' Big cart ', triggers: [{ kind: 'cartQuantity', quantity: 3 }], reward: { kind: 'fixed', paise: 20000 } }, publish: true })
   await write('cartUpsell.saveDiscount: draft with a code on products', 'cartUpsell.saveDiscount', { form: { title: 'Pads', code: 'pads10', triggers: [{ kind: 'products', ids: [P[1], P[2]] }], reward: { kind: 'percent', value: 1000 } }, publish: false })
   await write('cartUpsell.saveDiscount: update', 'cartUpsell.saveDiscount', { id: u('D1'), form: { title: 'Free shipping', triggers: [{ kind: 'cartTotal', paise: 99900 }], reward: { kind: 'freeShipping' } }, publish: true })
   await write('cartUpsell.saveDiscount: code taken', 'cartUpsell.saveDiscount', { form: { title: 'Clash', code: 'UPTAKEN', triggers: [{ kind: 'cartTotal', paise: 10000 }], reward: { kind: 'percent', value: 500 } }, publish: true })
   await write('cartUpsell.saveDiscount: gift on products (superRefine)', 'cartUpsell.saveDiscount', { form: { title: 'X', triggers: [{ kind: 'products', ids: [P[0]] }], reward: { kind: 'gift', productId: P[1] } }, publish: true }, 'fallback')
-  await write('cartUpsell.saveDiscount: not the app’s (TS 500)', 'cartUpsell.saveDiscount', { id: u('D3'), form: { title: 'X', triggers: [{ kind: 'cartTotal', paise: 10000 }], reward: { kind: 'percent', value: 500 } }, publish: true }, 'fallback')
+  await write('cartUpsell.saveDiscount: not the appâ€™s (TS 500)', 'cartUpsell.saveDiscount', { id: u('D3'), form: { title: 'X', triggers: [{ kind: 'cartTotal', paise: 10000 }], reward: { kind: 'percent', value: 500 } }, publish: true }, 'fallback')
   await write('cartUpsell.analyticsCsv', 'cartUpsell.analyticsCsv', { from, to })
   await write('cartUpsell.analyticsTopProducts', 'cartUpsell.analyticsTopProducts', { from, to, cartIds: [u('CA')] })
   await write('cartUpsell.previewProducts', 'cartUpsell.previewProducts', { ids: [P[0], P[1], P[0]] })
@@ -8068,7 +8082,7 @@ async function askCase(name: string, message: string, steps: import('./fake_ai')
   if (a !== b) {
     let at = 0
     while (at < a.length && a[at] === b[at]) at++
-    rq = `requests differ (${sent.ts.length} ts / ${sent.rs.length} rs) at ${at}: ts …${a.slice(Math.max(0, at - 80), at + 160)} | rs …${b.slice(Math.max(0, at - 80), at + 160)}`
+    rq = `requests differ (${sent.ts.length} ts / ${sent.rs.length} rs) at ${at}: ts â€¦${a.slice(Math.max(0, at - 80), at + 160)} | rs â€¦${b.slice(Math.max(0, at - 80), at + 160)}`
   }
   results.push({
     name: `askai ${name}${rq ? '' : ` (${sent.ts.length} requests same)`}`, path: 'ai.assistant', kind: 'port', answer: !ad, db: !diff, touched,
@@ -8162,6 +8176,76 @@ if (want('askai') && aiFake) {
   // Unknown proposals.
   for (const p of ['ai.approveAction', 'ai.cancelAction', 'ai.undoAction']) await write(`${p}: unknown`, p, { id: NOPE })
   await write('ai.reviseAction: unknown', 'ai.reviseAction', { id: NOPE, changes: { title: 'x' } })
+}
+if (want('themes2')) {
+  // Liquid + ammonia round (swept 41/41, 26 Dec): Edit code saves/creates/publishes on the imported
+  // theme T1, "My sections" save with Custom HTML, imported Theme settings. code.publish and
+  // publishAll queue the theme convert job ({themes}-convert, 10 min delay).
+  const file = (path: string, body: string) => ({ path, body })
+  const files = [
+    file('sections/pw-lq.liquid', '<div>{{ section.settings.title }}</div>\n{% schema %}{"name":"PW"}{% endschema %}'),
+    file('snippets/pw-lq.liquid', '{% if a %}x{% endif %}'),
+    file('assets/pw-lq.css', 'a { color: red }'),
+    file('config/settings_schema.json', JSON.stringify([{ name: 'theme_info' }, { name: 'Colors', settings: [{ type: 'header', content: 'H' }, { type: 'color', id: 'accent' }, { type: 'range', id: 'radius', min: 0, max: 20 }, { type: 'select', id: 'look', options: [{ value: 'a' }, { value: 'b' }] }, { type: 'checkbox', id: 'sticky' }, { type: 'image_picker', id: 'logo' }, { type: 'url', id: 'link' }, { type: 'text', id: 'note' }, { type: 'product_list', id: 'picks' }, { type: 'color_scheme_group', id: 'schemes', definition: [{ type: 'color', id: 'bg' }] }] }])),
+  ]
+  await both(async (sql) => {
+    for (const [n, f] of files.entries()) {
+      await sql`delete from theme_file where theme_id = ${T1} and path = ${f.path}`
+      await sql`insert into theme_file (id, store_id, theme_id, path, body, encoding, content_type, size, checksum, created_at) values (${fid(`LQ${n}`)}, ${storeId}, ${T1}, ${f.path}, ${f.body}, 'utf8', 'text/plain', ${f.body.length}, 'x', ${past})`
+    }
+    await sql`insert into theme (id, store_id, name, settings, created_at, updated_at) values (${fid('TN2')}, ${storeId}, 'Parity native 2', '{}', ${past}, ${past}) on conflict do nothing`
+    await sql`update theme_import set settings = ${sql.json({ accent: '#000000', kept: 1 } as never)} where theme_id = ${T1}`
+  })
+  lastTs = await hashes(oTs)
+  lastRs = await hashes(oRs)
+  // code.save
+  await write('code.save: liquid draft', 'themes.code.save', { themeId: T1, path: 'sections/pw-lq.liquid', body: '<p>{{ section.settings.title | upcase | default: "x" }}</p>{% render "icon", size: 2 %}\n{% schema %}{"name":"PW"}{% endschema %}' })
+  await write('code.save: back to the published text', 'themes.code.save', { themeId: T1, path: 'snippets/pw-lq.liquid', body: '{% if a %}x{% endif %}' })
+  await write('code.save: css', 'themes.code.save', { themeId: T1, path: 'assets/pw-lq.css', body: 'a { color: blue }' })
+  await write('code.save: css not closed', 'themes.code.save', { themeId: T1, path: 'assets/pw-lq.css', body: 'a { color: blue' })
+  await write('code.save: liquid block not closed', 'themes.code.save', { themeId: T1, path: 'snippets/pw-lq.liquid', body: '{% if a %}x' })
+  await write('code.save: liquid tag not closed', 'themes.code.save', { themeId: T1, path: 'snippets/pw-lq.liquid', body: 'a {{ b' })
+  await write('code.save: bad schema json', 'themes.code.save', { themeId: T1, path: 'sections/pw-lq.liquid', body: '{% schema %}\n{ "name": }\n{% endschema %}' })
+  await write('code.save: liquid the crate refuses (TS words it)', 'themes.code.save', { themeId: T1, path: 'snippets/pw-lq.liquid', body: '{% liquid\n echo "x"\n%}' }, 'fallback')
+  await write('code.save: settings file is import only', 'themes.code.save', { themeId: T1, path: 'config/settings_data.json', body: '{}' })
+  await write('code.save: missing file', 'themes.code.save', { themeId: T1, path: 'snippets/nope.liquid', body: 'x' })
+  await write('code.save: unknown theme', 'themes.code.save', { themeId: NOPE, path: 'a.liquid', body: 'x' })
+  await write('code.save: native bad json', 'themes.code.save', { themeId: fid('TN2'), path: 'templates/index.json', body: '{ "a": }' })
+  await write('code.save: native template (TS)', 'themes.code.save', { themeId: fid('TN2'), path: 'templates/index.json', body: '{}' }, 'fallback')
+  // code.create
+  await write('code.create: section', 'themes.code.create', { themeId: T1, kind: 'section', name: ' pw-hero ' })
+  await write('code.create: alternate template', 'themes.code.create', { themeId: T1, kind: 'template', name: 'product.pw-alt' })
+  await write('code.create: stylesheet', 'themes.code.create', { themeId: T1, kind: 'stylesheet', name: 'pw-extra' })
+  await write('code.create: taken', 'themes.code.create', { themeId: T1, kind: 'section', name: 'pw-hero' })
+  await write('code.create: capitals', 'themes.code.create', { themeId: T1, kind: 'snippet', name: 'PW' })
+  await write('code.create: three parts', 'themes.code.create', { themeId: T1, kind: 'template', name: 'a.b.c' })
+  await write('code.create: native snippet', 'themes.code.create', { themeId: fid('TN2'), kind: 'snippet', name: 'x' })
+  await write('code.create: native template (TS)', 'themes.code.create', { themeId: fid('TN2'), kind: 'template', name: 'product.x' }, 'fallback')
+  await write('code.create: unknown theme', 'themes.code.create', { themeId: NOPE, kind: 'section', name: 'x' })
+  await write('code.create: bad kind (zod)', 'themes.code.create', { themeId: T1, kind: 'x', name: 'x' }, 'fallback')
+  // publish
+  await write('code.publish: native', 'themes.code.publish', { themeId: fid('TN2') })
+  // The snippet saved earlier by TS (liquid the crate refuses) is still a draft here, so publish
+  // hands back for the same reason (TS words its own LiquidJS error).
+  await write('code.publish: imported (falls back)', 'themes.code.publish', { themeId: T1 }, 'fallback')
+  await write('code.publish: nothing left', 'themes.code.publish', { themeId: T1 })
+  await write('code.publish: unknown theme', 'themes.code.publish', { themeId: NOPE })
+  await write('code.save: draft for publishAll', 'themes.code.save', { themeId: T1, path: 'assets/pw-lq.css', body: 'a { color: green }' })
+  await write('code.publishAll: imported', 'themes.code.publishAll', { themeId: T1 })
+  await write('code.publishAll: nothing', 'themes.code.publishAll', { themeId: T1 })
+  await write('code.publishAll: native', 'themes.code.publishAll', { themeId: fid('TN2') })
+  // My sections
+  const html = (h: unknown) => ({ type: 'Section', props: { id: 's1', resolved: 1, _hidden: true, children: [{ type: 'CustomHtml', props: { id: 'c1', html: h, resolved: { x: 1 } } }, { type: 'Image', props: { id: 'i1', image: { url: 'https://cdn.example.com/a.png', alt: 'A' } } }] } })
+  await write('customSections.save: clean html', 'themes.customSections.save', { name: '  Parity hero  ', block: html('<p>Hi <strong>there</strong> &amp; <a href="https://example.com/x">go</a></p><br />') })
+  await write('customSections.save: liquid section keeps the theme', 'themes.customSections.save', { name: 'Liquid', themeId: T1, block: { type: 'LiquidSection', props: { id: 'l1' } } })
+  await write('customSections.save: html sanitize-html changes (TS)', 'themes.customSections.save', { name: 'Dirty', block: html('<p onclick="x()">a<br></p><script>x</script>') }, 'fallback')
+  await write('customSections.save: blank name', 'themes.customSections.save', { name: '   ', block: html('') })
+  await write('customSections.save: too deep', 'themes.customSections.save', { name: 'Deep', block: Array.from({ length: 9 }).reduce<Record<string, unknown>>((inner, _, n) => ({ type: 'G', props: { id: `g${n}`, children: [inner] } }), { type: 'Leaf', props: { id: 'leaf' } }) })
+  // Imported Theme settings
+  await write('import.saveSettings', 'themes.import.saveSettings', { themeId: T1, values: { accent: '#ABCDEF', radius: 25.4, look: 'c', sticky: true, logo: { url: 'https://cdn.example.com/l.png', alt: 'Logo', width: 120.6, focal: { x: 150, y: 20 } }, link: 'shopify://collections/all', note: 'hello', picks: ['a', 'b c', 3], schemes: { 'scheme-1': { settings: { bg: '#fff', junk: 1 } }, 'bad id': { settings: {} } }, unknown: 1 } })
+  await write('import.saveSettings: empty', 'themes.import.saveSettings', { themeId: T1, values: {} })
+  await write('import.saveSettings: not imported', 'themes.import.saveSettings', { themeId: fid('TN2'), values: { a: 1 } })
+  await write('import.saveSettings: unknown theme', 'themes.import.saveSettings', { themeId: NOPE, values: {} })
 }
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length

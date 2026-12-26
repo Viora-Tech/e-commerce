@@ -5,7 +5,7 @@
 //! order edits; groups H and I: settings; group J: deletes and product images), chained after
 //! kit_routes_b. Each guard copies the TS procedure's `can(...)`; `write: true` turns on the
 //! approval check (a role that ticks "Needs approval" hands the call back so TS queues it).
-use super::{kit_writes_a as w, kit_writes_b as b, kit_writes_c as c, kit_writes_d as d, kit_writes_e as e, kit_writes_f as f, kit_writes_g as g, kit_writes_h as h, kit_writes_i as iw, kit_writes_j as jw, kit_writes_k as kw, mo_values as mv, In, Spec, R};
+use super::{kit_writes_a as w, kit_writes_b as b, kit_writes_c as c, kit_writes_d as d, kit_writes_e as e, kit_writes_f as f, kit_writes_g as g, kit_writes_h as h, kit_writes_i as iw, kit_writes_j as jw, kit_writes_k as kw, mo_values as mv, kit_writes_liquid as lq, In, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -276,6 +276,12 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("themes.templates.discard", write("online_store.write")),
     ("themes.versions.putBack", write("online_store.write")),
     ("themes.code.discard", write("online_store.write")),
+    ("themes.code.save", write("online_store.write")),
+    ("themes.code.create", write("online_store.write")),
+    ("themes.code.publish", write("online_store.write")),
+    ("themes.code.publishAll", write("online_store.write")),
+    ("themes.customSections.save", write("online_store.write")),
+    ("themes.import.saveSettings", write("online_store.write")),
     ("notifications.resetDesign", write("settings.manage")),
     ("notifications.allowSuppressedEmail", write("settings.manage")),
     ("navigation.save", write("online_store.write")),
@@ -839,6 +845,12 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "themes.templates.discard" => b::themes_templates_discard(ctx, i).await,
         "themes.versions.putBack" => b::themes_put_back(ctx, i).await,
         "themes.code.discard" => b::themes_code_discard(ctx, i).await,
+        "themes.code.save" => lq::code_save(ctx, i).await,
+        "themes.code.create" => lq::code_create(ctx, i).await,
+        "themes.code.publish" => lq::code_publish(ctx, i).await,
+        "themes.code.publishAll" => lq::code_publish_all(ctx, i).await,
+        "themes.customSections.save" => lq::custom_sections_save(ctx, i).await,
+        "themes.import.saveSettings" => lq::import_save_settings(ctx, i).await,
         "notifications.resetDesign" => b::notifications_reset_design(ctx, i).await,
         "notifications.allowSuppressedEmail" => b::notifications_allow_email(ctx, i).await,
         "navigation.save" => b::navigation_save(ctx, i).await,
