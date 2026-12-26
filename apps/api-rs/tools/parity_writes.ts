@@ -10329,11 +10329,18 @@ if (want('files5') && fakeS3) {
     // 2 mice at ₹1,180 + one keyboard at ₹2,360, ₹100 shipping, ₹200 off: 4,620 + 100 - 200 = 4,520.
     await sql`insert into "order" ${sql(o('g5O1', 1, { total_paise: 452000, subtotal_paise: 472000, shipping_paise: 10000, discount_paise: 20000, discount_label: ' Diwali ', payment_method: 'razorpay', email: 'pw-buyer@example.com', phone: '9876543210' }) as never)}`
     await sql`insert into "order" ${sql(o('g5O2', 2, { total_paise: 118000, subtotal_paise: 118000, payment_method: 'cod' }) as never)}`
+    // One live tax invoice per order (invoice_order_kind_live): each recorded invoice below gets its own.
+    for (const [k, n] of [['g5O3', 3], ['g5O4', 4], ['g5O5', 5]] as const) {
+      await sql`insert into "order" ${sql(o(k, n, { total_paise: 118000, subtotal_paise: 118000, payment_method: 'cod' }) as never)}`
+    }
     const line = (k: string, order: string, q: number, unit: number, title: string, variant: string | null, rate: number | null, hs: string | null) => ({ id: fid(k), store_id: storeId, order_id: fid(order), variant_id: v5?.id ?? NOPE, quantity: q, unit_price_paise: unit, title, variant_title: variant, gst_rate_percent: rate, hs_code: hs })
     for (const l of [
       line('g5L1', 'g5O1', 2, 118000, 'PW mouse', 'Black', 18, '8471.60'),
       line('g5L2', 'g5O1', 1, 236000, 'PW keyboard', 'Default Title', 18, null),
       line('g5L3', 'g5O2', 1, 118000, 'PW pad', null, null, null),
+      line('g5L4', 'g5O3', 1, 118000, 'PW pad', null, null, null),
+      line('g5L5', 'g5O4', 1, 118000, 'PW pad', null, null, null),
+      line('g5L6', 'g5O5', 1, 118000, 'PW pad', null, null, null),
     ]) await sql`insert into order_line ${sql(l as never)}`
     const inv = (k: string, order: string, f: Record<string, unknown>) => ({
       id: fid(k), store_id: storeId, order_id: fid(order), kind: 'tax_invoice', status: 'issued', source: 'external', snapshot: sql.json(snap(order, 118000) as never), buyer_name: 'PW Buyer',
@@ -10342,9 +10349,9 @@ if (want('files5') && fakeS3) {
     for (const r of [
       inv('g5Izero', 'g5O1', { number: 'PWF5/1' }), // no figures: takes the order's
       inv('g5Idiff', 'g5O2', { number: 'PWF5/2', taxable_paise: 100, cgst_paise: 9, sgst_paise: 9, total_paise: 118 }), // differs
-      inv('g5Inonum', 'g5O2', { number: null, invoice_date: null }), // recorded without details
-      inv('g5Ibad', 'g5O2', { number: 'PWF5/3', snapshot: sql.json({} as never) }), // snapshot the schema refuses
-      inv('g5Inokey', 'g5O2', { number: 'PWF5/4', taxable_paise: 100000, cgst_paise: 9000, sgst_paise: 9000, total_paise: 118000, pdf_key: null }), // new key (newId)
+      inv('g5Inonum', 'g5O3', { number: null, invoice_date: null }), // recorded without details
+      inv('g5Ibad', 'g5O4', { number: 'PWF5/3', snapshot: sql.json({} as never) }), // snapshot the schema refuses
+      inv('g5Inokey', 'g5O5', { number: 'PWF5/4', taxable_paise: 100000, cgst_paise: 9000, sgst_paise: 9000, total_paise: 118000, pdf_key: null }), // new key (newId)
     ]) await sql`insert into invoice ${sql(r as never)}`
   })
   await fresh()
@@ -10366,9 +10373,9 @@ if (want('files5') && fakeS3) {
   await both(async (sql) => {
     await sql`delete from invoice_line where invoice_id in ${sql([fid('g5Izero'), fid('g5Idiff'), fid('g5Inonum'), fid('g5Ibad'), fid('g5Inokey')])}`
     await sql`delete from invoice where id in ${sql([fid('g5Izero'), fid('g5Idiff'), fid('g5Inonum'), fid('g5Ibad'), fid('g5Inokey')])}`
-    await sql`delete from order_note where order_id in ${sql([fid('g5O1'), fid('g5O2')])}`
-    await sql`delete from order_line where order_id in ${sql([fid('g5O1'), fid('g5O2')])}`
-    await sql`delete from "order" where id in ${sql([fid('g5O1'), fid('g5O2')])}`
+    await sql`delete from order_note where order_id in ${sql(['g5O1', 'g5O2', 'g5O3', 'g5O4', 'g5O5'].map((k) => fid(k)))}`
+    await sql`delete from order_line where order_id in ${sql(['g5O1', 'g5O2', 'g5O3', 'g5O4', 'g5O5'].map((k) => fid(k)))}`
+    await sql`delete from "order" where id in ${sql(['g5O1', 'g5O2', 'g5O3', 'g5O4', 'g5O5'].map((k) => fid(k)))}`
     if (f5Saved[0]) await sql`update invoice_settings set settings = ${sql.json(f5Saved[0].settings as never)} where store_id = ${storeId}`
     else await sql`delete from invoice_settings where store_id = ${storeId}`
     if (f5Apps == null) await sql`update store set apps = null where id = ${storeId}`
