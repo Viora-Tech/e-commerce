@@ -16,7 +16,7 @@
 //!   `inCustomerCurrency` not copied);
 //! - a stored snapshot the schema refuses (TS answers Zod's first issue as BAD_REQUEST);
 //! - whatever pdf_invoice.rs cannot draw (Polish templates, logo/signature pictures, e-invoice QR,
-//!   another currency, Devanagari/CJK text through the font check, a layout past one page);
+//!   another currency, a layout past one page);
 //! - local storage (TS writes its own folder), two default GST registrations, a missing order,
 //!   amounts past 32 bits, a non-whole GST rate on a line the row would take (integer column).
 use super::gst_document::{allocate_paise, goods_after_reductions, hsn_for, inclusive_tax, split_by_rate};

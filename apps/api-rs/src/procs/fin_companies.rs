@@ -612,7 +612,7 @@ pub async fn contracts_set_signer(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 /// `companyContracts.pdf` (`signedContractPdf`): contracts off and an unsigned contract are
-/// refused here; a signed one is drawn by files4.rs (one page; more, or Devanagari/CJK, hand back).
+/// refused here; a signed one is drawn by files4.rs (one page; more hands back).
 pub async fn contracts_pdf(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_fin_contracts_pdf"), &i)?;
     let id = uid_at(&input, "id")?;

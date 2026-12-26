@@ -2,7 +2,8 @@
 //! registers with react-pdf (`packages/invoices/fonts`, found the way `fontsDir()` finds them),
 //! read from disk once. A small reader for the tables we need (cmap, hmtx, hhea, head, loca,
 //! glyf) and a subsetter that keeps glyph ids (so `CIDToGIDMap /Identity` works) and empties
-//! every glyph the document does not use. No font crate: the format parts used are few.
+//! every glyph the document does not use. Shaping (GSUB ligatures and Indic reordering, GPOS
+//! kerning and marks) is rustybuzz, as fontkit's `font.layout` does it for react-pdf.
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
@@ -10,7 +11,9 @@ use std::sync::OnceLock;
 /// One parsed font file.
 pub(super) struct Font {
     pub name: String,
-    data: Vec<u8>,
+    /// The file's bytes, kept for the process (the fonts are read once).
+    data: &'static [u8],
+    face: rustybuzz::Face<'static>,
     tables: HashMap<[u8; 4], (usize, usize)>,
     pub upm: f32,
     pub ascent: f32,
@@ -21,6 +24,17 @@ pub(super) struct Font {
     cmap: HashMap<u32, u16>,
     long_loca: bool,
     num_glyphs: u16,
+}
+
+/// One glyph out of `Font::shape`, in font units; `cluster` is the byte offset in the text of
+/// the first character it was made from (clusters only grow, left to right).
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Shaped {
+    pub gid: u16,
+    pub cluster: usize,
+    pub x_adv: i32,
+    pub x_off: i32,
+    pub y_off: i32,
 }
 
 fn u16_at(d: &[u8], o: usize) -> u16 {
@@ -35,13 +49,15 @@ fn u32_at(d: &[u8], o: usize) -> u32 {
 
 impl Font {
     fn parse(name: &str, data: Vec<u8>) -> Option<Font> {
-        let n = u16_at(&data, 4) as usize;
+        let data: &'static [u8] = Box::leak(data.into_boxed_slice());
+        let face = rustybuzz::Face::from_slice(data, 0)?;
+        let n = u16_at(data, 4) as usize;
         let mut tables = HashMap::new();
         for i in 0..n {
             let r = 12 + i * 16;
             let tag: [u8; 4] = data.get(r..r + 4)?.try_into().ok()?;
-            let off = u32_at(&data, r + 8) as usize;
-            let len = u32_at(&data, r + 12) as usize;
+            let off = u32_at(data, r + 8) as usize;
+            let len = u32_at(data, r + 12) as usize;
             if off + len > data.len() {
                 return None;
             }
@@ -51,24 +67,39 @@ impl Font {
         let hhea = tables.get(b"hhea")?.0;
         let maxp = tables.get(b"maxp")?.0;
         let (hmtx, _) = *tables.get(b"hmtx")?;
-        let upm = u16_at(&data, head + 18) as f32;
-        let bbox = [i16_at(&data, head + 36), i16_at(&data, head + 38), i16_at(&data, head + 40), i16_at(&data, head + 42)];
-        let long_loca = i16_at(&data, head + 50) == 1;
-        let ascent = i16_at(&data, hhea + 4) as f32;
-        let descent = i16_at(&data, hhea + 6) as f32;
-        let line_gap = i16_at(&data, hhea + 8) as f32;
-        let n_hm = u16_at(&data, hhea + 34) as usize;
-        let num_glyphs = u16_at(&data, maxp + 4);
+        let upm = u16_at(data, head + 18) as f32;
+        let bbox = [i16_at(data, head + 36), i16_at(data, head + 38), i16_at(data, head + 40), i16_at(data, head + 42)];
+        let long_loca = i16_at(data, head + 50) == 1;
+        let ascent = i16_at(data, hhea + 4) as f32;
+        let descent = i16_at(data, hhea + 6) as f32;
+        let line_gap = i16_at(data, hhea + 8) as f32;
+        let n_hm = u16_at(data, hhea + 34) as usize;
+        let num_glyphs = u16_at(data, maxp + 4);
         let mut advances = Vec::with_capacity(num_glyphs as usize);
         let mut last = 0u16;
         for g in 0..num_glyphs as usize {
             if g < n_hm {
-                last = u16_at(&data, hmtx + g * 4);
+                last = u16_at(data, hmtx + g * 4);
             }
             advances.push(last);
         }
-        let cmap = read_cmap(&data, tables.get(b"cmap")?.0);
-        Some(Font { name: name.to_string(), data, tables, upm, ascent, descent, line_gap, bbox, advances, cmap, long_loca, num_glyphs })
+        let cmap = read_cmap(data, tables.get(b"cmap")?.0);
+        Some(Font { name: name.to_string(), data, face, tables, upm, ascent, descent, line_gap, bbox, advances, cmap, long_loca, num_glyphs })
+    }
+
+    /// `font.layout(text, undefined, undefined, undefined, 'ltr')`: the default features for the
+    /// text's script, left to right.
+    pub fn shape(&self, text: &str) -> Vec<Shaped> {
+        let mut buf = rustybuzz::UnicodeBuffer::new();
+        buf.push_str(text);
+        buf.set_direction(rustybuzz::Direction::LeftToRight);
+        buf.guess_segment_properties();
+        let out = rustybuzz::shape(&self.face, &[], buf);
+        out.glyph_infos()
+            .iter()
+            .zip(out.glyph_positions())
+            .map(|(i, p)| Shaped { gid: i.glyph_id as u16, cluster: i.cluster as usize, x_adv: p.x_advance, x_off: p.x_offset, y_off: p.y_offset })
+            .collect()
     }
 
     pub fn glyph(&self, c: char) -> u16 {
@@ -93,16 +124,16 @@ impl Font {
         let Some(&(loca, _)) = self.tables.get(b"loca") else { return (0, 0) };
         let g = gid as usize;
         if self.long_loca {
-            (u32_at(&self.data, loca + g * 4) as usize, u32_at(&self.data, loca + g * 4 + 4) as usize)
+            (u32_at(self.data, loca + g * 4) as usize, u32_at(self.data, loca + g * 4 + 4) as usize)
         } else {
-            (u16_at(&self.data, loca + g * 2) as usize * 2, u16_at(&self.data, loca + g * 2 + 2) as usize * 2)
+            (u16_at(self.data, loca + g * 2) as usize * 2, u16_at(self.data, loca + g * 2 + 2) as usize * 2)
         }
     }
 
     /// The font file with only `used` glyphs (and the parts of composites they use) kept; glyph
     /// ids stay the same. Hinting tables and cmap come along unchanged.
     pub fn subset(&self, used: &BTreeSet<u16>) -> Vec<u8> {
-        let Some(&(glyf, glyf_len)) = self.tables.get(b"glyf") else { return self.data.clone() };
+        let Some(&(glyf, glyf_len)) = self.tables.get(b"glyf") else { return self.data.to_vec() };
         let mut keep: BTreeSet<u16> = used.clone();
         keep.insert(0);
         let mut todo: Vec<u16> = keep.iter().copied().collect();
@@ -281,6 +312,8 @@ pub(super) enum Family {
     Geist,
     GeistMono,
     Devanagari,
+    /// Noto Sans SC: `fontStack` adds it when the text has CJK.
+    Cjk,
 }
 
 const FILES: &[(Family, u16, &str)] = &[
@@ -296,6 +329,7 @@ const FILES: &[(Family, u16, &str)] = &[
     (Family::GeistMono, 500, "geist/GeistMono-Medium.ttf"),
     (Family::Devanagari, 400, "noto/NotoSansDevanagari-Regular.ttf"),
     (Family::Devanagari, 700, "noto/NotoSansDevanagari-Bold.ttf"),
+    (Family::Cjk, 400, "noto/NotoSansSC-Regular.ttf"),
 ];
 
 pub(super) struct Fonts {

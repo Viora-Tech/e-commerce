@@ -4,7 +4,7 @@
 //! Polish templates, a logo or signature picture, the e-invoice QR, a document in another
 //! currency or with a customer-paid line, and export documents with a currency row.
 use super::pdf_docs::{amount, rupees};
-use super::pdf_draw::{bx, hex, render, stack, st, tx, Abs, Al, Just, PageSpec, N, TA};
+use super::pdf_draw::{bx, has_cjk, hex, render_cjk, stack, st, tx, Abs, Al, Just, PageSpec, N, TA};
 use super::pdf_font::Family;
 use chrono::{DateTime, Duration, Utc};
 use serde_json::Value;
@@ -443,10 +443,32 @@ fn family(settings: &Value) -> Family {
     }
 }
 
+/// `documentText(doc, settings)`: the text `fontStack` looks at for CJK.
+fn document_text(doc: &Value, settings: &Value) -> String {
+    let party = |p: &Value| -> String {
+        if p.is_null() {
+            return String::new();
+        }
+        let mut parts = vec![s_of(p, "name").to_string()];
+        parts.extend(p["address"].as_array().into_iter().flatten().map(|a| a.as_str().unwrap_or("").to_string()));
+        parts.join(" ")
+    };
+    let kind = s_of(doc, "kind");
+    let config = if kind == "delivery_challan" { challan_config(settings) } else { settings["documents"][kind].clone() };
+    let mut out = vec![party(&doc["seller"]), party(&doc["buyer"]), party(&doc["shipTo"])];
+    out.extend(doc["lines"].as_array().into_iter().flatten().map(|l| s_of(l, "description").to_string()));
+    out.push(s_of(doc, "reason").to_string());
+    for k in ["terms", "notes", "footer", "signatoryName"] {
+        out.push(s_of(settings, k).to_string());
+    }
+    out.extend(config["labels"].as_object().into_iter().flatten().map(|(_, v)| v.as_str().unwrap_or("").to_string()));
+    out.join(" ")
+}
+
 /// `renderDocumentToBuffer` with the store's template. `Err` hands back.
 pub(super) fn draw(doc: &Value, settings: &Value) -> Res<Vec<u8>> {
     let pages = pages_for(doc, settings, None)?;
-    render(stack(family(settings)), &pages)
+    render_cjk(stack(family(settings)), has_cjk(&document_text(doc, settings)), &pages)
 }
 
 /// `renderChallanToBuffer`: the three marked copies (rule 55(2)), one after another.
@@ -456,7 +478,7 @@ pub(super) fn draw_challan(doc: &Value, settings: &Value, cancelled: bool) -> Re
         let mark = if cancelled { format!("{copy} (CANCELLED)") } else { copy.to_string() };
         pages.extend(pages_for(doc, settings, Some(&mark))?);
     }
-    render(stack(family(settings)), &pages)
+    render_cjk(stack(family(settings)), has_cjk(&document_text(doc, settings)), &pages)
 }
 
 fn pages_for(doc: &Value, settings: &Value, copy_mark: Option<&str>) -> Res<Vec<PageSpec>> {

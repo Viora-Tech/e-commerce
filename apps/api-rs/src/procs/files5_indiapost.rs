@@ -8,8 +8,8 @@
 //! shipments with the same number (TS takes whichever Postgres returns first), a `cod=` in
 //! `provider_ref` that is not plain integer text (JS `Number` cases), a courier secret that does
 //! not decrypt (TS 500), shipFromFor's own hand-backs, a waybill Code 128 B cannot encode (TS 500),
-//! and what pdf_draw refuses: Devanagari/CJK text (react-pdf font fallback + shaping) and a label
-//! taller than its page (react-pdf would start a second page). The PDF's `/Title` metadata
+//! and what pdf_draw refuses: a label taller than its page (react-pdf would start a second page).
+//! Devanagari/CJK text is shaped by pdf_draw like react-pdf's font fallback. The PDF's `/Title` metadata
 //! ("India Post <number>") is not written: parity compares page text and page count.
 use super::pdf_draw::{bx, page, render, st, stack, tx, Al, N};
 use super::pdf_font::Family;

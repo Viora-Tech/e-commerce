@@ -1,7 +1,7 @@
 //! The react-pdf documents drawn in Rust with pdf_draw.rs, one function per TS template, each a
 //! copy of its JSX tree (same text in the same order, same boxes). The GSTR-3B page
 //! (gstr3b-pdf.tsx) lives here; the bigger ones have their own files.
-use super::pdf_draw::{bx, page, render, stack, st, tx, N};
+use super::pdf_draw::{bx, has_cjk, page, render_cjk, stack, st, tx, N};
 use super::pdf_font::Family;
 use serde_json::Value;
 
@@ -85,5 +85,6 @@ pub(super) fn gstr3b(b: &Value, gstin: &str, legal_name: &str, period: &str, sta
         cell().mt(16.0).size(7.0).color(G_MUTED),
         "Worked out from the invoices and credit notes issued in the month. Input tax credit (Table 4) is not included: purchase GST is not recorded in the store; take it from your GSTR-2B.",
     ));
-    render(stack(Family::Inter), &[page((595.28, 841.89), st().size(8.0).color("#18181b").pad(24.0), kids)])
+    // `fontStack('inter', sheet.legalName)`: only the legal name decides Noto Sans SC.
+    render_cjk(stack(Family::Inter), has_cjk(legal_name), &[page((595.28, 841.89), st().size(8.0).color("#18181b").pad(24.0), kids)])
 }

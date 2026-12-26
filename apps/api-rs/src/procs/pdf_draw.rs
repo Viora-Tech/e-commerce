@@ -6,9 +6,17 @@
 //! What parity compares is each page's text and the page count, so every text node is drawn in
 //! tree order, one string per line run, like react-pdf. A page whose content would not fit
 //! with room to spare refuses (`Err`): react-pdf's page breaks are not copied, the caller hands
-//! the document back to TS. Text that needs shaping (Devanagari) or the CJK font refuses too.
+//! the document back to TS.
+//!
+//! Text goes the way textkit takes it: each character to the first face of the stack that has
+//! it (`fontSubstitution`, the stack's last face when none has), each run of one face shaped
+//! with rustybuzz (fontkit's `layout`: ligatures, Devanagari reordering, GPOS kerning), lines
+//! broken and aligned on the shaped advances, and the glyphs written as react-pdf's
+//! `_renderGlyphs` writes them (TJ adjustments for kerning and letter spacing, a `Tm` around a
+//! glyph with an offset). The ToUnicode map gives each glyph the characters fontkit gives it,
+//! first use wins (`encodeGlyphs`).
 use super::pdf_font::{fonts, Family, Fonts};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -315,11 +323,30 @@ impl TS {
     }
 }
 
+/// One shaped glyph, ready to break and draw.
+#[derive(Clone, Debug)]
+struct G {
+    face: usize,
+    gid: u16,
+    /// The characters the ToUnicode map gives the glyph (fontkit's `codePoints`).
+    text: String,
+    /// The pen advance in points, kerning and letter spacing included.
+    adv: f32,
+    /// The glyph's own width (hmtx) in points, as the PDF's `W` array has it.
+    width: f32,
+    /// x / y offset in points (GPOS marks).
+    off: (f32, f32),
+    /// The glyph was drawn for a space (a break opportunity; not counted at a line's end).
+    space: bool,
+    /// The first glyph of a cluster: a line may break before it.
+    brk: bool,
+}
+
 /// A run of glyphs in one face.
 #[derive(Clone, Debug)]
 struct Seg {
     face: usize,
-    glyphs: Vec<(u16, char)>,
+    glyphs: Vec<G>,
     x: f32,
 }
 
@@ -331,49 +358,125 @@ struct Line {
     ascent: f32,
 }
 
+/// CJK radicals through unified ideographs, compatibility ideographs, full-width forms (the
+/// `CJK` test of `fontStack`).
+pub(super) fn has_cjk(text: &str) -> bool {
+    text.chars().any(|c| matches!(c as u32, 0x2E80..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF))
+}
+
 struct Ctx<'a> {
     f: &'a Fonts,
-    err: Option<String>,
+    /// `fontStack` added Noto Sans SC.
+    cjk: bool,
+    cache: HashMap<(String, u32, u16, u32, bool, bool), Vec<G>>,
+}
+
+/// The characters each glyph of one shaped cluster stands for, as fontkit tracks `codePoints`:
+/// a glyph that is the cmap glyph of one of the cluster's characters takes it; the rest of the
+/// characters (in text order) go to the first other glyph (a ligature, half form, reph or
+/// contextual alternate takes the characters it was made from); further glyphs get none.
+fn cluster_texts(font: &super::pdf_font::Font, chars: &[char], gids: &[u16]) -> Vec<String> {
+    if gids.len() == 1 {
+        return vec![chars.iter().collect()];
+    }
+    let mut taken = vec![false; chars.len()];
+    let mut out: Vec<Option<String>> = vec![None; gids.len()];
+    for (gi, g) in gids.iter().enumerate() {
+        if let Some(ci) = (0..chars.len()).find(|&ci| !taken[ci] && font.glyph(chars[ci]) == *g && *g != 0) {
+            taken[ci] = true;
+            out[gi] = Some(chars[ci].to_string());
+        }
+    }
+    let rest: String = chars.iter().zip(&taken).filter(|(_, t)| !**t).map(|(c, _)| *c).collect();
+    if !rest.is_empty() {
+        match out.iter().position(Option::is_none) {
+            Some(gi) => out[gi] = Some(rest),
+            None => {
+                if let Some(Some(first)) = out.first_mut() {
+                    first.push_str(&rest);
+                }
+            }
+        }
+    }
+    out.into_iter().map(Option::unwrap_or_default).collect()
 }
 
 impl Ctx<'_> {
     fn faces(&self, ts: &TS) -> Vec<usize> {
-        let fams: Vec<Family> = if ts.mono { vec![Family::GeistMono, ts.fam[0], ts.fam[1]] } else { ts.fam.to_vec() };
+        let mut fams: Vec<Family> = if ts.mono { vec![Family::GeistMono, ts.fam[0], ts.fam[1]] } else { ts.fam.to_vec() };
+        if self.cjk {
+            fams.push(Family::Cjk);
+        }
         let weight = if ts.mono { 500 } else { ts.weight };
         fams.into_iter().filter_map(|f| self.f.face(f, weight)).collect()
     }
 
-    fn char_face(&mut self, faces: &[usize], c: char) -> (usize, u16) {
-        let cp = c as u32;
-        // Devanagari (and its extensions) needs shaping; the CJK font is not loaded here.
-        if (0x0900..=0x097F).contains(&cp) || (0xA8E0..=0xA8FF).contains(&cp) || (0x1CD0..=0x1CFF).contains(&cp) {
-            self.err.get_or_insert_with(|| "Devanagari text (shaped by fontkit in TS)".into());
-        }
-        if (0x2E80..=0x9FFF).contains(&cp) || (0xF900..=0xFAFF).contains(&cp) || (0xFF00..=0xFFEF).contains(&cp) {
-            self.err.get_or_insert_with(|| "CJK text (the Noto SC font is only in TS)".into());
-        }
+    /// `pickFontFromFontStack`: the first face with a glyph for `c`, else the stack's last (the
+    /// mono stack is GeistMono alone in TS).
+    fn char_face(&self, faces: &[usize], mono: bool, c: char) -> usize {
         for &fi in faces {
-            let g = self.f.fonts[fi].glyph(c);
-            if g != 0 {
-                return (fi, g);
+            if self.f.fonts[fi].glyph(c) != 0 {
+                return fi;
             }
         }
-        (faces.first().copied().unwrap_or(0), 0)
+        if mono { faces.first() } else { faces.last() }.copied().unwrap_or(0)
     }
 
-    /// Glyphs with widths for `text` (no line breaks).
-    fn shape(&mut self, ts: &TS, text: &str) -> Vec<(usize, u16, char, f32)> {
+    /// Shaped glyphs for `text` (no line breaks): split into runs by face, each run shaped.
+    fn shape(&mut self, ts: &TS, text: &str) -> Vec<G> {
+        let key = (text.to_string(), ts.size.to_bits(), ts.weight, ts.ls.to_bits(), ts.upper, ts.mono);
+        if let Some(g) = self.cache.get(&key) {
+            return g.clone();
+        }
         let faces = self.faces(ts);
         let up: String = if ts.upper { text.to_uppercase() } else { text.to_string() };
-        up.chars()
-            .filter(|c| *c != '\r')
-            .map(|c| {
-                let c = if c == '\t' { ' ' } else { c };
-                let (fi, g) = self.char_face(&faces, c);
-                let font = &self.f.fonts[fi];
-                (fi, g, c, font.advance(g) * ts.size / font.upm + ts.ls)
-            })
-            .collect()
+        let clean: String = up.chars().filter(|c| *c != '\r').map(|c| if c == '\t' { ' ' } else { c }).collect();
+        // Runs of one face (U+00AD keeps the face before it).
+        let mut runs: Vec<(usize, String)> = Vec::new();
+        for c in clean.chars() {
+            let fi = match (c, runs.last()) {
+                ('\u{ad}', Some((f, _))) => *f,
+                _ => self.char_face(&faces, ts.mono, c),
+            };
+            match runs.last_mut() {
+                Some((f, s)) if *f == fi => s.push(c),
+                _ => runs.push((fi, c.to_string())),
+            }
+        }
+        let mut out = Vec::new();
+        for (fi, run) in runs {
+            let font = &self.f.fonts[fi];
+            let scale = ts.size / font.upm;
+            let shaped = font.shape(&run);
+            let mut i = 0;
+            while i < shaped.len() {
+                let cl = shaped[i].cluster;
+                let mut j = i;
+                while j < shaped.len() && shaped[j].cluster == cl {
+                    j += 1;
+                }
+                let next = shaped.get(j).map_or(run.len(), |g| g.cluster).max(cl).min(run.len());
+                let chars: Vec<char> = run.get(cl..next).unwrap_or("").chars().collect();
+                let gids: Vec<u16> = shaped[i..j].iter().map(|g| g.gid).collect();
+                let texts = cluster_texts(font, &chars, &gids);
+                for (k, g) in shaped[i..j].iter().enumerate() {
+                    let text = texts.get(k).cloned().unwrap_or_default();
+                    out.push(G {
+                        face: fi,
+                        gid: g.gid,
+                        space: text == " ",
+                        text,
+                        adv: g.x_adv as f32 * scale + ts.ls,
+                        width: font.advance(g.gid) * scale,
+                        off: (g.x_off as f32 * scale, g.y_off as f32 * scale),
+                        brk: k == 0,
+                    });
+                }
+                i = j;
+            }
+        }
+        self.cache.insert(key, out.clone());
+        out
     }
 
     fn line_metrics(&self, ts: &TS, faces: &BTreeSet<usize>) -> (f32, f32) {
@@ -396,28 +499,26 @@ impl Ctx<'_> {
     }
 
     /// The text broken into lines no wider than `width` (greedy, at spaces; a word wider than
-    /// the line breaks between letters, as textkit does with hyphenation off).
+    /// the line breaks between clusters, as textkit does with hyphenation off). Widths are the
+    /// shaped advances.
     fn lines(&mut self, ts: &TS, text: &str, width: f32) -> Vec<Line> {
         let mut out = Vec::new();
         for para in text.split('\n') {
             let gl = self.shape(ts, para);
             let mut start = 0;
-            while start < gl.len() || (start == 0 && gl.is_empty()) {
-                if gl.is_empty() {
-                    break;
-                }
+            while start < gl.len() {
                 // Find the break.
                 let mut w = 0.0;
                 let mut end = start;
                 let mut last_space: Option<usize> = None;
                 while end < gl.len() {
-                    let (_, _, c, adv) = gl[end];
-                    if c == ' ' {
+                    let g = &gl[end];
+                    if g.space {
                         last_space = Some(end);
-                    } else if w + adv > width + 0.01 && end > start {
+                    } else if g.brk && w + g.adv > width + 0.01 && end > start {
                         break;
                     }
-                    w += adv;
+                    w += g.adv;
                     end += 1;
                 }
                 let stop = if end >= gl.len() {
@@ -434,19 +535,19 @@ impl Ctx<'_> {
         out
     }
 
-    fn make_line(&self, ts: &TS, gl: &[(usize, u16, char, f32)]) -> Line {
+    fn make_line(&self, ts: &TS, gl: &[G]) -> Line {
         let mut segs: Vec<Seg> = Vec::new();
         let mut x = 0.0;
         let mut width = 0.0;
         let mut used = BTreeSet::new();
-        for &(fi, g, c, adv) in gl {
+        for g in gl {
             match segs.last_mut() {
-                Some(s) if s.face == fi => s.glyphs.push((g, c)),
-                _ => segs.push(Seg { face: fi, glyphs: vec![(g, c)], x }),
+                Some(s) if s.face == g.face => s.glyphs.push(g.clone()),
+                _ => segs.push(Seg { face: g.face, glyphs: vec![g.clone()], x }),
             }
-            used.insert(fi);
-            x += adv;
-            if c != ' ' {
+            used.insert(g.face);
+            x += g.adv;
+            if !g.space {
                 width = x;
             }
         }
@@ -459,7 +560,7 @@ impl Ctx<'_> {
         text.split('\n')
             .map(|p| {
                 let gl = self.shape(ts, p.trim_end());
-                gl.iter().map(|g| g.3).sum::<f32>()
+                gl.iter().map(|g| g.adv).sum::<f32>()
             })
             .fold(0.0, f32::max)
     }
@@ -626,7 +727,7 @@ impl Ctx<'_> {
                         TA::Right => cw - l.width,
                     };
                     for seg in &l.segs {
-                        out.text(seg.face, ts.size, ts.color, ts.ls, cx + off + seg.x, ly + l.ascent, &seg.glyphs);
+                        out.text(seg.face, ts.size, ts.color, cx + off + seg.x, ly + l.ascent, &seg.glyphs);
                     }
                     ly += l.height;
                 }
@@ -708,7 +809,7 @@ struct Page {
     w: f32,
     h: f32,
     ops: String,
-    used: BTreeMap<usize, BTreeMap<u16, char>>,
+    used: BTreeMap<usize, BTreeMap<u16, String>>,
 }
 
 impl Page {
@@ -734,26 +835,57 @@ impl Page {
             self.h - y2
         );
     }
-    #[allow(clippy::too_many_arguments)]
-    fn text(&mut self, face: usize, size: f32, c: Rgb, ls: f32, x: f32, baseline: f32, glyphs: &[(u16, char)]) {
+    /// One run of glyphs as react-pdf's `_renderGlyphs` writes it: glyphs with no advance
+    /// change grouped in one TJ string, a glyph whose advance differs from its width (kerning,
+    /// letter spacing) closing its string with the difference, and a glyph with an offset drawn
+    /// alone after a `Tm` (react-pdf scales that offset by size / 1000 a second time; copied).
+    fn text(&mut self, face: usize, size: f32, c: Rgb, x: f32, baseline: f32, glyphs: &[G]) {
         if glyphs.is_empty() {
             return;
         }
         let used = self.used.entry(face).or_default();
-        let mut hexs = String::with_capacity(glyphs.len() * 4);
-        for (g, ch) in glyphs {
-            used.entry(*g).or_insert(*ch);
-            let _ = write!(hexs, "{g:04X}");
+        let y = self.h - baseline;
+        let k = 1000.0 / size;
+        let mut x = x;
+        let mut ops = String::new();
+        let _ = write!(ops, "BT {:.3} {:.3} {:.3} rg /F{face} {size:.2} Tf 1 0 0 1 {x:.3} {y:.3} Tm", c.0, c.1, c.2);
+        let mut cmds: Vec<String> = Vec::new();
+        let mut hexs = String::new();
+        let flush = |ops: &mut String, cmds: &mut Vec<String>, hexs: &mut String| {
+            if !hexs.is_empty() {
+                cmds.push(format!("<{hexs}> 0"));
+                hexs.clear();
+            }
+            if !cmds.is_empty() {
+                let _ = write!(ops, " [{}] TJ", cmds.join(" "));
+                cmds.clear();
+            }
+        };
+        let mut had_offset = false;
+        for g in glyphs {
+            used.entry(g.gid).or_insert_with(|| g.text.clone());
+            let delta = (g.adv - g.width) * k;
+            if g.off.0 != 0.0 || g.off.1 != 0.0 {
+                flush(&mut ops, &mut cmds, &mut hexs);
+                let s = size / 1000.0;
+                let _ = write!(ops, " 1 0 0 1 {:.3} {:.3} Tm", x + g.off.0 * s, y + g.off.1 * s);
+                let _ = write!(ops, " [<{:04X}> {:.3}] TJ", g.gid, -delta);
+                had_offset = true;
+            } else {
+                if had_offset {
+                    let _ = write!(ops, " 1 0 0 1 {x:.3} {y:.3} Tm");
+                    had_offset = false;
+                }
+                let _ = write!(hexs, "{:04X}", g.gid);
+                if delta.abs() > 1e-4 {
+                    cmds.push(format!("<{hexs}> {:.3}", -delta));
+                    hexs.clear();
+                }
+            }
+            x += g.adv;
         }
-        let _ = writeln!(
-            self.ops,
-            "BT {:.3} {:.3} {:.3} rg /F{face} {size:.2} Tf {ls:.3} Tc {:.2} {:.2} Td <{hexs}> Tj ET",
-            c.0,
-            c.1,
-            c.2,
-            x,
-            self.h - baseline
-        );
+        flush(&mut ops, &mut cmds, &mut hexs);
+        let _ = writeln!(self.ops, "{ops} ET");
     }
 }
 
@@ -792,17 +924,51 @@ pub(super) fn page(size: (f32, f32), style: S, kids: Vec<N>) -> PageSpec {
     PageSpec { size, style, kids, abs: vec![] }
 }
 
-/// The document's font stack: the body family, then Noto Devanagari (`fontStack`).
+/// The document's font stack: the body family, then Noto Devanagari (`fontStack`); Noto Sans
+/// SC follows when the text has CJK (`render` looks at every text node, `render_cjk` is told).
 pub(super) fn stack(body: Family) -> [Family; 2] {
     [body, Family::Devanagari]
 }
 
-/// Lays out and writes the pages. `Err` when the fonts are missing, the text needs shaping or
-/// CJK, or a page's content would not fit on it with a margin to spare (react-pdf would break
-/// the page; that stays in TS).
+fn node_text(n: &N, out: &mut String) {
+    match n {
+        N::T(_, t) => out.push_str(t),
+        N::B(_, kids) => kids.iter().for_each(|k| node_text(k, out)),
+        N::Bars { .. } => {}
+    }
+}
+
+/// The width of `text` on one line in points, shaped through the faces of `fams` at `weight`
+/// (the first face with each character, as textkit picks them); None when no face of the
+/// stack has one of its characters.
+pub(super) fn text_width(fams: &[Family], weight: u16, size: f32, text: &str) -> Option<f32> {
+    let f = fonts()?;
+    let faces: Vec<usize> = fams.iter().filter_map(|fam| f.face(*fam, weight)).collect();
+    if text.chars().any(|c| !faces.iter().any(|fi| f.fonts[*fi].glyph(c) != 0)) {
+        return None;
+    }
+    let fam = [fams.first().copied().unwrap_or(Family::Inter), fams.get(1).copied().unwrap_or(Family::Devanagari)];
+    let mut cx = Ctx { f, cjk: fams.contains(&Family::Cjk), cache: HashMap::new() };
+    let ts = TS { fam, size, weight, color: Rgb(0.0, 0.0, 0.0), talign: TA::Left, ls: 0.0, upper: false, lh: None, mono: false };
+    Some(cx.shape(&ts, text).iter().map(|g| g.adv).sum())
+}
+
+/// Lays out and writes the pages. `Err` when the fonts are missing or a page's content would not
+/// fit on it with a margin to spare (react-pdf would break the page; that stays in TS). Noto Sans
+/// SC joins the stack when any text node has CJK.
 pub(super) fn render(fam: [Family; 2], pages: &[PageSpec]) -> Result<Vec<u8>, String> {
+    let mut all = String::new();
+    for p in pages {
+        p.kids.iter().for_each(|k| node_text(k, &mut all));
+        p.abs.iter().for_each(|a| node_text(&a.node, &mut all));
+    }
+    render_cjk(fam, has_cjk(&all), pages)
+}
+
+/// `render` with the CJK choice made by the caller (`fontStack(font, text)` over a given text).
+pub(super) fn render_cjk(fam: [Family; 2], cjk: bool, pages: &[PageSpec]) -> Result<Vec<u8>, String> {
     let f = fonts().ok_or("invoice fonts not found (set INVOICE_FONTS_DIR)")?;
-    let mut cx = Ctx { f, err: None };
+    let mut cx = Ctx { f, cjk, cache: HashMap::new() };
     let base = TS { fam, size: 12.0, weight: 400, color: Rgb(0.0, 0.0, 0.0), talign: TA::Left, ls: 0.0, upper: false, lh: None, mono: false };
     let mut out: Vec<Page> = Vec::new();
     for p in pages {
@@ -831,9 +997,6 @@ pub(super) fn render(fam: [Family; 2], pages: &[PageSpec]) -> Result<Vec<u8>, St
         }
         out.push(page);
     }
-    if let Some(e) = cx.err {
-        return Err(e);
-    }
     write_pdf(f, &out)
 }
 
@@ -855,12 +1018,12 @@ fn write_pdf(f: &Fonts, pages: &[Page]) -> Result<Vec<u8>, String> {
     let mut doc = Document::with_version("1.4");
     let pages_id = doc.new_object_id();
     // Every face any page used, with the glyphs it needs.
-    let mut used: BTreeMap<usize, BTreeMap<u16, char>> = BTreeMap::new();
+    let mut used: BTreeMap<usize, BTreeMap<u16, String>> = BTreeMap::new();
     for p in pages {
         for (fi, g) in &p.used {
             let e = used.entry(*fi).or_default();
             for (gid, c) in g {
-                e.entry(*gid).or_insert(*c);
+                e.entry(*gid).or_insert_with(|| c.clone());
             }
         }
     }
@@ -952,16 +1115,15 @@ fn write_pdf(f: &Fonts, pages: &[Page]) -> Result<Vec<u8>, String> {
 }
 
 /// The ToUnicode CMap: each glyph back to the character it was drawn for.
-fn to_unicode(glyphs: &BTreeMap<u16, char>) -> String {
+fn to_unicode(glyphs: &BTreeMap<u16, String>) -> String {
     let mut s = String::from(
         "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def\n/CMapName /Adobe-Identity-UCS def\n/CMapType 2 def\n1 begincodespacerange\n<0000> <FFFF>\nendcodespacerange\n",
     );
-    let list: Vec<(&u16, &char)> = glyphs.iter().collect();
+    let list: Vec<(&u16, &String)> = glyphs.iter().collect();
     for chunk in list.chunks(100) {
         let _ = writeln!(s, "{} beginbfchar", chunk.len());
         for (g, c) in chunk {
-            let mut u = [0u16; 2];
-            let hexs: String = c.encode_utf16(&mut u).iter().map(|x| format!("{x:04X}")).collect();
+            let hexs: String = c.encode_utf16().map(|x| format!("{x:04X}")).collect();
             let _ = writeln!(s, "<{g:04X}> <{hexs}>");
         }
         s.push_str("endbfchar\n");

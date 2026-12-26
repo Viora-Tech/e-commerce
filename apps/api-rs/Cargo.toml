@@ -38,6 +38,11 @@ ammonia = "4"
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
 rust_xlsxwriter = { version = "0.107", default-features = false }
 lopdf = { version = "0.48", default-features = false }
+# Text shaping for the PDFs, search normalising, the profile photo (owner OK 26 Dec 2026):
+# rustybuzz (Devanagari/CJK + GPOS kerning), unicode-normalization (NFKC), image (WebP avatar).
+rustybuzz = "0.20"
+unicode-normalization = "0.1"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 
 [profile.release]
 opt-level = 3

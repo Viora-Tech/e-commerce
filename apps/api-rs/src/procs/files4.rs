@@ -6,10 +6,10 @@
 //!   link (files round 5);
 //! - `shipments.labelSheet` (`printLabelSheet` + core `mergeLabelSheet`) in every paper: the
 //!   thermal ones trim each label to its drawing with files5_pdfbounds.rs (files round 5).
-//! A PNG/JPEG label, a page break, or Devanagari/CJK text hands back before any write and before
-//! the heavy budget.
-use super::pdf_draw::{bx, render, st, stack, tx, Abs, PageSpec, N, Rgb, TA};
-use super::pdf_font::{fonts, Family};
+//! A PNG/JPEG label or a page break hands back before any write and before the heavy budget.
+//! Devanagari and CJK text is shaped in pdf_draw.rs like react-pdf's font fallback.
+use super::pdf_draw::{bx, has_cjk, render, st, stack, tx, Abs, PageSpec, N, Rgb, TA};
+use super::pdf_font::Family;
 use super::{query_c, query_opt_c, In, R};
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;
@@ -26,19 +26,19 @@ fn day_key_now() -> String {
     (Utc::now() + Duration::minutes(330)).format("%Y-%m-%d").to_string()
 }
 
-/// Text width in points with one face, None when a character has no glyph in it.
-fn text_width(fam: Family, weight: u16, size: f32, text: &str) -> Option<f32> {
-    let f = fonts()?;
-    let font = &f.fonts[f.face(fam, weight)?];
-    let mut w = 0.0;
-    for c in text.chars() {
-        let g = font.glyph(c);
-        if g == 0 {
-            return None;
-        }
-        w += font.advance(g) * size / font.upm;
+/// Shaped text width in points through `fams` (kerning included), None when no face of the
+/// stack has one of its characters (react-pdf would draw a missing glyph).
+fn text_width(fams: &[Family], weight: u16, size: f32, text: &str) -> Option<f32> {
+    super::pdf_draw::text_width(fams, weight, size, text)
+}
+
+/// `fontStack('inter', text)`.
+fn inter_stack(text: &str) -> Vec<Family> {
+    let mut v = stack(Family::Inter).to_vec();
+    if has_cjk(text) {
+        v.push(Family::Cjk);
     }
-    Some(w)
+    v
 }
 
 /// Sets `/ViewerPreferences << /PrintScaling /None >>`, as sticker-pdf.tsx does with pdf-lib.
@@ -181,10 +181,10 @@ fn sticker_pdf(name: &str, serials: &[String], size: &str, paper: &str) -> Resul
     let text_w = pt((f.w - 2 * STICKER_PAD) as f64);
     // maxLines 1 with an ellipsis: a line react-pdf would cut hands back (3% spare for kerning).
     let name_size = pt(f.name.0 as f64);
-    match text_width(Family::Inter, 600, name_size, name) {
+    match text_width(&inter_stack(name), 600, name_size, name) {
         Some(w) if w <= text_w * 0.97 => {}
         Some(_) => return Err("sticker name wider than its line (react-pdf cuts it)".into()),
-        None => return Err("sticker name needs a fallback font (Devanagari/CJK/other script)".into()),
+        None => return Err("sticker name has a character none of the fonts has".into()),
     }
     let mut pages = Vec::new();
     for chunk in stickers.chunks(grid.per_page.max(1) as usize) {
@@ -219,7 +219,7 @@ fn sticker_pdf(name: &str, serials: &[String], size: &str, paper: &str) -> Resul
             let (l, t) = at(i);
             let num_dots = ((f.number.0 as f64) * (14.0 / serial.len() as f64).min(1.0)).floor();
             let num_size = pt(num_dots);
-            match text_width(Family::GeistMono, 500, num_size, serial) {
+            match text_width(&[Family::GeistMono], 500, num_size, serial) {
                 Some(w) if w <= text_w * 0.97 => {}
                 _ => return Err("sticker number wider than its line (react-pdf cuts it)".into()),
             }
