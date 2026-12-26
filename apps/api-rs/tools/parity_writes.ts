@@ -6581,7 +6581,9 @@ if (want('money19')) {
   const courierAbroad = (await oTs`select 1 from shipping_rate r join shipping_zone z on z.id = r.zone_id
     where z.store_id = ${storeId} and coalesce(r.courier_app_id, '') <> '' limit 1`) as unknown[]
   const defaultProfile = (await oTs`select 1 from shipping_profile where store_id = ${storeId} and is_default limit 1`) as unknown[]
-  const quoted: 'port' | 'fallback' = defaultProfile.length > 0 ? 'port' : 'fallback'
+  // A store with no saved default still has the built-in General profile (both sides answer).
+  const quoted: 'port' | 'fallback' = 'port'
+  void defaultProfile
   await both(async (sql) => {
     const o = (k: string, n: number, f: Record<string, unknown>) => ({ id: m(k), store_id: storeId, number: mn + n, status: 'open', payment_status: 'paid', fulfillment_status: 'unfulfilled', is_test: false, placed_at: past, imported_from: null, subtotal_paise: 1500, total_paise: 1500, email: 'm9@parity.test', ...f })
     const orders = [
