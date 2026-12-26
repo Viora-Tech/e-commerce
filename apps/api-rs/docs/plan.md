@@ -1228,6 +1228,53 @@ Rust cannot copy that and stay a read, so each one stays on TS until its issue i
 - `purchaseOrders.soldLines`: each view writes an activity row (#1932). Answered by Rust as a write
   for now (`kw::po_sold_lines` in `kit_routes_writes.rs`, with the activity row).
 
+## Orders and customers wave (26 Dec, unswept)
+
+Written in `kit_writes_wave_o1.rs` and `kit_writes_wave_o2.rs`. Routes are in
+`kit_routes_wave_orders.rs`. Sweep sections are `orders10` to `orders12`. It compiles but has not
+been swept.
+
+**Answered by Rust:**
+- **Messages staff send by hand.** Each is an outbox row plus the timeline note, so nothing leaves
+  the building from the request: sendOrderLink, resendConfirmation(Many) (5-minute limit),
+  requestBalance, sendPaymentReminder (6-hour limit), requestOnlinePayment,
+  notePaymentReminderChat, sendInvoice(s) and sendPaymentLink (10-minute limit per channel).
+- **Click-to-chat:** orders.whatsappChat and customers.whatsappChat.
+- **Reads logged as changes (#1937, #1921),** answered as writes like soldLines: orders.sessions,
+  sameBoxChoices, replacementCandidates, checkoutDropOff, customerPrivacy.request,
+  customerPrivacy.emailSuppression and preorders.campaigns.variants.
+- **Deletes:** deleteOrder and deleteTestOrders, with the full `purgeOrderRows`.
+- **The rest:** customers.signInAs, claimMessages.send and markRead,
+  preorders.campaigns.delete, returns.approve and customerAccounts.removeApp.
+
+**Hands back inside these calls:**
+- **WhatsApp or SMS might be on.** Unless the store's switched-on notification apps are only
+  `ses` or `resend`, TS builds the channel from the registry.
+- **Drafts:** a draft with store credit applied, or one going abroad (market check).
+- **Chat details:** an order with more than one shipment row, or a customer whose two latest
+  orders were placed at the same time.
+- **Purge:** a return that holds exchange stock.
+- **deleteTestOrders:** a test order still live (TS cancels it first).
+- **returns.approve:** an exchange (stock hold), or a courier pickup (an outside call).
+
+**Still on TS, not started:**
+- **Rendered previews (the email renderer is held):** previewMessage and previewRecovery.
+- **Sent inside the request:** sendRecovery, giftCards.resend and customers.sendEmail.
+- **Draft engine** (live quotes, discounts, markets, stock routing): quoteDraftShipping,
+  checkDraftDiscount, draftMarket, reserveDraft and convertDraft.
+- **Order edits and money:** edit, editPreview, refundOptions, cancel and fulfil.
+- **Take-overs:** takeOver (needs `ensureFulfillmentOrders` and `holdTakenOverStock` in Rust) and
+  takeOverCheckoutDraft (asks the gateways).
+- **replacement:** profit and GST.
+- **Returns resolution:** returns.refund, exchange, reship and storeCredit.
+- **Customer accounts:** customerAccounts.get, save and saveApp (secrets encrypted with the
+  settings key).
+- **customerPrivacy.export.**
+- **serials.printStickers:** a PDF.
+- **preorders.campaigns.create and update:** members, terms and variant limits, plus the
+  ship-date path.
+- **retryCourierPush:** owned by the couriers helper.
+
 ## Next, in order
 
 1. Done: dashboard + Redis, `orders.get`, `orders.listPage`, `products.getPage`, inventory

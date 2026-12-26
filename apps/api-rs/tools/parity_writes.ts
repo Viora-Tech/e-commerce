@@ -3793,6 +3793,157 @@ if (want('orders9')) {
   await fresh()
 }
 
+// Orders wave (26 Dec, unswept): hand-sent messages, click-to-chat, drafts' pay links, the reads TS
+// logs as changes (orders10, orders11); delete order / test orders, sign in as, claim messages,
+// campaign delete and variants, return approve, email stop, login app removal (orders12).
+type WoO = { id: string; number: number; customer: string | null }
+const woPick = async (where: string) =>
+  ((await oTs.unsafe(`select o.id, o.number, o.customer_id as customer from "order" o where ${where} order by o.number limit 4`)) as WoO[])
+if (want('orders10')) {
+  const [{ notifications: notifBefore, payments: payBefore }] = (await oTs`select notifications, payments from store where id = ${storeId}`) as { notifications: Record<string, unknown> | null; payments: unknown }[]
+  const open = await woPick(`o.status = 'open' and o.imported_from is null and o.email is not null and o.is_test = false`)
+  const [A, B, C, D, ] = open
+  const [E] = await woPick(`o.status = 'open' and o.imported_from is null and o.id not in ('${open.map((o) => o.id).join("','")}')`)
+  const [X] = await woPick(`o.status = 'cancelled'`)
+  const [DR] = await woPick(`o.status = 'draft'`)
+  const [cart] = (await oTs`select id from cart order by id limit 1`) as { id: string }[]
+  await both(async (sql) => {
+    await sql`update store set notifications = ${sql.json({ ...(notifBefore ?? {}), enabled: ['ses'], off: [] } as never)} where id = ${storeId}`
+    if (D) await sql`update "order" set balance_due_paise = 50000, balance_paid_at = null, balance_requested_at = null, checkout_paid_at = ${past} where id = ${D.id}`
+    if (E) await sql`update "order" set payment_method = 'manual', checkout_paid_at = null, payment_reminder_sent_at = null, email = 'pay.o10@example.com' where id = ${E.id}`
+    if (C) await sql`update "order" set payment_method = 'cod', checkout_paid_at = null, payment_status = 'unpaid', fulfillment_status = 'unfulfilled' where id = ${C.id}`
+  })
+  await fresh()
+  const custom = { subject: ' Your order ', message: ' Thanks! ' }
+  await write('orders.sendOrderLink: open order with a note', 'orders.sendOrderLink', { orderId: A?.id, custom })
+  await write('orders.sendOrderLink: a draft', 'orders.sendOrderLink', { orderId: DR?.id })
+  await write('orders.sendOrderLink: unknown', 'orders.sendOrderLink', { orderId: NOPE2 })
+  await write('orders.resendConfirmation: open order', 'orders.resendConfirmation', { id: A?.id, custom })
+  await write('orders.resendConfirmation: again within 5 minutes', 'orders.resendConfirmation', { id: A?.id })
+  await write('orders.resendConfirmation: cancelled', 'orders.resendConfirmation', { id: X?.id })
+  await write('orders.resendConfirmation: unknown', 'orders.resendConfirmation', { id: NOPE2 })
+  await write('orders.resendConfirmationMany: three with a repeat and an unknown', 'orders.resendConfirmationMany', { ids: [B?.id, D?.id, NOPE2, B?.id].filter(Boolean) })
+  await write('orders.requestBalance: deposit order', 'orders.requestBalance', { orderId: D?.id, custom })
+  await write('orders.requestBalance: again keeps the first time', 'orders.requestBalance', { orderId: D?.id })
+  await write('orders.requestBalance: nothing owed', 'orders.requestBalance', { orderId: A?.id })
+  await write('orders.sendPaymentReminder: by email', 'orders.sendPaymentReminder', { orderId: E?.id, channel: 'email', custom })
+  await write('orders.sendPaymentReminder: again within 6 hours', 'orders.sendPaymentReminder', { orderId: E?.id })
+  await write('orders.sendPaymentReminder: WhatsApp not set up', 'orders.sendPaymentReminder', { orderId: E?.id, channel: 'whatsapp' })
+  await write('orders.sendPaymentReminder: not waiting', 'orders.sendPaymentReminder', { orderId: A?.id })
+  await write('orders.notePaymentReminderChat: waiting', 'orders.notePaymentReminderChat', { orderId: E?.id })
+  await write('orders.notePaymentReminderChat: not waiting', 'orders.notePaymentReminderChat', { orderId: A?.id })
+  await write('orders.requestOnlinePayment: COD order', 'orders.requestOnlinePayment', { orderId: C?.id })
+  await write('orders.requestOnlinePayment: not COD', 'orders.requestOnlinePayment', { orderId: E?.id })
+  await write('orders.requestOnlinePayment: unknown', 'orders.requestOnlinePayment', { orderId: NOPE2 })
+  await both((sql) => sql`update store set notifications = ${sql.json({ ...(notifBefore ?? {}), enabled: ['ses'], off: ['order_placed'] } as never)} where id = ${storeId}`)
+  await fresh()
+  await write('orders.resendConfirmation: switched off', 'orders.resendConfirmation', { id: C?.id })
+  await both((sql) => sql`update store set notifications = ${sql.json({ ...(notifBefore ?? {}), enabled: ['whatsapp', 'ses'] } as never)} where id = ${storeId}`)
+  await fresh()
+  await write('orders.sendPaymentReminder: a WhatsApp app is on', 'orders.sendPaymentReminder', { orderId: E?.id }, 'fallback')
+  await write('orders.whatsappChat: order', 'orders.whatsappChat', { kind: 'order', id: A?.id })
+  await write('orders.whatsappChat: draft', 'orders.whatsappChat', { kind: 'order', id: DR?.id })
+  if (cart) await write('orders.whatsappChat: checkout', 'orders.whatsappChat', { kind: 'checkout', id: cart.id })
+  await write('orders.whatsappChat: unknown', 'orders.whatsappChat', { kind: 'order', id: NOPE2 })
+  if (A?.customer) await write('customers.whatsappChat: customer', 'customers.whatsappChat', { id: A.customer })
+  await write('customers.whatsappChat: unknown', 'customers.whatsappChat', { id: NOPE2 })
+  await both(async (sql) => {
+    await sql`update store set notifications = ${notifBefore === null ? null : sql.json(notifBefore as never)}, payments = ${payBefore === null ? null : sql.json(payBefore as never)} where id = ${storeId}`
+  })
+  await fresh()
+}
+
+if (want('orders11')) {
+  const [{ notifications: notifBefore }] = (await oTs`select notifications from store where id = ${storeId}`) as { notifications: Record<string, unknown> | null }[]
+  const drafts = await woPick(`o.status = 'draft' and o.draft_source is distinct from 'checkout'`)
+  const [d1, d2, d3, d4] = drafts
+  const [A] = await woPick(`o.status = 'open' and o.imported_from is null`)
+  await both(async (sql) => {
+    await sql`update store set notifications = ${sql.json({ ...(notifBefore ?? {}), enabled: ['ses'] } as never)} where id = ${storeId}`
+    if (d1) await sql`update "order" set email = 'inv1.o11@example.com', shipping_address_id = null where id = ${d1.id}`
+    if (d2) await sql`update "order" set email = null where id = ${d2.id}`
+    if (d3) await sql`update "order" set draft_source = 'checkout', draft_expired_at = null, email = 'pay.o11@example.com' where id = ${d3.id}`
+    if (d4) await sql`update "order" set draft_source = 'checkout', draft_expired_at = ${past} where id = ${d4.id}`
+  })
+  await fresh()
+  await write('orders.sendInvoice: draft with an email', 'orders.sendInvoice', { id: d1?.id, custom: { message: ' Pay here ' } })
+  await write('orders.sendInvoice: no email', 'orders.sendInvoice', { id: d2?.id })
+  await write('orders.sendInvoice: unknown', 'orders.sendInvoice', { id: NOPE2 })
+  await write('orders.sendInvoices: some with an email', 'orders.sendInvoices', { ids: [d1?.id, d2?.id, NOPE2].filter(Boolean) })
+  await write('orders.sendPaymentLink: open checkout', 'orders.sendPaymentLink', { id: d3?.id, channel: 'email' })
+  await write('orders.sendPaymentLink: again within 10 minutes', 'orders.sendPaymentLink', { id: d3?.id })
+  await write('orders.sendPaymentLink: WhatsApp not connected', 'orders.sendPaymentLink', { id: d3?.id, channel: 'whatsapp' })
+  await write('orders.sendPaymentLink: expired', 'orders.sendPaymentLink', { id: d4?.id })
+  await write('orders.sendPaymentLink: unknown', 'orders.sendPaymentLink', { id: NOPE2 })
+  // Reads TS logs as changes.
+  await write('orders.sessions', 'orders.sessions', { orderId: A?.id })
+  await write('orders.sameBoxChoices', 'orders.sameBoxChoices', { orderId: A?.id })
+  await write('orders.replacementCandidates', 'orders.replacementCandidates', { orderId: A?.id, query: ' 1 ' })
+  await write('orders.checkoutDropOff', 'orders.checkoutDropOff', {})
+  await write('customerPrivacy.request: unknown', 'customerPrivacy.request', { id: NOPE2 })
+  await both((sql) => sql`update store set notifications = ${notifBefore === null ? null : sql.json(notifBefore as never)} where id = ${storeId}`)
+  await fresh()
+}
+
+if (want('orders12')) {
+  const [{ login_providers: loginBefore }] = (await oTs`select login_providers from store where id = ${storeId}`) as { login_providers: unknown }[]
+  const [X1, X2] = await woPick(`o.status = 'cancelled'`)
+  const [A, T] = await woPick(`o.status = 'open' and o.imported_from is null`)
+  const [DR] = await woPick(`o.status = 'draft'`)
+  const [claim] = (await oTs`select id from return_request where kind = 'warranty' order by id limit 1`) as { id: string }[]
+  const asked = (await oTs`select id, kind from return_request where status = 'requested' and kind in ('return', 'rto') order by id limit 3`) as { id: string; kind: string }[]
+  const [camp] = (await oTs`select id from preorder_campaign order by id limit 1`) as { id: string }[]
+  const products = ((await oTs`select id from product order by id limit 3`) as { id: string }[]).map((p) => p.id)
+  const [cu] = (await oTs`select c.id, c.email from customer c where c.email is not null and c.anonymised_at is null and c.merged_into_id is null order by c.id limit 1`) as { id: string; email: string }[]
+  const [gone] = (await oTs`select id from customer where id <> ${cu?.id ?? NOPE} order by id limit 1`) as { id: string }[]
+  await both(async (sql) => {
+    if (cu) await sql`insert into email_suppression (id, store_id, email, reason, detail, suppressed_at) values (${fid('o12ES')}, ${storeId}, ${cu.email.trim().toLowerCase()}, 'bounce', 'mailbox full', ${past}) on conflict do nothing`
+    if (gone) await sql`update customer set anonymised_at = ${past} where id = ${gone.id}`
+    await sql`update store set login_providers = ${sql.json({ enabled: ['google', 'apple'], providers: { google: { clientId: 'g-fake', clientSecret: 'x' }, apple: { teamId: 't' } } } as never)} where id = ${storeId}`
+    if (T) await sql`update "order" set is_test = true where id = ${T.id}`
+  })
+  await fresh()
+  await write('orders.deleteOrder: wrong number', 'orders.deleteOrder', { id: X1?.id, confirmNumber: (X1?.number ?? 0) + 1 })
+  await write('orders.deleteOrder: cancelled order', 'orders.deleteOrder', { id: X1?.id, confirmNumber: X1?.number })
+  await write('orders.deleteOrder: open order', 'orders.deleteOrder', { id: A?.id, confirmNumber: A?.number })
+  await write('orders.deleteOrder: draft', 'orders.deleteOrder', { id: DR?.id, confirmNumber: DR?.number })
+  await write('orders.deleteOrder: unknown', 'orders.deleteOrder', { id: NOPE2, confirmNumber: 1 })
+  await write('orders.deleteTestOrders: a live test order', 'orders.deleteTestOrders', undefined, 'fallback')
+  await both(async (sql) => {
+    if (T) await sql`update "order" set is_test = false where id = ${T.id}`
+    if (X2) await sql`update "order" set is_test = true where id = ${X2.id}`
+  })
+  await fresh()
+  await write('orders.deleteTestOrders: cancelled test order', 'orders.deleteTestOrders', undefined)
+  await write('orders.deleteTestOrders: none left', 'orders.deleteTestOrders', undefined)
+  if (cu) await write('customers.signInAs: customer', 'customers.signInAs', { id: cu.id })
+  if (gone) await write('customers.signInAs: erased', 'customers.signInAs', { id: gone.id })
+  await write('customers.signInAs: unknown', 'customers.signInAs', { id: NOPE2 })
+  if (claim) {
+    await write('claimMessages.send: on a claim', 'claimMessages.send', { claimId: claim.id, body: '  We are testing it now  ' })
+    await write('claimMessages.markRead: on a claim', 'claimMessages.markRead', { claimId: claim.id })
+  }
+  await write('claimMessages.send: not a claim', 'claimMessages.send', { claimId: NOPE2, body: 'Hi' })
+  await write('claimMessages.markRead: not a claim', 'claimMessages.markRead', { claimId: NOPE2 })
+  await write('preorders.campaigns.variants', 'preorders.campaigns.variants', { productIds: products })
+  await write('preorders.campaigns.variants: none', 'preorders.campaigns.variants', { productIds: [] })
+  if (camp) await write('preorders.campaigns.delete', 'preorders.campaigns.delete', { id: camp.id })
+  await write('preorders.campaigns.delete: unknown', 'preorders.campaigns.delete', { id: NOPE2 })
+  for (const [n, r] of asked.entries()) {
+    const pickup = n === 0 ? { method: 'customer' } : { method: 'later' }
+    await write(`returns.approve: ${r.kind} (${pickup.method})`, 'returns.approve', { id: r.id, pickup })
+  }
+  if (asked[0]) await write('returns.approve: already approved', 'returns.approve', { id: asked[0].id, pickup: { method: 'later' } })
+  await write('returns.approve: unknown', 'returns.approve', { id: NOPE2, pickup: { method: 'later' } })
+  if (cu) await write('customerPrivacy.emailSuppression: stopped', 'customerPrivacy.emailSuppression', { customerId: cu.id })
+  if (gone) await write('customerPrivacy.emailSuppression: not stopped', 'customerPrivacy.emailSuppression', { customerId: gone.id })
+  await write('customerPrivacy.emailSuppression: unknown', 'customerPrivacy.emailSuppression', { customerId: NOPE2 })
+  await write('customerAccounts.removeApp: google', 'customerAccounts.removeApp', { provider: 'google' })
+  await write('customerAccounts.removeApp: not set up', 'customerAccounts.removeApp', { provider: 'truecaller' })
+  await both((sql) => sql`update store set login_providers = ${loginBefore === null ? null : sql.json(loginBefore as never)} where id = ${storeId}`)
+  await fresh()
+}
+
 if (want('content7')) {
   // Automations writes that queue a step job: the Redis keys of both sides are compared per case.
   const k = (s: string) => fid(`c7_${s}`)
