@@ -453,6 +453,11 @@ const mask = (v: unknown): unknown => {
   if (typeof v === 'string') {
     // leftovers1: an MCP sign-in code (`kmz_` + 24 random bytes) in a return address.
     if (/[?&]code=kmz_[A-Za-z0-9_-]{32}(&|#|$)/.test(v)) return v.replace(/([?&]code=)kmz_[A-Za-z0-9_-]{32}/g, '$1<code>')
+    // orders10: a signed shop link (`<id>.<expiry ms>.<hmac>`) made now: the expiry is a few ms
+    // apart on the two sides, so its signature differs too.
+    if (/[0-9a-f-]{36}\.\d{13}\.[A-Za-z0-9_-]{43}/.test(v)) {
+      return v.replace(/([0-9a-f-]{36})\.(\d{13})\.[A-Za-z0-9_-]{43}/g, (m, id, ms) => (Number(ms) >= runStart ? `${id}.<signed>` : m))
+    }
     // A connected domain's verification token is random on each copy (outside-domains).
     if (/^waimers-verify=[0-9a-f]{32}$/.test(v)) return '<token>'
     // A payment recorded by hand: `manual_<order>_<Date.now()>` (money14).
@@ -7400,6 +7405,11 @@ if (want('outside-pay')) {
 // email, and umami.report against the Umami fake. TS and api-rs each keep their own offline
 // identities (dev) or their own identities on the SES fake, so both sides see the same story.
 if ((want('outside-send') || want('outside-send-ses')) && fakes) {
+  // TS's limiter as the admin's (Redis, the db the case resets), not the in-process fallback
+  // that the per-case reset can't clear.
+  tsRateLimit = (await import('../../../packages/core/src/rate-limit/redis-store')).createRedisRateLimitStore(
+    (await import('../../../packages/queue/src/redis')).sharedRedis(process.env.REDIS_URL as string),
+  )
   const sesMode = only.includes('outside-send-ses')
   const { RedisClient } = await import('bun')
   const limits = async (fill: Record<string, number> = {}) => {
@@ -7867,6 +7877,11 @@ if (want('apps8')) {
   await write('search.synonyms.set: clear', 'search.synonyms.set', { groups: [] })
 }
 if (want('content12') && shopifyFake) {
+  // TS's limiter as the admin's (Redis, the db the case resets), not the in-process fallback
+  // that the per-case reset can't clear.
+  tsRateLimit = (await import('../../../packages/core/src/rate-limit/redis-store')).createRedisRateLimitStore(
+    (await import('../../../packages/queue/src/redis')).sharedRedis(process.env.REDIS_URL as string),
+  )
   // Shopify importer (unswept): the saved connection, Connect with a token and Test connection
   // against the local Shopify fake (tools/shopify_fake.ts, requests compared side by side), the
   // app's install link (state checked by `mask`), Disconnect, and the run bookkeeping with its
@@ -8119,7 +8134,18 @@ if (want('store1')) {
   // Shipping profiles.
   await write('shipping.profiles.productEntries: no profile', 'shipping.profiles.productEntries', { profileId: null, productIds: [P1, P2] })
   await write('shipping.profiles.productEntries: bad id (zod)', 'shipping.profiles.productEntries', { profileId: null, productIds: ['x'] }, 'fallback')
-  await write('shipping.profiles.collectionProducts', 'shipping.profiles.collectionProducts', { collectionIds: [C1, C2] })
+  {
+    // collectionProductIds is a select distinct with no order by: compare the ids as a set.
+    const input = { collectionIds: [C1, C2] }
+    await write('shipping.profiles.collectionProducts', 'shipping.profiles.collectionProducts', input)
+    const r = results.at(-1)
+    if (r && !r.ok && r.db) {
+      const t = await tsCall('shipping.profiles.collectionProducts', input)
+      const x = await rsCall('shipping.profiles.collectionProducts', input)
+      const ids = (b: unknown) => JSON.stringify((((b as { json?: unknown })?.json ?? b) as string[]).slice().sort())
+      if (t.status === 200 && x.status === 200 && ids(t.body) === ids(x.body)) Object.assign(r, { ok: true, answer: true, note: 'same ids (order not fixed)' })
+    }
+  }
   await write('shipping.profiles.collectionProducts: none', 'shipping.profiles.collectionProducts', { collectionIds: [] })
   // Plan & billing (own rows only).
   await write('billing.stopApp: nothing open', 'billing.stopApp', { pluginId: 'st1-none' })
