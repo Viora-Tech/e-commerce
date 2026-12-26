@@ -4548,6 +4548,10 @@ if (want('content10') && aiFake) {
 }
 
 if (want('content11')) {
+  // storeData.requestExport counts a Redis rate limit in Rust; give TS the same Redis store.
+  tsRateLimit = (await import('../../../packages/core/src/rate-limit/redis-store')).createRedisRateLimitStore(
+    (await import('../../../packages/queue/src/redis')).sharedRedis(process.env.REDIS_URL as string),
+  )
   // Round 11: printed-document templates, the store's data page (overview, export request), the
   // short-link trend and the theme editor's template reads (get, sources).
   const k = (s: string) => fid(`c11_${s}`)
