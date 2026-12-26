@@ -460,6 +460,7 @@ const plainOf = (blob: string): string | null => {
     return null
   }
 }
+const onlyOrders12 = (process.env.PW_ONLY ?? '').split(',').includes('orders12')
 const mask = (v: unknown): unknown => {
   if (typeof v === 'string') {
     // leftovers1: an MCP sign-in code (`kmz_` + 24 random bytes) in a return address.
@@ -469,6 +470,10 @@ const mask = (v: unknown): unknown => {
     if (/[0-9a-f-]{36}\.\d{13}\.[A-Za-z0-9_-]{43}/.test(v)) {
       return v.replace(/([0-9a-f-]{36})\.(\d{13})\.[A-Za-z0-9_-]{43}/g, (m, id, ms) => (Number(ms) >= runStart ? `${id}.<signed>` : m))
     }
+    // orders12: customers.signInAs mints a random one-use staff sign-in token (32 bytes, base64url),
+    // stored only as its sha256.
+    if (/\/account\/login\/staff\?token=[A-Za-z0-9_-]{43}$/.test(v)) return v.replace(/token=[A-Za-z0-9_-]{43}$/, 'token=<staff-token>')
+    if (onlyOrders12 && /^[0-9a-f]{64}$/.test(v)) return '<sha256>'
     // A connected domain's verification token is random on each copy (outside-domains).
     if (/^waimers-verify=[0-9a-f]{32}$/.test(v)) return '<token>'
     // A payment recorded by hand: `manual_<order>_<Date.now()>` (money14).
@@ -6881,7 +6886,7 @@ if (want('money21')) {
   const mine = ['A1', 'A2', 'P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'S1', 'H1', 'R1'].map(m)
   const state = async (sql: Sql) => JSON.stringify({
     o: await sql`select id, status, payment_status, fulfillment_status, subtotal_paise, discount_paise, shipping_paise, total_paise, tax_paise, tax_breakdown,
-      discount_label, shipping_rate_name, balance_due_paise, balance_paid_at is null as bal_open, balance_requested_at, balance_reminders_sent from "order" where id = any(${mine}) order by id`,
+      discount_label, shipping_rate_name, balance_due_paise, balance_paid_at is null as bal_open, balance_requested_at is not null as requested, balance_reminders_sent from "order" where id = any(${mine}) order by id`,
     l: await sql`select l.order_id, l.title, l.variant_title, l.quantity, l.fulfilled_quantity, l.unit_price_paise, l.gst_rate_percent, l.hs_code, l.cost_at_sale_paise, l.requires_shipping,
       p.handle as product_handle, (l.variant_id = any(${[V1, V2]})) as catalogue from order_line l left join variant v on v.id = l.variant_id left join product p on p.id = v.product_id
       where l.order_id = any(${mine}) order by l.order_id, l.title, l.quantity, l.unit_price_paise`,
