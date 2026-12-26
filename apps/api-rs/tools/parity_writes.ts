@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=â€¦/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings â†’ Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings â†’ Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -441,6 +441,8 @@ const plainOf = (blob: string): string | null => {
 }
 const mask = (v: unknown): unknown => {
   if (typeof v === 'string') {
+    // leftovers1: an MCP sign-in code (`kmz_` + 24 random bytes) in a return address.
+    if (/[?&]code=kmz_[A-Za-z0-9_-]{32}(&|#|$)/.test(v)) return v.replace(/([?&]code=)kmz_[A-Za-z0-9_-]{32}/g, '$1<code>')
     // A connected domain's verification token is random on each copy (outside-domains).
     if (/^waimers-verify=[0-9a-f]{32}$/.test(v)) return '<token>'
     // A payment recorded by hand: `manual_<order>_<Date.now()>` (money14).
@@ -543,6 +545,8 @@ const mask = (v: unknown): unknown => {
   if (v && typeof v === 'object') {
     // A saved package's id is crypto.randomUUID() on each copy.
     const o = v as Record<string, unknown>
+    // leftovers1: an issued MCP sign-in code is kept as its SHA-256 only (random on each copy).
+    if ('code_hash' in o && 'code_challenge' in o && typeof o.code_hash === 'string' && /^[0-9a-f]{64}$/.test(o.code_hash)) v = { ...o, code_hash: '<code-hash>' }
     // An Autopilot proposal's id is crypto.randomUUID().slice(0, 12) on each copy.
     if ('goal' in o && 'aiWritten' in o && typeof o.id === 'string' && /^[0-9a-f-]{12}$/.test(o.id)) v = { ...o, id: '<proposal>' }
     if ('lengthCm' in o && typeof o.id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4/.test(o.id)) v = { ...o, id: '<random>' }
@@ -8715,6 +8719,64 @@ if (want('files2') && fakeS3) {
   await both(async (sql) => {
     await sql`update store set storage = ${f2Storage === null ? null : sql.json(f2Storage as never)} where id = ${storeId}`
     await sql`update page set template_suffix = null where id = ${fid('P1')}`
+// ---- leftovers1 (unswept when written): the MCP consent page, oauthConsent.request / decide
+// (ba/oauth_consent.rs). Return addresses are built like JS `new URL` + `searchParams.set`: an
+// existing query re-encoded, the state with awkward characters, a fragment, a custom scheme. The
+// code an Allow issues is random on each copy (masked in the answer and in api_auth_code).
+// ADMIN_URL: both sides read the same env (unset: http://localhost:3200).
+if (want('leftovers1')) {
+  const [srow] = (await oTs`select slug from store where id = ${storeId}`) as { slug: string }[]
+  const slug = srow?.slug ?? 'waimers'
+  const adminUrl = (process.env.ADMIN_URL ?? 'http://localhost:3200').replace(/\/$/, '')
+  await both(async (sql) => {
+    await sql`delete from oauth_client where client_id like 'pwl-%'`
+    await sql`insert into oauth_client (id, client_id, secret_hash, name, redirect_uris, created_at) values
+      (${fid('L1C1')}, 'pwl-client-1', null, 'Parity Claude', ${['http://localhost:6274/oauth/callback?keep=1&x=a%20b&&y+z=1#frag', 'cursor://anysphere.cursor-retrieval/oauth/callback']}, ${past}),
+      (${fid('L1C2')}, 'pwl-client-2', null, 'Parity broken', ${['not a url']}, ${past})`
+  })
+  await fresh()
+  const base = { response_type: 'code', client_id: 'pwl-client-1', code_challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', code_challenge_method: 'S256', state: 'st 1/é&x=y+~*' }
+  const res = `${adminUrl}/api/mcp/${slug.toUpperCase()}`
+  await write('consent request: resource names the store', 'oauthConsent.request', { ...base, resource: res, scope: 'orders:read products:write\torders:write bogus:read content:readx' })
+  await write('consent request: no resource (current store), default scopes', 'oauthConsent.request', base)
+  await write('consent request: extra keys dropped', 'oauthConsent.request', { ...base, prompt: 'consent' })
+  await write('consent request: nothing', 'oauthConsent.request', {})
+  await write('consent request: unknown client', 'oauthConsent.request', { ...base, client_id: 'pwl-nope' })
+  await write('consent request: unknown return address', 'oauthConsent.request', { ...base, redirect_uri: 'http://evil.test/cb' })
+  await write('consent request: empty return address', 'oauthConsent.request', { ...base, redirect_uri: '' })
+  await write('consent request: second registered address', 'oauthConsent.request', { ...base, redirect_uri: 'cursor://anysphere.cursor-retrieval/oauth/callback', response_type: 'token' })
+  await write('consent request: response_type token (redirect, query re-encoded)', 'oauthConsent.request', { ...base, response_type: 'token' })
+  await write('consent request: no state', 'oauthConsent.request', { ...base, response_type: undefined, state: undefined })
+  await write('consent request: plain PKCE', 'oauthConsent.request', { ...base, code_challenge_method: 'plain' })
+  await write('consent request: no challenge', 'oauthConsent.request', { ...base, code_challenge: '' })
+  await write('consent request: resource elsewhere', 'oauthConsent.request', { ...base, resource: 'https://other.example.test/api/mcp/x' })
+  await write('consent request: resource without a slug', 'oauthConsent.request', { ...base, resource: `${adminUrl}/api/mcp/` })
+  await write('consent request: resource not a URL', 'oauthConsent.request', { ...base, resource: 'nope' })
+  await write('consent request: unknown store', 'oauthConsent.request', { ...base, resource: `${adminUrl}/api/mcp/pwl-no-such-store` })
+  await write('consent request: unparseable return address (TS 500)', 'oauthConsent.request', { ...base, client_id: 'pwl-client-2', response_type: 'token' }, 'fallback')
+  await write('consent request: state too long (zod)', 'oauthConsent.request', { ...base, state: 'x'.repeat(2001) }, 'fallback')
+  await write('consent request: number param (zod)', 'oauthConsent.request', { ...base, client_id: 5 }, 'fallback')
+  const scopes = { products: 'write', orders: 'read' }
+  await write('consent decide: deny', 'oauthConsent.decide', { params: base, slug: '', scopes: null, allow: false })
+  await write('consent decide: deny, bad scopes ignored', 'oauthConsent.decide', { params: { ...base, state: undefined }, slug: 'x', scopes: { nope: 'read' }, allow: false })
+  await write('consent decide: allow, no areas', 'oauthConsent.decide', { params: base, slug: '', scopes: {}, allow: true })
+  await write('consent decide: allow, unknown area', 'oauthConsent.decide', { params: base, slug: '', scopes: { products: 'write', nope: 'read' }, allow: true })
+  await write('consent decide: allow, scopes missing', 'oauthConsent.decide', { params: base, slug: '' , allow: true })
+  await write('consent decide: allow (resource store)', 'oauthConsent.decide', { params: { ...base, resource: res }, slug: '', scopes, allow: true })
+  await write('consent decide: allow (slug from the page)', 'oauthConsent.decide', { params: base, slug: slug.toUpperCase(), scopes: { content: 'write' }, allow: true })
+  await write('consent decide: allow, custom scheme address', 'oauthConsent.decide', { params: { ...base, redirect_uri: 'cursor://anysphere.cursor-retrieval/oauth/callback' }, slug, scopes, allow: true })
+  await write('consent decide: allow, unknown slug', 'oauthConsent.decide', { params: base, slug: 'pwl-no-such-store', scopes, allow: true })
+  await write('consent decide: allow, blank slug and no resource', 'oauthConsent.decide', { params: base, slug: '', scopes, allow: true })
+  await write('consent decide: allow, short challenge', 'oauthConsent.decide', { params: { ...base, code_challenge: 'abc' }, slug, scopes, allow: true })
+  await write('consent decide: response_type token', 'oauthConsent.decide', { params: { ...base, response_type: 'token' }, slug, scopes, allow: true })
+  await write('consent decide: unknown client', 'oauthConsent.decide', { params: { ...base, client_id: 'pwl-nope' }, slug, scopes, allow: true })
+  await write('consent decide: unparseable return address', 'oauthConsent.decide', { params: { ...base, client_id: 'pwl-client-2' }, slug, scopes, allow: false }, 'fallback')
+  await write('consent decide: allow not a boolean (zod)', 'oauthConsent.decide', { params: base, slug, scopes, allow: 'yes' }, 'fallback')
+  await write('consent decide: slug too long (zod)', 'oauthConsent.decide', { params: base, slug: 's'.repeat(101), scopes, allow: true }, 'fallback')
+  await write('consent decide: no params (zod)', 'oauthConsent.decide', { slug, scopes, allow: true }, 'fallback')
+  await both(async (sql) => {
+    await sql`delete from api_auth_code where client_id like 'pwl-%'`
+    await sql`delete from oauth_client where client_id like 'pwl-%'`
   })
   await fresh()
 }

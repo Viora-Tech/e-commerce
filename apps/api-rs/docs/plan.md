@@ -1762,3 +1762,27 @@ Post labels, label and manifest sheets, challans, contracts, GSTR-3B PDF, invoic
 Parity compares files by content (zip names + contents, xlsx sheets + cell values, PDF pages + text,
 name and type exact): sections `PW_ONLY=files1,files2`, written, not run. See
 `docs/handoff/changes/2026-12-26-api-rs-files.md`.
+## Leftovers: change email, delete account, MCP consent page (unswept, 26 Dec)
+
+Answered from Rust: `account.requestEmailChange`, `account.confirmEmailChange`,
+`account.sendDeletionCode`, `account.deleteAccount` (`ba/account_more.rs`: the member's Redis
+limits `ratelimit:member-email-code|member-email-confirm|member-delete-code:<userId>`, then Better
+Auth 1.7.14's email-otp steps `requestEmailChangeEmailOTP` / `changeEmailEmailOTP` (atomic consume,
+3 tries) / `createVerificationOTP` / `checkVerificationOTP` on the same `verification` rows, then
+the platform emails `email_change_code`, `email_changed`, `account_deletion_code` from
+`src/ba/emails/*.json`, written by `tools/render_auth_emails.ts` and filled like the sign-in code);
+`oauthConsent.request`, `oauthConsent.decide` (`ba/oauth_consent.rs`: `checkAuthorize`,
+`consentStore`, `issueAuthCode`; the return address is built like JS `new URL` +
+`searchParams.set` + `toString()` with `url::form_urlencoded`, unit tests for re-encoding an
+existing query, duplicate names, empty pieces, `+`, fragments, custom schemes and host-less
+addresses). Hands back: input Zod refuses, a non-ASCII email or slug, the mobile token on the two
+change-email steps, no Redis, no platform sender where a code must go out, no `SETTINGS_SECRET` or
+a photo in store storage for the delete, an access token, and a return address or `ADMIN_URL` the
+`url` crate cannot parse. Not ported: `account.setAvatar` (image resize, no crate approved);
+`inbox.suggestReplies`, `inbox.summarise`, `inbox.training.scenario` (still need
+`inboxAssistContext` / `inboxAiPack`: store search, shipping zones and cart in Rust; the model call
+itself exists in `procs/ai_client.rs`). Sweep cases written, not run: `PW_ONLY=leftovers1` in
+`tools/parity_writes.ts` (consent page) and the "Account → change email and Delete my account"
+flows in `tools/auth_parity.ts` (needs `AUTH_REDIS_URL` and `SETTINGS_SECRET`; compares the three
+emails byte for byte with TS's render). Security notes: `scratchpad/leftovers-security-review.md`
+(session temp folder) and the handoff note.

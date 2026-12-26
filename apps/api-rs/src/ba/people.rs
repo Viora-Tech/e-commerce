@@ -261,7 +261,7 @@ async fn store_access(tx: &Tx<'_>, org: &str, user_id: &str) -> R<(Option<String
     in_store(tx, &sid).await?;
     let row = tx
         .query_opt(
-            r#"select "role"."name", "role"."slug" from "store_member" inner join "role" on "role"."id" = "store_member"."role_id" where ("store_member"."store_id" = $1::uuid and "store_member"."user_id" = $2)"#,
+            r#"select "role"."name", "role"."slug" from "store_member" inner join "role" on "role"."id" = "store_member"."role_id" where ("store_member"."store_id" = $1::text::uuid and "store_member"."user_id" = $2)"#,
             &[&sid, &user_id],
         )
         .await
@@ -278,7 +278,7 @@ fn owns(m: &Membership, access: &Option<(String, bool)>) -> bool {
 }
 
 /// `memberStores` rows: (row, role name, owner).
-async fn member_stores(tx: &Tx<'_>, user_id: &str) -> R<Vec<(Row, Option<String>, bool)>> {
+pub(super) async fn member_stores(tx: &Tx<'_>, user_id: &str) -> R<Vec<(Row, Option<String>, bool)>> {
     let rows = tx
         .query(
             r#"select "organization"."id", "organization"."name", "organization"."slug", "organization"."logo", "member"."role", "member"."created_at" from "member" inner join "organization" on "organization"."id" = "member"."organization_id" where "member"."user_id" = $1 order by "organization"."name" asc"#,
@@ -354,7 +354,7 @@ async fn stores_with_app(tx: &Tx<'_>, s: &Session, input: &Value) -> R<V> {
         let sid: Option<String> = tx.query_one("select resolve_store_for_organization($1)::text", &[&org]).await.map_err(dbe)?.get(0);
         let Some(sid) = sid else { continue };
         in_store(tx, &sid).await?;
-        let apps: Option<Value> = tx.query_opt(r#"select "apps" from "store" where "store"."id" = $1::uuid"#, &[&sid]).await.map_err(dbe)?.and_then(|r| r.get(0));
+        let apps: Option<Value> = tx.query_opt(r#"select "apps" from "store" where "store"."id" = $1::text::uuid"#, &[&sid]).await.map_err(dbe)?.and_then(|r| r.get(0));
         if apps_installed(apps.as_ref()).iter().any(|a| *a == app) {
             out.push(V::S(org));
         }
@@ -388,7 +388,7 @@ async fn leave_store(tx: &Tx<'_>, s: &Session, input: &Value, now: DateTime<Utc>
     }
     if let Some(sid) = sid {
         in_store(tx, &sid).await?;
-        tx.execute(r#"delete from "store_member" where ("store_member"."store_id" = $1::uuid and "store_member"."user_id" = $2)"#, &[&sid, &s.user_id]).await.map_err(dbe)?;
+        tx.execute(r#"delete from "store_member" where ("store_member"."store_id" = $1::text::uuid and "store_member"."user_id" = $2)"#, &[&sid, &s.user_id]).await.map_err(dbe)?;
     }
     Ok(V::obj().set("wasActive", was_active).build())
 }
@@ -604,10 +604,10 @@ async fn preview(st: &AppState, input: &Value) -> R<V> {
     let inviter: String = row.get(4);
     let inviter_name: Option<String> = tx.query_opt(r#"select "name" from "user" where "user"."id" = $1"#, &[&inviter]).await.map_err(dbe)?.map(|r| r.get(0));
     in_store(&tx, &sid).await?;
-    let store_name: String = tx.query_opt(r#"select "name" from "store" where "store"."id" = $1::uuid"#, &[&sid]).await.map_err(dbe)?.map(|r| r.get(0)).unwrap_or_default();
+    let store_name: String = tx.query_opt(r#"select "name" from "store" where "store"."id" = $1::text::uuid"#, &[&sid]).await.map_err(dbe)?.map(|r| r.get(0)).unwrap_or_default();
     let role_name: Option<String> = tx
         .query_opt(
-            r#"select "role"."name" from "store_invitation" inner join "role" on "role"."id" = "store_invitation"."role_id" and "role"."store_id" = $1::uuid where ("store_invitation"."store_id" = $1::uuid and "store_invitation"."invitation_id" = $2)"#,
+            r#"select "role"."name" from "store_invitation" inner join "role" on "role"."id" = "store_invitation"."role_id" and "role"."store_id" = $1::text::uuid where ("store_invitation"."store_id" = $1::text::uuid and "store_invitation"."invitation_id" = $2)"#,
             &[&sid, &id],
         )
         .await

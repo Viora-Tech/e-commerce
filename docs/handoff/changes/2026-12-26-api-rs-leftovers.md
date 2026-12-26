@@ -1,0 +1,22 @@
+# api-rs: change email, delete account, MCP consent page (unswept)
+
+- New: `apps/api-rs/src/ba/account_more.rs` (`account.requestEmailChange`, `confirmEmailChange`,
+  `sendDeletionCode`, `deleteAccount`), `apps/api-rs/src/ba/oauth_consent.rs`
+  (`oauthConsent.request`, `oauthConsent.decide`), emails `src/ba/emails/email_change_code.json`,
+  `email_changed.json`, `account_deletion_code.json` (from `tools/render_auth_emails.ts`).
+- Changed: `ba/mail.rs` (`send_account_email`), `ba/mod.rs`, `ba/people.rs` (`member_stores` is
+  `pub(super)`; store ids bound as `$1::text::uuid`, since a `String` bound to `$1::uuid` is refused
+  by tokio-postgres once Postgres types the parameter uuid), `main.rs` (routing, before `people_auth`).
+- Matches TS: the member's Redis limits on TS's keys, Better Auth 1.7.14 email-otp code rows
+  (`<code>:<tries>`, atomic consume for change email, 3 tries), the same platform emails, auth code
+  `kmz_…` stored as SHA-256, return address built like JS `URLSearchParams.set` (unit tests).
+- Differs on purpose: Rust never prints a deletion code to its log when the email fails (TS does
+  outside production); no localhost `ADMIN_URL` default on a production server (hands back).
+- Hands back: Zod-refused input, non-ASCII email/slug, mobile token on the change-email steps, no
+  Redis, no platform sender where a code must go out, no `SETTINGS_SECRET` / a stored photo for the
+  delete, access tokens, an address the `url` crate cannot parse.
+- Not ported: `account.setAvatar` (image resize), `inbox.suggestReplies` / `summarise` /
+  `training.scenario` (need `inboxAssistContext` and `inboxAiPack`: store search, zones, cart).
+- TS bug filed: #1950 (deletion code shares Better Auth's public `email-verification` namespace).
+- Sweep (not run): `PW_ONLY=leftovers1` in `tools/parity_writes.ts`; the change email / delete
+  account flows in `tools/auth_parity.ts` (need `AUTH_REDIS_URL` and `SETTINGS_SECRET`).

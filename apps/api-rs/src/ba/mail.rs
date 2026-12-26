@@ -136,6 +136,37 @@ pub async fn send_staff_invite(p: &Platform, to: &str, store: &str, url: &str, i
     }
 }
 
+/// The member account emails (`packages/core/src/member-account/email-change.ts`), written by
+/// `tools/render_auth_emails.ts` like the sign-in code: `email_change_code` and
+/// `account_deletion_code` (`__KSTORE__`, `__KCODE__`), `email_changed` (`__KSTORE__`, `__KNEW__`:
+/// the masked new address).
+fn account_template(id: &str) -> Option<Template> {
+    let raw = match id {
+        "email_change_code" => include_str!("emails/email_change_code.json"),
+        "account_deletion_code" => include_str!("emails/account_deletion_code.json"),
+        "email_changed" => include_str!("emails/email_changed.json"),
+        _ => return None,
+    };
+    serde_json::from_str(raw).ok()
+}
+
+/// `deliverPlatformEmailChangeCode` / `deliverPlatformAccountDeletionCode` /
+/// `deliverPlatformEmailChanged`: true when the provider took it.
+pub async fn send_account_email(p: &Platform, to: &str, id: &str, vals: &[(&str, &str)]) -> bool {
+    let Some(t) = account_template(id) else {
+        eprintln!("auth: {id} template missing");
+        return false;
+    };
+    let email = fill(&t, vals);
+    match p.sender.send(to, &email, id).await {
+        Ok(_) => true,
+        Err((e, _)) => {
+            eprintln!("auth: {id} email not sent: {e}");
+            false
+        }
+    }
+}
+
 /// `SendResult`: Ok(provider reference) or Err((message, retryable)).
 pub type Sent = Result<String, (String, bool)>;
 pub type BoxFut<'a> = Pin<Box<dyn Future<Output = Sent> + Send + 'a>>;

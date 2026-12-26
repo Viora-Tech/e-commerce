@@ -13,12 +13,14 @@
 //! Order of checks, like Better Auth: rate limit → origin check (POST with a cookie, or a
 //! sign-in form) → callback URLs → body shape (anything Zod would refuse is a fallback) →
 //! session middleware → handler.
+pub mod account_more;
 mod cbor;
 mod cookies;
 mod google;
 pub mod invites;
 pub(crate) mod limit;
 pub mod mail;
+pub mod oauth_consent;
 pub mod people;
 pub mod people_auth;
 mod routes;

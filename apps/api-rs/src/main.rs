@@ -121,6 +121,13 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
     if ba::people::handles(path) {
         return ba::people::call(st, path, headers, input).await;
     }
+    // Change email, Delete my account, and the MCP consent page (session only, no store scope).
+    if ba::account_more::handles(path) {
+        return ba::account_more::call(st, path, headers, input).await;
+    }
+    if ba::oauth_consent::handles(path) {
+        return ba::oauth_consent::call(st, path, headers, input).await;
+    }
     // The mobile app's email-code sign-in (`base` procedures, no session).
     if ba::people_auth::handles(path) {
         return ba::people_auth::call(st, path, headers, input).await;

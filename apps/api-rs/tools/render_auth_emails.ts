@@ -1,6 +1,8 @@
 /**
  * Writes the emails api-rs sends for sign-in (`src/ba/emails/<id>.json`): `login_code` (the
- * sign-in code, `deliverPlatformLoginCode`) and `staff_invite` (`deliverPlatformStaffInvite`),
+ * sign-in code, `deliverPlatformLoginCode`), `staff_invite` (`deliverPlatformStaffInvite`) and the
+ * member account emails (`email_change_code`, `email_changed`, `account_deletion_code`;
+ * packages/core/src/member-account/email-change.ts),
  * rendered by the same `renderEmail(id, …)` the platform account uses, with placeholders for the
  * values. Rust fills them in (HTML-escaped in the HTML part). Before it writes anything the
  * script proves the fill-in gives the same bytes as a real render, for awkward and very long
@@ -19,7 +21,7 @@ import { renderEmail } from '../../../packages/notifications/src/templates/index
 
 type Values = Record<string, string>
 type Spec = {
-  id: 'login_code' | 'staff_invite'
+  id: 'login_code' | 'staff_invite' | 'email_change_code' | 'email_changed' | 'account_deletion_code'
   /** value name → placeholder in the stored template */
   holders: Values
   data: (v: Values) => Parameters<typeof renderEmail>[1]
@@ -55,6 +57,26 @@ const specs: Spec[] = [
       { store: 'Waimers', url: 'http://localhost:3200/accept-invitation/AbC123xyz', inviter: 'owner@example.test', role: 'Staff', platform: 'Koomerce' },
       { store: AWKWARD, url: 'https://admin.example.test/accept-invitation/Q9w8E7r6T5y4U3i2O1p0AsDfGhJkLzXc', inviter: "o'neil+x@example.test", role: `Ops & "Pack" <1>`, platform: AWKWARD },
       { store: LONG, url: `https://admin.example.test/accept-invitation/${'z'.repeat(32)}`, inviter: `${'a'.repeat(60)}@example.test`, role: LONG, platform: LONG },
+    ],
+  },
+  ...(['email_change_code', 'account_deletion_code'] as const).map((id) => ({
+    id,
+    holders: { store: '__KSTORE__', code: '__KCODE__' },
+    data: (v: Values) => ({ ...base, storeName: v.store!, code: v.code! }),
+    samples: [
+      { store: 'Koomerce', code: '012345' },
+      { store: AWKWARD, code: '999999' },
+      { store: LONG, code: '000001' },
+    ],
+  })),
+  {
+    id: 'email_changed',
+    holders: { store: '__KSTORE__', newEmail: '__KNEW__' },
+    data: (v) => ({ ...base, storeName: v.store!, emailChange: { newEmail: v.newEmail! } }),
+    samples: [
+      { store: 'Koomerce', newEmail: 'a\u2022\u2022\u2022@example.test' },
+      { store: AWKWARD, newEmail: "o\u2022\u2022\u2022@o'neil.example.test" },
+      { store: LONG, newEmail: `z\u2022\u2022\u2022@${'y'.repeat(60)}.test` },
     ],
   },
 ]

@@ -138,7 +138,7 @@ const redisDb = /\/(\d+)$/.exec(REDIS_URL)?.[1]
 const redis = REDIS_URL && redisDb && redisDb !== '0' ? new Bun.RedisClient(REDIS_URL) : null
 if (REDIS_URL && !redis) throw new Error('AUTH_REDIS_URL must end in /<db> with db not 0')
 if (redis) {
-  for (const pattern of ['ratelimit:admin-otp-send:*', 'ratelimit:admin-social-sign-in:*', 'ratelimit:step-up-*', 'ba-ratelimit:*']) {
+  for (const pattern of ['ratelimit:admin-otp-send:*', 'ratelimit:admin-social-sign-in:*', 'ratelimit:step-up-*', 'ba-ratelimit:*', 'ratelimit:member-*']) {
     const keys = (await redis.send('KEYS', [pattern])) as string[]
     if (keys.length) await redis.send('DEL', keys)
   }
@@ -844,6 +844,66 @@ if (!PROBE) {
       !!want && !!rsSent && unId(rsSent.subject) === unId(want.subject) && unId(rsSent.text) === unId(want.text) && unId(rsSent.html) === unId(want.html),
       !want ? 'TS sent none' : !rsSent ? 'Rust sent none' : '',
     )
+  }
+
+  // ---- Account → change email and Delete my account (ba/account_more.rs, unswept when written) ----
+  // The codes are random on each side, so a case writes a known code over the stored one on that
+  // side's own copy before it confirms. The emails Rust wrote to the fake sender are compared with
+  // TS's own render of the same values. The delete needs SETTINGS_SECRET (TS reads it; Rust hands
+  // back without it) and every limit needs AUTH_REDIS_URL on the Rust side.
+  await both(async (sql) => {
+    await sql`insert into "user" (id, name, email, email_verified, created_at, updated_at) values
+      ('authp_chg', 'Changer', 'chg@example.test', true, ${T0}, ${T0}), ('authp_del', 'Leaver', 'del@example.test', true, ${T0}, ${T0})`
+    await sql`insert into member (id, organization_id, user_id, role, created_at) values ('authp_m_del', ${ORG}, 'authp_del', 'member', ${T0})`
+    await sql`insert into store_member (id, store_id, user_id, role_id, status)
+      select gen_random_uuid(), ${SID}, 'authp_del', r.id, 'active' from role r where r.store_id = ${SID} and r.slug = 'staff' limit 1`
+    await sql`insert into session (id, expires_at, token, created_at, updated_at, ip_address, user_agent, user_id, active_organization_id) values
+      ('authp_s_chg', now() + interval '7 days' - interval '1 hour', ${tok('chg')}, now() - interval '1 hour', now() - interval '1 hour', '', 'parity', 'authp_chg', null),
+      ('authp_s_del', now() + interval '7 days' - interval '1 hour', ${tok('del')}, now() - interval '1 hour', now() - interval '1 hour', '', 'parity', 'authp_del', ${ORG})`
+  })
+  const chg = rpcAs(sessCookie(tok('chg')))
+  const del = rpcAs(sessCookie(tok('del')))
+  await invFlow('change email: not an email (zod)', (as) => as(chg)('account.requestEmailChange', { newEmail: 'nope' }))
+  await invFlow('change email: own address', (as) => as(chg)('account.requestEmailChange', { newEmail: 'CHG@example.test' }))
+  await invFlow('change email: an address someone uses (no code goes out)', (as) => as(chg)('account.requestEmailChange', { newEmail: 'staff@example.test' }))
+  await invFlow('change email: code to the new address', (as) => as(chg)('account.requestEmailChange', { newEmail: 'Chg-New@Example.test' }))
+  await invFlow('change email: confirm, 5 digits (zod)', (as) => as(chg)('account.confirmEmailChange', { newEmail: 'chg-new@example.test', otp: '12345' }))
+  await invFlow('change email: confirm, wrong code', (as) => as(chg)('account.confirmEmailChange', { newEmail: 'chg-new@example.test', otp: '000000' }))
+  await invFlow('change email: confirm, own address', (as) => as(chg)('account.confirmEmailChange', { newEmail: 'chg@example.test', otp: '123456' }))
+  await invFlow('change email: confirm, no code asked for', (as) => as(chg)('account.confirmEmailChange', { newEmail: 'other@example.test', otp: '123456' }))
+  await invFlow('change email: confirm', async (as) => {
+    await (as(chg) === chg.ts ? oTs : oRs)`update verification set value = '424242:1' where identifier = 'change-email-otp-chg@example.test-chg-new@example.test'`
+    return as(chg)('account.confirmEmailChange', { newEmail: 'Chg-New@example.test', otp: ' 424242 ' })
+  })
+  await invFlow('change email: confirm again', (as) => as(chg)('account.confirmEmailChange', { newEmail: 'chg-new@example.test', otp: '424242' }))
+  await invFlow('delete account: owner asks for a code', (as) => as(ownerAs)('account.sendDeletionCode', undefined))
+  await invFlow('delete account: code', (as) => as(del)('account.sendDeletionCode', undefined))
+  await invFlow('delete account: typed email differs', (as) => as(del)('account.deleteAccount', { email: 'someone@example.test', otp: '123456' }))
+  await invFlow('delete account: 7 digits (zod)', (as) => as(del)('account.deleteAccount', { email: 'del@example.test', otp: '1234567' }))
+  await invFlow('delete account: wrong code', (as) => as(del)('account.deleteAccount', { email: ' DEL@example.test ', otp: '000000' }))
+  await invFlow('delete account: owner, typed right', (as) => as(ownerAs)('account.deleteAccount', { email: 'owner@example.test', otp: '123456' }))
+  await invFlow('delete account: right code', async (as) => {
+    await (as(del) === del.ts ? oTs : oRs)`update verification set value = '515151:1' where identifier = 'email-verification-otp-del@example.test'`
+    return as(del)('account.deleteAccount', { email: 'del@example.test', otp: '515151' })
+  })
+  {
+    const { renderEmail } = await import('../../../packages/notifications/src/templates/index.ts')
+    const rsMails = readFileSync(MAIL_FILE, 'utf8').trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as { to: string; template: string; subject: string; text: string; html: string })
+    const noOrder = { customerName: '', totalLabel: '', lines: [], paymentMethodLabel: '' }
+    const sent = tsMail as { to: { email: string }; template: string; data: Record<string, unknown> }[]
+    for (const [template, to] of [['email_change_code', 'chg-new@example.test'], ['email_changed', 'chg@example.test'], ['account_deletion_code', 'del@example.test']] as const) {
+      const m = rsMails.find((x) => x.to === to && x.template === template)
+      const code = /^(\d{6}) /.exec(m?.subject ?? '')?.[1] ?? ''
+      const data = template === 'email_changed' ? { ...noOrder, storeName: siteConfig.brand.name, emailChange: { newEmail: 'c\u2022\u2022\u2022@example.test' } } : { ...noOrder, storeName: siteConfig.brand.name, code }
+      const want = await renderEmail(template, data as never)
+      // TS's own send (the change code goes through Better Auth's hook instead: `codes`).
+      const tsSaw = template === 'email_change_code' ? codes.some((c) => c.email === to && c.type === 'change-email') : sent.some((x) => x.to.email === to && x.template === template)
+      check(
+        `${template} email: Rust email = TS render, TS sent one too`,
+        !!m && m.subject === want.subject && m.text === want.text && m.html === want.html && tsSaw,
+        !m ? 'Rust sent none' : !tsSaw ? 'TS sent none' : 'bytes differ',
+      )
+    }
   }
 }
 
