@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["providerId",{"t":"enum","vals":["razorpay","cashfree","snapmint","velocity"]}],["fields",{"t":"rec","key":{"t":"str","ops":[{"max":64}]},"val":{"t":"str","ops":[{"max":4000}]}}],["mode",{"t":"opt","inner":{"t":"enum","vals":["test","live"]}}]]}

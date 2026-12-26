@@ -24,6 +24,8 @@ export function startRazorpayFake() {
   const refunds = new Map<string, Refund[]>()
   let next = 1
   const auth = `Basic ${Buffer.from(`${FAKE_KEY_ID}:${FAKE_KEY_SECRET}`).toString('base64')}`
+  // outside-pay: the live twin of the test key passes too; `pw-down-secret` answers 503, `pw-blank-secret` a bare 500.
+  const basic = (id: string, secret: string) => `Basic ${Buffer.from(`${id}:${secret}`).toString('base64')}`
   const json = (status: number, body: unknown) => Response.json(body, { status })
   const refused = () => json(400, { error: { code: 'BAD_REQUEST_ERROR', description: 'Refused by the parity fake', source: 'business', reason: 'pw_fake' } })
   const server = Bun.serve({
@@ -38,9 +40,12 @@ export function startRazorpayFake() {
       } catch {
         body = text
       }
-      const authOk = req.headers.get('authorization') === auth
+      const authOk = req.headers.get('authorization') === auth || req.headers.get('authorization') === basic('rzp_live_pwfake', FAKE_KEY_SECRET)
       log.push({ method: req.method, path: url.pathname, query: url.search, body, authOk })
+      if (req.headers.get('authorization') === basic(FAKE_KEY_ID, 'pw-down-secret')) return json(503, { error: { code: 'SERVER_ERROR', description: 'Razorpay is down (parity fake)' } })
+      if (req.headers.get('authorization') === basic(FAKE_KEY_ID, 'pw-blank-secret')) return new Response('', { status: 500 })
       if (!authOk) return json(401, { error: { code: 'BAD_REQUEST_ERROR', description: 'The api key provided is invalid' } })
+      if (url.pathname === '/v1/orders' && req.method === 'GET') return json(200, { entity: 'collection', count: 0, items: [] })
       const m = /^\/v1\/payments\/([^/]+)\/(refunds|refund|capture)$/.exec(url.pathname)
       if (!m) return json(404, { error: { code: 'BAD_REQUEST_ERROR', description: 'The requested URL was not found on the server.' } })
       const [, pay, what] = m as unknown as [string, string, string]

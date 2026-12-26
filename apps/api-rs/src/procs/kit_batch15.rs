@@ -2587,6 +2587,7 @@ pub(super) fn provider_errors(id: &str, r: &serde_json::Map<String, Value>) -> R
             need(&mut e, blank("originCity"), "origin city is required");
             iec(&mut e);
         }
+        "cod" | "manual" | "razorpay" | "razorpay_upi" | "cashfree" | "decentro" | "snapmint" | "velocity" => return super::pay_core::payment_errors(id, r),
         other => return Err(hand_back(format!("validateConfig for {other} is not ported"))),
     }
     Ok(e)
@@ -2595,7 +2596,7 @@ pub(super) fn provider_errors(id: &str, r: &serde_json::Map<String, Value>) -> R
 /// `prepareProviderSettings(input, current, registry, settingsSecret(), kind)`: masked secrets
 /// filled from `current`, every enabled provider checked by its factory, secret fields
 /// encrypted (blobs under an older key moved onto the current one when the current key opens them).
-fn prepare_providers(ctx: &Ctx<'_>, mut input: Value, current: &Value, reg: &[&Value], kind: &str) -> R<Value> {
+pub(super) fn prepare_providers(ctx: &Ctx<'_>, mut input: Value, current: &Value, reg: &[&Value], kind: &str) -> R<Value> {
     let Some(secret) = ctx.keys.current.clone() else { return Err(hand_back("no SETTINGS_SECRET")) };
     let empty = serde_json::Map::new();
     let mut providers = input.get("providers").and_then(Value::as_object).cloned().unwrap_or_default();

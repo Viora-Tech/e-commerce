@@ -47,9 +47,13 @@ export function startGatewayFakes() {
         const v = req.headers.get(k)
         if (v !== null) headers[k] = v
       }
-      log.push({ method: req.method, path: url.pathname, query: url.search, body, headers })
+      // outside-pay: a "Test connection" probe names a random order id; logged without it.
+      const probe = (t: string) => t.replace(/connection-test-[0-9a-z]+/g, 'connection-test-*')
+      log.push({ method: req.method, path: probe(url.pathname), query: probe(url.search), body, headers })
       const b = (body ?? {}) as Record<string, unknown>
       const p = url.pathname
+      const tested = testConnection(p, req.headers)
+      if (tested) return tested
       // Cashfree
       let m = /^\/orders\/([^/]+)\/refunds(?:\/([^/]+))?$/.exec(p)
       if (m) {
@@ -93,4 +97,39 @@ export function startGatewayFakes() {
     },
   })
   return { url: `http://127.0.0.1:${server.port}`, log, stop: () => server.stop(true) }
+}
+
+/**
+ * outside-pay: the gateways' read-only "Test connection" probes, answered by the made-up key.
+ * Cashfree `GET /orders/connection-test-*` by x-client-id: cf-good 404 (keys work), cf-bad 401,
+ *   cf-down 503 text, cf-odd 500 with a message.
+ * Snapmint `GET /v1/merchants/orders/order_status` by bearer token: sm-good 404 SNM0002, sm-bad 401
+ *   SNM0001, sm-odd 200 with status "error", sm-down 502 empty.
+ * Velocity `GET /merchant/api/orders/connection-test-*\/sessions` by API key: vl-good 404,
+ *   vl-bad 401 with `error`, vl-down 500 `{}`.
+ */
+function testConnection(path: string, headers: Headers): Response | null {
+  const json = (v: unknown, status: number) => Response.json(v, { status })
+  if (/^\/orders\/connection-test-[0-9a-z]+$/.test(path)) {
+    const id = headers.get('x-client-id')
+    if (id === 'cf-good') return json({ message: 'order not found', code: 'order_not_found', type: 'invalid_request_error' }, 404)
+    if (id === 'cf-bad') return json({ message: 'authentication Failed', code: 'request_failed', type: 'authentication_error' }, 401)
+    if (id === 'cf-down') return new Response('upstream down', { status: 503 })
+    return json({ message: 'Something broke at the parity fake' }, 500)
+  }
+  if (path === '/v1/merchants/orders/order_status') {
+    const auth = headers.get('authorization')
+    if (auth === 'Bearer sm-good') return json({ status: 'Error', message: 'Order not found', code: 'SNM0002' }, 404)
+    if (auth === 'Bearer sm-bad') return json({ status: 'Error', message: 'Unauthorized', code: 'SNM0001' }, 401)
+    if (auth === 'Bearer sm-odd') return json({ status: 'error', message: 'Odd answer', code: 'X1' }, 200)
+    return new Response('', { status: 502 })
+  }
+  if (/^\/merchant\/api\/orders\/connection-test-[0-9a-z]+\/sessions$/.test(path)) {
+    const auth = headers.get('authorization') ?? ''
+    const key = Buffer.from(auth.replace(/^Basic /, ''), 'base64').toString('utf8').split(':')[0]
+    if (key === 'vl-good') return json({ success: false, message: 'Order not found' }, 404)
+    if (key === 'vl-bad') return json({ success: false, error: 'Invalid credentials' }, 401)
+    return json({}, 500)
+  }
+  return null
 }

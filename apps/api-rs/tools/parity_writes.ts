@@ -127,6 +127,8 @@ process.env.RAZORPAY_BASE_URL = rzpFake.ts.url
 const gwFakesMod = await import('./gateway_fakes')
 const gwFakes = { ...gwFakesMod, ts: gwFakesMod.startGatewayFakes(), rs: gwFakesMod.startGatewayFakes() }
 for (const v of ['CASHFREE_BASE_URL', 'SNAPMINT_BASE_URL', 'VELOCITY_BASE_URL', 'DECENTRO_BASE_URL']) process.env[v] = gwFakes.ts.url
+// outside-pay: a made-up Connect Razorpay app (only the authorize URL is built from it).
+Object.assign(process.env, { RAZORPAY_OAUTH_CLIENT_ID: 'pw-oauth-client', RAZORPAY_OAUTH_CLIENT_SECRET: 'pw-oauth-secret' })
 let rsProc: ReturnType<typeof Bun.spawn> | null = null
 if (process.env.API_RS_BIN) {
   rsProc = Bun.spawn([process.env.API_RS_BIN], {
@@ -247,6 +249,8 @@ async function bullDiff(): Promise<string | null> {
   return `queue: only ts ${onlyTs.join(' ').slice(0, 400)} | only rs ${onlyRs.join(' ').slice(0, 400)}`
 }
 
+// outside-pay: a rate-limit store for TS calls (null: the procedures' own fallback).
+let tsRateLimit: unknown = null
 async function tsCall(path: string, input: unknown, onRs = false) {
   const proc = procedureAt(appRouter, path)
   if (!proc) throw new Error(`no procedure ${path}`)
@@ -259,6 +263,7 @@ async function tsCall(path: string, input: unknown, onRs = false) {
         visitors: { live: async () => 0, daily: async (_s: string, d: string[]) => ({ perDay: d.map(() => 0), total: 0 }) },
         notifications: { add: async () => undefined },
         stepUpEnforce: stepUp,
+        ...(tsRateLimit ? { rateLimit: tsRateLimit } : {}),
         ...(onRs ? queuesRs : queuesTs),
       },
       path: path.split('.'),
@@ -307,6 +312,16 @@ const mask = (v: unknown): unknown => {
     if (v.startsWith('v2.')) {
       const plain = plainOf(v)
       if (plain !== null) return `<enc:${plain}>`
+    }
+    // Connect Razorpay's authorize URL: its signed state is checked against SETTINGS_SECRET.
+    if (v.startsWith('https://auth.razorpay.com/authorize?')) {
+      const u = new URL(v)
+      const [p, m] = (u.searchParams.get('state') ?? '').split('.')
+      const good = !!p && m === createHmac('sha256', `razorpay-oauth:${process.env.SETTINGS_SECRET}`).update(p).digest('base64url')
+      const st = good ? (JSON.parse(Buffer.from(p as string, 'base64url').toString('utf8')) as { storeId?: string; mode?: string; exp?: number }) : {}
+      const fresh = Math.abs((st.exp ?? 0) - Date.now() - 30 * 60_000) < 300_000
+      u.searchParams.set('state', `<state ${good && fresh && st.storeId === storeId ? 'valid' : 'invalid'} ${st.mode}>`)
+      return u.toString()
     }
     // A theme preview token signs the call's own clock: check it against SETTINGS_SECRET.
     const pt = /^(\d{10})\.([0-9a-f-]{36})\.([A-Za-z0-9_-]{43})$/.exec(v)
@@ -5383,6 +5398,154 @@ if (want('outside-gsc') && fakes) {
   await outside('searchConsole.disconnect: revokes and forgets', 'searchConsole.disconnect', undefined)
   await outside('searchConsole.report: after disconnect', 'searchConsole.report', undefined)
   await setGsc(null)
+}
+// PW_ONLY=outside-pay (payments and EMI, unswept when written): Settings › Payments saves, the
+// gateways' Test connection against the per-side local fakes (razorpay_fake.ts, gateway_fakes.ts;
+// each side's requests are compared), Connect Razorpay's state, emi.*.
+// The test-connection budget (5 per 5 minutes) is reset before each such call: Rust's in Redis,
+// TS's by a per-call store that never refuses (tsRateLimit).
+if (want('outside-pay')) {
+  const { encryptSecret } = await import('../../../packages/core/src/index')
+  const { signOAuthState } = await import('../../../packages/api/src/services/payments-oauth.service')
+  const { RedisClient } = await import('bun')
+  const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
+  tsRateLimit = { hit: async (_k: string, _w: number, now: number) => ({ count: 1, oldestMs: now }) }
+  const sentBy = () => ({ ts: [...gwFakes.ts.log.splice(0), ...rzpFake.ts.log.splice(0)], rs: [...gwFakes.rs.log.splice(0), ...rzpFake.rs.log.splice(0)] })
+  const pay = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    sentBy()
+    await write(name, path, input, expect)
+    const sent = sentBy()
+    const r = results.at(-1)
+    if (!r || r.kind !== 'port') return
+    const [a, b] = [JSON.stringify(sent.ts), JSON.stringify(sent.rs)]
+    if (a !== b) {
+      r.ok = false
+      r.note = `requests differ: ts ${a.slice(0, 300)} | rs ${b.slice(0, 300)} ${r.note}`
+    } else if (sent.ts.length) r.name += ` (${sent.ts.length} request${sent.ts.length > 1 ? 's' : ''} same)`
+  }
+  const resetBudget = async () => {
+    const rd = new RedisClient(process.env.REDIS_URL)
+    await rd.del(`ratelimit:payments-test-connection:${storeId}`)
+    rd.close()
+  }
+  const limited = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    await resetBudget()
+    await pay(name, path, input, expect)
+  }
+  const PAY_APPS = ['razorpay', 'cashfree', 'snapmint', 'velocity', 'decentro', 'emi-pay-later']
+  const setPay = async (payments: unknown, apps: string[] = ['razorpay', 'cashfree', 'snapmint', 'velocity', 'emi-pay-later'], emi?: unknown) => {
+    await both(async (sql) => {
+      const [s] = await sql`select apps from store where id = ${storeId}`
+      const a = (s?.apps ?? {}) as { installed?: string[]; settings?: Record<string, unknown> }
+      const inst = (a.installed ?? []).filter((x) => !PAY_APPS.includes(x))
+      const settings = { ...(a.settings ?? {}) }
+      if (emi === undefined) delete settings['emi-pay-later']
+      else settings['emi-pay-later'] = emi
+      await sql`update store set apps = ${sql.json({ ...a, installed: [...inst, ...apps], settings })}, payments = ${payments === null ? null : sql.json(payments as never)} where id = ${storeId}`
+      await sql`delete from payment_gateway_health where store_id = ${storeId}`
+    })
+    await fresh()
+  }
+  const KEY = rzpFake.FAKE_KEY_ID
+  const rzpSaved = { keyId: KEY, keySecret: enc(rzpFake.FAKE_KEY_SECRET), webhookSecret: enc(rzpFake.FAKE_WEBHOOK_SECRET) }
+  const base = { enabled: ['razorpay', 'cod'], providers: { razorpay: rzpSaved } }
+
+  // Test connection: each gateway with good keys, bad keys and the gateway down.
+  await setPay(base)
+  await limited('payments.testConnection: razorpay good', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: rzpFake.FAKE_KEY_SECRET } })
+  await limited('payments.testConnection: razorpay masked = saved', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: '••••cret' } })
+  await limited('payments.testConnection: razorpay refused', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'wrong' } })
+  await limited('payments.testConnection: razorpay down', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'pw-down-secret' } })
+  await limited('payments.testConnection: razorpay bare 500', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'pw-blank-secret' } })
+  await limited('payments.testConnection: razorpay bad key id', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: 'abc', keySecret: 'x' } })
+  for (const [k, what] of [['cf-good', 'good'], ['cf-bad', 'refused'], ['cf-down', 'down'], ['cf-odd', 'odd 500']]) {
+    await limited(`payments.testConnection: cashfree ${what}`, 'payments.testConnection', { providerId: 'cashfree', fields: { appId: k, secretKey: 'cf-secret' }, mode: 'test' })
+  }
+  await limited('payments.testConnection: cashfree missing secret', 'payments.testConnection', { providerId: 'cashfree', fields: { appId: 'cf-good' } })
+  for (const [k, what] of [['sm-good', 'good'], ['sm-bad', 'refused'], ['sm-down', 'down'], ['sm-odd', 'error in a 200']]) {
+    await limited(`payments.testConnection: snapmint ${what}`, 'payments.testConnection', { providerId: 'snapmint', fields: { merchantId: ' M1 ', merchantKey: 'sm-key', merchantToken: k }, mode: 'test' })
+  }
+  for (const [k, what] of [['vl-good', 'good'], ['vl-bad', 'refused'], ['vl-down', 'down']]) {
+    await limited(`payments.testConnection: velocity ${what}`, 'payments.testConnection', { providerId: 'velocity', fields: { merchantId: 'VM1', apiKey: k, apiSecret: 'vl-secret', webhookSecret: 'w' }, mode: 'live' })
+  }
+  await limited('payments.testConnection: velocity bad limits', 'payments.testConnection', { providerId: 'velocity', fields: { merchantId: 'VM1', apiKey: 'vl-good', apiSecret: 's', minOrderRupees: '5000', maxOrderRupees: '10' } })
+  await setPay(base, [])
+  await limited('payments.testConnection: not installed', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY } })
+
+  // Connect: the key check first, then the save.
+  await setPay(null)
+  await limited('payments.connect: razorpay test keys (first connection)', 'payments.connect', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: rzpFake.FAKE_KEY_SECRET, webhookSecret: 'hook-1' } })
+  await limited('payments.connect: test keys under Live', 'payments.connect', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: rzpFake.FAKE_KEY_SECRET, webhookSecret: 'hook-1' }, mode: 'live' })
+  await limited('payments.connect: refused keys never saved', 'payments.connect', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'wrong', webhookSecret: 'hook-1' } })
+  await limited('payments.connect: cashfree replaces razorpay', 'payments.connect', { providerId: 'cashfree', fields: { appId: 'cf-good', secretKey: 'cf-secret' }, mode: 'test' })
+  await setPay(base, ['cashfree'])
+  await limited('payments.connect: not installed', 'payments.connect', { providerId: 'razorpay', fields: { keyId: KEY } })
+
+  // Live ⇄ Test and Active/Inactive.
+  await setPay({ ...base, providers: { razorpay: rzpSaved } })
+  await limited('payments.switchMode: no live keys', 'payments.switchMode', { providerId: 'razorpay', mode: 'live' })
+  await limited('payments.switchMode: already test', 'payments.switchMode', { providerId: 'razorpay', mode: 'test' })
+  await setPay({ ...base, providers: { razorpay: rzpSaved, 'razorpay~live': { ...rzpSaved, keyId: 'rzp_live_pwfake' } } })
+  await limited('payments.switchMode: live passes the check', 'payments.switchMode', { providerId: 'razorpay', mode: 'live' })
+  await limited('payments.switchMode: back to test', 'payments.switchMode', { providerId: 'razorpay', mode: 'test' })
+  await setPay({ ...base, providers: { razorpay: rzpSaved, 'razorpay~live': { ...rzpSaved, keyId: 'rzp_live_pwfake', keySecret: enc('wrong') } } })
+  await limited('payments.switchMode: live refused', 'payments.switchMode', { providerId: 'razorpay', mode: 'live' })
+  await pay('payments.setActive: off', 'payments.setActive', { providerId: 'razorpay', active: false })
+  await pay('payments.setActive: on again', 'payments.setActive', { providerId: 'razorpay', active: true })
+  await pay('payments.setActive: cashfree never connected', 'payments.setActive', { providerId: 'cashfree', active: true })
+
+  // The saves through writeSettings (masked secrets kept, encrypted).
+  const two = { enabled: ['razorpay', 'cod'], providers: { razorpay: rzpSaved, cashfree: { appId: 'cf-good', secretKey: enc('cf-secret'), mode: 'test' } }, inactive: { cashfree: ['cashfree'] } }
+  await setPay(two)
+  await pay('payments.saveMethods: reorder, COD first', 'payments.saveMethods', { methods: [{ id: 'cod', on: true }, { id: 'upi', on: true }, { id: 'card', on: false }] })
+  await pay('payments.saveMethods: every online method off', 'payments.saveMethods', { methods: [{ id: 'upi', on: false }, { id: 'card', on: false }, { id: 'netbanking', on: false }] })
+  await pay('payments.saveRouting: both gateways, UPI to Cashfree', 'payments.saveRouting', { order: ['cashfree', 'razorpay', 'cashfree'], methods: { upi: 'cashfree', card: 'razorpay' } })
+  await pay('payments.saveRouting: razorpay only', 'payments.saveRouting', { order: ['razorpay'] })
+  await pay('payments.saveMethods: with routing', 'payments.saveMethods', { methods: [{ id: 'upi', on: true }, { id: 'cod', on: true }] })
+  await pay('payments.saveMethodRules', 'payments.saveMethodRules', { rules: [{ id: 'r1', name: ' Big ', methods: ['cod'], totalAbovePaise: 5000000 }] })
+  await pay('payments.saveCapture: razorpay manual', 'payments.saveCapture', { gatewayId: 'razorpay', mode: 'manual' })
+  await pay('payments.saveCapture: cashfree manual ignored', 'payments.saveCapture', { gatewayId: 'cashfree', mode: 'manual' })
+  await pay('payments.saveManual: UPI on without details', 'payments.saveManual', { kind: 'upi', on: true, note: '', fields: {} })
+  await pay('payments.saveManual: UPI on', 'payments.saveManual', { kind: 'upi', on: true, note: ' Pay within a day ', fields: { upiId: ' shop@hdfc ', payeeName: 'Shop' }, adjustment: { type: 'percent', value: -200, label: 'UPI off' } })
+  await pay('payments.saveManual: bank, IFSC upper-cased, adjustment kept', 'payments.saveManual', { kind: 'bank', on: true, note: '', fields: { bankName: 'HDFC', accountName: 'Shop', accountNumber: '123', ifsc: 'hdfc0001234' } })
+  await pay('payments.saveManual: UPI off, adjustment removed', 'payments.saveManual', { kind: 'upi', on: false, note: '', fields: { upiId: '' }, adjustment: null })
+  await pay('payments.saveIntlBank: on without accounts', 'payments.saveIntlBank', { on: true, accounts: [] })
+  await pay('payments.saveIntlBank: one USD account', 'payments.saveIntlBank', { on: true, accounts: [{ currency: ' usd ', bankName: 'Bank', accountHolder: 'Shop', accountNumber: '42', swift: 'ABCDUS33' }] })
+  await pay('payments.saveIntlBank: two in one currency', 'payments.saveIntlBank', { on: true, accounts: [{ currency: 'USD', bankName: 'A', accountHolder: 'S', accountNumber: '1' }, { currency: 'usd', bankName: 'B', accountHolder: 'S', accountNumber: '2' }] }, 'fallback')
+  await pay('payments.saveAdjustment: snapmint fee', 'payments.saveAdjustment', { providerId: 'snapmint', adjustment: { type: 'fixed', value: 4900 } })
+  await pay('payments.saveAdjustment: removed', 'payments.saveAdjustment', { providerId: 'snapmint', adjustment: null })
+  await pay('payments.skipSetup', 'payments.skipSetup', undefined)
+  await setPay({ enabled: ['razorpay'], providers: { razorpay: { ...rzpSaved, keyId: 'nope' } } })
+  await pay('payments.saveMethodRules: saved keys fail validation', 'payments.saveMethodRules', { rules: [] })
+
+  // The refused-keys banner.
+  await setPay(base)
+  await both((sql) => sql`insert into payment_gateway_health (store_id, gateway, unhealthy_since, last_error, updated_at) values (${storeId}, 'razorpay', ${past}, 'The api key provided is invalid', ${past})`)
+  await pay('payments.gatewayAlerts: one refused gateway', 'payments.gatewayAlerts', undefined)
+  await limited('payments.connect: passing keys end the incident', 'payments.connect', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: '••••cret', webhookSecret: '••••hook' } })
+  await pay('payments.gatewayAlerts: none left', 'payments.gatewayAlerts', undefined)
+
+  // Connect Razorpay: the signed state (masked: checked against SETTINGS_SECRET), the callback.
+  await pay('payments.razorpayOAuthStart: test', 'payments.razorpayOAuthStart', { mode: 'test' })
+  await pay('payments.razorpayOAuthComplete: forged state', 'payments.razorpayOAuthComplete', { code: 'c1', state: 'abc.def' })
+  await pay('payments.razorpayOAuthComplete: another store', 'payments.razorpayOAuthComplete', { code: 'c1', state: signOAuthState({ storeId: NOPE, mode: 'live' }, process.env.SETTINGS_SECRET as string) })
+  await pay('payments.razorpayOAuthComplete: expired', 'payments.razorpayOAuthComplete', { code: 'c1', state: signOAuthState({ storeId, mode: 'live' }, process.env.SETTINGS_SECRET as string, new Date(Date.now() - 3_600_000)) })
+  await pay('payments.razorpayOAuthComplete: good state (exchange on TS)', 'payments.razorpayOAuthComplete', { code: 'c1', state: signOAuthState({ storeId, mode: 'live' }, process.env.SETTINGS_SECRET as string) }, 'fallback')
+  await pay('payments.fixWebhook: pasted keys', 'payments.fixWebhook', undefined)
+
+  // EMI & offers.
+  await setPay(base, ['razorpay'])
+  await pay('emi.settings.get: not installed', 'emi.settings.get', undefined)
+  await pay('emi.offerCodes: not installed', 'emi.offerCodes', undefined)
+  await setPay({ enabled: ['razorpay', 'snapmint'], providers: { razorpay: rzpSaved, snapmint: { merchantId: ' SM_1 ', merchantKey: enc('k'), merchantToken: enc('t'), mode: 'test' } }, methods: [{ id: 'emi', on: true }] }, ['razorpay', 'snapmint', 'emi-pay-later'], { gateway: 'cashfree', minPricePaise: 200000 })
+  await pay('emi.settings.get: legacy gateway', 'emi.settings.get', undefined)
+  await pay('emi.settings.save: providers, offers', 'emi.settings.save', { providers: ['velocity', 'snapmint', 'razorpay', 'snapmint'], razorpay: { noCostMonths: [12, 3, 3], minOrderPaise: 500000 }, offers: { bankOffers: [{ title: ' HDFC 10% ' }, { title: '  ' }], codeIds: [NOPE, NOPE], payment: true } })
+  await pay('emi.settings.get: saved', 'emi.settings.get', undefined)
+  await pay('emi.settings.save: off', 'emi.settings.save', { enabled: false })
+  await pay('emi.offerCodes: list stays on TS', 'emi.offerCodes', undefined, 'fallback')
+  await pay('emi.tryVariant: gone', 'emi.tryVariant', { variantId: NOPE })
+  await setPay(base)
+  tsRateLimit = null
 }
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
