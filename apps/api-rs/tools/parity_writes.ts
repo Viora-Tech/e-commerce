@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=outside-gsc (Google Search Console against the local Google fake, unswept), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -53,6 +53,11 @@ if (fakes) process.env.MEILISEARCH_TRUSTED_ORIGINS = fakes.origin
 if (fakes) process.env.CHATWOOT_TRUSTED_ORIGINS = fakes.origin
 // The AWS SDK (TS) and ses_check.rs (Rust) both take the SESv2 endpoint from this env.
 if (fakes) process.env.AWS_ENDPOINT_URL_SESV2 = `${fakes.origin}/ses`
+// Google Search Console (outside-gsc): both sides read these two hosts and the made-up OAuth client.
+if (fakes) process.env.GOOGLE_OAUTH_BASE_URL = `${fakes.origin}/google/oauth`
+if (fakes) process.env.SEARCH_CONSOLE_BASE_URL = `${fakes.origin}/google/sc`
+if (fakes) process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_ID = 'gsc-fake-client'
+if (fakes) process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET = 'gsc-fake-secret'
 // PW_ONLY=ai1 (only when named): both sides talk to a local fake model (fake_ai.ts, port
 // PW_AI_PORT, default 4679) with a made-up key; TS through a fetch patch, Rust through its env.
 const aiFake = (process.env.PW_ONLY ?? '').split(',').some((x) => x === 'ai1' || x === 'content10') ? (await import('./fake_ai')).startAiFake(Number(process.env.PW_AI_PORT ?? 4679)) : null
@@ -317,6 +322,8 @@ const mask = (v: unknown): unknown => {
       const fresh = Math.abs(Number(sh[1]) - Date.now() / 1000 - 14 * 86_400) < 300
       return `<share ${sh[2]} ${want === sh[3] && fresh ? 'valid' : 'invalid'}>`
     }
+    // Search Console's authorize URL: its state and PKCE challenge carry a random nonce and the clock.
+    if (v.startsWith('https://accounts.google.com/o/oauth2/v2/auth?')) return gscAuthorize(v)
     if (ISO.test(v) && Date.parse(v.replace(' ', 'T')) >= runStart) return '<new>'
     // content9: a presigned URL signs the call's own clock; a picture URL is versioned by it.
     if (/X-Amz-Signature=|[?&]v=\d{13}/.test(v)) {
@@ -346,6 +353,25 @@ const mask = (v: unknown): unknown => {
     )
   }
   return v
+}
+function gscAuthorize(v: string): string {
+  const u = new URL(v)
+  const secret = process.env.SETTINGS_SECRET as string
+  const [payload = '', sig = ''] = (u.searchParams.get('state') ?? '').split('.')
+  let ok = createHmac('sha256', `search-console-oauth:${secret}`).update(payload).digest('base64url') === sig
+  let nonce = ''
+  try {
+    const s = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { storeId: string; n: string; exp: number }
+    nonce = s.n
+    ok &&= s.storeId === storeId && Math.abs(s.exp - Date.now() - 30 * 60_000) < 300_000
+  } catch {
+    ok = false
+  }
+  const verifier = createHmac('sha256', `search-console-pkce:${secret}`).update(nonce).digest('base64url')
+  const pkce = createHash('sha256').update(verifier).digest('base64url') === u.searchParams.get('code_challenge')
+  u.searchParams.set('state', ok ? '<state valid>' : '<state invalid>')
+  u.searchParams.set('code_challenge', pkce ? '<pkce ok>' : '<pkce bad>')
+  return u.toString()
 }
 const SKIP = new Set(['session', 'verification', 'rate_limit'])
 const tables = ((await oTs`select tablename from pg_tables where schemaname = 'public' order by tablename`) as { tablename: string }[])
@@ -5264,6 +5290,99 @@ if (want('apps7')) {
   await write('loyalty.redemptions.cancel: used', 'loyalty.redemptions.cancel', { id: a7('X2') })
   await write('loyalty.redemptions.cancel: unknown', 'loyalty.redemptions.cancel', { id: NOPE })
   await write('loyalty.members.resetAll', 'loyalty.members.resetAll', { confirm: 'RESET' })
+}
+// PW_ONLY=outside-gsc (Google Search Console, unswept when written): OAuth and the Search Console API
+// against the local Google fake (fake_google.ts); made-up client, codes and tokens only.
+if (want('outside-gsc') && fakes) {
+  const { encryptSecret } = await import('../../../packages/core/src/index')
+  const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
+  const state = (store: string, exp: number) => {
+    const payload = Buffer.from(JSON.stringify({ storeId: store, n: 'parity-nonce-0123456789', exp })).toString('base64url')
+    return `${payload}.${createHmac('sha256', `search-console-oauth:${process.env.SETTINGS_SECRET}`).update(payload).digest('base64url')}`
+  }
+  await both(async (sql) => {
+    await sql`insert into product (id, store_id, handle, title, status, created_at, updated_at) values
+      (${fid('gscP1')}, ${storeId}, 'gsc-tee', 'GSC tee', 'active', ${past}, ${past}), (${fid('gscP2')}, ${storeId}, 'gsc-quiet', 'GSC quiet', 'active', ${past}, ${past})`
+  })
+  const setGsc = async (settings: Record<string, unknown> | null, installed = true) => {
+    await both(async (sql) => {
+      const [s] = await sql`select apps from store where id = ${storeId}`
+      const apps = (s?.apps ?? {}) as { installed?: string[]; settings?: Record<string, unknown> }
+      const inst = (apps.installed ?? []).filter((x) => x !== 'google-search-console')
+      const next = { ...apps, installed: installed ? [...inst, 'google-search-console'] : inst, settings: { ...(apps.settings ?? {}) } }
+      if (settings) next.settings['google-search-console'] = settings
+      else delete next.settings['google-search-console']
+      await sql`update store set apps = ${sql.json(next)} where id = ${storeId}`
+    })
+    await fresh()
+  }
+  const WWW = 'https://www.parity.example.test/'
+  const good = { refreshToken: enc('rt-good'), email: 'owner@example.test', property: WWW, connectedAt: '2026-12-01T00:00:00.000Z' }
+  const soon = () => Date.now() + 10 * 60_000
+  await setGsc(null, false)
+  await outside('searchConsole.view: not installed', 'searchConsole.view', undefined)
+  await outside('searchConsole.report: not installed', 'searchConsole.report', undefined)
+  await outside('searchConsole.product: not installed', 'searchConsole.product', { productId: fid('gscP1') })
+  await outside('searchConsole.connectStart: not installed', 'searchConsole.connectStart', undefined)
+  await setGsc(null)
+  await outside('searchConsole.view: not connected', 'searchConsole.view', undefined)
+  await outside('searchConsole.report: not connected', 'searchConsole.report', undefined)
+  await outside('searchConsole.product: not connected', 'searchConsole.product', { productId: fid('gscP1') })
+  await outside('searchConsole.properties: not connected', 'searchConsole.properties', undefined)
+  await outside('searchConsole.refresh: not connected', 'searchConsole.refresh', undefined)
+  await outside('searchConsole.sitemaps: no property', 'searchConsole.sitemaps', undefined)
+  await outside('searchConsole.submitSitemap: no property', 'searchConsole.submitSitemap', undefined)
+  await outside('searchConsole.disconnect: nothing saved', 'searchConsole.disconnect', undefined)
+  await outside('searchConsole.connectStart: url (state masked)', 'searchConsole.connectStart', undefined)
+  await outside('searchConsole.connectComplete: forged state', 'searchConsole.connectComplete', { code: 'code-good', state: 'nope.nope' })
+  await outside('searchConsole.connectComplete: expired state', 'searchConsole.connectComplete', { code: 'code-good', state: state(storeId, Date.now() - 1000) })
+  await outside("searchConsole.connectComplete: another store's state", 'searchConsole.connectComplete', { code: 'code-good', state: state(NOPE, soon()) })
+  await outside('searchConsole.connectComplete: bad input', 'searchConsole.connectComplete', { code: '', state: 'x' }, 'fallback')
+  await outside('searchConsole.connectComplete: scope not ticked', 'searchConsole.connectComplete', { code: 'code-noscope', state: state(storeId, soon()) })
+  await outside('searchConsole.connectComplete: no refresh token', 'searchConsole.connectComplete', { code: 'code-norefresh', state: state(storeId, soon()) })
+  await outside('searchConsole.connectComplete: code refused', 'searchConsole.connectComplete', { code: 'code-bad', state: state(storeId, soon()) })
+  await outside('searchConsole.connectComplete: connected', 'searchConsole.connectComplete', { code: 'code-good', state: state(storeId, soon()) })
+  await outside('searchConsole.view: connected', 'searchConsole.view', undefined)
+  await outside('searchConsole.report: no property', 'searchConsole.report', undefined)
+  await outside('searchConsole.properties: list + suggestion', 'searchConsole.properties', undefined)
+  await outside('searchConsole.chooseProperty: unverified', 'searchConsole.chooseProperty', { property: 'https://unverified.example.test/' })
+  await outside('searchConsole.chooseProperty: not listed', 'searchConsole.chooseProperty', { property: 'https://nope.example.test/' })
+  await outside('searchConsole.chooseProperty: www (first sync)', 'searchConsole.chooseProperty', { property: ` ${WWW} ` })
+  await outside('searchConsole.report: ready', 'searchConsole.report', undefined)
+  await outside('searchConsole.product: ready', 'searchConsole.product', { productId: fid('gscP1') })
+  await outside('searchConsole.product: no numbers for it', 'searchConsole.product', { productId: fid('gscP2') })
+  await outside('searchConsole.product: unknown product', 'searchConsole.product', { productId: NOPE })
+  await outside('searchConsole.sitemaps: listed', 'searchConsole.sitemaps', undefined)
+  await outside('searchConsole.submitSitemap: sent', 'searchConsole.submitSitemap', undefined)
+  await outside('searchConsole.refresh: synced', 'searchConsole.refresh', undefined)
+  await outside('searchConsole.refresh: again (cooldown)', 'searchConsole.refresh', undefined)
+  await outside('searchConsole.connectComplete: another account (revokes the old)', 'searchConsole.connectComplete', { code: 'code-other', state: state(storeId, soon()) })
+  await outside('searchConsole.properties: account with none', 'searchConsole.properties', undefined)
+  // Google refusing the saved access, failing, or answering junk.
+  await setGsc({ ...good, refreshToken: enc('rt-revoked') })
+  await outside('searchConsole.properties: token refused', 'searchConsole.properties', undefined)
+  await outside('searchConsole.sitemaps: token refused', 'searchConsole.sitemaps', undefined)
+  await outside('searchConsole.refresh: token refused (saved, reconnect)', 'searchConsole.refresh', undefined)
+  await outside('searchConsole.view: reconnect', 'searchConsole.view', undefined)
+  await setGsc({ ...good, refreshToken: enc('rt-down') })
+  await outside('searchConsole.refresh: Google down (saved)', 'searchConsole.refresh', undefined)
+  await setGsc({ ...good, refreshToken: enc('rt-junk') })
+  await outside('searchConsole.properties: answer not JSON', 'searchConsole.properties', undefined)
+  await setGsc({ ...good, refreshToken: 'v2.x.y' })
+  await outside('searchConsole.properties: unreadable token', 'searchConsole.properties', undefined)
+  await outside('searchConsole.refresh: unreadable token (saved)', 'searchConsole.refresh', undefined)
+  await setGsc({ ...good, property: 'https://broken.example.test/' })
+  await outside('searchConsole.refresh: property refused (403 saved)', 'searchConsole.refresh', undefined)
+  await outside('searchConsole.submitSitemap: property refused', 'searchConsole.submitSitemap', undefined)
+  await setGsc({ ...good, refreshedAt: new Date(Date.now() - 60_000).toISOString() })
+  await outside('searchConsole.refresh: a minute ago', 'searchConsole.refresh', undefined)
+  await outside('searchConsole.view: refresh after', 'searchConsole.view', undefined)
+  await setGsc({ refreshToken: 5, email: 'x' })
+  await outside('searchConsole.view: odd settings read as empty', 'searchConsole.view', undefined)
+  await setGsc(good)
+  await outside('searchConsole.disconnect: revokes and forgets', 'searchConsole.disconnect', undefined)
+  await outside('searchConsole.report: after disconnect', 'searchConsole.report', undefined)
+  await setGsc(null)
 }
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length

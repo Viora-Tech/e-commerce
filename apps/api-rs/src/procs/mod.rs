@@ -66,6 +66,7 @@ mod kit_batch15;
 mod growthbook;
 mod outside;
 mod umami;
+mod search_console;
 mod meili;
 mod chatwoot;
 mod ses_check;

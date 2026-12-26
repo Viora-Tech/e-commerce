@@ -25,6 +25,8 @@
  *   credential scope of `authorization` is compared.
  */
 
+import { google } from './fake_google'
+
 export type Seen = { side: 'ts' | 'rs'; method: string; path: string; query: string; headers: Record<string, string>; body: string }
 
 const KEPT_HEADERS = ['accept', 'authorization', 'content-type', 'x-api-key', 'api_access_token']
@@ -177,6 +179,7 @@ export function startFakes(port: number) {
       if (url.pathname.startsWith('/ms/')) return meili(url.pathname.slice(3), req.method, req.headers)
       if (url.pathname.startsWith('/cw/')) return chatwoot(url.pathname.slice(3), url.searchParams, req.headers)
       if (url.pathname.startsWith('/ses/')) return ses(url.pathname.slice(4), req.headers)
+      if (url.pathname.startsWith('/google/')) return google(req.method, url.pathname.slice(7), req.headers, text)
       return new Response('no fake here', { status: 404 })
     },
   })
