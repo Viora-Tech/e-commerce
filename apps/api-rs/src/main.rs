@@ -408,6 +408,9 @@ async fn main() {
         .route("/api/rpc/{*rest}", post(rpc_post).get(rpc_get))
         // Merchant sign-in (Better Auth compatible), `src/ba`; unported paths answer 501 fallback.
         .route("/api/auth/{*rest}", get(ba::handle).post(ba::handle))
+        // axum's 2 MB default would answer 413 to a profile photo near its limit
+        // (`AVATAR_DATA_URL_MAX` is 2,796,227 characters); 4 MiB covers it with its JSON.
+        .layer(axum::extract::DefaultBodyLimit::max(4 * 1024 * 1024))
         .with_state(state);
     let port: u16 = std::env::var("PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(4640);
     let bind = std::env::var("BIND").unwrap_or_else(|_| "127.0.0.1".into());

@@ -1,10 +1,21 @@
 //! Account → Notifications and the photo (routers/account.ts): the member's own alert switches
-//! for this store, the push "Send a test", and "Remove photo". All are the caller's own rows.
+//! for this store, the push "Send a test", "Change photo" (`setAvatar`) and "Remove photo". All
+//! are the caller's own rows.
+//!
+//! The photo (core member-account/avatar.ts `processAvatar`, account.service.ts
+//! `setMemberAvatar`): the data URL decoded like `Buffer.from(.., 'base64')`, auto-rotated by its
+//! EXIF orientation, resized to cover a 256 square from the centre (Lanczos 3, sharp's kernel)
+//! and stored as WebP at `stores/<store>/avatars/<user>/<random uuid>.webp` in the store's
+//! storage (storage.rs), the member's `image` pointed at its public URL, the previous photo
+//! deleted when it is this member's in this store. The `image` crate writes lossless WebP:
+//! sharp's lossy quality 82 is not copied, so the stored bytes (and size) differ; the size,
+//! format, key and URL are the same.
 //!
 //! Hands back: no `SETTINGS_SECRET` (TS reads it up front), a phone notification channel
-//! (`storeHasWhatsapp` resolves the registry), no Redis for a rate limit or the push queue, a
-//! stored photo that lives in the store's storage (deleting it needs the storage layer), and
-//! `setAvatar` altogether (`processAvatar` is sharp's resize to WebP).
+//! (`storeHasWhatsapp` resolves the registry), no Redis for a rate limit or the push queue,
+//! storage that is the local folder, a photo sharp reads that the `image` crate does not (GIF,
+//! TIFF, AVIF/HEIF, SVG, an animated WebP) or that fails to decode here (sharp may still read
+//! it). All before the rate limit is counted.
 use serde_json::{json, Map, Value};
 
 use super::bull_writer::{after_commit, OwnedJob, P};
@@ -22,6 +33,7 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("account.updateNotifications", ANY_WRITE),
     ("account.sendPushTest", ANY_WRITE),
     ("account.removeAvatar", ANY_WRITE),
+    ("account.setAvatar", ANY_WRITE),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -30,6 +42,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "account.updateNotifications" => update_notifications(ctx, &i).await,
         "account.sendPushTest" => send_push_test(ctx).await,
         "account.removeAvatar" => remove_avatar(ctx).await,
+        "account.setAvatar" => set_avatar(ctx, &i).await,
         _ => return None,
     };
     if let Ok(v) = &r {
@@ -310,21 +323,30 @@ async fn send_push_test(ctx: &Ctx<'_>) -> R<V> {
 }
 
 /// `avatarKeyIn(url)`: `stores/<id>/avatars/<id>/<file>.webp` inside the URL.
-fn avatar_key_in(url: &str) -> bool {
+fn avatar_key_in(url: &str) -> Option<&str> {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    RE.get_or_init(|| regex::Regex::new(r"stores/[^/?#]+/avatars/[^/?#]+/[^/?#]+\.webp").expect("avatar regex")).is_match(url)
+    RE.get_or_init(|| regex::Regex::new(r"stores/[^/?#]+/avatars/[^/?#]+/[^/?#]+\.webp").expect("avatar regex")).find(url).map(|m| m.as_str())
 }
 
-/// `account.removeAvatar` (`removeMemberAvatar`): back to initials.
-async fn remove_avatar(ctx: &Ctx<'_>) -> R<V> {
-    secret(ctx)?;
-    let uid = &ctx.scope.member.user_id;
-    let before: Option<String> = query_opt_c(ctx, r#"select "image" from "user" where "user"."id" = $1"#, &[uid]).await?.and_then(|r| r.get(0));
-    if before.as_deref().is_some_and(avatar_key_in) {
-        return Err(fb("the photo lives in the store's storage (deleting it needs the storage layer)"));
-    }
-    exec_c(ctx, r#"update "user" set "image" = null, "updated_at" = $2 where "user"."id" = $1"#, &[uid, &now_ms()]).await?;
-    let row = query_opt_c(ctx, r#"select "id", "name", "email", "image", "phone" from "user" where "user"."id" = $1"#, &[uid]).await?;
+/// `userId.replace(/[^\w-]/g, '')`.
+fn clean_user(uid: &str) -> String {
+    uid.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-').collect()
+}
+
+/// `isOwnAvatarKey(key, storeId, userId)`.
+fn own_avatar_key(key: &str, ctx: &Ctx<'_>) -> bool {
+    let prefix = format!("stores/{}/avatars/{}/", ctx.scope.member.store_id, clean_user(&ctx.scope.member.user_id));
+    key.starts_with(&prefix) && !key.contains("..") && !key[prefix.len()..].contains('/')
+}
+
+/// The key of the member's previous photo that `deleteOwnAvatar` would delete.
+fn own_key_in(url: Option<&str>, ctx: &Ctx<'_>) -> Option<String> {
+    url.and_then(avatar_key_in).filter(|k| own_avatar_key(k, ctx)).map(str::to_string)
+}
+
+/// `memberProfile(db, userId)`.
+async fn profile(ctx: &Ctx<'_>) -> R<V> {
+    let row = query_opt_c(ctx, r#"select "id", "name", "email", "image", "phone" from "user" where "user"."id" = $1"#, &[&ctx.scope.member.user_id]).await?;
     Ok(match row {
         None => V::Null,
         Some(r) => V::obj()
@@ -335,4 +357,233 @@ async fn remove_avatar(ctx: &Ctx<'_>) -> R<V> {
             .set("phone", super::cell(&r, 4))
             .build(),
     })
+}
+
+async fn image_of(ctx: &Ctx<'_>) -> R<Option<String>> {
+    Ok(query_opt_c(ctx, r#"select "image" from "user" where "user"."id" = $1"#, &[&ctx.scope.member.user_id]).await?.and_then(|r| r.get(0)))
+}
+
+/// `account.removeAvatar` (`removeMemberAvatar`): back to initials; the stored photo is deleted
+/// when it is this member's in this store (a failed delete never fails the change).
+async fn remove_avatar(ctx: &Ctx<'_>) -> R<V> {
+    secret(ctx)?;
+    let uid = &ctx.scope.member.user_id;
+    let before = image_of(ctx).await?;
+    // TS resolves the storage only when the URL holds an avatar key, and deletes only its own.
+    let storage = match before.as_deref().and_then(avatar_key_in) {
+        Some(_) => Some(super::storage::provider_for(ctx).await?),
+        None => None,
+    };
+    let own = own_key_in(before.as_deref(), ctx);
+    if own.is_some() && matches!(storage, Some(super::storage::Provider::Local { .. })) {
+        return Err(fb("the photo lives in local storage (TS deletes from its own folder)"));
+    }
+    exec_c(ctx, r#"update "user" set "image" = null, "updated_at" = $2 where "user"."id" = $1"#, &[uid, &now_ms()]).await?;
+    if let (Some(key), Some(st)) = (own, storage.as_ref()) {
+        let _ = st.delete(&key).await;
+    }
+    profile(ctx).await
+}
+
+// ---- account.setAvatar (member-account/avatar.ts) ----------------------------------------------
+
+/// `AVATAR_SIZE`.
+const AVATAR_SIZE: u32 = 256;
+/// `AVATAR_MAX_UPLOAD_BYTES`.
+const AVATAR_MAX_UPLOAD_BYTES: usize = 2 * 1024 * 1024;
+/// `AVATAR_DATA_URL_MAX`: `'data:image/webp;base64,'.length + ceil(2 MiB / 3) * 4`.
+const AVATAR_DATA_URL_MAX: usize = 23 + AVATAR_MAX_UPLOAD_BYTES.div_ceil(3) * 4;
+/// media/pipeline.ts `LIMIT_INPUT_PIXELS`.
+const LIMIT_INPUT_PIXELS: u64 = 40_000_000;
+const UNREADABLE: &str = "That file is not a photo we can read. Try a JPG or PNG.";
+
+/// What becomes of the photo: a 400 with TS's message, or a hand-back.
+enum AvatarErr {
+    Invalid(&'static str),
+    Back(String),
+}
+
+/// `decodeAvatarDataUrl`: the regex `^data:image/(webp|jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$`,
+/// then Node's base64 decoding (a lone trailing character makes no byte).
+fn decode_data_url(url: &str) -> Option<Vec<u8>> {
+    let body = ["data:image/webp;base64,", "data:image/jpeg;base64,", "data:image/png;base64,"].iter().find_map(|p| url.strip_prefix(p))?;
+    let core = body.strip_suffix("==").or_else(|| body.strip_suffix('=')).unwrap_or(body);
+    let val = |b: u8| -> Option<u32> {
+        Some(match b {
+            b'A'..=b'Z' => (b - b'A') as u32,
+            b'a'..=b'z' => (b - b'a') as u32 + 26,
+            b'0'..=b'9' => (b - b'0') as u32 + 52,
+            b'+' => 62,
+            b'/' => 63,
+            _ => return None,
+        })
+    };
+    if core.is_empty() {
+        return None;
+    }
+    let mut out = Vec::with_capacity(core.len() * 3 / 4);
+    let (mut acc, mut bits) = (0u32, 0u32);
+    for b in core.bytes() {
+        acc = (acc << 6) | val(b)?;
+        bits += 6;
+        if bits >= 8 {
+            bits -= 8;
+            out.push((acc >> bits) as u8);
+            acc &= (1 << bits) - 1;
+        }
+    }
+    Some(out)
+}
+
+/// The formats sharp reads that the `image` crate here does not.
+fn sharp_only_format(b: &[u8]) -> Option<&'static str> {
+    let lead = b.iter().position(|c| !c.is_ascii_whitespace()).map_or(b, |i| &b[i..]);
+    if b.starts_with(b"GIF8") {
+        Some("a GIF")
+    } else if b.starts_with(b"II*\0") || b.starts_with(b"MM\0*") {
+        Some("a TIFF")
+    } else if b.get(4..8) == Some(b"ftyp") {
+        Some("an AVIF/HEIF")
+    } else if lead.starts_with(b"<") || lead.starts_with(b"\xEF\xBB\xBF<") {
+        Some("an SVG/XML")
+    } else {
+        None
+    }
+}
+
+/// An animated WebP (VP8X with the animation flag): sharp takes the first frame.
+fn animated_webp(b: &[u8]) -> bool {
+    b.len() > 21 && &b[0..4] == b"RIFF" && &b[8..12] == b"WEBP" && &b[12..16] == b"VP8X" && b[20] & 0x02 != 0
+}
+
+/// `processAvatar`: any accepted image in, a centred 256 square WebP out, auto-rotated, metadata
+/// dropped, first frame only.
+fn process_avatar(bytes: &[u8]) -> Result<Vec<u8>, AvatarErr> {
+    use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader};
+    if bytes.is_empty() {
+        return Err(AvatarErr::Invalid("Choose a photo to upload"));
+    }
+    if bytes.len() > AVATAR_MAX_UPLOAD_BYTES {
+        return Err(AvatarErr::Invalid("That photo is too large. Try a smaller one."));
+    }
+    if let Some(kind) = sharp_only_format(bytes) {
+        return Err(AvatarErr::Back(format!("{kind} photo (sharp reads it, the image crate here does not)")));
+    }
+    if animated_webp(bytes) {
+        return Err(AvatarErr::Back("an animated WebP photo (sharp takes its first frame)".into()));
+    }
+    let format = match image::guess_format(bytes) {
+        Ok(f @ (ImageFormat::Jpeg | ImageFormat::Png | ImageFormat::WebP)) => f,
+        Ok(f) => return Err(AvatarErr::Back(format!("a {f:?} photo (sharp may read it)"))),
+        // Nothing sharp's prebuilt libvips reads either.
+        Err(_) => return Err(AvatarErr::Invalid(UNREADABLE)),
+    };
+    let back = |e: image::ImageError| AvatarErr::Back(format!("photo does not decode here ({e}); sharp may read it"));
+    let mut reader = ImageReader::new(std::io::Cursor::new(bytes));
+    reader.set_format(format);
+    let mut decoder = reader.into_decoder().map_err(back)?;
+    let (w, h) = decoder.dimensions();
+    if w as u64 * h as u64 > LIMIT_INPUT_PIXELS {
+        return Err(AvatarErr::Invalid(UNREADABLE));
+    }
+    let orientation = decoder.orientation().map_err(back)?;
+    let mut img = DynamicImage::from_decoder(decoder).map_err(back)?;
+    img.apply_orientation(orientation);
+    let out = img.resize_to_fill(AVATAR_SIZE, AVATAR_SIZE, image::imageops::FilterType::Lanczos3);
+    let mut buf = Vec::new();
+    let enc = image::codecs::webp::WebPEncoder::new_lossless(&mut buf);
+    let res = if out.color().has_alpha() {
+        let px = out.to_rgba8();
+        enc.encode(px.as_raw(), AVATAR_SIZE, AVATAR_SIZE, image::ExtendedColorType::Rgba8)
+    } else {
+        let px = out.to_rgb8();
+        enc.encode(px.as_raw(), AVATAR_SIZE, AVATAR_SIZE, image::ExtendedColorType::Rgb8)
+    };
+    res.map_err(|e| AvatarErr::Back(format!("WebP encode: {e}")))?;
+    Ok(buf)
+}
+
+/// `randomUUID()`.
+fn random_uuid() -> R<uuid::Uuid> {
+    use ring::rand::SecureRandom;
+    let mut b = [0u8; 16];
+    ring::rand::SystemRandom::new().fill(&mut b).map_err(|_| fb("no random bytes"))?;
+    Ok(uuid::Builder::from_random_bytes(b).into_uuid())
+}
+
+/// `account.setAvatar` (`setMemberAvatar`): the rate limit (20 an hour), the photo decoded and
+/// re-encoded, stored, the member's `image` pointed at it, their previous photo in this store
+/// deleted. Every hand-back comes before the limit is counted and before the bucket is touched.
+async fn set_avatar(ctx: &Ctx<'_>, i: &In) -> R<V> {
+    let prog = json!({ "t": "obj", "mode": "strip", "keys": [["photo", { "t": "str", "ops": [{ "max": AVATAR_DATA_URL_MAX }] }]] });
+    let input = match safe_parse(&prog, i.raw()) {
+        Ok(Some(v)) => v,
+        Ok(None) => return Err(fb("input: Zod refuses it (TS answers its own 400)")),
+        Err(why) => return Err(fb(format!("input: {why}"))),
+    };
+    let photo = input["photo"].as_str().unwrap_or("");
+    secret(ctx)?;
+    // Worked out before the limit (so a hand-back leaves the count to TS); answered after it.
+    let processed = match decode_data_url(photo) {
+        None => Err(AvatarErr::Invalid(UNREADABLE)),
+        Some(bytes) => process_avatar(&bytes),
+    };
+    if let Err(AvatarErr::Back(why)) = &processed {
+        return Err(fb(why.clone()));
+    }
+    let storage = match &processed {
+        Ok(_) => {
+            let st = super::storage::provider_for(ctx).await?;
+            if matches!(st, super::storage::Provider::Local { .. }) {
+                return Err(fb("local storage (TS writes its own folder)"));
+            }
+            Some(st)
+        }
+        Err(_) => None,
+    };
+    limit(ctx, "member-avatar", 20, 3_600_000, |m| format!("Too many photo changes. Try again in about {m} minute(s).")).await?;
+    let body = match processed {
+        Ok(b) => b,
+        Err(AvatarErr::Invalid(msg)) => return Err(Out::Err(RpcError::new("BAD_REQUEST", 400, msg))),
+        Err(AvatarErr::Back(why)) => return Err(fb(why)),
+    };
+    let Some(storage) = storage else { return Err(fb("storage")) };
+    let key = format!("stores/{}/avatars/{}/{}.webp", ctx.scope.member.store_id, clean_user(&ctx.scope.member.user_id), random_uuid()?);
+    storage.put(&key, &body, "image/webp").await?;
+    let before = image_of(ctx).await?;
+    exec_c(ctx, r#"update "user" set "image" = $2, "updated_at" = $3 where "user"."id" = $1"#, &[&ctx.scope.member.user_id, &storage.public_url(&key), &now_ms()]).await?;
+    if let Some(old) = own_key_in(before.as_deref(), ctx) {
+        // A photo that cannot be deleted only costs a few KB; never fail the change over it.
+        let _ = storage.delete(&old).await;
+    }
+    profile(ctx).await
+}
+
+#[cfg(test)]
+mod avatar_tests {
+    use super::*;
+
+    #[test]
+    fn data_urls_like_node() {
+        assert_eq!(decode_data_url("data:image/png;base64,aGk="), Some(b"hi".to_vec()));
+        assert_eq!(decode_data_url("data:image/png;base64,aGk"), Some(b"hi".to_vec()));
+        assert_eq!(decode_data_url("data:image/webp;base64,A"), Some(vec![]));
+        assert_eq!(decode_data_url("data:image/gif;base64,aGk="), None);
+        assert_eq!(decode_data_url("data:image/png;base64,"), None);
+        assert_eq!(decode_data_url("data:image/png;base64,a=b"), None);
+        assert_eq!(decode_data_url("data:image/png;base64,aGk==="), None);
+        assert_eq!(AVATAR_DATA_URL_MAX, 2_796_227);
+    }
+
+    #[test]
+    fn webp_square_out() {
+        let img = image::RgbImage::from_fn(40, 20, |x, _| image::Rgb([x as u8 * 6, 10, 200]));
+        let mut png = Vec::new();
+        image::DynamicImage::ImageRgb8(img).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        let out = process_avatar(&png).ok().unwrap();
+        let back = image::load_from_memory(&out).unwrap();
+        assert_eq!((back.width(), back.height()), (256, 256));
+        assert!(matches!(process_avatar(b"not a photo"), Err(AvatarErr::Invalid(_))));
+        assert!(matches!(process_avatar(b"GIF89a...."), Err(AvatarErr::Back(_))));
+    }
 }
