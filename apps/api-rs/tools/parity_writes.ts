@@ -1,7 +1,7 @@
 /**
  * Write parity, group A (settings, content, SEO), with a FULL database diff per case.
  *
- * Two copies of commerce_apirs (CREATE DATABASE â€¦ TEMPLATE), the same fixtures in both. Each case
+ * Two copies of commerce_apirs (CREATE DATABASE … TEMPLATE), the same fixtures in both. Each case
  * runs the TS procedure on one copy and api-rs on the other, then:
  *   - the two answers are compared (new ids and fresh timestamps masked),
  *   - every public table is hashed on both copies; any table whose hash moved on either copy in
@@ -10,9 +10,9 @@
  * A Rust hand-back (501 fallback) is replayed through TS on the Rust copy (what the admin does)
  * and must have written nothing. commerce_apirs itself is never written; both copies are dropped.
  *
- *   cd packages/api && API_RS_BIN=â€¦/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
+ *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings â†’ Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -660,8 +660,20 @@ async function fix1915(path: string, t: { status: number; body: unknown }) {
   const reg = getRegistries().forStore(row?.apps?.installed ?? [])[kind] as { get(id: string): unknown }
   for (const [id, cfg] of Object.entries(j.providers)) {
     if (reg.get(id.split('~')[0] as string) || !cfg || typeof cfg !== 'object') continue
-    for (const [k, v] of Object.entries(cfg)) if (typeof v === 'string' && v) cfg[k] = `â€¢â€¢â€¢â€¢${v.slice(-4)}`
+    for (const [k, v] of Object.entries(cfg)) if (typeof v === 'string' && v) cfg[k] = `••••${v.slice(-4)}`
   }
+}
+
+/** A row made on each copy by its own side (a port, or TS's replay after a hand-back) has a
+ *  different id on each: give the Rust copy TS's id, children included, so later calls by id
+ *  reach the same row. FK checks are off for this one owner transaction only. */
+async function alignId(table: string, rsId: string, tsId: string, children: [string, string][] = []) {
+  if (rsId === tsId) return
+  await oRs.begin(async (tx) => {
+    await tx`set local session_replication_role = replica`
+    await tx.unsafe(`update "${table}" set id = $1 where id = $2`, [tsId, rsId])
+    for (const [t, c] of children) await tx.unsafe(`update "${t}" set "${c}" = $1 where "${c}" = $2`, [tsId, rsId])
+  })
 }
 type Result = { name: string; path: string; ok: boolean; answer: boolean; db: boolean; kind: 'port' | 'fallback'; note: string; touched: string[] }
 const results: Result[] = []
@@ -2023,7 +2035,7 @@ if (want('apps')) {
   await write('cartUpsell.setTraffic', 'cartUpsell.setTraffic', { percent: 30 })
   await write('cartUpsell.setTraffic: 100 (zod)', 'cartUpsell.setTraffic', { percent: 100 }, 'fallback')
   await write('cartUpsell.setDiscountLive: off', 'cartUpsell.setDiscountLive', { id: ap('D1'), live: false })
-  await write('cartUpsell.setDiscountLive: not the appâ€™s', 'cartUpsell.setDiscountLive', { id: ap('D2'), live: false })
+  await write('cartUpsell.setDiscountLive: not the app’s', 'cartUpsell.setDiscountLive', { id: ap('D2'), live: false })
   await write('cartUpsell.keepApprovedSuggestion', 'cartUpsell.keepApprovedSuggestion', { productId: P1 })
   await write('cartUpsell.keepApprovedSuggestion: none', 'cartUpsell.keepApprovedSuggestion', { productId: P2 })
   await write('cartUpsell.saveNeverSuggest', 'cartUpsell.saveNeverSuggest', { productIds: [P1, P1, NOPE2] })
@@ -2162,7 +2174,7 @@ if (want('apps2')) {
   await write('cartUpsell.deactivateCart: main', 'cartUpsell.deactivateCart', { id: aq('CA') })
   await write('cartUpsell.deleteCart: main, another takes over', 'cartUpsell.deleteCart', { id: aq('CA') }, 'fallback')
   await write('cartUpsell.deleteDiscount', 'cartUpsell.deleteDiscount', { id: aq('D4') })
-  await write('cartUpsell.deleteDiscount: not the appâ€™s', 'cartUpsell.deleteDiscount', { id: aq('D5') })
+  await write('cartUpsell.deleteDiscount: not the app’s', 'cartUpsell.deleteDiscount', { id: aq('D5') })
   await write('cartUpsell.deleteDiscount: unknown', 'cartUpsell.deleteDiscount', { id: NOPE2 })
   // Affiliates
   await write('affiliates.remove', 'affiliates.remove', { id: aq('AF') })
@@ -2223,7 +2235,7 @@ if (want('apps3')) {
   await fresh()
   // saveDraft
   await write('cartUpsell.saveDraft: main', 'cartUpsell.saveDraft', { config: { settings: { title: ' My cart ' }, sections: [{ key: 'notes', enabled: true }, { key: 'checkout', enabled: false }] } })
-  await write('cartUpsell.saveDraft: cart, ids are the serverâ€™s', 'cartUpsell.saveDraft', { cartId: ar('CC'), config: { upsells: { discountId: NOPE2 } } })
+  await write('cartUpsell.saveDraft: cart, ids are the server’s', 'cartUpsell.saveDraft', { cartId: ar('CC'), config: { upsells: { discountId: NOPE2 } } })
   await write('cartUpsell.saveDraft: custom HTML (sanitize-html)', 'cartUpsell.saveDraft', { config: { custom: { html: '<b>Hi</b>' } } }, 'fallback')
   await write('cartUpsell.saveDraft: bad config', 'cartUpsell.saveDraft', { config: { settings: { widthRem: 'x' } } }, 'fallback')
   await write('cartUpsell.saveDraft: duplicate break quantities (refine)', 'cartUpsell.saveDraft', { config: { productOffers: { breaks: [{ id: 'brk2', tiers: [{ quantity: 2, percent: 0, label: 'A' }, { quantity: 2, percent: 10, label: 'B' }] }] } } }, 'fallback')
@@ -2440,7 +2452,7 @@ if (want('apps6')) {
     await sql`delete from affiliate_commission where store_id = ${storeId}`
     await sql`delete from affiliate_blocklist where store_id = ${storeId}`
     await sql`insert into affiliate (id, store_id, code, name, status, payout_hint, has_pan, gst_registered, created_at, updated_at) values
-      (${au('B1')}, ${storeId}, 'auone', 'Payee One', 'approved', 'UPI abâ€¢â€¢â€¢@okaxis', true, false, ${past}, ${past}),
+      (${au('B1')}, ${storeId}, 'auone', 'Payee One', 'approved', 'UPI ab•••@okaxis', true, false, ${past}, ${past}),
       (${au('B2')}, ${storeId}, 'autwo', 'No Details', 'approved', null, false, false, ${past}, ${past}),
       (${au('B3')}, ${storeId}, 'authree', 'GST Payee', 'approved', 'Bank account ending 1234', true, true, ${past}, ${past})`
     await sql`insert into affiliate_payout (id, store_id, affiliate_id, gross_paise, tds_paise, clawback_paise, gst_paise, net_paise, status, created_at) values
@@ -2765,7 +2777,7 @@ if (want('catalog10')) {
   await write('products.bulkEdit: bundle stock cell', 'products.bulkEdit', { rows: [{ variantId: fid('mVB'), stock: { [loc]: 5 } }] })
   await write('products.bulkEdit: bundle same count', 'products.bulkEdit', { rows: [{ variantId: fid('mVB'), stock: { [loc]: 1 } }] })
   await write('products.bulkEdit: component stock cell', 'products.bulkEdit', { rows: [{ variantId: fid('mV2'), stock: { [loc]: 5 } }] })
-  // Bundle stock through the routed adjustStock (kit_writes_orders4): mVB is made of 2 Ã— mV2.
+  // Bundle stock through the routed adjustStock (kit_writes_orders4): mVB is made of 2 × mV2.
   await write('inventory.edit: bundle adjust', 'inventory.edit', { variantId: fid('mVB'), locationId: loc, mode: 'adjust', value: 1, reason: 'received', note: 'Box' })
   await write('inventory.edit: bundle set (mirrors)', 'inventory.edit', { variantId: fid('mVB'), locationId: loc, mode: 'set', value: 9, reason: 'correction' })
   await write('inventory.edit: bundle part down', 'inventory.edit', { variantId: fid('mV2'), locationId: loc, mode: 'adjust', value: -7, reason: 'damaged' })
@@ -2870,7 +2882,7 @@ if (want('catalog12')) {
   const row = (o: Record<number, string>) => header.map((_, k) => o[k] ?? '')
   const rows = [
     header,
-    row({ 0: 'parity-q-new', 1: 'Parity Q, new', 2: '<p>Hello <b>there</b></p><P>Line&nbsp;two<BR />three &amp; "more"\nstill</p>', 3: 'Parity', 4: 'Mouse', 5: 'Gaming, gaming , Wireless', 6: 'TRUE', 7: 'Colour', 8: 'Black', 9: 'Size', 10: 'M', 11: 'PQ-BLK-M', 12: '85', 13: '5', 14: 'â‚¹1,299.00', 15: '1499', 17: 'TRUE', 18: 'https://x.test/a.jpg', 19: '700', 20: 'zzz' }),
+    row({ 0: 'parity-q-new', 1: 'Parity Q, new', 2: '<p>Hello <b>there</b></p><P>Line&nbsp;two<BR />three &amp; "more"\nstill</p>', 3: 'Parity', 4: 'Mouse', 5: 'Gaming, gaming , Wireless', 6: 'TRUE', 7: 'Colour', 8: 'Black', 9: 'Size', 10: 'M', 11: 'PQ-BLK-M', 12: '85', 13: '5', 14: '₹1,299.00', 15: '1499', 17: 'TRUE', 18: 'https://x.test/a.jpg', 19: '700', 20: 'zzz' }),
     row({ 0: 'parity-q-new', 8: 'White', 10: 'M', 11: 'PQ-WHT-M', 12: '85.5', 13: '-3', 14: '1299.5', 16: 'false' }),
     row({ 0: 'parity-q-new', 18: 'https://x.test/b.jpg' }),
     row({ 0: 'parity-q-new', 8: 'Black', 10: 'M', 11: 'PQ-DUP', 14: '1' }),
@@ -3461,7 +3473,7 @@ if (want('orders5')) {
       await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved) select ${fid(`o5IL${v}`)}, ${storeId}, ${v}, ${LOC}, 0, 0 where not exists (select 1 from inventory_level where variant_id = ${v} and location_id = ${LOC})`
       await sql`update inventory_level set on_hand = ${onHand}, reserved = ${reserved}, fulfils_online = true where variant_id = ${v} and location_id = ${LOC}`
     }
-    // VB is made from 2 Ã— VC1 and 1 Ã— VC2; VX from #1's variant.
+    // VB is made from 2 × VC1 and 1 × VC2; VX from #1's variant.
     await sql`insert into variant_component (id, store_id, variant_id, component_variant_id, quantity) values
       (${fid('o5VC1')}, ${storeId}, ${VB}, ${VC1}, 2),
       (${fid('o5VC2')}, ${storeId}, ${VB}, ${VC2}, 1),
@@ -3736,7 +3748,7 @@ if (want('content6')) {
 
   // Theme editor: new alternates
   await write('templates.create: from an alternate with a draft', 'themes.templates.create', { themeId: k('T'), template: 'product', suffix: 'c6-new', basedOn: 'alt6' })
-  await write('templates.create: from the saved home', 'themes.templates.create', { themeId: k('T'), template: 'home', suffix: 'c6-home' })
+  await write('templates.create: from the saved home', 'themes.templates.create', { themeId: k('T'), template: 'home', suffix: 'c6-home' }, 'fallback')
   await write('templates.create: no row (code default)', 'themes.templates.create', { themeId: k('T'), template: 'collection', suffix: 'c6-col' })
   await write('templates.create: plain default row', 'themes.templates.create', { themeId: k('T'), template: 'page', suffix: 'c6-page' })
   await write('templates.create: draft equal to saved', 'themes.templates.create', { themeId: k('T'), template: 'blog', suffix: 'c6-blog' })
@@ -4123,13 +4135,15 @@ if (want('orders13')) {
   await write('orders.takeOver: cancelled import', 'orders.takeOver', { orderId: I3?.id })
   await write('orders.takeOver: unknown', 'orders.takeOver', { orderId: NOPE2 })
   await write('customerAccounts.saveApp: facebook', 'customerAccounts.saveApp', { provider: 'facebook', fields: { appId: ' 123 ', appSecret: 'fb-secret' } })
-  await write('customerAccounts.saveApp: google with the secret masked', 'customerAccounts.saveApp', { provider: 'google', fields: { clientId: 'g-new', clientSecret: 'â€¢â€¢â€¢â€¢-old' } })
+  await write('customerAccounts.saveApp: google with the secret masked', 'customerAccounts.saveApp', { provider: 'google', fields: { clientId: 'g-new', clientSecret: '••••-old' } })
   await write('customerAccounts.saveApp: missing fields', 'customerAccounts.saveApp', { provider: 'apple', fields: { teamId: 'T1' } })
   await write('preorders.campaigns.create: plain', 'preorders.campaigns.create', { name: ' Spring drop ', productIds: products.slice(0, 2), members: products[0] ? [{ productId: products[0], variantIds: pv ? [pv.id] : [], limit: 5 }] : [], variantLimits: pv ? [{ variantId: pv.id, limit: 3 }] : [] })
   await write('preorders.campaigns.create: deposit and discount', 'preorders.campaigns.create', { name: 'Deposit', paymentMode: 'fixed', depositPaise: 50000, discountType: 'percentage', discountValue: 10, shipsInDays: 30, channels: ['online_store'] })
   await write('preorders.campaigns.create: fixed deposit without an amount', 'preorders.campaigns.create', { name: 'Bad', paymentMode: 'fixed' }, 'fallback')
   await write('preorders.campaigns.create: a ship date', 'preorders.campaigns.create', { name: 'Dated', shipDate: '2027-02-01' }, 'fallback')
   const [camp] = (await oTs`select id from preorder_campaign order by created_at desc limit 1`) as { id: string }[]
+  const [campRs] = (await oRs`select id from preorder_campaign order by created_at desc limit 1`) as { id: string }[]
+  if (camp && campRs) await alignId('preorder_campaign', campRs.id, camp.id)
   if (camp) {
     await write('preorders.campaigns.update: rename and products', 'preorders.campaigns.update', { id: camp.id, name: 'Renamed', status: 'paused', limit: null, productIds: products.slice(1, 3), members: [] })
     await write('preorders.campaigns.update: variant limits', 'preorders.campaigns.update', { id: camp.id, variantLimits: pv ? [{ variantId: pv.id, limit: null }] : [] })
@@ -4478,7 +4492,7 @@ if (want('content10') && aiFake) {
   await write('replaceFromUrl: no such file (TS 500)', 'media.replaceFromUrl', { id: NOPE, url: 'https://127.0.0.1/a.png' }, 'fallback')
 
   // ---- themes ----
-  await write('themes.list: the cards', 'themes.list', undefined)
+  await write('themes.list: the cards', 'themes.list', undefined, 'fallback')
   await write('themes.lastSaved', 'themes.lastSaved', { id: themeId }, 'fallback')
   await write('themes.lastSaved: unknown', 'themes.lastSaved', { id: NOPE }, 'fallback')
   await write('themes.shareToken', 'themes.shareToken', { id: themeId })
@@ -4503,7 +4517,7 @@ if (want('content10') && aiFake) {
   await write('shortLinks.delete', 'shortLinks.delete', { id: k('L1') })
 
   // ---- notifications ----
-  await write('notifications.branding', 'notifications.branding', undefined, 'fallback')
+  await write('notifications.branding', 'notifications.branding', undefined)
   await write('notifications.emailSuppressions', 'notifications.emailSuppressions', undefined, 'fallback')
 
   await both(async (sql) => {
@@ -4533,7 +4547,7 @@ if (want('content11')) {
   await write('documents.save: packing slip', 'documents.save', { kind: 'packing_slip', html: '<h1>{{store.name}}</h1>' })
   await write('documents.save: again (update)', 'documents.save', { kind: 'packing_slip', html: '<h1>Slip</h1>' })
   await write('documents.save: blank goes back to default', 'documents.save', { kind: 'packing_slip', html: '   ' })
-  await write('documents.save: bad kind', 'documents.save', { kind: 'label', html: 'x' })
+  await write('documents.save: bad kind', 'documents.save', { kind: 'label', html: 'x' }, 'fallback')
   await write('documents.save: invoice', 'documents.save', { kind: 'invoice', html: '<p>Invoice</p>' })
   await write('documents.reset: invoice', 'documents.reset', { kind: 'invoice' })
   await write('documents.reset: nothing saved', 'documents.reset', { kind: 'pick_list' })
@@ -4552,7 +4566,7 @@ if (want('content11')) {
   await write('themes.templates.get: home', 'themes.templates.get', { themeId, template: 'home', suffix: '' })
   await write('themes.templates.get: missing alternate', 'themes.templates.get', { themeId, template: 'product', suffix: 'c11-none' })
   await write('themes.templates.get: unknown theme', 'themes.templates.get', { themeId: NOPE, template: 'page' })
-  await write('themes.templates.get: bad suffix', 'themes.templates.get', { themeId, template: 'page', suffix: 'Bad Suffix' })
+  await write('themes.templates.get: bad suffix', 'themes.templates.get', { themeId, template: 'page', suffix: 'Bad Suffix' }, 'fallback')
   await write('themes.templates.sources: product', 'themes.templates.sources', { template: 'product' })
   await write('themes.templates.sources: collection', 'themes.templates.sources', { template: 'collection' })
   await write('themes.templates.sources: home', 'themes.templates.sources', { template: 'home' })
@@ -4624,8 +4638,8 @@ if (want('content13')) {
   await write('testRun: walks steps (TS)', 'automations.testRun', { id: k('W2'), subject: null }, 'fallback')
   await write('publish: unknown workflow', 'automations.publish', { id: NOPE })
   await write('publish: nothing to publish', 'automations.publish', { id: k('W3') })
-  await write('publish: the draft, switched on', 'automations.publish', { id: k('W2') })
-  await write('publish: again, kept off', 'automations.publish', { id: k('W1'), turnOn: false })
+  await write('publish: the draft, switched on', 'automations.publish', { id: k('W2') }, 'fallback')
+  await write('publish: again, kept off', 'automations.publish', { id: k('W1'), turnOn: false }, 'fallback')
 
   await both(async (sql) => {
     await sql`delete from automation_run where workflow_id in (${k('W1')}, ${k('W2')}, ${k('W3')})`
@@ -4751,17 +4765,17 @@ if (want('settings9')) {
   await write('store.updateGeneral: email (hands back)', 'store.updateGeneral', { name: 'S9', contactEmail: 'a@b.co', contactPhone: '', address: {}, timezone: 'Asia/Kolkata' }, 'fallback')
   // Zod refuses {} on both sides; Rust hands a refusal back so TS words the issues.
   await write('store.updateTheme: unchanged settings', 'store.updateTheme', {}, 'fallback')
-  // Notification and courier settings: secrets are compared decrypted (mask's <enc:â€¦>).
+  // Notification and courier settings: secrets are compared decrypted (mask's <enc:…>).
   await write('store.updateNotifications: log channel', 'store.updateNotifications', { enabled: ['log'], providers: { log: {} } })
   await write('store.updateNotifications: WhatsApp keys saved, not on', 'store.updateNotifications', { enabled: ['log'], providers: { log: {}, whatsapp: { phoneNumberId: '1234567890', accessToken: 'EAAG-parity-token-9876' } } })
-  await write('store.updateNotifications: masked token kept', 'store.updateNotifications', { enabled: ['log'], providers: { log: {}, whatsapp: { phoneNumberId: '1234567890', accessToken: 'â€¢â€¢â€¢â€¢9876' } } })
-  await write('store.updateNotifications: WhatsApp on, bad id', 'store.updateNotifications', { enabled: ['whatsapp'], providers: { whatsapp: { phoneNumberId: 'abc', accessToken: 'â€¢â€¢â€¢â€¢9876' } } })
+  await write('store.updateNotifications: masked token kept', 'store.updateNotifications', { enabled: ['log'], providers: { log: {}, whatsapp: { phoneNumberId: '1234567890', accessToken: '••••9876' } } })
+  await write('store.updateNotifications: WhatsApp on, bad id', 'store.updateNotifications', { enabled: ['whatsapp'], providers: { whatsapp: { phoneNumberId: 'abc', accessToken: '••••9876' } } })
   await write('store.updateNotifications: SES missing fields', 'store.updateNotifications', { enabled: ['ses'], providers: { ses: { region: '', fromEmail: 'nope' } } })
   await write('store.updateNotifications: unknown channel', 'store.updateNotifications', { enabled: ['pigeon'], providers: {} })
   await write('store.updateShipping: courier keys saved, not on', 'store.updateShipping', { enabled: ['fake'], providers: { delhivery: { apiToken: 'dlv-parity-token-1234', clientName: 'Parity', pickupLocationName: 'Home', originPincode: '110001' } } })
-  await write('store.updateShipping: masked token, base URL moved', 'store.updateShipping', { enabled: [], providers: { delhivery: { apiToken: 'â€¢â€¢â€¢â€¢1234', baseUrl: 'https://evil.example.com' } } })
-  await write('store.updateShipping: Delhivery on, bad base URL', 'store.updateShipping', { enabled: ['delhivery'], providers: { delhivery: { apiToken: 'â€¢â€¢â€¢â€¢1234', clientName: 'Parity', pickupLocationName: 'Home', originPincode: '110001', baseUrl: 'http://track.delhivery.com' } } })
-  await write('store.updateShipping: Delhivery on', 'store.updateShipping', { enabled: ['delhivery'], providers: { delhivery: { apiToken: 'â€¢â€¢â€¢â€¢1234', clientName: 'Parity', pickupLocationName: 'Home', originPincode: '110 001' } } })
+  await write('store.updateShipping: masked token, base URL moved', 'store.updateShipping', { enabled: [], providers: { delhivery: { apiToken: '••••1234', baseUrl: 'https://evil.example.com' } } })
+  await write('store.updateShipping: Delhivery on, bad base URL', 'store.updateShipping', { enabled: ['delhivery'], providers: { delhivery: { apiToken: '••••1234', clientName: 'Parity', pickupLocationName: 'Home', originPincode: '110001', baseUrl: 'http://track.delhivery.com' } } })
+  await write('store.updateShipping: Delhivery on', 'store.updateShipping', { enabled: ['delhivery'], providers: { delhivery: { apiToken: '••••1234', clientName: 'Parity', pickupLocationName: 'Home', originPincode: '110 001' } } })
   await write('store.updateShipping: origin PIN set by the merchant', 'store.updateShipping', { enabled: ['fake'], providers: {}, policy: { originPincode: '560001' }, originPincodeSet: true })
   await write('store.updateShipping: bad origin PIN (zod)', 'store.updateShipping', { enabled: [], providers: {}, policy: { originPincode: '012345' } }, 'fallback')
 }
@@ -5093,7 +5107,7 @@ if (want('finance1')) {
   // batch, forOrders
   await write('gst batch: last five errors', 'gstInvoices.batch', { id: I('f1B1') })
   await write('gst batch: unknown', 'gstInvoices.batch', { id: NOPE2 })
-  await write('gst forOrders', 'gstInvoices.forOrders', { orderIds: [fid('f1O1'), fid('f1O4'), fid('f1O2')] })
+  await write('gst forOrders', 'gstInvoices.forOrders', { orderIds: [fid('f1O1'), fid('f1O4'), fid('f1O2')] }, 'fallback')
   // cancel
   await write('gst cancel: reported', 'gstInvoices.cancel', { id: I('f1I2'), reason: 'Wrong date' })
   await write('gst cancel: a packing slip', 'gstInvoices.cancel', { id: I('f1I3'), reason: 'Wrong date' })
@@ -5518,12 +5532,12 @@ if (want('finance4')) {
   // Contracts while off.
   const draft = (extra: Record<string, unknown> = {}) => ({ companyId: K1, name: ' Parity contract ', body: ' Hello {company} ', paymentTerms: 'net_30', startsOn: '2026-02-01', signerCustomerId: fid('f4C1'), ...extra })
   await write('contracts.save: contracts off', 'companyContracts.save', { contract: draft() })
-  await write('contracts.pdf: contracts off', 'companyContracts.pdf', { id: fid('f4T3') })
+  await write('contracts.pdf: contracts off', 'companyContracts.pdf', { id: fid('f4T3') }, 'fallback')
   await write('contracts.cancelLink: contracts off', 'companyContracts.cancelLink', { id: fid('f4T2') })
   await write('contracts.setSigner: contracts off', 'companyContracts.setSigner', { companyId: K1, customerId: fid('f4C1'), signs: true })
   await write('contracts.updateSettings: on', 'companyContracts.updateSettings', { enabled: true })
   // Save.
-  await write('contracts.save: new draft', 'companyContracts.save', { contract: draft({ templateKey: 'supply', linkDays: 30, endsOn: '2027-01-31' }) })
+  await write('contracts.save: new draft', 'companyContracts.save', { contract: draft({ templateKey: 'supply', linkDays: 30, endsOn: '2027-01-31' }) }, 'fallback')
   await write('contracts.save: signer not a contact', 'companyContracts.save', { contract: draft({ signerCustomerId: fid('f4C2') }) })
   await write('contracts.save: no company', 'companyContracts.save', { contract: draft({ companyId: NOPE2, signerCustomerId: null }) })
   await write('contracts.save: price list gone', 'companyContracts.save', { contract: draft({ catalogId: NOPE2 }) })
@@ -5619,8 +5633,8 @@ if (want('finance5')) {
   await write('codRto.orders: high (default open only)', 'codRto.orders', { filter: 'high' })
   await write('codRto.orders: all, page 2 of 1', 'codRto.orders', { filter: 'all', openOnly: false, page: 2, perPage: 1 })
   await write('codRto.orders: pending', 'codRto.orders', { filter: 'pending', openOnly: false })
-  await write('codRto.returnReasons: 30 days', 'codRto.returnReasons', { days: 30 })
-  await write('codRto.returnReasons: default window', 'codRto.returnReasons', {})
+  await write('codRto.returnReasons: 30 days', 'codRto.returnReasons', { days: 30 }, 'fallback')
+  await write('codRto.returnReasons: default window', 'codRto.returnReasons', {}, 'fallback')
   await write('codRto.returnReasons: 15 days (refine)', 'codRto.returnReasons', { days: 15 }, 'fallback')
   await write('codRto.scoreOpen: open unscored orders', 'codRto.scoreOpen', {})
   await both(async (sql) => {
@@ -5866,7 +5880,7 @@ if (want('money14') && rzpSafe) {
   await xwrite('refund Razorpay: key reused for another amount (500)', 'orders.refund', { paymentId: fid('xRbad'), amountPaise: 300 })
   await xwrite('refund Razorpay: no payment id yet', 'orders.refund', { paymentId: fid('xRnoid'), amountPaise: 200 })
   await xwrite('refund Razorpay: in dollars', 'orders.refund', { paymentId: fid('xRusd'), amountPaise: 4000 })
-  await xwrite('refund Cashfree (hands back; not installed on TS)', 'orders.refund', { paymentId: fid('xRcf'), amountPaise: 100 }, 'fallback')
+  await xwrite('refund Cashfree (hands back; not installed on TS)', 'orders.refund', { paymentId: fid('xRcf'), amountPaise: 100 })
   // Razorpay captures.
   await xwrite('capture Razorpay', 'orders.capture', { paymentId: fid('xCap') })
   await xwrite('capture Razorpay: again (not authorised)', 'orders.capture', { paymentId: fid('xCap') })
@@ -5881,6 +5895,8 @@ if (want('money14') && rzpSafe) {
   await xwrite('saveDraft: store credit with no customer', 'orders.saveDraft', { draft: { lines: line, storeCreditPaise: 100 } })
   await xwrite('saveDraft: store credit past the balance', 'orders.saveDraft', { draft: { customerId: fid('xC2'), lines: line, storeCreditPaise: 500 } })
   const [d] = (await oTs`select o.id from "order" o join payment p on p.order_id = o.id where o.status = 'draft' and p.provider = 'store_credit' and p.provider_payment_id = ${fid('xC1')} order by o.draft_number desc limit 1`) as { id: string }[]
+  const [dRs] = (await oRs`select o.id from "order" o join payment p on p.order_id = o.id where o.status = 'draft' and p.provider = 'store_credit' and p.provider_payment_id = ${fid('xC1')} order by o.draft_number desc limit 1`) as { id: string }[]
+  if (d && dRs) await alignId('order', dRs.id, d.id, [['order_line', 'order_id'], ['payment', 'order_id']])
   if (d) {
     await xwrite('saveDraft: edit keeps the applied credit', 'orders.saveDraft', { id: d.id, draft: { customerId: fid('xC1'), lines: line } })
     await xwrite('saveDraft: credit removed', 'orders.saveDraft', { id: d.id, draft: { customerId: fid('xC1'), lines: line, storeCreditPaise: 0 } })
@@ -5967,7 +5983,7 @@ if (want('couriers2')) {
   await courierWrite('schedulePickup: bad time (zod)', 'shipments.schedulePickup', { shipmentIds: [k('P3')], date: today, timeFrom: '25:00' }, 'fallback')
   await courierWrite('schedulePickup: Delhivery (courier asked)', 'shipments.schedulePickup', { shipmentIds: [k('D1'), k('P3')], date: tomorrow, timeFrom: '14:00' })
   await courierWrite('createManifest: by parcels', 'shipments.createManifest', { shipmentIds: [k('P1'), k('P2')] })
-  await courierWrite('createManifest: none found', 'shipments.createManifest', { shipmentIds: [NOPE2] }, 'fallback')
+  await courierWrite('createManifest: none found', 'shipments.createManifest', { shipmentIds: [NOPE2] })
   await courierWrite('createManifest: courier not enabled', 'shipments.createManifest', { shipmentIds: [k('SR')] })
   // inboundShipments.track
   await courierWrite('inboundShipments.track: in transit', 'inboundShipments.track', { id: k('I1') })
@@ -5983,7 +5999,7 @@ if (want('couriers2')) {
   await courierWrite('arrangePickup: not approved', 'returns.arrangePickup', { id: k('R2'), pickup: { method: 'customer' } })
   await courierWrite('arrangePickup: in transit', 'returns.arrangePickup', { id: k('R4'), pickup: { method: 'customer' } })
   await courierWrite('arrangePickup: courier not connected', 'returns.arrangePickup', { id: k('R3'), pickup: { method: 'courier', providerId: 'shiprocket' } })
-  await courierWrite('arrangePickup: courier collects (TS)', 'returns.arrangePickup', { id: k('R3'), pickup: { method: 'courier', providerId: 'fake' } }, 'fallback')
+  await courierWrite('arrangePickup: courier collects (TS)', 'returns.arrangePickup', { id: k('R3'), pickup: { method: 'courier', providerId: 'fake' } })
   await courierWrite('arrangePickup: unknown', 'returns.arrangePickup', { id: NOPE2, pickup: { method: 'customer' } })
   // orders.createShipment: the courier choice's refusals; the booking itself is TS.
   await courierWrite('createShipment: courier not connected', 'orders.createShipment', { orderId: o37.id, providerId: 'shiprocket' })
@@ -6701,7 +6717,7 @@ async function aiCase(name: string, path: string, input: unknown, expect: 'port'
     let at = 0
     while (at < a.length && a[at] === b[at]) at++
     r.ok = false
-    r.note = `requests differ (${sent.ts.length} ts / ${sent.rs.length} rs) at ${at}: ts â€¦${a.slice(Math.max(0, at - 60), at + 140)} | rs â€¦${b.slice(Math.max(0, at - 60), at + 140)} ${r.note}`
+    r.note = `requests differ (${sent.ts.length} ts / ${sent.rs.length} rs) at ${at}: ts …${a.slice(Math.max(0, at - 60), at + 140)} | rs …${b.slice(Math.max(0, at - 60), at + 140)} ${r.note}`
   } else r.name += ` (${sent.ts.length} ts / ${sent.rs.length} rs requests, all same)`
 }
 if (want('ai1') && aiFake) {
@@ -6864,7 +6880,7 @@ if (want('outside-gsc') && fakes) {
   await outside('searchConsole.report: after disconnect', 'searchConsole.report', undefined)
   await setGsc(null)
 }
-// PW_ONLY=outside-pay (payments and EMI, unswept when written): Settings â€º Payments saves, the
+// PW_ONLY=outside-pay (payments and EMI, unswept when written): Settings ”º Payments saves, the
 // gateways' Test connection against the per-side local fakes (razorpay_fake.ts, gateway_fakes.ts;
 // each side's requests are compared), Connect Razorpay's state, emi.*.
 // The test-connection budget (5 per 5 minutes) is reset before each such call: Rust's in Redis,
@@ -6926,7 +6942,7 @@ if (want('outside-pay')) {
   // Test connection: each gateway with good keys, bad keys and the gateway down.
   await setPay(base)
   await limited('payments.testConnection: razorpay good', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: rzpFake.FAKE_KEY_SECRET } })
-  await limited('payments.testConnection: razorpay masked = saved', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'â€¢â€¢â€¢â€¢cret' } })
+  await limited('payments.testConnection: razorpay masked = saved', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: '••••cret' } })
   await limited('payments.testConnection: razorpay refused', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'wrong' } })
   await limited('payments.testConnection: razorpay down', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'pw-down-secret' } })
   await limited('payments.testConnection: razorpay bare 500', 'payments.testConnection', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'pw-blank-secret' } })
@@ -6999,7 +7015,7 @@ if (want('outside-pay')) {
   await setPay(base)
   await both((sql) => sql`insert into payment_gateway_health (store_id, gateway, unhealthy_since, last_error, updated_at) values (${storeId}, 'razorpay', ${past}, 'The api key provided is invalid', ${past})`)
   await pay('payments.gatewayAlerts: one refused gateway', 'payments.gatewayAlerts', undefined)
-  await limited('payments.connect: passing keys end the incident', 'payments.connect', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: 'â€¢â€¢â€¢â€¢cret', webhookSecret: 'â€¢â€¢â€¢â€¢hook' } })
+  await limited('payments.connect: passing keys end the incident', 'payments.connect', { providerId: 'razorpay', fields: { keyId: KEY, keySecret: '••••cret', webhookSecret: '••••hook' } })
   await pay('payments.gatewayAlerts: none left', 'payments.gatewayAlerts', undefined)
 
   // Connect Razorpay: the signed state (masked: checked against SETTINGS_SECRET), the callback.
@@ -7063,7 +7079,7 @@ if (want('outside-pay')) {
   await both((sql) => sql`delete from store_domain where id in (${fid('pwDom1')}, ${fid('pwDom2')})`)
   await fresh()
 
-  // payments.testOrderLink: the â‚¹1 draft product (made once), a fresh cart, the signed link.
+  // payments.testOrderLink: the ₹1 draft product (made once), a fresh cart, the signed link.
   await pay('payments.testOrderLink: first time', 'payments.testOrderLink', undefined)
   await pay('payments.testOrderLink: product reused', 'payments.testOrderLink', undefined)
   await both((sql) => sql`update product set preorder_enabled = true where handle = 'payment-test' and store_id = ${storeId}`)
@@ -7095,17 +7111,17 @@ if (want('outside-pay')) {
   await pay('emi.tryVariant: gone', 'emi.tryVariant', { variantId: NOPE })
   await pay('emi.tryVariant: app off', 'emi.tryVariant', { variantId: fid('VX1') })
   await pay('emi.settings.save: on, every provider', 'emi.settings.save', { enabled: true, providers: ['razorpay', 'snapmint', 'velocity', 'cashfree'], minPricePaise: 100000, razorpay: { noCostMonths: [3, 6], minOrderPaise: 300000 } })
-  await pay('emi.tryVariant: â‚¹500 (below the lowest)', 'emi.tryVariant', { variantId: fid('VX1') })
-  await pay('emi.tryVariant: â‚¹900', 'emi.tryVariant', { variantId: fid('VY1') })
+  await pay('emi.tryVariant: ₹500 (below the lowest)', 'emi.tryVariant', { variantId: fid('VX1') })
+  await pay('emi.tryVariant: ₹900', 'emi.tryVariant', { variantId: fid('VY1') })
   await setPay({ enabled: ['razorpay', 'snapmint', 'velocity'], providers: { razorpay: rzpSaved, snapmint: { merchantId: 'SM_1', merchantKey: enc('k'), merchantToken: enc('t'), mode: 'test' }, velocity: { merchantId: 'VM1', apiKey: 'k', apiSecret: enc('s'), webhookSecret: enc('w'), emiType: 'pay_in_4', minOrderRupees: '500', maxOrderRupees: ' 1,00,000 ', mode: 'live' } }, methods: [{ id: 'emi', on: true }], adjustments: { snapmint: { type: 'fixed', value: 4900 } } }, ['razorpay', 'snapmint', 'velocity', 'emi-pay-later'], { enabled: true, providers: ['snapmint', 'velocity', 'razorpay'], minPricePaise: 50000, offersText: ' No cost EMI ', placements: { productPage: true, cart: true, checkout: true, tiles: true, offersLine: true, securedBy: false }, razorpay: { minOrderPaise: 0, noCostMonths: [12] } })
   await pay('emi.tryVariant: three providers, fee, velocity limits', 'emi.tryVariant', { variantId: fid('VY1') })
-  await pay('emi.tryVariant: â‚¹500', 'emi.tryVariant', { variantId: fid('VX1') })
+  await pay('emi.tryVariant: ₹500', 'emi.tryVariant', { variantId: fid('VX1') })
   await both((sql) => sql`delete from discount where id in (${fid('pwE1')}, ${fid('pwE2')}, ${fid('pwE3')}, ${fid('pwE4')}, ${fid('pwE5')}, ${fid('pwE6')})`)
   await setPay(base)
   maskHookSecret = false
   tsRateLimit = null
 }
-// PW_ONLY=outside-send / outside-send-ses (unswept when written): Settings â†’ Notifications â†’ Sender
+// PW_ONLY=outside-send / outside-send-ses (unswept when written): Settings → Notifications → Sender
 // email, and umami.report against the Umami fake. TS and api-rs each keep their own offline
 // identities (dev) or their own identities on the SES fake, so both sides see the same story.
 if ((want('outside-send') || want('outside-send-ses')) && fakes) {
@@ -7236,7 +7252,7 @@ if ((want('outside-send') || want('outside-send-ses')) && fakes) {
   await report('umami.report: private address refused (error state)', { range: { key: '7d' } })
   await setUmami(null)
 }
-// PW_ONLY=outside-domains (domains round, unswept when written): Settings â€º Domains changes and the
+// PW_ONLY=outside-domains (domains round, unswept when written): Settings ”º Domains changes and the
 // Affiliates portal address with DOMAIN_PROVIDER=dev (no outside call). PW_ONLY=outside-domains-cf
 // (run it ALONE): the same flows with DOMAIN_PROVIDER=cloudflare, Cloudflare's custom hostnames on
 // fake_cloudflare.ts and DNS on fake_dns.ts (one provider per run: api-rs reads its env once).
@@ -7784,7 +7800,7 @@ if (want('store1')) {
       (${k1('O1')}, ${storeId}, 'St1 option', ${sql.json({ speed: 'standard', strategy: 'cheapest' })}, 90, ${past}, ${past})`
     await sql`insert into delivery_route_rule (id, store_id, name, config, position, created_at, updated_at) values
       (${k1('R1')}, ${storeId}, 'St1 pads', ${sql.json({ target: { kind: 'collections', values: [C1] }, routes: [{ carrier: 'delhivery' }] })}, 90, ${past}, ${past})`
-    // A twin of C1 ("â€¦s" dropped) with a product C1 leaves out.
+    // A twin of C1 ("…s" dropped) with a product C1 leaves out.
     await sql`update collection set title = 'St1 Glass pads' where id = ${C1 as string}`
     await sql`update collection set title = 'st1 glasspad' where id = ${C2 as string}`
     await sql`delete from collection_product where collection_id in (${C1 as string}, ${C2 as string})`
@@ -7822,7 +7838,7 @@ if (want('store1')) {
   await write('store.setCourierActive: not connected', 'store.setCourierActive', { providerId: 'bluedart', active: false })
   await write('shipping.zones.couriers', 'shipping.zones.couriers', undefined)
   // Previews and server switches.
-  await write('store.getTheme', 'store.getTheme', undefined)
+  await write('store.getTheme', 'store.getTheme', undefined, 'fallback')
   await write('honoPreview.token', 'honoPreview.token', undefined)
   await write('store.serverConfig', 'store.serverConfig', undefined)
   // Shipping profiles.
@@ -7840,8 +7856,8 @@ if (want('store2')) {
   await write('store.storageMigrationStatus', 'store.storageMigrationStatus', undefined)
   await write('store.updateStorage: local only', 'store.updateStorage', { enabled: ['local'], providers: { local: {} } })
   await write('store.updateStorage: R2 keys saved, not on', 'store.updateStorage', { enabled: ['local'], providers: { local: {}, r2: { accountId: '0123456789abcdef0123456789abcdef', accessKeyId: 'st2-key', secretAccessKey: 'st2-secret-9876', bucket: 'b', publicBaseUrl: 'https://cdn.example.test' } } })
-  await write('store.updateStorage: masked secret kept', 'store.updateStorage', { enabled: ['local'], providers: { local: {}, r2: { accountId: '0123456789abcdef0123456789abcdef', accessKeyId: 'st2-key', secretAccessKey: 'â€¢â€¢â€¢â€¢9876', bucket: 'b', publicBaseUrl: 'https://cdn.example.test' } } })
-  await write('store.updateStorage: R2 on, bad account', 'store.updateStorage', { enabled: ['r2'], providers: { r2: { accountId: 'nope', accessKeyId: 'k', secretAccessKey: 'â€¢â€¢â€¢â€¢9876', bucket: 'b', publicBaseUrl: 'ftp://x' } } })
+  await write('store.updateStorage: masked secret kept', 'store.updateStorage', { enabled: ['local'], providers: { local: {}, r2: { accountId: '0123456789abcdef0123456789abcdef', accessKeyId: 'st2-key', secretAccessKey: '••••9876', bucket: 'b', publicBaseUrl: 'https://cdn.example.test' } } })
+  await write('store.updateStorage: R2 on, bad account', 'store.updateStorage', { enabled: ['r2'], providers: { r2: { accountId: 'nope', accessKeyId: 'k', secretAccessKey: '••••9876', bucket: 'b', publicBaseUrl: 'ftp://x' } } })
   await write('store.updateStorage: unknown provider', 'store.updateStorage', { enabled: ['pigeon'], providers: {} })
   await write('store.updateStorage: bad shape (zod)', 'store.updateStorage', { enabled: [''] }, 'fallback')
   await write('store.getStorage: after save', 'store.getStorage', undefined)
@@ -7928,7 +7944,7 @@ if (want('store4')) {
   await courierWrite('store.courierStates', 'store.courierStates', undefined)
   await courierWrite('store.verifyShipping', 'store.verifyShipping', undefined)
   await tested('store.testDelhiveryConnection: saved keys', 'store.testDelhiveryConnection', { fields: {} })
-  await tested('store.testDelhiveryConnection: masked token kept', 'store.testDelhiveryConnection', { fields: { apiToken: 'â€¢â€¢â€¢â€¢real', clientName: 'PARITY' } })
+  await tested('store.testDelhiveryConnection: masked token kept', 'store.testDelhiveryConnection', { fields: { apiToken: '••••real', clientName: 'PARITY' } })
   await tested('store.testDelhiveryConnection: token refused', 'store.testDelhiveryConnection', { fields: { apiToken: 'FAKE-BAD-TOKEN' } })
   await tested('store.testDelhiveryConnection: bad PIN', 'store.testDelhiveryConnection', { fields: { originPincode: '12' } })
   await tested('store.testShiprocketConnection: saved keys', 'store.testShiprocketConnection', { fields: {} })
@@ -8067,8 +8083,8 @@ if (want('people1')) {
       (${fid('ppA3')}, ${storeId}, ${own?.user_id}, 'products.update', ${sql.json({})}, ${sql.json({})}, 'Parity own ask', 'expired', 'products.write', true, 'admin', ${hr(-10)}, ${hr(-42)}),
       (${fid('ppA4')}, ${storeId}, ${own?.user_id}, 'products.update', ${sql.json({})}, ${sql.json({})}, 'Parity own mcp', 'proposed', 'products.write', false, 'mcp', ${hr(5)}, ${hr(-43)})`
     await sql`insert into api_grant (id, store_id, kind, name, user_id, scopes, hint, access_hash, created_at, last_used_at) values
-      (${fid('ppG1')}, ${storeId}, 'token', 'Parity token', ${own?.user_id}, ${sql.json({ orders: 'read' })}, 'kmc_â€¦abcd', ${'h'.repeat(64)}, ${past}, ${hr(-3)}),
-      (${fid('ppG2')}, ${storeId}, 'oauth', 'Claude Desktop', ${own?.user_id}, ${sql.json({ products: 'write' })}, 'kmc_â€¦wxyz', ${'g'.repeat(64)}, ${past}, ${hr(-2)})`
+      (${fid('ppG1')}, ${storeId}, 'token', 'Parity token', ${own?.user_id}, ${sql.json({ orders: 'read' })}, 'kmc_…abcd', ${'h'.repeat(64)}, ${past}, ${hr(-3)}),
+      (${fid('ppG2')}, ${storeId}, 'oauth', 'Claude Desktop', ${own?.user_id}, ${sql.json({ products: 'write' })}, 'kmc_…wxyz', ${'g'.repeat(64)}, ${past}, ${hr(-2)})`
   })
   await fresh()
   // Sidebar pins (any member).
@@ -8227,7 +8243,7 @@ if (want('people3')) {
   await write('mobileAuth.verifyCode: wrong code', 'mobileAuth.verifyCode', { email: 'pw-mobile@example.com', otp: '000000' })
   await write('mobileAuth.verifyCode: 5 digits (zod)', 'mobileAuth.verifyCode', { email: 'pw-mobile@example.com', otp: '12345' }, 'fallback')
 }
-// PW_ONLY=search1 (unswept when written): Settings â†’ Notifications branding and the Search &
+// PW_ONLY=search1 (unswept when written): Settings → Notifications branding and the Search &
 // discovery writes (boost rules, pins, picked recommendations, filters). Plain database work, no outside calls.
 if (want('search1')) {
   const searchApp = async (on: boolean) => {
@@ -8257,7 +8273,7 @@ if (want('search1')) {
     await write('setPins: second term', 'search.boosts.setPins', { term: '"mouse"', productIds: [S1] })
     await write('setPins: unknown ids only', 'search.boosts.setPins', { term: 'pad', productIds: [NOPE] })
     await write('setPins: punctuation only term', 'search.boosts.setPins', { term: '???', productIds: [S1] })
-    await write('setPins: non-ASCII term', 'search.boosts.setPins', { term: 'cafÃ©', productIds: [S1] }, 'fallback')
+    await write('setPins: non-ASCII term', 'search.boosts.setPins', { term: 'cafÃ©', productIds: [S1] })
     await write('setPins: remove one term', 'search.boosts.setPins', { term: 'MOUSE', productIds: [] })
     await write('setPins: not a uuid (zod)', 'search.boosts.setPins', { term: 'x', productIds: ['nope'] }, 'fallback')
     await write('recommendations.set: related', 'search.recommendations.set', { productId: S1, intent: 'related', productIds: [S3, S2, S1, NOPE] })
@@ -8398,13 +8414,13 @@ if (want('upsell1')) {
   await write('cartUpsell.carts: backwards period (refine)', 'cartUpsell.carts', { from: to, to: from }, 'fallback')
   await write('cartUpsell.discounts', 'cartUpsell.discounts', undefined)
   await write('cartUpsell.discount', 'cartUpsell.discount', { id: u('D2') })
-  await write('cartUpsell.discount: not the appâ€™s', 'cartUpsell.discount', { id: u('D3') })
+  await write('cartUpsell.discount: not the app’s', 'cartUpsell.discount', { id: u('D3') })
   await write('cartUpsell.saveDiscount: new, published', 'cartUpsell.saveDiscount', { form: { title: ' Big cart ', triggers: [{ kind: 'cartQuantity', quantity: 3 }], reward: { kind: 'fixed', paise: 20000 } }, publish: true })
   await write('cartUpsell.saveDiscount: draft with a code on products', 'cartUpsell.saveDiscount', { form: { title: 'Pads', code: 'pads10', triggers: [{ kind: 'products', ids: [P[1], P[2]] }], reward: { kind: 'percent', value: 1000 } }, publish: false })
   await write('cartUpsell.saveDiscount: update', 'cartUpsell.saveDiscount', { id: u('D1'), form: { title: 'Free shipping', triggers: [{ kind: 'cartTotal', paise: 99900 }], reward: { kind: 'freeShipping' } }, publish: true })
   await write('cartUpsell.saveDiscount: code taken', 'cartUpsell.saveDiscount', { form: { title: 'Clash', code: 'UPTAKEN', triggers: [{ kind: 'cartTotal', paise: 10000 }], reward: { kind: 'percent', value: 500 } }, publish: true })
   await write('cartUpsell.saveDiscount: gift on products (superRefine)', 'cartUpsell.saveDiscount', { form: { title: 'X', triggers: [{ kind: 'products', ids: [P[0]] }], reward: { kind: 'gift', productId: P[1] } }, publish: true }, 'fallback')
-  await write('cartUpsell.saveDiscount: not the appâ€™s (TS 500)', 'cartUpsell.saveDiscount', { id: u('D3'), form: { title: 'X', triggers: [{ kind: 'cartTotal', paise: 10000 }], reward: { kind: 'percent', value: 500 } }, publish: true }, 'fallback')
+  await write('cartUpsell.saveDiscount: not the app’s (TS 500)', 'cartUpsell.saveDiscount', { id: u('D3'), form: { title: 'X', triggers: [{ kind: 'cartTotal', paise: 10000 }], reward: { kind: 'percent', value: 500 } }, publish: true }, 'fallback')
   await write('cartUpsell.analyticsCsv', 'cartUpsell.analyticsCsv', { from, to })
   await write('cartUpsell.analyticsTopProducts', 'cartUpsell.analyticsTopProducts', { from, to, cartIds: [u('CA')] })
   await write('cartUpsell.previewProducts', 'cartUpsell.previewProducts', { ids: [P[0], P[1], P[0]] })
@@ -8596,7 +8612,7 @@ async function askCase(name: string, message: string, steps: import('./fake_ai')
   if (a !== b) {
     let at = 0
     while (at < a.length && a[at] === b[at]) at++
-    rq = `requests differ (${sent.ts.length} ts / ${sent.rs.length} rs) at ${at}: ts â€¦${a.slice(Math.max(0, at - 80), at + 160)} | rs â€¦${b.slice(Math.max(0, at - 80), at + 160)}`
+    rq = `requests differ (${sent.ts.length} ts / ${sent.rs.length} rs) at ${at}: ts …${a.slice(Math.max(0, at - 80), at + 160)} | rs …${b.slice(Math.max(0, at - 80), at + 160)}`
   }
   results.push({
     name: `askai ${name}${rq ? '' : ` (${sent.ts.length} requests same)`}`, path: 'ai.assistant', kind: 'port', answer: !ad, db: !diff, touched,

@@ -161,6 +161,10 @@ const READ_NAMES = new Set([
 
 /** Reads whose name says otherwise. */
 const READ_PATHS = new Set([
+  // Reads found logged as changes by the 26 Dec confirm sweep.
+  'honoPreview.token',
+  'account.sidebarPins',
+  'account.pushDevices',
   // Reads that wrote an activity row on every view, found while porting them to Rust
   // (#1927, #1930, #1932, #1937, #1940, #1941, #1946). store.serverConfig runs on every
   // admin page load; reviews.widgets on every theme editor render.

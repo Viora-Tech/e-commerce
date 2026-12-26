@@ -514,7 +514,7 @@ pub(super) async fn profile_entries(ctx: &Ctx<'_>, profile: Option<Uuid>, produc
                 "title": v.get::<_, String>(2),
                 "sku": v.get::<_, Option<String>>(3),
                 "inProfile": here,
-                "shipsUnder": if at == profile { Value::Null } else { json!({ "id": id_s(at), "name": name_of(at) }) },
+                "shipsUnder": if here { Value::Null } else { json!({ "id": id_s(at), "name": name_of(at) }) },
                 "placedElsewhere": own.is_some() && own != profile,
                 "requiresShipping": v.get::<_, bool>(4),
             }));

@@ -27,6 +27,14 @@ use super::zparse::safe_parse;
 use super::{exec_c, query_c, query_one_c, query_opt_c, In, Out, R};
 use crate::rpc::{RpcError, V};
 use crate::{zprog, Ctx};
+
+/// The input with zod's `.default({ version: 'a' })`: no input at all reads as Version A.
+fn parse_default(prog: &Value, i: &In) -> R<Value> {
+    if i.raw().is_null() {
+        return safe_parse(prog, &serde_json::json!({ "version": "a" })).map_err(|w| back(format!("input: {w}")))?.ok_or_else(|| back("input: zod refuses (TS answers)"));
+    }
+    parse_in(prog, i)
+}
 use chrono::{DateTime, Utc};
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
@@ -66,7 +74,7 @@ fn full(r: &Row) -> Full {
 
 /// `cartUpsell.state` (`cartDrawerState`).
 pub async fn cu_state(ctx: &Ctx<'_>, i: In) -> R<V> {
-    let input = parse_in(zprog!("in_cu_state"), &i)?;
+    let input = parse_default(zprog!("in_cu_state"), &i)?;
     cart_required(ctx).await?;
     let version = s_at(&input, "version").unwrap_or("a").to_string();
     let cart_id = match input.get("cartId") {
@@ -504,7 +512,7 @@ async fn disable_owned_except(ctx: &Ctx<'_>, keep: &HashSet<String>) -> R<()> {
 
 /// `cartUpsell.publish` (`publishCartDrawer`): sensitive (money).
 pub async fn cu_publish(ctx: &Ctx<'_>, i: In) -> R<V> {
-    let input = parse_in(zprog!("in_cu_publish"), &i)?;
+    let input = parse_default(zprog!("in_cu_publish"), &i)?;
     cart_required(ctx).await?;
     let version = s_at(&input, "version").unwrap_or("a").to_string();
     let (a, b) = rows(ctx).await?;
@@ -546,7 +554,7 @@ pub async fn cu_publish(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 /// `cartUpsell.unpublish` (`unpublishCartDrawer`).
 pub async fn cu_unpublish(ctx: &Ctx<'_>, i: In) -> R<V> {
-    let input = parse_in(zprog!("in_cu_publish"), &i)?;
+    let input = parse_default(zprog!("in_cu_publish"), &i)?;
     cart_required(ctx).await?;
     let version = s_at(&input, "version").unwrap_or("a").to_string();
     let (a, b) = rows(ctx).await?;

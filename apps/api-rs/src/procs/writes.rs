@@ -200,6 +200,18 @@ fn note_diff(before: &Value, after: &Value) -> Value {
 /// `recordChange` with the handler's note.
 /// Reads TS now lists in READ_PATHS (#1927, #1930, #1932, #1937, #1940, #1941, #1946): they
 /// write no activity row. Their handlers still call `record_change`; it does nothing for these.
+/// TS `NOT_A_CHANGE` (procedures/activity.ts): calls that change nothing worth logging.
+const NOT_A_CHANGE: &[&str] = &[
+    "searchConsole.connectStart",
+    "payments.razorpayOAuthStart",
+];
+
+/// TS `isRecordedChange`: a procedure named `test` or `testX` is never logged.
+fn test_name(path: &str) -> bool {
+    let name = path.rsplit('.').next().unwrap_or("");
+    name.strip_prefix("test").is_some_and(|rest| rest.is_empty() || rest.starts_with(|c: char| c.is_ascii_uppercase()))
+}
+
 const NOW_READS: &[&str] = &[
     "orders.whatsappChat",
     "customers.whatsappChat",
@@ -241,7 +253,7 @@ const NOW_READS: &[&str] = &[
 ];
 
 pub(super) async fn record_change_noted(ctx: &Ctx<'_>, path: &str, input: &In, output: &V, note: Option<Note>) {
-    if NOW_READS.contains(&path) {
+    if NOW_READS.contains(&path) || NOT_A_CHANGE.contains(&path) || test_name(path) {
         return;
     }
     let raw = input.raw();
