@@ -10943,7 +10943,7 @@ if (want('billing2')) {
   await bwrite('billing.quote: bad interval (zod)', 'billing.quote', { plan: 'pro', interval: 'week' }, 'fallback')
   await clear()
   await fresh()
-  await bwrite('billing.choose: no plan row (TS commits the row before refusing)', 'billing.choose', { plan: 'pro', interval: 'month' }, 'fallback')
+  await bwrite('billing.choose: no plan row (TS commits the row before refusing)', 'billing.choose', { plan: 'pro', interval: 'month' }) // billing3 ports it
   await bwrite('billing.buyApp: priced app, no plan row', 'billing.buyApp', { pluginId: 'google-search-console' }) // billing3 ports it
 
   // 2. An active Growth month half used, founding offer taken, bills, fee bills, AI use.
@@ -10972,7 +10972,7 @@ if (want('billing2')) {
   await bwrite('billing.quote: Starter (scheduled)', 'billing.quote', { plan: 'starter', interval: 'month' })
   await bwrite('billing.quote: same plan', 'billing.quote', { plan: 'growth', interval: 'month' })
   await bwrite('billing.choose: same plan (409)', 'billing.choose', { plan: 'growth', interval: 'month' })
-  await bwrite('billing.choose: merged fees on the due bill (claim would change rows)', 'billing.choose', { plan: 'pro', interval: 'month' }, 'fallback')
+  await bwrite('billing.choose: merged fees on the due bill (claim would change rows)', 'billing.choose', { plan: 'pro', interval: 'month' }) // billing3 ports it
   await bwrite('billing.choose: Starter (scheduled for the period end)', 'billing.choose', { plan: 'starter', interval: 'month' })
   await bwrite('billing.choose: zod', 'billing.choose', { plan: 'pro' }, 'fallback')
   await bwrite('billing.buyApp: included on Growth', 'billing.buyApp', { pluginId: 'reviews' })
