@@ -433,6 +433,8 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("inboundShipments.track", write("inventory.write")),
     ("returns.arrangePickup", write("orders.fulfil")),
     ("orders.createShipment", write("orders.fulfil")),
+    // couriers round 4: courier_book (the plain bulk booking)
+    ("shipments.bulkBook", write("orders.fulfil")),
     // couriers: courier_flows3
     ("orders.retryCourierPush", write("orders.write")),
     ("shipments.label", write("orders.read")),
@@ -988,6 +990,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "inboundShipments.track" => super::courier_flows2::inbound_shipments_track(ctx, i).await,
         "returns.arrangePickup" => super::courier_flows2::returns_arrange_pickup(ctx, i).await,
         "orders.createShipment" => super::courier_flows2::orders_create_shipment(ctx, i).await,
+        "shipments.bulkBook" => super::courier_book::shipments_bulk_book(ctx, i).await,
         "orders.retryCourierPush" => super::courier_flows3::orders_retry_courier_push(ctx, i).await,
         "shipments.label" => super::courier_flows3::shipments_label(ctx, i).await,
         "shipments.recordStatus" => super::kit_writes_orders6::shipments_record_status(ctx, i).await,

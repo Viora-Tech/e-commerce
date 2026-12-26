@@ -1401,6 +1401,48 @@ Still on TS:
 
 Harness section: `money18`.
 
+## Couriers round 4: booking (unswept, 26 Dec)
+
+`cargo check` clean; not built or swept yet. Harness section `couriers4` (only when named, run
+it alone: it books and packs fixture orders), against the Shiprocket and Delhivery fakes.
+
+- **After-rollback writes** (`procs/after_rollback.rs`, TS `context.afterRollback`): a handler
+  registers work with `after_rollback(vec![Stmt { sql, args }])`. main.rs `run` wraps the call in
+  `after_rollback::scope` (around `run_with_after_commit`); only when the call answers an error,
+  or its commit fails, the transaction is dropped first and each piece of work runs in a fresh
+  pooled transaction with `app.store_id` set (no actor name, like `withStore(db, storeId, fn)`),
+  so row-level security applies. An answer or a fallback drops the list (TS writes its own note
+  when it replays). A failure is logged and the next piece still runs. The work is SQL text plus
+  bound values (`Arg::Uuid` / `Arg::Text`), never a closure over the failed transaction. Nothing
+  changes for calls that register nothing.
+- **`orders.createShipment`** now books (`courier_book.rs`, `createShipmentForOrder`), in two
+  phases: `prepare` does every read and check TS does before the courier and decides every
+  hand-back; `book` asks the courier inside `courier_core::changing` and writes; a hand-back after
+  the courier call becomes a 500 (`seal`), so TS never books twice. Written: the shipment row
+  (charge, carrier, service from `bookedCourier`, swap note, `storedLabelUrl` for a key-protected
+  label), the booking note, today's courier pickup (`recordPickupAtBooking`, Shiprocket),
+  `fulfilRemainingLines` (planned in `prepare`, written after), both recomputes,
+  `shipment.tracking_updated` when it replaces a cancelled label, then `noteShipmentBooked`.
+  A courier's refusal answers 400 (`courierToRpc`) and its timeline line, plus the 24-hour
+  `courier_refusal` mark for "AWB allocation failed", is written after the rollback
+  (`refusalWriter`, the caller's own service id/label).
+- **`shipments.bulkBook`**, the plain path only (`bulkCreateShipments`): one courier on, input of
+  just orderIds / weightGrams / dimensionsCm / insured, no imported order, no Delivery options app,
+  no checkout courier pick. Every order is prepared before the first courier call (an order named
+  twice hands back); results list each order (ok + shipment, or the courier's message). No refusal
+  note on this path (TS writes none there either). A courier branch api-rs lacks after an earlier
+  order booked is that order's error, not a hand-back (known difference; TS would have asked).
+- Hands back before any courier is asked: one parcel named, scanned serials, more than one live
+  parcel or part packed (`separateShippedUnits`, re-booking packed units), abroad (customs),
+  Delivery options installed or a saved route, insured (insurance cost), an order pushed earlier,
+  draft/cancelled order, a deposit balance due, parcel size/weight/box cost with a fraction (TS
+  books then fails on the integer column), a carrier name JS regex could read differently,
+  couriers Blue Dart, DTDC, DHL Express, FedEx, RapidShyp, ShipGlobal (label documents, AWB moves,
+  saved orders). Still TS: `returns.reship` booking (the RTO parcel's units are packed), the
+  `shipments.bulkBook` rate-compare loop, `bookSavedRoute`.
+- Like TS, a booking the courier took is not cancelled when a later write fails (the AWB stays
+  with the courier, the call is a 500 with nothing kept). TS bug #1954.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=leftovers3 (Apps list/connect form/test connection/install and shipping.freeAbove; unswept), leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money18 (money round 18: draft discount check on the copied storefront evaluator, reserveDraft with stock routing, convertDraft refusals; no fakes; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=couriers4 (courier booking: Create shipment books on the Shiprocket/Delhivery fakes, refusal note after the rollback, DB failure after booking, plain bulk booking; run alone; unswept), leftovers3 (Apps list/connect form/test connection/install and shipping.freeAbove; unswept), leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money18 (money round 18: draft discount check on the copied storefront evaluator, reserveDraft with stock routing, convertDraft refusals; no fakes; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -6050,6 +6050,91 @@ if (want('couriers2')) {
     await sql`update store set apps = ${appsBefore === null ? null : sql.json(appsBefore as never)}, shipping = ${shippingBefore === null ? null : sql.json(shippingBefore as never)} where id = ${storeId}`
   })
   await fresh()
+}
+// PW_ONLY=couriers4 (only when named; courier booking, unswept when written; run it ALONE: it books and
+// packs real fixture orders): orders.createShipment books in Rust (courier_book.rs) against the
+// local Shiprocket and Delhivery fakes, a courier's refusal leaves its timeline note after the
+// rollback (procs/after_rollback.rs), a booking the courier took whose shipment row then fails
+// (Delhivery's fake always hands out 9990000000001, so a second Delhivery booking hits the
+// unique waybill) is a 500 with nothing kept and no cancel sent (as TS), and shipments.bulkBook's
+// plain path books what it can and lists the refusals. Made-up keys only; no real courier.
+if (only.includes('couriers4')) {
+  const courierWrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port', both500 = false) => {
+    courierFake.reset()
+    await write(name, path, input, expect)
+    const last = results[results.length - 1]
+    if (!last || last.kind !== 'port') return
+    const log = courierFake.requests()
+    const clock = (t: string) => t.replace(/(order_date\\?":\\?")[^"\\]*/g, '$1<now>')
+    const ts = clock(JSON.stringify(sentBy(log, 'ts')))
+    const rs = clock(JSON.stringify(sentBy(log, 'rs')))
+    // The DB-fails case: both sides answer 500 (write() never passes a 500), rows the same.
+    if (both500 && !last.ok && last.answer && last.db) last.ok = true
+    if (ts !== rs) {
+      last.ok = false
+      last.note = `courier requests differ: ts ${ts.slice(0, 300)} | rs ${rs.slice(0, 300)} ${last.note}`
+    }
+    if (both500 && /cancel/i.test(rs)) {
+      last.ok = false
+      last.note = `a cancel was sent after the failed write (TS sends none) ${last.note}`
+    }
+  }
+  type O = { id: string; number: number; shipping_address_id: string }
+  // Open orders inside the envelope Rust books: one live parcel, nothing packed, no booking yet,
+  // domestic, not imported, no checkout pick or saved route, no deposit. Newest first, so the
+  // older numbered fixtures other sections use are left alone.
+  const pool = (await oTs`
+    select o.id, o.number, o.shipping_address_id from "order" o join address a on a.id = o.shipping_address_id
+    where o.store_id = ${storeId} and o.status = 'open' and o.imported_from is null and o.deposit_paise is null
+      and coalesce(o.shipping->'delivery', 'null'::jsonb) = 'null'::jsonb and coalesce(o.shipping->'courier', 'null'::jsonb) = 'null'::jsonb
+      and not exists (select 1 from shipment s where s.order_id = o.id)
+      and (select count(*) from fulfillment_order f where f.order_id = o.id and f.status <> 'cancelled') = 1
+      and not exists (select 1 from fulfillment_order f where f.order_id = o.id and f.held_at is not null)
+      and not exists (select 1 from fulfillment_order_line l join fulfillment_order f on f.id = l.fulfillment_order_id where f.order_id = o.id and l.fulfilled_quantity > 0)
+      and exists (select 1 from order_line ol where ol.order_id = o.id and ol.requires_shipping)
+      and upper(trim(a.country)) in ('', 'IN', 'IND', 'INDIA')
+    order by o.number desc limit 7`) as O[]
+  if (pool.length < 7) {
+    results.push({ name: 'couriers4: fixture orders', path: '-', kind: 'port', ok: false, answer: false, db: false, touched: [], note: `only ${pool.length} orders fit the booking envelope` })
+  } else {
+    const [oA, oB, oC, oD, oE, oF, oG] = pool as [O, O, O, O, O, O, O]
+    const [{ apps: appsBefore, shipping: shippingBefore }] = (await oTs`select apps, shipping from store where id = ${storeId}`) as { apps: unknown; shipping: unknown }[]
+    const ours = ['delhivery', 'shiprocket']
+    const installed = ((appsBefore as { installed?: string[] } | null)?.installed ?? []).filter((a) => !ours.includes(a) && a !== 'delivery-options')
+    const dlv = { apiToken: 'test-token-not-real', clientName: 'PARITY', pickupLocationName: 'Parity WH', originPincode: '131028' }
+    const sr = { email: 'parity@example.test', password: 'not-a-real-password', pickupLocationName: 'Parity WH', originPincode: '131028' }
+    const setShipping = (shipping: unknown) =>
+      both(async (sql) => {
+        await sql`update store set apps = ${sql.json({ ...((appsBefore as object | null) ?? {}), installed: [...installed, ...ours] } as never)}, shipping = ${sql.json(shipping as never)} where id = ${storeId}`
+      })
+    const names = (await oTs`select id, name from address where id in ${oTs([oB.shipping_address_id, oF.shipping_address_id, oG.shipping_address_id])}`) as { id: string; name: string }[]
+    // Shiprocket's fake picks its answer by the ship-to name.
+    await both(async (sql) => {
+      await sql`update address set name = 'SR-REFUSE Parity' where id in ${sql([oB.shipping_address_id, oF.shipping_address_id])}`
+      await sql`update address set name = 'SR-NOAWB Parity' where id = ${oG.shipping_address_id}`
+    })
+    const policy = { insuranceThresholdPaise: 0 }
+    // shipments.bulkBook, plain path: one courier on.
+    await setShipping({ enabled: ['shiprocket'], providers: { shiprocket: sr }, policy })
+    await fresh()
+    await courierWrite('bulkBook: one books, one refused (partial)', 'shipments.bulkBook', { orderIds: [oE.id, oF.id] })
+    await courierWrite('bulkBook: a courier picked per order (falls back)', 'shipments.bulkBook', { orderIds: [oA.id], courierOverrides: { [oA.id]: 'shiprocket' } }, 'fallback')
+    // orders.createShipment.
+    await setShipping({ enabled: ['shiprocket', 'delhivery', 'fake'], providers: { shiprocket: sr, delhivery: dlv }, policy })
+    await fresh()
+    await courierWrite('createShipment: booked (Shiprocket, pickup at booking)', 'orders.createShipment', { orderId: oA.id, providerId: 'shiprocket', serviceId: '10', serviceLabel: 'Delhivery Surface', quotedChargePaise: 8500 })
+    await courierWrite('createShipment: live booking handed back as it is', 'orders.createShipment', { orderId: oA.id, providerId: 'shiprocket' })
+    await courierWrite('createShipment: refused, note after the rollback', 'orders.createShipment', { orderId: oB.id, providerId: 'shiprocket', serviceId: '10', serviceLabel: 'Delhivery Surface' })
+    await courierWrite('createShipment: no AWB given, note after the rollback', 'orders.createShipment', { orderId: oG.id, providerId: 'shiprocket' })
+    await courierWrite('createShipment: booked (Delhivery)', 'orders.createShipment', { orderId: oC.id, providerId: 'delhivery', weightGrams: 900, dimensionsCm: { length: 20, width: 15, height: 10 } })
+    await courierWrite('createShipment: booked, then the shipment row fails (500, nothing kept)', 'orders.createShipment', { orderId: oD.id, providerId: 'delhivery' }, 'port', true)
+    await courierWrite('createShipment: one parcel named (falls back)', 'orders.createShipment', { orderId: oD.id, providerId: 'delhivery', fulfillmentOrderId: NOPE2 }, 'fallback')
+    await both(async (sql) => {
+      for (const n of names) await sql`update address set name = ${n.name} where id = ${n.id}`
+      await sql`update store set apps = ${appsBefore === null ? null : sql.json(appsBefore as never)}, shipping = ${shippingBefore === null ? null : sql.json(shippingBefore as never)} where id = ${storeId}`
+    })
+    await fresh()
+  }
 }
 // PW_ONLY=money16 (round 16, money, unswept when written): orders.refundOptions, orders.cancel
 // (refund original/manual/store credit/none, cancellation charge, restock on/off, held store

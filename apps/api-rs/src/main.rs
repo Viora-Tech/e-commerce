@@ -194,9 +194,10 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
         }
     }
     let ctx = Ctx { tx: &tx, scope: &scope, session: &session, headers, keys: &st.keys, redis: st.redis.as_ref() };
-    // Jobs a call queues with `afterCommit` are added once its transaction has committed.
-    let (out, jobs) = procs::run_with_after_commit(procs::call(&ctx, path, input)).await;
-    match out {
+    // Jobs a call queues with `afterCommit` are added once its transaction has committed; work it
+    // leaves with `after_rollback` runs only when it fails (procs/after_rollback.rs).
+    let ((out, jobs), undo) = procs::after_rollback::scope(procs::run_with_after_commit(procs::call(&ctx, path, input))).await;
+    let out = match out {
         Out::Ok(v) => match tx.commit().await {
             Ok(()) => {
                 procs::flush_after_commit(jobs).await;
@@ -204,8 +205,15 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
             }
             Err(e) => Out::Err(rpc::RpcError::new("INTERNAL_SERVER_ERROR", 500, format!("{e}"))),
         },
-        other => other, // dropped transaction rolls back
+        other => {
+            drop(tx); // rolls back
+            other
+        }
+    };
+    if matches!(out, Out::Err(_)) && !undo.is_empty() {
+        procs::after_rollback::run(&st.pool, &sid, undo).await;
     }
+    out
 }
 
 /// `POST /api/rpc/__batch__` with `x-orpc-batch: streaming|buffered`: oRPC's batch format

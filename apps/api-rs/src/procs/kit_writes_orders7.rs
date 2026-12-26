@@ -121,7 +121,7 @@ impl Couriers {
 }
 
 /// `assertWaybillFree`: another order's AWB is refused (CONFLICT naming that order).
-async fn waybill_free(ctx: &Ctx<'_>, provider: &str, waybill: &str, order: Uuid) -> R<()> {
+pub(super) async fn waybill_free(ctx: &Ctx<'_>, provider: &str, waybill: &str, order: Uuid) -> R<()> {
     let taken = query_opt_c(
         ctx,
         r#"select "shipment"."order_id", "order"."number", "shipment"."status" from "shipment" inner join "order" on "order"."id" = "shipment"."order_id" where ("shipment"."provider" = $1 and "shipment"."waybill" = $2 and "shipment"."order_id" <> $3) limit 1"#,
@@ -150,7 +150,7 @@ fn taken_message(waybill: &str) -> String {
 }
 
 /// `shipCommittedStock`: packed units leave on hand and committed together, logged as sold.
-async fn ship_stock(ctx: &Ctx<'_>, variant: Uuid, quantity: i32, location: Uuid) -> R<()> {
+pub(super) async fn ship_stock(ctx: &Ctx<'_>, variant: Uuid, quantity: i32, location: Uuid) -> R<()> {
     if quantity <= 0 {
         return Ok(());
     }

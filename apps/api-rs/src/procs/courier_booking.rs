@@ -2,17 +2,15 @@
 //! shipping/shipments.ts `createShipmentForOrder`, then `noteShipmentBooked`).
 //!
 //! Answered here: a booking that is already live (TS hands the live shipment back as it is,
-//! `recordPackedSerials` with no scans writes nothing) and a held parcel (`assertNotHeld`, 412
-//! through `courierToRpc`).
+//! `recordPackedSerials` with no scans writes nothing), a held parcel (`assertNotHeld`, 412
+//! through `courierToRpc`), and the booking itself for the whole order (courier_book.rs, couriers
+//! round 4): a courier's refusal is a 400 and its timeline note (and the 24-hour mark for "no
+//! tracking number") is written after the rollback (procs/after_rollback.rs, TS `refusalWriter`
+//! through `context.afterRollback`).
 //!
-//! Handed back, always before any courier is asked: an actual booking. When the courier says
-//! no, TS writes a timeline line (and for "no tracking number" a 24-hour mark) once the booking's
-//! transaction has rolled back (`refusalWriter` through `context.afterRollback`). api-rs has no
-//! write after a rolled-back call (main.rs drops the transaction on any error and `Ctx` holds no
-//! pool), and whether the courier refuses is only known after asking it, so every booking that
-//! would reach the courier goes to TS whole. Also handed back: scanned serials, a missing order
-//! or shipping address (a plain `Error`, a 500 in TS), several live bookings or held parcels
-//! (TS takes the first in table order).
+//! Handed back, always before any courier is asked: one named parcel, scanned serials, a missing
+//! order or shipping address (a plain `Error`, a 500 in TS), several live bookings or held
+//! parcels (TS takes the first in table order), and what courier_book.rs lists.
 
 use super::courier_core as cc;
 use super::kit_writes_a::back;
@@ -35,13 +33,19 @@ fn has_scans(options: &Value) -> bool {
 
 /// `primaryShippingProvider`: the first active courier that serves India, else the first.
 async fn primary_id(ctx: &Ctx<'_>) -> R<Option<String>> {
-    let all = cc::providers(ctx, true).await?;
+    Ok(primary(ctx).await?.map(|p| p.id().to_string()))
+}
+
+/// [`primary_id`]'s provider itself.
+async fn primary(ctx: &Ctx<'_>) -> R<Option<Box<dyn cc::Courier>>> {
+    let mut all = cc::providers(ctx, true).await?;
     let serves_in = |p: &dyn cc::Courier| match p.field("coverage") {
         None | Some(Value::Null) => true,
         Some(Value::String(c)) => c == "domestic" || c == "both",
         Some(_) => false,
     };
-    Ok(all.iter().find(|p| serves_in(p.as_ref())).or_else(|| all.first()).map(|p| p.id().to_string()))
+    let at = all.iter().position(|p| serves_in(p.as_ref())).or(if all.is_empty() { None } else { Some(0) });
+    Ok(at.map(|i| all.swap_remove(i)))
 }
 
 /// `noteShipmentBooked` → `recordProviderActivity` → `recordAppActivity`: "Booked shipment for
@@ -133,7 +137,20 @@ pub(super) async fn book_shipment(ctx: &Ctx<'_>, provider_id: Option<&str>, orde
             other => other,
         });
     }
-    Err(back(
-        "createShipment: the booking itself (a courier refusal is written after the rollback by refusalWriter, which api-rs cannot do)",
-    ))
+    if parcel_only.is_some() {
+        return Err(back("createShipment: booking one named parcel (loadParcel / separateShippedUnits not in api-rs)"));
+    }
+    if has_scans(options) {
+        return Err(back("createShipment: serials scanned (assertPackSerials / recordPackedSerials)"));
+    }
+    // The booking itself (courier_book.rs); a refusal's note is kept after the rollback.
+    let asked = super::courier_book::asked_from(options)?;
+    let provider = match provider_id {
+        Some(p) => cc::by_id(ctx, p, true).await?,
+        None => primary(ctx).await?,
+    };
+    let Some(provider) = provider else { return Err(back("createShipment: courier gone between checks")) };
+    let row = super::courier_book::create_for_order(ctx, provider.as_ref(), order, &asked).await?;
+    note_shipment_booked(ctx, provider.id(), order).await?;
+    Ok(row)
 }
