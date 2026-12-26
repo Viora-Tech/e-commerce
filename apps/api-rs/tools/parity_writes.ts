@@ -8481,6 +8481,8 @@ if (want('outside-meta') && fakes) {
   // throwaway copies only, as the fix migration would.
   await run(`alter table social_post_target drop constraint if exists social_post_target_status_check`)
   await run(`alter table social_post_target add constraint social_post_target_status_check check (status in ('scheduled','publishing','ready_manual','published','failed','skipped','cancelled'))`)
+  await run(`alter table social_account drop constraint if exists social_account_network_check`)
+  await run(`alter table social_account add constraint social_account_network_check check (network in ('instagram','facebook','x'))`)
   // The throwaway copies come from a local DB that may predate 0325 (Meta ads results): add its
   // tables to the copies only (the SQL is CREATE ... IF NOT EXISTS).
   {
@@ -8601,8 +8603,13 @@ if (want('outside-meta') && fakes) {
   await fresh()
   await outside('social.retryTarget', 'social.retryTarget', { id: tgt })
   await outside('social.retryTarget: nothing to retry', 'social.retryTarget', { id: tgt })
-  const [xa] = await oTs`select id from social_account where network = 'x'`
-  await run(`insert into social_post_target (id, store_id, post_id, account_id, status) values ('${tgtX}', '${storeId}', '${post}', '${xa?.id ?? acct}', 'ready_manual')`)
+  // An X account of its own: the post already has a target on the Instagram one (unique post+account).
+  let [xa] = (await oTs`select id from social_account where network = 'x'`) as { id: string }[]
+  if (!xa) {
+    xa = { id: fid('meta-x-acct') }
+    await run(`insert into social_account (id, store_id, network, external_id, name, token_enc) values ('${xa.id}', '${storeId}', 'x', 'x-1', 'Parity X', '')`)
+  }
+  await run(`insert into social_post_target (id, store_id, post_id, account_id, status) values ('${tgtX}', '${storeId}', '${post}', '${xa.id}', 'ready_manual')`)
   await fresh()
   await outside('social.posts: all (X link)', 'social.posts', { tab: 'all' })
   await outside('social.markPosted', 'social.markPosted', { id: tgtX })
