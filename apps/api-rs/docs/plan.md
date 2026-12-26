@@ -1466,9 +1466,21 @@ Harness section: `money19`.
 - `orders.convertDraft` places a staff draft: `recordDiscountUse` (409 "no uses left" as TS), `releaseDraftHold`, routing through money18's `route_and_reserve_parcels` (CannotShipToState answers TS's 400), per-parcel GST, `createFulfillmentOrders`, `unitCostSql`, `takeOrderNumber`, `paymentDueAt`, the order row (whole row back with the recomputed statuses), the pending payment, `recompute`, `return.exchanged`, the router's `order.placed`, the activity row.
 - Hands back before any write: abroad (draft market + export tax regime), a line without a variant, a variant with its own pre-order override, store credit applied (`spendDraftStoreCredit`), saved delivery routes (`splitByDeliveryRoutes`/`saveParcelIds`), a non-ASCII email with a code. Inside the transaction (rolled back, nothing outside asked): routing's hand-backs (bundles, pre-orders, no online location) and `OutOfStock` (TS words it per variant).
 
-Still on TS: saving an order edit (`editOrder`: releaseLineUnits, holdAddedUnits, settleEditedParcels, retaxOrder, settleEditMoney with gateway refunds and pay-link emails, editNote), a checkout draft's convert, courier-priced draft rates, `billing.*`.
+Still on TS after round 20: saving an order edit (ported in round 21), a checkout draft's convert, courier-priced draft rates, `billing.*`.
 
 Harness section: `money20` (money18's "placing it" case now expects a port).
+
+## Writes, round 21: saving an order edit (unswept, 26 Dec)
+
+`kit_writes_money21.rs` (called from kit_writes_money19 `orders_edit` after its refusals); `cargo check` clean, not built or swept:
+- `editOrder`'s save: lines removed / changed / added (catalogue with `effectiveGstRatePercent`, `effectiveHsCode`, `unitCostSql`; custom items on `ensureCustomItemVariant`), the "is on a return" refusal, `releaseLineUnits` (newest parcel first, release or write off with "Removed in an order edit without restocking", leftover at the primary selling row, bundles through their components), `holdAddedUnits` (money18 routing, merged into the open parcel at that location or a new parcel billed under the location's GSTIN / the order's), `heldParcels` + `holdFulfillment`, `settleEditedParcels`, the order totals and labels, `retaxOrder` on money20's GST engine (packed untouched parcels keep their money; the rest re-shared; `mergeOrderGst`), `settleEditMoney`, `editNote`, `recompute`, `order.edited` (with `notifyCustomer: false` when asked or nothing changed), the whole order row back with `settlement` and `totalPaise`, the activity row.
+- `settleEditMoney`: unpaid orders move the open cod/manual payment to the new total (and cancel a COD order's gateway attempt); paid orders withdraw open balance attempts, open a balance for more owed, close an open balance, keep (`none`) or refund by hand / to an offline original through money16's `refund_order_amount` (refund rows, `refund.created`).
+- Hands back BEFORE any write: more owed with "Email the payment link" (`requestBalance` sends it); a refund to the original payment when any payment it draws on is a gateway payment.
+- Hands back inside the transaction (rolled back, nothing outside asked): an order with no parcels yet, routing's hand-backs plus `OutOfStock` / `CannotShipToState` (TS words them per variant/state), held parcels with different holds, a packed parcel's stored GST Rust cannot copy exactly, a parcel with no location, a new store-credit holder, amounts past an integer.
+
+Still on TS: a checkout draft's convert, courier-priced draft rates, `billing.*`.
+
+Harness section: `money21`.
 
 ## Fallbacks kept on purpose (TS answers)
 

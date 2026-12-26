@@ -140,3 +140,13 @@ New `kit_writes_money20.rs`:
 - Hands back: abroad, store credit applied, saved delivery routes, a variant's own pre-order setting, a line without a variant, `OutOfStock`, routing's own hand-backs.
 - `orders.edit` saving still hands back whole (line/stock/parcel/GST changes, `settleEditMoney` with gateway refunds and pay-link emails).
 - The section writes its own drafts (DL, KA, abroad, gift card only, store credit, out of stock, nothing to pay, a reserved number). Every case compares orders (number, statuses, method, tax, origin, due date), lines (cost at sale), payments, parcels with their lines, stock, the discount's use count and uses, and outbox rows.
+
+## Round 21 (`PW_ONLY=money21`)
+
+New `kit_writes_money21.rs`; `orders.edit` now saves in Rust after money19's refusals:
+- Lines: remove (restock or not), change quantity or price, add catalogue items and custom items. Stock follows: released or written off where the parcel held it, added units routed and held (new parcel once the others are packed; a held order's new parcel is held too). Empty parcels are cancelled, fully packed ones fulfilled.
+- GST worked out again per parcel with money20's engine; a packed parcel the edit did not reprice keeps its money and GST.
+- Money: unpaid orders move the open COD/manual payment to the new total. Paid orders open a balance for more owed, or keep / refund by hand / refund to an offline original (refund rows and `refund.created`).
+- The timeline note, `order.edited`, the activity row, the order row back with the settlement.
+- Hands back before any write: "Email the payment link" with more owed, and a refund to a gateway payment. Hands back inside the transaction: no parcels yet, routing hand-backs, out of stock, held parcels with different holds, stored GST Rust cannot copy exactly.
+- The section writes its own orders (COD, manual, paid by hand, paid COD with an open balance, paid by Razorpay, shipped with a packed parcel, held, a line on a return), with a parcel each at LOC. Every case compares orders, lines, payments, refunds, parcels with their lines, stock, adjustments, notes and outbox rows. LOC fulfils online orders for the section and is put back after.

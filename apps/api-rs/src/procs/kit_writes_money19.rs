@@ -365,10 +365,10 @@ async fn replacement_view(ctx: &Ctx<'_>, i: &In) -> R<V> {
 // ---- orders.editPreview / orders.edit: order/edit.ts `loadForEdit` + edit-plan.ts `planOrderEdit` ----
 //
 // `editPreview` is whole. `edit` answers every refusal before the first write (not editable, the
-// plan's refusals, a payment on its way online) and hands back the save itself (lines, stock,
-// parcels, GST, the money settled through a gateway or a pay-link email, the outbox).
+// plan's refusals, a payment on its way online), then saves in kit_writes_money21 (which hands
+// back the money settled through a gateway or a pay-link email, before writing).
 
-fn edit_refused(msg: impl Into<String>) -> crate::rpc::Out {
+pub(super) fn edit_refused(msg: impl Into<String>) -> crate::rpc::Out {
     crate::rpc::Out::Err(crate::rpc::RpcError::new("BAD_REQUEST", 400, msg).with_data(serde_json::json!({ "code": "ORDER_EDIT_REFUSED" })))
 }
 
@@ -672,20 +672,21 @@ pub async fn orders_edit_preview(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(V::O(fields))
 }
 
-/// `orders.edit` (`editOrder`): the refusals TS gives before its first write; the save hands back.
+/// `orders.edit` (`editOrder`): the refusals TS gives before its first write, then the save
+/// (kit_writes_money21 `save_edit`).
 pub async fn orders_edit(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_m18_edit"), &i)?;
     if super::kit_writes_a::s_at(&input, "refund").is_some_and(|r| r != "none") {
         super::kit_writes_money16::also_needs(ctx, "orders.refund")?;
     }
-    let (o, _plan) = load_for_edit(ctx, &input, true).await?;
+    let (o, plan) = load_for_edit(ctx, &input, true).await?;
     let waiting_online = o.payments.iter().any(|(purpose, provider, status)| {
         purpose == "order" && provider != "cod" && provider != "manual" && matches!(status.as_str(), "created" | "pending" | "authorized")
     });
     if !o.checkout_paid && waiting_online {
         return Err(edit_refused("The customer is paying for this order online right now; edit it once the payment is in"));
     }
-    Err(back("edit: saving the edit (lines, stock, parcels, GST, money settled, order.edited)"))
+    super::kit_writes_money21::save_edit(ctx, &i, &input, o.id, &plan).await
 }
 
 // ---- orders.quoteDraftShipping: order/draft-shipping.ts `quoteDraftShipping` ----------------------

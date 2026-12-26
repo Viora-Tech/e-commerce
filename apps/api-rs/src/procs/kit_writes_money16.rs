@@ -62,7 +62,7 @@ pub(super) fn refusal(code: &'static str, msg: impl Into<String>) -> Refusal {
 }
 
 /// order-edit.service `asRpcError`: a CommerceError is a 400 with its words and `data.code`.
-fn edit_err(r: Refusal) -> Out {
+pub(super) fn edit_err(r: Refusal) -> Out {
     Out::Err(RpcError::new("BAD_REQUEST", 400, r.msg).with_data(json!({ "code": r.code })))
 }
 
@@ -136,9 +136,9 @@ fn refund_presentment(currency: &str, amount_minor: Option<i64>, payment_paise: 
 }
 
 const SPLIT_TENDER: [&str; 2] = ["gift_card", "store_credit"];
-const OFFLINE: [&str; 2] = ["cod", "manual"];
+pub(super) const OFFLINE: [&str; 2] = ["cod", "manual"];
 
-fn is_split(p: &str) -> bool {
+pub(super) fn is_split(p: &str) -> bool {
     SPLIT_TENDER.contains(&p)
 }
 
@@ -340,16 +340,16 @@ async fn guard_new_credit_holder(ctx: &Ctx<'_>, order: Uuid) -> R<()> {
 
 // ---- refundOptions / refundOrderAmount ----------------------------------------------------------
 
-struct Held {
+pub(super) struct Held {
     id: Uuid,
-    provider: String,
+    pub(super) provider: String,
     ppid: Option<String>,
-    remaining: i64,
+    pub(super) remaining: i64,
 }
 
 /// `heldPayments`: captured money on the order not yet given back (this store's rows only),
 /// gift cards and store credit last, then largest first.
-async fn held_payments(ctx: &Ctx<'_>, order: Uuid) -> R<Vec<Held>> {
+pub(super) async fn held_payments(ctx: &Ctx<'_>, order: Uuid) -> R<Vec<Held>> {
     let rows = query_c(
         ctx,
         r#"select "id", "provider", "provider_payment_id", "amount_paise" from "payment" where ("payment"."order_id" = $1 and "payment"."store_id" = $2 and "payment"."status" in ('captured', 'refunded'))"#,
@@ -419,14 +419,14 @@ pub async fn orders_refund_options(ctx: &Ctx<'_>, i: In) -> R<V> {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum Route {
+pub(super) enum Route {
     Original,
     Manual,
     StoreCredit,
     None,
 }
 
-fn route_of(s: Option<&str>) -> R<Route> {
+pub(super) fn route_of(s: Option<&str>) -> R<Route> {
     Ok(match s {
         Some("original") => Route::Original,
         Some("manual") => Route::Manual,
@@ -446,7 +446,7 @@ const PAYMENT_ELSEWHERE: &str = "This order's payment belongs to another store; 
 /// `refundOrderAmount`: `amount` back over the order's payments (gateway money first) the
 /// chosen way. Ok(Err) is a core refusal. `outside` is set once a gateway was asked.
 #[allow(clippy::too_many_arguments)]
-async fn refund_order_amount(
+pub(super) async fn refund_order_amount(
     ctx: &Ctx<'_>,
     order: Uuid,
     amount: i64,
@@ -543,7 +543,7 @@ async fn has_parcels(ctx: &Ctx<'_>, order: Uuid) -> R<bool> {
 
 /// `ensureFulfillmentOrders`: parcels already there (or adopted from another store) are kept;
 /// planning new ones hands back (TS's `groupIntoParcels`).
-async fn ensure_parcels(ctx: &Ctx<'_>, order: Uuid) -> R<()> {
+pub(super) async fn ensure_parcels(ctx: &Ctx<'_>, order: Uuid) -> R<()> {
     let Some(o) = query_opt_c(ctx, r#"select "status" from "order" where "order"."id" = $1 for update"#, &[&order]).await? else {
         return Ok(());
     };
