@@ -11091,7 +11091,7 @@ if (only.includes('billing3') && process.env.PLATFORM_SALES_STORE_ID === B3_SALE
   await both(async (sql) => {
     await sql`insert into store select (jsonb_populate_record(null::store, to_jsonb(s) || jsonb_build_object('id', ${B3_SALES}::text, 'slug', 'pw-b3-sales', 'name', 'PW Sales', 'organization_id', null))).* from store s where s.id = ${storeId} on conflict do nothing`
     await sql`update store set payments = ${sql.json({ enabled: ['cod'], providers: {} } as never)} where id = ${B3_SALES}`
-    await sql`insert into location (id, store_id, name, fulfils_online_orders, created_at) values (${fid('b3Loc')}, ${B3_SALES}, 'PW sales desk', true, ${past})`
+    await sql`insert into location (id, store_id, name, fulfils_online_orders) values (${fid('b3Loc')}, ${B3_SALES}, 'PW sales desk', true)`
     const skus: [string, string, number][] = [
       ['b3vProM', 'plan-pro-month', 589_882],
       ['b3vGrowM', 'plan-growth-month', 235_882],
