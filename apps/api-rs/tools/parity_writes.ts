@@ -8490,6 +8490,8 @@ if (want('outside-meta') && fakes) {
   await run(`alter table social_post_target drop constraint if exists social_post_target_status_check`)
   await run(`alter table social_post_target add constraint social_post_target_status_check check (status in ('scheduled','publishing','ready_manual','published','failed','skipped','cancelled'))`)
   await run(`alter table social_account drop constraint if exists social_account_network_check`)
+  await run(`alter table social_account drop constraint if exists social_account_login_check`)
+  await run(`alter table social_account add constraint social_account_login_check check (login in ('facebook_business','instagram_login','x_oauth','google_oauth','x_assisted'))`)
   await run(`alter table social_account add constraint social_account_network_check check (network in ('instagram','facebook','x'))`)
   // The throwaway copies come from a local DB that may predate 0325 (Meta ads results): add its
   // tables to the copies only (the SQL is CREATE ... IF NOT EXISTS).
