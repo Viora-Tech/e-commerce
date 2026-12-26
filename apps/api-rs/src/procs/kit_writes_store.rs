@@ -476,7 +476,7 @@ fn parse_migration(v: &Value) -> Option<Value> {
 }
 
 /// `parseStorageSettings(raw)`: `{ enabled, providers, migration }`, the defaults when it refuses.
-fn parse_storage(raw: &Value) -> Value {
+pub(super) fn parse_storage(raw: &Value) -> Value {
     let default = || json!({ "enabled": [], "providers": {}, "migration": null });
     let Some(o) = raw.as_object() else { return default() };
     let enabled = match o.get("enabled") {

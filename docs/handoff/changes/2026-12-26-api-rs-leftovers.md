@@ -57,3 +57,21 @@
 - Not done this round: `apps.uninstall` / `uninstallMany` / `disconnect`, the Meta-calling
   `platformApps.*` and `inbox.whatsappTemplates`, store search and later items (see the plan).
 - Sweep (not run): `PW_ONLY=leftovers4`. No fakes needed.
+
+## Round 5 (unswept)
+
+- Ported (`apps/api-rs/src/procs/leftovers5.rs`): `apps.uninstall`, `apps.uninstallMany`,
+  `apps.disconnect` (settings records rewritten without the app's providers, install history,
+  Cart drawer unpublished, Quantity breaks paused, workflows on the app's pieces paused, Automations
+  blocked by Growth workflows); `billing.autopay`, `billing.apps`, `billing.startAutopay` (AutoPay
+  off), `billing.cancelAutopay` (no Razorpay call needed), `billing.usageBillCsv` refusals.
+- Hands back: anything that bills or asks Razorpay (`buyApp`, `buyCredits`, `choose`, real
+  AutoPay start/cancel), `billing.view`, `billing.quote`, the CSV itself, app bill links on a sales
+  store, no `store_plan` row.
+- Shared files: `procs/mod.rs` (module + routing), `procs/shell.rs` (new read-only
+  `store_app_access`), `procs/kit_writes_store.rs` (`parse_storage` now `pub(super)`),
+  `tools/parity_writes.ts` (new `leftovers5` section; restores apps/settings, install history,
+  workflows, deals, drawer and `store_plan`).
+- TS bugs filed: #1956, #1957.
+- Sweep (not run): `PW_ONLY=leftovers5`. No fakes needed; `billing.startAutopay` expects a
+  hand-back when the run's env has `PLATFORM_RAZORPAY_KEY_ID`.

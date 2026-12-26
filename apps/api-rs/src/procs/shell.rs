@@ -311,6 +311,14 @@ pub(super) async fn access_for_app(ctx: &Ctx<'_>, id: &str, now: DateTime<Utc>) 
     all.remove(id).ok_or_else(|| Out::Fallback("priced app without access".into()))
 }
 
+/// `storeAppAccess(tx, storeId)`: every priced app's access, in `APP_PRICING` order (no
+/// `store_plan` row hands back: TS creates it).
+pub(super) async fn store_app_access(ctx: &Ctx<'_>, now: DateTime<Utc>) -> R<V> {
+    let plan = store_plan(ctx).await?;
+    let mut all = app_access(ctx, &plan.plan, now).await?;
+    Ok(V::O(APP_PRICING.iter().filter_map(|(id, _, _)| all.remove(id).map(|v| (id.to_string(), v))).collect()))
+}
+
 // ---------------------------------------------------------------- the app list
 
 struct Activity {

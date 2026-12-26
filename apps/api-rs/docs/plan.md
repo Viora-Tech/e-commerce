@@ -1976,3 +1976,26 @@ Still on TS after round 4:
   `message_templates`, `phone_numbers`, `register`, `subscribed_apps`).
 - The rest of round 3's list (store search, `salesChannels.testQuery`, SEO assistant, inbox AI,
   `onboarding.create`, `account.setAvatar`).
+
+## Leftovers round 5: removing apps, billing without a gateway (unswept, 26 Dec)
+
+Answered from Rust (`procs/leftovers5.rs`): `apps.uninstall`, `apps.uninstallMany`,
+`apps.disconnect` (`requirePlugin`, `appUninstallBlocker`, the locked `apps` record, the four
+settings records parsed and written back without the app's providers (`withoutProviders`, shipping's
+`inactive` too), `removeAppInstall`, `unpublishCartDrawer` for Cart drawer, `pauseAllDeals` for
+Quantity breaks, `pauseWorkflowsForRemovedApp` with `pluginIdOfPiece`; plugin names from
+`shell_apps.json`, provider ids from `providers.json`); `billing.autopay`, `billing.apps`
+(`storeAppAccess` via `shell::store_app_access`, `listAppBills`), `billing.startAutopay` when
+AutoPay is off (412), `billing.cancelAutopay` when TS would call no one (AutoPay off, or no open
+mandate), `billing.usageBillCsv` up to its 403 / 404. Hands back before any write or outside
+call: `buyApp`, `buyCredits`, `choose`, `startAutopay` with AutoPay keys, `cancelAutopay` with an
+open mandate, `billing.view` (plan view, usage, founding offer), `billing.quote` (proration), the
+usage bill CSV itself, app bills with links when `PLATFORM_SALES_STORE_ID` is set, no `store_plan`
+row. Sweep cases written, not run: `PW_ONLY=leftovers5`. TS bugs filed: #1956 (uninstall can wipe
+settings records that fail their schema; Rust copies it), #1957 (`cancelAutopay` swallows Razorpay
+failures). Security review: scratchpad `leftovers5-security-review.md`.
+
+Still on TS after round 5: `billing.view`, `billing.quote`, the usage bill CSV, and every
+`billing.*` call that bills or asks Razorpay; the Meta-calling `platformApps.*` and
+`inbox.whatsappTemplates`; store search (`salesChannels.testQuery`), SEO assistant, inbox AI,
+`onboarding.create`, `account.setAvatar`.
