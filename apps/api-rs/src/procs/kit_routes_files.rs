@@ -10,7 +10,7 @@ const fn read(p: &'static str) -> Spec {
     Spec { required: Some(p), any: &[], write: false }
 }
 
-pub const ROUTES: &[(&str, Spec)] = &[("themes.download", read("online_store.read")), ("storeData.downloadExport", read("settings.manage")), ("purchaseOrders.pdf", read("inventory.read")), ("serials.printStickers", Spec { required: Some("inventory.write"), any: &[], write: true }), ("shipments.labelSheet", read("orders.read"))];
+pub const ROUTES: &[(&str, Spec)] = &[("themes.download", read("online_store.read")), ("storeData.downloadExport", read("settings.manage")), ("purchaseOrders.pdf", read("inventory.read")), ("serials.printStickers", Spec { required: Some("inventory.write"), any: &[], write: true }), ("shipments.labelSheet", read("orders.read")), ("shipments.indiaPostLabel", read("orders.read")), ("shipments.manifestSheet", Spec { required: Some("orders.fulfil"), any: &[], write: true })];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
     Some(match path {
@@ -19,6 +19,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "purchaseOrders.pdf" => super::pdf_po::purchase_order_pdf(ctx, i).await,
         "serials.printStickers" => super::files4::print_stickers(ctx, i).await,
         "shipments.labelSheet" => super::files4::label_sheet(ctx, i).await,
+        "shipments.indiaPostLabel" => super::files5_indiapost::india_post_label(ctx, i).await,
+        "shipments.manifestSheet" => super::files5_manifest::manifest_sheet(ctx, i).await,
         _ => return None,
     })
 }

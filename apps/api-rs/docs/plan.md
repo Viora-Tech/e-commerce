@@ -2123,3 +2123,18 @@ and leftovers4's Meta branches (`checkoutSettings.phoneCode` in template mode, r
 graph.facebook.com and draws a random PIN), store names the spec algorithm could treat differently
 (U+0130, U+212A, …), odd Meta answers on the read-only lists, a token that is not a plain header
 value, an account id outside `[A-Za-z0-9_.-]`. Sweep cases written, not run: `PW_ONLY=whatsapp2`.
+## Files round 5: courier labels, thermal trim, manifest, India Post, recorded GST PDF, store creation (unswept, 26 Dec)
+
+Answered from Rust: `shipments.label` and `shipments.labelSheet` without a stored copy (courier
+`getLabel` with the decrypted key, RapidShyp's public link, one retry after 1.5 s, skips with the
+courier's words) and in every paper (thermal trims each label to its drawing: `procs/files5_pdfbounds.rs`
+ports label-content-bounds + the content-stream lexer/interpreter/fonts); `shipments.manifestSheet`
+(`procs/files5_manifest.rs`, pdf-lib Helvetica layout and paging, manifest rows, activity row);
+`shipments.indiaPostLabel` (`procs/files5_indiapost.rs`); `gstInvoices.makeRecordedPdf` and
+`recordedPdfCheck` (`procs/files5_gst.rs`, orderSnapshot rebuilt, pdf_invoice draw, guarded update,
+lines, order note); `onboarding.create` in full (`ba/onboarding.rs`: invite, store, domains, route,
+Better Auth organization, seeding, plan, apps, active organization). Hands back: PNG/JPEG labels,
+labels lopdf cannot read, LZW/DecodeParms streams, Devanagari/CJK and multi-page layouts, GST
+exports/parcel invoices/foreign currency/logos, onboarding with a bearer token or a Better Auth
+refusal. Still on TS: `account.setAvatar` (sharp). TS bug filed: #1963. Sweep cases:
+`PW_ONLY=files5`. See docs/handoff/changes/2026-12-26-api-rs-files5.md.

@@ -363,7 +363,7 @@ fn can_need_approval(p: &str) -> bool {
 
 /// Creates the missing system roles, resets every system role's grants, and gives a newly made
 /// non-owner role the default "Needs approval" ticks (an existing role keeps the owner's ticks).
-async fn seed_system_roles(tx: &deadpool_postgres::Transaction<'_>, sid: uuid::Uuid) -> Result<(), tokio_postgres::Error> {
+pub(super) async fn seed_system_roles(tx: &deadpool_postgres::Transaction<'_>, sid: uuid::Uuid) -> Result<(), tokio_postgres::Error> {
     let new_id = crate::procs::writes::NEW_ID_SQL;
     let find = tx.prepare_cached(r#"select "id" from "role" where "role"."store_id" = $1 and "role"."slug" = $2 limit 1"#).await?;
     // rust-api-ok: NEW_ID_SQL (procs::writes, `newId()`) is a fixed fragment

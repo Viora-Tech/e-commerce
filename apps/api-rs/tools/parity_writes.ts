@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=money22 (money round 22: convertDraft for checkout drafts, abroad, store credit, delivery routes, lines without a variant, pre-orders and bundles in routing, non-ASCII email; orders.edit pay-link balance request and Razorpay refund to the original; Razorpay fakes for one case; unswept), ai2 (AI round 2 on the local fake model, only when named: salesChannels.testQuery (agent product search, no fake), inbox.suggestReplies/summarise/training.scenario, seo.assistant/assistantDraft/assistantApply; unswept), money21 (money round 21: saving orders.edit - lines, stock, parcels, GST again, money settled offline, note, order.edited; gateway refunds and pay-link emails hand back; no fakes; unswept), leftovers5 (removing apps: apps.uninstall/uninstallMany/disconnect; billing.autopay/apps/cancelAutopay/startAutopay without Razorpay, usageBillCsv refusals; money calls hand back; no fakes; unswept), money20 (money round 20: orders.convertDraft placing a staff draft with per-parcel GST, parcels, order number, payment row; no fakes; unswept), money19 (money round 19: orders.replacement, orders.editPreview, orders.edit refusals, orders.quoteDraftShipping on the copied zone engine; no fakes; unswept), couriers4 (courier booking: Create shipment books on the Shiprocket/Delhivery fakes, refusal note after the rollback, DB failure after booking, plain bulk booking; run alone; unswept), leftovers4 (store sending channels: customerAccounts.get/save, checkoutSettings.phoneCode, marketing.setup, marketing.campaigns.whatsappTemplates, platformApps.whatsapp/whatsappMessages/disconnectWhatsapp; no fakes, Meta calls hand back; unswept), leftovers3 (Apps list/connect form/test connection/install and shipping.freeAbove; unswept), leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files4 (files round 4: serials.printStickers, companyContracts.pdf, shipments.label from the stored copy, shipments.labelSheet original/a4x4 from stored copies, onboarding.create refusals; fake S3; unswept), files3 (PDFs drawn in Rust: GSTR-3B page, purchase order, delivery challan; reads existing rows, unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money18 (money round 18: draft discount check on the copied storefront evaluator, reserveDraft with stock routing, convertDraft refusals; no fakes; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=files5 (files round 5: onboarding.create in full, shipments.indiaPostLabel, shipments.label/labelSheet via courier getLabel on the Delhivery fake + thermal trim, gstInvoices.makeRecordedPdf/recordedPdfCheck, shipments.manifestSheet; fake S3 + courier fake; unswept), money22 (money round 22: convertDraft for checkout drafts, abroad, store credit, delivery routes, lines without a variant, pre-orders and bundles in routing, non-ASCII email; orders.edit pay-link balance request and Razorpay refund to the original; Razorpay fakes for one case; unswept), ai2 (AI round 2 on the local fake model, only when named: salesChannels.testQuery (agent product search, no fake), inbox.suggestReplies/summarise/training.scenario, seo.assistant/assistantDraft/assistantApply; unswept), money21 (money round 21: saving orders.edit - lines, stock, parcels, GST again, money settled offline, note, order.edited; gateway refunds and pay-link emails hand back; no fakes; unswept), leftovers5 (removing apps: apps.uninstall/uninstallMany/disconnect; billing.autopay/apps/cancelAutopay/startAutopay without Razorpay, usageBillCsv refusals; money calls hand back; no fakes; unswept), money20 (money round 20: orders.convertDraft placing a staff draft with per-parcel GST, parcels, order number, payment row; no fakes; unswept), money19 (money round 19: orders.replacement, orders.editPreview, orders.edit refusals, orders.quoteDraftShipping on the copied zone engine; no fakes; unswept), couriers4 (courier booking: Create shipment books on the Shiprocket/Delhivery fakes, refusal note after the rollback, DB failure after booking, plain bulk booking; run alone; unswept), leftovers4 (store sending channels: customerAccounts.get/save, checkoutSettings.phoneCode, marketing.setup, marketing.campaigns.whatsappTemplates, platformApps.whatsapp/whatsappMessages/disconnectWhatsapp; no fakes, Meta calls hand back; unswept), leftovers3 (Apps list/connect form/test connection/install and shipping.freeAbove; unswept), leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files4 (files round 4: serials.printStickers, companyContracts.pdf, shipments.label from the stored copy, shipments.labelSheet original/a4x4 from stored copies, onboarding.create refusals; fake S3; unswept), files3 (PDFs drawn in Rust: GSTR-3B page, purchase order, delivery challan; reads existing rows, unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money18 (money round 18: draft discount check on the copied storefront evaluator, reserveDraft with stock routing, convertDraft refusals; no fakes; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -123,7 +123,7 @@ process.env.API_RS_COURIER_FAKE = courierFake.url
 // content9: the deployment's bucket is a local fake S3 (never a real one) for both sides, TS through
 // S3_ENDPOINT_OVERRIDE in makeS3CompatClient, api-rs through the same env. Only when PW_ONLY names
 // content9, so no other section's storage changes.
-const fakeS3Mod = (process.env.PW_ONLY ?? '').split(',').some((x) => x === 'content9' || x === 'content10' || x === 'files1' || x === 'files2' || x === 'files3' || x === 'files4') ? await import('./fake_s3') : null
+const fakeS3Mod = (process.env.PW_ONLY ?? '').split(',').some((x) => x === 'content9' || x === 'content10' || x === 'files1' || x === 'files2' || x === 'files3' || x === 'files4' || x === 'files5') ? await import('./fake_s3') : null
 const fakeS3 = fakeS3Mod ? fakeS3Mod.startFakeS3(Number(process.env.PW_FAKE_S3_PORT ?? 4673)) : null
 if (fakeS3Mod && fakeS3) {
   // The S3 provider (not R2, which always names its own endpoint): TS reaches the fake through
@@ -478,6 +478,8 @@ const mask = (v: unknown): unknown => {
     if (/^waimers-verify=[0-9a-f]{32}$/.test(v)) return '<token>'
     // A payment recorded by hand: `manual_<order>_<Date.now()>` (money14).
     if (/^manual_[0-9a-f-]{36}_\d{13}$/.test(v) && Number(v.slice(-13)) >= runStart) return v.replace(/\d{13}$/, '<ms>')
+    // files5: a new pickup manifest prints a random "Ref <8 hex>", and its Printed minute can tick.
+    if (v.includes('Pickup manifest')) return v.replace(/Ref [0-9A-F]{8}/g, 'Ref <ref>').replace(/Printed \d{1,2} [A-Za-z]{3,4} \d{4}, \d{1,2}:\d{2} [ap]m/g, 'Printed <time>')
     if (newId(v)) return '<newid>'
     // apps9: a loyalty reward's one-use code is random on each copy.
     if (/^REWARD-[A-Z2-9]{8}$/.test(v)) return '<reward-code>'
@@ -10070,13 +10072,13 @@ if (want('files4') && fakeS3) {
   })
   await fresh()
   if (stored[0]) await write('shipments.label: stored copy', 'shipments.label', { id: stored[0].id })
-  if (ships[3]) await write('shipments.label: no stored copy (courier)', 'shipments.label', { id: ships[3].id }, 'fallback')
+  if (ships[3]) await write('shipments.label: no stored copy (courier getLabel since files5)', 'shipments.label', { id: ships[3].id })
   await write('shipments.label: unknown', 'shipments.label', { id: NOPE })
   const sIds = stored.map((x) => x.id)
   if (sIds.length) {
     await write('labelSheet: original', 'shipments.labelSheet', { ids: [...sIds, NOPE], format: 'original' })
     await write('labelSheet: a4 four-up', 'shipments.labelSheet', { ids: sIds, format: 'a4x4' })
-    await write('labelSheet: thermal (trim stays in TS)', 'shipments.labelSheet', { ids: sIds, format: 'thermal4x6' }, 'fallback')
+    await write('labelSheet: thermal (trimmed in Rust since files5)', 'shipments.labelSheet', { ids: sIds, format: 'thermal4x6' })
   }
   await write('labelSheet: only unknown ids', 'shipments.labelSheet', { ids: [NOPE], format: 'a4x4' })
   await write('labelSheet: bad format (zod)', 'shipments.labelSheet', { ids: [NOPE], format: 'a5' }, 'fallback')
@@ -10086,11 +10088,309 @@ if (want('files4') && fakeS3) {
   await write('onboarding.create: bad characters', 'onboarding.create', { name: 'PW store', slug: 'pw--x' })
   await write('onboarding.create: blank name (zod)', 'onboarding.create', { name: '  ', slug: 'pw-files4' }, 'fallback')
   await write('onboarding.create: with a profile', 'onboarding.create', { name: 'PW store', slug: 'pw-files4', profile: {} }, 'fallback')
-  await write('onboarding.create: a good address makes the store (TS)', 'onboarding.create', { name: 'PW store', slug: 'pw-files4-new' }, 'fallback')
+  await write('onboarding.create: a good address makes the store (Rust since files5)', 'onboarding.create', { name: 'PW store', slug: 'pw-files4-new' })
   await both(async (sql) => {
     await sql`update store set storage = ${f4Storage === null ? null : sql.json(f4Storage as never)} where id = ${storeId}`
   })
   await fresh()
+}
+// ---- files5 (files round 5, unswept when written): onboarding.create in full (ba/onboarding.rs),
+// shipments.indiaPostLabel (files5_indiapost.rs), shipments.label / labelSheet through the courier's
+// getLabel on the Delhivery fake and thermal papers trimmed to the drawing (files4.rs +
+// files5_pdfbounds.rs), gstInvoices.makeRecordedPdf / recordedPdfCheck (files5_gst.rs),
+// shipments.manifestSheet (files5_manifest.rs). Fake S3 + courier fake. PDFs compared as page count + page text.
+if (want('files5')) {
+  // ---- onboarding.create in full (ba/onboarding.rs). The parity member owns a store, so the gate
+  // lets it through with no invite (MERCHANT_SIGNUP_MODE as the run sets it). The store id is
+  // derived from (user, slug), so both databases make the same store row; Better Auth's
+  // organization / member ids are random on each side (compare them masked). Slugs carry the run
+  // day (a second sweep the same day finds the stores made: created false on both sides).
+  const [f5Own] = (await oTs`select slug from store where id = ${storeId}`) as { slug: string }[]
+  const f5Day = new Date().toISOString().slice(0, 10).replaceAll('-', '')
+  const f5A = `pw-f5a-${f5Day}`
+  const f5B = `pw-f5b-${f5Day}`
+  const f5C = `pw-f5c-${f5Day}`
+  await write('onboarding.create: makes the store (domains, route, organization, seeding, plan, apps)', 'onboarding.create', { name: '  PW files5 A  ', slug: f5A })
+  await write('onboarding.create: same request again (double submit, created false)', 'onboarding.create', { name: 'PW files5 A', slug: f5A })
+  await write('onboarding.create: profile moving from Shopify (starter collections, address, importer app)', 'onboarding.create', {
+    name: 'PW files5 B',
+    slug: ` ${f5B.toUpperCase()} `,
+    profile: { sells: 'fashion', sellsOn: 'shopify', country: ' in ', state: ' Delhi ', extra: 'stripped' },
+  })
+  await write('onboarding.create: profile, other kind, defaults for country and state', 'onboarding.create', { name: 'PW files5 C', slug: f5C, profile: { sells: 'other', sellsOn: 'none' } })
+  await write('onboarding.create: this store\'s own address (SLUG_TAKEN)', 'onboarding.create', { name: 'PW store', slug: f5Own?.slug ?? 'waimers' })
+  await write('onboarding.create: reserved address', 'onboarding.create', { name: 'PW store', slug: 'admin' })
+  await write('onboarding.create: profile null (zod)', 'onboarding.create', { name: 'PW store', slug: `pw-f5d-${f5Day}`, profile: null }, 'fallback')
+  await write('onboarding.create: profile with an unknown kind (zod)', 'onboarding.create', { name: 'PW store', slug: `pw-f5d-${f5Day}`, profile: { sells: 'cars', sellsOn: 'none' } }, 'fallback')
+  await write('onboarding.create: profile country of 3 letters (zod)', 'onboarding.create', { name: 'PW store', slug: `pw-f5d-${f5Day}`, profile: { sells: 'food', sellsOn: 'none', country: 'IND' } }, 'fallback')
+  await write('onboarding.create: name too long (zod)', 'onboarding.create', { name: 'x'.repeat(121), slug: `pw-f5d-${f5Day}` }, 'fallback')
+  // Not covered here: invite mode (a live signup_invite consumed, then released on a refusal),
+  // Better Auth's organization limit and a taken organization slug (both hand back before any
+  // write), the mobile token (hands back).
+  // shipments.indiaPostLabel (files5_indiapost.rs): our own India Post label, a read (no activity
+  // row, no heavy budget). Seeds India Post shipments on one order with a shipping address on both
+  // databases, then removes them and puts the store's apps/shipping back. PDFs compared as page
+  // count + page text (fileContent). Booked 20:00 UTC: the label prints the IST day after.
+  {
+    const [ipOrder] = (await oTs`select o.id from "order" o where o.store_id = ${storeId} and o.shipping_address_id is not null order by o.number limit 1`) as { id: string }[]
+    const [{ apps: ipApps, shipping: ipShipping }] = (await oTs`select apps, shipping from store where id = ${storeId}`) as { apps: unknown; shipping: unknown }[]
+    const ipIds = ['f5IP1', 'f5IP2', 'f5IP3', 'f5IP4', 'f5IP5', 'f5IP6'].map((k) => fid(k))
+    const ipAt = '2026-12-20T20:00:00.000Z'
+    if (ipOrder) {
+      await both(async (sql) => {
+        await sql`insert into shipment (id, store_id, order_id, provider, waybill, provider_ref, status, weight_grams, created_at, updated_at) values
+          (${ipIds[0]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF500000001IN', 'svc=registered;cod=129900', 'created', 1250, ${ipAt}, ${ipAt}),
+          (${ipIds[1]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF500000002IN', 'svc=speed;cod=0', 'created', null, ${ipAt}, ${ipAt}),
+          (${ipIds[2]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF500000003IN', null, 'created', 5, ${ipAt}, ${ipAt}),
+          (${ipIds[3]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF500000004IN', 'svc=speed;cod=1e3', 'created', 900, ${ipAt}, ${ipAt}),
+          (${ipIds[4]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF500000005IN', 'svc=speed;cod=0', 'cancelled', 900, ${ipAt}, ${ipAt}),
+          (${ipIds[5]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF500000005IN', 'svc=speed;cod=0', 'created', 900, ${ipAt}, ${ipAt})`
+      })
+      await fresh()
+      // India Post not connected: no customer id ("Booked at counter").
+      await write('indiaPostLabel: COD, registered, not connected', 'shipments.indiaPostLabel', { waybill: 'EF500000001IN' })
+      await write('indiaPostLabel: prepaid, no weight, lower-case and spaces', 'shipments.indiaPostLabel', { waybill: '  ef500000002in ' })
+      await write('indiaPostLabel: no provider_ref', 'shipments.indiaPostLabel', { waybill: 'EF500000003IN' })
+      await write('indiaPostLabel: cod=1e3 (JS Number)', 'shipments.indiaPostLabel', { waybill: 'EF500000004IN' }, 'fallback')
+      await write('indiaPostLabel: two parcels with one number', 'shipments.indiaPostLabel', { waybill: 'EF500000005IN' }, 'fallback')
+      // Connected, with a customer id (plain text in settings: decryptProviderSettings leaves it).
+      const ipInstalled = ((ipApps as { installed?: string[] } | null)?.installed ?? []).filter((a) => a !== 'india-post')
+      await both(async (sql) => {
+        await sql`update store set apps = ${sql.json({ ...((ipApps as object | null) ?? {}), installed: [...ipInstalled, 'india-post'] } as never)}, shipping = ${sql.json({ ...((ipShipping as object | null) ?? {}), enabled: ['india-post'], providers: { 'india-post': { originPincode: '110001', customerId: ' CUST42 ' } } } as never)} where id = ${storeId}`
+      })
+      await fresh()
+      await write('indiaPostLabel: connected, customer id', 'shipments.indiaPostLabel', { waybill: 'EF500000001IN' })
+      await write('indiaPostLabel: connected, prepaid', 'shipments.indiaPostLabel', { waybill: 'EF500000002IN' })
+      await both(async (sql) => {
+        await sql`delete from shipment where id in ${sql(ipIds)}`
+        await sql`update store set apps = ${ipApps === null ? null : sql.json(ipApps as never)}, shipping = ${ipShipping === null ? null : sql.json(ipShipping as never)} where id = ${storeId}`
+      })
+      await fresh()
+    }
+    await write('indiaPostLabel: unknown number', 'shipments.indiaPostLabel', { waybill: 'EZ999999999IN' })
+    await write('indiaPostLabel: blank (zod)', 'shipments.indiaPostLabel', { waybill: '   ' }, 'fallback')
+    await write('indiaPostLabel: too long (zod)', 'shipments.indiaPostLabel', { waybill: 'E'.repeat(41) }, 'fallback')
+    await write('indiaPostLabel: non-ASCII', 'shipments.indiaPostLabel', { waybill: 'EÄ1IN' }, 'fallback')
+  }
+  // -- shipments.label / labelSheet without a stored copy (courier getLabel on the Delhivery fake),
+  // thermal papers trimmed to the drawing, unreadable files. Stored labels live in the fake S3.
+  if (fakeS3) {
+    const [{ storage: f5Storage, apps: f5Apps, shipping: f5Shipping }] = (await oTs`select storage, apps, shipping from store where id = ${storeId}`) as { storage: unknown; apps: unknown; shipping: unknown }[]
+    const f5Installed = ((f5Apps as { installed?: string[] } | null)?.installed ?? []).filter((a) => a !== 'delhivery')
+    const [f5Order] = (await oTs`select id, number from "order" where store_id = ${storeId} order by number limit 1`) as { id: string; number: number }[]
+    // Made-up keys only: the fake never checks them, and no real courier is ever called.
+    const f5Dlv = { apiToken: 'test-token-not-real', clientName: 'PARITY', pickupLocationName: 'Parity WH', originPincode: '131028' }
+    const f5k = (s: string) => fid(`f5l_${s}`)
+    const f5Ships: [string, string, string | null][] = [
+      // key, waybill, label_url ('stored' = the admin route, 'keyed' = Delhivery's packing slip link)
+      ['PDF', 'DLV-PDF-F5', 'stored'],
+      ['NR', 'DLV-NOTREADY-F5', 'stored'],
+      ['DN', 'DLV-DOWN-F5', 'keyed'],
+      ['OT', 'DLV-OTHER-F5', 'stored'],
+      ['AU', 'DLV-AUTH-F5', 'stored'],
+      ['LK', 'DLV-LINK-F5', 'keyed'],
+      ['NL', 'DLV-NOLINK-F5', null],
+      ['T1', 'DLV-STORED-T1', 'stored'],
+      ['T2', 'DLV-STORED-T2', 'stored'],
+      ['T3', 'DLV-STORED-T3', 'stored'],
+    ]
+    const f5Url = (key: string, kind: string | null, wbn: string) =>
+      kind === 'stored' ? `/api/shipments/${f5k(key)}/label` : kind === 'keyed' ? `https://track.delhivery.com/api/p/packing_slip?wbns=${wbn}` : null
+    if (f5Order) {
+      await both(async (sql) => {
+        await sql`update store set storage = null, apps = ${sql.json({ ...((f5Apps as object | null) ?? {}), installed: [...f5Installed, 'delhivery'] } as never)}, shipping = ${sql.json({ enabled: ['delhivery', 'fake'], providers: { delhivery: f5Dlv } } as never)} where id = ${storeId}`
+        for (const [key, wbn, kind] of f5Ships) {
+          await sql`insert into shipment (id, store_id, order_id, provider, waybill, provider_ref, label_url) values (${f5k(key)}, ${storeId}, ${f5Order.id}, 'delhivery', ${wbn}, ${wbn}, ${f5Url(key, kind, wbn)})`
+        }
+      })
+      await fresh()
+      const { PDFDocument, StandardFonts, rgb } = await fromAny('pdf-lib')
+      // An A4 courier slip with the label drawn in its top-left part: the thermal paper trims it.
+      const slip = async (text: string, opts: { offset?: boolean; whiteBg?: boolean } = {}) => {
+        const d = await PDFDocument.create()
+        const font = await d.embedFont(StandardFonts.Helvetica)
+        const p = d.addPage([595, 842])
+        if (opts.offset) p.setMediaBox(20, 20, 575, 822)
+        if (opts.whiteBg) p.drawRectangle({ x: 0, y: 0, width: 595, height: 842, color: rgb(1, 1, 1) })
+        p.drawRectangle({ x: 30, y: 500, width: 260, height: 300, borderColor: rgb(0, 0, 0), borderWidth: 1.5 })
+        p.drawText(text, { x: 40, y: 760, size: 14, font })
+        p.drawLine({ start: { x: 40, y: 600 }, end: { x: 280, y: 600 }, thickness: 2 })
+        return new Uint8Array(await d.save())
+      }
+      const key = (k: string) => `stores/${storeId}/private/shipping-labels/${f5k(k)}.pdf`
+      fakeS3.seed(key('T1'), await slip('PW thermal 1', { whiteBg: true }), 'application/pdf')
+      fakeS3.seed(key('T2'), await slip('PW thermal 2 offset box', { offset: true }), 'application/pdf')
+      fakeS3.seed(key('T3'), new TextEncoder().encode('%PDF-1.4\n% not a real label\n%%EOF\n'), 'application/pdf')
+      const courierCase = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+        courierFake.reset()
+        await write(name, path, input, expect)
+        const last = results[results.length - 1]
+        if (!last || last.kind !== 'port') return
+        const log = courierFake.requests()
+        const ts = JSON.stringify(sentBy(log, 'ts'))
+        const rs = JSON.stringify(sentBy(log, 'rs'))
+        if (ts !== rs) {
+          last.ok = false
+          last.note = `courier requests differ: ts ${ts.slice(0, 300)} | rs ${rs.slice(0, 300)} ${last.note}`
+        }
+      }
+      // shipments.label: the courier's own label, its refusals with the order number.
+      await courierCase('label: courier streams the PDF', 'shipments.label', { id: f5k('PDF') })
+      await courierCase('label: courier link to the PDF', 'shipments.label', { id: f5k('LK') })
+      await courierCase('label: not ready (order number in the words)', 'shipments.label', { id: f5k('NR') })
+      await courierCase('label: courier down', 'shipments.label', { id: f5k('DN') })
+      await courierCase('label: courier refuses', 'shipments.label', { id: f5k('OT') })
+      await courierCase('label: courier rejects the key', 'shipments.label', { id: f5k('AU') })
+      await courierCase('label: stored copy wins', 'shipments.label', { id: f5k('T1') })
+      // labelSheet: getLabel, retry after 1.5 s, skips with the courier's words, unreadable files.
+      const all = f5Ships.map(([k]) => f5k(k))
+      await courierCase('labelSheet: original, courier labels + skips', 'shipments.labelSheet', { ids: [...all, NOPE], format: 'original' })
+      await courierCase('labelSheet: a4 four-up, courier labels + skips', 'shipments.labelSheet', { ids: all, format: 'a4x4' })
+      await courierCase('labelSheet: thermal 4x6, trimmed', 'shipments.labelSheet', { ids: [f5k('T1'), f5k('T2'), f5k('T3')], format: 'thermal4x6' })
+      await courierCase('labelSheet: thermal 100x150, trimmed', 'shipments.labelSheet', { ids: [f5k('T2'), f5k('T1')], format: 'thermal100x150' })
+      await courierCase('labelSheet: thermal, only an unreadable file', 'shipments.labelSheet', { ids: [f5k('T3')], format: 'thermal4x6' })
+      await courierCase('labelSheet: thermal, nothing printable', 'shipments.labelSheet', { ids: [f5k('NL'), NOPE], format: 'thermal4x6' })
+      await both(async (sql) => {
+        await sql`delete from shipment where id = any(${f5Ships.map(([k]) => f5k(k))})`
+        await sql`update store set storage = ${f5Storage === null ? null : sql.json(f5Storage as never)}, apps = ${sql.json(f5Apps as never)}, shipping = ${sql.json(f5Shipping as never)} where id = ${storeId}`
+      })
+      await fresh()
+    }
+  }
+}
+// ---- files5 GST part: "Make PDF" on a recorded invoice (files5_gst.rs). Needs the fake S3
+// ('files5' must be in the fakeS3Mod list). Seeds its own order, lines and recorded invoices on
+// both databases with a fixed pdf_key, so the kept file's key matches; invoice settings are '{}'
+// for the run (Classic template, no logo) and put back after.
+if (want('files5') && fakeS3) {
+  const [{ storage: f5Storage, apps: f5Apps }] = (await oTs`select storage, apps from store where id = ${storeId}`) as { storage: unknown; apps: unknown }[]
+  const f5Saved = (await oTs`select settings from invoice_settings where store_id = ${storeId}`) as { settings: unknown }[]
+  const [{ n: g5n }] = (await oTs`select coalesce(max(number), 0)::int + 5000 as n from "order" where store_id = ${storeId}`) as { n: number }[]
+  const [v5] = (await oTs`select id from variant where store_id = ${storeId} order by id limit 1`) as { id: string }[]
+  const past5 = new Date(Date.now() - 20 * 86_400_000)
+  const day5 = new Date(Date.now() - 10 * 86_400_000)
+  const party = (name: string) => ({ name, gstin: null, address: ['1 Road', 'Gurugram, Haryana, 122001'], state: { code: 'HR', gstCode: '06', name: 'Haryana' }, email: null, phone: null })
+  const snap = (orderKey: string, total: number) => ({
+    version: 1, kind: 'tax_invoice', number: 'OLD', issuedAt: past5.toISOString(),
+    order: { id: fid(orderKey), name: `#${g5n}`, placedAt: past5.toISOString(), paymentMethod: 'Razorpay', collectPaise: 0 },
+    advance: null, original: null, reason: null, discountLabel: null,
+    seller: party('PW Seller'), buyer: party('PW Buyer'), shipTo: null,
+    placeOfSupply: { code: 'HR', gstCode: '06', name: 'Haryana' }, interState: false, reverseCharge: false,
+    lines: [{ description: 'PW mouse', sku: null, hsn: '8471', quantity: 1, unit: 'NOS', unitPricePaise: total, grossPaise: total, discountPaise: 0, taxablePaise: total - 1, ratePercent: 18, cgstPaise: 1, sgstPaise: 0, igstPaise: 0, totalPaise: total, charge: false }],
+    taxSummary: [{ ratePercent: 18, taxablePaise: total - 1, cgstPaise: 1, sgstPaise: 0, igstPaise: 0 }],
+    hsnSummary: [{ hsn: '8471', ratePercent: 18, quantity: 1, taxablePaise: total - 1, cgstPaise: 1, sgstPaise: 0, igstPaise: 0 }],
+    totals: { grossPaise: total, discountPaise: 0, taxablePaise: total - 1, cgstPaise: 1, sgstPaise: 0, igstPaise: 0, taxPaise: 1, totalPaise: total },
+    amountInWords: 'Rupees One Only', exportSupply: null, composition: false, einvoice: null,
+  })
+  const key5 = (k: string) => `stores/${storeId}/private/invoices/${fid(k)}.pdf`
+  await both(async (sql) => {
+    await sql`update store set storage = null where id = ${storeId}`
+    await sql`insert into invoice_settings (id, store_id, settings) values (${fid('g5IS')}, ${storeId}, '{}'::jsonb) on conflict (store_id) do update set settings = '{}'::jsonb`
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["gst-invoices"]'::jsonb) x)) where id = ${storeId}`
+    const o = (k: string, n: number, f: Record<string, unknown>) => ({ id: fid(k), store_id: storeId, number: g5n + n, status: 'open', payment_status: 'paid', is_test: false, total_paise: 0, subtotal_paise: 0, placed_at: past5, ...f })
+    // 2 mice at ₹1,180 + one keyboard at ₹2,360, ₹100 shipping, ₹200 off: 4,620 + 100 - 200 = 4,520.
+    await sql`insert into "order" ${sql(o('g5O1', 1, { total_paise: 452000, subtotal_paise: 472000, shipping_paise: 10000, discount_paise: 20000, discount_label: ' Diwali ', payment_method: 'razorpay', email: 'pw-buyer@example.com', phone: '9876543210' }) as never)}`
+    await sql`insert into "order" ${sql(o('g5O2', 2, { total_paise: 118000, subtotal_paise: 118000, payment_method: 'cod' }) as never)}`
+    const line = (k: string, order: string, q: number, unit: number, title: string, variant: string | null, rate: number | null, hs: string | null) => ({ id: fid(k), store_id: storeId, order_id: fid(order), variant_id: v5?.id ?? NOPE, quantity: q, unit_price_paise: unit, title, variant_title: variant, gst_rate_percent: rate, hs_code: hs })
+    for (const l of [
+      line('g5L1', 'g5O1', 2, 118000, 'PW mouse', 'Black', 18, '8471.60'),
+      line('g5L2', 'g5O1', 1, 236000, 'PW keyboard', 'Default Title', 18, null),
+      line('g5L3', 'g5O2', 1, 118000, 'PW pad', null, null, null),
+    ]) await sql`insert into order_line ${sql(l as never)}`
+    const inv = (k: string, order: string, f: Record<string, unknown>) => ({
+      id: fid(k), store_id: storeId, order_id: fid(order), kind: 'tax_invoice', status: 'issued', source: 'external', snapshot: sql.json(snap(order, 118000) as never), buyer_name: 'PW Buyer',
+      taxable_paise: 0, cgst_paise: 0, sgst_paise: 0, igst_paise: 0, total_paise: 0, issued_at: past5, invoice_date: day5, pdf_status: 'none', pdf_key: key5(`${k}Key`), ...f,
+    })
+    for (const r of [
+      inv('g5Izero', 'g5O1', { number: 'PWF5/1' }), // no figures: takes the order's
+      inv('g5Idiff', 'g5O2', { number: 'PWF5/2', taxable_paise: 100, cgst_paise: 9, sgst_paise: 9, total_paise: 118 }), // differs
+      inv('g5Inonum', 'g5O2', { number: null, invoice_date: null }), // recorded without details
+      inv('g5Ibad', 'g5O2', { number: 'PWF5/3', snapshot: sql.json({} as never) }), // snapshot the schema refuses
+      inv('g5Inokey', 'g5O2', { number: 'PWF5/4', taxable_paise: 100000, cgst_paise: 9000, sgst_paise: 9000, total_paise: 118000, pdf_key: null }), // new key (newId)
+    ]) await sql`insert into invoice ${sql(r as never)}`
+  })
+  await fresh()
+  await write('makeRecordedPdf check: no figures', 'gstInvoices.recordedPdfCheck', { id: fid('g5Izero') })
+  await write('makeRecordedPdf check: differs', 'gstInvoices.recordedPdfCheck', { id: fid('g5Idiff') })
+  await write('makeRecordedPdf check: without details', 'gstInvoices.recordedPdfCheck', { id: fid('g5Inonum') })
+  await write('makeRecordedPdf check: unknown', 'gstInvoices.recordedPdfCheck', { id: NOPE })
+  await write('makeRecordedPdf check: bad snapshot (Zod message stays in TS)', 'gstInvoices.recordedPdfCheck', { id: fid('g5Ibad') }, 'fallback')
+  await write('makeRecordedPdf: takes the order figures, lines and totals', 'gstInvoices.makeRecordedPdf', { id: fid('g5Izero') })
+  await write('makeRecordedPdf: twice', 'gstInvoices.makeRecordedPdf', { id: fid('g5Izero') })
+  await write('makeRecordedPdf: differs, not confirmed', 'gstInvoices.makeRecordedPdf', { id: fid('g5Idiff') })
+  await write('makeRecordedPdf: differs, confirmed keeps the recorded amounts', 'gstInvoices.makeRecordedPdf', { id: fid('g5Idiff'), acceptDifference: true })
+  await write('makeRecordedPdf: without details', 'gstInvoices.makeRecordedPdf', { id: fid('g5Inonum') })
+  await write('makeRecordedPdf: unknown', 'gstInvoices.makeRecordedPdf', { id: NOPE })
+  await write('makeRecordedPdf: bad input (zod)', 'gstInvoices.makeRecordedPdf', { id: 'nope' }, 'fallback')
+  // A new key is a fresh newId on each side: the row differs by its key, so this one is compared
+  // as a fall-back-free port only on the answer; leave it last.
+  await write('makeRecordedPdf: no key yet (new private key)', 'gstInvoices.makeRecordedPdf', { id: fid('g5Inokey'), acceptDifference: true })
+  await both(async (sql) => {
+    await sql`delete from invoice_line where invoice_id in ${sql([fid('g5Izero'), fid('g5Idiff'), fid('g5Inonum'), fid('g5Ibad'), fid('g5Inokey')])}`
+    await sql`delete from invoice where id in ${sql([fid('g5Izero'), fid('g5Idiff'), fid('g5Inonum'), fid('g5Ibad'), fid('g5Inokey')])}`
+    await sql`delete from order_note where order_id in ${sql([fid('g5O1'), fid('g5O2')])}`
+    await sql`delete from order_line where order_id in ${sql([fid('g5O1'), fid('g5O2')])}`
+    await sql`delete from "order" where id in ${sql([fid('g5O1'), fid('g5O2')])}`
+    if (f5Saved[0]) await sql`update invoice_settings set settings = ${sql.json(f5Saved[0].settings as never)} where store_id = ${storeId}`
+    else await sql`delete from invoice_settings where store_id = ${storeId}`
+    if (f5Apps == null) await sql`update store set apps = null where id = ${storeId}`
+    else await sql`update store set apps = ${sql.json(f5Apps as never)} where id = ${storeId}`
+    await sql`update store set storage = ${f5Storage === null ? null : sql.json(f5Storage as never)} where id = ${storeId}`
+  })
+  await fresh()
+}
+// ---- files5: shipments.manifestSheet (files5_manifest.rs). Paste inside the files5 section.
+// Needs one line in mask() (shared): a new manifest's id is random on each copy and it prints as
+// "Ref <first 8 hex>", and "Printed <time>" can cross a minute between the two calls:
+//   if (v.includes('Pickup manifest')) return v.replace(/Ref [0-9A-F]{8}/g, 'Ref <ref>').replace(/Printed \d{1,2} [A-Za-z]{3,4} \d{4}, \d{1,2}:\d{2} [ap]m/g, 'Printed <time>')
+// (put it before the newId check in mask's string branch).
+{
+  // Parcels with an order, not cancelled, oldest first (same ids on both copies).
+  const mships = (await oTs`select s.id, s.provider, s.order_id from shipment s join "order" o on o.id = s.order_id where s.store_id = ${storeId} and s.status <> 'cancelled' order by s.created_at, s.id limit 6`) as { id: string; provider: string; order_id: string }[]
+  const mIds = mships.map((m) => m.id)
+  // Everything in To be picked up (booked and on a pickup), or NOT_FOUND on both when none.
+  await write('manifestSheet: all of To be picked up', 'shipments.manifestSheet', {})
+  await write('manifestSheet: reprint of all of To be picked up (reuses)', 'shipments.manifestSheet', {})
+  if (mIds.length >= 2) {
+    // A manifest already on file for exactly these two (same id on both copies): reused, created 0.
+    const fixed = '01970000-0000-7000-8000-00000000f5a1'
+    const two = mIds.slice(0, 2)
+    const prov = mships[0]?.provider as string
+    await both(async (sql) => {
+      await sql`delete from shipment_manifest where id = ${fixed}`
+      await sql`insert into shipment_manifest (id, store_id, provider, pickup_id, shipment_ids, created_at) values (${fixed}, ${storeId}, ${prov}, null, ${sql.array(two, 'uuid')}, now() - interval '1 day')`
+    })
+    await fresh()
+    await write('manifestSheet: chosen two, manifest on file (reused, any order)', 'shipments.manifestSheet', { shipmentIds: [two[1], two[0]] })
+    await write('manifestSheet: chosen with a repeated id', 'shipments.manifestSheet', { shipmentIds: [...two, two[0]] })
+    // A Devanagari ship-to name prints as "?" in TS (printable), no fallback font.
+    const [addr] = (await oTs`select o.shipping_address_id as a, ad.name from "order" o join address ad on ad.id = o.shipping_address_id where o.id = ${mships[0]?.order_id ?? NOPE}`) as { a: string; name: string }[]
+    if (addr) {
+      await both(async (sql) => {
+        await sql`update address set name = ${'राम कुमार — Ram’s very long shipping name that will not fit the column'} where id = ${addr.a}`
+      })
+      await fresh()
+      await write('manifestSheet: Devanagari and long ship-to name', 'shipments.manifestSheet', { shipmentIds: two })
+      await both(async (sql) => {
+        await sql`update address set name = ${addr.name} where id = ${addr.a}`
+      })
+      await fresh()
+    }
+    // New manifests recorded per courier pickup (ids masked; the Ref line needs the mask above).
+    await write('manifestSheet: chosen six (records the new ones)', 'shipments.manifestSheet', { shipmentIds: mIds })
+    await write('manifestSheet: chosen six again (reprint, created 0)', 'shipments.manifestSheet', { shipmentIds: mIds })
+    await write('manifestSheet: one courier only', 'shipments.manifestSheet', { shipmentIds: mIds, provider: `  ${prov}  ` })
+    await write('manifestSheet: a courier none of them use', 'shipments.manifestSheet', { shipmentIds: mIds, provider: 'pw-no-courier' })
+    await both(async (sql) => {
+      await sql`delete from shipment_manifest where id = ${fixed}`
+    })
+    await fresh()
+  }
+  await write('manifestSheet: only an unknown id', 'shipments.manifestSheet', { shipmentIds: [NOPE] })
+  await write('manifestSheet: empty list (zod)', 'shipments.manifestSheet', { shipmentIds: [] }, 'fallback')
+  await write('manifestSheet: blank courier (zod)', 'shipments.manifestSheet', { provider: '   ' }, 'fallback')
+  await write('manifestSheet: not a uuid (zod)', 'shipments.manifestSheet', { shipmentIds: ['x'] }, 'fallback')
+  await write('manifestSheet: null list (zod)', 'shipments.manifestSheet', { shipmentIds: null }, 'fallback')
 }
 // ---- leftovers1 (unswept when written): the MCP consent page, oauthConsent.request / decide
 // (ba/oauth_consent.rs). Return addresses are built like JS `new URL` + `searchParams.set`: an

@@ -237,6 +237,10 @@ mod pdf_po;
 mod pdf_invoice;
 pub mod kit_routes_files;
 mod files4;
+mod files5_gst;
+mod files5_indiapost;
+mod files5_manifest;
+mod files5_pdfbounds;
 
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;

@@ -2,12 +2,12 @@
 //! - `serials.printStickers` (serial-stickers.service.ts `printStickerSheet`, core
 //!   `numbersToPrint`, invoices stickers/layout.ts + sticker-pdf.tsx);
 //! - `companyContracts.pdf` (`signedContractPdf` + contract-pdf.tsx), one page only;
-//! - `shipments.label` from the copy in the store's storage (`shipmentLabelFile`);
-//! - `shipments.labelSheet` (`printLabelSheet` + core `mergeLabelSheet`) for stored PDF labels
-//!   in the `original` and `a4x4` papers.
-//! Everything that would ask a courier (`getLabel`), fetch a public label link, trim a label to its
-//! drawing (the thermal papers run pdf-lib's content-stream interpreter), embed a PNG/JPEG label,
-//! break a page, or print Devanagari/CJK hands back before any write and before the heavy budget.
+//! - `shipments.label` (`shipmentLabelFile`): the stored copy, the courier's `getLabel`, the public
+//!   link (files round 5);
+//! - `shipments.labelSheet` (`printLabelSheet` + core `mergeLabelSheet`) in every paper: the
+//!   thermal ones trim each label to its drawing with files5_pdfbounds.rs (files round 5).
+//! A PNG/JPEG label, a page break, or Devanagari/CJK text hands back before any write and before
+//! the heavy budget.
 use super::pdf_draw::{bx, render, st, stack, tx, Abs, PageSpec, N, Rgb, TA};
 use super::pdf_font::{fonts, Family};
 use super::{query_c, query_opt_c, In, R};
@@ -573,105 +573,224 @@ fn keyed_label_url(u: &str) -> bool {
     host.ends_with("delhivery.com") && rest[host_end..].starts_with("/api/p/packing_slip")
 }
 
-/// `shipments.label` once the shipment is known: the stored copy, else hand back (the courier's
-/// `getLabel`, the public link, or TS's 404 when no courier can give it).
+/// `labelOnDemand`: couriers whose label is fetched when printed (RapidShyp).
+fn label_on_demand(provider: &str) -> bool {
+    provider == "rapidshyp"
+}
+
+/// `fetchPublicLabel(url)`: the courier's public label link through the SSRF guard (15 s, 10 MB,
+/// three redirects). Ok(Err(..)) is the error TS throws with its words ("Label link answered
+/// 404", "Label file too large"); a network failure or a blocked address hands back, since JS's
+/// error text cannot be matched.
+async fn public_label(url: &str) -> R<Result<Vec<u8>, super::courier_core::CourierErr>> {
+    use super::courier_core::CourierErr;
+    let opts = super::outside::Opts { headers: &[], timeout: std::time::Duration::from_millis(15_000), max_redirects: 3, allow_http: false };
+    let f = super::outside::safe_send("GET", url, None, &opts).await.map_err(|_| back("public label link: fetch failed or blocked (JS error text)"))?;
+    if !(200..300).contains(&f.status) {
+        return Ok(Err(CourierErr::Plain(format!("Label link answered {}", f.status))));
+    }
+    Ok(match super::outside::read_capped(f, 10 * 1024 * 1024).await {
+        Some(b) => Ok(b),
+        None => Err(CourierErr::Plain("Label file too large".into())),
+    })
+}
+
+/// `staffLabelMessage`: the order number staff know instead of the waybill.
+fn staff_label_message(message: &str, waybill: &str, number: i64) -> String {
+    let awb = format!("AWB {waybill}");
+    if message.contains(&awb) {
+        message.replace(&awb, &format!("#{number} ({awb})"))
+    } else {
+        message.replace(waybill, &format!("#{number}"))
+    }
+}
+
+/// `shipments.label` (`shipmentLabelFile`) once courier_flows3 found the shipment: the stored
+/// copy, else the courier's `getLabel` with the store's saved key, else (RapidShyp) the public
+/// link kept from booking; a courier refusal is TS's 400 with the order number in its words.
 pub(super) async fn shipment_label_file(ctx: &Ctx<'_>, raw_id: &str) -> R<V> {
-    let provider = super::storage::provider_for(ctx).await?;
-    match provider.get(&label_key(ctx.scope.member.store_id, raw_id)).await? {
-        Some(bytes) => Ok(V::file(format!("label-{raw_id}.pdf"), "application/pdf", bytes)),
-        None => Err(back("shipments.label: no stored copy (courier getLabel / public link)")),
+    use super::courier_core::{self as cc, CourierErr};
+    let id: Uuid = super::kit::id(raw_id)?;
+    // `select().from(shipment).where(eq(shipment.id, id))`: the store comes from RLS, as in TS.
+    let row = query_opt_c(ctx, r#"select "provider", "waybill", "provider_ref", "label_url", "order_id" from "shipment" where "shipment"."id" = $1"#, &[&id]).await?;
+    let not_found = || Out::Err(RpcError::new("NOT_FOUND", 404, "No label on file for this shipment."));
+    let Some(row) = row else { return Err(not_found()) };
+    let file = |b: Vec<u8>| V::file(format!("label-{raw_id}.pdf"), "application/pdf", b);
+    let provider_id: String = row.get(0);
+    let waybill: String = row.get(1);
+    let provider_ref: Option<String> = row.get(2);
+    let saved: Option<String> = row.get(3);
+    let order_id: Option<Uuid> = row.get(4);
+    let storage = super::storage::provider_for(ctx).await?;
+    // `if (stored) return stored`: an empty file is still a Uint8Array, so it is returned too.
+    if let Some(bytes) = storage.get(&label_key(ctx.scope.member.store_id, raw_id)).await? {
+        return Ok(file(bytes));
+    }
+    let Some(provider) = cc::connected(ctx, &provider_id).await? else { return Err(not_found()) };
+    if !provider.has("getLabel") {
+        return Err(not_found());
+    }
+    let cref = serde_json::json!({ "waybill": waybill, "providerRef": provider_ref });
+    let err = match provider.get_label(&waybill, Some(&cref)).await {
+        Ok(b) => return Ok(file(b)),
+        Err(CourierErr::Port(why)) => return Err(back(why)),
+        Err(e) => e,
+    };
+    if let Some(s) = saved.as_deref().filter(|s| label_on_demand(&provider_id) && s.starts_with("https://") && !keyed_label_url(s)) {
+        // `fetchPublicLabel(saved).catch(() => null)`: any failure is just no file.
+        if let Ok(Ok(b)) = public_label(s).await {
+            return Ok(file(b));
+        }
+    }
+    match err {
+        CourierErr::Courier { kind, provider, message, status, detail, reason } if message.contains(&waybill) => {
+            let number = match order_id {
+                Some(o) => query_opt_c(ctx, r#"select "number" from "order" where "order"."id" = $1"#, &[&o]).await?.map(|r| r.get::<_, i32>(0) as i64),
+                None => None,
+            };
+            let message = match number {
+                Some(n) => staff_label_message(&message, &waybill, n),
+                None => message,
+            };
+            Err(cc::to_rpc(CourierErr::Courier { kind, provider, message, status, detail, reason }))
+        }
+        // An ordinary Error re-thrown by `courierToRpc`: TS answers 500.
+        CourierErr::Plain(_) => Err(back("shipments.label: a plain error from getLabel (TS answers 500)")),
+        e => Err(cc::to_rpc(e)),
     }
 }
 
 const PT_PER_MM: f64 = 72.0 / 25.4;
 
-/// Embeds every drawn page of each PDF as a Form XObject and places them four to an A4 sheet as
-/// `mergeLabelSheet(.., 'a4x4')` does with pdf-lib (`embedPages` + `drawPage`).
-fn a4_label_sheet(files: &[Vec<u8>]) -> Result<Vec<u8>, String> {
+/// One label page ready to embed: its page dictionary id in the merged document, the
+/// `embedPage` bounding box (left, bottom, right, top) and the page's content bytes.
+struct Embed {
+    resources: Option<lopdf::Object>,
+    content: Vec<u8>,
+    bbox: (f64, f64, f64, f64),
+}
+
+/// `mergeLabelSheet(files, format)` for the fitted papers (`a4x4`, `thermal4x6`,
+/// `thermal100x150`): every drawn page embedded as a Form XObject (pdf-lib's `embedPages`: the
+/// thermal papers with the box trimmed to the drawing, A4 with `fullPageBoundingBox`, which is
+/// the MediaBox's size from 0,0 even when the MediaBox starts elsewhere) and placed by
+/// `layoutLabelPages`. Ok((pdf, unreadable indexes)); Err(reason) hands back.
+fn fitted_label_sheet(files: &[Vec<u8>], format: &str) -> Result<(Option<Vec<u8>>, Vec<usize>), String> {
+    use super::files5_pdfbounds as pb;
     use lopdf::{Dictionary, Document, Object, Stream};
+    let trim = format.starts_with("thermal");
     let mut out = Document::with_version("1.7");
     let pages_id = out.new_object_id();
-    // (xobject id, width, height)
     let mut sources: Vec<(lopdf::ObjectId, f64, f64)> = Vec::new();
-    for bytes in files {
-        let mut src = Document::load_mem(bytes).map_err(|e| format!("label load: {e}"))?;
+    let mut unreadable = Vec::new();
+    for (fi, bytes) in files.iter().enumerate() {
+        let mut src = match Document::load_mem(bytes) {
+            Ok(d) => d,
+            // pdf-lib finds no catalog in a file with no object at all either: unreadable there too.
+            Err(_) if !bytes.windows(3).any(|w| w == b"obj") => {
+                unreadable.push(fi);
+                continue;
+            }
+            Err(e) => return Err(format!("a label lopdf cannot read (pdf-lib may): {e}")),
+        };
         if src.trailer.get(b"Encrypt").is_ok() {
-            return Err("encrypted label PDF".into());
+            return Err("an encrypted label (pdf-lib loads it with ignoreEncryption)".into());
         }
         src.renumber_objects_with(out.max_id + 1);
         let page_ids: Vec<lopdf::ObjectId> = src.get_pages().values().copied().collect();
-        let mut forms = Vec::new();
+        let mut embeds: Vec<Embed> = Vec::new();
+        let mut bad = false;
         for pid in page_ids {
             let dict = src.get_dictionary(pid).map_err(|e| format!("page: {e}"))?.clone();
+            // `p.node.Contents() !== undefined`.
             if dict.get(b"Contents").is_err() {
                 continue;
             }
-            // Inherited Resources and MediaBox (pdf-lib embeds the page's MediaBox by default).
-            let mut res: Option<Object> = None;
-            let mut media: Option<Vec<f64>> = None;
-            let mut cur = Some(dict.clone());
-            let mut guard = 0;
-            while let Some(d) = cur {
-                if res.is_none() {
-                    res = d.get(b"Resources").ok().cloned();
-                }
-                if media.is_none() {
-                    if let Ok(m) = d.get(b"MediaBox") {
-                        let arr = match m {
-                            Object::Reference(r) => src.get_object(*r).and_then(Object::as_array).ok().cloned(),
-                            o => o.as_array().ok().cloned(),
-                        };
-                        media = arr.map(|a| a.iter().filter_map(|x| x.as_float().ok().map(f64::from).or_else(|| x.as_i64().ok().map(|n| n as f64))).collect());
-                    }
-                }
-                guard += 1;
-                cur = if guard > 32 { None } else { d.get(b"Parent").and_then(Object::as_reference).ok().and_then(|p| src.get_dictionary(p).ok().cloned()) };
+            // `embedPages` decodes every content stream; a filter pdf-lib cannot decode throws.
+            if !pb::page_streams_decodable(&src, &dict)? {
+                bad = true;
+                break;
             }
-            let m = media.filter(|m| m.len() == 4).ok_or("label page without a MediaBox")?;
-            let (l, b, r, t) = (m[0].min(m[2]), m[1].min(m[3]), m[0].max(m[2]), m[1].max(m[3]));
-            if dict.get(b"Rotate").and_then(Object::as_i64).unwrap_or(0) % 360 != 0 {
-                return Err("rotated label page".into());
-            }
-            let content = src.get_page_content(pid);
+            let bbox = if trim {
+                let crop = match pb::page_box(&src, &dict, b"CropBox")? {
+                    Some(c) => Some(c),
+                    None => pb::page_box(&src, &dict, b"MediaBox")?,
+                };
+                // No MediaBox: `getMediaBox()` reads `.asRectangle()` of undefined and throws.
+                let Some(crop) = crop else {
+                    bad = true;
+                    break;
+                };
+                let content = pb::label_content_bounds(&src, &dict, crop)?;
+                let b = pb::trim_to_content(crop, content);
+                (b.0, b.1, b.0 + b.2, b.1 + b.3)
+            } else {
+                let Some(m) = pb::page_box(&src, &dict, b"MediaBox")? else {
+                    bad = true;
+                    break;
+                };
+                (0.0, 0.0, m.2, m.3)
+            };
+            let resources = pb::inherited(&src, &dict, b"Resources").cloned();
+            embeds.push(Embed { resources, content: src.get_page_content(pid), bbox });
+        }
+        if bad || embeds.is_empty() {
+            // TS: `throw new Error('No label page')` or the embed throws; caught as unreadable.
+            unreadable.push(fi);
+            continue;
+        }
+        out.max_id = out.max_id.max(src.max_id);
+        for (k, v) in std::mem::take(&mut src.objects) {
+            out.objects.insert(k, v);
+        }
+        for e in embeds {
+            let (l, b, r, t) = e.bbox;
             let mut fd = Dictionary::new();
             fd.set("Type", Object::Name(b"XObject".to_vec()));
             fd.set("Subtype", Object::Name(b"Form".to_vec()));
             fd.set("BBox", Object::Array(vec![Object::Real(l), Object::Real(b), Object::Real(r), Object::Real(t)]));
             fd.set("Matrix", Object::Array(vec![Object::Integer(1), Object::Integer(0), Object::Integer(0), Object::Integer(1), Object::Real(-l), Object::Real(-b)]));
-            if let Some(res) = res {
+            if let Some(res) = e.resources {
                 fd.set("Resources", res);
             }
-            forms.push((Stream::new(fd, content), r - l, t - b));
-        }
-        if forms.is_empty() {
-            return Err("a label PDF with no drawn page (TS marks it unreadable)".into());
-        }
-        out.max_id = out.max_id.max(src.max_id);
-        for (k, v) in src.objects {
-            out.objects.insert(k, v);
-        }
-        for (s, w, h) in forms {
-            let id = out.add_object(s);
-            sources.push((id, w, h));
+            let id = out.add_object(Stream::new(fd, e.content));
+            sources.push((id, r - l, t - b));
         }
     }
-    let (a4w, a4h) = (210.0 * PT_PER_MM, 297.0 * PT_PER_MM);
-    let (margin, gap) = (5.0 * PT_PER_MM, 5.0 * PT_PER_MM);
-    let cw = (a4w - 2.0 * margin - gap) / 2.0;
-    let ch = (a4h - 2.0 * margin - gap) / 2.0;
-    let mut cells = Vec::new();
-    for row in 0..2 {
-        for col in 0..2 {
-            cells.push((margin + col as f64 * (cw + gap), a4h - margin - (row + 1) as f64 * ch - row as f64 * gap));
-        }
+    if sources.is_empty() {
+        return Ok((None, unreadable));
     }
-    let sheets = sources.len().div_ceil(4);
+    // `labelSheetSize` + `sheetCells`.
+    let mm = |n: f64| n * PT_PER_MM;
+    let (sheet_w, sheet_h, cells): (f64, f64, Vec<(f64, f64, f64, f64)>) = match format {
+        "a4x4" => {
+            let (a4w, a4h) = (mm(210.0), mm(297.0));
+            let (margin, gap) = (mm(5.0), mm(5.0));
+            let cw = (a4w - 2.0 * margin - gap) / 2.0;
+            let ch = (a4h - 2.0 * margin - gap) / 2.0;
+            let mut cells = Vec::new();
+            for row in 0..2 {
+                for col in 0..2 {
+                    cells.push((margin + col as f64 * (cw + gap), a4h - margin - (row + 1) as f64 * ch - row as f64 * gap, cw, ch));
+                }
+            }
+            (a4w, a4h, cells)
+        }
+        _ => {
+            let (w, h) = if format == "thermal100x150" { (mm(100.0), mm(150.0)) } else { (mm(101.6), mm(152.4)) };
+            let m = mm(2.0);
+            (w, h, vec![(m, m, w - 2.0 * m, h - 2.0 * m)])
+        }
+    };
+    let per = cells.len();
+    let sheets = sources.len().div_ceil(per);
     let mut kids = Vec::new();
     for s in 0..sheets {
         let mut ops = String::new();
         let mut xo = Dictionary::new();
-        for (j, (id, w, h)) in sources.iter().enumerate().skip(s * 4).take(4) {
-            let (bx_, by_) = cells[j % 4];
+        for (j, (id, w, h)) in sources.iter().enumerate().skip(s * per).take(per) {
+            // `fitInBox`.
+            let (bx_, by_, cw, ch) = cells[j % per];
             let upright = (cw / w).min(ch / h);
             let turned = (cw / h).min(ch / w);
             let rotate = turned > upright + 1e-9;
@@ -692,7 +811,7 @@ fn a4_label_sheet(files: &[Vec<u8>]) -> Result<Vec<u8>, String> {
         let mut d = Dictionary::new();
         d.set("Type", Object::Name(b"Page".to_vec()));
         d.set("Parent", Object::Reference(pages_id));
-        d.set("MediaBox", Object::Array(vec![Object::Integer(0), Object::Integer(0), Object::Real(a4w), Object::Real(a4h)]));
+        d.set("MediaBox", Object::Array(vec![Object::Integer(0), Object::Integer(0), Object::Real(sheet_w), Object::Real(sheet_h)]));
         d.set("Contents", Object::Reference(content_id));
         d.set("Resources", Object::Dictionary(res));
         kids.push(Object::Reference(out.add_object(d)));
@@ -714,12 +833,68 @@ fn a4_label_sheet(files: &[Vec<u8>]) -> Result<Vec<u8>, String> {
     out.trailer.set("Root", Object::Reference(cat_id));
     let mut buf = Vec::new();
     out.save_to(&mut buf).map_err(|e| format!("save: {e}"))?;
-    Ok(buf)
+    Ok((Some(buf), unreadable))
 }
 
-/// `shipments.labelSheet`: heavy('export'), the store's shipments, each label from the stored
-/// copy, joined as `original` (pages copied) or `a4x4`. A read (READ_PATHS): no activity row.
+/// `NOT_READY` and `notReady`: the courier's "no label for it yet".
+fn not_ready(e: &super::courier_core::CourierErr) -> bool {
+    use super::courier_core::CourierErr;
+    let re = regex::Regex::new(r"(?i)\bno label\b|label (?:is )?not (?:yet )?(?:ready|generated|available)").expect("regex");
+    match e {
+        CourierErr::Courier { detail, message, .. } => detail.as_ref().and_then(|d| d.get("code")).and_then(Value::as_str) == Some("label_not_ready") || re.is_match(message),
+        CourierErr::Plain(m) => re.is_match(m),
+        CourierErr::Port(_) => false,
+    }
+}
+/// `retryable`: worth one more try after 1.5 s.
+fn retryable(e: &super::courier_core::CourierErr) -> bool {
+    use super::courier_core::{CourierErr, Kind};
+    not_ready(e) || matches!(e, CourierErr::Courier { kind: Kind::Timeout | Kind::Unavailable | Kind::RateLimited, .. })
+}
+
+/// One row of `printLabelSheet`'s query.
+struct LabelRow {
+    id: String,
+    provider: String,
+    waybill: String,
+    provider_ref: Option<String>,
+    saved: Option<String>,
+    url: String,
+}
+
+/// `printLabelSheet`'s `read(row)`: Ok(None) when the courier has none, Ok(Err) what TS throws.
+async fn read_label(ctx: &Ctx<'_>, storage: &super::storage::Provider, row: &LabelRow) -> R<Result<Option<Vec<u8>>, super::courier_core::CourierErr>> {
+    use super::courier_core::{self as cc, CourierErr};
+    if row.url == stored_label_url(&row.id) || keyed_label_url(&row.url) {
+        if let Some(b) = storage.get(&label_key(ctx.scope.member.store_id, &row.id)).await? {
+            return Ok(Ok(Some(b)));
+        }
+        let Some(provider) = cc::connected(ctx, &row.provider).await? else { return Ok(Ok(None)) };
+        if !provider.has("getLabel") {
+            return Ok(Ok(None));
+        }
+        let fallback = row.saved.as_deref().filter(|s| s.starts_with("https://") && !keyed_label_url(s));
+        let cref = serde_json::json!({ "waybill": row.waybill, "providerRef": row.provider_ref });
+        return match provider.get_label(&row.waybill, Some(&cref)).await {
+            Ok(b) => Ok(Ok(Some(b))),
+            Err(CourierErr::Port(why)) => Err(back(why)),
+            Err(e) => match fallback {
+                Some(f) if label_on_demand(&row.provider) => Ok(public_label(f).await?.map(Some)),
+                _ => Ok(Err(e)),
+            },
+        };
+    }
+    Ok(public_label(&row.url).await?.map(Some))
+}
+
+/// `shipments.labelSheet` (`printLabelSheet` + `collectLabelFiles` + `mergeLabelSheet`): the
+/// store's shipments, each label from the stored copy, the courier's `getLabel`, or the public
+/// link (a timeout, busy courier or label not ready asked once more after 1.5 s), joined as
+/// `original` (pages copied), `a4x4`, or a thermal paper with each label trimmed to its drawing.
+/// A read (READ_PATHS): no activity row. TS spends heavy('export') before reading; here every
+/// label is read first (reads only) so that a hand-back never spends the budget twice.
 pub async fn label_sheet(ctx: &Ctx<'_>, i: In) -> R<V> {
+    use super::courier_core as cc;
     i.object(false)?;
     let ids = i.opt_arr("ids", 1, 100, super::input::uuid_item)?.ok_or_else(|| back("input: ids (TS gives the Zod error)"))?;
     let format = i.opt_enum("format", &["thermal4x6", "thermal100x150", "a4x4", "original"])?.ok_or_else(|| back("input: format (TS gives the Zod error)"))?;
@@ -736,13 +911,15 @@ pub async fn label_sheet(ctx: &Ctx<'_>, i: In) -> R<V> {
     let uuids: Vec<Uuid> = unique.iter().map(|s| super::kit::id(s)).collect::<R<_>>()?;
     let rows = query_c(
         ctx,
-        r#"select "shipment"."id"::text, "order"."number", "shipment"."status", "shipment"."provider", "shipment"."label_url" from "shipment" left join "order" on "order"."id" = "shipment"."order_id" where ("shipment"."store_id" = $1 and "shipment"."id" = any($2))"#,
+        r#"select "shipment"."id"::text, "order"."number", "shipment"."status", "shipment"."provider", "shipment"."label_url", "shipment"."waybill", "shipment"."provider_ref" from "shipment" left join "order" on "order"."id" = "shipment"."order_id" where ("shipment"."store_id" = $1 and "shipment"."id" = any($2))"#,
         &[&store, &uuids],
     )
     .await?;
     let registry = super::orders_get::Registry(super::kit::installed(ctx).await?);
-    let mut storage: Option<super::storage::Provider> = None;
-    let mut files: Vec<(String, Vec<u8>)> = Vec::new();
+    let courier_of = |provider: &str| -> R<String> { registry.get(provider).map(|(l, _)| l.to_string()).ok_or_else(|| back("courier name of an app not connected (catalogue name)")) };
+    let storage = super::storage::provider_for(ctx).await?;
+    // (shipment id, order number, courier) of each file, in order.
+    let mut files: Vec<(String, Option<i32>, String, Vec<u8>)> = Vec::new();
     let mut skipped: Vec<V> = Vec::new();
     for id in &unique {
         let Some(r) = rows.iter().find(|r| r.get::<_, String>(0) == *id) else {
@@ -753,64 +930,82 @@ pub async fn label_sheet(ctx: &Ctx<'_>, i: In) -> R<V> {
         let status: String = r.get(2);
         let provider: String = r.get(3);
         let saved: Option<String> = r.get(4);
-        let skip = |reason: &str| -> R<V> {
-            let courier = registry.get(&provider).map(|(l, _)| l.to_string()).ok_or_else(|| back("courier name of an app not connected (catalogue name)"))?;
-            Ok(V::obj().set("shipmentId", id.as_str()).set("orderNumber", number.map(|n| V::I(n as i64)).unwrap_or(V::Null)).set("reason", reason).set("courier", courier).build())
+        let courier = courier_of(&provider)?;
+        let skip = |reason: &str, detail: Option<String>| -> V {
+            let mut o = V::obj().set("shipmentId", id.as_str()).set("orderNumber", number.map(|n| V::I(n as i64)).unwrap_or(V::Null)).set("reason", reason).set("courier", courier.as_str());
+            if let Some(d) = detail.filter(|d| !d.is_empty()) {
+                o = o.set("detail", d);
+            }
+            o.build()
         };
         if status == "cancelled" {
-            skipped.push(skip("cancelled")?);
+            skipped.push(skip("cancelled", None));
             continue;
         }
         // `shipmentLabelUrl`.
-        let url = if provider == "rapidshyp" {
+        let url = if label_on_demand(&provider) {
             Some(stored_label_url(id))
         } else {
             saved.as_ref().map(|u| if keyed_label_url(u) { stored_label_url(id) } else { u.clone() })
         };
         let Some(url) = url else {
-            skipped.push(skip("no_label")?);
+            skipped.push(skip("no_label", None));
             continue;
         };
-        if url != stored_label_url(id) {
-            return Err(back("labelSheet: a courier's public label link (outside fetch)"));
-        }
-        if storage.is_none() {
-            storage = Some(super::storage::provider_for(ctx).await?);
-        }
-        let key = label_key(store, id);
-        let got = match storage.as_ref() {
-            Some(p) => p.get(&key).await?,
-            None => None,
+        let row = LabelRow { id: id.clone(), provider: provider.clone(), waybill: r.get(5), provider_ref: r.get(6), saved, url };
+        let got = match read_label(ctx, &storage, &row).await? {
+            Err(e) if retryable(&e) => {
+                tokio::time::sleep(std::time::Duration::from_millis(1500)).await;
+                read_label(ctx, &storage, &row).await?
+            }
+            other => other,
         };
         match got {
-            None => return Err(back("labelSheet: no stored copy (courier getLabel)")),
-            Some(b) if b.is_empty() => skipped.push(skip("no_label")?),
-            Some(b) => files.push((id.clone(), b)),
+            Ok(Some(b)) if !b.is_empty() => files.push((id.clone(), number, courier.clone(), b)),
+            Ok(_) => skipped.push(skip("no_label", None)),
+            Err(e) => {
+                let reason = if not_ready(&e) { "no_label" } else { "failed" };
+                skipped.push(skip(reason, Some(cc::describe_for_staff(&e))));
+            }
         }
     }
-    if format.starts_with("thermal") && !files.is_empty() {
-        return Err(back("labelSheet: thermal paper trims each label to its drawing (pdf-lib content interpreter)"));
-    }
-    for (_, b) in &files {
+    for (_, _, _, b) in &files {
         let png = b.starts_with(&[0x89, 0x50, 0x4e, 0x47]);
         let jpg = b.starts_with(&[0xff, 0xd8, 0xff]);
         if png || jpg {
             return Err(back("labelSheet: an image label (pdf-lib embeds it)"));
         }
-        let d = lopdf::Document::load_mem(b).map_err(|_| back("labelSheet: a label lopdf cannot read (pdf-lib may)"))?;
-        if d.trailer.get(b"Encrypt").is_ok() {
-            return Err(back("labelSheet: an encrypted label"));
-        }
     }
-    let pdf = if files.is_empty() {
-        None
+    let bytes: Vec<Vec<u8>> = files.iter().map(|f| f.3.clone()).collect();
+    let (pdf, unreadable): (Option<Vec<u8>>, Vec<usize>) = if bytes.is_empty() {
+        (None, vec![])
     } else if format == "original" {
-        Some(super::files_out::merge_pdfs(&files.iter().map(|f| f.1.clone()).collect::<Vec<_>>())?)
+        let mut bad = Vec::new();
+        let mut good = Vec::new();
+        let mut pages = 0usize;
+        for (k, b) in bytes.iter().enumerate() {
+            match lopdf::Document::load_mem(b) {
+                Ok(d) if d.trailer.get(b"Encrypt").is_ok() => return Err(back("labelSheet: an encrypted label")),
+                Ok(d) => {
+                    pages += d.get_pages().len();
+                    good.push(b.clone());
+                }
+                Err(_) if !b.windows(3).any(|w| w == b"obj") => bad.push(k),
+                Err(_) => return Err(back("labelSheet: a label lopdf cannot read (pdf-lib may)")),
+            }
+        }
+        // `if (out.getPageCount() === 0) return { pdf: null }`.
+        let pdf = if pages == 0 { None } else { Some(super::files_out::merge_pdfs(&good)?) };
+        (pdf, bad)
     } else {
-        Some(a4_label_sheet(&files.iter().map(|f| f.1.clone()).collect::<Vec<_>>()).map_err(|e| back(format!("labelSheet a4x4: {e}")))?)
+        fitted_label_sheet(&bytes, &format).map_err(|e| back(format!("labelSheet {format}: {e}")))?
     };
     super::heavy::heavy(ctx, "export").await?;
-    let printed = files.len() as i64;
+    for k in &unreadable {
+        let (sid, number, courier, _) = &files[*k];
+        skipped.push(V::obj().set("shipmentId", sid.as_str()).set("orderNumber", number.map(|n| V::I(n as i64)).unwrap_or(V::Null)).set("reason", "unreadable").set("courier", courier.as_str()).build());
+    }
+    let printed = (files.len() - unreadable.len()) as i64;
     let file = match pdf {
         Some(b) => V::file(format!("labels-{}.pdf", day_key_now()), "application/pdf", b),
         None => V::Null,
