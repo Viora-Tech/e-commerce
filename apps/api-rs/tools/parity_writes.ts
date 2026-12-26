@@ -665,6 +665,11 @@ function firstDiff(a: unknown, b: unknown, at = ''): string | null {
       if (d) return d
     }
   }
+  if (typeof a === 'string' && typeof b === 'string' && (a.length > 240 || b.length > 240)) {
+    let k = 0
+    while (k < a.length && a[k] === b[k]) k++
+    return `${at || '(root)'} differs at char ${k}: ts=…${JSON.stringify(a.slice(Math.max(0, k - 80), k + 160))} rs=…${JSON.stringify(b.slice(Math.max(0, k - 80), k + 160))}`
+  }
   return `${at || '(root)'}: ts=${JSON.stringify(a)?.slice(0, 240)} rs=${JSON.stringify(b)?.slice(0, 240)}`
 }
 const sortMeta = (b: unknown) => {
