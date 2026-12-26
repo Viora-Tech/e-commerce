@@ -10944,7 +10944,7 @@ if (want('billing2')) {
   await clear()
   await fresh()
   await bwrite('billing.choose: no plan row (TS commits the row before refusing)', 'billing.choose', { plan: 'pro', interval: 'month' }, 'fallback')
-  await bwrite('billing.buyApp: priced app, no plan row', 'billing.buyApp', { pluginId: 'google-search-console' }, 'fallback')
+  await bwrite('billing.buyApp: priced app, no plan row', 'billing.buyApp', { pluginId: 'google-search-console' }) // billing3 ports it
 
   // 2. An active Growth month half used, founding offer taken, bills, fee bills, AI use.
   await clear()
