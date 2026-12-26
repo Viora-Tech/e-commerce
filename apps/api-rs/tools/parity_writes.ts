@@ -6519,6 +6519,7 @@ if (want('money18')) {
     for (const v of [V1, V2]) {
       await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved)
         select ${randomUUID()}, ${storeId}, ${v}, ${LOC}, 20, 10 where not exists (select 1 from inventory_level where variant_id = ${v} and location_id = ${LOC})`
+      await sql`update inventory_level set on_hand = greatest(on_hand, reserved + 30) where variant_id = ${v} and location_id = ${LOC}`
     }
     await sql`insert into address (id, store_id, name, line1, city, state_code, pincode, phone) values
       (${m('A1')}, ${storeId}, 'Parity M8', '1 Test Road', 'Delhi', 'DL', '110001', '9999900008')`
