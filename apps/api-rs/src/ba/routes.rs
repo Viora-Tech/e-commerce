@@ -385,26 +385,42 @@ async fn sign_in_otp(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -> R
         return Err(fallback("non-ASCII email (JS lowercasing)"));
     }
     let email = email.to_ascii_lowercase();
-    let identifier = format!("sign-in-otp-{email}");
     let now = now_ms();
+    let (session, user) = match otp_sign_in(db, cfg, req, &email, otp, now).await? {
+        Ok(signed) => signed,
+        Err(code) => return Ok(otp_err(code)),
+    };
+    let sess = Sess { session, user: user.clone() };
+    let mut out = Reply::new();
+    store::set_session_cookie(cfg, req, &mut out, secret, &sess, None, now);
+    Ok(out.json(json!({ "token": sess.token(), "user": user })))
+}
+
+/// The `/sign-in/email-otp` check and sign-in (plugins/email-otp/routes.ts), shared by the
+/// Better Auth route and `mobileAuth.verifyCode` (`auth.api.signInEmailOTP`): `email` already
+/// lower-cased ASCII. Ok(Ok((session, user))) signed in; Ok(Err(code)) the plugin's refusal
+/// (`OTP_EXPIRED`, `INVALID_OTP`, `TOO_MANY_ATTEMPTS`). Every step runs on its own (no
+/// transaction) like Better Auth, so a wrong code's spent attempt is kept whatever follows.
+pub(super) async fn otp_sign_in(db: &store::Db, cfg: &Config, req: &Req, email: &str, otp: &str, now: chrono::DateTime<chrono::Utc>) -> Result<Result<(Value, Value), &'static str>, Out> {
+    let identifier = format!("sign-in-otp-{email}");
 
     // findVerificationValue (also drops every expired row), then the atomic consume.
     if let Some((_, exp)) = store::find_verification(db, &identifier, now).await.map_err(fb)? {
         if exp < now {
             store::delete_verification(db, &identifier).await.map_err(fb)?;
-            return Ok(otp_err("OTP_EXPIRED"));
+            return Ok(Err("OTP_EXPIRED"));
         }
     }
     let Some((value, expires)) = store::consume_verification(db, &identifier).await.map_err(fb)? else {
-        return Ok(otp_err("INVALID_OTP"));
+        return Ok(Err("INVALID_OTP"));
     };
     if expires < now {
-        return Ok(otp_err("INVALID_OTP"));
+        return Ok(Err("INVALID_OTP"));
     }
     let (stored, attempts) = split_last_colon(&value);
     let used = parse_attempts(attempts);
     if used.map(|u| u >= 3).unwrap_or(false) {
-        return Ok(otp_err("TOO_MANY_ATTEMPTS"));
+        return Ok(Err("TOO_MANY_ATTEMPTS"));
     }
     if !ct_eq_any(otp, stored) {
         let next = used.map(|u| (u + 1).to_string()).unwrap_or_else(|| "NaN".into());
@@ -413,10 +429,10 @@ async fn sign_in_otp(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -> R
             .await
             .map_err(dbe)?;
         db.execute(&ins, &[&store::gen_id(), &identifier, &format!("{stored}:{next}"), &expires, &now]).await.map_err(dbe)?;
-        return Ok(otp_err("INVALID_OTP"));
+        return Ok(Err("INVALID_OTP"));
     }
 
-    let user = match store::find_user_by_email(db, &email).await.map_err(fb)? {
+    let user = match store::find_user_by_email(db, email).await.map_err(fb)? {
         None => {
             // createUser: email verified, empty name, no photo (the create hook drops it).
             // rust-api-ok: USER_RET is a fixed column list
@@ -439,16 +455,13 @@ async fn sign_in_otp(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -> R
             let st3 = db.prepare_cached(&sql).await.map_err(dbe)?;
             match db.query_opt(&st3, &[&id, &now]).await.map_err(dbe)? {
                 Some(row) => store::user_json_prefixed(&row, "u_"),
-                None => return Ok(otp_err("INVALID_OTP")),
+                None => return Ok(Err("INVALID_OTP")),
             }
         }
     };
     let user_id = user.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
     let session = open_session(db, cfg, req, &user_id, "/sign-in/email-otp", now).await?;
-    let sess = Sess { session, user: user.clone() };
-    let mut out = Reply::new();
-    store::set_session_cookie(cfg, req, &mut out, secret, &sess, None, now);
-    Ok(out.json(json!({ "token": sess.token(), "user": user })))
+    Ok(Ok((session, user)))
 }
 
 /// `createSession` + the `session.create.after` hook (`recordMemberSignIn`).

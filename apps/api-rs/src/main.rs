@@ -121,6 +121,10 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
     if ba::people::handles(path) {
         return ba::people::call(st, path, headers, input).await;
     }
+    // The mobile app's email-code sign-in (`base` procedures, no session).
+    if ba::people_auth::handles(path) {
+        return ba::people_auth::call(st, path, headers, input).await;
+    }
     // `signInPage.options` (a `base` procedure): public, no session or store.
     if path == "signInPage.options" {
         return procs::kit_writes_store::sign_in_page_options();

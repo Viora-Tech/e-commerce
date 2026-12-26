@@ -1712,3 +1712,25 @@ section schema ported). Sweep: `PW_ONLY=themes2`: 41/41 match, answers 35/35, DB
 harness gives TS the `{themes}-convert` queue and masks new v4 custom-section ids; a publish of a
 draft the crate cannot parse hands back like its save). Zod programs `zod/in_lq_*.json` are
 hand-written; regenerate with `tools/zod_input.ts` (see the handoff note).
+
+## Inbox and account last round (unswept, 26 Dec)
+
+Answered from Rust: `inbox.list`, `inbox.get`, `inbox.panel`, `inbox.markSeen`, `inbox.assign`,
+`inbox.takeOver`, `inbox.setStatus`, `inbox.typing`, `inbox.send` (text, note, product, discount,
+image), `inbox.settings.save`, `inbox.training.choose`, `inbox.knowledge.bringOver`,
+`inbox.aiAvailable` (`procs/inbox_writes.rs`); `account.notifications`,
+`account.updateNotifications`, `account.sendPushTest`, `account.removeAvatar`
+(`procs/account_writes.rs`); `mobileAuth.requestCode`, `mobileAuth.verifyCode`
+(`ba/people_auth.rs`, sharing the `/sign-in/email-otp` check with `ba/routes.rs` through
+`otp_sign_in`). Live updates (seen, typing, assigned, messages, status) are `PUBLISH`ed after commit
+on `inbox:{storeId}` / `conv:{id}` with TS's JSON (`procs/inbox_pub.rs`, routed by
+`bull_writer::flush_after_commit`). Hands back: no `SETTINGS_SECRET`, no Redis where TS counts a
+limit, template replies, an open cart in the panel (`getCart` reprices), JS-only text cases,
+a stored photo in store storage, a phone notification channel. Not ported, with reasons:
+`inbox.suggestReplies`, `inbox.summarise`, `inbox.training.scenario` (store search, shipping zones,
+cart and the AI pack first; would hand back before the model call), `inbox.whatsappTemplates`
+(Meta template list), `account.setAvatar` (sharp resize to WebP), `account.requestEmailChange`,
+`account.confirmEmailChange`, `account.sendDeletionCode`, `account.deleteAccount` (their emails and
+Better Auth's change-email / delete flows), `oauthConsent.request` / `oauthConsent.decide` (WHATWG
+`URL` + `searchParams.set` serialisation, `memberAccess`, and an auth code issue: worth its own
+port with tests). Sweep sections `PW_ONLY=inbox2,people3` written, not run.

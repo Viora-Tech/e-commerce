@@ -315,6 +315,10 @@ pub async fn run_with_after_commit<F: std::future::Future>(f: F) -> (F::Output, 
 /// Adds the jobs a committed call left, in order.
 pub async fn flush_after_commit(jobs: Vec<OwnedJob>) {
     for j in jobs {
+        if j.queue == super::inbox_pub::QUEUE {
+            super::inbox_pub::publish(&j.job_id, &j.data_json).await;
+            continue;
+        }
         add(Job { queue: j.queue, name: j.name, data_json: j.data_json, job_id: j.job_id, delay: j.delay, opts: j.opts }).await;
     }
 }

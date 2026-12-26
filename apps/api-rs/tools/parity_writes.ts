@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=â€¦/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings â†’ Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings â†’ Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -7712,6 +7712,77 @@ if (want('inbox1')) {
   await write('inbox.knowledge.delete: gone', 'inbox.knowledge.delete', { id: fid('ibK1') })
   await write('inbox.blocks.remove', 'inbox.blocks.remove', { id: fid('ibB1') })
   await write('inbox.blocks.remove: gone', 'inbox.blocks.remove', { id: fid('ibB1') })
+}
+// inbox2 (unswept when written): the staff Inbox in Rust (procs/inbox_writes.rs): list/get/panel,
+// read marks, assign, take over, Open/Closed/Blocked, typing, replies and notes, settings save,
+// a practice pick, the Shopify facts copy and the AI switch. Typing/send count Redis rate limits;
+// live updates are PUBLISHed after commit (not compared here).
+if (want('inbox2')) {
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', coalesce(apps->'installed', '[]'::jsonb) || '["inbox"]'::jsonb) where id = ${storeId} and not coalesce(apps->'installed', '[]'::jsonb) ? 'inbox'`
+    await sql`insert into inbox_conversation (id, store_id, channel, status, visitor_key_hash, contact_name, contact_email, last_message_at, last_message_preview, last_sender, unread_staff, started_url) values (${fid('ibC1')}, ${storeId}, 'web', 'open', ${'v'.repeat(64)}, 'Asha', 'asha@example.com', now() - interval '1 hour', 'Hi there', 'shopper', 2, '/products/parity-mouse?x=1')`
+    await sql`insert into inbox_conversation (id, store_id, channel, status, contact_name, last_message_at, last_sender) values (${fid('ibC2')}, ${storeId}, 'web', 'closed', 'Ravi', now() - interval '2 hours', 'staff')`
+    await sql`insert into inbox_message (id, store_id, conversation_id, sender, kind, body, payload) values (${fid('ibM1')}, ${storeId}, ${fid('ibC1')}, 'shopper', 'text', 'Hi there', ${sql.json({ page: '/collections/all' })})`
+  })
+  await fresh()
+  const [ibMe] = (await oTs`select user_id from store_member where store_id = ${storeId} and status = 'active' order by created_at limit 1`) as { user_id: string }[]
+  const userId = ibMe?.user_id ?? 'nobody'
+  await write('inbox.list: open', 'inbox.list', {})
+  await write('inbox.list: all, search', 'inbox.list', { view: 'all', search: ' asha ' })
+  await write('inbox.list: order number search', 'inbox.list', { view: 'all', search: '#1001' })
+  await write('inbox.list: closed, cursor', 'inbox.list', { view: 'closed', cursor: { lastMessageAt: new Date().toISOString(), id: fid('ibC2') } })
+  await write('inbox.list: bad view (zod)', 'inbox.list', { view: 'spam' }, 'fallback')
+  await write('inbox.get', 'inbox.get', { id: fid('ibC1') })
+  await write('inbox.get: unknown', 'inbox.get', { id: NOPE })
+  await write('inbox.panel', 'inbox.panel', { id: fid('ibC1') })
+  await write('inbox.markSeen', 'inbox.markSeen', { id: fid('ibC1') })
+  await write('inbox.assign: me', 'inbox.assign', { id: fid('ibC1'), assigneeUserId: userId })
+  await write('inbox.assign: same again', 'inbox.assign', { id: fid('ibC1'), assigneeUserId: userId })
+  await write('inbox.assign: not a member', 'inbox.assign', { id: fid('ibC1'), assigneeUserId: 'nobody-here' })
+  await write('inbox.assign: nobody', 'inbox.assign', { id: fid('ibC1'), assigneeUserId: null })
+  await write('inbox.takeOver', 'inbox.takeOver', { id: fid('ibC1') })
+  await write('inbox.takeOver: again', 'inbox.takeOver', { id: fid('ibC1') })
+  await write('inbox.typing', 'inbox.typing', { id: fid('ibC1') })
+  await write('inbox.send: text', 'inbox.send', { conversationId: fid('ibC1'), body: '  Hello   from   the   store  ', clientId: 'pw-client-1' })
+  await write('inbox.send: same clientId', 'inbox.send', { conversationId: fid('ibC1'), body: 'again', clientId: 'pw-client-1' })
+  await write('inbox.send: note', 'inbox.send', { conversationId: fid('ibC1'), kind: 'note', body: 'Staff only' })
+  await write('inbox.send: empty text', 'inbox.send', { conversationId: fid('ibC1'), body: '   ' })
+  await write('inbox.send: product unknown', 'inbox.send', { conversationId: fid('ibC1'), kind: 'product', productIds: [NOPE] })
+  await write('inbox.send: reopens closed', 'inbox.send', { conversationId: fid('ibC2'), body: 'Back again' })
+  await write('inbox.send: template (fallback)', 'inbox.send', { conversationId: fid('ibC1'), kind: 'template', body: 'x' }, 'fallback')
+  await write('inbox.setStatus: closed', 'inbox.setStatus', { id: fid('ibC1'), status: 'closed' })
+  await write('inbox.setStatus: blocked', 'inbox.setStatus', { id: fid('ibC1'), status: 'blocked' })
+  await write('inbox.send: blocked', 'inbox.send', { conversationId: fid('ibC1'), body: 'no' })
+  await write('inbox.setStatus: open', 'inbox.setStatus', { id: fid('ibC1'), status: 'open' })
+  await write('inbox.setStatus: unknown', 'inbox.setStatus', { id: NOPE, status: 'open' })
+  await write('inbox.settings.save: greeting (resets the rest, TS bug)', 'inbox.settings.save', { greeting: ' Hi! ' })
+  await write('inbox.settings.save: bad hours (zod)', 'inbox.settings.save', { emailFallbackMinutes: 'soon' }, 'fallback')
+  await write('inbox.training.choose', 'inbox.training.choose', { category: 'sales', question: ' Do you ship? ', answer: ' Yes, everywhere. ', source: 'written' })
+  await write('inbox.training.choose: bad source (zod)', 'inbox.training.choose', { category: 'sales', question: 'q', answer: 'a', source: 'c' }, 'fallback')
+  await write('inbox.knowledge.bringOver: none', 'inbox.knowledge.bringOver', undefined)
+  await write('inbox.aiAvailable', 'inbox.aiAvailable', undefined)
+  await both(async (sql) => {
+    await sql`delete from inbox_block where store_id = ${storeId}`
+    await sql`delete from inbox_message where store_id = ${storeId}`
+    await sql`delete from inbox_conversation where store_id = ${storeId}`
+  })
+}
+// people3 (unswept when written): Account → Notifications and Remove photo (procs/account_writes.rs)
+// and the mobile app's email-code sign-in (ba/people_auth.rs). requestCode needs the platform
+// mail sender (AUTH_MAIL_FAKE); verifyCode with a wrong code only refuses (attempts compared).
+if (want('people3')) {
+  await write('account.notifications', 'account.notifications', undefined)
+  const sw = { email: true, whatsapp: false, push: true }
+  const prefs = { newOrder: sw, inboxMessage: sw, approvalWaiting: sw, lowStock: sw, paymentProblem: sw, contractUpdate: sw, dailySummary: { ...sw, hour: 9 }, weeklyReport: sw, monthlyReport: sw, appErrors: sw, bugReports: sw }
+  await write('account.updateNotifications', 'account.updateNotifications', prefs)
+  await write('account.updateNotifications: same hour', 'account.updateNotifications', { ...prefs, newOrder: { email: false, whatsapp: false, push: false } })
+  await write('account.updateNotifications: hour 24 (zod)', 'account.updateNotifications', { ...prefs, dailySummary: { ...sw, hour: 24 } }, 'fallback')
+  await write('account.sendPushTest', 'account.sendPushTest', undefined)
+  await write('account.removeAvatar', 'account.removeAvatar', undefined)
+  await write('mobileAuth.requestCode', 'mobileAuth.requestCode', { email: ' PW-Mobile@Example.com ' })
+  await write('mobileAuth.requestCode: bad email (zod)', 'mobileAuth.requestCode', { email: 'nope' }, 'fallback')
+  await write('mobileAuth.verifyCode: wrong code', 'mobileAuth.verifyCode', { email: 'pw-mobile@example.com', otp: '000000' })
+  await write('mobileAuth.verifyCode: 5 digits (zod)', 'mobileAuth.verifyCode', { email: 'pw-mobile@example.com', otp: '12345' }, 'fallback')
 }
 // PW_ONLY=search1 (unswept when written): Settings â†’ Notifications branding and the Search &
 // discovery writes (boost rules, pins, picked recommendations, filters). Plain database work, no outside calls.
