@@ -781,7 +781,7 @@ fn uniq_ids(xs: impl Iterator<Item = String>) -> R<Vec<uuid::Uuid>> {
 }
 
 /// `productCards`: title, first picture, lowest price and the variant "Add to cart" adds.
-async fn inbox_product_cards(ctx: &Ctx<'_>, ids: &[uuid::Uuid]) -> R<serde_json::Map<String, Value>> {
+pub(super) async fn inbox_product_cards(ctx: &Ctx<'_>, ids: &[uuid::Uuid]) -> R<serde_json::Map<String, Value>> {
     let mut out = serde_json::Map::new();
     if ids.is_empty() {
         return Ok(out);

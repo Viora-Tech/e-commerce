@@ -118,14 +118,14 @@ async fn write_members(ctx: &Ctx<'_>, collection: &uuid::Uuid, ids: &[uuid::Uuid
 }
 
 /// `syncAutomaticCollection` for one collection (rules read and checked like the full sync).
-async fn sync_one(ctx: &Ctx<'_>, id: &uuid::Uuid) -> R<()> {
+pub(super) async fn sync_one(ctx: &Ctx<'_>, id: &uuid::Uuid) -> R<()> {
     let rules = super::collection_sync::load_rules(ctx).await?;
     let mine: Vec<_> = rules.into_iter().filter(|r| r.id() == *id).collect();
     super::collection_sync::sync(ctx, &mine).await
 }
 
 /// `rules?.conditions.length ?? 0` is zero (a stored shape TS would crash on hands back).
-fn no_conditions(rules: Option<&Value>) -> R<bool> {
+pub(super) fn no_conditions(rules: Option<&Value>) -> R<bool> {
     match rules {
         None | Some(Value::Null) => Ok(true),
         Some(r) => match r.get("conditions") {

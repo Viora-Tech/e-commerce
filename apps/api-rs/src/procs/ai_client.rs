@@ -431,7 +431,7 @@ fn http() -> &'static reqwest::Client {
 }
 
 /// POST with the SDK's retry (`maxRetries: 1`, 2 s, retryable statuses and network errors).
-async fn post(p: &Provider, model: &str, streaming: bool, body: &Value) -> R<String> {
+pub(super) async fn post(p: &Provider, model: &str, streaming: bool, body: &Value) -> R<String> {
     let mut last = String::new();
     for attempt in 0..2 {
         if attempt > 0 {

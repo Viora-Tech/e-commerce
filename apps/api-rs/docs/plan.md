@@ -2011,3 +2011,42 @@ Still on TS after round 5: `billing.view`, `billing.quote`, the usage bill CSV, 
 `billing.*` call that bills or asks Razorpay; the Meta-calling `platformApps.*` and
 `inbox.whatsappTemplates`; store search (`salesChannels.testQuery`), SEO assistant, inbox AI,
 `onboarding.create`, `account.setAvatar`.
+
+## AI round 2: agent product search, Inbox AI help, SEO assistant (unswept, 26 Dec)
+
+Answered from Rust:
+- `salesChannels.testQuery` (`procs/agent_search.rs`): `searchAgentProducts` = `suggestProducts`
+  (the built-in SQL search, copied from storefront-rs `listing.rs` with three TS-matching changes:
+  20 words per synonym group, the pin term spelled by `normaliseSearchQuery`, `bestPlan`'s `found`
+  = handles returned) + `buildChannelCatalog` for those handles under Agentic sales → Controls
+  (hidden tags, chosen collections, pre-order terms for the `ai_agents` channel) +
+  `groupAgentProducts`. The admin registers no search engine (only the storefront does), so
+  Meilisearch never applies here. No activity row (`test…` names).
+- `inbox.suggestReplies`, `inbox.summarise`, `inbox.training.scenario` (`procs/inbox_ai.rs`):
+  `inboxAssistContext` (thread, insights, viewed product, zones → rate lines, store search on
+  askai's `search_store_with` with `excludeConversationId`, policies, products, verified shopper's
+  orders with `orders.read`), `inboxAiPack`, the prompts and the three schemas from
+  `packages/ai/src/inbox-assist.ts` / `inbox-agent.ts`, clamps; `scenario` writes TS's activity row
+  (#1958). The two scenario calls go out one after the other (TS: `Promise.all`).
+- `seo.assistant`, `seo.assistantDraft`, `seo.assistantApply` (`procs/seo_ai.rs`):
+  `loadSeoAssistant` on the stored Search Console rows (`kit_batch5.rs` gains the two Google-number
+  checks, only when `search` is set), drafts per item under `productWriter` (a per-item model
+  failure answers `{ok:false, reason:'model_failed'}`; a later gate refusal re-adds the earlier
+  items' usage after the rollback, as TS committed it), Apply through the product fields,
+  `kit_writes_c::sync_one` collection save and page update. All three write TS's activity row (#1958).
+
+Hands back: input zod refuses; testQuery: a NUL or U+FEFF/U+0085 in the search,
+`standard_conforming_strings` off, a non-ASCII search when the store has search pins (no NFKC
+crate), a handle `new URL` would percent-encode, a slice through an emoji, odd pre-order overrides;
+inbox: an open cart on the conversation (TS's `getCart` reprices it, a write), model failure
+(burst-limit hit taken back first; TS replays → BAD_GATEWAY); SEO: an Apply grant needing
+approval, a prototype-name resource (#1960), an automatic collection without conditions,
+`start_call` handing back on item 2+ (after item 1's model call: known gap).
+
+TS bugs filed: #1958 (scenario / SEO assistant / drafts logged as changes), #1959 (suggested
+replies use the raw `startedUrl`), #1960 (Apply counts unknown collections; `applyNeeds` prototype
+names). Rust copies #1958 and #1959.
+
+Sweep cases written, not run: `PW_ONLY=ai2` in `tools/parity_writes.ts` (starts `tools/fake_ai.ts`;
+inbox requests compared sorted; `fake_ai.ts` learned the `action`, `replies`, `about` and `seoTitle`
+answers). Security notes: `scratchpad/ai2-security-review.md` (session temp folder).

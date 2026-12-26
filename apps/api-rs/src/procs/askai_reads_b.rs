@@ -644,7 +644,7 @@ async fn order_details(ctx: &Ctx<'_>, env: &ToolEnv, input: &Value) -> R<Value> 
 
 // ---- storeSearch --------------------------------------------------------------------------------
 
-const KINDS: [&str; 6] = ["product", "policy", "page", "article", "knowledge", "reply"];
+pub(super) const KINDS: [&str; 6] = ["product", "policy", "page", "article", "knowledge", "reply"];
 const POLICY_HANDLES: [&str; 5] = ["refund-policy", "privacy-policy", "terms-of-service", "shipping-policy", "contact-information"];
 const MAX_LEXEMES: usize = 12;
 const CANDIDATES: usize = 12;
@@ -822,10 +822,16 @@ async fn search_knowledge(ctx: &Ctx<'_>, store: uuid::Uuid, lexemes: &[String]) 
     Ok(found)
 }
 
-async fn search_replies(ctx: &Ctx<'_>, store: uuid::Uuid, lexemes: &[String]) -> R<Vec<Found>> {
+async fn search_replies(ctx: &Ctx<'_>, store: uuid::Uuid, lexemes: &[String], exclude: Option<uuid::Uuid>) -> R<Vec<Found>> {
     let mut ps = Ps::new();
     let st = ps.add(store);
     let (wh, score) = scoring(&mut ps, r#"to_tsvector('english'::regconfig, "inbox_message"."body")"#, lexemes);
+    // `excludeConversationId` (Inbox AI help: the open chat is left out).
+    let skip = match exclude {
+        Some(c) => format!(r#"
+        and "inbox_message"."conversation_id" <> {}"#, ps.add(c)),
+        None => String::new(),
+    };
     let limit = CANDIDATES * 3;
     let sql = format!(
         r#"
@@ -835,7 +841,7 @@ async fn search_replies(ctx: &Ctx<'_>, store: uuid::Uuid, lexemes: &[String]) ->
       from "inbox_message"
       where "inbox_message"."store_id" = {st}
         and "inbox_message"."sender" = 'shopper' and "inbox_message"."kind" = 'text'
-        and {wh}
+        and {wh}{skip}
       order by score desc, "inbox_message"."id" desc
       limit {limit}
     ) q
@@ -891,16 +897,25 @@ fn rank_hits(hits: Vec<Found>, limit: usize, per_kind: usize) -> Vec<Found> {
     out
 }
 
-struct Hit {
-    kind: &'static str,
-    title: String,
-    text: String,
+pub(super) struct Hit {
+    pub(super) kind: &'static str,
+    pub(super) title: String,
+    pub(super) text: String,
     handle: Option<String>,
-    admin_path: String,
+    pub(super) admin_path: String,
 }
 
 /// `searchStore(ctx, query, { kinds, limit: 8 })`.
 async fn search_store(ctx: &Ctx<'_>, env: &ToolEnv, query: &str, kinds: &[&str]) -> R<Vec<Hit>> {
+    // `new Date()`: millisecond precision.
+    let now_ms = env.now().timestamp_millis();
+    let now = Utc.timestamp_millis_opt(now_ms).single().unwrap_or_else(Utc::now);
+    search_store_with(ctx, env.store_id, now, query, kinds, 8, None).await
+}
+
+/// `searchStore(ctx, query, { kinds, limit, excludeConversationId })` (perKind 3). The Inbox AI
+/// help calls it with every kind, limit 6 and the open chat left out.
+pub(super) async fn search_store_with(ctx: &Ctx<'_>, store: uuid::Uuid, now: DateTime<Utc>, query: &str, kinds: &[&str], limit: usize, exclude: Option<uuid::Uuid>) -> R<Vec<Hit>> {
     let trimmed = js_trim(query);
     let text = js_head(trimmed, 500);
     if text.is_empty() {
@@ -910,10 +925,6 @@ async fn search_store(ctx: &Ctx<'_>, env: &ToolEnv, query: &str, kinds: &[&str])
     if lexemes.is_empty() {
         return Ok(vec![]);
     }
-    let store = env.store_id;
-    // `new Date()`: millisecond precision.
-    let now_ms = env.now().timestamp_millis();
-    let now = Utc.timestamp_millis_opt(now_ms).single().unwrap_or_else(Utc::now);
     let has = |k: &str| kinds.contains(&k);
     let mut found: Vec<Found> = Vec::new();
     if has("knowledge") {
@@ -932,9 +943,9 @@ async fn search_store(ctx: &Ctx<'_>, env: &ToolEnv, query: &str, kinds: &[&str])
         found.extend(search_articles(ctx, store, &lexemes, now).await?);
     }
     if has("reply") {
-        found.extend(search_replies(ctx, store, &lexemes).await?);
+        found.extend(search_replies(ctx, store, &lexemes, exclude).await?);
     }
-    Ok(rank_hits(found, 8, 3)
+    Ok(rank_hits(found, limit, 3)
         .into_iter()
         .map(|h| {
             let text = if h.kind == "knowledge" || h.kind == "reply" { js_head(&h.body, 600) } else { search_snippet(&h.body, &lexemes, SNIPPET_MAX) };
@@ -1033,7 +1044,7 @@ fn parse_kfact(v: &Value) -> Option<KFact> {
 }
 
 /// `publishedFactEntries(ctx)`: `factEntries(parseAgentKnowledge(store.preferences))`.
-fn published_fact_entries(prefs: Option<&Value>) -> Vec<(String, String)> {
+pub(super) fn published_fact_entries(prefs: Option<&Value>) -> Vec<(String, String)> {
     let raw = match prefs {
         Some(Value::Object(p)) => p.get("agentKnowledge"),
         _ => None,

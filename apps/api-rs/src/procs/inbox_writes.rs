@@ -807,7 +807,7 @@ async fn send(ctx: &Ctx<'_>, i: &In) -> R<V> {
 // ---- inbox.panel ------------------------------------------------------------------------------
 
 /// `cleanPagePath`: a plain same-site path without query or hash, at most 200 UTF-16 units.
-fn clean_page(raw: Option<&Value>) -> R<Option<String>> {
+pub(super) fn clean_page(raw: Option<&Value>) -> R<Option<String>> {
     let Some(Value::String(raw)) = raw else { return Ok(None) };
     let t = js_trim(raw);
     let path = t.split(['?', '#']).next().unwrap_or("");
@@ -818,7 +818,7 @@ fn clean_page(raw: Option<&Value>) -> R<Option<String>> {
 }
 
 /// `productHandleOf(path)`.
-fn product_handle(path: &str) -> R<Option<String>> {
+pub(super) fn product_handle(path: &str) -> R<Option<String>> {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     let re = RE.get_or_init(|| regex::Regex::new(r"^(?:/[a-zA-Z]{2}(?:-[a-zA-Z]{2})?)?/[pP][rR][oO][dD][uU][cC][tT][sS]/([^/]+)/?$").expect("handle regex"));
     let Some(m) = re.captures(path).and_then(|c| c.get(1)) else { return Ok(None) };

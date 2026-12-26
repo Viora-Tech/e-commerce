@@ -12,6 +12,7 @@
  *     request text contains "nonsense", so the writer's retry and its error answer are exercised;
  *   - `faq` (store knowledge scan, outside-meta): draft facts with extra spaces, a repeated brand
  *     and more than 12 tags, so the knowledge base's own trims are exercised;
+ *   - `seoTitle` (ai2, SEO "Fix with AI"): a quoted, too-long title and description and a long snippet;
  *   - a request text containing "boom" answers 500 (both retries), so the call fails.
  *
  * Streamed answers (`streamText`, askai: the admin's Ask AI): the user message carries a marker
@@ -69,11 +70,19 @@ export function startAiFake(port: number) {
       if (req.headers.get('ai-language-model-streaming') === 'true') return streamed(body, text)
       const props = ((body as { responseFormat?: { schema?: { properties?: Record<string, unknown> } } }).responseFormat?.schema?.properties ?? {}) as Record<string, unknown>
       let out: Record<string, unknown> = {}
-      if ('reply' in props) out = { reply: '  Thank you for the kind words! We are glad it works well for you.  ' }
+      // ai2 (Inbox AI help): the agent's answer (practice scenario; response B when asked for a
+      // second version), reply drafts with blanks, repeats and a fourth one, a summary with spaces.
+      if ('action' in props) out = text.includes('Write a second version') ? { action: 'reply', reply: ' Version B: yes, we can help. ', productIds: [], handoffReason: null, summary: '', confidence: 80 } : { action: 'reply', reply: '  Yes, we can help with that.  ', productIds: ['not-shown'], handoffReason: null, summary: '', confidence: 91.6 }
+      else if ('replies' in props) out = { replies: ['  We ship in 3 days.  ', 'we ship in 3 days.', '   ', 'Yes, it is in stock.', 'A third draft.', 'A fourth draft (dropped).'] }
+      else if ('about' in props) out = { about: '  The shopper asks how long delivery takes.  ', pending: ' A delivery date. ' }
+      else if ('reply' in props) out = { reply: '  Thank you for the kind words! We are glad it works well for you.  ' }
       else if ('query' in props) out = { query: text.includes('nonsense') ? 'FROM nowhere' : 'FROM sales\nSHOW orders' }
       // content10: Autopilot's campaign copy (spaces and a long body to exercise the clamps).
       // outside-meta: "Scan my store" (StoreKnowledgeSchema).
       else if ('faq' in props) out = { description: '  Parity sells keyboards and mice.  ', audience: 'Gamers in India.', founded: '', location: 'Delhi', brands: ['Wooting', ' wooting ', 'ATK', 'Wooting'], categories: Array.from({ length: 14 }, (_, i) => `Kind ${i + 1}`), values: [], style: '', shipping: 'Ships across India in 3 to 5 days.', payments: '', returns: '', support: 'Email support@example.test.', faq: [{ q: ' Do you ship abroad? ', a: ' Not yet. ' }, { q: '', a: 'dropped' }] }
+      // ai2: "Fix with AI" on SEO › Search opportunities (quotes, a title and description past the
+      // limits and a snippet past 150 words, so every clamp is exercised).
+      else if ('seoTitle' in props) out = { seoTitle: '“Ai2 Glass Pad – Smooth Glide Mouse Pad for Esports Players in India Today”', seoDescription: '  A tempered   glass mouse pad with a smooth, fast glide and steady stopping power, sized for low-sensitivity players, with a grippy base that stays put, all day long.  ', snippet: `Q: Is a glass pad good for esports?\nA: Yes, it glides fast and stays smooth for years.\n\n\n\n${Array.from({ length: 16 }, (_, i) => `Line ${i + 1} explains the glide and the grippy base in plain words.`).join(' ')}` }
       else if ('subject' in props) out = { subject: 'Fresh picks  for you', previewText: 'New things just landed.', heading: 'Just in', body: '  We added a few new things. Have a look before they go.  ', button: 'Take a look' }
       return Response.json({ content: [{ type: 'text', text: JSON.stringify(out) }], finishReason: { unified: 'stop', raw: 'end_turn' }, usage: U, warnings: [] })
     },

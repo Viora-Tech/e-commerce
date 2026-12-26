@@ -133,6 +133,8 @@ pub(super) struct Item {
     product_count: i64,
     has_image: bool,
     links: Vec<String>,
+    /// Google numbers (impressions, position, ctr) for the SEO assistant; None in the report.
+    search: Option<(f64, f64, f64)>,
 }
 
 /// `loadSeoProductItems` for catalog readiness: the live products only.
@@ -173,6 +175,7 @@ async fn seo_items(ctx: &Ctx<'_>) -> R<Vec<Item>> {
             product_count: 0,
             has_image: false,
             links: body_links(&desc),
+            search: None,
         });
     }
     // rust-api-ok: loadSeoCollectionItems, capped at 5000
@@ -204,6 +207,7 @@ async fn seo_items(ctx: &Ctx<'_>) -> R<Vec<Item>> {
             product_count: r.get::<_, Option<i64>>(7).unwrap_or(0),
             has_image: r.get(6),
             links: body_links(&desc),
+            search: None,
         });
     }
     // rust-api-ok: loadSeoPageItems, capped at 5000
@@ -227,6 +231,7 @@ async fn seo_items(ctx: &Ctx<'_>) -> R<Vec<Item>> {
             product_count: 0,
             has_image: true,
             links: body_links(&body),
+            search: None,
         });
     }
     Ok(items)
@@ -336,6 +341,117 @@ fn item_issues(item: &Item, out: &mut Vec<Issue>) {
         }
         _ => {}
     }
+    // `item.search` (search-console/insights.ts `isAlmostPageOne`, `isLowCtr`).
+    if let Some((impressions, position, ctr)) = item.search {
+        if impressions >= 100.0 && (8.0..=20.0).contains(&position) {
+            add("almost_page_one", Some(js_fixed1(position)));
+        } else if impressions >= 300.0 && position > 0.0 && position < 8.0 && ctr < expected_ctr(position) * 0.5 {
+            add("low_ctr", Some(js_int(impressions)));
+        }
+    }
+}
+
+/// `expectedCtr`.
+fn expected_ctr(position: f64) -> f64 {
+    if position < 1.5 {
+        0.28
+    } else if position < 2.5 {
+        0.15
+    } else if position < 3.5 {
+        0.1
+    } else if position < 4.5 {
+        0.07
+    } else if position < 5.5 {
+        0.05
+    } else if position < 10.5 {
+        0.03
+    } else {
+        0.01
+    }
+}
+
+/// `String(n)` for a whole number held as f64.
+pub(super) fn js_int(n: f64) -> String {
+    if n.fract() == 0.0 && n.abs() < 9e15 {
+        (n as i64).to_string()
+    } else {
+        super::zodish::num_value(n).to_string()
+    }
+}
+
+/// JS `x.toFixed(1)` for a finite number below 1e21: the exact decimal value rounded to one
+/// digit, a tie going up (Rust's own formatting rounds ties to even: 12.25 would read 12.2).
+pub(super) fn js_fixed1(x: f64) -> String {
+    let neg = x < 0.0;
+    let exact = format!("{:.1100}", x.abs());
+    let (int, frac) = exact.split_once('.').unwrap_or((&exact, "0"));
+    let digits: Vec<u8> = frac.bytes().map(|b| b - b'0').collect();
+    let mut tenths: u128 = int.parse::<u128>().unwrap_or(0) * 10 + u128::from(*digits.first().unwrap_or(&0));
+    if digits.get(1).copied().unwrap_or(0) >= 5 {
+        tenths += 1;
+    }
+    let sign = if neg && tenths != 0 { "-" } else { "" };
+    format!("{sign}{}.{}", tenths / 10, tenths % 10)
+}
+
+/// One live item for the SEO assistant (seo/assistant/service.ts), with its report gaps.
+pub(super) struct AssistItem {
+    pub resource: &'static str,
+    pub id: String,
+    pub title: String,
+    pub handle: String,
+    pub seo_title: Option<String>,
+    pub seo_description: Option<String>,
+    pub body_text: String,
+    pub vendor: Option<String>,
+    /// The SEO report's issue kinds for this item, in report order, and each one's detail.
+    pub gaps: Vec<&'static str>,
+    pub details: Vec<Option<String>>,
+}
+
+/// `assistantPath(resource, handle)`.
+pub(super) fn assistant_path(resource: &str, handle: &str) -> String {
+    let dir = match resource {
+        "product" => "products",
+        "collection" => "collections",
+        _ => "pages",
+    };
+    format!("/{dir}/{}", handle.to_lowercase())
+}
+
+/// `seoAssistantRows`' items: the live products, collections and pages (`loadSeo*Items`), each
+/// with `search` = the stats `search(path)` gives (impressions, position, ctr), and their gaps
+/// from `seoReport(items)` (no link checks).
+pub(super) async fn assistant_items(ctx: &Ctx<'_>, search: &(dyn Fn(&str) -> Option<(f64, f64, f64)> + Sync)) -> R<Vec<AssistItem>> {
+    let mut items = seo_items(ctx).await?;
+    for it in items.iter_mut() {
+        it.search = search(&assistant_path(it.resource, &it.handle));
+    }
+    let report = seo_report_of(ctx, &items, None).await?;
+    let mut gaps: HashMap<String, (Vec<&'static str>, Vec<Option<String>>)> = HashMap::new();
+    for i in &report.issues {
+        let e = gaps.entry(format!("{}:{}", i.resource, i.id)).or_default();
+        e.0.push(i.kind);
+        e.1.push(i.detail.clone());
+    }
+    Ok(items
+        .into_iter()
+        .map(|it| {
+            let (g, d) = gaps.remove(&format!("{}:{}", it.resource, it.id)).unwrap_or_default();
+            AssistItem {
+                resource: it.resource,
+                id: it.id,
+                title: it.title,
+                handle: it.handle,
+                seo_title: it.seo_title,
+                seo_description: it.seo_description,
+                body_text: it.body_text,
+                vendor: it.vendor,
+                gaps: g,
+                details: d,
+            }
+        })
+        .collect())
 }
 
 fn duplicates(items: &[&Item], text: impl Fn(&Item) -> String, kind: &'static str, out: &mut Vec<Issue>) {
