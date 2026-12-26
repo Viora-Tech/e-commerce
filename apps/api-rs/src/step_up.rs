@@ -5,12 +5,18 @@
 //! `STEP_UP_REQUIRED`). One check in `run`, so every ported procedure is covered, now and later.
 use serde_json::Value;
 
-/// `loadEnv(...).STEP_UP_ENFORCE`: a yes/no flag, off unless set. Anything but an off value counts
+/// `loadEnv(...).STEP_UP_ENFORCE`: a yes/no flag, off unless set (on when unset in production). Anything but an off value counts
 /// as on here, so a value TS would refuse never lets a call skip the gate.
 pub fn enforced() -> bool {
     let v = std::env::var("STEP_UP_ENFORCE").unwrap_or_default();
     let v = v.trim().to_ascii_lowercase();
-    !(v.is_empty() || v == "false" || v == "0" || v == "no" || v == "off")
+    // Fail closed: left unset on a production server (`NODE_ENV=production`), the gate counts as
+    // on, so a forgotten variable never lets a sensitive call skip TS's step-up check. Only an
+    // explicit off value turns it off there.
+    if v.is_empty() {
+        return std::env::var("NODE_ENV").is_ok_and(|e| e.trim() == "production");
+    }
+    !(v == "false" || v == "0" || v == "no" || v == "off")
 }
 
 /// `kindForInput(path, input) === 'sensitive'`: the catalogue's sensitive paths, plus

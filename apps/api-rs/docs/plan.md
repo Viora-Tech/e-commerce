@@ -1074,6 +1074,24 @@ the request compare). 76/76 on the helper's own build (`couriers1,couriers2`). `
   memory, invoice number, serials), the courier return pickup (`shipFromFor`, late pickup message),
   labels routes, then the other couriers' adapters.
 
+## Writes, round 15: money 3 (unswept)
+
+`kit_writes_money3.rs`:
+
+- Refunds through Cashfree, Snapmint, Velocity and Decentro, tested against local fakes.
+- Courier wallet cards, refresh and typed-in balance. Shiprocket's live balance comes through the new `get_wallet_balance` adapter method.
+
+Security follow-ups:
+
+- The gateway test bases are ignored in production unless loopback, in TS and in Rust.
+- `carried_over` reads imported refunds like JS `Number()`.
+- Gateway failures are logged with status and code only.
+- Step-up counts as on when unset in production.
+
+Still on TS: `shipments.importCourierBill` (needs an xlsx reader).
+
+Harness section: `money15`. Handoff note: docs/handoff/changes/2026-12-26-api-rs-writes-round-15-money.md.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

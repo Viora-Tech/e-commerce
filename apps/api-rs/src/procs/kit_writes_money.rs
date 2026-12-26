@@ -1172,9 +1172,16 @@ fn refund_presentment(currency: &str, amount_minor: Option<i64>, payment_paise: 
     Some((cur, (to_minor(already + paise) - to_minor(already)).max(0)))
 }
 
+/// The gateway a refund goes through, resolved before anything moves (None: not usable).
+enum Gate {
+    Razorpay(Option<super::kit_writes_money2::Rzp>),
+    Other(Option<super::kit_writes_money3::Gw>),
+}
+
 /// `orders.refund` (`refundOrderPayment` → `refundPayment`): money paid from a gift card goes
 /// back onto it, store credit onto the balance, cash on delivery and money recorded by hand is
-/// only recorded. A refund the gateway must make hands back before anything is written.
+/// only recorded. A gateway refund goes through Razorpay, Cashfree, Snapmint, Velocity or
+/// Decentro (kit_writes_money2/3); any other gateway hands back before anything is written.
 pub async fn orders_refund(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_orders_refund"), &i)?;
     let payment = uid_at(&input, "paymentId")?;
@@ -1206,7 +1213,7 @@ pub async fn orders_refund(ctx: &Ctx<'_>, i: In) -> R<V> {
     query_c(ctx, r#"select "id" from "order" where "order"."id" = $1 for update"#, &[&order]).await?;
     let Some(p) = query_opt_c(
         ctx,
-        r#"select "store_id", "status", "amount_paise", "provider", "provider_payment_id", "currency", "amount_minor"::int8 from "payment" where "payment"."id" = $1 for update"#,
+        r#"select "store_id", "status", "amount_paise", "provider", "provider_payment_id", "currency", "amount_minor"::int8, "provider_ref" from "payment" where "payment"."id" = $1 for update"#,
         &[&payment],
     )
     .await?
@@ -1225,6 +1232,7 @@ pub async fn orders_refund(ctx: &Ctx<'_>, i: In) -> R<V> {
     let provider_payment_id: Option<String> = p.get(4);
     let currency: String = p.get(5);
     let amount_minor: Option<i64> = p.get(6);
+    let provider_ref: Option<String> = p.get(7);
     let already = query_one_c(
         ctx,
         r#"select coalesce(sum("amount_paise"), 0)::int8 from "refund" where ("refund"."payment_id" = $1 and "refund"."status" <> 'failed')"#,
@@ -1239,13 +1247,16 @@ pub async fn orders_refund(ctx: &Ctx<'_>, i: In) -> R<V> {
     let to_gift_card = provider == "gift_card";
     let store_credit = (method.as_deref() == Some("store_credit") || provider == "store_credit") && !to_gift_card;
     let offline = provider == "cod" || provider == "manual" || ((manual || store_credit) && !to_gift_card);
-    // A gateway refund other than Razorpay's stays on TS; Razorpay's is resolved before anything
-    // moves, as `providerForPayment` is in TS.
+    // A gateway refund: the provider is resolved before anything moves, as `providerForPayment`
+    // is in TS. Gateways not ported (an app's own provider) stay on TS.
     let gateway = if !to_gift_card && !offline {
-        if provider != "razorpay" && provider != "razorpay_upi" {
-            return Err(back(format!("gateway refund through {provider} (only Razorpay is ported)")));
+        if provider == "razorpay" || provider == "razorpay_upi" {
+            Some(Gate::Razorpay(super::kit_writes_money2::admin_razorpay(ctx, &provider).await?))
+        } else if super::kit_writes_money3::OTHER_GATEWAYS.contains(&provider.as_str()) {
+            Some(Gate::Other(super::kit_writes_money3::admin_gateway(ctx, &provider).await?))
+        } else {
+            return Err(back(format!("gateway refund through {provider} (not ported)")));
         }
-        Some(super::kit_writes_money2::admin_razorpay(ctx, &provider).await?)
     } else {
         None
     };
@@ -1272,8 +1283,10 @@ pub async fn orders_refund(ctx: &Ctx<'_>, i: In) -> R<V> {
         };
         refund_status = "processed";
         provider_refund_id = Some(card);
-    } else if let Some(gw) = gateway {
-        let Some(gw) = gw else { return Err(bad(format!("Payment provider {provider} is not installed"))) };
+    } else if let Some(gate) = gateway {
+        if matches!(gate, Gate::Razorpay(None) | Gate::Other(None)) {
+            return Err(bad(format!("Payment provider {provider} is not installed")));
+        }
         let Some(ppid) = provider_payment_id.clone() else {
             return Err(bad("Gateway has not reported a payment id for this payment yet"));
         };
@@ -1286,8 +1299,17 @@ pub async fn orders_refund(ctx: &Ctx<'_>, i: In) -> R<V> {
             Some(r) => Some(slice16(r, 256)?),
             None => None,
         };
-        let send = presentment.as_ref().map(|(_, m)| *m).unwrap_or(amount);
-        let (rid, st) = super::kit_writes_money2::rzp_refund_once(&gw, &ppid, send, note, &key).await?;
+        let (rid, st) = match gate {
+            Gate::Razorpay(Some(gw)) => {
+                let send = presentment.as_ref().map(|(_, m)| *m).unwrap_or(amount);
+                super::kit_writes_money2::rzp_refund_once(&gw, &ppid, send, note, &key).await?
+            }
+            Gate::Other(Some(gw)) => {
+                let c = super::kit_writes_money3::RefundCtx { provider_ref: provider_ref.as_deref(), refund_key: &key, whole: already == 0 && amount >= paid, note: reason.as_deref() };
+                super::kit_writes_money3::refund(&gw, &ppid, amount, &c).await?
+            }
+            _ => return Err(bad(format!("Payment provider {provider} is not installed"))),
+        };
         refund_status = st;
         provider_refund_id = Some(rid);
     } else if !store_credit {

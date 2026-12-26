@@ -226,6 +226,8 @@ export function handle(req: FakeRequest): FakeAnswer {
     if (email.startsWith('sr-notoken')) return { json: { message: 'Account suspended' } }
     return { json: { id: 1, first_name: 'API', email, company_id: 1, created_at: '2026-01-01 00:00:00', token: 'fake-sr-token' } }
   }
+  // Wallet card (money helper): a balance with a third decimal, to check the rounding to paise.
+  if (req.method === 'GET' && path === '/account/details/wallet-balance') return { json: { data: { balance_amount: '1234.565' } } }
   if (req.method === 'GET' && path === '/courier/serviceability/') return serviceability(req)
   if (req.method === 'POST' && path === '/orders/create/adhoc') return createOrder(str(b.billing_customer_name), str(b.order_id))
   if (req.method === 'POST' && path === '/orders/create/return') return createOrder(str(b.pickup_customer_name), str(b.order_id))

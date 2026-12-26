@@ -9,6 +9,8 @@
  * WHERE: SnapmintProvider (snapmint.ts).
  */
 
+import { testBaseUrl } from '@commerce/payments'
+
 /**
  * Section 5.1: the checkout (carts) host. Snapmint confirmed (23 Nov 2026) carts need no IP
  * allow-listing. The documented sandbox host pay.sandbox.snapmint.com answers every request with
@@ -86,8 +88,8 @@ export async function snapmintRequest<T>(
   keys: SnapmintKeys,
   call: SnapmintCall,
 ): Promise<T> {
-  // Tests only: SNAPMINT_BASE_URL points every call at a local fake; unset, the real host is used.
-  const base = process.env.SNAPMINT_BASE_URL || HOSTS[call.host][keys.mode]
+  // Tests only: SNAPMINT_BASE_URL points every call at a local fake (loopback only in production).
+  const base = testBaseUrl('SNAPMINT_BASE_URL') || HOSTS[call.host][keys.mode]
   const url = new URL(call.path, base)
   for (const [k, v] of Object.entries(call.query ?? {})) url.searchParams.set(k, v)
   const headers: Record<string, string> = {

@@ -823,6 +823,26 @@ impl Courier for Shiprocket {
         )
     }
 
+    /// `getWalletBalance` (money helper, round 15): `Number(data.balance_amount)` rupees, rounded
+    /// to paise; not a number is a `bad_response`.
+    fn get_wallet_balance(&self) -> Fut<'_, i64> {
+        Box::pin(async move {
+            self.ready()?;
+            let data = self.get_json("/account/details/wallet-balance").await?;
+            let n = match data.pointer("/data/balance_amount") {
+                Some(Value::Number(n)) => n.as_f64().unwrap_or(f64::NAN),
+                Some(Value::String(t)) => super::kit_writes_money2::js_number(t),
+                Some(Value::Bool(b)) => f64::from(u8::from(*b)),
+                Some(Value::Null) => 0.0,
+                _ => f64::NAN,
+            };
+            if !n.is_finite() {
+                return Err(CourierErr::courier(Kind::BadResponse, ID, "Shiprocket did not return a wallet balance."));
+            }
+            Ok((n * 100.0 + 0.5).floor() as i64)
+        })
+    }
+
     fn check_serviceability<'a>(&'a self, q: &'a Value) -> Fut<'a, Value> {
         Box::pin(async move {
             self.ready()?;

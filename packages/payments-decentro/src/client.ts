@@ -8,6 +8,8 @@
  *   https://docs.decentro.tech/reference/payments_api-initiate-payout-v3
  */
 
+import { testBaseUrl } from '@commerce/payments'
+
 export type DecentroMode = 'test' | 'live'
 
 export const DECENTRO_HOSTS = {
@@ -80,8 +82,8 @@ export async function decentroRequest<T>(
   let res: Response
   let text: string
   try {
-    // Tests only: DECENTRO_BASE_URL points every call at a local fake; unset, the real host is used.
-    res = await fetchImpl(`${process.env.DECENTRO_BASE_URL || DECENTRO_HOSTS[api][creds.mode]}${path}`, init)
+    // Tests only: DECENTRO_BASE_URL points every call at a local fake (loopback only in production).
+    res = await fetchImpl(`${testBaseUrl('DECENTRO_BASE_URL') || DECENTRO_HOSTS[api][creds.mode]}${path}`, init)
     text = await res.text()
   } catch (err) {
     if (controller.signal.aborted) {

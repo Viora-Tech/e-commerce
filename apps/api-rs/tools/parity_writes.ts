@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -109,10 +109,14 @@ if (fakeS3Mod && fakeS3) {
 const rzpMod = await import('./razorpay_fake')
 const rzpFake = { ...rzpMod, ts: rzpMod.startRazorpayFake(), rs: rzpMod.startRazorpayFake() }
 process.env.RAZORPAY_BASE_URL = rzpFake.ts.url
+// Cashfree, Snapmint, Velocity, Decentro: one local fake per side (tools/gateway_fakes.ts).
+const gwFakesMod = await import('./gateway_fakes')
+const gwFakes = { ...gwFakesMod, ts: gwFakesMod.startGatewayFakes(), rs: gwFakesMod.startGatewayFakes() }
+for (const v of ['CASHFREE_BASE_URL', 'SNAPMINT_BASE_URL', 'VELOCITY_BASE_URL', 'DECENTRO_BASE_URL']) process.env[v] = gwFakes.ts.url
 let rsProc: ReturnType<typeof Bun.spawn> | null = null
 if (process.env.API_RS_BIN) {
   rsProc = Bun.spawn([process.env.API_RS_BIN], {
-    env: { ...process.env, DATABASE_URL: appUrl(RS_DB), AUTH_SECRET: SECRET, PORT: new URL(RS).port || '4642', POOL: '4', BULL_REDIS_URL: BULL_RS, RAZORPAY_BASE_URL: rzpFake.rs.url },
+    env: { ...process.env, DATABASE_URL: appUrl(RS_DB), AUTH_SECRET: SECRET, PORT: new URL(RS).port || '4642', POOL: '4', BULL_REDIS_URL: BULL_RS, RAZORPAY_BASE_URL: rzpFake.rs.url, CASHFREE_BASE_URL: gwFakes.rs.url, SNAPMINT_BASE_URL: gwFakes.rs.url, VELOCITY_BASE_URL: gwFakes.rs.url, DECENTRO_BASE_URL: gwFakes.rs.url },
     stdout: 'ignore',
     stderr: 'inherit',
   })
@@ -4346,6 +4350,106 @@ if (want('money13')) {
   await mwrite('customerPrivacy.anonymise', 'customerPrivacy.anonymise', { customerId: fid('wC5') })
   await mwrite('customerPrivacy.anonymise: again', 'customerPrivacy.anonymise', { customerId: fid('wC5') })
   await mwrite('customerPrivacy.anonymise: unknown', 'customerPrivacy.anonymise', { customerId: NOPE2 })
+}
+// PW_ONLY=money15 (round 15, money, unswept when written): refunds through Cashfree, Snapmint,
+// Velocity and Decentro against the local gateway fakes (tools/gateway_fakes.ts, one per side,
+// made-up keys), and the courier wallet cards (Shiprocket's live balance from the courier fake).
+// After every refund the requests each side sent its fake must match.
+let gwSafe = true
+for (const f of ['payments-cashfree/src/http.ts', 'payments-snapmint/src/http.ts', 'payments-velocity/src/http.ts', 'payments-decentro/src/client.ts']) {
+  if (!(await Bun.file(join(import.meta.dir, '../../../packages', f)).text()).includes('testBaseUrl')) gwSafe = false
+}
+if (want('money15') && !gwSafe) {
+  results.push({ name: 'money15: a TS gateway adapter has no test base override (section skipped)', path: 'orders.refund', kind: 'port', answer: false, db: false, touched: [], ok: false, note: 'run from a checkout of rust-move' })
+}
+if (want('money15') && gwSafe) {
+  const { encryptSecret } = await import('../../../packages/core/src/index')
+  const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
+  const K = gwFakes.GW_KEYS
+  const [{ n: yn }] = (await oTs`select coalesce(max(number), 0)::int + 700 as n from "order"`) as { n: number }[]
+  const [saved] = (await oTs`select payments, apps, shipping from store where id = ${storeId}`) as { payments: unknown; apps: unknown; shipping: unknown }[]
+  const providers = {
+    cashfree: { appId: K.cashfree.appId, secretKey: enc(K.cashfree.secretKey) },
+    snapmint: { merchantId: K.snapmint.merchantId, merchantKey: enc(K.snapmint.merchantKey), merchantToken: enc(K.snapmint.merchantToken) },
+    velocity: { merchantId: K.velocity.merchantId, apiKey: K.velocity.apiKey, apiSecret: enc(K.velocity.apiSecret), webhookSecret: enc(K.velocity.webhookSecret) },
+    decentro: { clientId: K.decentro.clientId, clientSecret: enc(K.decentro.clientSecret), consumerUrn: K.decentro.consumerUrn },
+  }
+  const sr = { email: 'parity@example.test', password: enc('not-a-real-password'), pickupLocationName: 'Parity WH', originPincode: '131028' }
+  const pays: [string, string, string, string, number][] = [
+    // key, provider, provider_ref, provider_payment_id, amount
+    ['yCfOk', 'cashfree', 'cf_ok', 'cfpay_1', 5000],
+    ['yCfPend', 'cashfree', 'cf_pend', 'cfpay_2', 5000],
+    ['yCfDup', 'cashfree', 'cf_dup', 'cfpay_3', 1250],
+    ['yCfFail', 'cashfree', 'cf_fail', 'cfpay_4', 5000],
+    ['ySmOk', 'snapmint', 'sm_ok', 'smpay_1', 5000],
+    ['ySmPend', 'snapmint', 'sm_pend', 'smpay_2', 5000],
+    ['ySmDup', 'snapmint', 'sm_dup', 'smpay_3', 1250],
+    ['ySmRej', 'snapmint', 'sm_rej', 'smpay_4', 5000],
+    ['yVlOk', 'velocity', 'vl_ok', 'o1_0123456789abcdef0123456789abcdef_1_5000', 5000],
+    ['yVlNo', 'velocity', 'vl_nouuid', 'vlpay_2', 5000],
+    ['yVlFail', 'velocity', 'vl_fail', 'vlpay_3', 5000],
+    ['yDcOk', 'decentro', 'dc_ref_1', 'dc_ok', 5000],
+    ['yDcPend', 'decentro', 'dc_ref_2', 'dc_pend', 5000],
+    ['yDcDup', 'decentro', 'dc_ref_3', 'dc_dup', 1250],
+    ['yDcFail', 'decentro', 'dc_ref_4', 'dc_fail', 5000],
+  ]
+  await both(async (sql) => {
+    await sql`update store set payments = ${sql.json({ enabled: ['cod', 'cashfree', 'snapmint', 'velocity', 'decentro'], providers } as never)},
+      shipping = ${sql.json({ enabled: ['shiprocket', 'fake'], providers: { shiprocket: sr } } as never)},
+      apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["cashfree","snapmint","velocity","decentro","shiprocket"]'::jsonb) x))
+      where id = ${storeId}`
+    let n = 0
+    for (const [k, provider, ref, ppid, amount] of pays) {
+      n += 1
+      await sql`insert into "order" (id, store_id, number, status, payment_status, is_test, subtotal_paise, total_paise, placed_at, payment_method)
+        values (${fid(`${k}O`)}, ${storeId}, ${yn + n}, 'open', 'paid', false, ${amount}, ${amount}, ${past}, ${provider})`
+      await sql`insert into payment (id, store_id, order_id, provider, provider_ref, provider_payment_id, status, amount_paise, purpose, attempt)
+        values (${fid(k)}, ${storeId}, ${fid(`${k}O`)}, ${provider}, ${ref}, ${ppid}, 'captured', ${amount}, 'order', 1)`
+    }
+  })
+  await fresh()
+  const sent = (log: unknown[]) => JSON.stringify(log)
+  const gwrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    gwFakes.ts.log.length = 0
+    gwFakes.rs.log.length = 0
+    await write(name, path, input, expect)
+    if (expect === 'port' && sent(gwFakes.ts.log) !== sent(gwFakes.rs.log)) {
+      results.push({ name: `${name}: gateway requests`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `ts ${sent(gwFakes.ts.log)} rs ${sent(gwFakes.rs.log)}`.slice(0, 700) })
+    }
+  }
+  const r = (k: string, amountPaise: number, reason?: string) => ({ paymentId: fid(k), amountPaise, ...(reason ? { reason } : {}) })
+  await gwrite('refund Cashfree: processed, with a note', 'orders.refund', r('yCfOk', 1050, ' Damaged box '))
+  await gwrite('refund Cashfree: pending, short note left out', 'orders.refund', r('yCfPend', 5000, 'ok'))
+  await gwrite('refund Cashfree: refused, found by its key', 'orders.refund', r('yCfDup', 1250))
+  await gwrite('refund Cashfree: refused (500)', 'orders.refund', r('yCfFail', 100))
+  await gwrite('refund Snapmint: completed', 'orders.refund', r('ySmOk', 2500))
+  await gwrite('refund Snapmint: pending', 'orders.refund', r('ySmPend', 5000))
+  await gwrite('refund Snapmint: duplicate id, found', 'orders.refund', r('ySmDup', 1250))
+  await gwrite('refund Snapmint: rejected (500)', 'orders.refund', r('ySmRej', 100))
+  await gwrite('refund Velocity: full, our order id sent', 'orders.refund', r('yVlOk', 5000))
+  await gwrite('refund Velocity: part, no uuid', 'orders.refund', r('yVlNo', 999))
+  await gwrite('refund Velocity: refused (500)', 'orders.refund', r('yVlFail', 100))
+  await gwrite('refund Decentro: refunded, narration from the reason', 'orders.refund', r('yDcOk', 1000, 'Wrong item #2!'))
+  await gwrite('refund Decentro: pending, default narration', 'orders.refund', r('yDcPend', 5000))
+  await gwrite('refund Decentro: duplicate reference, read back', 'orders.refund', r('yDcDup', 1250))
+  await gwrite('refund Decentro: refund failed (500)', 'orders.refund', r('yDcFail', 100))
+  // Courier wallets.
+  await write('wallets: cards for the connected couriers', 'shipments.wallets', {})
+  await write('recordWalletBalance: typed in', 'shipments.recordWalletBalance', { providerId: 'fake', balancePaise: 12000 })
+  await write('recordWalletBalance: courier not connected', 'shipments.recordWalletBalance', { providerId: 'delhivery', balancePaise: 1 })
+  await write('refreshWallet: no live balance, new threshold', 'shipments.refreshWallet', { providerId: 'fake', lowBalanceThresholdPaise: 30000 })
+  await write('refreshWallet: Shiprocket live balance', 'shipments.refreshWallet', { providerId: 'shiprocket' })
+  await write('wallets: after the updates', 'shipments.wallets', {})
+  // Switched off: the refund is refused before any call.
+  await both(async (sql) => {
+    await sql`update store set payments = ${sql.json({ enabled: ['cod'], providers } as never)} where id = ${storeId}`
+  })
+  await fresh()
+  await gwrite('refund Cashfree: not enabled', 'orders.refund', r('yCfPend', 100))
+  await both(async (sql) => {
+    await sql`update store set payments = ${saved?.payments == null ? null : sql.json(saved.payments as never)}, apps = ${saved?.apps == null ? null : sql.json(saved.apps as never)}, shipping = ${saved?.shipping == null ? null : sql.json(saved.shipping as never)} where id = ${storeId}`
+  })
+  await fresh()
 }
 // PW_ONLY=money14 (round 14, money, unswept when written): orders.collectPayment, markImportedPaid,
 // setStatus(paid), Razorpay refunds and captures against the local Razorpay fakes (one per side,

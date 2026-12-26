@@ -12,7 +12,7 @@ import type {
   RefundContext,
   WebhookVerification,
 } from '@commerce/payments'
-import { safeEqual } from '@commerce/payments'
+import { safeEqual, testBaseUrl } from '@commerce/payments'
 import Razorpay from 'razorpay'
 import { fetchCharges, type RzpPayment } from './charges'
 import { refreshOAuthConfig } from './oauth'
@@ -262,9 +262,9 @@ export class RazorpayProvider implements PaymentProvider {
       : new Razorpay({ key_id: config.keyId, key_secret: config.keySecret })
     // Tests only: RAZORPAY_BASE_URL points every call at a local fake (api-rs reads the same
     // variable). Unset, the SDK keeps Razorpay's own host.
-    const base = process.env.RAZORPAY_BASE_URL
+    const base = testBaseUrl('RAZORPAY_BASE_URL')
     if (base) {
-      ;(this.client as unknown as { api: { rq: { defaults: { baseURL: string } } } }).api.rq.defaults.baseURL = base.replace(/\/+$/, '')
+      ;(this.client as unknown as { api: { rq: { defaults: { baseURL: string } } } }).api.rq.defaults.baseURL = base
     }
   }
 

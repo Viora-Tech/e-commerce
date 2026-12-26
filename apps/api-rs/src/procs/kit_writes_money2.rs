@@ -683,7 +683,10 @@ fn payment_settings(raw: Option<&Value>) -> (Vec<String>, Map<String, Value>, Ve
 
 /// `providerForPayment` for a Razorpay payment (`razorpay`, or `razorpay_upi` on Razorpay's
 /// keys): the store's enabled, switched-on, valid Razorpay provider, or None (TS: null).
-pub(super) async fn admin_razorpay(ctx: &Ctx<'_>, id: &str) -> R<Option<Rzp>> {
+/// The decrypted saved config of a payment provider the store can use (`providerForPayment`):
+/// its app installed, enabled, not switched off, merged over the provider it borrows keys from
+/// (`credentialsFrom`). None when it is not usable; the provider's own `validateConfig` runs after.
+pub(super) async fn gateway_config(ctx: &Ctx<'_>, id: &str, app: &str, credentials_from: Option<&str>) -> R<Option<Map<String, Value>>> {
     let raw: Option<Value> = query_opt_c(ctx, r#"select "payments" from "store" where "store"."id" = $1"#, &[&store_of(ctx)]).await?.and_then(|r| r.get(0));
     let (enabled, providers, inactive) = payment_settings(raw.as_ref());
     // `decryptPaymentSettings` opens every stored secret and throws on one it cannot.
@@ -691,21 +694,30 @@ pub(super) async fn admin_razorpay(ctx: &Ctx<'_>, id: &str) -> R<Option<Rzp>> {
     for (pid, cfg) in &providers {
         saved.insert(pid.clone(), super::courier_core::decrypt_config(ctx, cfg)?);
     }
-    if !super::kit::installed(ctx).await?.iter().any(|a| a == "razorpay") {
+    if !super::kit::installed(ctx).await?.iter().any(|a| a == app) {
         return Ok(None);
     }
-    if !enabled.iter().any(|e| e == id) || inactive.iter().any(|k| k == "razorpay") {
+    let inactive_key = credentials_from.unwrap_or(id);
+    if !enabled.iter().any(|e| e == id) || inactive.iter().any(|k| k == inactive_key) {
         return Ok(None);
     }
     let mut cfg: Map<String, Value> = Map::new();
-    if id != "razorpay" {
-        if let Some(Value::Object(m)) = saved.get("razorpay") {
+    if let Some(from) = credentials_from {
+        if let Some(Value::Object(m)) = saved.get(from) {
             cfg.extend(m.clone());
         }
     }
     if let Some(Value::Object(m)) = saved.get(id) {
         cfg.extend(m.clone());
     }
+    Ok(Some(cfg))
+}
+
+/// `providerForPayment` for a Razorpay payment (`razorpay`, or `razorpay_upi` on Razorpay's
+/// keys): the store's enabled, switched-on, valid Razorpay provider, or None (TS: null).
+pub(super) async fn admin_razorpay(ctx: &Ctx<'_>, id: &str) -> R<Option<Rzp>> {
+    let from = (id != "razorpay").then_some("razorpay");
+    let Some(cfg) = gateway_config(ctx, id, "razorpay", from).await? else { return Ok(None) };
     let f = |k: &str| cfg.get(k).and_then(Value::as_str).filter(|s| !s.is_empty()).map(String::from);
     let oauth = f("accessToken");
     let Some(key_id) = f("keyId").filter(|k| k.starts_with("rzp_")) else { return Ok(None) };
@@ -715,14 +727,31 @@ pub(super) async fn admin_razorpay(ctx: &Ctx<'_>, id: &str) -> R<Option<Rzp>> {
     Ok(Some(Rzp { key_id, key_secret: f("keySecret").unwrap_or_default(), access_token: oauth }))
 }
 
-fn http() -> &'static reqwest::Client {
+/// A gateway's test base from `var` (the parity harness points it at a local fake). Ignored when
+/// `NODE_ENV=production` unless it is a loopback address, so a stray variable on the live server
+/// can never send payment calls (and keys) somewhere else.
+pub(super) fn test_base(var: &str) -> Option<String> {
+    let v = std::env::var(var).ok().filter(|s| !s.is_empty())?;
+    let production = std::env::var("NODE_ENV").is_ok_and(|e| e == "production");
+    (!production || is_loopback(&v)).then(|| v.trim_end_matches('/').to_string())
+}
+
+/// `http://127.0.0.1:…`, `http://localhost:…` or `http://[::1]:…` (any scheme, any port).
+pub(super) fn is_loopback(url: &str) -> bool {
+    let Some((_, rest)) = url.split_once("://") else { return false };
+    let host_port = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = if let Some(h) = host_port.strip_prefix('[') { h.split(']').next().unwrap_or("") } else { host_port.split(':').next().unwrap_or("") };
+    matches!(host.to_ascii_lowercase().as_str(), "127.0.0.1" | "localhost" | "::1")
+}
+
+pub(super) fn http() -> &'static reqwest::Client {
     static C: OnceLock<reqwest::Client> = OnceLock::new();
     C.get_or_init(|| reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(60)).build().unwrap_or_default())
 }
 
 /// `RAZORPAY_BASE_URL` (tests: the local fake), else Razorpay's API host.
 fn rzp_base() -> String {
-    std::env::var("RAZORPAY_BASE_URL").ok().filter(|s| !s.is_empty()).map(|s| s.trim_end_matches('/').to_string()).unwrap_or_else(|| "https://api.razorpay.com".into())
+    test_base("RAZORPAY_BASE_URL").unwrap_or_else(|| "https://api.razorpay.com".into())
 }
 
 /// One call as the razorpay SDK makes it (`/v1` paths, basic auth or the OAuth bearer token);
@@ -739,11 +768,38 @@ async fn rzp_call(k: &Rzp, method: reqwest::Method, path: &str, query: &[(&str, 
     if let Some(b) = body {
         req = req.json(b);
     }
-    let res = req.send().await.map_err(|_| ())?;
-    if !res.status().is_success() {
+    let res = match req.send().await {
+        Ok(r) => r,
+        Err(e) => {
+            // The kind of failure only: never the keys, the URL's query or a body.
+            eprintln!("[razorpay] {path}: no answer ({})", if e.is_timeout() { "timeout" } else if e.is_connect() { "connect" } else { "request" });
+            return Err(());
+        }
+    };
+    let status = res.status();
+    if !status.is_success() {
+        // Razorpay's error code (`BAD_REQUEST_ERROR`, …) and the HTTP status; nothing else.
+        let code = res.json::<Value>().await.ok().and_then(|b| b.pointer("/error/code").and_then(Value::as_str).map(|c| c.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '_').take(60).collect::<String>()));
+        eprintln!("[razorpay] {} {}: HTTP {} {}", method_name(path), path_shape(path), status.as_u16(), code.as_deref().unwrap_or("-"));
         return Err(());
     }
-    res.json::<Value>().await.map_err(|_| ())
+    res.json::<Value>().await.map_err(|_| {
+        eprintln!("[razorpay] {}: answer is not JSON", path_shape(path));
+    })
+}
+
+/// The call's kind for the log (refund list, refund, capture).
+fn method_name(path: &str) -> &'static str {
+    if path.ends_with("/refunds") {
+        "GET"
+    } else {
+        "POST"
+    }
+}
+
+/// The path with the payment id left out (`/payments/:id/refund`), for the log.
+fn path_shape(path: &str) -> String {
+    path.split('/').map(|seg| if seg.starts_with("pay_") || seg.len() > 12 { ":id" } else { seg }).collect::<Vec<_>>().join("/")
 }
 
 /// A Razorpay refund: its id and `processed`/`pending`.
@@ -858,7 +914,7 @@ pub(super) async fn carried_over(ctx: &Ctx<'_>, made: Uuid, replaces: Uuid) -> R
     // `profitFacts` of the old order: total, refunds on record, what was taken.
     let old = query_opt_c(
         ctx,
-        r#"select o."total_paise", o."status", o."payment_status", (o."import_meta" ->> 'refundedPaise')::int,
+        r#"select o."total_paise", o."status", o."payment_status", o."import_meta" ->> 'refundedPaise',
                   coalesce((select sum(r."amount_paise") from "refund" r where r."order_id" = o."id" and r."status" <> 'failed'), 0)::int8,
                   coalesce((select sum(p."amount_paise") from "payment" p where p."order_id" = o."id" and p."status" in ('captured', 'refunded')), 0)::int8,
                   exists (select 1 from "return_request" rr where rr."order_id" = o."id" and rr."kind" = 'rto')
@@ -873,7 +929,9 @@ pub(super) async fn carried_over(ctx: &Ctx<'_>, made: Uuid, replaces: Uuid) -> R
             let total = i64::from(o.get::<_, i32>(0)).max(0);
             let status: String = o.get(1);
             let payment_status: String = o.get(2);
-            let imported_refund = i64::from(o.get::<_, Option<i32>>(3).unwrap_or(0)).max(0);
+            // Read as JS `Number()` reads it (a hand-edited import may hold text or a fraction):
+            // not a number counts as 0, a fraction is cut to whole paise. Never a cast error.
+            let imported_refund = o.get::<_, Option<String>>(3).map(|t| js_number(&t)).filter(|n| n.is_finite()).map(|n| n.trunc() as i64).unwrap_or(0).max(0);
             let rows: i64 = o.get(4);
             let taken: i64 = o.get(5);
             let rto: bool = o.get(6);
@@ -964,6 +1022,35 @@ pub(super) async fn draft_store_credit_paise(ctx: &Ctx<'_>, order: Uuid) -> R<i6
     .unwrap_or(0))
 }
 
+/// `Number(text)` for a string: trimmed; empty is 0; decimal, exponent, `0x`/`0o`/`0b` and
+/// `Infinity` forms; anything else NaN.
+pub(super) fn js_number(text: &str) -> f64 {
+    let t = text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+    if t.is_empty() {
+        return 0.0;
+    }
+    let radix = |p: &str, r: u32| u64::from_str_radix(p, r).map(|n| n as f64).unwrap_or(f64::NAN);
+    if let Some(h) = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+        return radix(h, 16);
+    }
+    if let Some(o) = t.strip_prefix("0o").or_else(|| t.strip_prefix("0O")) {
+        return radix(o, 8);
+    }
+    if let Some(b) = t.strip_prefix("0b").or_else(|| t.strip_prefix("0B")) {
+        return radix(b, 2);
+    }
+    match t {
+        "Infinity" | "+Infinity" => return f64::INFINITY,
+        "-Infinity" => return f64::NEG_INFINITY,
+        _ => {}
+    }
+    let ok = t.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'e' | b'E' | b'+' | b'-')) && t.bytes().any(|b| b.is_ascii_digit());
+    if !ok {
+        return f64::NAN;
+    }
+    t.parse::<f64>().unwrap_or(f64::NAN)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -989,5 +1076,13 @@ mod tests {
         assert_eq!(same_amount(&r, 500), Ok(("rfnd_1".to_string(), "processed")));
         assert!(same_amount(&r, 400).is_err());
         assert!(returned(Some("The shopper went back to checkout without paying (declined) at 10:00")));
+        assert_eq!(js_number(" 12 "), 12.0);
+        assert_eq!(js_number(""), 0.0);
+        assert!(js_number("12abc").is_nan());
+        assert_eq!(js_number("12.5"), 12.5);
+        assert!(is_loopback("http://127.0.0.1:4700"));
+        assert!(is_loopback("http://[::1]:80/x"));
+        assert!(!is_loopback("https://api.razorpay.com"));
+        assert!(!is_loopback("http://127.0.0.1.evil.com/"));
     }
 }

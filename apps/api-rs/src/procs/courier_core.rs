@@ -139,6 +139,10 @@ pub trait Courier: Send + Sync {
     fn create_return_pickup<'a>(&'a self, _input: &'a Value) -> Fut<'a, Value> {
         unsupported("createReturnPickup")
     }
+    /// `getWalletBalance`: the courier account's balance in paise (money helper, round 15).
+    fn get_wallet_balance(&self) -> Fut<'_, i64> {
+        unsupported("getWalletBalance")
+    }
     /// `openConnections`: TS warms sockets; nothing to match, so the default does nothing.
     fn open_connections(&self) -> Fut<'_, ()> {
         Box::pin(async { Ok(()) })

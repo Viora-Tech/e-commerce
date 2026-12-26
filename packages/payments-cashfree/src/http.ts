@@ -6,6 +6,8 @@
  * WHERE: CashfreeProvider (cashfree.ts) for orders, payments, refunds and settlements.
  */
 
+import { testBaseUrl } from '@commerce/payments'
+
 const SANDBOX_HOST = 'https://sandbox.cashfree.com/pg'
 const PROD_HOST = 'https://api.cashfree.com/pg'
 const API_VERSION = '2026-01-01'
@@ -32,8 +34,8 @@ export async function cashfreeRequest<T>(
   body?: unknown,
   extraHeaders?: Record<string, string>,
 ): Promise<T> {
-  // Tests only: CASHFREE_BASE_URL points every call at a local fake; unset, the real host is used.
-  const host = process.env.CASHFREE_BASE_URL || (keys.mode === 'live' ? PROD_HOST : SANDBOX_HOST)
+  // Tests only: CASHFREE_BASE_URL points every call at a local fake (loopback only in production).
+  const host = testBaseUrl('CASHFREE_BASE_URL') || (keys.mode === 'live' ? PROD_HOST : SANDBOX_HOST)
   const init: RequestInit = {
     method,
     headers: {
