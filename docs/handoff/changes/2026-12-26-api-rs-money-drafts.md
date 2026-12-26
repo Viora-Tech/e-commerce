@@ -1,4 +1,4 @@
-# api-rs money round 16: refund options, Cancel order, return refunds (unswept)
+# api-rs money rounds 16 + 17: refunds, Cancel order, drafts, packing, exchange (unswept)
 
 Branch rust-move. Written in bulk; `cargo check` only (no exe built, no sweep run: the main
 agent builds and sweeps). The harness section is `PW_ONLY=money16`.
@@ -42,24 +42,54 @@ New files `apps/api-rs/src/procs/kit_writes_money16.rs` and `kit_routes_money16.
 - Store credit whose holder would be a new customer.
 - A return holding exchange stock.
 
-## Not ported this round (still TS, unrouted)
+## Round 17 (same day, `PW_ONLY=money17`)
+
+New file `kit_writes_money17.rs`, routed in `kit_routes_money16.rs`:
+
+- **`orders.draftMarket`:** the market, pricing, unsold lines and selling countries.
+  - TS logs this read as a change (#1952), so Rust writes the same activity row.
+- **`orders.takeOverCheckoutDraft`:** the whole take-over:
+  - the refusals: not found, not a checkout, paid, in progress, shopper paid, split tender;
+  - open tries cancelled and marked;
+  - discount uses deleted, with counted ones given back;
+  - the fee or discount folded the way `foldPaymentAdjustment` does it;
+  - both timeline lines.
+  - It hands back when a try has a checkout session, because TS asks the gateway (`fetchStatus`).
+- **`orders.reserveDraft`:** a draft with no shelf stock to route (no catalogue lines, or gift cards only).
+  - Any old hold is given back first.
+  - It hands back for lines `routeAndReserve` would route, a date in the past (TS 500), and date strings with more than milliseconds.
+- **`orders.fulfil`:** packing by hand through `kit_writes_orders7::fulfil_lines`.
+  - `orders.fulfilAll` was split so both procedures share it; fulfilAll itself is unchanged.
+  - It hands back `sameBoxAs`, `providerId` and upper-case line ids.
+- **`returns.exchange`:** a free staff draft made by `kit_writes_orders8::create_draft`.
+  - Its lines are the same items, the size asked for, or the lines given.
+  - The return is then resolved as an exchange.
+  - The also-needed `drafts.write` is checked.
+- **`returns.reship`:** only the refusals (unknown return, no courier switched on, not an RTO, not received).
+  - The re-ship books a courier, so it hands back.
+
+## Still TS
 
 - `orders.edit`, `orders.editPreview`: `editOrder` / `previewOrderEdit` (edit-plan, edit-rules,
   edit-settle, edit-stock, ~1,300 lines with GST and parcel planning).
-- `orders.fulfil`, `orders.replacement`, `returns.exchange` (draft creation), `returns.reship`
-  and the courier booking itself (`createShipmentForOrder`, with the after-rollback hook that
-  cancels a courier booking if the transaction rolls back). No booking is ported, so no
-  after-rollback hook was needed yet.
-- The draft engine: `quoteDraftShipping`, `checkDraftDiscount`, `draftMarket`, `reserveDraft`,
-  `convertDraft`, `takeOverCheckoutDraft`.
+- The draft engine: `quoteDraftShipping`, `checkDraftDiscount` and `convertDraft`.
+  - They depend on the shipping-rate engine with live courier quotes, the discount engine, and `routeAndReserve`. None of these is in api-rs yet.
+- The courier booking itself (`createShipmentForOrder`).
+  - When the courier refuses, TS writes a timeline line, and for "no tracking number" a 24-hour mark. It does this after the booking's transaction has rolled back (`context.afterRollback`).
+  - api-rs has no write after a rolled-back call: `Ctx` holds no pool, and main.rs drops the transaction on any error.
+  - So every booking, including the re-ship, goes to TS whole.
+  - Porting it needs the pool and an after-rollback list on `Ctx` first.
+- `orders.replacement` (the read view). The replacement writes were already ported in kit_writes_orders5.
 
 ## Duplicated code (fold later)
 
 `refund_payment` is `orders_refund`'s core from kit_writes_money.rs made callable;
 `refund_presentment`, `slice16` and `ensure_parcels` copy private helpers of kit_writes_money.rs
-and kit_writes_wave_o3.rs. The zod input programs `zod/in_m16_*.json` were written by hand from
-the routers' schemas (same nodes `tools/zod.ts` writes); regenerate them with `tools/zod_input.ts`
-when a module path is handy.
+and kit_writes_wave_o3.rs. The zod programs `zod/in_m16_*.json` and `in_m17_*.json` come from
+`tools/zod_input.ts`, run from the confirm worktree on E: with confirm-sweep.sh's NODE_PATH.
+The regenerated `in_m16_*` matched the hand-written ones. `in_m17_fulfil.json` takes
+`trackingNumber` and `trackingUrl` from `in_ord7_fulfil_all.json`, because the generator can't
+express the refine and the url format; Rust checks them in code.
 
 ## Harness
 
@@ -67,3 +97,12 @@ when a module path is handy.
 payments are set to COD + Razorpay on the fakes for the section and put back afterwards. Every
 case also compares store credit and gift card balances, the stock rows of the two variants, and
 the requests each side sent its Razorpay fake.
+
+`PW_ONLY=money17` doesn't need any fakes. It writes its own drafts, payments, parcels, an address
+and returns. Every case also compares:
+- the stock rows;
+- the section's orders (draft hold, source, discount, total, adjustment);
+- their payment rows and shipments;
+- the discount's use count.
+
+For the reship cases, `store.shipping` is set to `{}` and put back afterwards.

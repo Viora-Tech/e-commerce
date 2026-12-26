@@ -205,6 +205,7 @@ pub mod platform_rs;
 pub mod kit_routes_email;
 pub mod kit_routes_money16;
 mod kit_writes_money16;
+mod kit_writes_money17;
 mod email_preview;
 mod email_invites;
 mod files_out;

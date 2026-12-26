@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=â€¦/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings â†’ Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings â†’ Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -6210,6 +6210,166 @@ if (want('money16') && rzpSafe) {
   await both(async (sql) => {
     await sql`update store set payments = ${saved?.payments == null ? null : sql.json(saved.payments as never)}, apps = ${saved?.apps == null ? null : sql.json(saved.apps as never)} where id = ${storeId}`
   })
+  await fresh()
+}
+
+// PW_ONLY=money17 (round 17, unswept when written): orders.draftMarket, orders.takeOverCheckoutDraft
+// (refusals, the payment-method fee or discount folded, open tries stopped, coupon uses given back),
+// orders.reserveDraft (no stock to route, an old hold given back), orders.fulfil (pack by hand, part
+// then the rest, a typed tracking number), returns.exchange (same items, the size asked for, lines
+// given) and the refusals of returns.reship. No outside call: a try the gateway would be asked about,
+// a courier booking and a courier app named by id all hand back. Stock levels, shipments, draft
+// holds and discount use counts must match after every case.
+if (want('money17')) {
+  const [{ n: mn }] = (await oTs`select coalesce(max(number), 0)::int + 800 as n from "order"`) as { n: number }[]
+  const [{ n: dn }] = (await oTs`select coalesce(max(draft_number), 0)::int + 800 as n from "order" where store_id = ${storeId}`) as { n: number }[]
+  const [{ n: rn }] = (await oTs`select coalesce(max(number), 0)::int + 800 as n from return_request where store_id = ${storeId}`) as { n: number }[]
+  const [savedShip] = (await oTs`select shipping from store where id = ${storeId}`) as { shipping: unknown }[]
+  const [disc] = (await oTs`select id from discount where store_id = ${storeId} order by id limit 1`) as { id: string }[]
+  const m = (k: string) => fid(`m7${k}`)
+  const ahead = new Date(runStart + 20 * 86_400_000).toISOString()
+  const behind = new Date(runStart - 86_400_000).toISOString()
+  await both(async (sql) => {
+    for (const v of [V1, V2]) {
+      await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved)
+        select ${randomUUID()}, ${storeId}, ${v}, ${LOC}, 20, 10 where not exists (select 1 from inventory_level where variant_id = ${v} and location_id = ${LOC})`
+    }
+    await sql`insert into customer (id, store_id, email, name, created_at, updated_at) values
+      (${m('C1')}, ${storeId}, 'm7-1@parity.test', 'Parity M7', ${past}, ${past})`
+    await sql`insert into address (id, store_id, name, line1, line2, city, state_code, pincode, phone) values
+      (${m('A1')}, ${storeId}, 'Parity M7', '1 Test Road', null, 'Delhi', 'DL', '110001', '9999900007')`
+    const o = (k: string, n: number, f: Record<string, unknown>) => ({ id: m(k), store_id: storeId, number: mn + n, status: 'open', payment_status: 'paid', fulfillment_status: 'unfulfilled', is_test: false, placed_at: past, imported_from: null, subtotal_paise: 1000, total_paise: 1000, ...f })
+    const d = (k: string, n: number, f: Record<string, unknown>) => o(k, n, { status: 'draft', payment_status: 'unpaid', draft_number: dn + n, draft_source: 'checkout', ...f })
+    const orders = [
+      d('D1', 1, {}),
+      d('D2', 2, {}),
+      d('D3', 3, {}),
+      d('D4', 4, {}),
+      d('D5', 5, {}),
+      d('D6', 6, {}),
+      d('D7', 7, { draft_source: 'staff' }),
+      d('D8', 8, { discount_paise: 100, discount_label: 'Manual', payment_adjustment_paise: -50, payment_adjustment_label: 'UPI 2%', total_paise: 850 }),
+      d('D9', 9, { payment_adjustment_paise: 30, payment_adjustment_label: 'COD fee', total_paise: 1030 }),
+      d('D10', 10, { payment_adjustment_paise: -40, payment_adjustment_label: 'Prepaid', discount_code: 'PW-M7', discount_paise: 100, total_paise: 860 }),
+      d('H1', 11, { draft_source: 'staff', subtotal_paise: 0, total_paise: 0 }),
+      d('H2', 12, { draft_source: 'staff' }),
+      d('H3', 13, { draft_source: 'staff', subtotal_paise: 0, total_paise: 0, draft_reserved: sql.json([{ variantId: V1, locationId: LOC, quantity: 1 }] as never), reserved_until: ahead }),
+      o('F1', 14, {}),
+      o('F2', 15, { imported_from: 'shopify', import_meta: sql.json({ name: '#M7' } as never) }),
+      o('F3', 16, {}),
+      o('E1', 17, { status: 'completed', fulfillment_status: 'fulfilled', customer_id: m('C1'), email: 'm7-1@parity.test', phone: '9999900007', shipping_address_id: m('A1') }),
+    ]
+    for (const r of orders) await sql`insert into "order" ${sql(r as never)}`
+    const line = (k: string, order: string, v: string, q: number, done = 0) => ({ id: m(k), store_id: storeId, order_id: m(order), variant_id: v, quantity: q, fulfilled_quantity: done, unit_price_paise: 500, title: 'Parity M7', variant_title: 'Default Title' })
+    const lines = [line('LH2', 'H2', V1, 2), line('LF1a', 'F1', V1, 2), line('LF1b', 'F1', V2, 1), line('LF2', 'F2', V1, 1), line('LF3', 'F3', V2, 1), line('LE1', 'E1', V1, 2, 2)]
+    for (const r of lines) await sql`insert into order_line ${sql(r as never)}`
+    for (const [ord, ls] of [['F1', ['LF1a', 'LF1b']], ['F3', ['LF3']], ['E1', ['LE1']]] as [string, string[]][]) {
+      await sql`insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values (${m(`P${ord}`)}, ${storeId}, ${m(ord)}, ${LOC}, 1, ${ord === 'E1' ? 'fulfilled' : 'open'})`
+      for (const l of ls) {
+        const src = lines.find((x) => x.id === m(l))!
+        await sql`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity, fulfilled_quantity) values (${m(`PL${l}`)}, ${storeId}, ${m(`P${ord}`)}, ${m(l)}, ${src.quantity}, ${src.fulfilled_quantity})`
+      }
+    }
+    const p = (k: string, order: string, f: Record<string, unknown>) => ({ id: m(k), store_id: storeId, order_id: m(order), provider: 'razorpay', provider_ref: `pw-m7-${k}`, purpose: 'order', attempt: 1, amount_paise: 1000, status: 'created', ...f })
+    const pays = [
+      p('Y2', 'D2', { status: 'captured' }),
+      p('Y3', 'D3', { status: 'authorized' }),
+      p('Y4', 'D4', { status: 'pending', provider: 'upi_manual', checkout_session: sql.json({ shopperPaid: { utr: '123456789012', at: past.toISOString() } } as never) }),
+      p('Y5', 'D5', { provider: 'gift_card', status: 'created', attempt: 0 }),
+      p('Y6', 'D6', { status: 'pending', checkout_session: sql.json({ orderId: 'order_pwm7' } as never) }),
+      p('Y8a', 'D8', { status: 'pending', attempt: 2 }),
+      p('Y8b', 'D8', { status: 'failed', error: 'Card declined' }),
+      p('Y9', 'D9', { status: 'cancelled' }),
+    ]
+    for (const r of pays) await sql`insert into payment ${sql(r as never)}`
+    if (disc) {
+      await sql`insert into discount_usage (id, store_id, discount_id, order_id, amount_paise, counted) values
+        (${m('U8')}, ${storeId}, ${disc.id}, ${m('D8')}, 100, true), (${m('U9')}, ${storeId}, ${disc.id}, ${m('D9')}, 100, false)`
+    }
+    await sql`insert into return_request (id, store_id, order_id, number, kind, status, reason, held_stock, created_at, updated_at, requested_at) values
+      (${m('R1')}, ${storeId}, ${m('E1')}, ${rn + 1}, 'return', 'received', 'damaged', null, ${past}, ${past}, ${past}),
+      (${m('R2')}, ${storeId}, ${m('E1')}, ${rn + 2}, 'exchange', 'received', 'size', null, ${past}, ${past}, ${past}),
+      (${m('R3')}, ${storeId}, ${m('E1')}, ${rn + 3}, 'return', 'requested', 'damaged', null, ${past}, ${past}, ${past}),
+      (${m('R4')}, ${storeId}, ${m('E1')}, ${rn + 4}, 'return', 'received', 'size', null, ${past}, ${past}, ${past}),
+      (${m('R5')}, ${storeId}, ${m('E1')}, ${rn + 5}, 'return', 'received', 'damaged', null, ${past}, ${past}, ${past}),
+      (${m('R6')}, ${storeId}, ${m('E1')}, ${rn + 6}, 'rto', 'received', null, null, ${past}, ${past}, ${past})`
+    await sql`insert into return_request_line (id, store_id, return_request_id, order_line_id, quantity, restocked_quantity, exchange_variant_id) values
+      (${m('RL1')}, ${storeId}, ${m('R1')}, ${m('LE1')}, 1, 0, null),
+      (${m('RL2')}, ${storeId}, ${m('R2')}, ${m('LE1')}, 1, 0, null),
+      (${m('RL3')}, ${storeId}, ${m('R3')}, ${m('LE1')}, 1, 0, null),
+      (${m('RL4')}, ${storeId}, ${m('R4')}, ${m('LE1')}, 1, 0, ${V2}),
+      (${m('RL5')}, ${storeId}, ${m('R5')}, ${m('LE1')}, 1, 0, null),
+      (${m('RL6')}, ${storeId}, ${m('R6')}, ${m('LE1')}, 1, 0, null)`
+  })
+  await fresh()
+  const mine = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7', 'D8', 'D9', 'D10', 'H1', 'H2', 'H3', 'F1', 'F2', 'F3', 'E1'].map(m)
+  const state = async (sql: Sql) => JSON.stringify({
+    s: await sql`select variant_id, on_hand, reserved from inventory_level where location_id = ${LOC} and variant_id = any(${[V1, V2]}) order by variant_id`,
+    h: await sql`select id, draft_reserved, reserved_until, draft_source, discount_paise, discount_label, total_paise, payment_adjustment_paise from "order" where id = any(${mine}) order by id`,
+    p: await sql`select id, status, error from payment where order_id = any(${mine}) order by id`,
+    sh: await sql`select order_id, provider, waybill, status from shipment where order_id = any(${mine}) order by order_id, waybill`,
+    u: disc ? await sql`select used_count from discount where id = ${disc.id}` : [],
+  })
+  const mwrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    await write(name, path, input, expect)
+    const [a, b] = [await state(oTs), await state(oRs)]
+    if (a !== b) results.push({ name: `${name}: state`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `ts ${a} rs ${b}`.slice(0, 600) })
+  }
+  // draftMarket (writes an activity row on both sides).
+  await mwrite('draftMarket: India', 'orders.draftMarket', { countryCode: 'IN' })
+  await mwrite('draftMarket: abroad, lower case, with lines', 'orders.draftMarket', { countryCode: ' us ', variantIds: [V1, V2, V1] })
+  await mwrite('draftMarket: a country no market sells to', 'orders.draftMarket', { countryCode: 'ZW' })
+  await mwrite('draftMarket: three letters (zod)', 'orders.draftMarket', { countryCode: 'USA' }, 'fallback')
+  // takeOverCheckoutDraft.
+  await mwrite('takeOver: unknown', 'orders.takeOverCheckoutDraft', { id: NOPE2 })
+  await mwrite('takeOver: a staff draft', 'orders.takeOverCheckoutDraft', { id: m('D7') })
+  await mwrite('takeOver: paid', 'orders.takeOverCheckoutDraft', { id: m('D2') })
+  await mwrite('takeOver: authorised', 'orders.takeOverCheckoutDraft', { id: m('D3') })
+  await mwrite('takeOver: shopper says paid', 'orders.takeOverCheckoutDraft', { id: m('D4') })
+  await mwrite('takeOver: gift card held', 'orders.takeOverCheckoutDraft', { id: m('D5') })
+  await mwrite('takeOver: a try the gateway answered (hands back)', 'orders.takeOverCheckoutDraft', { id: m('D6') }, 'fallback')
+  await mwrite('takeOver: no tries', 'orders.takeOverCheckoutDraft', { id: m('D1') })
+  await mwrite('takeOver: again (not a checkout any more)', 'orders.takeOverCheckoutDraft', { id: m('D1') })
+  await mwrite('takeOver: UPI discount kept, tries stopped, coupon use back', 'orders.takeOverCheckoutDraft', { id: m('D8') })
+  await mwrite('takeOver: COD fee taken off with a note', 'orders.takeOverCheckoutDraft', { id: m('D9') })
+  await mwrite('takeOver: discount beside a code taken off', 'orders.takeOverCheckoutDraft', { id: m('D10').toUpperCase() })
+  // reserveDraft.
+  await mwrite('reserveDraft: not a draft', 'orders.reserveDraft', { id: m('F1'), until: ahead })
+  await mwrite('reserveDraft: unknown', 'orders.reserveDraft', { id: NOPE2, until: ahead })
+  await mwrite('reserveDraft: nothing to route', 'orders.reserveDraft', { id: m('H1'), until: ahead })
+  await mwrite('reserveDraft: old hold given back', 'orders.reserveDraft', { id: m('H3'), until: ahead.replace('Z', '+05:30') })
+  await mwrite('reserveDraft: lines to route (hands back)', 'orders.reserveDraft', { id: m('H2'), until: ahead }, 'fallback')
+  await mwrite('reserveDraft: a date in the past (hands back)', 'orders.reserveDraft', { id: m('H1'), until: behind }, 'fallback')
+  await mwrite('reserveDraft: no offset (zod)', 'orders.reserveDraft', { id: m('H1'), until: ahead.slice(0, 19) }, 'fallback')
+  // fulfil.
+  const pack = (orderId: string, lines: { lineId: string; quantity: number }[], f: Record<string, unknown> = {}) => ({ orderId, lines, ...f })
+  await mwrite('fulfil: imported', 'orders.fulfil', pack(m('F2'), [{ lineId: m('LF2'), quantity: 1 }]))
+  await mwrite('fulfil: a draft', 'orders.fulfil', pack(m('H2'), [{ lineId: m('LH2'), quantity: 1 }]))
+  await mwrite('fulfil: more than ordered', 'orders.fulfil', pack(m('F1'), [{ lineId: m('LF1a'), quantity: 2 }, { lineId: m('LF1a'), quantity: 1 }]))
+  await mwrite('fulfil: a line of another order', 'orders.fulfil', pack(m('F1'), [{ lineId: m('LF3'), quantity: 1 }]))
+  await mwrite('fulfil: only zero quantities', 'orders.fulfil', pack(m('F1'), [{ lineId: m('LF1a'), quantity: 0 }]))
+  await mwrite('fulfil: same box (hands back)', 'orders.fulfil', pack(m('F1'), [{ lineId: m('LF1a'), quantity: 1 }], { sameBoxAs: m('F3') }), 'fallback')
+  await mwrite('fulfil: courier app by id (hands back)', 'orders.fulfil', pack(m('F1'), [{ lineId: m('LF1a'), quantity: 1 }], { providerId: 'delhivery' }), 'fallback')
+  await mwrite('fulfil: empty lines (zod)', 'orders.fulfil', pack(m('F1'), []), 'fallback')
+  await mwrite('fulfil: part of the order', 'orders.fulfil', pack(m('F1'), [{ lineId: m('LF1a'), quantity: 1 }, { lineId: m('LF1b'), quantity: 0 }]))
+  await mwrite('fulfil: the rest, not notified', 'orders.fulfil', pack(m('F1'), [{ lineId: m('LF1a'), quantity: 1 }, { lineId: m('LF1b'), quantity: 1 }], { notifyCustomer: false }))
+  await mwrite('fulfil: already packed', 'orders.fulfil', pack(m('F1'), [{ lineId: m('LF1a'), quantity: 1 }]))
+  await mwrite('fulfil: typed courier + tracking number', 'orders.fulfil', pack(m('F3'), [{ lineId: m('LF3'), quantity: 1 }], { courier: 'Parity Post', trackingNumber: `PWM7${String(mn).slice(-4)}` }))
+  // returns.exchange.
+  await mwrite('exchange: not received', 'returns.exchange', { id: m('R3') })
+  await mwrite('exchange: an exchange request', 'returns.exchange', { id: m('R2') })
+  await mwrite('exchange: unknown', 'returns.exchange', { id: NOPE2 })
+  await mwrite('exchange: same items again', 'returns.exchange', { id: m('R1') })
+  await mwrite('exchange: the size asked for', 'returns.exchange', { id: m('R4') })
+  await mwrite('exchange: lines given', 'returns.exchange', { id: m('R5'), lines: [{ variantId: V2, quantity: 2 }] })
+  await mwrite('exchange: again (resolved)', 'returns.exchange', { id: m('R5') })
+  await mwrite('exchange: quantity 0 (zod)', 'returns.exchange', { id: m('R6'), lines: [{ variantId: V2, quantity: 0 }] }, 'fallback')
+  // returns.reship refusals, with no courier switched on.
+  await both(async (sql) => { await sql`update store set shipping = ${sql.json({} as never)} where id = ${storeId}` })
+  await fresh()
+  await mwrite('reship: unknown', 'returns.reship', { id: NOPE2 })
+  await mwrite('reship: no courier switched on', 'returns.reship', { id: m('R6') })
+  await both(async (sql) => { await sql`update store set shipping = ${savedShip?.shipping == null ? null : sql.json(savedShip.shipping as never)} where id = ${storeId}` })
   await fresh()
 }
 

@@ -52,12 +52,12 @@ fn store_of(ctx: &Ctx<'_>) -> Uuid {
 
 /// A `CommerceError` from the core: its code and message. Each router maps it its own way.
 #[derive(Debug, Clone)]
-struct Refusal {
+pub(super) struct Refusal {
     code: &'static str,
     msg: String,
 }
 
-fn refusal(code: &'static str, msg: impl Into<String>) -> Refusal {
+pub(super) fn refusal(code: &'static str, msg: impl Into<String>) -> Refusal {
     Refusal { code, msg: msg.into() }
 }
 
@@ -67,7 +67,7 @@ fn edit_err(r: Refusal) -> Out {
 }
 
 /// returns.service `run`: a CommerceError is a 400 with its words only.
-fn returns_err(r: Refusal) -> Out {
+pub(super) fn returns_err(r: Refusal) -> Out {
     Out::Err(RpcError::new("BAD_REQUEST", 400, r.msg))
 }
 
@@ -825,7 +825,7 @@ fn charge_paise(charge: &Value, refundable: i64) -> Result<i64, Refusal> {
 
 /// The grant `can(permission, alsoNeeds)` adds: missing (TS's FORBIDDEN) or held for approval
 /// (TS queues) hands back before anything is read.
-fn also_needs(ctx: &Ctx<'_>, p: &str) -> R<()> {
+pub(super) fn also_needs(ctx: &Ctx<'_>, p: &str) -> R<()> {
     if !ctx.scope.can(p) || ctx.scope.must_ask(p) {
         return Err(back(format!("{p}: the also-needed grant is missing or held for approval (TS answers)")));
     }
@@ -983,7 +983,7 @@ async fn refundable_payments(ctx: &Ctx<'_>, order: Uuid) -> R<Vec<Refundable>> {
     Ok(out)
 }
 
-fn assert_resolvable(r: &ReturnRow) -> Result<(), Refusal> {
+pub(super) fn assert_resolvable(r: &ReturnRow) -> Result<(), Refusal> {
     if r.status != "received" {
         return Err(refusal("RETURN_NOT_ALLOWED", format!("Return R-{} must be received before it is settled.", r.number)));
     }
@@ -992,7 +992,7 @@ fn assert_resolvable(r: &ReturnRow) -> Result<(), Refusal> {
 
 /// `setReturn` releases a held exchange item when the return closes: that moves stock, so it hands
 /// back. Checked first, before any money moves.
-fn guard_hold(r: &ReturnRow) -> R<()> {
+pub(super) fn guard_hold(r: &ReturnRow) -> R<()> {
     super::kit_writes_orders1::guard_hold(r, "resolved")
 }
 

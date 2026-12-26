@@ -281,6 +281,12 @@ pub(super) async fn not_held(ctx: &Ctx<'_>, order: Uuid) -> R<()> {
 /// the courier picked for the selection, with this order's tracking number when one was typed.
 pub async fn orders_fulfil_all(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_ord7_fulfil_all"), &i)?;
+    fulfil_lines(ctx, i, input, "orders.fulfilAll", None).await
+}
+
+/// `fulfilOrderLines` for `orders.fulfilAll` (`picked` None: every unpacked unit) and
+/// `orders.fulfil` (kit_writes_money17: the lines asked for, quantities above 0 only).
+pub(super) async fn fulfil_lines(ctx: &Ctx<'_>, i: In, input: Value, path: &str, picked: Option<Vec<(Uuid, i32)>>) -> R<V> {
     let order_s = s_at(&input, "orderId").ok_or_else(|| back("orderId"))?.to_string();
     if upper(&order_s) {
         return Err(back("upper-case orderId (TS writes it as typed)"));
@@ -307,12 +313,15 @@ pub async fn orders_fulfil_all(ctx: &Ctx<'_>, i: In) -> R<V> {
     let provider = app.or_else(|| tracking.courier.clone()).unwrap_or_else(|| "manual".to_string());
 
     // `fulfilAllLines`: what is left on each line (read before the lock, as TS does).
-    let left: Vec<(Uuid, i32)> = query_c(ctx, r#"select "id", "quantity", "fulfilled_quantity" from "order_line" where "order_line"."order_id" = $1"#, &[&order])
-        .await?
-        .iter()
-        .filter(|r| r.get::<_, i32>(1) > r.get::<_, i32>(2))
-        .map(|r| (r.get(0), r.get::<_, i32>(1) - r.get::<_, i32>(2)))
-        .collect();
+    let left: Vec<(Uuid, i32)> = match picked {
+        Some(p) => p,
+        None => query_c(ctx, r#"select "id", "quantity", "fulfilled_quantity" from "order_line" where "order_line"."order_id" = $1"#, &[&order])
+            .await?
+            .iter()
+            .filter(|r| r.get::<_, i32>(1) > r.get::<_, i32>(2))
+            .map(|r| (r.get(0), r.get::<_, i32>(1) - r.get::<_, i32>(2)))
+            .collect(),
+    };
 
     // `lockOrder` → `ensureFulfillmentOrders`.
     let o = query_opt_c(ctx, r#"select "status" from "order" where "order"."id" = $1 for update"#, &[&order]).await?;
@@ -495,7 +504,7 @@ pub async fn orders_fulfil_all(ctx: &Ctx<'_>, i: In) -> R<V> {
             super::courier_flows1::track_now(ctx, sid).await?;
         }
     }
-    record_change(ctx, "orders.fulfilAll", &i, &out).await;
+    record_change(ctx, path, &i, &out).await;
     Ok(out)
 }
 

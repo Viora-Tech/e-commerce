@@ -1370,6 +1370,20 @@ holding exchange stock. Still TS: edit/editPreview, fulfil, replacement, returns
 courier booking (and its after-rollback hook), the draft engine. Harness section `money16`.
 Handoff note: docs/handoff/changes/2026-12-26-api-rs-money-drafts.md.
 
+## Writes, round 17: drafts, packing, exchange (unswept, 26 Dec)
+
+`kit_writes_money17.rs` (routes in `kit_routes_money16.rs`):
+- `orders.draftMarket`: answered as a write with TS's activity row, because TS logs it as a change (#1952). Once that's fixed, drop `record_change` and route it with `read`.
+- `orders.takeOverCheckoutDraft`: every refusal, the payment-method fee or discount folded, open tries stopped, coupon uses given back. It hands back when a try would be asked at its gateway.
+- `orders.reserveDraft`: only a draft with nothing to route, with any old hold given back. A line to route and a date in the past hand back.
+- `orders.fulfil`: through orders7's packing, now shared as `fulfil_lines`. "Same box as" and `providerId` hand back.
+- `returns.exchange`: a free staff draft through orders8's `create_draft`, which is now `pub(super)`.
+- `returns.reship`: refusals only (404, no courier on, not an RTO, not received). The booking hands back.
+
+Still on TS: `quoteDraftShipping`, `checkDraftDiscount`, `convertDraft`, `orders.edit`/`editPreview`, and courier booking. The booking's after-rollback refusal note needs a write after the rolled-back transaction, and api-rs can't do that yet: `Ctx` holds no pool, and main.rs drops the transaction on any error. `orders.markReplacement`/`updateReplacement`/`removeReplacement` were already ported (orders5).
+
+The four `in_m16_*` programs were regenerated with `tools/zod_input.ts`; the output matched the hand-written ones. Harness section: `money17`.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

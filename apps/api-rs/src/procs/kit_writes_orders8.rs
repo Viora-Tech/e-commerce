@@ -201,7 +201,7 @@ fn money(lines: &[Line], discount: i64, shipping: i64) -> R<Money> {
 }
 
 /// The draft's input, after the schema (the parts this port takes).
-struct Draft {
+pub(super) struct Draft {
     customer: Option<Uuid>,
     email: Option<String>,
     phone: Option<String>,
@@ -223,7 +223,7 @@ struct Draft {
     store_credit: Option<i64>,
 }
 
-fn draft_of(d: &Value) -> R<Draft> {
+pub(super) fn draft_of(d: &Value) -> R<Draft> {
     if s_at(d, "discountCode").is_some_and(|c| !c.is_empty()) {
         return Err(back("draft: discount code"));
     }
@@ -345,7 +345,7 @@ async fn set_note(ctx: &Ctx<'_>, order: Uuid, body: &str) -> R<()> {
 }
 
 /// `createDraft`: Ok((id, draft number)).
-async fn create_draft(ctx: &Ctx<'_>, d: &Draft) -> R<(Uuid, i64)> {
+pub(super) async fn create_draft(ctx: &Ctx<'_>, d: &Draft) -> R<(Uuid, i64)> {
     customer_in_store(ctx, d.customer).await?;
     let number = take_draft_number(ctx).await?;
     let ship = match &d.shipping {

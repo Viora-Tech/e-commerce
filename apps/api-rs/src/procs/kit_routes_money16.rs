@@ -1,7 +1,9 @@
-//! Guards and dispatch for money round 16 (kit_writes_money16): refund options, Cancel order,
-//! and settling a received return with a refund or store credit. Each guard copies the TS
+//! Guards and dispatch for money rounds 16 and 17: refund options, Cancel order, settling a
+//! received return with a refund or store credit (kit_writes_money16); the draft market, taking
+//! over a checkout draft, holding a draft's items, packing by hand, exchange and re-ship
+//! refusals (kit_writes_money17). Each guard copies the TS
 //! procedure's `can(...)`; `orders.cancel`'s extra grants (`cancelNeeds`) are checked inside.
-use super::{kit_writes_money16 as m16, In, Spec, R};
+use super::{kit_writes_money16 as m16, kit_writes_money17 as m17, In, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -17,6 +19,13 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("orders.cancel", write("orders.cancel")),
     ("returns.refund", write("orders.refund")),
     ("returns.storeCredit", write("orders.refund")),
+    // Not in TS's read list: each call writes an activity row, so it is answered as a write.
+    ("orders.draftMarket", write("drafts.read")),
+    ("orders.takeOverCheckoutDraft", write("drafts.write")),
+    ("orders.reserveDraft", write("drafts.write")),
+    ("orders.fulfil", write("orders.fulfil")),
+    ("returns.exchange", write("orders.write")),
+    ("returns.reship", write("orders.fulfil")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -25,6 +34,12 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "orders.cancel" => m16::orders_cancel(ctx, i).await,
         "returns.refund" => m16::returns_refund(ctx, i).await,
         "returns.storeCredit" => m16::returns_store_credit(ctx, i).await,
+        "orders.draftMarket" => m17::orders_draft_market(ctx, i).await,
+        "orders.takeOverCheckoutDraft" => m17::orders_take_over_checkout_draft(ctx, i).await,
+        "orders.reserveDraft" => m17::orders_reserve_draft(ctx, i).await,
+        "orders.fulfil" => m17::orders_fulfil(ctx, i).await,
+        "returns.exchange" => m17::returns_exchange(ctx, i).await,
+        "returns.reship" => m17::returns_reship(ctx, i).await,
         _ => return None,
     })
 }
