@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -7133,6 +7133,121 @@ if (want('content12') && shopifyFake) {
     if (acctBefore === 0) await sql`delete from platform_account where store_id = ${storeId} and platform = 'shopify'`
   })
   await sync()
+}
+// ---- people and inbox (sign-in helper's bulk wave, unswept) ----
+// people1: account pins + push devices, Approvals, MCP & API, Staff (store calls, procs/people_writes.rs).
+// people2: me, account pages and the mobile token calls (session calls, ba/people.rs).
+// inbox1: quick replies, knowledge base, blocks, streamAccess.
+if (want('people1')) {
+  const staffUser = 'usr_pw_people'
+  const hr = (h: number) => new Date(runStart + h * 3_600_000)
+  await both(async (sql) => {
+    await sql`insert into "user" (id, name, email, email_verified) values (${staffUser}, 'Parity People', 'people@parity.test', true)`
+    await sql`insert into member (id, organization_id, user_id, role) values (${'mem_pw_people'}, ${st?.organization_id}, ${staffUser}, 'member')`
+    await sql`insert into role (id, store_id, name, slug, created_at, updated_at) values (${fid('ppRole')}, ${storeId}, 'Parity packer', 'parity-packer', ${past}, ${past}),
+      (${fid('ppRole2')}, ${storeId}, 'Parity spare', 'parity-spare', ${past}, ${past})`
+    await sql`insert into role_permission (id, store_id, role_id, permission) values (${fid('ppRP1')}, ${storeId}, ${fid('ppRole')}, 'orders.read'), (${fid('ppRP2')}, ${storeId}, ${fid('ppRole')}, 'orders.fulfil')`
+    await sql`insert into store_member (id, store_id, user_id, role_id, created_at, updated_at) values (${fid('ppSM')}, ${storeId}, ${staffUser}, ${fid('ppRole')}, ${past}, ${past})`
+    await sql`insert into invitation (id, organization_id, email, role, status, expires_at, inviter_id, created_at) values
+      (${'inv_pw_1'}, ${st?.organization_id}, 'invitee1@parity.test', 'member', 'pending', ${hr(48)}, ${own?.user_id}, ${hr(-30)}),
+      (${'inv_pw_2'}, ${st?.organization_id}, 'invitee2@parity.test', 'member', 'pending', ${hr(-1)}, ${own?.user_id}, ${hr(-200)}),
+      (${'inv_pw_3'}, ${st?.organization_id}, 'invitee3@parity.test', 'member', 'canceled', ${hr(48)}, ${own?.user_id}, ${hr(-20)})`
+    await sql`insert into store_invitation (id, store_id, invitation_id, email, role_id, invited_by) values
+      (${fid('ppSI1')}, ${storeId}, 'inv_pw_1', 'invitee1@parity.test', ${fid('ppRole2')}, ${own?.user_id})`
+    await sql`insert into ai_action (id, store_id, user_id, tool, input, preview, summary, status, permission, needs_approver, source, expires_at, created_at) values
+      (${fid('ppA1')}, ${storeId}, ${staffUser}, 'orders.addNote', ${sql.json({})}, ${sql.json({})}, 'Parity expired ask', 'expired', 'orders.write', true, 'admin', ${hr(-30)}, ${hr(-40)}),
+      (${fid('ppA2')}, ${storeId}, ${staffUser}, 'orders.addNote', ${sql.json({})}, ${sql.json({})}, 'Parity done ask', 'executed', 'orders.write', true, 'admin', ${hr(-20)}, ${hr(-41)}),
+      (${fid('ppA3')}, ${storeId}, ${own?.user_id}, 'products.update', ${sql.json({})}, ${sql.json({})}, 'Parity own ask', 'expired', 'products.write', true, 'admin', ${hr(-10)}, ${hr(-42)}),
+      (${fid('ppA4')}, ${storeId}, ${own?.user_id}, 'products.update', ${sql.json({})}, ${sql.json({})}, 'Parity own mcp', 'proposed', 'products.write', false, 'mcp', ${hr(5)}, ${hr(-43)})`
+    await sql`insert into api_grant (id, store_id, kind, name, user_id, scopes, hint, access_hash, created_at, last_used_at) values
+      (${fid('ppG1')}, ${storeId}, 'token', 'Parity token', ${own?.user_id}, ${sql.json({ orders: 'read' })}, 'kmc_…abcd', ${'h'.repeat(64)}, ${past}, ${hr(-3)}),
+      (${fid('ppG2')}, ${storeId}, 'oauth', 'Claude Desktop', ${own?.user_id}, ${sql.json({ products: 'write' })}, 'kmc_…wxyz', ${'g'.repeat(64)}, ${past}, ${hr(-2)})`
+  })
+  await fresh()
+  // Sidebar pins (any member).
+  await write('account.sidebarPins: none yet', 'account.sidebarPins', undefined)
+  await write('account.setSidebarPins', 'account.setSidebarPins', { pins: ['orders', 'products', 'orders', 'apps/inbox'] })
+  await write('account.sidebarPins: after', 'account.sidebarPins', undefined)
+  await write('account.setSidebarPins: empty pin (zod)', 'account.setSidebarPins', { pins: [''] }, 'fallback')
+  // Push devices: no VAPID keys in either env, so saving is refused the same way.
+  await write('account.pushDevices: none', 'account.pushDevices', { endpoint: 'https://push.example.test/a' })
+  await write('account.savePushDevice: push not set up', 'account.savePushDevice', { endpoint: 'https://push.example.test/a', keys: { p256dh: 'p', auth: 'a' }, userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0' })
+  await write('account.removePushDevice: nothing there', 'account.removePushDevice', { endpoint: 'https://push.example.test/a' })
+  await write('account.removePushDeviceById: gone', 'account.removePushDeviceById', { id: NOPE })
+  // Approvals.
+  await write('approvals.waiting', 'approvals.waiting', undefined)
+  await write('approvals.mine (marks outcomes seen)', 'approvals.mine', undefined)
+  // MCP & API.
+  await write('apiAccess.overview', 'apiAccess.overview', undefined)
+  await write('apiAccess.saveSettings', 'apiAccess.saveSettings', { allowChanges: false, readCustomers: 'yes' })
+  await write('apiAccess.overview: after save', 'apiAccess.overview', undefined)
+  await write('apiAccess.revoke: oauth client', 'apiAccess.revoke', { id: fid('ppG2') })
+  await write('apiAccess.revoke: again (gone)', 'apiAccess.revoke', { id: fid('ppG2') })
+  await write('apiAccess.revoke: token', 'apiAccess.revoke', { id: fid('ppG1') })
+  await write('apiAccess.createToken: no areas (zod)', 'apiAccess.createToken', { name: 'x', scopes: {}, expiresInDays: null }, 'fallback')
+  await write('apiAccess.createToken: bad expiry (zod)', 'apiAccess.createToken', { name: 'x', scopes: { orders: 'read' }, expiresInDays: 7 }, 'fallback')
+  // Staff.
+  await write('staff.invitations', 'staff.invitations', undefined)
+  await write('staff.cancelInvitation: not pending', 'staff.cancelInvitation', { id: 'inv_pw_3' })
+  await write('staff.cancelInvitation', 'staff.cancelInvitation', { id: 'inv_pw_1' })
+  await write('staff.saveRole: new', 'staff.saveRole', { name: '  Team lead ', description: 'Leads', permissions: ['orders.read', 'nope.read', 'products.write', 'orders.read'] })
+  await write('staff.saveRole: reserved', 'staff.saveRole', { name: 'Admin', permissions: [] })
+  await write('staff.saveRole: taken', 'staff.saveRole', { name: 'Parity  packer!', permissions: [] })
+  await write('staff.saveRole: no letters', 'staff.saveRole', { name: '!!!', permissions: [] })
+  await write('staff.saveRole: blank', 'staff.saveRole', { name: '   ', permissions: [] })
+  await write('staff.saveRole: rename', 'staff.saveRole', { id: fid('ppRole2'), name: 'Parity spare 2', description: null, permissions: ['customers.read'] })
+  await write('staff.saveRole: unknown id', 'staff.saveRole', { id: NOPE, name: 'X', permissions: [] })
+  await write('staff.saveRoleApprovals', 'staff.saveRoleApprovals', { roleId: fid('ppRole'), permissions: ['orders.fulfil', 'orders.read', 'approvals.manage', 'orders.refund'] })
+  await write('staff.saveRoleApprovals: unknown role', 'staff.saveRoleApprovals', { roleId: NOPE, permissions: [] })
+  await write('staff.setMemberRole', 'staff.setMemberRole', { memberId: fid('ppSM'), roleId: fid('ppRole2') })
+  await write('staff.setMemberRole: unknown role', 'staff.setMemberRole', { memberId: fid('ppSM'), roleId: NOPE })
+  await write('staff.setMemberRole: unknown member', 'staff.setMemberRole', { memberId: NOPE, roleId: fid('ppRole2') })
+  await write('staff.deleteRole: still held', 'staff.deleteRole', { id: fid('ppRole2') })
+  await write('staff.deleteRole', 'staff.deleteRole', { id: fid('ppRole') })
+  await write('staff.deleteRole: unknown', 'staff.deleteRole', { id: NOPE })
+  await write('staff.removeMember', 'staff.removeMember', { memberId: fid('ppSM') })
+  await write('staff.removeMember: gone', 'staff.removeMember', { memberId: fid('ppSM') })
+}
+if (want('people2')) {
+  // Session calls; the mobile token calls with no app token only refuse.
+  await write('me', 'me', undefined)
+  await write('account.profile', 'account.profile', undefined)
+  await write('account.stores', 'account.stores', undefined)
+  await write('account.security', 'account.security', undefined)
+  await write('account.sessions', 'account.sessions', undefined)
+  await write('account.updateProfile: name', 'account.updateProfile', { name: '  Parity Owner  ', phone: '' })
+  await write('account.revokeSession: unknown token', 'account.revokeSession', { id: 'not-a-session' })
+  await write('invitations.preview: unknown', 'invitations.preview', { id: 'inv_pw_nope' })
+  await write('mobileAuth.refresh: unknown token', 'mobileAuth.refresh', { refreshToken: 'kmm_rt_nope' })
+  await write('mobileAuth.stores: cookie session', 'mobileAuth.stores', undefined)
+}
+if (want('inbox1')) {
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', coalesce(apps->'installed', '[]'::jsonb) || '["inbox"]'::jsonb) where id = ${storeId} and not coalesce(apps->'installed', '[]'::jsonb) ? 'inbox'`
+    await sql`insert into inbox_quick_reply (id, store_id, title, body, shortcut, position) values (${fid('ibQ1')}, ${storeId}, 'Hi', 'Hello there', 'hi', 0)`
+    await sql`insert into inbox_knowledge (id, store_id, title, answer, published, position) values (${fid('ibK1')}, ${storeId}, 'Shipping', '3 days', true, 0)`
+    await sql`insert into inbox_block (id, store_id, kind, value_hash) values (${fid('ibB1')}, ${storeId}, 'email', ${'e'.repeat(64)})`
+  })
+  await fresh()
+  await write('inbox.streamAccess', 'inbox.streamAccess', undefined)
+  await write('inbox.quickReplies.create', 'inbox.quickReplies.create', { title: ' Thanks ', body: ' Thank you! ', shortcut: ' /Thanks ' })
+  await write('inbox.quickReplies.create: shortcut taken', 'inbox.quickReplies.create', { title: 'x', body: 'y', shortcut: 'HI' })
+  await write('inbox.quickReplies.create: bad shortcut (zod)', 'inbox.quickReplies.create', { title: 'x', body: 'y', shortcut: '_x' }, 'fallback')
+  await write('inbox.quickReplies.update', 'inbox.quickReplies.update', { id: fid('ibQ1'), title: 'Hey', body: 'Hey there', shortcut: 'hi' })
+  await write('inbox.quickReplies.update: unknown', 'inbox.quickReplies.update', { id: NOPE, title: 'Hey', body: 'Hey there', shortcut: 'hey' })
+  await write('inbox.quickReplies.reorder', 'inbox.quickReplies.reorder', { ids: [NOPE, fid('ibQ1'), fid('ibQ1')] })
+  await write('inbox.quickReplies.delete', 'inbox.quickReplies.delete', { id: fid('ibQ1') })
+  await write('inbox.quickReplies.delete: gone', 'inbox.quickReplies.delete', { id: fid('ibQ1') })
+  await write('inbox.knowledge.create', 'inbox.knowledge.create', { title: ' Warranty ', answer: ' One year ' })
+  await write('inbox.knowledge.create: unpublished', 'inbox.knowledge.create', { title: 'COD', answer: 'Yes', published: false })
+  await write('inbox.knowledge.update (published defaults on)', 'inbox.knowledge.update', { id: fid('ibK1'), title: 'Shipping', answer: '2-3 days' })
+  await write('inbox.knowledge.setPublished', 'inbox.knowledge.setPublished', { id: fid('ibK1'), published: false })
+  await write('inbox.knowledge.setPublished: unknown', 'inbox.knowledge.setPublished', { id: NOPE, published: true })
+  await write('inbox.knowledge.reorder', 'inbox.knowledge.reorder', { ids: [fid('ibK1')] })
+  await write('inbox.knowledge.delete', 'inbox.knowledge.delete', { id: fid('ibK1') })
+  await write('inbox.knowledge.delete: gone', 'inbox.knowledge.delete', { id: fid('ibK1') })
+  await write('inbox.blocks.remove', 'inbox.blocks.remove', { id: fid('ibB1') })
+  await write('inbox.blocks.remove: gone', 'inbox.blocks.remove', { id: fid('ibB1') })
 }
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length

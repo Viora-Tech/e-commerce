@@ -110,6 +110,10 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
     if path == "invitations.accept" {
         return ba::invites::call(st, path, headers, input).await.unwrap_or_else(|| Out::Fallback("not ported".into()));
     }
+    // `me`, account pages, the invitation preview, the mobile app's token calls (session only).
+    if ba::people::handles(path) {
+        return ba::people::call(st, path, headers, input).await;
+    }
     let Some(spec) = procs::spec(path) else {
         return Out::Fallback("not ported".into());
     };

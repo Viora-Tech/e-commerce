@@ -19,6 +19,7 @@ mod google;
 pub mod invites;
 mod limit;
 pub mod mail;
+pub mod people;
 mod routes;
 pub mod stepup;
 mod store;

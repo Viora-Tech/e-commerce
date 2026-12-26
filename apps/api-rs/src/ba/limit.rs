@@ -33,7 +33,7 @@ fn rule(path: &str) -> (i64, i64) {
 }
 
 /// core `cleanAddress`: trimmed, at most 64 hex/colon/dot characters, `::ffff:` dropped.
-fn clean_address(raw: Option<&str>) -> Option<String> {
+pub(super) fn clean_address(raw: Option<&str>) -> Option<String> {
     let v = raw?.trim();
     if v.is_empty() || v.len() > 64 || !v.chars().all(|c| c.is_ascii_hexdigit() || c == ':' || c == '.') {
         return None;
