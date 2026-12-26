@@ -282,3 +282,137 @@ function unsure() {
     },
   }
 }
+
+// ---- Sign-in: `/api/auth/*` to api-rs (`apps/api-rs/src/ba`) ----
+
+type AuthEnv = { url: string | null; timeoutMs: number; writeTimeoutMs: number }
+
+/**
+ * On only when `API_RS_URL` is set AND `API_RS_AUTH=1`. Timeouts as for `/api/rpc`
+ * (`API_RS_TIMEOUT_MS` for reads, `API_RS_WRITE_TIMEOUT_MS` for anything that may change state).
+ */
+export function apiRsAuthEnv(source: Record<string, string | undefined> = process.env): AuthEnv {
+  const base = apiRsEnv(source)
+  const on = ['1', 'true', 'on', 'yes'].includes((source.API_RS_AUTH ?? '').trim().toLowerCase())
+  return {
+    url: on ? base.url : null,
+    timeoutMs: base.timeoutMs,
+    writeTimeoutMs: base.writeTimeoutMs,
+  }
+}
+
+/**
+ * Reads that change nothing: the only auth requests TS may run again after they may have reached
+ * Rust (a timeout). Everything else (sign-in, codes, passkey verify, sign-out, Google callback,
+ * challenges) gets the unsure answer instead.
+ */
+const AUTH_READS: ReadonlySet<string> = new Set([
+  '/get-session',
+  '/organization/list',
+  '/passkey/list-user-passkeys',
+])
+
+/** Request headers Rust reads: the caller, origin checks (Fetch Metadata too) and the body type. */
+const AUTH_PASS = [
+  ...PASS,
+  'origin',
+  'referer',
+  'content-type',
+  'accept',
+  'sec-fetch-site',
+  'sec-fetch-mode',
+  'sec-fetch-dest',
+]
+
+/** Hop-by-hop or rewritten by `fetch`: never copied onto the answer. */
+const DROP = new Set(['content-encoding', 'content-length', 'transfer-encoding', 'connection'])
+
+export type AuthForward =
+  /** Rust's answer, to send as is. */
+  | { kind: 'rust'; response: Response }
+  /** TS answers; `limitsCounted`: Rust already counted the admin route's own limits. */
+  | { kind: 'ts'; limitsCounted: boolean }
+  /** It may have reached Rust and changes state: never run again in TS. */
+  | { kind: 'unsure'; response: Response }
+
+/** The path after `/api/auth` (`/get-session`). */
+export function authPath(pathname: string): string {
+  const i = pathname.indexOf('/api/auth')
+  return i < 0 ? pathname : pathname.slice(i + '/api/auth'.length) || '/'
+}
+
+function timedOut(e: unknown): boolean {
+  const name = (e as { name?: string } | null)?.name
+  return name === 'TimeoutError' || name === 'AbortError'
+}
+
+/** Nothing reached Rust (the connection was refused): safe for TS to answer. */
+function refused(e: unknown): boolean {
+  const code =
+    (e as { cause?: { code?: string }; code?: string } | null)?.cause?.code ??
+    (e as { code?: string } | null)?.code
+  return code === 'ECONNREFUSED' || code === 'ConnectionRefused'
+}
+
+/**
+ * Tries Rust for one `/api/auth/*` request. `body` is the raw body already read (the caller keeps
+ * the original request for TS). Cookies, `Set-Cookie` (each one) and redirects pass through as
+ * Rust sent them.
+ */
+export async function forwardAuth(
+  request: Request,
+  body: string | null,
+  env: AuthEnv = apiRsAuthEnv(),
+  fetcher: typeof fetch = fetch,
+): Promise<AuthForward> {
+  if (!env.url) return { kind: 'ts', limitsCounted: false }
+  const url = new URL(request.url)
+  const path = authPath(url.pathname)
+  const read = request.method === 'GET' && AUTH_READS.has(path)
+  const headers: Record<string, string> = {}
+  for (const h of AUTH_PASS) {
+    const v = request.headers.get(h)
+    if (v) headers[h] = v
+  }
+  let res: Response
+  try {
+    res = await fetcher(`${env.url}/api/auth${path}${url.search}`, {
+      method: request.method,
+      headers,
+      body: request.method === 'GET' || request.method === 'HEAD' ? undefined : (body ?? undefined),
+      redirect: 'manual',
+      signal: AbortSignal.timeout(read ? env.timeoutMs : env.writeTimeoutMs),
+    })
+  } catch (e) {
+    if (read || (refused(e) && !timedOut(e))) return { kind: 'ts', limitsCounted: false }
+    return { kind: 'unsure', response: authUnsure() }
+  }
+  const tag = res.headers.get('x-api-rs')
+  if (tag === 'fallback') {
+    await res.body?.cancel()
+    return { kind: 'ts', limitsCounted: res.headers.get('x-api-rs-limits') === 'counted' }
+  }
+  // Not api-rs at all (a proxy page): Rust never ran it.
+  if (tag !== '1') {
+    await res.body?.cancel()
+    return { kind: 'ts', limitsCounted: false }
+  }
+  const out = new Headers()
+  res.headers.forEach((v, k) => {
+    if (k !== 'set-cookie' && !DROP.has(k)) out.set(k, v)
+  })
+  for (const c of res.headers.getSetCookie()) out.append('set-cookie', c)
+  const bytes = res.status === 204 || res.status === 304 ? null : await res.arrayBuffer()
+  return {
+    kind: 'rust',
+    response: new Response(bytes, { status: res.status, statusText: res.statusText, headers: out }),
+  }
+}
+
+/** The answer for a sign-in step that may have reached Rust without an answer back. */
+function authUnsure(): Response {
+  return Response.json(
+    { message: UNSURE_MESSAGE, code: 'SERVICE_UNAVAILABLE' },
+    { status: 503, headers: { 'x-api-rs': 'unsure', 'cache-control': 'no-store' } },
+  )
+}

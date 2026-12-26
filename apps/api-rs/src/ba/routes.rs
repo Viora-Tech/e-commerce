@@ -42,11 +42,21 @@ pub async fn route(st: &AppState, cfg: &Config, req: &Req) -> Out {
     if path == "/sign-in/reviewer-password" && cfg.reviewer.is_none() {
         return fallback("reviewer sign-in off");
     }
-    match limit::check(st, cfg, req).await {
-        Ok(Some(r)) => return Out::Done(r),
-        Ok(None) => {}
+    let counted = match limit::check(st, cfg, req).await {
+        Ok((Some(r), _)) => return Out::Done(r),
+        Ok((None, counted)) => counted,
         Err(o) => return o,
+    };
+    match after_limits(st, cfg, req, path, slash).await {
+        // The admin route's limits were counted here: the Next route must not count them again
+        // when TS answers.
+        Out::Fallback(r) if counted => Out::Counted(r),
+        o => o,
     }
+}
+
+// rust-api-ok: auth tables are platform-level (no store_id, no RLS), like the Drizzle adapter
+async fn after_limits(st: &AppState, cfg: &Config, req: &Req, path: &str, slash: bool) -> Out {
     if slash {
         let mut r = Reply::new();
         r.status = 404;
@@ -357,6 +367,14 @@ const USER_RET: &str = "id as u_id, name as u_name, email as u_email, email_veri
 
 async fn sign_in_otp(db: &store::Db, cfg: &Config, req: &Req, secret: &str) -> R {
     let Some(b) = body_obj(req) else { return Err(fallback("sign-in body")) };
+    // `email`, `otp` strings, `name` / `image` optional strings (other keys: TS).
+    if only_keys(b, &["email", "otp", "name", "image"]) {
+        let mut issues: Vec<String> = ["email", "otp"].iter().filter_map(|k| string_issue(b, k)).collect();
+        issues.extend(["name", "image"].iter().filter(|k| b.contains_key(**k)).filter_map(|k| string_issue(b, k)));
+        if !issues.is_empty() {
+            return Ok(validation(&issues));
+        }
+    }
     let (Some(email), Some(otp)) = (b.get("email").and_then(|v| v.as_str()), b.get("otp").and_then(|v| v.as_str())) else {
         return Err(fallback("sign-in body (TS gives the Zod message)"));
     };
@@ -745,30 +763,75 @@ async fn passkey_register_options(db: &store::Db, cfg: &Config, req: &Req, secre
 
 // ---- /email-otp/send-verification-otp (plugins/email-otp/routes.ts) ----
 
-/// zod 4 `z.email()` on the lowercased address; false: TS decides (it may refuse it).
+/// zod 4.6.7 `z.email()` (`regexes.email`, the same pattern TS reports in its issue).
+pub(super) const ZOD_EMAIL: &str = r"^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$";
+/// zod 4.6.7 `z.uuid()` (`regexes.uuid()`).
+pub(super) const ZOD_UUID: &str = r"^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$";
+
 pub(super) fn plain_email(e: &str) -> bool {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
-    let re = RE.get_or_init(|| regex::Regex::new(r"^[A-Za-z0-9_'+\-\.]*[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$").expect("email regex"));
-    !e.starts_with('.') && !e.contains("..") && re.is_match(e)
+    RE.get_or_init(|| regex::Regex::new(ZOD_EMAIL).expect("email regex")).is_match(e)
 }
+
+pub(super) fn zod_uuid(s: &str) -> bool {
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    RE.get_or_init(|| regex::Regex::new(ZOD_UUID).expect("uuid regex")).is_match(s)
+}
+
+/// zod's `received <type>` word for a JSON value (`undefined` when the key is missing).
+pub(super) fn js_type(v: Option<&Value>) -> &'static str {
+    match v {
+        None => "undefined",
+        Some(Value::Null) => "null",
+        Some(Value::Bool(_)) => "boolean",
+        Some(Value::Number(_)) => "number",
+        Some(Value::String(_)) => "string",
+        Some(Value::Array(_)) => "array",
+        Some(Value::Object(_)) => "object",
+    }
+}
+
+/// better-call's body validation answer: `[body.<key>] <zod message>` issues joined by `; `.
+fn validation(issues: &[String]) -> Reply {
+    Reply::new().error(400, "VALIDATION_ERROR", &issues.join("; "))
+}
+
+/// `z.string()` on `body[key]`: its issue, if any.
+fn string_issue(b: &Map<String, Value>, key: &str) -> Option<String> {
+    match b.get(key) {
+        Some(Value::String(_)) => None,
+        v => Some(format!("[body.{key}] Invalid input: expected string, received {}", js_type(v))),
+    }
+}
+
+const OTP_TYPES: [&str; 4] = ["email-verification", "sign-in", "forget-password", "change-email"];
 
 async fn send_otp(db: &store::Db, _cfg: &Config, req: &Req) -> R {
     let Some(b) = body_obj(req) else { return Err(fallback("send body")) };
-    let (Some(email), Some(kind)) = (b.get("email").and_then(|v| v.as_str()), b.get("type").and_then(|v| v.as_str())) else {
-        return Err(fallback("send body (TS gives the Zod message)"));
+    // `z.object({ email: z.string(), type: z.enum(types) })`: other keys are dropped.
+    let mut issues: Vec<String> = string_issue(b, "email").into_iter().collect();
+    let kind = b.get("type").and_then(|v| v.as_str()).filter(|k| OTP_TYPES.contains(k));
+    if kind.is_none() {
+        issues.push(format!(
+            "[body.type] Invalid option: expected one of {}",
+            OTP_TYPES.iter().map(|t| format!("\"{t}\"")).collect::<Vec<_>>().join("|")
+        ));
+    }
+    let (Some(email), Some(kind)) = (b.get("email").and_then(|v| v.as_str()), kind) else {
+        return Ok(validation(&issues));
     };
-    if !only_keys(b, &["email", "type"]) {
-        return Err(fallback("send body has extra fields"));
-    }
-    if !matches!(kind, "sign-in" | "email-verification" | "forget-password") {
-        return Err(fallback("OTP type handled in TS"));
-    }
     if !email.is_ascii() {
         return Err(fallback("non-ASCII email (JS lowercasing)"));
     }
     let email = email.to_ascii_lowercase();
     if !plain_email(&email) {
-        return Err(fallback("email TS may refuse"));
+        return Ok(Reply::new().error(400, "INVALID_EMAIL", "Invalid email"));
+    }
+    if kind == "change-email" {
+        // The plugin sends change-email codes from /email-otp/request-email-change only.
+        let mut r = Reply::new().json(json!({ "message": "Invalid OTP type" }));
+        r.status = 400;
+        return Ok(r);
     }
     // `dev`: TS prints the code for the dev login page; no platform account: TS refuses.
     let Some(platform) = mail::platform() else { return Err(fallback("no platform email sender")) };

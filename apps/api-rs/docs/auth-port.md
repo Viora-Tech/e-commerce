@@ -53,9 +53,11 @@ routes.
    the same env as `platformEmailFromEnv`: SES v2 (SigV4, body as worker-rs) or Resend, with
    `SENDER_EMAIL_FALLBACK` on retryable errors; the words are `src/ba/emails/login_code.json`,
    rendered from the TS template by `tools/render_auth_emails.ts` (it proves the fill-in is
-   byte-equal). `formCsrfMiddleware` (Fetch Metadata / Origin) is checked like TS. Falls back:
-   `change-email`, dev mode (no sender: TS prints the code), odd emails. The admin route's own
-   send limits (10/IP, 5/email per 10 min) stay in the Next route.
+   byte-equal). `formCsrfMiddleware` (Fetch Metadata / Origin) is checked like TS. Bad bodies get
+   better-call's `VALIDATION_ERROR` with zod's exact `[body.<key>] ...` text, a bad address
+   `INVALID_EMAIL` (zod 4.6.7's email pattern), `change-email` the plugin's "Invalid OTP type".
+   Falls back: dev mode (no sender: TS prints the code), non-ASCII emails. The admin route's
+   limits are in `ba/limit.rs` (below).
 4. **Organizations**: list and set-active done (incl. "not a member" clearing the active org).
 5. **Passkeys**: list, rename, delete, both options steps and both verify steps done
    (`ba/webauthn.rs` + `ba/cbor.rs`, following `@simplewebauthn/server` 13.3.3: id/rawId,
@@ -74,9 +76,11 @@ routes.
    store scope yet): the service's checks and errors (`missing`, `expired`, `not_pending`,
    `wrong_email`), the store member, Better Auth's `acceptInvitation` (recipient, 50 members,
    accepted, member row, active organization) and `forgetInvitation`, all in one transaction.
+   An invitation with no recorded store role seeds the system roles (`seedSystemRoles`: missing
+   roles made, grants reset, default approval ticks on a new non-owner role) and grants Staff.
+   Bad input gets oRPC's "Input validation failed" with zod's issues (email and uuid patterns).
    Falls back before writing: no platform email sender (dev prints the link), no `store_plan`
-   row, no recorded store role (TS seeds roles), Better Auth roles other than owner/admin/member,
-   app or bearer sessions, inputs Zod would refuse.
+   row, Better Auth roles other than owner/admin/member, app or bearer sessions.
    401s from the session middleware keep the cookie clearing the session read set (unknown or
    expired token → the three cookies with `Max-Age=0`), and every answer is labelled
    `application/json`, empty or redirect included, like better-call.
@@ -104,6 +108,17 @@ Rate limits (`ba/limit.rs`, in Dragonfly, keyed on the path without a trailing s
 No Redis, or a Redis error, hands the request to TS: a limit is never silently off. A trailing
 slash is better-call's bare 404 (after the limiter), never the route. Fallback reasons never carry
 database or Redis error text (logged only).
+
+## The admin forwarder
+
+`apps/admin/src/app/api/auth/[...all]/route.ts` sends `/api/auth/*` to api-rs first when
+`API_RS_URL` and `API_RS_AUTH=1` are both set (`forwardAuth` in `apps/admin/src/lib/api-rs/forward.ts`).
+Rust's answer goes back as sent (status, every `Set-Cookie`, `Location`, body). `x-api-rs:
+fallback` → TS answers; when Rust says `x-api-rs-limits: counted` the route skips its own limits
+(same Redis keys, no double count). After a timeout only `get-session`, `organization/list` and
+`passkey/list-user-passkeys` may run again in TS; every other request (sign-in, codes, passkey
+verify, sign-out, the Google callback, challenges) answers 503 "check whether it was saved"
+instead. A refused connection or a non-api-rs answer means Rust never ran it: TS answers.
 
 ## Parity
 

@@ -324,6 +324,10 @@ async function snap(sql: Sql) {
     from invitation i join "user" iu on iu.id = i.inviter_id left join store_invitation si on si.invitation_id = i.id left join role r on r.id = si.role_id
     where i.email like '%@example.test' order by i.email, i.status, i.created_at`
   const mem = await sql`select u.email, m.organization_id, m.role from member m join "user" u on u.id = m.user_id where u.email like '%@example.test' order by u.email, m.organization_id`
+  const roles = await sql`select r.slug, r.name, r.description, r.is_system,
+      (select coalesce(array_agg(rp.permission order by rp.permission), '{}') from role_permission rp where rp.role_id = r.id) as grants,
+      (select coalesce(array_agg(ra.permission order by ra.permission), '{}') from role_approval ra where ra.role_id = r.id) as ticks
+    from role r join store s on s.id = r.store_id where s.organization_id = ${ORG} and r.is_system order by r.slug`
   const sm = await sql`select u.email, r.slug as role, sm.status, (sm.invited_by is not null) as invited from store_member sm join "user" u on u.id = sm.user_id join role r on r.id = sm.role_id where u.email like '%@example.test' order by u.email`
   const maskVerif = v
     .map((r: Record<string, unknown>) => {
@@ -341,7 +345,7 @@ async function snap(sql: Sql) {
       }
     })
     .sort((x, y) => (JSON.stringify(x) < JSON.stringify(y) ? -1 : 1))
-  return { users: u, sessions: s, verification: maskVerif, passkeys: p, accounts: a, signIns: m, invitations: inv, members: mem, storeMembers: sm }
+  return { users: u, sessions: s, verification: maskVerif, passkeys: p, accounts: a, signIns: m, invitations: inv, members: mem, storeMembers: sm, roles }
 }
 
 // ---- cases ----
@@ -354,6 +358,12 @@ const eq = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 async function run(c: Case) {
   const r = typeof c.req === 'function' ? c.req() : c.req
+  // TS here runs without the admin route's wrapper, Rust with its limits: start each code send
+  // from an empty bucket so a long run of cases never meets the 10-per-IP limit on one side only.
+  if (redis && r.path.startsWith('/email-otp/send-verification-otp')) {
+    const keys = (await redis.send('KEYS', ['ratelimit:admin-otp-send:*'])) as string[]
+    if (keys.length) await redis.send('DEL', keys)
+  }
   const before = PROBE ? null : JSON.stringify(await snap(oRs))
   const ts = await tsCall(r)
   if (PROBE) {
@@ -431,11 +441,18 @@ const cases: Case[] = [
   { name: 'otp send: sign-in, new address', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'brand.new@example.test', type: 'sign-in' } } },
   { name: 'otp send: verification, no user', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'ghost@example.test', type: 'email-verification' } } },
   { name: 'otp send: bad email', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'not-an-email', type: 'sign-in' } } },
-  { name: 'otp send: change-email (TS)', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'owner@example.test', type: 'change-email' } } },
+  // better-call answers 404 (no body) for a trailing slash; Rust must not serve the route.
+  { name: 'trailing slash: get-session', req: { method: 'GET', path: '/get-session/', cookie: sessCookie(tok('fresh')) } },
+  { name: 'trailing slash: send code', req: { method: 'POST', path: '/email-otp/send-verification-otp/', body: { email: 'owner@example.test', type: 'sign-in' } } },
+  { name: 'otp send: no type', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'owner@example.test' } } },
+  { name: 'otp send: email a number, bad type', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 5, type: 'nope' } } },
+  { name: 'otp send: change-email', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'owner@example.test', type: 'change-email' } } },
   { name: 'otp send: cross-site navigation', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'owner@example.test', type: 'sign-in' }, headers: { 'sec-fetch-site': 'cross-site', 'sec-fetch-mode': 'navigate', origin: 'https://evil.example' } } },
   { name: 'otp send: foreign origin', req: { method: 'POST', path: '/email-otp/send-verification-otp', body: { email: 'owner@example.test', type: 'sign-in' }, headers: { origin: 'https://evil.example' } } },
   { name: 'otp sign-in: wrong code', req: { method: 'POST', path: '/sign-in/email-otp', body: { email: 'staff@example.test', otp: '000000' } } },
   { name: 'otp sign-in: no code', req: { method: 'POST', path: '/sign-in/email-otp', body: { email: 'nobody@example.test', otp: '123456' } } },
+  { name: 'otp sign-in: empty body', req: { method: 'POST', path: '/sign-in/email-otp', body: {} } },
+  { name: 'otp sign-in: otp a number, name null', req: { method: 'POST', path: '/sign-in/email-otp', body: { email: 'staff@example.test', otp: 5, name: null } } },
   { name: 'otp sign-in: bad body', req: { method: 'POST', path: '/sign-in/email-otp', body: { email: 'staff@example.test' } } },
   { name: 'otp sign-in: existing user', req: { method: 'POST', path: '/sign-in/email-otp', body: { email: 'Staff@example.test', otp: '246810' } } },
   { name: 'otp sign-in: new user', req: { method: 'POST', path: '/sign-in/email-otp', body: { email: 'newbie@example.test', otp: '135791' } } },
@@ -456,9 +473,6 @@ const cases: Case[] = [
   { name: 'social: untrusted callback', req: { method: 'POST', path: '/sign-in/social', body: { provider: 'google', callbackURL: 'https://evil.example/x' } } },
   { name: 'social: protocol-relative callback', req: { method: 'POST', path: '/sign-in/social', body: { provider: 'google', callbackURL: '//evil.example' } } },
   { name: 'social: disableRedirect', req: { method: 'POST', path: '/sign-in/social', body: { provider: 'google', callbackURL: 'http://localhost:3300/x', disableRedirect: true } } },
-  // better-call answers 404 (no body) for a trailing slash; Rust must not serve the route.
-  { name: 'trailing slash: get-session', req: { method: 'GET', path: '/get-session/', cookie: sessCookie(tok('fresh')) } },
-  { name: 'trailing slash: send code', req: { method: 'POST', path: '/email-otp/send-verification-otp/', body: { email: 'owner@example.test', type: 'sign-in' } } },
   { name: 'callback: no state', req: { method: 'GET', path: '/callback/google?code=code-new' } },
   { name: 'callback: unknown state', req: { method: 'GET', path: '/callback/google?code=code-new&state=nope' } },
 ]
@@ -727,10 +741,15 @@ if (!PROBE) {
   const SID = st?.id as string
   await both(async (sql) => {
     await sql`insert into "user" (id, name, email, email_verified, created_at, updated_at) values
-      ('authp_inv', 'Invitee', 'invitee@example.test', true, ${T0}, ${T0}), ('authp_inv2', 'Invitee 2', 'invitee2@example.test', true, ${T0}, ${T0})`
+      ('authp_inv', 'Invitee', 'invitee@example.test', true, ${T0}, ${T0}), ('authp_inv2', 'Invitee 2', 'invitee2@example.test', true, ${T0}, ${T0}),
+      ('authp_inv3', 'Invitee 3', 'invitee3@example.test', true, ${T0}, ${T0})`
     await sql`insert into session (id, expires_at, token, created_at, updated_at, ip_address, user_agent, user_id, active_organization_id) values
       ('authp_s_inv', now() + interval '7 days' - interval '1 hour', ${tok('inv')}, now() - interval '1 hour', now() - interval '1 hour', '', 'parity', 'authp_inv', null),
-      ('authp_s_inv2', now() + interval '7 days' - interval '1 hour', ${tok('inv2')}, now() - interval '1 hour', now() - interval '1 hour', '', 'parity', 'authp_inv2', null)`
+      ('authp_s_inv2', now() + interval '7 days' - interval '1 hour', ${tok('inv2')}, now() - interval '1 hour', now() - interval '1 hour', '', 'parity', 'authp_inv2', null),
+      ('authp_s_inv3', now() + interval '7 days' - interval '1 hour', ${tok('inv3')}, now() - interval '1 hour', now() - interval '1 hour', '', 'parity', 'authp_inv3', null)`
+    // An invitation from before store roles were recorded (no store_invitation row).
+    await sql`insert into invitation (id, organization_id, email, role, status, expires_at, inviter_id, created_at)
+      values ('authpinvnorole', ${ORG}, 'invitee3@example.test', 'member', 'pending', now() + interval '2 days', 'authp_owner', now())`
     const [own] = await sql`select id from role where store_id = ${SID} and slug = 'owner'`
     await sql`insert into store_member (id, store_id, user_id, role_id, status) select gen_random_uuid(), ${SID}, 'authp_owner', ${own?.id ?? null}, 'active'
       where not exists (select 1 from store_member where store_id = ${SID} and user_id = 'authp_owner')`
@@ -785,6 +804,7 @@ if (!PROBE) {
   await invFlow('invite: unknown role', invite('invitee@example.test', '00000000-0000-4000-8000-000000000000'))
   await invFlow('invite: owner role', invite('invitee@example.test', ownerRole))
   await invFlow('invite: bad email', invite('not-an-email'))
+  await invFlow('invite: bad role id, email missing', (as) => as(ownerAs)('staff.invite', { roleId: 'not-a-uuid' }))
   await invFlow('invite: already a member', invite('staff@example.test'))
   await invFlow('invite: by a plain member', (as) => as(rpcAs(staff))('staff.invite', { email: 'invitee@example.test', roleId: staffRole }))
   let firstMail = ''
@@ -807,6 +827,9 @@ if (!PROBE) {
     const r = await invite('invitee2@example.test')(as)
     return as(inv2)('invitations.accept', { id: idOf(r) })
   })
+  await invFlow('accept: invitation without a recorded role (system roles seeded)', (as) =>
+    as(rpcAs(sessCookie(tok('inv3'))))('invitations.accept', { id: 'authpinvnorole' }),
+  )
   void firstMail
   // The invitation email Rust wrote to the fake sender equals TS's own render of what TS sent.
   {

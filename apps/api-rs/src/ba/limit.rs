@@ -11,7 +11,8 @@
 //!    (plugin rules), any other `/sign-in*` 3 per 10 s, else 100 per 10 s; a fixed window per
 //!    `ip|path`, refused while over `max` with `X-Retry-After`.
 //!
-//! Both key on the path without a trailing slash. With no believable client IP every caller
+//! The admin route's limits apply to the exact endpoint (a trailing slash is a 404 that sends
+//! nothing); Better Auth's keys on the path without a trailing slash. With no believable client IP every caller
 //! shares one `no-trusted-ip` bucket (stricter than Better Auth, which then skips its limiter).
 //! No Redis, or a Redis error, hands the request to TS: the limit is never silently off.
 use super::{fallback, Config, Out, Reply, Req};
@@ -50,14 +51,17 @@ pub fn normalised(path: &str) -> &str {
     }
 }
 
-/// `Ok(Some(429))` when over a limit, `Ok(None)` to go on, `Err(fallback)` without Redis.
-pub async fn check(st: &AppState, cfg: &Config, req: &Req) -> Result<Option<Reply>, Out> {
+/// `Ok((Some(429), _))` when over a limit, `Ok((None, counted))` to go on (`counted`: the admin
+/// route's limits took this request), `Err(fallback)` without Redis.
+pub async fn check(st: &AppState, cfg: &Config, req: &Req) -> Result<(Option<Reply>, bool), Out> {
     let path = normalised(&req.path);
     let post = req.method == axum::http::Method::POST;
-    let route_rule = post && (path == OTP_SEND || path == SOCIAL);
+    // The Next route matches the exact endpoint (`endsWith`); a trailing-slash path is a 404
+    // that sends nothing, so it is not counted against the caller's code sends.
+    let route_rule = post && path == req.path && (path == OTP_SEND || path == SOCIAL);
     let ba_rule = cfg.rate_limit && cfg.cloudflare;
     if !route_rule && !ba_rule {
-        return Ok(None);
+        return Ok((None, false));
     }
     let Some(redis) = st.redis.as_ref() else { return Err(fallback("no REDIS_URL (auth rate limit)")) };
     // core `clientIp`: the Cloudflare header when trusted, else the peer, which the admin route
@@ -82,12 +86,12 @@ pub async fn check(st: &AppState, cfg: &Config, req: &Req) -> Result<Option<Repl
                 let mut r = Reply::new().json(serde_json::json!({ "error": "Too many attempts. Please wait and try again." }));
                 r.status = 429;
                 r.headers.push(("retry-after", secs.to_string()));
-                return Ok(Some(r));
+                return Ok((Some(r), true));
             }
         }
     }
     if !ba_rule {
-        return Ok(None);
+        return Ok((None, route_rule));
     }
     let ip = cf.unwrap_or_else(|| "no-trusted-ip".into());
     let (window, max) = rule(path);
@@ -103,7 +107,7 @@ pub async fn check(st: &AppState, cfg: &Config, req: &Req) -> Result<Option<Repl
         _ => return Err(fallback("auth rate limit: bad reply")),
     };
     if count <= max {
-        return Ok(None);
+        return Ok((None, route_rule));
     }
     let ttl = match replies.get(2) {
         Some(RReply::Int(n)) if *n > 0 => *n,
@@ -112,7 +116,7 @@ pub async fn check(st: &AppState, cfg: &Config, req: &Req) -> Result<Option<Repl
     let mut r = Reply::new().json(serde_json::json!({ "message": "Too many requests. Please try again later." }));
     r.status = 429;
     r.headers.push(("x-retry-after", ((ttl + 999) / 1000).to_string()));
-    Ok(Some(r))
+    Ok((Some(r), route_rule))
 }
 
 /// core `checkRateLimit` over `createRedisRateLimitStore` (a sorted set of hits per key):

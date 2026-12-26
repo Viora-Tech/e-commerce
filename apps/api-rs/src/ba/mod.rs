@@ -177,6 +177,8 @@ impl Req {
 pub enum Out {
     Done(Reply),
     Fallback(String),
+    /// A fallback after the admin route's limits were counted in Rust (`x-api-rs-limits: counted`).
+    Counted(String),
 }
 
 pub fn fallback(reason: impl Into<String>) -> Out {
@@ -213,11 +215,16 @@ pub async fn handle(
     };
     let tag = match &out {
         Out::Done(r) => r.status.to_string(),
-        Out::Fallback(r) => format!("fallback ({r})"),
+        Out::Fallback(r) | Out::Counted(r) => format!("fallback ({r})"),
     };
     println!("auth {path} {tag} {:.1}ms", started.elapsed().as_secs_f64() * 1000.0);
     match out {
         Out::Fallback(r) => crate::rpc::fallback(&r),
+        Out::Counted(r) => {
+            let mut res = crate::rpc::fallback(&r);
+            res.headers_mut().insert("x-api-rs-limits", HeaderValue::from_static("counted"));
+            res
+        }
         Out::Done(r) => into_response(r),
     }
 }

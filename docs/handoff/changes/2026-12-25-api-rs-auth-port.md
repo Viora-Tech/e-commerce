@@ -63,4 +63,14 @@ signed-out or revoked session stops at once in Rust; TS trusts the cache for up 
 ## Not done yet
 
 - The differential security review.
-- Forwarding `/api/auth/*` from the admin route / SPA server to api-rs (not written).
+- Turning `API_RS_AUTH=1` on for the live admin (off by default).
+
+## Forwarder and last hand-backs (26 Dec)
+
+- The admin's `/api/auth/*` route forwards to api-rs when `API_RS_URL` + `API_RS_AUTH=1` are set
+  (`forwardAuth` in `apps/admin/src/lib/api-rs/forward.ts`, tests in `auth-forward.test.ts`):
+  Rust's answer passed through exactly; fallback → TS without counting the route limits twice;
+  a change that may have reached Rust is never re-run in TS (503 instead).
+- Rust now answers the bad-body / bad-email zod messages (TS's exact text), `change-email`'s
+  "Invalid OTP type", invite input errors (oRPC "Input validation failed"), and an invitation
+  with no recorded role (system roles seeded, Staff granted).

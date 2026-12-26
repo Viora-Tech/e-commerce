@@ -11,9 +11,8 @@
 //!   it here before the store table. One transaction, in the order TS writes.
 //!
 //! Hands back to TS before writing: no platform email account (TS prints the link in dev),
-//! inputs Zod would refuse, a store with no `store_plan` row (TS creates it), an invitation with
-//! no recorded store role (TS seeds the system roles), Better Auth roles it does not know,
-//! app/token sessions.
+//! a store with no `store_plan` row (TS creates it), Better Auth roles it does not know,
+//! app/token sessions. Bad input gets oRPC's own "Input validation failed" with zod's issues.
 use axum::http::HeaderMap;
 use chrono::{Duration, Utc};
 use serde_json::{json, Value};
@@ -49,11 +48,27 @@ fn plan_staff(plan: &str) -> Option<i64> {
 /// `staff.invite`: `{ id, email, emailSent }`.
 pub async fn staff_invite(ctx: &Ctx<'_>, i: &In) -> R<V> {
     i.object(false)?;
-    let email = match i.raw().get("email") {
-        Some(Value::String(e)) if super::routes::plain_email(e) => e.clone(),
-        _ => return Err(fb("input: email (TS gives the Zod error)")),
-    };
-    let role_id = i.uuid("roleId")?;
+    // `z.object({ email: z.email(), roleId: z.uuid() })`: oRPC's "Input validation failed".
+    let raw = i.raw();
+    let mut issues = Vec::new();
+    for (key, ok, format, pattern, message) in [
+        ("email", raw.get("email").and_then(|v| v.as_str()).map(super::routes::plain_email), "email", super::routes::ZOD_EMAIL, "Invalid email address"),
+        ("roleId", raw.get("roleId").and_then(|v| v.as_str()).map(super::routes::zod_uuid), "uuid", super::routes::ZOD_UUID, "Invalid UUID"),
+    ] {
+        match ok {
+            Some(true) => {}
+            Some(false) => issues.push(json!({ "origin": "string", "code": "invalid_format", "format": format, "pattern": format!("/{pattern}/"), "path": [key], "message": message })),
+            None => issues.push(json!({
+                "expected": "string", "code": "invalid_type", "path": [key],
+                "message": format!("Invalid input: expected string, received {}", super::routes::js_type(raw.get(key))),
+            })),
+        }
+    }
+    if !issues.is_empty() {
+        return Err(Out::Err(RpcError::new("BAD_REQUEST", 400, "Input validation failed").with_data(json!({ "issues": issues }))));
+    }
+    let email = raw.get("email").and_then(|v| v.as_str()).unwrap_or_default().to_string();
+    let role_id = raw.get("roleId").and_then(|v| v.as_str()).unwrap_or_default().to_string();
     if ctx.session.session_id.starts_with("mobile:") {
         return Err(fb("app session: Better Auth reads the cookie session (TS)"));
     }
@@ -241,10 +256,18 @@ async fn accept(st: &AppState, headers: &HeaderMap, input: Value) -> R<Out> {
     tx.query(&set, &[&store_id]).await.map_err(dbe)?;
     let sid: uuid::Uuid = store_id.parse().map_err(|_| fb("store id"))?;
     let rq = tx.prepare_cached(r#"select "role_id" from "store_invitation" where "store_invitation"."store_id" = $1 and "store_invitation"."invitation_id" = $2 limit 1"#).await.map_err(dbe)?;
-    let Some(role_row) = tx.query_opt(&rq, &[&sid, &id]).await.map_err(dbe)? else {
-        return Err(fb("no recorded store role (TS seeds the system roles)"));
+    let role_id: uuid::Uuid = match tx.query_opt(&rq, &[&sid, &id]).await.map_err(dbe)? {
+        Some(r) => r.get(0),
+        None => {
+            // Invitations made before roles were recorded get the least access (seedSystemRoles).
+            seed_system_roles(&tx, sid).await.map_err(dbe)?;
+            let sq = tx.prepare_cached(r#"select "id" from "role" where "role"."store_id" = $1 and "role"."slug" = 'staff' limit 1"#).await.map_err(dbe)?;
+            match tx.query_opt(&sq, &[&sid]).await.map_err(dbe)? {
+                Some(r) => r.get(0),
+                None => return Err(bad("No role to grant")),
+            }
+        }
     };
-    let role_id: uuid::Uuid = role_row.get(0);
 
     // Better Auth's own refusals, worked out before anything is written; TS learns them only
     // after its store write, so that write is mirrored below.
@@ -301,4 +324,81 @@ async fn accept(st: &AppState, headers: &HeaderMap, input: Value) -> R<Out> {
     tx.execute(&fg, &[&id]).await.map_err(dbe)?;
     tx.commit().await.map_err(dbe)?;
     Ok(Out::Ok(json!({ "storeId": store_id, "organizationId": org }).into()))
+}
+
+// ---- seedSystemRoles (packages/core/src/permissions/service.ts + roles.ts) ----
+
+/// `DEFAULT_APPROVAL_PERMISSIONS`.
+const DEFAULT_APPROVALS: &[&str] = &[
+    "orders.refund", "orders.cancel", "orders.delete", "products.delete", "customers.delete",
+    "discounts.write", "payments.manage", "staff.invite", "staff.manage", "billing.manage",
+];
+
+/// `STAFF_PERMISSIONS`.
+const STAFF_PERMISSIONS: &[&str] = &[
+    "orders.read", "orders.write", "orders.fulfil", "drafts.read", "drafts.write", "products.read",
+    "inventory.read", "inventory.write", "customers.read", "analytics.read", "automations.read",
+];
+
+/// `SYSTEM_ROLES`, each grant list already in `ALL_PERMISSIONS` order (`sanitisePermissions`).
+fn system_roles() -> Vec<(&'static str, &'static str, &'static str, Vec<&'static str>)> {
+    let all = crate::scope::ALL_PERMISSIONS;
+    let admin_out = ["billing.manage", "staff.manage", "customers.sign_in_as", "orders.delete"];
+    vec![
+        ("owner", "Owner", "Full access, including billing and staff.", all.to_vec()),
+        (
+            "admin",
+            "Administrator",
+            "Runs the store day to day. Cannot change billing or manage staff roles.",
+            all.iter().copied().filter(|p| !admin_out.contains(p)).collect(),
+        ),
+        ("staff", "Staff", "Works orders and stock. Read-only elsewhere.", all.iter().copied().filter(|p| STAFF_PERMISSIONS.contains(p)).collect()),
+    ]
+}
+
+/// `canNeedApproval`.
+fn can_need_approval(p: &str) -> bool {
+    !p.ends_with(".read") && p != "approvals.manage" && p != "customers.sign_in_as"
+}
+
+/// Creates the missing system roles, resets every system role's grants, and gives a newly made
+/// non-owner role the default "Needs approval" ticks (an existing role keeps the owner's ticks).
+async fn seed_system_roles(tx: &deadpool_postgres::Transaction<'_>, sid: uuid::Uuid) -> Result<(), tokio_postgres::Error> {
+    let new_id = crate::procs::writes::NEW_ID_SQL;
+    let find = tx.prepare_cached(r#"select "id" from "role" where "role"."store_id" = $1 and "role"."slug" = $2 limit 1"#).await?;
+    // rust-api-ok: NEW_ID_SQL (procs::writes, `newId()`) is a fixed fragment
+    let ins_sql = format!(r#"insert into "role" ("id", "store_id", "name", "slug", "description", "is_system") values ({new_id}, $1, $2, $3, $4, true) returning "id""#);
+    let ins = tx.prepare_cached(&ins_sql).await?;
+    let del_perm = tx.prepare_cached(r#"delete from "role_permission" where "role_permission"."role_id" = $1"#).await?;
+    // rust-api-ok: NEW_ID_SQL (procs::writes, `newId()`) is a fixed fragment
+    let perm_sql = format!(r#"insert into "role_permission" ("id", "store_id", "role_id", "permission") select {new_id}, $1, $2, p from unnest($3::text[]) with ordinality as t(p, n) order by n"#);
+    let ins_perm = tx.prepare_cached(&perm_sql).await?;
+    let del_appr = tx.prepare_cached(r#"delete from "role_approval" where "role_approval"."role_id" = $1"#).await?;
+    // rust-api-ok: NEW_ID_SQL (procs::writes, `newId()`) is a fixed fragment
+    let appr_sql = format!(r#"insert into "role_approval" ("id", "store_id", "role_id", "permission") select {new_id}, $1, $2, p from unnest($3::text[]) with ordinality as t(p, n) order by n"#);
+    let ins_appr = tx.prepare_cached(&appr_sql).await?;
+    for (slug, name, description, grants) in system_roles() {
+        // rust-api-ok: three fixed system roles, like seedSystemRoles' own loop
+        let (role_id, created): (uuid::Uuid, bool) = match tx.query_opt(&find, &[&sid, &slug]).await? {
+            Some(r) => (r.get(0), false),
+            None => (tx.query_one(&ins, &[&sid, &name, &slug, &description]).await?.get(0), true),
+        };
+        tx.execute(&del_perm, &[&role_id]).await?;
+        let grants: Vec<String> = grants.iter().map(|s| s.to_string()).collect();
+        if !grants.is_empty() {
+            tx.execute(&ins_perm, &[&sid, &role_id, &grants]).await?;
+        }
+        if created && slug != "owner" {
+            let ticks: Vec<String> = crate::scope::ALL_PERMISSIONS
+                .iter()
+                .filter(|p| DEFAULT_APPROVALS.contains(p) && can_need_approval(p))
+                .map(|s| s.to_string())
+                .collect();
+            tx.execute(&del_appr, &[&role_id]).await?;
+            if !ticks.is_empty() {
+                tx.execute(&ins_appr, &[&sid, &role_id, &ticks]).await?;
+            }
+        }
+    }
+    Ok(())
 }

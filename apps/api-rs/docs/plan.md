@@ -1306,7 +1306,7 @@ steps and both verify steps (WebAuthn: hand-written CBOR, `ring` for ES256/RS256
 "Continue with Google" (start + callback, tokens XChaCha20-Poly1305 encrypted), reviewer
 password sign-in, the step-up procedures `reauth.status/sendOtp/passkeyOptions/verify`, and
 staff invites (`staff.invite` with the `staff_invite` email, `invitations.accept`).
-Still TS: the `change-email` code, dev-mode email
-(the code printed for the login page), attestation formats other than `none`. Details, order and
+The admin route forwards `/api/auth/*` to api-rs when `API_RS_AUTH=1`.
+Still TS: dev-mode email (the code printed for the login page), attestation formats other than `none`. Details, order and
 env: [`auth-port.md`](auth-port.md); parity: `tools/auth_parity.ts`. State: written and
 built and swept with `tools/auth_parity.ts` (97 same, 0 different, 6 handed back).
