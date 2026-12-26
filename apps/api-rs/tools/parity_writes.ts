@@ -216,8 +216,9 @@ const queuesOn = (url: string) => ({
   // outside-meta: the sales channel sync queue (@commerce/core CHANNEL_SYNC_QUEUE).
   channelSync: new Queue('{channels}-sync', { connection: createConnection(url) }),
   // content9: the upload pipeline and video copy queues (@commerce/queue MEDIA_PROCESS_QUEUE / MEDIA_VIDEO_QUEUE).
-  // apps7, content12, outside-meta: the app jobs queue (`{apps}-jobs`, lib/api.ts's appJobs), only when one is named.
-  ...((process.env.PW_ONLY ?? '').split(',').some((x) => x === 'apps7' || x === 'content12' || x === 'outside-meta') ? { appJobs: new Queue('{apps}-jobs', { connection: createConnection(url) }) } : {}),
+  // apps7, content12, outside-meta, outside-ms: the app jobs queue (`{apps}-jobs`, lib/api.ts's appJobs), only when one is named.
+  // outside-ms: meilisearch.reindex's job id (`<store>:meilisearch:reindex-<ms>`) is masked by bullMask's 13-digit rule.
+  ...((process.env.PW_ONLY ?? '').split(',').some((x) => x === 'apps7' || x === 'content12' || x === 'outside-meta' || x === 'outside-ms') ? { appJobs: new Queue('{apps}-jobs', { connection: createConnection(url) }) } : {}),
   ...(fakeS3 ? { mediaProcess: new Queue('{media}-process', { connection: createConnection(url) }), mediaVideo: new Queue('{media}-video', { connection: createConnection(url) }) } : {}),
 })
 const queuesTs = queuesOn(BULL_TS)
@@ -5506,6 +5507,10 @@ if (want('outside-ms') && fakes) {
   await outside('meilisearch.test: unreadable key', 'meilisearch.test', undefined)
   await setApp('meilisearch', { host: msHost, adminKey: enc('ms-good'), reindexRequestedAt: new Date(Date.now() - 60_000).toISOString() })
   await outside('meilisearch.reindex: one already waiting', 'meilisearch.reindex', undefined)
+  await setApp('meilisearch', { host: msHost, adminKey: enc('ms-good'), reindexRequestedAt: new Date(Date.now() - 31 * 60_000).toISOString() })
+  await outside('meilisearch.reindex: stale request, queued again', 'meilisearch.reindex', undefined)
+  await setApp('meilisearch', { host: msHost, adminKey: enc('ms-good') })
+  await outside('meilisearch.reindex: queued', 'meilisearch.reindex', undefined)
   await setApp('meilisearch', { host: 3 })
   await outside('meilisearch.get: broken settings (defaults)', 'meilisearch.get', undefined)
   await outside('meilisearch.save: clear key', 'meilisearch.save', { adminKey: '' })
