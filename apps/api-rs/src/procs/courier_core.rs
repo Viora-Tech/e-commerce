@@ -330,6 +330,8 @@ pub fn describe_for_staff(err: &CourierErr) -> String {
     describe(err)
 }
 
+pub use super::courier_js::*;
+
 tokio::task_local! {
     /// Inside [`changing`]: whether a request has left for the courier yet.
     static SENT: std::cell::Cell<bool>;
@@ -517,9 +519,26 @@ pub struct Reply {
     pub text: String,
 }
 
+/// [`Reply`] with the body as bytes (a label PDF) and its content type.
+pub struct ReplyBytes {
+    pub status: u16,
+    pub content_type: String,
+    pub bytes: Vec<u8>,
+}
+
 /// `courierFetch(provider, url, init)`: 401/403 auth, 429 rate limited, any other non-2xx
 /// unavailable (a 4xx keeps the courier's reason), a timeout or transport failure likewise.
 pub async fn courier_fetch(provider: &str, req: reqwest::RequestBuilder, timeout_ms: u64) -> CResult<Reply> {
+    let r = courier_fetch_bytes(provider, req, timeout_ms).await?;
+    // `res.text()`: UTF-8, a bad sequence replaced (and a leading BOM dropped).
+    let text = String::from_utf8_lossy(&r.bytes);
+    let text = text.strip_prefix('\u{feff}').unwrap_or(&text).to_string();
+    Ok(Reply { status: r.status, text })
+}
+
+/// `courierFetch` for a body read as bytes (`res.arrayBuffer()`): the same errors as
+/// [`courier_fetch`], the refusal reason read from the body as text.
+pub async fn courier_fetch_bytes(provider: &str, req: reqwest::RequestBuilder, timeout_ms: u64) -> CResult<ReplyBytes> {
     mark_sent();
     let sent = req.timeout(std::time::Duration::from_millis(timeout_ms)).send().await;
     let res = match sent {
@@ -544,15 +563,17 @@ pub async fn courier_fetch(provider: &str, req: reqwest::RequestBuilder, timeout
     if status == 429 {
         return Err(with_status(Kind::RateLimited, format!("{provider} is rate limiting us."), None));
     }
-    let text = match res.text().await {
-        Ok(t) => t,
+    let content_type = res.headers().get(reqwest::header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or_default().to_string();
+    let bytes = match res.bytes().await {
+        Ok(b) => b.to_vec(),
         Err(e) if e.is_timeout() => {
             return Err(CourierErr::courier(Kind::Timeout, provider, format!("{provider} did not answer within {timeout_ms}ms.")));
         }
         Err(_) if (200..300).contains(&status) => return Err(CourierErr::port("courier body could not be read")),
-        Err(_) => String::new(),
+        Err(_) => Vec::new(),
     };
     if !(200..300).contains(&status) {
+        let text = String::from_utf8_lossy(&bytes).into_owned();
         let (reason, empty) = if status < 500 { read_refusal(&text) } else { (None, None) };
         let why = match empty {
             Some(Empty::Empty) => " with an empty reply, no reason given",
@@ -565,7 +586,7 @@ pub async fn courier_fetch(provider: &str, req: reqwest::RequestBuilder, timeout
         };
         return Err(with_status(Kind::Unavailable, message, reason));
     }
-    Ok(Reply { status, text })
+    Ok(ReplyBytes { status, content_type, bytes })
 }
 
 /// `courierJson`.

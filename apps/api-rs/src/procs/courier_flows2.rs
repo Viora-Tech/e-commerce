@@ -13,9 +13,9 @@
 //!
 //! Nothing hands back once a courier was asked (`courier_core::changing`).
 //! Handed back to TS: a
-//! manifest with no parcels or no parcel found (the primary courier), a return collected by a
-//! courier (ship-from address, box weight, the late-pickup message), and the booking itself
-//! (`createShipmentForOrder`: insurance, customs, labels, invoice number, serials).
+//! manifest with no parcels (a plain Error), and the booking itself (`createShipmentForOrder`:
+//! insurance, customs, labels, invoice number, serials). A return collected by a courier is in
+//! courier_flows3 (`return_courier_pickup`).
 
 use super::courier_core::{self as cc, Courier, CourierErr};
 use super::kit_writes_a::{back, now, parse_in, s_at};
@@ -127,19 +127,12 @@ pub async fn shipments_schedule_pickup(ctx: &Ctx<'_>, i: In) -> R<V> {
             None => "None of these parcels is with a connected courier.".to_string(),
         }));
     }
-    // `localeCompare` and byte order part on punctuation.
-    if groups.len() > 1 && groups.iter().any(|g| !g.provider.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())) {
+    // `localeCompare` and byte order part on punctuation other than `-` (ICU puts `-` below digits
+    // and letters, as bytes do).
+    if groups.len() > 1 && groups.iter().any(|g| !g.provider.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')) {
         return Err(back("schedulePickup: courier ids with punctuation (localeCompare order)"));
     }
     groups.sort_by(|a, b| a.provider.cmp(&b.provider));
-    // Every branch that hands back is decided before the first courier is asked: once one courier
-    // took a pickup, handing back would make TS ask it again.
-    for g in &groups {
-        let Some(p) = providers.iter().find(|p| p.id() == g.provider) else { continue };
-        if p.field("pickupPerParcel").and_then(|v| v.as_bool()).unwrap_or(false) && free_parcels(ctx, &g.ids).await?.is_empty() {
-            return Err(back("schedulePickup: every parcel already on a pickup (pickupOfShipments)"));
-        }
-    }
     let mut out = Vec::new();
     let mut asked = false;
     for g in &groups {
@@ -165,10 +158,16 @@ async fn schedule_one(ctx: &Ctx<'_>, provider: &dyn Courier, input: &Value, date
     if per_parcel {
         let free = free_parcels(ctx, &ids).await?;
         if free.is_empty() {
-            // `pickupOfShipments`: the pickup they are already on (a joined select TS answers).
-            return Err(back("schedulePickup: every parcel already on a pickup (pickupOfShipments)"));
+            // `pickupOfShipments`: the pickup they are already on (the latest), answered without
+            // asking the courier; none found, the parcels as given go on.
+            // rust-api-ok: the column list is built from the table's own columns
+            let q = format!(r#"select {cols} from "shipment_pickup" where "shipment_pickup"."id" = (select "shipment_pickup"."id" from "shipment" inner join "shipment_pickup" on "shipment_pickup"."id" = "shipment"."pickup_id" where ("shipment"."store_id" = $1 and "shipment"."id" = any($2)) order by "shipment_pickup"."created_at" desc limit 1)"#);
+            if let Some(booked) = query_opt_c(ctx, &q, &[&store, &ids]).await? {
+                return Ok(row_v(&booked));
+            }
+        } else {
+            ids = free;
         }
-        ids = free;
     }
     if !per_parcel {
         let open = match join {
@@ -322,9 +321,22 @@ pub async fn shipments_create_manifest(ctx: &Ctx<'_>, i: In) -> R<V> {
         Some(p) => query_opt_c(ctx, r#"select "provider" from "shipment" where "shipment"."pickup_id" = $1 limit 1"#, &[&p]).await?,
         None => query_opt_c(ctx, r#"select "provider" from "shipment" where "shipment"."id" = any($1) limit 1"#, &[&given]).await?,
     };
-    let Some(of) = of else { return Err(back("createManifest: no parcel found (the primary courier decides)")) };
-    let provider_id: String = of.get(0);
-    let provider = cc::connected(ctx, &provider_id).await?.ok_or_else(|| precondition(format!("Courier {provider_id} is no longer enabled.")))?;
+    let provider = match of {
+        Some(of) => {
+            let provider_id: String = of.get(0);
+            cc::connected(ctx, &provider_id).await?.ok_or_else(|| precondition(format!("Courier {provider_id} is no longer enabled.")))?
+        }
+        // `requireProvider` → `primaryShippingProvider`: the first active courier that serves India,
+        // else the first active one.
+        None => {
+            let mut active = cc::providers(ctx, true).await?;
+            let domestic = active.iter().position(|p| matches!(p.field("coverage"), None | Some(Value::Null)) || p.field("coverage").as_ref().and_then(Value::as_str).is_some_and(|c| c == "both" || c == "domestic"));
+            match domestic.or(if active.is_empty() { None } else { Some(0) }) {
+                Some(n) => active.swap_remove(n),
+                None => return Err(precondition("Connect a courier in Apps, or switch one on, first.")),
+            }
+        }
+    };
     let ids: Vec<Uuid> = match pickup {
         Some(p) => query_c(ctx, r#"select "id" from "shipment" where ("shipment"."pickup_id" = $1 and "shipment"."store_id" = $2)"#, &[&p, &store]).await?.iter().map(|r| r.get(0)).collect(),
         None => given,
@@ -434,7 +446,7 @@ async fn arrange(ctx: &Ctx<'_>, id: Uuid, provider: Option<&dyn Courier>) -> R<V
     if !provider.has("createReturnPickup") {
         return Err(cc::refusal(format!("{} can not collect returns.", provider.label())));
     }
-    Err(back("return pickup by a courier (shipFromFor, box weight, announceLatePickup)"))
+    super::courier_flows3::return_courier_pickup(ctx, id, provider, number).await
 }
 
 // ---- orders.createShipment -----------------------------------------------------------------------
@@ -464,5 +476,7 @@ pub async fn orders_create_shipment(ctx: &Ctx<'_>, i: In) -> R<V> {
             }
         }
     }
-    Err(back("orders.createShipment: the booking (createShipmentForOrder)"))
+    let out = super::courier_booking::book_shipment(ctx, input.get("providerId").and_then(Value::as_str), order, &input).await?;
+    record_change(ctx, "orders.createShipment", &i, &out).await;
+    Ok(out)
 }

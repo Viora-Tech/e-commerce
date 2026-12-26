@@ -249,7 +249,7 @@ const HOLD_WORDS: &[(&str, &str)] = &[
 ];
 
 /// `assertNotHeld`: a held parcel refuses packing by hand.
-async fn not_held(ctx: &Ctx<'_>, order: Uuid) -> R<()> {
+pub(super) async fn not_held(ctx: &Ctx<'_>, order: Uuid) -> R<()> {
     let held = query_c(
         ctx,
         r#"select "hold_reason", "hold_code" from "fulfillment_order" where ("fulfillment_order"."order_id" = $1 and "fulfillment_order"."status" in ('open', 'on_hold') and "fulfillment_order"."held_at" is not null)"#,

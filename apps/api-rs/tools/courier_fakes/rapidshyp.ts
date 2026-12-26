@@ -46,6 +46,22 @@
  * Create Return (`create_return`, by `orderId` = the return reference): R-FAIL-* no shipment
  *   (`remark`); R-NOAWB-* created but Return Schedule Pickup assigns no AWB; else return AWB
  *   `RET-<reference>`. Return serviceability with Pickup_pincode 999005: no courier.
+ *
+ * Booking (`createShipment`). The scenario is picked by a word in the receiver's name
+ * (`shippingAddress.firstName`, any case) and remembered per order id until `/__reset`; shipment
+ * ids are `SH-<orderId>`:
+ *   default    create_order answers its shipment id; wrapper books Delhivery Surface (6001) with
+ *              AWB `RSW<orderId>`, a label link and the pickup scheduled; assign_awb answers AWB
+ *              `RSB<orderId>` with the courier asked (8001 Amazon Shipping Surface when none)
+ *   "taken"    the bare order id (no `-n` suffix) is refused "Order id already exists" (HTTP 400);
+ *              Get Order Info shows it cancelled, so the booking goes under `<orderId>-1`
+ *   "noid"     create_order answers `shipment: []`; Approve Order answers the shipment id
+ *   "heavy"    Get Order Info shows an applied weight of 3000 g (Update Order does not help)
+ *   "noawb"    assign_awb answers "AWB allocation failed for all shipments"; the wrapper answers
+ *              its shipment with no AWB
+ * Get Order Info (`get_orders_info?order_id=`): the order's shipment with the package weight sent
+ * as its applied weight. Update Order (`order_update`): SUCCESS with the shipment id. Approve
+ * Order (`approve_orders`): `{ status, remark }` (with the id for "noid").
  */
 import type { FakeAnswer, FakeRequest } from '../courier_fake'
 
@@ -221,10 +237,134 @@ function labelFile(path: string): FakeAnswer {
   return { headers: { 'content-type': 'application/pdf' }, bytes: PDF }
 }
 
+/** Booking scenarios by order id (see above), and the package weight each order was sent with. */
+const orders = new Map<string, { scenario: string; grams: number }>()
+
+export function reset() {
+  orders.clear()
+}
+
+const SCENARIOS = ['taken', 'noid', 'heavy', 'noawb']
+
+function scenarioOf(b: Record<string, unknown>): string {
+  const address = (b.shippingAddress ?? {}) as Record<string, unknown>
+  const name = str(address.firstName).toLowerCase()
+  return SCENARIOS.find((s) => name.includes(s)) ?? 'default'
+}
+
+const baseId = (orderId: string) => orderId.replace(/-\d+$/, '')
+const orderOfShipment = (shipmentId: string) => shipmentId.replace(/^SH-/, '')
+
+function packageGrams(b: Record<string, unknown>): number {
+  const p = (b.packageDetails ?? {}) as Record<string, unknown>
+  return typeof p.packageWeight === 'number' ? p.packageWeight : 500
+}
+
+/** create_order and wrapper: remember the order, refuse a "taken" bare id. */
+function newOrder(b: Record<string, unknown>, wrapper: boolean): FakeAnswer {
+  const orderId = str(b.orderId)
+  const scenario = scenarioOf(b)
+  orders.set(orderId, { scenario, grams: packageGrams(b) })
+  if (scenario === 'taken' && baseId(orderId) === orderId) {
+    return { status: 400, json: { status: 'FAILED', remarks: `Order id ${orderId} already exists` } }
+  }
+  const shipmentId = `SH-${orderId}`
+  if (!wrapper) {
+    if (scenario === 'noid') return { json: { status: 'SUCCESS', remarks: 'Order created', order_id: orderId, shipment: [] } }
+    return { json: { status: 'SUCCESS', remarks: 'Order created', order_id: orderId, shipment: [{ shipment_id: shipmentId }] } }
+  }
+  const noAwb = scenario === 'noawb'
+  return {
+    json: {
+      status: 'SUCCESS',
+      remarks: noAwb ? 'Order created, AWB not generated' : 'Order created',
+      orderId,
+      orderCreated: true,
+      shipment: [
+        {
+          shipmentId,
+          awbGenerated: !noAwb,
+          labelGenerated: !noAwb,
+          pickupScheduled: !noAwb,
+          awb: noAwb ? '' : `RSW${orderId}`,
+          courierCode: noAwb ? '' : '6001',
+          courierName: noAwb ? '' : 'Delhivery Surface',
+          labelURL: noAwb ? '' : labelUrl(shipmentId),
+          appliedWeight: noAwb ? null : packageGrams(b),
+        },
+      ],
+    },
+  }
+}
+
+const COURIER_NAMES: Record<string, string> = { '6001': 'Delhivery Surface', '8001': 'Amazon Shipping Surface', '3001': 'Blue Dart Air' }
+
+function assignAwb(b: Record<string, unknown>): FakeAnswer {
+  const shipmentId = str(b.shipment_id)
+  const orderId = orderOfShipment(shipmentId)
+  const order = orders.get(orderId)
+  if (order?.scenario === 'noawb') return { json: { status: 'FAILED', remarks: 'AWB allocation failed for all shipments' } }
+  const code = str(b.courier_code) || '8001'
+  return {
+    json: {
+      status: 'SUCCESS',
+      remarks: 'AWB assigned',
+      shipment_id: shipmentId,
+      order_id: orderId,
+      awb: `RSB${orderId}`,
+      courier_code: code,
+      courier_name: COURIER_NAMES[code] ?? `Courier ${code}`,
+      applied_weight: order?.grams ?? 500,
+    },
+  }
+}
+
+function orderInfo(query: string): FakeAnswer {
+  const orderId = new URLSearchParams(query).get('order_id') ?? ''
+  const order = orders.get(orderId)
+  if (!order) return { json: { status: 'FAILED', remark: 'Order not found', shipment_lines: [] } }
+  if (order.scenario === 'taken' && baseId(orderId) === orderId) {
+    return {
+      json: {
+        status: 'SUCCESS',
+        remark: 'Success',
+        seller_order_id: orderId,
+        order_status: 'CANCELLED',
+        shipment_lines: [{ shipment_id: `SH-${orderId}`, awb: null, shipment_status: 'CANCELLED' }],
+      },
+    }
+  }
+  return {
+    json: {
+      status: 'SUCCESS',
+      remark: 'Success',
+      seller_order_id: orderId,
+      order_status: 'APPROVED',
+      shipment_lines: [{ shipment_id: `SH-${orderId}`, awb: '', shipment_status: 'APPROVED', applied_weight: order.scenario === 'heavy' ? 3000 : order.grams }],
+    },
+  }
+}
+
 export function handle(req: FakeRequest): FakeAnswer {
   if (req.host === LABEL_HOST) return req.method === 'GET' ? labelFile(req.path) : { status: 405, text: '' }
   const b = body(req)
   const route = `${req.method} ${req.path}`
+  if (route === `POST ${V1}/create_order`) return newOrder(b, false)
+  if (route === `POST ${V1}/wrapper`) return newOrder(b, true)
+  if (route === `POST ${V1}/assign_awb`) return assignAwb(b)
+  if (route === `GET ${V1}/get_orders_info`) return orderInfo(req.query)
+  if (route === `POST ${V1}/order_update`) {
+    const orderId = str(b.orderId)
+    const order = orders.get(orderId)
+    if (order && order.scenario !== 'heavy') order.grams = packageGrams(b)
+    return { json: { status: 'SUCCESS', remarks: 'Order updated', updated_shipment_details: [{ shipment_id: `SH-${orderId}` }] } }
+  }
+  if (route === `POST ${V1}/approve_orders`) {
+    const ids = Array.isArray(b.order_id) ? b.order_id.map(String) : []
+    const orderId = ids[0] ?? ''
+    if (orders.get(orderId)?.scenario === 'noid') return { json: { status: 'SUCCESS', remark: 'Order approved', data: [{ order_id: orderId, shipment_id: `SH-${orderId}` }] } }
+    return { json: { status: 'SUCCESS', remark: 'Order approved' } }
+  }
   if (route === `POST ${V1}/serviceabilty_check`) return serviceability(b)
   if (route === `POST ${V1}/track_order`) return trackOrder(b)
   if (route === `POST ${V1}/generate_label`) return label(Array.isArray(b.shipmentId) ? b.shipmentId.map(String) : [], false)

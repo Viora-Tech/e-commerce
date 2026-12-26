@@ -16,6 +16,8 @@ const COURIER_DOMAINS = [
   // RapidShyp's label files.
   'rapidshyp-labels.s3.ap-south-1.amazonaws.com',
   'shipway.com',
+  // India Post's PIN directory.
+  'data.gov.in',
   'bluedart.com',
   'dtdc.com',
   'shipsy.in',

@@ -40,7 +40,7 @@ pub(super) fn ascii_only(xs: &[String]) -> R<()> {
 // ---- Where returned units go ------------------------------------------------------------------
 
 /// `lineLocation`: the location the order line's parcel left from.
-async fn line_location(ctx: &Ctx<'_>, order_line: Uuid) -> R<Option<Uuid>> {
+pub(super) async fn line_location(ctx: &Ctx<'_>, order_line: Uuid) -> R<Option<Uuid>> {
     Ok(query_opt_c(
         ctx,
         r#"select "fulfillment_order"."location_id" from "fulfillment_order_line" inner join "fulfillment_order" on "fulfillment_order"."id" = "fulfillment_order_line"."fulfillment_order_id" where "fulfillment_order_line"."order_line_id" = $1 order by "fulfillment_order_line"."fulfilled_quantity" desc, "fulfillment_order"."position" asc limit 1"#,
