@@ -9199,7 +9199,7 @@ if (want('files1') && fakeS3) {
     { id: 'pwrfv', name: 'PW refund vouchers', kind: 'refund_voucher', rule: 'domestic', pattern: 'PWRF/{FY}/', pad: 4 },
     { id: 'pwerf', name: 'PW export refund vouchers', kind: 'refund_voucher', rule: 'export', pattern: 'PWERF/{FY}/', pad: 4 },
   ]
-  const g1Settings = { seller: { legalName: 'Parity Files Pvt Ltd', gstin: '06AAAAA0000A1Z5', stateCode: 'HR', line1: '1 Test Road', city: 'Gurugram', pincode: '122001' }, series, lutNumber: 'AD0601230000001' }
+  const g1Settings = { seller: { legalName: 'Parity Files Pvt Ltd', gstin: '06AAAAA0000A1Z6', stateCode: 'HR', line1: '1 Test Road', city: 'Gurugram', pincode: '122001' }, series, lutNumber: 'AD0601230000001' }
   const parsed = inv.InvoiceSettingsSchema.parse(g1Settings)
   const at = (d: number, h = 6) => new Date(Date.UTC(2018, 6, d, h, 0, 0))
   const snapB2b = inv.sampleDocument(parsed, 'tax_invoice', 'Parity Files', at(3))
@@ -9279,9 +9279,10 @@ if (want('files2') && fakeS3) {
   await both(async (sql) => {
     await sql`update store set storage = null where id = ${storeId}`
     if (theme) {
-      await sql`insert into theme_file (id, store_id, theme_id, path, body, draft_body, encoding) values
-        (${k('TF1')}, ${storeId}, ${theme.id}, 'assets/pw-files2.png', 'iVBORw0KGgo=', null, 'base64'),
-        (${k('TF2')}, ${storeId}, ${theme.id}, 'snippets/pw-files2.liquid', ${`<p>{{ "a" }}</p> /theme-assets/${theme.id}/x.css`}, '<p>draft</p>', 'utf8')`
+      const tf2 = `<p>{{ "a" }}</p> /theme-assets/${theme.id}/x.css`
+      await sql`insert into theme_file (id, store_id, theme_id, path, body, draft_body, encoding, content_type, size, checksum) values
+        (${k('TF1')}, ${storeId}, ${theme.id}, 'assets/pw-files2.png', 'iVBORw0KGgo=', null, 'base64', 'image/png', 8, 'pwfiles2png00001'),
+        (${k('TF2')}, ${storeId}, ${theme.id}, 'snippets/pw-files2.liquid', ${tf2}, '<p>draft</p>', 'utf8', 'text/x-liquid', ${Buffer.byteLength(tf2)}, 'pwfiles2liq00002')`
       await sql`insert into theme_template (id, store_id, theme_id, template, suffix, sections) values
         (${k('TT1')}, ${storeId}, ${theme.id}, 'page', 'pwfiles', ${sql.json({ content: [{ type: 'Hero', props: { id: 'h1', image: `/theme-assets/${theme.id}/pw-files2.png`, n: 1.5, '2': 'two', '10': 'ten' } }] } as never)})`
       await sql`update page set template_suffix = 'pwfiles' where id = ${fid('P1')}`
