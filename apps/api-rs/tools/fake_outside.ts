@@ -32,6 +32,7 @@
  */
 
 import { google } from './fake_google'
+import { cloudflare } from './fake_cloudflare'
 
 export type Seen = { side: 'ts' | 'rs'; method: string; path: string; query: string; headers: Record<string, string>; body: string }
 
@@ -268,6 +269,7 @@ export function startFakes(port: number) {
       if (url.pathname.startsWith('/cw/')) return chatwoot(url.pathname.slice(3), url.searchParams, req.headers)
       if (url.pathname.startsWith('/ses/')) return ses(url.pathname.slice(4), req.headers, req.method, side, text)
       if (url.pathname.startsWith('/google/')) return google(req.method, url.pathname.slice(7), req.headers, text)
+      if (url.pathname.startsWith('/cf/')) return cloudflare(side, req.method, url.pathname.slice(3), url.searchParams, req.headers, text)
       return new Response('no fake here', { status: 404 })
     },
   })

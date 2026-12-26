@@ -70,6 +70,13 @@ if (aiFake) {
   process.env.AI_GATEWAY_BASE_URL = `${aiFake.origin}/v4/ai`
   ;(await import('./fake_ai')).installAiFetchShim(aiFake.origin)
 }
+// Cloudflare's API (TS cloudflare.ts and domains_rs.rs both read CLOUDFLARE_API_BASE_URL): never the real one.
+if (fakes) process.env.CLOUDFLARE_API_BASE_URL = `${fakes.origin}/cf/client/v4`
+// PW_ONLY=outside-domains-cf (run it ALONE): DOMAIN_PROVIDER=cloudflare on both sides, made-up keys, DNS
+// from the local fake (fake_dns.ts, port PW_FAKE_DNS_PORT, default 4675) through DOMAIN_DNS_SERVER.
+const domainsCf = (process.env.PW_ONLY ?? '').split(',').includes('outside-domains-cf')
+const fakeDns = domainsCf ? await (await import('./fake_dns')).startFakeDns(Number(process.env.PW_FAKE_DNS_PORT ?? 4675)) : null
+if (fakeDns) Object.assign(process.env, { DOMAIN_PROVIDER: 'cloudflare', STOREFRONT_A_RECORD: '198.51.100.7', STOREFRONT_CNAME_TARGET: 'edge.example.test', CLOUDFLARE_ZONE_ID: '0123456789abcdef0123456789abcdef', CLOUDFLARE_API_TOKEN: 'cf-good-token', DOMAIN_DNS_SERVER: fakeDns.server })
 process.env.DATABASE_URL = appUrl(TS_DB)
 process.env.DATABASE_URL_OWNER = ownerUrl(TS_DB)
 process.env.REDIS_URL ||= 'redis://127.0.0.1:6379'
@@ -309,6 +316,8 @@ const plainOf = (blob: string): string | null => {
 }
 const mask = (v: unknown): unknown => {
   if (typeof v === 'string') {
+    // A connected domain's verification token is random on each copy (outside-domains).
+    if (/^waimers-verify=[0-9a-f]{32}$/.test(v)) return '<token>'
     // A payment recorded by hand: `manual_<order>_<Date.now()>` (money14).
     if (/^manual_[0-9a-f-]{36}_\d{13}$/.test(v) && Number(v.slice(-13)) >= runStart) return v.replace(/\d{13}$/, '<ms>')
     if (newId(v)) return '<newid>'
@@ -5681,6 +5690,143 @@ if ((want('outside-send') || want('outside-send-ses')) && fakes) {
   await report('umami.report: private address refused (error state)', { range: { key: '7d' } })
   await setUmami(null)
 }
+// PW_ONLY=outside-domains (domains round, unswept when written): Settings › Domains changes and the
+// Affiliates portal address with DOMAIN_PROVIDER=dev (no outside call). PW_ONLY=outside-domains-cf
+// (run it ALONE): the same flows with DOMAIN_PROVIDER=cloudflare, Cloudflare's custom hostnames on
+// fake_cloudflare.ts and DNS on fake_dns.ts (one provider per run: api-rs reads its env once).
+// A connected row gets a random id and token on each copy: `syncDomains` gives Rust's copy TS's
+// ids and both copies the fake DNS's token, so later cases address the same rows.
+if ((want('outside-domains') && !domainsCf) || domainsCf) {
+  const { FIXED_TOKEN } = await import('./fake_dns')
+  const syncDomains = async () => {
+    const rows = (await oTs`select id, hostname from store_domain where kind = 'custom'`) as { id: string; hostname: string }[]
+    for (const r of rows) await oRs`update store_domain set id = ${r.id} where hostname = ${r.hostname} and id <> ${r.id}`
+    await both((sql) => sql`update store_domain set verification_token = ${FIXED_TOKEN} where kind = 'custom' and verification_token is distinct from ${FIXED_TOKEN}`)
+    await fresh()
+  }
+  const dom = async (host: string) => (((await oTs`select id from store_domain where hostname = ${host}`) as { id: string }[])[0]?.id ?? NOPE)
+  const setRow = async (host: string, set: Record<string, unknown>) => {
+    await both((sql) => sql`update store_domain set ${sql(set as never)} where hostname = ${host}`)
+    await fresh()
+  }
+  const affiliatesApp = async (on: boolean) => {
+    await both((sql) => sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || ${sql.json(on ? ['affiliates'] : [])}::jsonb) x where ${on} or x <> 'affiliates')) where id = ${storeId}`)
+    await fresh()
+  }
+  const [PLATFORM] = ((await oTs`select id from store_domain where kind = 'platform' order by created_at limit 1`) as { id: string }[]).map((r) => r.id)
+  const [OTHER] = ((await oTs`select id from store where id <> ${storeId} order by id limit 1`) as { id: string }[]).map((r) => r.id)
+  if (OTHER) {
+    // A hostname another store holds: the connect clashes on the platform-wide unique name.
+    await both((sql) => sql`insert into store_domain (id, store_id, hostname, kind, status, ssl_status) values (${fid('DOMH')}, ${OTHER}, ${domainsCf ? 'www.held-cf.test' : 'held-pw.test'}, 'custom', 'pending', 'pending') on conflict do nothing`)
+    await fresh()
+  }
+  const P = 'affiliates.portalDomain'
+  await affiliatesApp(false)
+  await outside('portal.get: app not installed', `${P}.get`, undefined)
+  await affiliatesApp(true)
+  await outside('portal.get: platform primary (no host)', `${P}.get`, undefined)
+  await outside('portal.connect: no custom primary', `${P}.connect`, undefined)
+  await outside('portal.verify: not connected', `${P}.verify`, undefined)
+  await outside('connect: bad hostname', 'domains.connect', { hostname: 'bad_name.test' })
+  await outside('connect: an IP address', 'domains.connect', { hostname: '1.2.3.4' })
+  await outside('connect: no ending', 'domains.connect', { hostname: 'localhost' })
+  await outside('connect: platform root', 'domains.connect', { hostname: 'shop.waimers.store' })
+  await outside('connect: the CNAME target', 'domains.connect', { hostname: 'shops.waimers.localhost' })
+  await outside('connect: blank (zod)', 'domains.connect', { hostname: '   ' }, 'fallback')
+  await outside('connect: non-ASCII (hands back)', 'domains.connect', { hostname: 'café.test' }, 'fallback')
+  if (!domainsCf) {
+    await outside('connect: apex + www twin', 'domains.connect', { hostname: 'Brand-PW.test', includeWwwTwin: true })
+    await syncDomains()
+    await outside('connect: duplicate', 'domains.connect', { hostname: 'https://brand-pw.test/x' })
+    await outside('connect: url, subdomain, redirect', 'domains.connect', { hostname: 'https://Shop.Brand-PW.in:8443/path?q=1', redirectToPrimary: true })
+    await outside('connect: fail label', 'domains.connect', { hostname: 'fail.brand-pw.test' })
+    if (OTHER) {
+      await outside('connect: held by another store', 'domains.connect', { hostname: 'held-pw.test' })
+      await outside('connect: www whose apex twin is held', 'domains.connect', { hostname: 'www.held-pw.test', includeWwwTwin: true })
+    }
+    await syncDomains()
+    await outside('verify: .test verifies (ssl issuing)', 'domains.verify', { id: await dom('brand-pw.test') })
+    await outside('verify: fail label misconfigured', 'domains.verify', { id: await dom('fail.brand-pw.test') })
+    await outside('verify: real ending stays pending', 'domains.verify', { id: await dom('shop.brand-pw.in') })
+    await outside('verify: platform domain unchanged', 'domains.verify', { id: PLATFORM ?? NOPE })
+    await outside('verify: unknown id', 'domains.verify', { id: NOPE })
+    await outside('verify: not a uuid (zod)', 'domains.verify', { id: 'x' }, 'fallback')
+    await setRow('www.brand-pw.test', { verified_at: new Date(Date.now() - 120_000), status: 'active', ssl_status: 'issuing' })
+    await outside('verify: a minute after DNS (ssl active)', 'domains.verify', { id: await dom('www.brand-pw.test') })
+    await outside('retryCertificate: pending domain', 'domains.retryCertificate', { id: await dom('shop.brand-pw.in') })
+    await outside('retryCertificate: already active', 'domains.retryCertificate', { id: await dom('www.brand-pw.test') })
+    await outside('retryCertificate: issuing (queues the route)', 'domains.retryCertificate', { id: (await dom('brand-pw.test')).toUpperCase() })
+    await outside('retryCertificate: again within two minutes', 'domains.retryCertificate', { id: await dom('brand-pw.test') })
+    await setRow('brand-pw.test', { route_requested_at: new Date(Date.now() - 3 * 60_000) })
+    await outside('retryCertificate: three minutes later', 'domains.retryCertificate', { id: await dom('brand-pw.test') })
+    await both((sql) => sql`update store_domain set status = 'active', ssl_status = 'pending', edge_records = '[]'::jsonb where hostname = 'fail.brand-pw.test'`)
+    await fresh()
+    await outside('retryCertificate: edge-held row', 'domains.retryCertificate', { id: await dom('fail.brand-pw.test') })
+    await outside('retryCertificate: unknown id', 'domains.retryCertificate', { id: NOPE })
+    await outside('setPrimary: certificate not active', 'domains.setPrimary', { id: await dom('brand-pw.test') })
+    await outside('setPrimary: unknown id', 'domains.setPrimary', { id: NOPE })
+    await setRow('brand-pw.test', { ssl_status: 'active' })
+    await outside('setPrimary: apex (platform + www redirect)', 'domains.setPrimary', { id: await dom('brand-pw.test') })
+    await outside('setPrimary: already primary', 'domains.setPrimary', { id: await dom('brand-pw.test') })
+    await outside('setRedirect: primary to itself', 'domains.setRedirect', { id: await dom('brand-pw.test'), redirectToPrimary: true })
+    await outside('setRedirect: www serves itself', 'domains.setRedirect', { id: await dom('www.brand-pw.test'), redirectToPrimary: false })
+    await outside('setRedirect: primary off (no-op)', 'domains.setRedirect', { id: await dom('brand-pw.test'), redirectToPrimary: false })
+    await outside('setRedirect: unknown id', 'domains.setRedirect', { id: NOPE, redirectToPrimary: true })
+    await outside('portal.get: custom primary, not connected', `${P}.get`, undefined)
+    await outside('portal.connect', `${P}.connect`, undefined)
+    await syncDomains()
+    await outside('portal.connect: already connected', `${P}.connect`, undefined)
+    await outside('portal.verify', `${P}.verify`, undefined)
+    await outside('portal.remove', `${P}.remove`, undefined)
+    await outside('portal.remove: not connected', `${P}.remove`, undefined)
+    await outside('remove: primary', 'domains.remove', { id: await dom('brand-pw.test') })
+    await outside('remove: platform', 'domains.remove', { id: PLATFORM ?? NOPE })
+    await outside('remove: www (nothing routed)', 'domains.remove', { id: await dom('www.brand-pw.test') })
+    await setRow('shop.brand-pw.in', { route_status: 'ready' })
+    await outside('remove: routed (queues the removal)', 'domains.remove', { id: await dom('shop.brand-pw.in') })
+    await outside('remove: edge records (queues the removal)', 'domains.remove', { id: await dom('fail.brand-pw.test') })
+    await outside('remove: unknown id', 'domains.remove', { id: NOPE })
+  } else {
+    // Cloudflare: subdomains go through the custom hostnames API and DNS; an apex hands back (TLS).
+    await outside('cf connect: apex brings its www first', 'domains.connect', { hostname: 'cf-brand.test' })
+    if (OTHER) await outside('cf connect: apex whose www is held refuses all', 'domains.connect', { hostname: 'held-cf.test' })
+    for (const h of ['shop.cf-ok.test', 'shop.cf-held.test', 'shop.cf-notxt.test', 'shop.cf-wrong.test', 'shop.cf-othertxt.test', 'shop.cf-refuse.test', 'shop.cf-proxied.test', 'shop.cf-down.test', 'shop.cf-servfail.test']) {
+      await outside(`cf connect: ${h}`, 'domains.connect', { hostname: h })
+    }
+    await syncDomains()
+    await outside('cf verify: created, refreshed, active (ssl issuing)', 'domains.verify', { id: await dom('shop.cf-ok.test') })
+    await outside('cf verify: again (no refresh)', 'domains.verify', { id: await dom('shop.cf-ok.test') })
+    await setRow('shop.cf-ok.test', { route_status: 'ready' })
+    await outside('cf verify: route ready (ssl active)', 'domains.verify', { id: await dom('shop.cf-ok.test') })
+    await outside('cf verify: held elsewhere', 'domains.verify', { id: await dom('shop.cf-held.test') })
+    await outside('cf verify: no TXT yet (nothing created)', 'domains.verify', { id: await dom('shop.cf-notxt.test') })
+    await outside('cf verify: CNAME elsewhere', 'domains.verify', { id: await dom('shop.cf-wrong.test') })
+    await outside('cf verify: TXT with another value', 'domains.verify', { id: await dom('shop.cf-othertxt.test') })
+    await outside('cf verify: create refused', 'domains.verify', { id: await dom('shop.cf-refuse.test') })
+    await outside('cf verify: own proxy, CAA note', 'domains.verify', { id: await dom('shop.cf-proxied.test') })
+    await outside('cf verify: Cloudflare down', 'domains.verify', { id: await dom('shop.cf-down.test') })
+    await outside('cf verify: DNS fails', 'domains.verify', { id: await dom('shop.cf-servfail.test') })
+    await outside('cf verify: www not pointed yet', 'domains.verify', { id: await dom('www.cf-brand.test') })
+    await outside('cf verify: apex (TLS stays in TS)', 'domains.verify', { id: await dom('cf-brand.test') }, 'fallback')
+    await outside('cf retryCertificate: edge row', 'domains.retryCertificate', { id: await dom('shop.cf-ok.test') })
+    await outside('cf setPrimary: apex only redirects', 'domains.setPrimary', { id: await dom('cf-brand.test') })
+    await setRow('www.cf-brand.test', { status: 'active', ssl_status: 'active' })
+    await outside('cf setPrimary: www', 'domains.setPrimary', { id: await dom('www.cf-brand.test') })
+    await outside('cf portal.get', `${P}.get`, undefined)
+    await outside('cf portal.connect', `${P}.connect`, undefined)
+    await syncDomains()
+    await outside('cf portal.verify (created, active)', `${P}.verify`, undefined)
+    await outside('cf portal.remove (edge row queues the removal)', `${P}.remove`, undefined)
+    await outside('cf remove: held row (edge records)', 'domains.remove', { id: await dom('shop.cf-held.test') })
+  }
+  // Leave the store as it was: the platform domain primary, no custom rows.
+  await both(async (sql) => {
+    await sql`delete from store_domain where kind = 'custom'`
+    if (PLATFORM) await sql`update store_domain set is_primary = true, redirect_to_primary = false where id = ${PLATFORM}`
+  })
+  await fresh()
+}
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
 const ported = results.filter((r) => r.kind === 'port')
@@ -5690,6 +5836,7 @@ await Promise.all([oTs.end(), oRs.end(), tsDb.$client?.end?.(), rsDb.$client?.en
 rsProc?.kill()
 fakes?.stop()
 aiFake?.stop()
+fakeDns?.stop()
 courierFake.stop()
 fakeS3?.stop()
 for (const q of [...Object.values(queuesTs), ...Object.values(queuesRs)]) await q.close()

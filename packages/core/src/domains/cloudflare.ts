@@ -134,7 +134,9 @@ export function createCloudflareClient(
 ): CloudflareHostnames {
   const doFetch: Fetch = opts.fetch ?? ((input, init) => fetch(input, init))
   const timeoutMs = opts.timeoutMs ?? TIMEOUT_MS
-  const base = `${API}/zones/${encodeURIComponent(config.zoneId)}/custom_hostnames`
+  // CLOUDFLARE_API_BASE_URL: parity runs point it at a local fake (apps/api-rs/tools/fake_cloudflare.ts).
+  const api = process.env.CLOUDFLARE_API_BASE_URL || API
+  const base = `${api}/zones/${encodeURIComponent(config.zoneId)}/custom_hostnames`
 
   const call = async (
     label: string,

@@ -145,6 +145,7 @@ mod ai_client;
 mod kit_writes_ai1;
 mod kit_writes_apps7;
 mod kit_writes_loyalty;
+mod domains_rs;
 mod mo_values;
 pub mod kit_routes_writes;
 

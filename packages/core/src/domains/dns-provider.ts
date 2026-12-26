@@ -60,6 +60,18 @@ function inRange(ip: string, cidr: string): boolean {
   return Math.floor(a / size) === Math.floor(b / size)
 }
 
+/**
+ * `node:dns/promises`, or a resolver asking DOMAIN_DNS_SERVER when that is set (parity runs point
+ * it at a local fake, apps/api-rs/tools/fake_dns.ts).
+ */
+export function systemResolver(): DnsResolver {
+  const server = process.env.DOMAIN_DNS_SERVER
+  if (!server) return dns
+  const r = new dns.Resolver()
+  r.setServers([server])
+  return r
+}
+
 export const isCloudflare = (ip: string) => CLOUDFLARE_V4.some((cidr) => inRange(ip, cidr))
 
 export const normHost = (h: string) => h.trim().toLowerCase().replace(/\.$/, '')
@@ -138,7 +150,7 @@ export function createDnsDomainProvider(
     lookupTimeoutMs?: number | undefined
   } = {},
 ): DomainProvider {
-  const resolver = opts.resolver ?? dns
+  const resolver = opts.resolver ?? systemResolver()
   const tlsCheck = opts.tlsCheck ?? ((h: string) => tlsHandshake(h))
   const timeoutMs = opts.lookupTimeoutMs ?? LOOKUP_TIMEOUT_MS
 

@@ -236,14 +236,14 @@ const MULTI_LABEL_SUFFIXES: [&str; 18] = [
 ];
 
 /// `apexOf`.
-fn apex_of(host: &str) -> String {
+pub(super) fn apex_of(host: &str) -> String {
     let labels: Vec<&str> = host.split('.').collect();
     let last_two = labels[labels.len().saturating_sub(2)..].join(".");
     let take = if MULTI_LABEL_SUFFIXES.contains(&last_two.as_str()) { 3 } else { 2 };
     labels[labels.len().saturating_sub(take)..].join(".")
 }
 
-fn is_apex(host: &str) -> bool {
+pub(super) fn is_apex(host: &str) -> bool {
     apex_of(host) == host
 }
 
@@ -252,7 +252,7 @@ const DOC_CNAME_TARGET: &str = "shops.waimers.localhost";
 
 /// `domainTargets()` and `apexRedirectOnly(env().DOMAIN_PROVIDER)`, read from the env names TS
 /// reads. A value TS's env check would refuse hands back.
-fn domain_env() -> R<(String, String, bool)> {
+pub(super) fn domain_env() -> R<(String, String, bool)> {
     let var = |k: &str| std::env::var(k).ok();
     let provider = var("DOMAIN_PROVIDER").unwrap_or_else(|| "dev".into());
     if !["dev", "dns", "cloudflare"].contains(&provider.as_str()) {
@@ -280,7 +280,7 @@ fn record(ty: &str, name: &str, value: &str, purpose: &str) -> V {
 }
 
 /// `domainView(row, targets, { apexRedirectOnly })`.
-fn domain_view(row: &tokio_postgres::Row, env: &(String, String, bool)) -> R<V> {
+pub(super) fn domain_view(row: &tokio_postgres::Row, env: &(String, String, bool)) -> R<V> {
     let t = &super::tables::STORE_DOMAIN;
     let mut f = t.fields(row);
     f.retain(|(k, _)| k != "storeId");
