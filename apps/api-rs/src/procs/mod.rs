@@ -148,6 +148,11 @@ mod kit_writes_loyalty;
 mod domains_rs;
 mod mo_values;
 pub mod kit_routes_writes;
+mod meta_graph;
+mod meta_pixels;
+mod meta_ads;
+mod meta_channels;
+mod meta_social;
 
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;

@@ -53,6 +53,9 @@ if (fakes) process.env.MEILISEARCH_TRUSTED_ORIGINS = fakes.origin
 if (fakes) process.env.CHATWOOT_TRUSTED_ORIGINS = fakes.origin
 // The AWS SDK (TS) and ses_check.rs (Rust) both take the SESv2 endpoint from this env.
 if (fakes) process.env.AWS_ENDPOINT_URL_SESV2 = `${fakes.origin}/ses`
+// outside-meta: Meta's Graph API (pixels) on the fake; a made-up Meta app so the sign-in links build.
+if (fakes) process.env.META_GRAPH_BASE_URL = `${fakes.origin}/meta`
+if (fakes) Object.assign(process.env, { META_APP_ID: '1000000000000001', META_APP_SECRET: 'fake-meta-app-secret', META_ADS_READ: 'on', META_SOCIAL_CONFIG_ID: '2000000000000002' })
 // PW_ONLY=outside-send-ses (alone): the platform's sender domains are SES identities on the fake
 // (made-up keys); set before api-rs starts and before TS first reads its platform email account.
 if (fakes && (process.env.PW_ONLY ?? '').split(',').includes('outside-send-ses')) Object.assign(process.env, { SENDER_EMAIL_PROVIDER: 'ses', SES_REGION: 'ap-south-1', SES_ACCESS_KEY_ID: 'AKIAFAKEGOOD', SES_SECRET_ACCESS_KEY: 'fake-platform-secret', PLATFORM_EMAIL_FROM: 'no-reply@platform.example.test' })
@@ -201,6 +204,8 @@ await bullRs.flushdb()
 const queuesOn = (url: string) => ({
   themeScreenshots: new Queue(THEME_SCREENSHOT_QUEUE, { connection: createConnection(url) }),
   automationSteps: new Queue(AUTOMATION_STEP_QUEUE, { connection: createConnection(url) }),
+  // outside-meta: the sales channel sync queue (@commerce/core CHANNEL_SYNC_QUEUE).
+  channelSync: new Queue('{channels}-sync', { connection: createConnection(url) }),
   // content9: the upload pipeline and video copy queues (@commerce/queue MEDIA_PROCESS_QUEUE / MEDIA_VIDEO_QUEUE).
   // apps7: the app jobs queue (`{apps}-jobs`, lib/api.ts's appJobs), only when apps7 is named.
   ...((process.env.PW_ONLY ?? '').split(',').includes('apps7') ? { appJobs: new Queue('{apps}-jobs', { connection: createConnection(url) }) } : {}),
@@ -351,6 +356,15 @@ const mask = (v: unknown): unknown => {
     }
     // Search Console's authorize URL: its state and PKCE challenge carry a random nonce and the clock.
     if (v.startsWith('https://accounts.google.com/o/oauth2/v2/auth?')) return gscAuthorize(v)
+    // outside-meta: a Meta sign-in link signs a fresh nonce: check the state's mac instead.
+    if (v.startsWith('https://www.facebook.com/')) {
+      return v.replace(/([?&]state=)([^&]+)/, (_m, k: string, raw: string) => {
+        const st = decodeURIComponent(raw)
+        const [key, body, mac] = st.startsWith('ads.') ? ['meta-ads-oauth', ...st.slice(4).split('.')] : ['channel-oauth', ...st.split('.')]
+        const want = createHmac('sha256', `${key}:${process.env.SETTINGS_SECRET}`).update(body ?? '').digest('base64url')
+        return `${k}<${key} ${want === mac ? 'valid' : 'invalid'}>`
+      })
+    }
     if (ISO.test(v) && Date.parse(v.replace(' ', 'T')) >= runStart) return '<new>'
     // content9: a presigned URL signs the call's own clock; a picture URL is versioned by it.
     if (/X-Amz-Signature=|[?&]v=\d{13}/.test(v)) {
@@ -5826,6 +5840,125 @@ if ((want('outside-domains') && !domainsCf) || domainsCf) {
     if (PLATFORM) await sql`update store_domain set is_primary = true, redirect_to_primary = false where id = ${PLATFORM}`
   })
   await fresh()
+}
+// PW_ONLY=outside-meta (unswept when written): Pixels against the Meta fake (fake_meta.ts), Meta
+// ads results, sales channels and Social posting. Sign-in links are masked by mask() (state mac).
+if (want('outside-meta') && fakes) {
+  const { encryptSecret } = await import('../../../packages/core/src/index')
+  const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
+  const setApp = async (id: string, installed: boolean, settings?: Record<string, unknown> | null) => {
+    await both(async (sql) => {
+      const [s] = await sql`select apps from store where id = ${storeId}`
+      const apps = (s?.apps ?? {}) as { installed?: string[]; settings?: Record<string, unknown> }
+      const inst = (apps.installed ?? []).filter((x) => x !== id)
+      const next = { ...apps, installed: installed ? [...inst, id] : inst, settings: { ...(apps.settings ?? {}) } }
+      if (settings) next.settings[id] = settings
+      else if (settings === null) delete next.settings[id]
+      await sql`update store set apps = ${sql.json(next)} where id = ${storeId}`
+    })
+    await fresh()
+  }
+  const run = (sqlText: string) => both((sql) => sql.unsafe(sqlText))
+
+  // ---- pixels ----
+  await setApp('pixels', false)
+  await outside('pixels.create: not installed', 'pixels.create', { pixelId: '1234567890123' })
+  await setApp('pixels', true)
+  await outside('pixels.create: bad pixel id', 'pixels.create', { pixelId: '12ab' }, 'fallback')
+  await outside('pixels.create: no token', 'pixels.create', { pixelId: ' 1234567890123 ', name: ' Main ' })
+  await outside('pixels.create: same pixel twice', 'pixels.create', { pixelId: '1234567890123' })
+  await outside('pixels.create: good token (read ok)', 'pixels.create', { pixelId: '2234567890123', token: 'meta-good-token-0123456789' })
+  await outside('pixels.create: dataset token (send only)', 'pixels.create', { pixelId: '3234567890123', token: 'meta-sendonly-0123456789', testEventCode: 'TEST123' })
+  await outside('pixels.create: expired token', 'pixels.create', { pixelId: '4234567890123', token: 'meta-expired-0123456789ab' })
+  await outside('pixels.create: Meta down', 'pixels.create', { pixelId: '5234567890123', token: 'meta-boom-0123456789abcd' })
+  const [px] = await oTs`select id from pixel_connection where pixel_id = '1234567890123'`
+  const [px2] = await oTs`select id from pixel_connection where pixel_id = '3234567890123'`
+  const pid = (px?.id ?? NOPE) as string
+  await outside('pixels.update: name, events', 'pixels.update', { id: pid, name: 'Renamed', events: ['PageView', 'Purchase'], purchaseTrigger: 'paid' })
+  await outside('pixels.update: missing', 'pixels.update', { id: NOPE, name: 'X' })
+  await outside('pixels.sendTest: no token', 'pixels.sendTest', { id: pid })
+  await outside('pixels.setToken: expired', 'pixels.setToken', { id: pid, token: 'meta-expired-0123456789ab' })
+  await outside('pixels.setToken: good', 'pixels.setToken', { id: pid, token: 'meta-good-token-0123456789' })
+  await outside('pixels.sendTest: no test code', 'pixels.sendTest', { id: pid })
+  await outside('pixels.update: test code', 'pixels.update', { id: pid, testEventCode: 'TEST999' })
+  await outside('pixels.sendTest: taken', 'pixels.sendTest', { id: pid })
+  await outside('pixels.sendTest: dataset token', 'pixels.sendTest', { id: (px2?.id ?? NOPE) as string })
+  await run(`update pixel_connection set token_enc = '${enc('meta-boom-0123456789abcd')}', test_event_code = 'T1' where pixel_id = '1234567890123'`)
+  await fresh()
+  await outside('pixels.sendTest: Meta down', 'pixels.sendTest', { id: pid })
+  await run(`update pixel_connection set token_enc = '${enc('meta-expired-0123456789ab')}' where pixel_id = '1234567890123'`)
+  await fresh()
+  await outside('pixels.sendTest: token ended', 'pixels.sendTest', { id: pid })
+  await outside('pixels.clearToken', 'pixels.clearToken', { id: pid })
+  await outside('pixels.setStatus: paused', 'pixels.setStatus', { id: pid, status: 'paused' })
+  await outside('pixels.setStatus: missing', 'pixels.setStatus', { id: NOPE, status: 'active' })
+  await outside('pixels.remove', 'pixels.remove', { id: pid })
+  await outside('pixels.remove: missing', 'pixels.remove', { id: NOPE })
+
+  // ---- Meta ads results ----
+  await outside('metaAds.state: nothing connected', 'metaAds.state', undefined)
+  await outside('metaAds.connect: sign-in link', 'metaAds.connect', undefined)
+  await outside('metaAds.pickAccount: nothing to pick', 'metaAds.pickAccount', { adAccountId: 'act_1' }, 'fallback')
+  await outside('metaAds.syncNow', 'metaAds.syncNow', undefined)
+  await outside('metaAds.disconnect: nothing there', 'metaAds.disconnect', undefined)
+
+  // ---- sales channels ----
+  await outside('salesChannels.saveControls', 'salesChannels.saveControls', { visibility: 'collections', collectionIds: [], hiddenTags: [' no-ai ', 'hidden'], checkout: 'agent' })
+  await outside('salesChannels.connect: chatgpt (request)', 'salesChannels.connect', { channel: 'chatgpt', shares: ['catalog', 'prices'] })
+  await outside('salesChannels.connect: instagram (Meta sign-in)', 'salesChannels.connect', { channel: 'instagram', shares: ['catalog'] })
+  await outside('salesChannels.connect: google (no Google app: request)', 'salesChannels.connect', { channel: 'google', shares: ['catalog'] })
+  await outside('salesChannels.pause: chatgpt', 'salesChannels.pause', { channel: 'chatgpt', paused: true })
+  await outside('salesChannels.syncNow: chatgpt', 'salesChannels.syncNow', { channel: 'chatgpt' })
+  await outside('salesChannels.cancel: chatgpt', 'salesChannels.cancel', { channel: 'chatgpt' })
+  await outside('salesChannels.saveOpenAiFeed: not https', 'salesChannels.saveOpenAiFeed', { endpoint: 'http://feeds.example.test/in' })
+  await outside('salesChannels.saveOpenAiFeed: ok', 'salesChannels.saveOpenAiFeed', { endpoint: 'https://feeds.example.test/in' })
+  await outside('salesChannels.disconnect: chatgpt', 'salesChannels.disconnect', { channel: 'chatgpt' })
+  await outside('salesChannels.disconnect: instagram (nothing live)', 'salesChannels.disconnect', { channel: 'instagram' })
+
+  // ---- Social posting ----
+  await setApp('social', false)
+  await outside('social.accounts: not installed', 'social.accounts', undefined)
+  await setApp('social', true, null)
+  await outside('social.connectInfo', 'social.connectInfo', undefined)
+  await outside('social.accounts: none', 'social.accounts', undefined)
+  await outside('social.saveSettings', 'social.saveSettings', { brandVoice: '  Calm  ', defaultHashtags: ['keyboards'], approveFirst: true })
+  await outside('social.saveXKeys', 'social.saveXKeys', { clientId: 'x-client-0001', clientSecret: 'x-secret-000001' })
+  await outside('social.removeXKeys', 'social.removeXKeys', undefined)
+  await outside('social.addXAssisted: @handle', 'social.addXAssisted', { handle: '@parity_shop' })
+  await outside('social.addXAssisted: bad handle', 'social.addXAssisted', { handle: 'no spaces!' }, 'fallback')
+  const acct = fid('social-acct')
+  const post = fid('social-post')
+  const tgt = fid('social-target')
+  const tgtX = fid('social-target-x')
+  const future = new Date(runStart + 3 * 86_400_000).toISOString()
+  await run(`insert into social_account (id, store_id, network, external_id, name, token_enc) values ('${acct}', '${storeId}', 'instagram', 'ig-1', 'Parity IG', '${enc('meta-good-token-0123456789')}')`)
+  await run(`insert into social_post (id, store_id, source, caption, hashtags, scheduled_at, status) values ('${post}', '${storeId}', 'manual', 'Hello', '{a,b}', '${future}', 'needs_approval')`)
+  await run(`insert into social_post_target (id, store_id, post_id, account_id, status, due_at, error_code) values ('${tgt}', '${storeId}', '${post}', '${acct}', 'scheduled', '${future}', 'awaiting_approval')`)
+  await fresh()
+  await outside('social.accounts: two', 'social.accounts', undefined)
+  await outside('social.posts: needs approval', 'social.posts', { tab: 'needs_approval' })
+  await outside('social.post', 'social.post', { id: post })
+  await outside('social.post: missing', 'social.post', { id: NOPE })
+  await outside('social.updatePost', 'social.updatePost', { id: post, caption: ' New words ', hashtags: ['c'], captions: { instagram: 'IG words' } })
+  await outside('social.approvePost', 'social.approvePost', { id: post })
+  await outside('social.approvePost: nothing waiting', 'social.approvePost', { id: post })
+  await outside('social.posts: scheduled', 'social.posts', { tab: 'scheduled' })
+  await run(`update social_post_target set status = 'failed', error_code = 'network' where id = '${tgt}'`)
+  await fresh()
+  await outside('social.retryTarget', 'social.retryTarget', { id: tgt })
+  await outside('social.retryTarget: nothing to retry', 'social.retryTarget', { id: tgt })
+  const [xa] = await oTs`select id from social_account where network = 'x'`
+  await run(`insert into social_post_target (id, store_id, post_id, account_id, status) values ('${tgtX}', '${storeId}', '${post}', '${xa?.id ?? acct}', 'ready_manual')`)
+  await fresh()
+  await outside('social.posts: all (X link)', 'social.posts', { tab: 'all' })
+  await outside('social.markPosted', 'social.markPosted', { id: tgtX })
+  await outside('social.markPosted: not waiting', 'social.markPosted', { id: tgtX })
+  await outside('social.cancelPost', 'social.cancelPost', { id: post })
+  await outside('social.cancelPost: nothing left', 'social.cancelPost', { id: post })
+  await outside('social.automations: none', 'social.automations', undefined)
+  await outside('social.deleteAutomation: missing', 'social.deleteAutomation', { id: NOPE })
+  await outside('social.disconnect', 'social.disconnect', { id: acct })
+  await outside('social.disconnect: missing', 'social.disconnect', { id: NOPE })
 }
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length

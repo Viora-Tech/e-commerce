@@ -9,7 +9,7 @@ import { type HashedUserData, hashUserData } from './hash'
  * nothing here runs against the real Graph API outside a worker or `sendTest`.
  */
 
-export const META_GRAPH = `https://graph.facebook.com/${META_GRAPH_VERSION}`
+export const META_GRAPH = `${process.env.META_GRAPH_BASE_URL || 'https://graph.facebook.com'}/${META_GRAPH_VERSION}`
 
 const MAX_ERROR = 500
 

@@ -33,6 +33,7 @@
 
 import { google } from './fake_google'
 import { cloudflare } from './fake_cloudflare'
+import { meta, metaSeenBody } from './fake_meta'
 
 export type Seen = { side: 'ts' | 'rs'; method: string; path: string; query: string; headers: Record<string, string>; body: string }
 
@@ -262,7 +263,9 @@ export function startFakes(port: number) {
         headers.authorization = /Credential=[^,]+/.exec(req.headers.get('authorization') ?? '')?.[0] ?? ''
       }
       const text = req.method === 'GET' ? '' : await req.text()
-      seen.push({ side, method: req.method, path: url.pathname, query: url.search, headers, body: text })
+      const isMeta = url.pathname.startsWith('/meta/')
+      seen.push({ side, method: req.method, path: url.pathname, query: url.search, headers, body: isMeta ? metaSeenBody(text) : text })
+      if (isMeta) return meta(url.pathname.slice(5), req.method, req.headers, text)
       if (url.pathname.startsWith('/gb/')) return growthbook(url.pathname.slice(3), req.headers)
       if (url.pathname.startsWith('/um/')) return umami(url.pathname.slice(3), req.headers, req.method, text ? JSON.parse(text) : null, url.searchParams)
       if (url.pathname.startsWith('/ms/')) return meili(url.pathname.slice(3), req.method, req.headers)
