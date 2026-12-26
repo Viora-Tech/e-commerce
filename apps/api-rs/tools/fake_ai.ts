@@ -13,7 +13,13 @@
  *   - `faq` (store knowledge scan, outside-meta): draft facts with extra spaces, a repeated brand
  *     and more than 12 tags, so the knowledge base's own trims are exercised;
  *   - a request text containing "boom" answers 500 (both retries), so the call fails.
+ *
+ * Streamed answers (`streamText`, askai: the admin's Ask AI): the user message carries a marker
+ * `[[s:NAME]]`; the script registered under NAME (`fake.script(NAME, steps)`) gives each step's
+ * parts (text, tool calls), step = the number of tool messages already in the prompt. Past the
+ * script's end the model answers "Done." and stops. Frames are the gateway's own SSE parts.
  */
+export type AiStepPart = { text: string } | { call: string; input: unknown }
 
 export type AiSeen = { side: 'ts' | 'rs'; path: string; headers: Record<string, string>; body: unknown }
 
@@ -22,6 +28,26 @@ const KEPT = ['authorization', 'content-type', 'user-agent', 'ai-gateway-auth-me
 
 export function startAiFake(port: number) {
   const log: AiSeen[] = []
+  const scripts = new Map<string, AiStepPart[][]>()
+  const streamed = (body: unknown, text: string) => {
+    const name = /\[\[s:([\w-]+)\]\]/.exec(text)?.[1] ?? ''
+    const prompt = ((body as { prompt?: { role: string }[] }).prompt ?? []) as { role: string }[]
+    const step = prompt.filter((m) => m.role === 'tool').length
+    const parts = scripts.get(name)?.[step] ?? [{ text: 'Done.' }]
+    const frames: unknown[] = [{ type: 'stream-start', warnings: [] }]
+    let calls = 0
+    parts.forEach((p, i) => {
+      if ('text' in p) {
+        frames.push({ type: 'text-start', id: `t${i}` }, { type: 'text-delta', id: `t${i}`, delta: p.text }, { type: 'text-end', id: `t${i}` })
+      } else {
+        calls++
+        frames.push({ type: 'tool-call', toolCallId: `call_${step}_${i}`, toolName: p.call, input: typeof p.input === 'string' ? p.input : JSON.stringify(p.input) })
+      }
+    })
+    const r = calls ? 'tool-calls' : 'stop'
+    frames.push({ type: 'finish', usage: U, finishReason: { unified: r, raw: r } })
+    return new Response(frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } })
+  }
   const server = Bun.serve({
     port,
     hostname: '127.0.0.1',
@@ -40,6 +66,7 @@ export function startAiFake(port: number) {
       log.push({ side: req.headers.get('x-ai-side') === 'ts' ? 'ts' : 'rs', path: url.pathname, headers, body })
       if (!url.pathname.endsWith('/language-model')) return Response.json({ error: { message: 'not here' } }, { status: 404 })
       if (text.includes('boom')) return Response.json({ error: { message: 'fake outage', type: 'internal_server_error' } }, { status: 500 })
+      if (req.headers.get('ai-language-model-streaming') === 'true') return streamed(body, text)
       const props = ((body as { responseFormat?: { schema?: { properties?: Record<string, unknown> } } }).responseFormat?.schema?.properties ?? {}) as Record<string, unknown>
       let out: Record<string, unknown> = {}
       if ('reply' in props) out = { reply: '  Thank you for the kind words! We are glad it works well for you.  ' }
@@ -54,6 +81,8 @@ export function startAiFake(port: number) {
   const origin = `http://127.0.0.1:${server.port}`
   return {
     origin,
+    /** Registers the steps of a streamed answer (askai). */
+    script: (name: string, steps: AiStepPart[][]) => void scripts.set(name, steps),
     /** Everything recorded since the last call, by side. */
     take() {
       const all = log.splice(0)

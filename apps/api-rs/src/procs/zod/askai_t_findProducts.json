@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["search",{"t":"opt","inner":{"t":"str","ops":[{"max":100}]}}],["tag",{"t":"opt","inner":{"t":"str","ops":[{"max":60}]}}],["collection",{"t":"opt","inner":{"t":"str","ops":[{"max":200}]}}],["limit",{"t":"def","inner":{"t":"num","int":"safeint","gt":1,"gtIncl":true,"lt":20,"ltIncl":true},"val":10}]]}

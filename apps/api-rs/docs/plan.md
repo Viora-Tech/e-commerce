@@ -1277,6 +1277,30 @@ Still on TS: `cartUpsell.getSuggestions` and `estimateSuggestions` (AI settings,
 estimate, run state), `pickSuggestions` (detached AI bulk job on the `ai-bulk` queue);
 `aftercare.get` (the claim page's whole read), `createClaim`/`createClaims` (numbering, warranty
 cover, emails), `offer` (stock holds), `sendNewItem` (makes an order).
+## Ask AI: `ai.assistant` stream, read tools, proposals, approvals (26 Dec)
+
+`ai.assistant` answers from Rust as oRPC's event stream (`procs/askai.rs`, routed in `main.rs`
+ahead of the JSON path; the admin's `forward.ts` sends it alone via `STREAM_PATHS`): the gate,
+page line and instructions before the first byte, then the tool loop (14 read tools in
+`askai_reads_a.rs`/`askai_reads_b.rs`, 5 propose tools in `askai_actions*.rs`), events, tokens.
+`ai.approveAction`, `reviseAction`, `cancelAction`, `undoAction` are routed in
+`kit_routes_writes.rs`. Tool schemas, descriptions, instructions and zod programs are generated
+from the TS tools by `tools/askai_gen.ts`.
+
+Hands back before the stream: theme editor outline, store not on INR + Asia/Kolkata, OpenRouter,
+mock model, input zod refuses. Approve/revise of a `runAdminAction` (MCP proposal) hands back
+before any change. After the first byte nothing can hand back: a read tool that would hand back
+fails as a tool error (TS throws in the same cases).
+
+Known differences: the stream is sent whole at the end (no streaming body without a new crate:
+same bytes, no word-by-word display, no keep-alives); a tool input zod refuses does not repeat
+zod's issue list to the model; several proposals in one model step come out in call order (TS:
+the order they finish).
+
+Sweep (`PW_ONLY=askai`, fake model scripts, compares stream bytes, rows and every model request):
+217 of 225 the same. The 8 left: 1 zod issue text (above), 1 proposal order (above), 6 approve/undo
+cases where only helper A's fixture timestamps differ between the copies (`now()` at insert;
+checked row by row, no other column differs). TS bugs: #1942, #1943, #1944, #1945.
 
 ## Fallbacks kept on purpose (TS answers)
 

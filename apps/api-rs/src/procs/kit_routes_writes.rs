@@ -19,7 +19,17 @@ const ANY_MEMBER_WRITE: Spec = Spec { required: None, any: &[], write: true };
 /// `METAFIELD_READ_PERMISSIONS` (canAny), as a change: TS logs `metaobjects.variantMetafields` (#1918).
 const METAFIELD_READ_ANY: [&str; 7] = ["products.read", "customers.read", "orders.read", "online_store.read", "content.read", "settings.read", "content.manage_types"];
 
+/// Ask AI (askai_actions.rs): `canAny(APPROVE_PERMISSIONS)` = every permission, no approval hold.
+const AI_DECIDE: Spec = Spec { required: None, any: crate::scope::ALL_PERMISSIONS, write: false };
+/// `canAny(ACTION_PERMISSIONS)` for undo.
+const AI_UNDO: Spec = Spec { required: None, any: &["discounts.write", "products.write", "orders.write"], write: false };
+
 pub const ROUTES: &[(&str, Spec)] = &[
+    // Ask AI proposals (askai_actions.rs)
+    ("ai.approveAction", AI_DECIDE),
+    ("ai.reviseAction", AI_DECIDE),
+    ("ai.cancelAction", AI_DECIDE),
+    ("ai.undoAction", AI_UNDO),
     // Staff invitations (sign-in port, crate::ba::invites)
     ("staff.invite", write("staff.invite")),
     ("blog.createBlog", write("content.write")),
@@ -1109,6 +1119,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "aftercare.sendItemBack" => super::kit_writes_aftercare1::ac_send_item_back(ctx, i).await,
         "aftercare.holdLonger" => super::kit_writes_aftercare1::ac_hold_longer(ctx, i).await,
         "aftercare.answerOffer" => super::kit_writes_aftercare1::ac_answer_offer(ctx, i).await,
+        "ai.approveAction" => super::askai_actions::approve_action(ctx, i).await,
+        "ai.reviseAction" => super::askai_actions::revise_action(ctx, i).await,
+        "ai.cancelAction" => super::askai_actions::cancel_action(ctx, i).await,
+        "ai.undoAction" => super::askai_actions::undo_action(ctx, i).await,
         "staff.invite" => {
             let r = crate::ba::invites::staff_invite(ctx, &i).await;
             if let Ok(v) = &r {

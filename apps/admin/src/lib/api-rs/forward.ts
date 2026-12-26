@@ -201,6 +201,54 @@ export async function sendSingle(
   }
 }
 
+/**
+ * Procedures that answer an event stream (oRPC event iterator): Ask AI (`ai.assistant`). They go
+ * to api-rs one call at a time; its `text/event-stream` answer is handed to oRPC as an iterator
+ * of the same encoded values, so oRPC writes the stream exactly as it does for TS. Asking may
+ * count an AI call and save proposals, so it is a change: once sent, never run again in TS.
+ */
+export const STREAM_PATHS: ReadonlySet<string> = new Set(['ai.assistant'])
+
+/** A whole answer is built before api-rs sends it (several model calls): wait longer. */
+const STREAM_TIMEOUT_FACTOR = 3
+
+/** oRPC's event stream (`event: message` per value, `event: done` at the end) as an iterator. */
+export async function* eventValues(text: string): AsyncGenerator<unknown, unknown> {
+  for (const block of text.split('\n\n')) {
+    let event = 'message'
+    const data: string[] = []
+    for (const line of block.split('\n')) {
+      if (line.startsWith('event:')) event = line.slice(6).trim()
+      else if (line.startsWith('data:')) data.push(line.slice(5).replace(/^ /, ''))
+    }
+    if (data.length === 0) continue
+    const value = JSON.parse(data.join('\n')) as unknown
+    if (event === 'done') return value
+    if (event === 'message') yield value
+  }
+  return undefined
+}
+
+/** One streamed call to api-rs; null where TS must answer, UNSURE once it may have reached Rust. */
+export async function sendStream(path: string, item: Item, env: Env, fetcher: typeof fetch): Promise<Answer> {
+  if (!env.url) return null
+  try {
+    const res = await fetcher(`${env.url}/api/rpc/${path.split('.').join('/')}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...item.headers },
+      body: item.body === undefined ? undefined : JSON.stringify(item.body),
+      signal: AbortSignal.timeout(env.writeTimeoutMs * STREAM_TIMEOUT_FACTOR),
+    })
+    if (res.headers.get('x-api-rs') !== '1') return null
+    const type = res.headers.get('content-type') ?? ''
+    if (type.includes('json')) return { status: res.status, body: await res.json() }
+    if (type.startsWith('text/event-stream')) return { status: res.status, body: eventValues(await res.text()) }
+    return UNSURE
+  } catch {
+    return UNSURE
+  }
+}
+
 type Waiting = { item: Item; write: boolean; resolve: (a: Answer) => void }
 
 /** Listed calls made in the same tick with the same caller, sent to api-rs as one batch. */
@@ -255,10 +303,12 @@ export function apiRsInterceptor(env: Env = apiRsEnv(), fetcher: typeof fetch = 
     }
     const write = !env.isRead(path)
     const answer =
-      request.method === 'POST' && FILE_PATHS.has(path)
-        ? await sendSingle(path, item, env, fetcher)
-        : await enqueue(item, write)
-    if (answer === UNSURE) return write ? { matched: true, response: unsure() } : again()
+      request.method === 'POST' && STREAM_PATHS.has(path)
+        ? await sendStream(path, item, env, fetcher)
+        : request.method === 'POST' && FILE_PATHS.has(path)
+          ? await sendSingle(path, item, env, fetcher)
+          : await enqueue(item, write)
+    if (answer === UNSURE) return write || STREAM_PATHS.has(path) ? { matched: true, response: unsure() } : again()
     if (!answer) return again()
     return {
       matched: true,

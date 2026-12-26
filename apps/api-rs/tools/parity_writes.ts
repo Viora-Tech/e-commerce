@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -66,7 +66,7 @@ if (fakes) process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_ID = 'gsc-fake-client'
 if (fakes) process.env.GOOGLE_SEARCH_CONSOLE_CLIENT_SECRET = 'gsc-fake-secret'
 // PW_ONLY=ai1 (only when named): both sides talk to a local fake model (fake_ai.ts, port
 // PW_AI_PORT, default 4679) with a made-up key; TS through a fetch patch, Rust through its env.
-const aiFake = (process.env.PW_ONLY ?? '').split(',').some((x) => x === 'ai1' || x === 'content10' || x === 'outside-meta') ? (await import('./fake_ai')).startAiFake(Number(process.env.PW_AI_PORT ?? 4679)) : null
+const aiFake = (process.env.PW_ONLY ?? '').split(',').some((x) => x === 'ai1' || x === 'content10' || x === 'outside-meta' || x === 'askai') ? (await import('./fake_ai')).startAiFake(Number(process.env.PW_AI_PORT ?? 4679)) : null
 if (aiFake) {
   process.env.AI_PROVIDER = 'gateway'
   process.env.AI_GATEWAY_API_KEY = 'parity-fake-key-not-real'
@@ -7780,6 +7780,196 @@ if (want('aftercare1')) {
   await write('aftercare.holdLonger: a claim', 'aftercare.holdLonger', { id: a('W2') })
 }
 
+// ---- askai: Ask AI (ai.assistant as an event stream, proposals, approvals) on the local fake model (unswept) ----
+// Each case scripts the fake's steps (fake_ai.ts `script`), asks both sides the same message, and
+// compares: the event stream (TS through oRPC's own RPCHandler, so the bytes are its encoder's;
+// keep-alive comments after the first are dropped, Rust sends none), the database rows, and every
+// request each side sent the fake (a table's random `ref` and new ids masked).
+type AskOut = { status: number; text: string; fallback?: string }
+// The admin's own AI burst limiter (lib/api.ts): Redis, the key each case clears. Without it TS
+// falls back to an in-process limiter that refuses the 21st call of the run.
+const askLimit = (await import('../../../packages/core/src/rate-limit/redis-store')).createRedisRateLimitStore(
+  (await import('../../../packages/queue/src/redis')).sharedRedis(process.env.REDIS_URL as string),
+)
+const askCtx = (onRs: boolean) => ({
+  rateLimit: askLimit,
+  db: onRs ? rsDb : tsDb,
+  auth: onRs ? authRs : auth,
+  headers,
+  visitors: { live: async () => 0, daily: async (_s: string, d: string[]) => ({ perDay: d.map(() => 0), total: 0 }) },
+  notifications: { add: async () => undefined },
+  stepUpEnforce: stepUp,
+  ...(onRs ? queuesRs : queuesTs),
+})
+async function askTs(input: unknown, onRs = false): Promise<AskOut> {
+  const { RPCHandler } = await from('@orpc/server/fetch')
+  const handler = new RPCHandler(appRouter)
+  const req = new Request('http://localhost:3200/api/rpc/ai/assistant', {
+    method: 'POST',
+    headers: { ...Object.fromEntries(headers), 'content-type': 'application/json' },
+    body: JSON.stringify({ json: input }),
+  })
+  const { response } = await handler.handle(req, { prefix: '/api/rpc', context: askCtx(onRs) as never })
+  return { status: response?.status ?? 404, text: (await response?.text()) ?? '' }
+}
+async function askRs(input: unknown): Promise<AskOut> {
+  const res = await fetch(`${RS}/api/rpc/ai/assistant`, {
+    method: 'POST',
+    headers: { ...Object.fromEntries(headers), 'content-type': 'application/json' },
+    body: JSON.stringify({ json: input }),
+  })
+  const text = await res.text()
+  if (res.headers.get('x-api-rs') === 'fallback') return { status: res.status, text, fallback: res.headers.get('x-api-rs-reason') ?? text }
+  return { status: res.status, text }
+}
+/** The stream as a list of blocks, keep-alives after the first dropped, each event's data masked. */
+const askBlocks = (o: AskOut): unknown[] => {
+  if (o.status !== 200) {
+    try {
+      return [o.status, mask(JSON.parse(o.text))]
+    } catch {
+      return [o.status, o.text]
+    }
+  }
+  const blocks = o.text.split('\n\n').filter((b, i) => b !== '' && (i === 0 || b.trim() !== ':'))
+  return blocks.map((b) => {
+    const m = /^event: (\w+)\ndata: (.*)$/s.exec(b)
+    if (!m) return b
+    try {
+      return [m[1], mask(JSON.parse(m[2] as string))]
+    } catch {
+      return b
+    }
+  })
+}
+/** The events' values (for proposal ids). */
+const askEvents = (o: AskOut): Record<string, unknown>[] =>
+  o.status !== 200 ? [] : [...o.text.matchAll(/event: message\ndata: (.*)\n/g)].map((m) => (JSON.parse(m[1] as string) as { json: Record<string, unknown> }).json)
+const maskSent = (x: unknown) => JSON.stringify(mask(x)).replace(/\\"ref\\":\\"[0-9a-f]{8}\\"|"ref":"[0-9a-f]{8}"/g, '"ref":"<ref>"')
+async function askCase(name: string, message: string, steps: import('./fake_ai').AiStepPart[][], opts: { page?: unknown; history?: unknown; language?: string; expect?: 'port' | 'fallback' } = {}) {
+  const { RedisClient } = await import('bun')
+  const rd = new RedisClient(process.env.REDIS_URL)
+  await rd.del(`ratelimit:ai:${storeId}`)
+  rd.close()
+  const key = name.replace(/[^\w-]+/g, '-')
+  aiFake?.script(key, steps)
+  aiFake?.take()
+  const input = { message: `${message} [[s:${key}]]`, ...(opts.history ? { history: opts.history } : {}), ...(opts.page ? { page: opts.page } : {}), ...(opts.language ? { language: opts.language } : {}) }
+  const t = await askTs(input)
+  const r = await askRs(input)
+  const expect = opts.expect ?? 'port'
+  if (r.fallback) {
+    const replay = await askTs(input, true)
+    const { diff, touched } = await dbDiff()
+    aiFake?.take()
+    const answer = JSON.stringify(askBlocks(t)) === JSON.stringify(askBlocks(replay))
+    results.push({ name: `askai ${name} (falls back)`, path: 'ai.assistant', kind: 'fallback', answer, db: !diff, touched, ok: expect === 'fallback' && answer && !diff, note: `rust: ${r.fallback}; ${diff ?? ''}` })
+    return { ts: replay, rs: replay }
+  }
+  const { diff, touched } = await dbDiff()
+  const sent = aiFake?.take() ?? { ts: [], rs: [] }
+  const ad = firstDiff(askBlocks(t), askBlocks(r))
+  const a = maskSent(sent.ts)
+  const b = maskSent(sent.rs)
+  let rq: string | null = null
+  if (a !== b) {
+    let at = 0
+    while (at < a.length && a[at] === b[at]) at++
+    rq = `requests differ (${sent.ts.length} ts / ${sent.rs.length} rs) at ${at}: ts …${a.slice(Math.max(0, at - 80), at + 160)} | rs …${b.slice(Math.max(0, at - 80), at + 160)}`
+  }
+  results.push({
+    name: `askai ${name}${rq ? '' : ` (${sent.ts.length} requests same)`}`, path: 'ai.assistant', kind: 'port', answer: !ad, db: !diff, touched,
+    ok: expect === 'port' && !ad && !diff && !rq,
+    note: `${ad ?? ''} ${diff ?? ''} ${rq ?? ''}`.trim(),
+  })
+  return { ts: t, rs: r }
+}
+/** One call with each side's own input (an approval names each side's own proposal id). */
+async function pairWrite(name: string, path: string, tsInput: unknown, rsInput: unknown) {
+  const t = await tsCall(path, tsInput)
+  const r = await rsCall(path, rsInput)
+  if ('fallback' in r) {
+    const replay = await tsCall(path, rsInput, true)
+    const { diff, touched } = await dbDiff()
+    const answer = JSON.stringify(mask(t.body)) === JSON.stringify(mask(replay.body))
+    results.push({ name: `${name} (falls back)`, path, kind: 'fallback', answer, db: !diff, touched, ok: answer && !diff, note: `rust: ${r.fallback}; ${diff ?? ''}` })
+    return
+  }
+  const { diff, touched } = await dbDiff()
+  const ad = t.status === r.status ? firstDiff(sortMeta(mask(t.body)), sortMeta(mask(r.body))) : `status ts ${t.status} rs ${r.status}: ${JSON.stringify(t.body).slice(0, 300)} | ${JSON.stringify(r.body).slice(0, 300)}`
+  results.push({ name, path, kind: 'port', answer: !ad, db: !diff, touched, ok: !ad && !diff && t.status < 500, note: `${ad ?? ''} ${diff ?? ''}`.trim() })
+}
+const proposalId = (o: AskOut): string | undefined => {
+  const e = askEvents(o).find((x) => x.type === 'proposal') as { action?: { id?: string } } | undefined
+  return e?.action?.id
+}
+if (want('askai') && aiFake) {
+  const { CASES_A } = await import('./askai_cases_a')
+  const { CASES_B } = await import('./askai_cases_b')
+  const { CASES_C } = await import('./askai_cases_c')
+  const [member] = (await oTs`select id, role_id from store_member where store_id = ${storeId} and user_id = ${own?.user_id}`) as { id: string; role_id: string }[]
+  const [staffRole] = (await oTs`select id from role where store_id = ${storeId} and slug = 'staff'`) as { id: string }[]
+  const asRole = async (role: 'owner' | 'staff') => {
+    if (!member || !staffRole) return
+    await both((sql) => sql`update store_member set role_id = ${role === 'staff' ? staffRole.id : member.role_id} where id = ${member.id}`)
+    await fresh()
+  }
+  await fresh()
+  // The stream itself: plain text, history and page, Hindi, a refusal before the stream.
+  await askCase('text only', 'hello', [[{ text: 'Hi! ' }, { text: 'How can I help?' }]])
+  await askCase('history + language', 'and now?', [[{ text: 'Still fine.' }]], { history: [{ role: 'user', content: 'how are sales' }, { role: 'assistant', content: 'Good.' }], language: 'hi' })
+  const [PR] = (await oTs`select id from product where store_id = ${storeId} and status = 'active' order by id limit 2`) as { id: string }[]
+  const PRS = ((await oTs`select id from product where store_id = ${storeId} order by id limit 3`) as { id: string }[]).map((x) => x.id)
+  const [OR] = (await oTs`select id from "order" where store_id = ${storeId} order by id limit 1`) as { id: string }[]
+  await askCase('page: product', 'what is this', [[{ text: 'A product.' }]], { page: { page: 'product', entityId: PR?.id ?? null } })
+  await askCase('page: order', 'what is this', [[{ text: 'An order.' }]], { page: { page: 'order', entityId: OR?.id ?? null } })
+  await askCase('page: products ticked', 'these?', [[{ text: 'Those.' }]], { page: { page: 'products', selectedIds: PRS } })
+  await askCase('page: customers ticked', 'these?', [[{ text: 'Them.' }]], { page: { page: 'customers', selectedIds: PRS } })
+  await askCase('page: unknown product', 'this', [[{ text: 'Nothing.' }]], { page: { page: 'product', entityId: NOPE } })
+  await askCase('message too long (TS 400, hands back)', 'x'.repeat(1001), [], { expect: 'fallback' })
+  await askCase('unknown tool', 'x', [[{ call: 'noSuchTool', input: {} }]])
+  await askCase('bad tool input', 'x', [[{ call: 'topProducts', input: { limit: 'many' } }]])
+  // Read tools (helpers A and B wrote the inputs).
+  for (const c of [...CASES_A, ...CASES_B]) {
+    if (c.setup?.length) {
+      await both(async (sql) => {
+        for (const q of c.setup ?? []) await sql.unsafe(q.replaceAll('$STORE', storeId))
+      })
+      await fresh()
+    }
+    await askCase(`${c.tool}: ${c.name}`, `Use ${c.tool}`, [[{ text: 'Checking. ' }, { call: c.tool, input: c.input }], [{ text: 'Here it is.' }]])
+  }
+  // Proposals, then approve / revise / cancel / undo on each side's own proposal.
+  for (const c of CASES_C) {
+    if (c.setup?.length) {
+      await both(async (sql) => {
+        for (const q of c.setup ?? []) await sql.unsafe(q.replaceAll('$STORE', storeId))
+      })
+      await fresh()
+    }
+    if (c.role === 'staff') await asRole('staff')
+    const steps: import('./fake_ai').AiStepPart[][] = [[{ call: c.tool, input: c.input }, ...(c.extraCalls ?? []).map((x: { tool: string; input: unknown }) => ({ call: x.tool, input: x.input }))], [{ text: 'Proposed.' }]]
+    const out = await askCase(`${c.tool}: ${c.name}`, `Use ${c.tool}`, steps)
+    const tId = proposalId(out.ts)
+    const rId = proposalId(out.rs)
+    if (c.then && tId && rId) {
+      const then = c.then
+      if (then === 'approve') await pairWrite(`ai.approveAction: ${c.name}`, 'ai.approveAction', { id: tId }, { id: rId })
+      else if (then === 'cancel') await pairWrite(`ai.cancelAction: ${c.name}`, 'ai.cancelAction', { id: tId }, { id: rId })
+      else if (then === 'undo') {
+        await pairWrite(`ai.approveAction: ${c.name}`, 'ai.approveAction', { id: tId }, { id: rId })
+        await pairWrite(`ai.undoAction: ${c.name}`, 'ai.undoAction', { id: tId }, { id: rId })
+      } else if (typeof then === 'object' && 'revise' in then) {
+        await pairWrite(`ai.reviseAction: ${c.name}`, 'ai.reviseAction', { id: tId, changes: then.changes }, { id: rId, changes: then.changes })
+        await pairWrite(`ai.approveAction: ${c.name} (after revise)`, 'ai.approveAction', { id: tId }, { id: rId })
+      }
+    }
+    if (c.role === 'staff') await asRole('owner')
+  }
+  // Unknown proposals.
+  for (const p of ['ai.approveAction', 'ai.cancelAction', 'ai.undoAction']) await write(`${p}: unknown`, p, { id: NOPE })
+  await write('ai.reviseAction: unknown', 'ai.reviseAction', { id: NOPE, changes: { title: 'x' } })
+}
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
 const ported = results.filter((r) => r.kind === 'port')

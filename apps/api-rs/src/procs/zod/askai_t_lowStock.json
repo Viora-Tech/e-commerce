@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["kind",{"t":"def","inner":{"t":"enum","vals":["low","out","oversold"]},"val":"low"}],["threshold",{"t":"opt","inner":{"t":"num","int":"safeint","gt":1,"gtIncl":true,"lt":50,"ltIncl":true}}],["limit",{"t":"def","inner":{"t":"num","int":"safeint","gt":1,"gtIncl":true,"lt":20,"ltIncl":true},"val":10}]]}

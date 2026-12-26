@@ -1382,3 +1382,106 @@ pub async fn analytics_query(ctx: &Ctx<'_>, i: In) -> R<V> {
         .set("days", V::obj().set("from", from.as_str()).set("to", to.as_str()).build())
         .build())
 }
+
+// askai: what Ask AI's `analyticsQuery` tool (services/ai/query-tool.ts) reads from
+// `runCustomQuery(tx, source, { now, customerNames })`: report columns and metric, result rows
+// (key, values by column id), totals and previous totals (in SHOW order), previous range, days
+// and the formatted query. Customer names are first names (`first_names`) or hidden (a problem).
+pub(super) struct AskQuery {
+    pub columns: Vec<(String, &'static str)>,
+    pub metric: String,
+    pub rows: Vec<(String, HashMap<String, V>)>,
+    pub totals: Vec<(String, V)>,
+    pub previous_totals: Option<Vec<(String, V)>>,
+    pub previous_range: Option<(String, String)>,
+    pub days: (String, String),
+    pub query: String,
+}
+
+// askai: `runCustomQuery` for Ask AI; Ok(Err((line, message, suggestion))) is a query problem.
+// The previous period's grouped rows (only `row.previous`, which the tool never reads) are not run.
+pub(super) async fn ask_ai_query(ctx: &Ctx<'_>, source: &str, now: DateTime<Utc>, first_names: bool) -> R<Result<AskQuery, (usize, String, Option<String>)>> {
+    let q = match parse_query(source, &now) {
+        Ok(q) => q,
+        Err(PErr::Problem(l, m, s)) => return Ok(Err((l, m, s))),
+        Err(PErr::Hand(w)) => return Err(hand_back(w)),
+    };
+    let qfields = query_fields(&q);
+    if !first_names && qfields.iter().any(|f| f == "customer_name") {
+        return Ok(Err((1, "Your role cannot see customer names.".into(), None)));
+    }
+    query_c(ctx, "set local statement_timeout = '15s'", &[]).await?;
+    let first = if q.during == Some("all_time") {
+        let nt = konst!("analytics_query")["notTest"].as_str().unwrap_or("false");
+        // rust-api-ok: the not-test fragment TS wrote; one aggregate row
+        let r = query_c(ctx, &format!(r#"select to_char(min("order"."placed_at") at time zone 'Asia/Kolkata', 'YYYY-MM-DD') as first from "order" where "order"."status" <> 'draft' and {nt}"#), &[]).await?;
+        r.first().and_then(|x| x.get::<_, Option<String>>(0))
+    } else {
+        None
+    };
+    let (from, to) = query_days(&q, &now, first.as_deref()).map_err(pe)?;
+    if let Some(p) = range_problem(&from, &to).map_err(pe)? {
+        return Ok(Err((1, p, None)));
+    }
+    let length = days_between(&from, &to).map_err(pe)?;
+    let span = span_of(&from, &to).map_err(pe)?;
+    let before: Option<(String, String)> = match q.compare {
+        Some("previous_period") => Some((add_days(&from, -length).map_err(pe)?, add_days(&from, -1).map_err(pe)?)),
+        Some(_) => Some((last_year(&from).map_err(pe)?, last_year(&to).map_err(pe)?)),
+        None => None,
+    };
+    let cancelled: Vec<&str> = konst!("analytics_query")["cancelled"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    let mut t = table_sql(q.table, qfields.iter().any(|f| cancelled.contains(&f.as_str())));
+    if t.exprs.contains_key("customer_name") {
+        t.exprs.insert("customer_name".into(), r#"split_part(trim(coalesce("customer"."name", '')), ' ', 1)"#.into());
+    }
+    let fs = fields(q.table);
+    let grouped = !q.group_by.is_empty();
+    let rows = if grouped { Some(run(ctx, &q, &t, &fs, &span, true).await?) } else { None };
+    let totals_row = run(ctx, &q, &t, &fs, &span, false).await?;
+    let prev_totals = match &before {
+        Some((a, b)) => Some(run(ctx, &q, &t, &fs, &span_of(a, b).map_err(pe)?, false).await?),
+        None => None,
+    };
+    let metric = match &q.order_by {
+        Some((f, _)) if q.show.contains(f) => f.clone(),
+        _ => q.show[0].clone(),
+    };
+    let dim_fields: Vec<&Field> = q.group_by.iter().filter_map(|d| field(&fs, d)).collect();
+    let mut columns: Vec<(String, &'static str)> = dim_fields.iter().map(|f| (f.name.clone(), kind_of(&f.ftype))).collect();
+    columns.extend(q.show.iter().map(|m| (m.clone(), kind_of(field(&fs, m).map_or("number", |f| f.ftype.as_str())))));
+    let to_row = |r: &Row, grouping: usize| -> (String, HashMap<String, V>) {
+        let mut values = HashMap::new();
+        for (i, f) in dim_fields.iter().enumerate() {
+            values.insert(f.name.clone(), if grouping > 0 { V::S(r.dims.get(i).cloned().flatten().unwrap_or_default()) } else { V::Null });
+        }
+        for m in &q.show {
+            values.insert(m.clone(), r.metrics.get(m).cloned().unwrap_or(V::Null));
+        }
+        (key_of(r, grouping), values)
+    };
+    let dims = q.group_by.len();
+    let result_rows: Vec<(String, HashMap<String, V>)> = match &rows {
+        Some(rs) => rs.iter().map(|r| to_row(r, dims)).collect(),
+        None => totals_row.iter().map(|r| to_row(r, 0)).collect(),
+    };
+    let totals_of = |rs: &[Row]| -> Vec<(String, V)> {
+        let mut out: Vec<(String, V)> = Vec::new();
+        for m in &q.show {
+            if !out.iter().any(|(k, _)| k == m) {
+                out.push((m.clone(), rs.first().and_then(|r| r.metrics.get(m).cloned()).unwrap_or(V::Null)));
+            }
+        }
+        out
+    };
+    Ok(Ok(AskQuery {
+        columns,
+        metric,
+        rows: result_rows,
+        totals: totals_of(&totals_row),
+        previous_totals: prev_totals.as_deref().map(totals_of),
+        previous_range: before,
+        query: format_query(&q).map_err(pe)?,
+        days: (from, to),
+    }))
+}

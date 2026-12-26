@@ -165,6 +165,14 @@ mod kit_writes_aftercare1;
 mod kit_writes_loyalty;
 mod domains_rs;
 mod kit_writes_shopify_import;
+// Ask AI (ai.assistant stream, read tools, proposals and approvals)
+pub mod askai;
+mod askai_kit;
+mod askai_reads_a;
+mod askai_reads_b;
+mod askai_actions;
+mod askai_actions_a;
+mod askai_actions_b;
 mod mo_values;
 pub mod kit_routes_writes;
 pub mod people_writes;

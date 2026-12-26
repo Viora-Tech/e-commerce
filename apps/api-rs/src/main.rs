@@ -66,6 +66,10 @@ async fn rpc_post(
         Ok(v) => v,
         Err(r) => return rpc::fallback(&r),
     };
+    // Ask AI answers as an event stream (oRPC event iterator), not JSON: procs/askai.rs.
+    if rest.trim_matches('/') == "ai/assistant" {
+        return procs::askai::serve(&st, &headers, input).await;
+    }
     handle(st, rest, headers, input).await
 }
 

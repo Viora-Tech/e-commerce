@@ -225,9 +225,11 @@ pub(super) async fn record_change_noted(ctx: &Ctx<'_>, path: &str, input: &In, o
     let name = (!ctx.session.name.is_empty()).then(|| ctx.session.name.as_str());
     let email = (!ctx.session.email.is_empty()).then(|| ctx.session.email.as_str());
     let changes_param: Option<Value> = if changes.is_null() { None } else { Some(changes) };
+    // TS `sourceOf`: an approved or undone Ask AI proposal is the assistant's change.
+    let source = if path == "ai.approveAction" || path == "ai.undoAction" { "assistant" } else { "admin" };
     let q = format!(
         r#"insert into "store_activity" ("id", "store_id", "actor_user_id", "actor_name", "actor_email", "source", "action", "area", "resource_type", "resource_id", "summary", "changes", "ip", "user_agent", "created_at")
-           values ({NEW_ID_SQL}, $1, $2, $3, $4, 'admin', $5, $6, $7, $8, $9, $10, $11, $12, date_trunc('milliseconds', clock_timestamp()))"#
+           values ({NEW_ID_SQL}, $1, $2, $3, $4, '{source}', $5, $6, $7, $8, $9, $10, $11, $12, date_trunc('milliseconds', clock_timestamp()))"#
     );
     let _ = ctx.tx.batch_execute("savepoint api_rs_activity").await;
     let res = ctx
