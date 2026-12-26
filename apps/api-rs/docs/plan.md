@@ -2165,3 +2165,40 @@ SETTINGS_SECRET, a kept PIN that opens, a dry run of `prepareProviderSettings`);
 makes any hand-back a 500, so the one-time code is never exchanged twice. Hands back: a WhatsApp
 Business app number (`businessApp: true`: coexistence detail and `syncWhatsappAppData`). Sweep
 cases written, not run: `PW_ONLY=whatsapp3` (fake_meta.ts `whatsappSignup`).
+
+## Last hand-backs: shaped PDF text, NFKC search, profile photo (unswept, 26 Dec)
+
+New crates (owner OK 26 Dec): `rustybuzz`, `unicode-normalization`, `image` (jpeg, png, webp only).
+
+- PDFs (`procs/pdf_font.rs`, `procs/pdf_draw.rs`): text now goes the way textkit takes it. Each
+  character goes to the first face of the stack with a glyph for it (`fontSubstitution`, else the
+  stack's last face); each run of one face is shaped with rustybuzz (fontkit's `layout`: GSUB
+  ligatures, Devanagari reordering, GPOS kerning and marks); lines are broken (only at cluster
+  starts) and aligned on the shaped advances; glyphs are written as react-pdf's `_renderGlyphs`
+  writes them (no `Tc`: kerning and letter spacing are TJ adjustments, a glyph with an offset is
+  drawn alone after a `Tm`, with react-pdf's second size/1000 scaling of the offset copied). The
+  ToUnicode map gives each glyph fontkit's `codePoints`: a glyph that is the cmap glyph of one of
+  its cluster's characters takes it, the rest of the cluster's characters go to the first other
+  glyph (ligature, half form, reph); first use wins. Noto Sans SC (`Family::Cjk`) joins the stack
+  like `fontStack`: from `documentText` for GST documents, from the legal name for GSTR-3B, from
+  every text node elsewhere (PO and contract sheets: close to `poSheetText`/`contractSheetText`).
+  The Devanagari and CJK hand-backs are gone, and so is the missing kern on "RY" in the challan
+  case "challans.download: three copies" (every PDF is kerned now). Sticker name and number widths
+  (`files4.rs`) use the same shaping through the font stack.
+- Still handed back: a page whose content would not fit (react-pdf's page breaks are not copied:
+  multi-page documents stay in TS).
+- Search (`agent_search::normalise_search_query`, used by `notify_search.rs` too): full
+  `normaliseSearchQuery` with NFKC; non-ASCII pin terms and agent-search queries with pins on file
+  are answered. Left: a 100-unit cut through an emoji (JS keeps half of it).
+- `account.setAvatar` (`procs/account_writes.rs`): data URL decoded like Node, EXIF rotation,
+  cover-resize to 256 x 256 from the centre (Lanczos 3), WebP at
+  `stores/<store>/avatars/<user>/<uuid>.webp` in the store's storage, `image` pointed at the public
+  URL, the member's previous photo in this store deleted. Known difference: the `image` crate only
+  writes lossless WebP, so the stored bytes/size differ from sharp's quality-82 file; key, URL,
+  size and format match. Hands back (before the rate limit counts): local storage, photos sharp
+  reads that the crate does not (GIF, TIFF, AVIF/HEIF, SVG, animated WebP) or that fail to decode
+  here. `account.removeAvatar` now deletes the stored photo on S3/R2 (local storage hands back).
+  main.rs raises axum's body limit to 4 MiB so a photo near `AVATAR_DATA_URL_MAX` is not a 413.
+- Sweep cases written, not run: `PW_ONLY=files3` (Devanagari, CJK and kerning challans),
+  `files4` (Devanagari sticker name), `search1` and `ai2` (NFKC terms), `avatar1` (new; the fake
+  S3, bucket compared without the WebP body).

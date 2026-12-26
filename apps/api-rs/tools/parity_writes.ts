@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=files5 (files round 5: onboarding.create in full, shipments.indiaPostLabel, shipments.label/labelSheet via courier getLabel on the Delhivery fake + thermal trim, gstInvoices.makeRecordedPdf/recordedPdfCheck, shipments.manifestSheet; fake S3 + courier fake; unswept), money22 (money round 22: convertDraft for checkout drafts, abroad, store credit, delivery routes, lines without a variant, pre-orders and bundles in routing, non-ASCII email; orders.edit pay-link balance request and Razorpay refund to the original; Razorpay fakes for one case; unswept), ai2 (AI round 2 on the local fake model, only when named: salesChannels.testQuery (agent product search, no fake), inbox.suggestReplies/summarise/training.scenario, seo.assistant/assistantDraft/assistantApply; unswept), money21 (money round 21: saving orders.edit - lines, stock, parcels, GST again, money settled offline, note, order.edited; gateway refunds and pay-link emails hand back; no fakes; unswept), leftovers5 (removing apps: apps.uninstall/uninstallMany/disconnect; billing.autopay/apps/cancelAutopay/startAutopay without Razorpay, usageBillCsv refusals; money calls hand back; no fakes; unswept), money20 (money round 20: orders.convertDraft placing a staff draft with per-parcel GST, parcels, order number, payment row; no fakes; unswept), money19 (money round 19: orders.replacement, orders.editPreview, orders.edit refusals, orders.quoteDraftShipping on the copied zone engine; no fakes; unswept), couriers4 (courier booking: Create shipment books on the Shiprocket/Delhivery fakes, refusal note after the rollback, DB failure after booking, plain bulk booking; run alone; unswept), leftovers4 (store sending channels: customerAccounts.get/save, checkoutSettings.phoneCode, marketing.setup, marketing.campaigns.whatsappTemplates, platformApps.whatsapp/whatsappMessages/disconnectWhatsapp; no fakes, Meta calls hand back; unswept), leftovers3 (Apps list/connect form/test connection/install and shipping.freeAbove; unswept), leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files4 (files round 4: serials.printStickers, companyContracts.pdf, shipments.label from the stored copy, shipments.labelSheet original/a4x4 from stored copies, onboarding.create refusals; fake S3; unswept), files3 (PDFs drawn in Rust: GSTR-3B page, purchase order, delivery challan; reads existing rows, unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money18 (money round 18: draft discount check on the copied storefront evaluator, reserveDraft with stock routing, convertDraft refusals; no fakes; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=avatar1 (last round: account.setAvatar / removeAvatar on the fake S3, bucket compared without the WebP body; unswept), files5 (files round 5: onboarding.create in full, shipments.indiaPostLabel, shipments.label/labelSheet via courier getLabel on the Delhivery fake + thermal trim, gstInvoices.makeRecordedPdf/recordedPdfCheck, shipments.manifestSheet; fake S3 + courier fake; unswept), money22 (money round 22: convertDraft for checkout drafts, abroad, store credit, delivery routes, lines without a variant, pre-orders and bundles in routing, non-ASCII email; orders.edit pay-link balance request and Razorpay refund to the original; Razorpay fakes for one case; unswept), ai2 (AI round 2 on the local fake model, only when named: salesChannels.testQuery (agent product search, no fake), inbox.suggestReplies/summarise/training.scenario, seo.assistant/assistantDraft/assistantApply; unswept), money21 (money round 21: saving orders.edit - lines, stock, parcels, GST again, money settled offline, note, order.edited; gateway refunds and pay-link emails hand back; no fakes; unswept), leftovers5 (removing apps: apps.uninstall/uninstallMany/disconnect; billing.autopay/apps/cancelAutopay/startAutopay without Razorpay, usageBillCsv refusals; money calls hand back; no fakes; unswept), money20 (money round 20: orders.convertDraft placing a staff draft with per-parcel GST, parcels, order number, payment row; no fakes; unswept), money19 (money round 19: orders.replacement, orders.editPreview, orders.edit refusals, orders.quoteDraftShipping on the copied zone engine; no fakes; unswept), couriers4 (courier booking: Create shipment books on the Shiprocket/Delhivery fakes, refusal note after the rollback, DB failure after booking, plain bulk booking; run alone; unswept), leftovers4 (store sending channels: customerAccounts.get/save, checkoutSettings.phoneCode, marketing.setup, marketing.campaigns.whatsappTemplates, platformApps.whatsapp/whatsappMessages/disconnectWhatsapp; no fakes, Meta calls hand back; unswept), leftovers3 (Apps list/connect form/test connection/install and shipping.freeAbove; unswept), leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files4 (files round 4: serials.printStickers, companyContracts.pdf, shipments.label from the stored copy, shipments.labelSheet original/a4x4 from stored copies, onboarding.create refusals; fake S3; unswept), files3 (PDFs drawn in Rust: GSTR-3B page, purchase order, delivery challan; reads existing rows, unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money18 (money round 18: draft discount check on the copied storefront evaluator, reserveDraft with stock routing, convertDraft refusals; no fakes; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -123,7 +123,7 @@ process.env.API_RS_COURIER_FAKE = courierFake.url
 // content9: the deployment's bucket is a local fake S3 (never a real one) for both sides, TS through
 // S3_ENDPOINT_OVERRIDE in makeS3CompatClient, api-rs through the same env. Only when PW_ONLY names
 // content9, so no other section's storage changes.
-const fakeS3Mod = (process.env.PW_ONLY ?? '').split(',').some((x) => x === 'content9' || x === 'content10' || x === 'files1' || x === 'files2' || x === 'files3' || x === 'files4' || x === 'files5') ? await import('./fake_s3') : null
+const fakeS3Mod = (process.env.PW_ONLY ?? '').split(',').some((x) => x === 'content9' || x === 'content10' || x === 'files1' || x === 'files2' || x === 'files3' || x === 'files4' || x === 'files5' || x === 'avatar1') ? await import('./fake_s3') : null
 const fakeS3 = fakeS3Mod ? fakeS3Mod.startFakeS3(Number(process.env.PW_FAKE_S3_PORT ?? 4673)) : null
 if (fakeS3Mod && fakeS3) {
   // The S3 provider (not R2, which always names its own endpoint): TS reaches the fake through
@@ -495,6 +495,10 @@ const mask = (v: unknown): unknown => {
     // files5: a new pickup manifest prints a random "Ref <8 hex>", and its Printed minute can tick.
     if (v.includes('Pickup manifest')) return v.replace(/Ref [0-9A-F]{8}/g, 'Ref <ref>').replace(/Printed \d{1,2} [A-Za-z]{3,4} \d{4}, \d{1,2}:\d{2} [ap]m/g, 'Printed <time>')
     if (newId(v)) return '<newid>'
+    // avatar1: a profile photo is stored under a random (v4) file name on each copy.
+    if (/\/avatars\/[^/?#]+\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.webp/.test(v)) {
+      return v.replace(/(\/avatars\/[^/?#]+\/)[0-9a-f-]{36}\.webp/g, '$1<avatar>.webp')
+    }
     // apps9: a loyalty reward's one-use code is random on each copy.
     if (/^REWARD-[A-Z2-9]{8}$/.test(v)) return '<reward-code>'
     // apps9: the reward email's dedupe key names the new redemption.
@@ -7539,6 +7543,10 @@ if (want('ai2')) {
     await fresh()
     await write('salesChannels.testQuery: synonym', 'salesChannels.testQuery', { query: 'zzsyn' })
     await write('salesChannels.testQuery: pinned and buried', 'salesChannels.testQuery', { query: `"${word.toUpperCase()}?"` })
+    // NFKC (last round): the word in full-width letters still finds its pin; a non-ASCII word with pins on file.
+    const wide = [...word.toUpperCase()].map((c) => (/[A-Z0-9]/.test(c) ? String.fromCodePoint(c.codePointAt(0)! + 0xfee0) : c)).join('')
+    await write('salesChannels.testQuery: full-width word, pins on file (NFKC)', 'salesChannels.testQuery', { query: `“${wide}”` })
+    await write('salesChannels.testQuery: accented word, pins on file (NFKC)', 'salesChannels.testQuery', { query: 'Cafe\u0301 ﬁx' })
     // Agentic sales → Controls: hidden tag, chosen collections (none, then one).
     await both((sql) => sql`update product set tags = array_append(tags, 'no-ai') where id = ${PS[0]?.id ?? NOPE}`)
     await fresh()
@@ -9372,6 +9380,73 @@ if (want('people3')) {
   await write('mobileAuth.verifyCode: wrong code', 'mobileAuth.verifyCode', { email: 'pw-mobile@example.com', otp: '000000' }, 'fallback')
   await write('mobileAuth.verifyCode: 5 digits (zod)', 'mobileAuth.verifyCode', { email: 'pw-mobile@example.com', otp: '12345' }, 'fallback')
 }
+// PW_ONLY=avatar1 (last round, unswept): account.setAvatar on the fake S3 (the platform bucket,
+// store.storage null for the run) and Remove photo deleting the stored one. The photo is re-encoded
+// by sharp (lossy WebP) in TS and by the image crate (lossless WebP) in Rust, so the bucket is
+// compared without the body: method, key (file name masked), type, answer status.
+if (want('avatar1') && fakeS3) {
+  const s3 = fakeS3
+  const uid = own?.user_id as string
+  const [{ storage: avStorage }] = (await oTs`select storage from store where id = ${storeId}`) as { storage: unknown }[]
+  const [{ image: avImage }] = (await oTs`select image from "user" where id = ${uid}`) as { image: string | null }[]
+  await both(async (sql) => {
+    await sql`update store set storage = null where id = ${storeId}`
+    await sql`update "user" set image = null where id = ${uid}`
+  })
+  const rd = new BothRedis()
+  await rd.del(`ratelimit:member-avatar:${uid}`)
+  await rd.del(`ratelimit:member-avatar:${uid}:seq`)
+  rd.close()
+  await fresh()
+  const bucketOf = (log: { method: string; key: string; contentType: string | null; status: number }[]) =>
+    JSON.stringify(log.map((e) => ({ m: e.method, k: e.key.replace(/[0-9a-f-]{36}\.webp$/, '<avatar>.webp'), t: e.contentType, s: e.status })))
+  async function avatarCase(name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') {
+    await s3.take()
+    const t = await tsCall(path, input)
+    const ts3 = await s3.take()
+    const r = await rsCall(path, input)
+    const rs3 = await s3.take()
+    if ('fallback' in r) {
+      const replay = await tsCall(path, input, true)
+      await s3.take()
+      const { diff, touched } = await dbDiff()
+      const answer = t.status === 500 ? replay.status === 500 : JSON.stringify(mask(t.body)) === JSON.stringify(mask(replay.body))
+      const early = rs3.length ? `rust called the bucket before handing back: ${JSON.stringify(rs3).slice(0, 200)}` : ''
+      results.push({ name: `${name} (falls back)`, path, kind: 'fallback', answer, db: !diff, touched, ok: expect === 'fallback' && answer && !diff && !early, note: `rust: ${r.fallback}; ${early} ${diff ?? ''}` })
+      return
+    }
+    const { diff, touched } = await dbDiff()
+    const ad = t.status === r.status ? firstDiff(mask(t.body), mask(r.body)) : `status ts ${t.status} rs ${r.status}: ${JSON.stringify(t.body).slice(0, 300)} | ${JSON.stringify(r.body).slice(0, 300)}`
+    const sd = bucketOf(ts3) === bucketOf(rs3) ? null : `bucket: ts ${bucketOf(ts3).slice(0, 300)} | rs ${bucketOf(rs3).slice(0, 300)}`
+    results.push({ name, path, kind: 'port', answer: !ad, db: !diff, touched, ok: expect === 'port' && !diff && !ad && !sd && t.status < 500, note: `${ad ?? ''} ${diff ?? ''} ${sd ?? ''}`.trim() })
+  }
+  // A 1 × 1 red PNG, and a 3 × 2 PNG made here (wider than tall: cover crops the sides).
+  const png1 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
+  const { PNG } = await fromAny('pngjs').catch(() => ({ PNG: null as never }))
+  let png2 = png1
+  if (PNG) {
+    const img = new PNG({ width: 3, height: 2 })
+    for (let i = 0; i < 6; i++) img.data.set([i * 40, 200 - i * 30, 90, 255], i * 4)
+    png2 = PNG.sync.write(img).toString('base64')
+  }
+  await avatarCase('setAvatar: a PNG, no photo before', 'account.setAvatar', { photo: `data:image/png;base64,${png1}` })
+  await avatarCase('setAvatar: another, the previous one deleted', 'account.setAvatar', { photo: `data:image/png;base64,${png2}` })
+  await avatarCase('setAvatar: labelled webp, PNG bytes', 'account.setAvatar', { photo: `data:image/webp;base64,${png1}` })
+  await avatarCase('setAvatar: not a data URL', 'account.setAvatar', { photo: 'hello' })
+  await avatarCase('setAvatar: a GIF data URL (regex refuses)', 'account.setAvatar', { photo: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' })
+  await avatarCase('setAvatar: no bytes', 'account.setAvatar', { photo: 'data:image/png;base64,A' })
+  await avatarCase('setAvatar: bytes that are no photo', 'account.setAvatar', { photo: `data:image/png;base64,${Buffer.from('not a photo at all').toString('base64')}` })
+  await avatarCase('setAvatar: GIF bytes in a PNG label (sharp reads GIF)', 'account.setAvatar', { photo: 'data:image/png;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' }, 'fallback')
+  await avatarCase('setAvatar: over the length (zod)', 'account.setAvatar', { photo: `data:image/png;base64,${'A'.repeat(2_796_300)}` }, 'fallback')
+  await avatarCase('setAvatar: no photo (zod)', 'account.setAvatar', {}, 'fallback')
+  await avatarCase('removeAvatar: the stored photo deleted', 'account.removeAvatar', undefined)
+  await avatarCase('removeAvatar: nothing stored', 'account.removeAvatar', undefined)
+  await both(async (sql) => {
+    await sql`update store set storage = ${avStorage === null ? null : sql.json(avStorage as never)} where id = ${storeId}`
+    await sql`update "user" set image = ${avImage} where id = ${uid}`
+  })
+  await fresh()
+}
 // PW_ONLY=search1 (unswept when written): Settings → Notifications branding and the Search &
 // discovery writes (boost rules, pins, picked recommendations, filters). Plain database work, no outside calls.
 if (want('search1')) {
@@ -9403,6 +9478,9 @@ if (want('search1')) {
     await write('setPins: unknown ids only', 'search.boosts.setPins', { term: 'pad', productIds: [NOPE] })
     await write('setPins: punctuation only term', 'search.boosts.setPins', { term: '???', productIds: [S1] })
     await write('setPins: non-ASCII term', 'search.boosts.setPins', { term: 'cafÃ©', productIds: [S1] })
+    // NFKC (last round): full-width letters, a ligature, a decomposed accent.
+    await write('setPins: full-width term (NFKC)', 'search.boosts.setPins', { term: ' ＷＩＲＥＬＥＳＳ\u00a0ｋｅｙｂｏａｒｄ ', productIds: [S3] })
+    await write('setPins: ligature and combining accent (NFKC)', 'search.boosts.setPins', { term: 'ﬁne Cafe\u0301', productIds: [S2] })
     await write('setPins: remove one term', 'search.boosts.setPins', { term: 'MOUSE', productIds: [] })
     await write('setPins: not a uuid (zod)', 'search.boosts.setPins', { term: 'x', productIds: ['nope'] }, 'fallback')
     await write('recommendations.set: related', 'search.recommendations.set', { productId: S1, intent: 'related', productIds: [S3, S2, S1, NOPE] })
@@ -10058,6 +10136,23 @@ if (want('files3')) {
   await write('purchaseOrders.pdf: unknown', 'purchaseOrders.pdf', { id: NOPE })
   const [ch] = (await oTs`select id from delivery_challan order by issued_at limit 1`) as { id: string }[]
   if (ch) await write('challans.download: three copies', 'gstInvoices.challans.download', { id: ch.id })
+  // Last round: shaped text (rustybuzz) for Devanagari and CJK, kerned on the shaped advances.
+  if (ch) {
+    const [{ snapshot: chSnap }] = (await oTs`select snapshot from delivery_challan where id = ${ch.id}`) as { snapshot: unknown }[]
+    const setSnap = (buyer: string, line: string) =>
+      both((sql) => sql`update delivery_challan set snapshot = jsonb_set(jsonb_set(snapshot, '{buyer,name}', ${sql.json(buyer as never)}::jsonb), '{lines,0,description}', ${sql.json(line as never)}::jsonb) where id = ${ch.id}`)
+    await setSnap('राम कुमार ट्रेडर्स', 'कीबोर्ड (वायरलेस) — क्षमा, श्री, द्वार, प्रिंटर')
+    await fresh()
+    await write('challans.download: Devanagari buyer and line (shaped)', 'gstInvoices.challans.download', { id: ch.id })
+    await setSnap('北京贸易有限公司', '无线键盘 Wireless keyboard')
+    await fresh()
+    await write('challans.download: CJK buyer and line (Noto Sans SC)', 'gstInvoices.challans.download', { id: ch.id })
+    await setSnap('AVAYA TRAVEL WAY RYAN', 'To Ty Va LT AV kerning pairs')
+    await fresh()
+    await write('challans.download: kerning pairs (GPOS)', 'gstInvoices.challans.download', { id: ch.id })
+    await both((sql) => sql`update delivery_challan set snapshot = ${sql.json(chSnap as never)} where id = ${ch.id}`)
+    await fresh()
+  }
   const [mo] = (await oTs`select to_char(issued_at at time zone 'Asia/Kolkata', 'YYYY-MM') as p from invoice where kind = 'tax_invoice' and status = 'issued' order by issued_at desc limit 1`) as { p: string }[]
   if (mo) {
     await write('returns.gstr3b: the PDF', 'gstInvoices.returns.gstr3b', { period: mo.p, gstRegistrationId: null, format: 'pdf' })
@@ -10085,6 +10180,13 @@ if (want('files4') && fakeS3) {
     await write('printStickers: roll, large', 'serials.printStickers', { variantId: sn.variant_id, serials: list.slice(0, 3), size: '75x50', paper: 'roll' })
     await write('printStickers: one not made here', 'serials.printStickers', { variantId: sn.variant_id, serials: [sn.serial, 'PW-NO-SUCH-1'], size: '50x25', paper: 'label' })
     await write('printStickers: non-ASCII serial', 'serials.printStickers', { variantId: sn.variant_id, serials: ['ÄB1'], size: '50x25', paper: 'label' }, 'fallback')
+    // Last round: a Devanagari product name is shaped through the font stack (was a hand-back).
+    const [{ product_id: snProduct, title: snTitle }] = (await oTs`select p.id as product_id, p.title from variant v join product p on p.id = v.product_id where v.id = ${sn.variant_id}`) as { product_id: string; title: string }[]
+    await both((sql) => sql`update product set title = ${'माउस'} where id = ${snProduct}`)
+    await fresh()
+    await write('printStickers: Devanagari product name (shaped)', 'serials.printStickers', { variantId: sn.variant_id, serials: [sn.serial], size: '50x25', paper: 'label' })
+    await both((sql) => sql`update product set title = ${snTitle} where id = ${snProduct}`)
+    await fresh()
   }
   await write('printStickers: unknown variant', 'serials.printStickers', { variantId: NOPE, serials: ['X1'], size: '50x25', paper: 'label' })
   await write('printStickers: bad size (zod)', 'serials.printStickers', { variantId: NOPE, serials: ['X1'], size: '10x10', paper: 'label' }, 'fallback')
