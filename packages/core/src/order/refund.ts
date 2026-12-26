@@ -75,6 +75,20 @@ export async function refundedPaise(ctx: StoreContext, paymentId: string): Promi
   return Number(row?.total ?? 0)
 }
 
+
+/** The gateway's own reason for refusing a refund, in a sentence staff can act on. */
+export function gatewayRefusal(provider: string, err: unknown): string {
+  const e = err as { error?: { description?: unknown }; message?: unknown } | null
+  const said =
+    (typeof e?.error?.description === 'string' && e.error.description) ||
+    (err instanceof Error && err.message) ||
+    ''
+  const name = provider.charAt(0).toUpperCase() + provider.slice(1)
+  return said
+    ? `${name} refused the refund: ${said.trim().replace(/\.?$/, '.')}`
+    : `${name} refused the refund. Try again, or choose Refund: Later.`
+}
+
 /**
  * Refund part or all of a captured payment. The gateway is asked first so a
  * declined refund never leaves a row claiming the money went back; offline
@@ -160,12 +174,19 @@ export async function refundPayment(
     if (presentment && presentment.amountMinor <= 0) {
       throw new RefundNotAllowed('This refund is less than one unit of the payment currency')
     }
-    const r = await provider.refund(p.providerPaymentId, input.amountPaise, input.reason, {
-      providerRef: p.providerRef,
-      refundKey: `rf_${p.id.replace(/-/g, '').slice(0, 20)}_${already}`,
-      whole: already === 0 && input.amountPaise >= p.amountPaise,
-      ...(presentment ? { presentment } : {}),
-    })
+    const r = await provider
+      .refund(p.providerPaymentId, input.amountPaise, input.reason, {
+        providerRef: p.providerRef,
+        refundKey: `rf_${p.id.replace(/-/g, '').slice(0, 20)}_${already}`,
+        whole: already === 0 && input.amountPaise >= p.amountPaise,
+        ...(presentment ? { presentment } : {}),
+      })
+      .catch((err: unknown) => {
+        // A gateway refusal (Razorpay: low balance, payment not settled...) used to reach staff
+        // as "Internal server error" and roll the cancel back with no reason (#1968).
+        if (err instanceof CommerceError) throw err
+        throw new RefundNotAllowed(gatewayRefusal(p.provider, err), ctx.storeId)
+      })
     refundCurrency = presentment
     status = r.status
     providerRefundId = r.providerRefundId
