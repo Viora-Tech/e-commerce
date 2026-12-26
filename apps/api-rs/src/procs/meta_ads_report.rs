@@ -124,7 +124,7 @@ async fn load_rows(ctx: &Ctx<'_>, from: &str, to: &str) -> R<Vec<AdRow>> {
     let store = ctx.scope.member.store_id;
     let rows = query_c(
         ctx,
-        r#"select "day"::text, "campaign_id", "campaign_name", "adset_id", "adset_name", "ad_id", "ad_name", "spend_minor"::int8, "clicks"::int8, "link_clicks"::int8, "meta_purchases"::int8 from "meta_ads_insight" where ("meta_ads_insight"."store_id" = $1 and "meta_ads_insight"."day" >= $2::date and "meta_ads_insight"."day" <= $3::date)"#,
+        r#"select "day"::text, "campaign_id", "campaign_name", "adset_id", "adset_name", "ad_id", "ad_name", "spend_minor"::int8, "clicks"::int8, "link_clicks"::int8, "meta_purchases"::int8 from "meta_ads_insight" where ("meta_ads_insight"."store_id" = $1 and "meta_ads_insight"."day" >= $2::text::date and "meta_ads_insight"."day" <= $3::text::date)"#,
         &[&store, &from, &to],
     )
     .await?;

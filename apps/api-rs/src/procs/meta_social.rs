@@ -1364,7 +1364,7 @@ pub async fn connect(ctx: &Ctx<'_>, i: In) -> R<V> {
     if !meta_user.is_empty() {
         exec_c(
             ctx,
-            r#"insert into "platform_account" ("store_id", "platform", "external_id", "status", "detail", "updated_at", "created_at") values ($1, 'meta_social', $2, 'active', '{}'::jsonb, $3, $3) on conflict ("store_id", "platform") do update set "external_id" = $2, "status" = 'active', "detail" = '{}'::jsonb, "updated_at" = $3"#,
+            r#"insert into "platform_account" ("id", "store_id", "platform", "external_id", "status", "detail", "updated_at", "created_at") values (gen_random_uuid(), $1, 'meta_social', $2, 'active', '{}'::jsonb, $3, $3) on conflict ("store_id", "platform") do update set "external_id" = $2, "status" = 'active', "detail" = '{}'::jsonb, "updated_at" = $3"#,
             &[&ctx.scope.member.store_id, &meta_user, &now],
         )
         .await?;

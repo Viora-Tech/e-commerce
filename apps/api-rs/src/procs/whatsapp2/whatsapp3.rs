@@ -323,7 +323,7 @@ pub(super) async fn complete(ctx: &Ctx<'_>, i: In) -> R<V> {
     seal(
         super::super::exec_c(
             ctx,
-            r#"insert into "platform_account" ("store_id", "platform", "external_id", "status", "detail", "updated_at", "created_at") values ($1, 'whatsapp', $2, 'active', $3, $4, $4) on conflict ("store_id", "platform") do update set "external_id" = $2, "status" = 'active', "detail" = $3, "updated_at" = $4"#,
+            r#"insert into "platform_account" ("id", "store_id", "platform", "external_id", "status", "detail", "updated_at", "created_at") values (gen_random_uuid(), $1, 'whatsapp', $2, 'active', $3, $4, $4) on conflict ("store_id", "platform") do update set "external_id" = $2, "status" = 'active', "detail" = $3, "updated_at" = $4"#,
             &[&sid, &input.waba, &detail, &now],
         )
         .await,
