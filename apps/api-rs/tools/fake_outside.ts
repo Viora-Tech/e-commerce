@@ -11,7 +11,9 @@
  *
  * Umami (`/um`): `GET /um/api/websites/<id>` with `authorization: Bearer um-good`, else 401.
  *   - id `aaaaaaaa-…`: a website; `bbbbbbbb-…`: no id in the answer; `cccccccc-…`: name is a number;
- *     any other: 404.
+ *     any other: 404. `…/stats`, `…/pageviews`, `…/metrics?type=` (umami.report, outside-send):
+ *     `aaaaaaaa-…` Umami 3 stats with `comparison`, `dddddddd-…` Umami 2 `{ value, prev }`; metrics
+ *     `type=path` and `utmCampaign` answer 400 (an older Umami), the rest ranked rows.
  *
  * Chatwoot (`/cw`): `api_access_token` `cw-good` (accounts 3 and "7"), `cw-other` (account 9 only),
  *   `cw-invalid` (422 with a message), `cw-empty` (an empty 200), else 401. Account 3's inboxes, contact
@@ -23,6 +25,10 @@
  *   identities `verified@example.test` and `ok.example.test` verified, `unverified@example.test`
  *   not, others NotFound; configuration set `parity-set` only. SigV4 signs a date, so only the
  *   credential scope of `authorization` is compared.
+ *   Sender domains (outside-send-ses): identities under `.send.example.test` live in memory per side
+ *   (CreateEmailIdentity / GetEmailIdentity / PutEmailIdentityMailFromAttributes / DeleteEmailIdentity).
+ *   The first label's `-` parts decide: `v` verified, `f` failed until made again, `nomf` MAIL FROM
+ *   refused, `taken` someone else's identity, `bad` create refused; anything else pending.
  */
 
 import { google } from './fake_google'
@@ -58,9 +64,34 @@ function growthbook(path: string, headers: Headers): Response {
   return json({ message: 'not found' }, 404)
 }
 
-function umami(path: string, headers: Headers, method = 'GET', body: unknown = null): Response {
+/** The report's answers (outside-send); days follow `startAt` in IST, as Umami labels them. */
+function umamiReport(id: string, what: string, search: URLSearchParams): Response {
+  const json = (v: unknown, status = 200) => Response.json(v, { status })
+  if (!id.startsWith('aaaaaaaa-') && !id.startsWith('dddddddd-')) return json({ error: 'Not found' }, 404)
+  const day = (offset: number) => new Date(Number(search.get('startAt')) + 19_800_000 + offset * 86_400_000).toISOString().slice(0, 10)
+  if (what === 'stats') {
+    if (id.startsWith('dddddddd-')) return json({ pageviews: { value: 40, prev: 20 }, visitors: { value: '12', prev: 0 }, visits: { value: 16, prev: 8 }, bounces: { value: 6, prev: 9 }, totaltime: { value: 1234, prev: 0 } })
+    return json({ pageviews: 30, visitors: 11, visits: 14, bounces: 5, totaltime: 700, comparison: { pageviews: 15, visitors: 0, visits: 7, bounces: 7, totaltime: 70 } })
+  }
+  if (what === 'pageviews') {
+    return json({
+      pageviews: [{ x: `${day(0)} 00:00:00`, y: 5 }, { x: `${day(0)}T00:00:00`, y: 2 }, { x: `${day(1)} 00:00:00`, y: '3' }, { x: 'junk', y: 9 }, { y: 1 }, 'x'],
+      sessions: [{ x: `${day(0)} 00:00:00`, y: 2 }, { x: `${day(1)} 00:00:00`, y: -4 }, { x: 7 }],
+    })
+  }
+  const type = search.get('type') ?? ''
+  if (type === 'path' || type === 'utmCampaign') return json({ error: 'Bad type' }, 400)
+  if (type === 'url') return json([{ x: '/a', y: 5 }, { x: '  ', y: 2 }, { x: ' /b ', y: '7' }, { x: null, y: 0 }, { x: '/c', y: 3 }, 'junk'])
+  if (type === 'referrer') return json([{ x: 'example.test', y: 4 }, { x: '', y: 1 }])
+  if (type === 'country') return json({ not: 'a list' })
+  return json(Array.from({ length: 12 }, (_, i) => ({ x: `${type}-${i}`, y: 12 - i })))
+}
+
+function umami(path: string, headers: Headers, method = 'GET', body: unknown = null, search: URLSearchParams = new URLSearchParams()): Response {
   const json = (v: unknown, status = 200) => Response.json(v, { status })
   if ((headers.get('authorization') ?? '') !== 'Bearer um-good') return json({ error: 'Unauthorized' }, 401)
+  const sub = /^\/api\/websites\/([^/]+)\/(stats|pageviews|metrics)$/.exec(path)
+  if (sub) return umamiReport(decodeURIComponent(sub[1] ?? ''), sub[2] ?? '', search)
   const site = /^\/api\/websites\/([^/]+)$/.exec(path)
   const id = site ? decodeURIComponent(site[1] ?? '') : ''
   if (id.startsWith('aaaaaaaa-')) return json({ id, name: '  Parity shop  ', domain: 'shop.example.test', createdAt: '2026-01-01T00:00:00Z' })
@@ -135,11 +166,68 @@ function chatwoot(path: string, search: URLSearchParams, headers: Headers): Resp
   return json({ error: 'boom' }, 500)
 }
 
-function ses(path: string, headers: Headers): Response {
+/** Sender-domain identities per side (`ts:<domain>` / `rs:<domain>`). */
+const sesIds = new Map<string, { gen: number; mailFrom: string | null; tags: unknown }>()
+const SEND_SUFFIX = '.send.example.test'
+
+function sesIdentity(method: string, path: string, side: string, body: string): Response | null {
+  const err = (status: number, type: string) => Response.json({ message: type }, { status, headers: { 'x-amzn-errortype': `${type}:http://internal.amazon.com/` } })
+  const flags = (domain: string) => (domain.split('.')[0] ?? '').split('-')
+  if (method === 'POST' && path === '/v2/email/identities') {
+    const b = JSON.parse(body || '{}') as { EmailIdentity?: string; Tags?: unknown }
+    const domain = b.EmailIdentity ?? ''
+    if (!domain.endsWith(SEND_SUFFIX)) return null
+    const f = flags(domain)
+    if (f.includes('taken')) return err(400, 'AlreadyExistsException')
+    if (f.includes('bad')) return err(400, 'BadRequestException')
+    const prev = sesIds.get(`${side}:${domain}`)
+    if (prev) return err(400, 'AlreadyExistsException')
+    const gen = (sesGens.get(`${side}:${domain}`) ?? 0) + 1
+    sesGens.set(`${side}:${domain}`, gen)
+    sesIds.set(`${side}:${domain}`, { gen, mailFrom: null, tags: b.Tags ?? [] })
+    return Response.json({ IdentityType: 'DOMAIN', VerifiedForSendingStatus: false, DkimAttributes: { SigningEnabled: true, Status: 'PENDING' } })
+  }
+  const m = /^\/v2\/email\/identities\/([^/]+)(\/mail-from)?$/.exec(path)
+  if (!m) return null
+  const domain = decodeURIComponent(m[1] ?? '')
+  if (!domain.endsWith(SEND_SUFFIX)) return null
+  const f = flags(domain)
+  const key = `${side}:${domain}`
+  const id = sesIds.get(key)
+  if (m[2]) {
+    if (method !== 'PUT') return err(404, 'UnknownOperationException')
+    if (!id) return err(404, 'NotFoundException')
+    if (f.includes('nomf')) return err(400, 'BadRequestException')
+    id.mailFrom = (JSON.parse(body || '{}') as { MailFromDomain?: string }).MailFromDomain ?? null
+    return Response.json({})
+  }
+  if (method === 'DELETE') {
+    if (!id) return err(404, 'NotFoundException')
+    sesIds.delete(key)
+    return Response.json({})
+  }
+  if (f.includes('taken')) return Response.json({ IdentityType: 'DOMAIN', Tags: [{ Key: 'managed-by', Value: 'someone-else' }] })
+  if (!id) return err(404, 'NotFoundException')
+  const status = f.includes('v') ? 'SUCCESS' : f.includes('f') && id.gen === 1 ? 'FAILED' : 'PENDING'
+  const tokens = ['a', 'b', 'c'].map((t) => `${t}${domain.length}tok${id.gen}`)
+  return Response.json({
+    IdentityType: 'DOMAIN',
+    VerifiedForSendingStatus: status === 'SUCCESS',
+    DkimAttributes: { SigningEnabled: true, Status: status, Tokens: tokens, ...(f.includes('v') ? {} : { SigningHostedZone: 'dkim.ap-south-1.amazonses.com' }) },
+    ...(status === 'FAILED' ? { VerificationInfo: { ErrorType: 'HOST_NOT_FOUND' } } : {}),
+    ...(id.mailFrom ? { MailFromAttributes: { MailFromDomain: id.mailFrom, MailFromDomainStatus: status === 'SUCCESS' ? 'SUCCESS' : 'PENDING', BehaviorOnMxFailure: 'USE_DEFAULT_VALUE' } } : {}),
+    Tags: id.tags,
+  })
+}
+const sesGens = new Map<string, number>()
+
+function ses(path: string, headers: Headers, method = 'GET', side = 'ts', body = ''): Response {
   const err = (status: number, type: string) => Response.json({ message: type }, { status, headers: { 'x-amzn-errortype': `${type}:http://internal.amazon.com/` } })
   const key = /Credential=([^/]+)\//.exec(headers.get('authorization') ?? '')?.[1] ?? ''
   if (key === 'AKIAFAKEDENY') return err(403, 'AccessDeniedException')
   if (key !== 'AKIAFAKEGOOD' && key !== 'AKIAFAKEPAUSE') return err(403, 'UnrecognizedClientException')
+  const own = sesIdentity(method, path, side, body)
+  if (own) return own
   if (path === '/v2/email/account') return Response.json({ SendingEnabled: key !== 'AKIAFAKEPAUSE', ProductionAccessEnabled: false, EnforcementStatus: 'HEALTHY' })
   const id = /^\/v2\/email\/identities\/(.+)$/.exec(path)
   if (id) {
@@ -175,10 +263,10 @@ export function startFakes(port: number) {
       const text = req.method === 'GET' ? '' : await req.text()
       seen.push({ side, method: req.method, path: url.pathname, query: url.search, headers, body: text })
       if (url.pathname.startsWith('/gb/')) return growthbook(url.pathname.slice(3), req.headers)
-      if (url.pathname.startsWith('/um/')) return umami(url.pathname.slice(3), req.headers, req.method, text ? JSON.parse(text) : null)
+      if (url.pathname.startsWith('/um/')) return umami(url.pathname.slice(3), req.headers, req.method, text ? JSON.parse(text) : null, url.searchParams)
       if (url.pathname.startsWith('/ms/')) return meili(url.pathname.slice(3), req.method, req.headers)
       if (url.pathname.startsWith('/cw/')) return chatwoot(url.pathname.slice(3), url.searchParams, req.headers)
-      if (url.pathname.startsWith('/ses/')) return ses(url.pathname.slice(4), req.headers)
+      if (url.pathname.startsWith('/ses/')) return ses(url.pathname.slice(4), req.headers, req.method, side, text)
       if (url.pathname.startsWith('/google/')) return google(req.method, url.pathname.slice(7), req.headers, text)
       return new Response('no fake here', { status: 404 })
     },

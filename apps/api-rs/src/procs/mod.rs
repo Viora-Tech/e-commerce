@@ -75,6 +75,8 @@ mod pay_test;
 mod pay_oauth;
 mod emi_snapmint;
 mod ses_check;
+mod sender_email;
+mod umami_report;
 mod gst_document;
 mod gst_returns;
 mod landed_cost;

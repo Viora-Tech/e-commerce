@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 const ID: &str = "umami";
 const CLOUD_HOSTS: [&str; 3] = ["umami.is", "cloud.umami.is", "api.umami.is"];
 const CLOUD_API: &str = "https://api.umami.is/v1";
-const MAX_BYTES: u64 = 2_000_000;
+pub(super) const MAX_BYTES: u64 = 2_000_000;
 
 fn hand_back(why: impl Into<String>) -> Out {
     Out::Fallback(why.into())
@@ -23,7 +23,7 @@ fn bad_request(msg: impl Into<String>) -> Out {
     Out::Err(RpcError::new("BAD_REQUEST", 400, msg))
 }
 
-fn s<'a>(v: &'a Value, k: &str) -> &'a str {
+pub(super) fn s<'a>(v: &'a Value, k: &str) -> &'a str {
     v.get(k).and_then(Value::as_str).unwrap_or("")
 }
 
@@ -34,7 +34,7 @@ fn is_website_id(v: &str) -> bool {
 }
 
 /// `normaliseUmamiUrl`: Ok(None) where TS answers null; non-ASCII text hands back (IDNA).
-fn normalise(input: &str) -> R<Option<String>> {
+pub(super) fn normalise(input: &str) -> R<Option<String>> {
     let value = super::mo_values::js_trim(input);
     if value.is_empty() {
         return Ok(None);
@@ -59,12 +59,12 @@ fn normalise(input: &str) -> R<Option<String>> {
     Ok(Some(format!("{}{}", url.origin().ascii_serialization(), path.trim_end_matches('/'))))
 }
 
-fn is_cloud(u: &str) -> bool {
+pub(super) fn is_cloud(u: &str) -> bool {
     url::Url::parse(u).ok().is_some_and(|x| CLOUD_HOSTS.contains(&x.host_str().unwrap_or("")))
 }
 
 /// `umamiSettingsView`.
-fn view(st: &Value) -> R<Value> {
+pub(super) fn view(st: &Value) -> R<Value> {
     let tracking = normalise(s(st, "url"))?.is_some() && is_website_id(s(st, "websiteId"));
     let has_key = !s(st, "apiKey").is_empty();
     Ok(json!({
@@ -78,7 +78,7 @@ fn view(st: &Value) -> R<Value> {
     }))
 }
 
-fn parse_settings(raw: &Value) -> R<Value> {
+pub(super) fn parse_settings(raw: &Value) -> R<Value> {
     let raw = if raw.is_null() { json!({}) } else { raw.clone() };
     parse_or(zprog!("umami_settings"), &raw, &json!({})).map_err(hand_back)
 }
@@ -132,7 +132,7 @@ pub async fn settings_save(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(out)
 }
 
-fn failure(code: Code) -> String {
+pub(super) fn failure(code: Code) -> String {
     match code {
         Code::Unauthorized => "Umami did not accept the API key. Create a new one in Umami and paste it again.",
         Code::NotFound => "Umami has no website with that id. Check the website id, or create one here.",
@@ -144,7 +144,7 @@ fn failure(code: Code) -> String {
 }
 
 /// `clientFor`: the API base and the decrypted key, or the form's BAD_REQUEST.
-fn client_for(ctx: &Ctx<'_>, st: &Value) -> R<(String, String)> {
+pub(super) fn client_for(ctx: &Ctx<'_>, st: &Value) -> R<(String, String)> {
     let Some(url) = normalise(s(st, "url"))? else { return Err(bad_request("Add your Umami address first.")) };
     if s(st, "apiKey").is_empty() {
         return Err(bad_request("Add an Umami API key first."));

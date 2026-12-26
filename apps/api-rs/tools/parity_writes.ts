@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=outside-gsc (Google Search Console against the local Google fake, unswept), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -53,6 +53,9 @@ if (fakes) process.env.MEILISEARCH_TRUSTED_ORIGINS = fakes.origin
 if (fakes) process.env.CHATWOOT_TRUSTED_ORIGINS = fakes.origin
 // The AWS SDK (TS) and ses_check.rs (Rust) both take the SESv2 endpoint from this env.
 if (fakes) process.env.AWS_ENDPOINT_URL_SESV2 = `${fakes.origin}/ses`
+// PW_ONLY=outside-send-ses (alone): the platform's sender domains are SES identities on the fake
+// (made-up keys); set before api-rs starts and before TS first reads its platform email account.
+if (fakes && (process.env.PW_ONLY ?? '').split(',').includes('outside-send-ses')) Object.assign(process.env, { SENDER_EMAIL_PROVIDER: 'ses', SES_REGION: 'ap-south-1', SES_ACCESS_KEY_ID: 'AKIAFAKEGOOD', SES_SECRET_ACCESS_KEY: 'fake-platform-secret', PLATFORM_EMAIL_FROM: 'no-reply@platform.example.test' })
 // Google Search Console (outside-gsc): both sides read these two hosts and the made-up OAuth client.
 if (fakes) process.env.GOOGLE_OAUTH_BASE_URL = `${fakes.origin}/google/oauth`
 if (fakes) process.env.SEARCH_CONSOLE_BASE_URL = `${fakes.origin}/google/sc`
@@ -5546,6 +5549,137 @@ if (want('outside-pay')) {
   await pay('emi.tryVariant: gone', 'emi.tryVariant', { variantId: NOPE })
   await setPay(base)
   tsRateLimit = null
+}
+// PW_ONLY=outside-send / outside-send-ses (unswept when written): Settings → Notifications → Sender
+// email, and umami.report against the Umami fake. TS and api-rs each keep their own offline
+// identities (dev) or their own identities on the SES fake, so both sides see the same story.
+if ((want('outside-send') || want('outside-send-ses')) && fakes) {
+  const sesMode = only.includes('outside-send-ses')
+  const { RedisClient } = await import('bun')
+  const limits = async (fill: Record<string, number> = {}) => {
+    const rd = new RedisClient(process.env.REDIS_URL)
+    for (const a of ['sender-email-set', 'sender-email-check']) {
+      const key = `ratelimit:${a}:${storeId}`
+      await rd.del(key)
+      // Past the limit for both sides: TS's try and Rust's each add one more, both still over it.
+      const n = fill[a] ?? 0
+      const at = Date.now() - 10 * 60_000 + 30_000
+      for (let i = 0; i < n; i++) await rd.send('ZADD', [key, String(at + i), `${at + i}-pw${i}`])
+      if (n) await rd.send('PEXPIRE', [key, String(60 * 60_000)])
+    }
+    rd.close()
+  }
+  const clearSender = async () => {
+    await both((sql) => sql`delete from sender_email where store_id = ${storeId}`)
+    await fresh()
+  }
+  // Each case runs twice on the one Redis budget (TS, then Rust): reset it before every call.
+  const send = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    await limits()
+    await outside(name, path, input, expect)
+  }
+  const platDomain = sesMode ? 'platform.example.test' : ((process.env.PLATFORM_DOMAINS || 'localhost').split(',')[0] ?? 'localhost').trim().toLowerCase()
+  const [other] = (await oTs`select id from store where id <> ${storeId} order by id limit 1`) as { id: string }[]
+  await clearSender()
+  if (other) {
+    await both((sql) => sql`insert into sender_email (id, store_id, email, domain, status, provider) values (${fid('seOther')}, ${other.id}, 'hi@other-shop.example.test', 'other-shop.example.test', 'verified', 'dev')`)
+    await fresh()
+  }
+  const tag = sesMode ? 'ses' : 'dev'
+  const d = (label: string) => (sesMode ? `${label}.send.example.test` : `${label}.example.test`)
+  await send(`sender ${tag}: none yet`, 'notifications.senderEmail', undefined)
+  await send(`sender ${tag}: check with nothing set`, 'notifications.checkSenderEmail', undefined)
+  await send(`sender ${tag}: set bad address`, 'notifications.setSenderEmail', { email: 'not-an-address' })
+  await send(`sender ${tag}: set two @`, 'notifications.setSenderEmail', { email: 'a@@b.example.test' })
+  await send(`sender ${tag}: set too short (zod)`, 'notifications.setSenderEmail', { email: 'a@' }, 'fallback')
+  await send(`sender ${tag}: set reserved (platform) domain`, 'notifications.setSenderEmail', { email: `shop@send.${platDomain}` })
+  if (other) await send(`sender ${tag}: set another store's domain (subdomain)`, 'notifications.setSenderEmail', { email: 'shop@mail.other-shop.example.test' })
+  await send(`sender ${tag}: set good address (pending)`, 'notifications.setSenderEmail', { email: ` Hello@${d(sesMode ? 'p' : 'shop').toUpperCase()} `, displayName: '  Parity "Shop"  ' })
+  await send(`sender ${tag}: card shows pending`, 'notifications.senderEmail', undefined)
+  await send(`sender ${tag}: check (dev verifies .test)`, 'notifications.checkSenderEmail', undefined)
+  await send(`sender ${tag}: same domain, new name`, 'notifications.setSenderEmail', { email: `team@${d(sesMode ? 'p' : 'shop')}`, displayName: null })
+  if (sesMode) {
+    await send('sender ses: new domain, verified at once (old removed)', 'notifications.setSenderEmail', { email: `shop@${d('v')}`, displayName: 'वाइमर्स' })
+    await send('sender ses: verified without MAIL FROM', 'notifications.setSenderEmail', { email: `shop@${d('v-nomf')}` })
+    await send('sender ses: check retries MAIL FROM', 'notifications.checkSenderEmail', undefined)
+    await send('sender ses: create refused', 'notifications.setSenderEmail', { email: `shop@${d('bad')}` })
+    await send('sender ses: identity someone else holds', 'notifications.setSenderEmail', { email: `shop@${d('taken')}` })
+  }
+  await send(`sender ${tag}: set failing domain`, 'notifications.setSenderEmail', { email: `shop@${sesMode ? d('f') : 'fail.example.test'}` })
+  await send(`sender ${tag}: check failed, restarted`, 'notifications.checkSenderEmail', undefined)
+  await send(`sender ${tag}: check again`, 'notifications.checkSenderEmail', undefined)
+  if (sesMode) {
+    await both((sql) => sql`update sender_email set domain = 'gone.send.example.test', email = 'shop@gone.send.example.test' where store_id = ${storeId}`)
+    await fresh()
+    await send('sender ses: identity missing, started again', 'notifications.checkSenderEmail', undefined)
+  }
+  await send(`sender ${tag}: remove`, 'notifications.removeSenderEmail', undefined)
+  await send(`sender ${tag}: remove with nothing set`, 'notifications.removeSenderEmail', undefined)
+  await limits({ 'sender-email-set': 6 })
+  await outside(`sender ${tag}: set over the limit`, 'notifications.setSenderEmail', { email: `shop@${d('limit')}` })
+  await limits({ 'sender-email-check': 13 })
+  await outside(`sender ${tag}: check over the limit`, 'notifications.checkSenderEmail', undefined)
+  await limits()
+  await clearSender()
+  if (other) {
+    await both((sql) => sql`delete from sender_email where id = ${fid('seOther')}`)
+    await fresh()
+  }
+
+  // umami.report: requests go out in parallel on both sides, so they are compared sorted.
+  const report = async (name: string, input: unknown) => {
+    fakes.take()
+    await write(name, 'umami.report', input)
+    const sent = fakes.take()
+    const r = results.at(-1)
+    if (!r || r.kind !== 'port') return
+    const a = JSON.stringify(sent.ts.map((x) => JSON.stringify(x)).sort())
+    const b = JSON.stringify(sent.rs.map((x) => JSON.stringify(x)).sort())
+    if (a !== b) {
+      r.ok = false
+      r.note = `requests differ: ts ${a.slice(0, 300)} | rs ${b.slice(0, 300)} ${r.note}`
+    } else if (sent.ts.length) r.name += ` (${sent.ts.length} requests same)`
+  }
+  const { encryptSecret } = await import('../../../packages/core/src/index')
+  const encUm = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
+  const umHost = `${fakes.origin}/um`
+  const W3 = 'aaaaaaaa-1111-4111-8111-111111111111'
+  const W2 = 'dddddddd-2222-4222-8222-222222222222'
+  const setUmami = async (settings: Record<string, unknown> | null, installed = true) => {
+    await both(async (sql) => {
+      const [s] = await sql`select apps from store where id = ${storeId}`
+      const apps = (s?.apps ?? {}) as { installed?: string[]; settings?: Record<string, unknown> }
+      const inst = (apps.installed ?? []).filter((x) => x !== 'umami')
+      const next = { ...apps, installed: installed ? [...inst, 'umami'] : inst, settings: { ...(apps.settings ?? {}) } }
+      if (settings) next.settings.umami = settings
+      else delete next.settings.umami
+      await sql`update store set apps = ${sql.json(next)} where id = ${storeId}`
+    })
+    await fresh()
+  }
+  const good = encUm('um-good')
+  await setUmami(null, false)
+  await report('umami.report: not installed', undefined)
+  await setUmami(null)
+  await report('umami.report: not connected', { range: { key: '7d' } })
+  await setUmami({ url: umHost, websiteId: W3, apiKey: '', waitForConsent: true })
+  await report('umami.report: tracking, no key', undefined)
+  await setUmami({ url: umHost, websiteId: W3, apiKey: good, waitForConsent: true })
+  await report('umami.report: ready (Umami 3, 30d default)', undefined)
+  await report('umami.report: ready today', { range: { key: 'today' } })
+  await report('umami.report: ready custom range', { range: { key: 'custom', from: '2026-11-01', to: '2026-11-03' } })
+  await report('umami.report: custom without dates (30d)', { range: { key: 'custom' } })
+  await setUmami({ url: umHost, websiteId: W2, apiKey: good, waitForConsent: true })
+  await report('umami.report: ready (Umami 2 figures)', { range: { key: '7d' } })
+  await setUmami({ url: umHost, websiteId: W3, apiKey: encUm('um-bad'), waitForConsent: true })
+  await report('umami.report: key refused (error state)', { range: { key: '7d' } })
+  await setUmami({ url: umHost, websiteId: 'eeeeeeee-3333-4333-8333-333333333333', apiKey: good, waitForConsent: true })
+  await report('umami.report: unknown website (error state)', { range: { key: '7d' } })
+  await setUmami({ url: umHost, websiteId: W3, apiKey: 'v2.not.a.real.blob', waitForConsent: true })
+  await report('umami.report: unreadable key (error state)', { range: { key: '7d' } })
+  await setUmami({ url: 'http://127.0.0.1:1/um', websiteId: W3, apiKey: good, waitForConsent: true })
+  await report('umami.report: private address refused (error state)', { range: { key: '7d' } })
+  await setUmami(null)
 }
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
