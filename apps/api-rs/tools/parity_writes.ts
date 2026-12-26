@@ -8879,6 +8879,9 @@ if (want('files2') && fakeS3) {
   await both(async (sql) => {
     await sql`update store set storage = ${f2Storage === null ? null : sql.json(f2Storage as never)} where id = ${storeId}`
     await sql`update page set template_suffix = null where id = ${fid('P1')}`
+  })
+  await fresh()
+}
 // ---- leftovers1 (unswept when written): the MCP consent page, oauthConsent.request / decide
 // (ba/oauth_consent.rs). Return addresses are built like JS `new URL` + `searchParams.set`: an
 // existing query re-encoded, the state with awkward characters, a fragment, a custom scheme. The
