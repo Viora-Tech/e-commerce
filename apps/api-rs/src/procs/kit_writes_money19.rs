@@ -767,6 +767,13 @@ pub async fn orders_quote_draft_shipping(ctx: &Ctx<'_>, i: In) -> R<V> {
     if !profiles.iter().any(|p| p.is_default) {
         return Err(back("quoteDraftShipping: no default shipping profile (TS throws)"));
     }
+    // Kept as a hand-back in round 22 (a read: nothing is written either way). TS prices these
+    // rates through `courierQuote`, whose answers live in the TS process's own memory for 15
+    // minutes (30 s for a failure) so the order is later placed at the price staff saw. A Rust
+    // copy would keep a second, separate cache: the same draft could be quoted two different
+    // live prices depending on which server answered, which no parity run can pin. It also needs
+    // the booking parcel engine (`cartParcelFor`: box, packing, billed weight, #2575), which
+    // api-rs does not have. Port it once the quote cache is shared (Redis) on both sides.
     if abroad && profiles.iter().any(|p| p.zones.iter().any(|zz| zz.rates.iter().any(|r| r.courier_app.as_deref().is_some_and(|a| !a.is_empty())))) {
         return Err(back("quoteDraftShipping: a \"Calculated by courier\" rate abroad (priced live by the courier app)"));
     }

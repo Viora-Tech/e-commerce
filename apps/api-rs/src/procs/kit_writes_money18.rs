@@ -123,9 +123,11 @@ pub async fn orders_check_draft_discount(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- Stock routing: order/routing.ts `routeOrder` + order/routing-service.ts `routeAndReserve` ----
 //
-// Hands back (before anything is held): a tracked line whose variant is a bundle (its level is
-// read through the recipe), a line on pre-order (or whose product could be: a campaign or the
-// product's switch), no location that fulfils online orders (TS falls back to the default one).
+// Bundles are read, locked and held through their recipe (money22). Pre-orders route on hold
+// when the caller gives their limits (`route_reserve`); the older entry points
+// (`route_and_reserve*`, used by orders.reserveDraft) still hand back any line that may sell on
+// pre-order. Hands back: no location that fulfils online orders (TS falls back to the default
+// location, `defaultLocationId`, which may create one).
 
 const MAX_ROUTING_LOCATIONS: usize = 8;
 
@@ -160,6 +162,8 @@ struct RLine {
     variant: Uuid,
     quantity: i64,
     tracked: bool,
+    /// May sell past stock (`preorder.enabled`).
+    preorder: bool,
 }
 
 #[derive(Clone)]
@@ -167,12 +171,22 @@ pub(super) struct Parcel {
     pub location: Uuid,
     pub needs_transfer: bool,
     pub lines: Vec<(String, i64)>,
+    /// `status === 'on_hold'`: pre-order units waiting for stock.
+    pub on_hold: bool,
 }
 
 enum Routed {
     Parcels(Vec<Parcel>),
-    OutOfStock,
+    OutOfStock(Uuid),
     NoLocation,
+}
+
+/// What `routeAndReserve` throws: `CannotShipToState(buyerState)` (the normalised state),
+/// `OutOfStock(variantId)`, `PreorderLimitReached(variantId)` (an `OutOfStock` too).
+pub(super) enum RouteErr {
+    NoLocation(Option<String>),
+    OutOfStock(Uuid),
+    PreorderLimit(Uuid),
 }
 
 /// `stateCode`: a code, a full name, or None.
@@ -249,7 +263,7 @@ fn allocate(lines: &[RLine], locs: &[&Loc], overflow: Option<Uuid>) -> (Vec<Parc
         let p = match parcels.iter_mut().position(|p| p.location == loc) {
             Some(i) => &mut parcels[i],
             None => {
-                parcels.push(Parcel { location: loc, needs_transfer: false, lines: vec![] });
+                parcels.push(Parcel { location: loc, needs_transfer: false, lines: vec![], on_hold: false });
                 parcels.last_mut().expect("just pushed")
             }
         };
@@ -286,7 +300,8 @@ fn allocate(lines: &[RLine], locs: &[&Loc], overflow: Option<Uuid>) -> (Vec<Parc
     (parcels, short)
 }
 
-/// `routeOrder` without pre-orders (they hand back earlier), so nothing goes on hold.
+/// `routeOrder`: what no amount of stock covers goes on hold at home when every line of that
+/// variant may sell on pre-order, else the order is out of stock (the first such variant).
 fn route_order(lines: &[RLine], locations: &[Loc], buyer: Option<&str>, max_parcels: f64) -> Routed {
     let goods: Vec<RLine> = lines.iter().filter(|l| l.quantity > 0).cloned().collect();
     if goods.is_empty() {
@@ -322,11 +337,15 @@ fn route_order(lines: &[RLine], locations: &[Loc], buyer: Option<&str>, max_parc
     });
     let home: &Loc = eligible.iter().find(|l| l.is_default).copied().unwrap_or(preference[0]);
     let totals = needs_of(&tracked);
-    if totals.iter().any(|(v, need)| !covers(&eligible, &[(*v, *need)])) {
-        // No pre-orders here: every short line is out of stock.
-        return Routed::OutOfStock;
+    let short: Vec<Uuid> = totals.iter().filter(|(v, need)| !covers(&eligible, &[(*v, *need)])).map(|(v, _)| *v).collect();
+    for v in &short {
+        if tracked.iter().any(|l| l.variant == *v && !l.preorder) {
+            return Routed::OutOfStock(*v);
+        }
     }
-    let needs = totals;
+    let on_hold: Vec<RLine> = tracked.iter().filter(|l| short.contains(&l.variant)).cloned().collect();
+    let tracked: Vec<RLine> = tracked.iter().filter(|l| !short.contains(&l.variant)).cloned().collect();
+    let needs = needs_of(&tracked);
     let mut parcels: Vec<Parcel> = Vec::new();
     if !tracked.is_empty() {
         let maxp = (max_parcels.floor() as i64).max(1) as usize;
@@ -369,7 +388,7 @@ fn route_order(lines: &[RLine], locations: &[Loc], buyer: Option<&str>, max_parc
     let free: Vec<&RLine> = goods.iter().filter(|l| !l.tracked).collect();
     if !free.is_empty() {
         if parcels.is_empty() {
-            parcels.push(Parcel { location: preference[0].id, needs_transfer: false, lines: vec![] });
+            parcels.push(Parcel { location: preference[0].id, needs_transfer: false, lines: vec![], on_hold: false });
         }
         for l in free {
             parcels[0].lines.push((l.key.clone(), l.quantity));
@@ -377,6 +396,9 @@ fn route_order(lines: &[RLine], locations: &[Loc], buyer: Option<&str>, max_parc
     }
     let idx = |id: Uuid| preference.iter().position(|p| p.id == id).map_or(-1, |x| x as i64);
     parcels.sort_by_key(|p| idx(p.location));
+    if !on_hold.is_empty() {
+        parcels.push(Parcel { location: home.id, needs_transfer: false, lines: on_hold.iter().map(|l| (l.key.clone(), l.quantity)).collect(), on_hold: true });
+    }
     Routed::Parcels(parcels)
 }
 
@@ -438,14 +460,25 @@ pub(super) async fn route_and_reserve(ctx: &Ctx<'_>, lines: &[RouteLine], buyer_
     Ok(route_and_reserve_parcels(ctx, lines, buyer_state).await?.map(|(held, _)| held))
 }
 
-/// `routeAndReserve` with its parcels (`{ parcels, reserved }`): every parcel is `open` here,
-/// because a line that may sell on pre-order hands back.
+/// `routeAndReserve` with its parcels (`{ parcels, reserved }`) for callers that route with
+/// `preorder: draftPreorders(...)` but have not read them (orders.reserveDraft): a line that may
+/// sell on pre-order hands back, so every parcel is `open`.
 pub(super) async fn route_and_reserve_parcels(ctx: &Ctx<'_>, lines: &[RouteLine], buyer_state: Option<&str>) -> R<Result<(Vec<(Uuid, Uuid, i64)>, Vec<Parcel>), &'static str>> {
     let ids: Vec<Uuid> = lines.iter().filter(|l| !l.gift_card).map(|l| l.variant).collect();
     assert_no_preorders(ctx, &ids).await?;
+    Ok(route_reserve(ctx, lines, &[], buyer_state).await?.map_err(|e| match e {
+        RouteErr::NoLocation(_) => "CANNOT_SHIP_TO_STATE",
+        RouteErr::OutOfStock(_) | RouteErr::PreorderLimit(_) => "OUT_OF_STOCK",
+    }))
+}
+
+/// `routeAndReserve` inside `watchStockCrossings`. `pre` lists the lines (by key) that may sell
+/// past stock, with their limit (`routingPreorder`); every other line has `preorder: null`.
+pub(super) async fn route_reserve(ctx: &Ctx<'_>, lines: &[RouteLine], pre: &[(String, Option<i64>)], buyer_state: Option<&str>) -> R<Result<(Vec<(Uuid, Uuid, i64)>, Vec<Parcel>), RouteErr>> {
+    let ids: Vec<Uuid> = lines.iter().filter(|l| !l.gift_card).map(|l| l.variant).collect();
     let watched = super::kit_writes_orders4::family(ctx, &ids).await?;
     let before = super::kit_writes_orders4::sellable(ctx, &watched).await?;
-    let held = reserve_route(ctx, lines, buyer_state).await?;
+    let held = reserve_route(ctx, lines, pre, buyer_state).await?;
     if held.is_ok() && !before.is_empty() {
         let keys: Vec<Uuid> = before.iter().map(|b| b.0).collect();
         let after = super::kit_writes_orders4::sellable(ctx, &keys).await?;
@@ -454,7 +487,70 @@ pub(super) async fn route_and_reserve_parcels(ctx: &Ctx<'_>, lines: &[RouteLine]
     Ok(held)
 }
 
-async fn reserve_route(ctx: &Ctx<'_>, lines: &[RouteLine], buyer_state: Option<&str>) -> R<Result<(Vec<(Uuid, Uuid, i64)>, Vec<Parcel>), &'static str>> {
+/// `bundlesOf`: (variant, components (variant, per unit), broken: a component row lost its variant).
+pub(super) async fn bundles_of(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<Vec<(Uuid, Vec<(Uuid, i64)>, bool)>> {
+    if ids.is_empty() {
+        return Ok(vec![]);
+    }
+    let rows = query_c(
+        ctx,
+        r#"select "variant_component"."variant_id", "variant_component"."component_variant_id", "variant_component"."quantity" from "variant_component" where "variant_component"."variant_id" = any($1) order by "variant_component"."variant_id", "variant_component"."component_variant_id""#,
+        &[&ids],
+    )
+    .await?;
+    let mut out: Vec<(Uuid, Vec<(Uuid, i64)>, bool)> = Vec::new();
+    for r in &rows {
+        let id: Uuid = r.get(0);
+        let at = match out.iter().position(|b| b.0 == id) {
+            Some(i) => i,
+            None => {
+                out.push((id, vec![], false));
+                out.len() - 1
+            }
+        };
+        match r.get::<_, Option<Uuid>>(1) {
+            Some(c) => out[at].1.push((c, i64::from(r.get::<_, i32>(2)))),
+            None => out[at].2 = true,
+        }
+    }
+    Ok(out)
+}
+
+/// `routeStockMove(move, bundle)`: the moves as they land (one per component), without notes.
+fn stock_moves(variant: Uuid, quantity: i64, bundles: &[(Uuid, Vec<(Uuid, i64)>, bool)]) -> Vec<(Uuid, i64)> {
+    match bundles.iter().find(|b| b.0 == variant) {
+        None => vec![(variant, quantity)],
+        Some(b) => b.1.iter().map(|(c, per)| (*c, quantity * per)).collect(),
+    }
+}
+
+/// `levelAt`: (on hand, reserved) of a variant at a location; a bundle's is the fewest whole
+/// units its components cover (0 when broken), reserved 0, None when no component has a row.
+fn level_at(levels: &[(Uuid, Uuid, i64, i64)], bundles: &[(Uuid, Vec<(Uuid, i64)>, bool)], v: Uuid, loc: Uuid) -> Option<(i64, i64)> {
+    let raw = |id: Uuid| levels.iter().find(|l| l.0 == id && l.1 == loc);
+    let Some(b) = bundles.iter().find(|b| b.0 == v) else { return raw(v).map(|l| (l.2, l.3)) };
+    if !b.1.iter().any(|(c, _)| raw(*c).is_some()) {
+        return None;
+    }
+    let on_hand = if b.2 || b.1.is_empty() {
+        0
+    } else {
+        // `bundleAvailable`: min of `unitsFrom(available, quantity)`.
+        b.1.iter().map(|(c, per)| units_from(raw(*c).map_or(0, |l| l.2 - l.3), *per)).min().unwrap_or(0)
+    };
+    Some((on_hand, 0))
+}
+
+/// `unitsFrom(available, quantity)`: whole bundles a component's free stock makes.
+fn units_from(available: i64, per: i64) -> i64 {
+    if per <= 0 || available <= 0 {
+        0
+    } else {
+        available / per
+    }
+}
+
+async fn reserve_route(ctx: &Ctx<'_>, lines: &[RouteLine], pre: &[(String, Option<i64>)], buyer_state: Option<&str>) -> R<Result<(Vec<(Uuid, Uuid, i64)>, Vec<Parcel>), RouteErr>> {
     let goods: Vec<&RouteLine> = lines.iter().filter(|l| !l.gift_card && l.quantity > 0).collect();
     if goods.is_empty() {
         return Ok(Ok((vec![], vec![])));
@@ -466,26 +562,35 @@ async fn reserve_route(ctx: &Ctx<'_>, lines: &[RouteLine], buyer_state: Option<&
         }
     }
     let track_rows = query_c(ctx, r#"select "id", "track_inventory" from "variant" where "variant"."id" = any($1)"#, &[&variant_ids]).await?;
+    // A variant that vanished (or a line without one) is treated as tracked: it comes back out of stock.
     let tracked = |id: Uuid| track_rows.iter().find(|r| r.get::<_, Uuid>(0) == id).map_or(true, |r| r.get::<_, bool>(1));
     let shipping = query_c(ctx, r#"select "shipping" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
     let settings = super::shipping_settings::parse_shipping_settings(shipping.first().and_then(|r| r.get::<_, Option<Value>>(0)).as_ref()).to_value();
     let max_parcels = settings["routing"]["maxParcels"].as_f64().unwrap_or(2.0);
     let mut places = routing_locations(ctx).await?;
     let tracked_ids: Vec<Uuid> = variant_ids.iter().copied().filter(|v| tracked(*v)).collect();
-    for v in &tracked_ids {
-        if super::kit_writes_orders4::bundle_of(ctx, *v).await?.is_some() {
-            return Err(back("routing: a bundle (its stock is read through the recipe)"));
+    let bundles = bundles_of(ctx, &tracked_ids).await?;
+    let mut row_ids: Vec<Uuid> = Vec::new();
+    for id in &tracked_ids {
+        let ids: Vec<Uuid> = match bundles.iter().find(|b| b.0 == *id) {
+            Some(b) => b.1.iter().map(|c| c.0).collect(),
+            None => vec![*id],
+        };
+        for r in ids {
+            if !row_ids.contains(&r) {
+                row_ids.push(r);
+            }
         }
     }
     let loc_ids: Vec<Uuid> = places.iter().map(|p| p.id).collect();
     // `readLevels` with the lock.
-    let mut levels: Vec<(Uuid, Uuid, i64, i64)> = if tracked_ids.is_empty() {
+    let mut levels: Vec<(Uuid, Uuid, i64, i64)> = if row_ids.is_empty() || loc_ids.is_empty() {
         vec![]
     } else {
         query_c(
             ctx,
             r#"select "variant_id", "location_id", "on_hand", "reserved" from "inventory_level" where ("inventory_level"."variant_id" = any($1) and "inventory_level"."location_id" = any($2)) order by "inventory_level"."id" asc for update"#,
-            &[&tracked_ids, &loc_ids],
+            &[&row_ids, &loc_ids],
         )
         .await?
         .iter()
@@ -493,16 +598,17 @@ async fn reserve_route(ctx: &Ctx<'_>, lines: &[RouteLine], buyer_state: Option<&
         .collect()
     };
     for p in &mut places {
-        p.available = tracked_ids
-            .iter()
-            .filter_map(|v| levels.iter().find(|l| l.0 == *v && l.1 == p.id).map(|l| (*v, l.2 - l.3)))
-            .collect();
+        p.available = tracked_ids.iter().filter_map(|v| level_at(&levels, &bundles, *v, p.id).map(|l| (*v, l.0 - l.1))).collect();
     }
     let buyer = state_code(buyer_state);
-    let rlines: Vec<RLine> = goods.iter().map(|l| RLine { key: l.key.clone(), variant: l.variant, quantity: l.quantity, tracked: tracked(l.variant) }).collect();
+    let limit_of = |key: &str| pre.iter().find(|p| p.0 == key);
+    let rlines: Vec<RLine> = goods
+        .iter()
+        .map(|l| RLine { key: l.key.clone(), variant: l.variant, quantity: l.quantity, tracked: tracked(l.variant), preorder: limit_of(&l.key).is_some() })
+        .collect();
     let parcels = match route_order(&rlines, &places, buyer.as_deref(), max_parcels) {
-        Routed::NoLocation => return Ok(Err("CANNOT_SHIP_TO_STATE")),
-        Routed::OutOfStock => return Ok(Err("OUT_OF_STOCK")),
+        Routed::NoLocation => return Ok(Err(RouteErr::NoLocation(buyer))),
+        Routed::OutOfStock(v) => return Ok(Err(RouteErr::OutOfStock(v))),
         Routed::Parcels(p) => p,
     };
     let store = ctx.scope.member.store_id;
@@ -513,22 +619,32 @@ async fn reserve_route(ctx: &Ctx<'_>, lines: &[RouteLine], buyer_state: Option<&
             if !line.tracked {
                 continue;
             }
-            let level = levels.iter().find(|l| l.0 == line.variant && l.1 == parcel.location);
-            let free = level.map_or(0, |l| l.2 - l.3);
-            if !parcel.needs_transfer && free < *q {
-                return Ok(Err("OUT_OF_STOCK"));
+            let level = level_at(&levels, &bundles, line.variant, parcel.location);
+            let free = level.map_or(0, |l| l.0 - l.1);
+            if parcel.on_hold {
+                // A pre-order sells past stock up to its limit; the shortfall it leaves is what counts.
+                let limit = limit_of(key).and_then(|p| p.1);
+                let shortfall = (*q - free.max(0)).max(0);
+                let sold = level.map_or(0, |l| (l.1 - l.0).max(0));
+                if limit.is_some_and(|cap| sold + shortfall > cap) {
+                    return Ok(Err(RouteErr::PreorderLimit(line.variant)));
+                }
+            } else if !parcel.needs_transfer && free < *q {
+                return Ok(Err(RouteErr::OutOfStock(line.variant)));
             }
-            // `holdAt` (no bundle here: the move is the line itself).
-            let q32 = i32::try_from(*q).map_err(|_| back("routing: quantity past an integer"))?;
-            super::exec_c(
-                ctx,
-                // rust-api-ok: NEW_ID_SQL is a fixed fragment
-                &format!(r#"insert into "inventory_level" ("id", "store_id", "variant_id", "location_id", "on_hand", "reserved") values ({NEW_ID_SQL}, $1, $2, $3, 0, $4) on conflict ("variant_id", "location_id") do update set "reserved" = "inventory_level"."reserved" + $4"#),
-                &[&store, &line.variant, &parcel.location, &q32],
-            )
-            .await?;
-            if let Some(l) = levels.iter_mut().find(|l| l.0 == line.variant && l.1 == parcel.location) {
-                l.3 += q;
+            // `holdAt` through `routeStockMove`; `noteHeld` so a later line sees what is left.
+            for (v, n) in stock_moves(line.variant, *q, &bundles) {
+                let n32 = i32::try_from(n).map_err(|_| back("routing: quantity past an integer"))?;
+                super::exec_c(
+                    ctx,
+                    // rust-api-ok: NEW_ID_SQL is a fixed fragment
+                    &format!(r#"insert into "inventory_level" ("id", "store_id", "variant_id", "location_id", "on_hand", "reserved") values ({NEW_ID_SQL}, $1, $2, $3, 0, $4) on conflict ("variant_id", "location_id") do update set "reserved" = "inventory_level"."reserved" + $4"#),
+                    &[&store, &v, &parcel.location, &n32],
+                )
+                .await?;
+                if let Some(l) = levels.iter_mut().find(|l| l.0 == v && l.1 == parcel.location) {
+                    l.3 += n;
+                }
             }
             held.push((line.variant, parcel.location, *q));
         }
@@ -539,9 +655,8 @@ async fn reserve_route(ctx: &Ctx<'_>, lines: &[RouteLine], buyer_state: Option<&
 // ---- orders.convertDraft: its refusals ------------------------------------------------------------
 
 /// `orders.convertDraft` (`convertStoreDraft` → `convertDraft`): the refusals before anything is
-/// written (unknown, already placed, no lines, no shipping address). Placing the order itself
-/// (`routeAndBillDraft` with `taxParcels`, parcels, the order number, store credit, the payment
-/// row) and a shopper's checkout draft hand back.
+/// written (unknown, already placed, no lines, no shipping address); a shopper's checkout draft
+/// and placing a staff draft are kit_writes_money22.
 pub async fn orders_convert_draft(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = parse_in(zprog!("in_m18_convert_draft"), &i)?;
     let id = super::kit_writes_d::uid_at(&input, "id")?;
@@ -560,7 +675,7 @@ pub async fn orders_convert_draft(ctx: &Ctx<'_>, i: In) -> R<V> {
         return Err(Out::Err(RpcError::new("CONFLICT", 409, "This order has already been placed")));
     }
     if o.get::<_, Option<String>>(2).as_deref() == Some("checkout") {
-        return Err(back("convertDraft: a shopper's checkout draft (convertCheckoutDraft)"));
+        return super::kit_writes_money22::convert_checkout_draft(ctx, &i, id).await;
     }
     let lines = query_c(ctx, r#"select 1 from "order_line" where "order_line"."order_id" = $1 limit 1"#, &[&id]).await?;
     if lines.is_empty() {
@@ -577,5 +692,5 @@ pub async fn orders_convert_draft(ctx: &Ctx<'_>, i: In) -> R<V> {
             return Err(Out::Err(RpcError::new("BAD_REQUEST", 400, "Add a shipping address before converting")));
         }
     }
-    super::kit_writes_money20::place_draft(ctx, &i, &input, id).await
+    super::kit_writes_money22::place_draft(ctx, &i, &input, id).await
 }

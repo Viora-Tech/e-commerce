@@ -150,3 +150,13 @@ New `kit_writes_money21.rs`; `orders.edit` now saves in Rust after money19's ref
 - The timeline note, `order.edited`, the activity row, the order row back with the settlement.
 - Hands back before any write: "Email the payment link" with more owed, and a refund to a gateway payment. Hands back inside the transaction: no parcels yet, routing hand-backs, out of stock, held parcels with different holds, stored GST Rust cannot copy exactly.
 - The section writes its own orders (COD, manual, paid by hand, paid COD with an open balance, paid by Razorpay, shipped with a packed parcel, held, a line on a return), with a parcel each at LOC. Every case compares orders, lines, payments, refunds, parcels with their lines, stock, adjustments, notes and outbox rows. LOC fulfils online orders for the section and is put back after.
+
+## Round 22 (`PW_ONLY=money22`)
+
+New `kit_writes_money22.rs`; the draft and edit cases rounds 18-21 handed back:
+- A shopper's checkout draft converts in Rust (hold given back, routed again, code counted, number, `order.placed` unless paid online at checkout).
+- Abroad drafts (COD refused, market checks, export IGST / LUT), store credit applied (balance locked, payment captured), saved delivery routes (parcel ids stamped back), lines without a variant, a variant's own pre-order setting, pre-orders on hold and over their limit, bundles through their components, out of stock worded per line, non-ASCII emails with a code.
+- `orders.edit`: the pay-link request (note, `balance_requested_at`, `order.balance_requested`) and refunds to the original gateway payment via money16 (sealed: no hand-back after the gateway is asked).
+- Still hands back: courier-priced draft rates abroad (TS keeps live quotes in process memory), no online location, odd pre-order formats, unusual country codes, U+0085/U+FEFF emails, gateways without an adapter.
+- The section writes its own drafts and orders; Razorpay fakes for the gateway refund case. Every case compares orders, lines (pre-order fields), payments, refunds, parcels with lines, stock, store credit, discount uses, notes and outbox. Not built or swept.
+

@@ -5,27 +5,23 @@
 //!   tax/parcel-gst.ts `computeParcelGst`, `mergeOrderGst`; tax/origin.ts `taxOriginForParcels`,
 //!   `compositionRegistrations`), in f64 the way JS does the arithmetic. Rates are whole percents
 //!   (integer columns), so every amount stays a whole number.
-//! - `place_draft`: `recordDiscountUse`, `releaseDraftHold`, `routeAndBillDraft` (routing through
+//! - `place_draft` (moved to kit_writes_money22 in round 22, which also took over its
+//!   hand-backs): `recordDiscountUse`, `releaseDraftHold`, `routeAndBillDraft` (routing through
 //!   kit_writes_money18 `route_and_reserve_parcels`, `taxParcels`, `createFulfillmentOrders`),
 //!   `markPreorderLines` (nothing to mark: pre-orders hand back), `unitCostSql`, `takeOrderNumber`,
 //!   the order row, the pending payment, `recomputeOrderStatuses`, `announceExchangeOrder`, and the
 //!   router's `order.placed`.
 //!
-//! Hands back, all before the first write: an address abroad (`assertDraftOrderSellable`, export
-//! tax regime), a line without a variant, a variant with its own pre-order override, store credit
-//! applied on the draft (`spendDraftStoreCredit` locks and expires the balance), saved delivery
-//! routes on the order (`splitByDeliveryRoutes` / `saveParcelIds`), a non-ASCII email on a draft
-//! with a code (JS and Rust lower-case a few letters differently). After writes, still inside the
-//! transaction (rolled back whole, nothing outside was asked): routing's own hand-backs
-//! (bundles, pre-orders, no online location) and `OutOfStock` (TS words it per variant).
+//! Round 20's hand-backs (abroad, store credit, delivery routes, pre-orders, lines without a
+//! variant, a non-ASCII email, bundles, `OutOfStock`) are ported in kit_writes_money22.
 
-use super::kit_writes_a::{back, now};
-use super::kit_writes_money18::{gstin_state, state_code, RouteLine};
+use super::kit_writes_a::back;
+use super::kit_writes_money18::{gstin_state, state_code};
 use super::sf_discounts as d;
 use super::sf_shim::WTx;
-use super::writes::{record_change, returning_list, row_v, NEW_ID_SQL};
-use super::{exec_c, query_c, query_opt_c, In, R};
-use crate::rpc::{Out, RpcError, V};
+use super::writes::NEW_ID_SQL;
+use super::{exec_c, query_c, query_opt_c, R};
+use crate::rpc::{Out, RpcError};
 use crate::{konst, Ctx};
 use chrono::{DateTime, Duration, Utc};
 use serde_json::{json, Value};
@@ -440,7 +436,7 @@ pub(super) fn unit_cost_sql(col: &str) -> String {
 }
 
 /// `paymentDueAt` for a valid `PaymentTerms`; None for terms the schema refuses.
-fn payment_due_at(terms: Option<&str>, placed: DateTime<Utc>, fixed: Option<DateTime<Utc>>) -> Option<Option<DateTime<Utc>>> {
+pub(super) fn payment_due_at(terms: Option<&str>, placed: DateTime<Utc>, fixed: Option<DateTime<Utc>>) -> Option<Option<DateTime<Utc>>> {
     match terms? {
         "receipt" => Some(Some(placed)),
         "fulfillment" => Some(None),
@@ -458,7 +454,7 @@ fn discount_unavailable() -> Out {
 }
 
 /// `recordDiscountUse` (`claimDiscountUse` + the counted usage row).
-async fn record_discount_use(ctx: &Ctx<'_>, discount: Uuid, order: Uuid, customer: Option<Uuid>, email: Option<&str>, phone: Option<&str>, amount: i32) -> R<()> {
+pub(super) async fn record_discount_use(ctx: &Ctx<'_>, discount: Uuid, order: Uuid, customer: Option<Uuid>, email: Option<&str>, phone: Option<&str>, amount: i32) -> R<()> {
     let email = email.map(str::to_lowercase);
     let Some(row) = query_opt_c(ctx, r#"select "usage_per_customer" from "discount" where "discount"."id" = $1 for update"#, &[&discount]).await? else {
         return Err(discount_unavailable());
@@ -493,252 +489,7 @@ async fn record_discount_use(ctx: &Ctx<'_>, discount: Uuid, order: Uuid, custome
     Ok(())
 }
 
-// ---- orders.convertDraft: placing the order ---------------------------------------------------------
-
-struct DLine {
-    id: Uuid,
-    variant: Uuid,
-    gift_card: bool,
-    quantity: i32,
-    unit_price: i32,
-    gst_rate: Option<i32>,
-}
-
-/// `convertDraft` after its refusals (kit_writes_money18 `orders_convert_draft` checked: found,
-/// this store's, a draft, not a checkout draft, has lines, has a shipping address when it ships).
-/// The order row is already locked.
-pub(super) async fn place_draft(ctx: &Ctx<'_>, i: &In, input: &Value, id: Uuid) -> R<V> {
-    let store = ctx.scope.member.store_id;
-    let o = query_opt_c(
-        ctx,
-        r#"select "customer_id", "email", "phone", "discount_id", "discount_paise", "payment_adjustment_paise", "shipping_paise", "gst_registration_id", "shipping_address_id", "payment_method", "total_paise", "number", "payment_terms", "payment_due_at", "draft_reserved", "shipping" -> 'delivery' from "order" where "order"."id" = $1"#,
-        &[&id],
-    )
-    .await?
-    .ok_or_else(|| back("convertDraft: the draft went away"))?;
-    let customer: Option<Uuid> = o.get(0);
-    let email: Option<String> = o.get(1);
-    let phone: Option<String> = o.get(2);
-    let discount_id: Option<Uuid> = o.get(3);
-    let discount_paise: i32 = o.get(4);
-    let adjustment_paise: i32 = o.get(5);
-    let shipping_paise: i32 = o.get(6);
-    let fallback_registration: Option<Uuid> = o.get(7);
-    let ship_id: Option<Uuid> = o.get(8);
-    let saved_method: Option<String> = o.get(9);
-    let total_paise: i32 = o.get(10);
-    let number: i32 = o.get(11);
-    let terms: Option<String> = o.get(12);
-    let fixed_due: Option<DateTime<Utc>> = o.get(13);
-    let reserved: Option<Value> = o.get(14);
-    let delivery: Option<Value> = o.get(15);
-
-    // ---- every hand-back first (reads only) ----
-    let ship = match ship_id {
-        Some(a) => query_opt_c(ctx, r#"select "state_code", "country" from "address" where "address"."id" = $1"#, &[&a]).await?.map(|r| (r.get::<_, Option<String>>(0), r.get::<_, Option<String>>(1))),
-        None => None,
-    };
-    let country = ship.as_ref().and_then(|s| s.1.clone()).unwrap_or_default();
-    let code = country.trim().to_ascii_uppercase();
-    if code.len() == 2 && code.bytes().all(|b| b.is_ascii_uppercase()) && code != "IN" {
-        return Err(back("convertDraft: ships abroad (draft market, export tax regime)"));
-    }
-    let ship_state: Option<String> = ship.as_ref().and_then(|s| s.0.clone());
-    if delivery.as_ref().is_some_and(|d| !d.is_null()) {
-        return Err(back("convertDraft: saved delivery routes (splitByDeliveryRoutes / saveParcelIds)"));
-    }
-    let rows = query_c(ctx, r#"select "id", "variant_id", "gift_card", "quantity", "unit_price_paise", "gst_rate_percent" from "order_line" where "order_line"."order_id" = $1"#, &[&id]).await?;
-    let mut lines: Vec<DLine> = Vec::new();
-    for r in &rows {
-        let Some(variant) = r.get::<_, Option<Uuid>>(1) else { return Err(back("convertDraft: a line without a variant")) };
-        lines.push(DLine { id: r.get(0), variant, gift_card: r.get(2), quantity: r.get(3), unit_price: r.get(4), gst_rate: r.get(5) });
-    }
-    let variant_ids: Vec<Uuid> = lines.iter().map(|l| l.variant).collect();
-    let overridden = query_opt_c(ctx, r#"select 1 from "variant" where ("variant"."id" = any($1) and "variant"."preorder_override" is not null and "variant"."preorder_override" <> 'null'::jsonb) limit 1"#, &[&variant_ids]).await?;
-    if overridden.is_some() {
-        return Err(back("convertDraft: a variant with its own pre-order setting"));
-    }
-    let credit = query_opt_c(
-        ctx,
-        r#"select 1 from "payment" where ("payment"."order_id" = $1 and "payment"."provider" = 'store_credit' and "payment"."status" = 'created' and "payment"."provider_payment_id" is not null and "payment"."provider_payment_id" <> '') limit 1"#,
-        &[&id],
-    )
-    .await?;
-    if credit.is_some() {
-        return Err(back("convertDraft: store credit applied (spendDraftStoreCredit)"));
-    }
-    if discount_id.is_some() && email.as_deref().is_some_and(|e| !e.is_ascii()) {
-        return Err(back("convertDraft: a non-ASCII email with a code (toLowerCase)"));
-    }
-
-    // ---- writes ----
-    if let Some(dis) = discount_id {
-        record_discount_use(ctx, dis, id, customer, email.as_deref(), phone.as_deref(), discount_paise).await?;
-    }
-    // `releaseDraftHold`.
-    if let Some(list) = reserved.as_ref().and_then(Value::as_array).filter(|a| !a.is_empty()) {
-        super::kit_writes_orders5::release_reserved(ctx, list).await?;
-        exec_c(ctx, r#"update "order" set "draft_reserved" = null, "reserved_until" = null where "order"."id" = $1"#, &[&id]).await?;
-    }
-    // `routeAndBillDraft`.
-    let route: Vec<RouteLine> = lines.iter().map(|l| RouteLine { key: l.id.to_string(), variant: l.variant, quantity: i64::from(l.quantity), gift_card: l.gift_card }).collect();
-    let parcels = match super::kit_writes_money18::route_and_reserve_parcels(ctx, &route, ship_state.as_deref()).await? {
-        Ok((_, p)) => p,
-        Err("CANNOT_SHIP_TO_STATE") => return Err(Out::Err(RpcError::new("BAD_REQUEST", 400, "None of your locations ships to this address's state"))),
-        Err(code) => return Err(back(format!("convertDraft: {code} (TS words it per variant)"))),
-    };
-    let s = query_opt_c(ctx, r#"select "address", "gst_rate_percent", "apps" from "store" where "store"."id" = $1"#, &[&store]).await?;
-    let store_rate: Option<i32> = s.as_ref().map(|r| r.get(1));
-    let composition = super::products::tax_composition(s.as_ref().and_then(|r| r.get::<_, Option<Value>>(2)).as_ref());
-    let store_state: Option<String> = match super::store_reads::store_address(s.as_ref().and_then(|r| r.get::<_, Option<Value>>(0)).as_ref()) {
-        Some(V::O(kv)) => kv.into_iter().find(|(k, _)| k == "state").and_then(|(_, v)| if let V::S(s) = v { Some(s) } else { None }),
-        _ => None,
-    };
-    let line_of = |key: &str, q: i64| -> GstLine {
-        let line = lines.iter().find(|l| l.id.to_string() == key);
-        GstLine {
-            gross: q * line.map_or(0, |l| i64::from(l.unit_price)),
-            rate: match line {
-                Some(l) if !l.gift_card => {
-                    if composition { 0 } else { i64::from(l.gst_rate.or(store_rate).unwrap_or(18)).max(0) }
-                }
-                _ => 0,
-            },
-        }
-    };
-    let tax_in: Vec<(Uuid, Vec<GstLine>)> = parcels.iter().map(|p| (p.location, p.lines.iter().map(|(k, q)| line_of(k, *q)).collect())).collect();
-    let ship_to = ship_state.as_deref();
-    let (origin, tax, money) = if parcels.is_empty() {
-        (None, None, vec![])
-    } else {
-        let (origin, tax, money) = tax_parcels(ctx, &tax_in, i64::from(discount_paise), i64::from(adjustment_paise), i64::from(shipping_paise), ship_to, store_state.as_deref()).await?;
-        (Some(origin), tax, money)
-    };
-    // `createFulfillmentOrders`.
-    if !parcels.is_empty() {
-        let last: i32 = query_opt_c(ctx, r#"select "position" from "fulfillment_order" where "fulfillment_order"."order_id" = $1 order by "fulfillment_order"."position" desc limit 1"#, &[&id]).await?.map_or(0, |r| r.get(0));
-        let mut position = last;
-        for (n, p) in parcels.iter().enumerate() {
-            position += 1;
-            let m = &money[n];
-            let to32 = |x: i64| i32::try_from(x).map_err(|_| back("convertDraft: an amount past an integer"));
-            let fo: Uuid = query_opt_c(
-                ctx,
-                // rust-api-ok: NEW_ID_SQL is a fixed fragment
-                &format!(r#"insert into "fulfillment_order" ("id", "store_id", "order_id", "location_id", "gst_registration_id", "position", "status", "needs_transfer", "delivery_estimate", "subtotal_paise", "discount_paise", "adjustment_paise", "shipping_paise", "total_paise", "tax_paise", "tax_breakdown", "tax_origin") values ({NEW_ID_SQL}, $1, $2, $3, $4, $5, 'open', $6, null, $7, $8, $9, $10, $11, $12, $13, $14) returning "id""#),
-                &[
-                    &store,
-                    &id,
-                    &p.location,
-                    &m.origin.registration_id,
-                    &position,
-                    &p.needs_transfer,
-                    &to32(m.share.subtotal)?,
-                    &to32(m.share.discount)?,
-                    &to32(m.share.adjustment)?,
-                    &to32(m.share.shipping)?,
-                    &to32(m.share.total)?,
-                    &to32(m.share.gst.tax)?,
-                    &m.share.gst.to_json(),
-                    &m.origin.to_json(),
-                ],
-            )
-            .await?
-            .ok_or_else(|| back("fulfilment order insert returned nothing"))?
-            .get(0);
-            for (key, q) in &p.lines {
-                let line: Uuid = Uuid::parse_str(key).map_err(|_| back("convertDraft: a routing key"))?;
-                let q32 = i32::try_from(*q).map_err(|_| back("convertDraft: a quantity past an integer"))?;
-                exec_c(
-                    ctx,
-                    // rust-api-ok: NEW_ID_SQL is a fixed fragment
-                    &format!(r#"insert into "fulfillment_order_line" ("id", "store_id", "fulfillment_order_id", "order_line_id", "quantity", "fulfilled_quantity") values ({NEW_ID_SQL}, $1, $2, $3, $4, 0)"#),
-                    &[&store, &fo, &line, &q32],
-                )
-                .await?;
-            }
-        }
-    }
-    // `markPreorderLines`: every parcel is open here, so no line waits.
-    // Cost at sale.
-    exec_c(
-        ctx,
-        // rust-api-ok: unitCostSql is a fixed fragment; values are bound
-        &format!(r#"update "order_line" set "cost_at_sale_paise" = {}, "cost_purchase_order_id" = null where ("order_line"."order_id" = $1 and "order_line"."gift_card" = false)"#, unit_cost_sql(r#""order_line"."variant_id""#)),
-        &[&id],
-    )
-    .await?;
-    let number = if number <= 0 { take_order_number(ctx).await? } else { number };
-    // `spendDraftStoreCredit`: nothing applied (applied credit handed back above).
-    let rest = i64::from(total_paise);
-    let method: String = if rest <= 0 {
-        "store_credit".into()
-    } else {
-        input.get("paymentMethod").and_then(Value::as_str).map(str::to_string).or(saved_method).unwrap_or_else(|| "manual".into())
-    };
-    let placed = now();
-    let due: Option<DateTime<Utc>> = if rest > 0 { payment_due_at(terms.as_deref(), placed, fixed_due).flatten() } else { None };
-    let cols = returning_list(ctx, "order").await?;
-    let row = match (&tax, &origin) {
-        (Some(t), Some(org)) => {
-            let tax_paise = i32::try_from(t.tax).map_err(|_| back("convertDraft: tax past an integer"))?;
-            query_opt_c(
-                ctx,
-                // rust-api-ok: the column list comes from the table itself
-                &format!(r#"update "order" set "number" = $1, "status" = 'open', "payment_method" = $2, "placed_at" = $3, "payment_due_at" = $4, "tax_regime" = 'domestic_gst', "tax_paise" = $5, "tax_breakdown" = $6, "gst_registration_id" = $7, "tax_origin" = $8 where "order"."id" = $9 returning {cols}"#),
-                &[&number, &method, &placed, &due, &tax_paise, &t.to_json(), &org.registration_id, &org.to_json(), &id],
-            )
-            .await?
-        }
-        _ => {
-            query_opt_c(
-                ctx,
-                // rust-api-ok: the column list comes from the table itself
-                &format!(r#"update "order" set "number" = $1, "status" = 'open', "payment_method" = $2, "placed_at" = $3, "payment_due_at" = $4, "tax_regime" = 'domestic_gst' where "order"."id" = $5 returning {cols}"#),
-                &[&number, &method, &placed, &due, &id],
-            )
-            .await?
-        }
-    };
-    let _ = fallback_registration; // `createFulfillmentOrders`' fallback: every parcel carries its money here.
-    if rest > 0 {
-        let provider_ref = format!("draft_{id}");
-        exec_c(
-            ctx,
-            // rust-api-ok: NEW_ID_SQL is a fixed fragment
-            &format!(r#"insert into "payment" ("id", "store_id", "order_id", "provider", "provider_ref", "status", "amount_paise") values ({NEW_ID_SQL}, $1, $2, $3, $4, 'pending', $5)"#),
-            &[&store, &id, &method, &provider_ref, &total_paise],
-        )
-        .await?;
-    }
-    super::order_recompute::recompute(ctx, id).await?;
-    // `announceExchangeOrder`.
-    if let Some(r) = query_opt_c(ctx, r#"select "id" from "return_request" where ("return_request"."store_id" = $1 and "return_request"."exchange_order_id" = $2) limit 1"#, &[&store, &id]).await? {
-        let rid: Uuid = r.get(0);
-        super::kit_writes_c::outbox(ctx, "return.exchanged", json!({ "orderId": id.to_string(), "returnId": rid.to_string() })).await?;
-    }
-    // The router: a staff draft announces itself.
-    super::kit_writes_c::outbox(ctx, "order.placed", json!({ "orderId": id.to_string() })).await?;
-    let out = match row {
-        None => V::Null,
-        Some(r) => {
-            let mut v = row_v(&r);
-            let st = query_opt_c(ctx, r#"select "status", "payment_status", "fulfillment_status" from "order" where "order"."id" = $1"#, &[&id]).await?;
-            if let (V::O(kv), Some(st)) = (&mut v, st) {
-                for (k, col) in [("status", 0usize), ("paymentStatus", 1), ("fulfillmentStatus", 2)] {
-                    let val = V::S(st.get::<_, String>(col));
-                    match kv.iter_mut().find(|(n, _)| n == k) {
-                        Some(slot) => slot.1 = val,
-                        None => kv.push((k.to_string(), val)),
-                    }
-                }
-            }
-            v
-        }
-    };
-    record_change(ctx, "orders.convertDraft", i, &out).await;
-    Ok(out)
-}
+// `convertDraft` itself (placing the order) moved to kit_writes_money22 `place_draft`.
 
 #[cfg(test)]
 mod tests {

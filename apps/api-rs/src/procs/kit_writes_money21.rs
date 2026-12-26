@@ -9,19 +9,19 @@
 //! order/fulfillment-orders.ts (`createFulfillmentOrders` without money). The GST engine is
 //! kit_writes_money20's; routing is kit_writes_money18's; refunds are kit_writes_money16's.
 //!
-//! Money safety. Hands back BEFORE the first write:
-//! - a paid order that ends up owing more with "Email the payment link" ticked (`requestBalance`
-//!   sends the pay-link email);
-//! - a paid order owed money back with "Refund to the original payment" when any payment the
-//!   refund would draw on is a gateway payment (the gateway is asked). Offline (cod/manual), gift
-//!   card and store credit payments refund in Rust, as money16 does.
+//! Money safety (round 22). "Email the payment link" runs `requestBalance` (the balance request
+//! goes on the outbox as `order.balance_requested`; the worker sends the email, as for
+//! orders.requestBalance in kit_writes_wave_o1). "Refund to the original payment" refunds through
+//! money16's gateway adapters (Razorpay, Cashfree, Snapmint, Velocity, Decentro). Hands back
+//! BEFORE the first write only when a payment the refund would draw on is on a gateway Rust has no
+//! adapter for. After the first gateway call every hand-back is sealed into a 500 (money16 `seal`):
+//! the transaction rolls back as a later throw does in TS, and TS never runs the refund again.
 //!
 //! Hands back after writes (the transaction rolls back whole, nothing outside was asked): an
-//! order with no parcels yet (money16 `ensure_parcels`), routing's own hand-backs (bundles, lines
-//! that may sell on pre-order, no online location), `OutOfStock` / `CannotShipToState` (TS words
-//! them per variant / state), held parcels with different hold reasons (TS takes whichever row
-//! Postgres returns first), a packed parcel's stored GST Rust cannot read exactly, a store
-//! credit holder TS would create, amounts past an integer.
+//! order with no parcels yet (money16 `ensure_parcels`), no location fulfils online orders
+//! (routing), held parcels with different hold reasons (TS takes whichever row Postgres returns
+//! first), a packed parcel's stored GST Rust cannot read exactly, a store credit holder TS would
+//! create, amounts past an integer.
 
 use super::kit_writes_a::back;
 use super::kit_writes_money16 as m16;
@@ -145,6 +145,7 @@ fn qty(l: &PLine) -> String {
 enum Settlement {
     None,
     Owed(i64),
+    Requested { amount: i64, emailed: bool },
     Refunded { amount: i64, manual: bool, route: &'static str, ids: Vec<Uuid> },
     Kept(i64),
 }
@@ -154,6 +155,7 @@ impl Settlement {
         match self {
             Settlement::None => V::obj().set("kind", "none").set("amountPaise", V::I(0)).build(),
             Settlement::Owed(a) => V::obj().set("kind", "owed").set("amountPaise", V::I(*a)).build(),
+            Settlement::Requested { amount, emailed } => V::obj().set("kind", "requested").set("amountPaise", V::I(*amount)).set("emailed", *emailed).build(),
             Settlement::Kept(a) => V::obj().set("kind", "kept").set("amountPaise", V::I(*a)).build(),
             Settlement::Refunded { amount, route, ids, .. } => V::obj()
                 .set("kind", "refunded")
@@ -206,6 +208,7 @@ fn edit_note(plan: &Plan, s: &Settlement, note: Option<&str>, after_shipping: bo
     }
     let money = match s {
         Settlement::Owed(x) => format!("{} more due from the customer.", rupees(*x)),
+        Settlement::Requested { amount, emailed } => format!("{} more due from the customer{}.", rupees(*amount), if *emailed { "; payment link emailed" } else { "" }),
         Settlement::Refunded { amount, manual, .. } => {
             format!("{} {}.", rupees(*amount), if *manual { "marked as refunded by hand" } else { "refunded to the original payment" })
         }
@@ -332,9 +335,14 @@ async fn hold_added_units(ctx: &Ctx<'_>, order: Uuid, units: &[(Uuid, Uuid, i64)
         .iter()
         .map(|(l, v, q)| super::kit_writes_money18::RouteLine { key: l.to_string(), variant: *v, quantity: *q, gift_card: false })
         .collect();
-    let parcels = match super::kit_writes_money18::route_and_reserve_parcels(ctx, &lines, ship.as_deref()).await? {
+    // `preorder: null` on every line: an edit never sells past stock.
+    let parcels = match super::kit_writes_money18::route_reserve(ctx, &lines, &[], ship.as_deref()).await? {
         Ok((_, p)) => p,
-        Err(code) => return Err(back(format!("edit: {code} (TS words it per variant / state)"))),
+        Err(super::kit_writes_money18::RouteErr::NoLocation(state)) => {
+            return Err(m16::edit_err(m16::refusal("CANNOT_SHIP_TO_STATE", format!("No location may ship to {}", state.as_deref().unwrap_or("this state")))));
+        }
+        Err(super::kit_writes_money18::RouteErr::OutOfStock(v)) => return Err(m16::edit_err(m16::refusal("OUT_OF_STOCK", format!("Variant {v} has insufficient stock")))),
+        Err(super::kit_writes_money18::RouteErr::PreorderLimit(v)) => return Err(m16::edit_err(m16::refusal("PREORDER_LIMIT_REACHED", format!("Variant {v} has reached its pre-order limit")))),
     };
     let open: Vec<(Uuid, Option<Uuid>)> = query_c(
         ctx,
@@ -348,8 +356,8 @@ async fn hold_added_units(ctx: &Ctx<'_>, order: Uuid, units: &[(Uuid, Uuid, i64)
     let store = store_of(ctx);
     let mut fresh: Vec<&super::kit_writes_money18::Parcel> = Vec::new();
     for parcel in &parcels {
-        // Every routed parcel is `open` (lines that may sell on pre-order hand back in routing).
-        let Some(into) = open.iter().find(|p| p.1 == Some(parcel.location)) else {
+        // Every routed parcel is `open` (an edit routes with no pre-orders).
+        let Some(into) = open.iter().find(|p| p.1 == Some(parcel.location)).filter(|_| !parcel.on_hold) else {
             fresh.push(parcel);
             continue;
         };
@@ -659,6 +667,7 @@ async fn ensure_custom_item_variant(ctx: &Ctx<'_>) -> R<Uuid> {
 // ---- editOrder (the save) ------------------------------------------------------------------------
 
 struct OrderFacts {
+    email: Option<String>,
     checkout_paid: bool,
     payment_method: Option<String>,
     balance_due: Option<i32>,
@@ -675,18 +684,15 @@ pub(super) async fn save_edit(ctx: &Ctx<'_>, i: &In, input: &Value, order: Uuid,
     let request_payment = input.get("requestPayment").and_then(Value::as_bool).unwrap_or(false);
     let f = query_opt_c(
         ctx,
-        r#"select "checkout_paid_at" is not null, "payment_method", "balance_due_paise", "balance_paid_at" is not null, "fulfillment_status", "gst_registration_id" from "order" where "order"."id" = $1"#,
+        r#"select "checkout_paid_at" is not null, "payment_method", "balance_due_paise", "balance_paid_at" is not null, "fulfillment_status", "gst_registration_id", "email" from "order" where "order"."id" = $1"#,
         &[&order],
     )
     .await?
     .ok_or_else(|| back("edit: the order went away"))?;
-    let o = OrderFacts { checkout_paid: f.get(0), payment_method: f.get(1), balance_due: f.get(2), balance_paid: f.get(3), fulfillment_status: f.get(4), registration: f.get(5) };
+    let o = OrderFacts { email: f.get(6), checkout_paid: f.get(0), payment_method: f.get(1), balance_due: f.get(2), balance_paid: f.get(3), fulfillment_status: f.get(4), registration: f.get(5) };
 
     // ---- every money hand-back first (reads only) ----
     let diff = plan.difference;
-    if o.checkout_paid && diff > 0 && request_payment {
-        return Err(back("edit: more due with the payment link emailed (requestBalance sends the email)"));
-    }
     if o.checkout_paid && diff < 0 && route == m16::Route::Original {
         let held = m16::held_payments(ctx, order).await?;
         let mut left = -diff;
@@ -694,8 +700,9 @@ pub(super) async fn save_edit(ctx: &Ctx<'_>, i: &In, input: &Value, order: Uuid,
             if left <= 0 {
                 break;
             }
-            if !m16::OFFLINE.contains(&p.provider.as_str()) && !m16::is_split(&p.provider) {
-                return Err(back(format!("edit: refund to the original {} payment (the gateway is asked)", p.provider)));
+            let adapter = p.provider == "razorpay" || p.provider == "razorpay_upi" || super::kit_writes_money3::OTHER_GATEWAYS.contains(&p.provider.as_str());
+            if !m16::OFFLINE.contains(&p.provider.as_str()) && !m16::is_split(&p.provider) && !adapter {
+                return Err(back(format!("edit: refund to the original {} payment (Rust has no adapter for it)", p.provider)));
             }
             left -= p.remaining.min(left);
         }
@@ -813,34 +820,39 @@ pub(super) async fn save_edit(ctx: &Ctx<'_>, i: &In, input: &Value, order: Uuid,
     )
     .await?;
     retax_order(ctx, order, &repriced).await?;
-    let settlement = settle_edit_money(ctx, order, &o, &plan, route).await?;
+    let (settlement, outside) = settle_edit_money(ctx, order, &o, &plan, route, request_payment).await?;
+    // After a gateway refund nothing may hand back (TS would refund again): sealed into a 500.
+    let seal = |r| m16::seal(r, outside);
     let note = super::kit_writes_a::s_at(input, "note");
     let after_shipping = !matches!(o.fulfillment_status.as_str(), "unfulfilled" | "partially_fulfilled");
-    exec_c(
-        ctx,
-        // rust-api-ok: NEW_ID_SQL is a fixed fragment
-        &format!(r#"insert into "order_note" ("id", "store_id", "order_id", "body", "author") values ({NEW_ID_SQL}, $1, $2, $3, $4)"#),
-        &[&store, &order, &edit_note(&plan, &settlement, note, after_shipping), &ctx.session.email],
-    )
-    .await?;
-    super::order_recompute::recompute(ctx, order).await?;
+    seal(
+        exec_c(
+            ctx,
+            // rust-api-ok: NEW_ID_SQL is a fixed fragment
+            &format!(r#"insert into "order_note" ("id", "store_id", "order_id", "body", "author") values ({NEW_ID_SQL}, $1, $2, $3, $4)"#),
+            &[&store, &order, &edit_note(&plan, &settlement, note, after_shipping), &ctx.session.email],
+        )
+        .await
+        .map(|_| ()),
+    )?;
+    seal(super::order_recompute::recompute(ctx, order).await.map(|_| ()))?;
     let changed = plan.lines.iter().any(|l| l.change != "same") || a[4] != plan.before[4];
-    // A balance request with the pay link hands back above, so nothing here told them yet.
-    let notify = input.get("notifyCustomer").and_then(Value::as_bool) != Some(false) && changed;
+    // `toldByRequest`: the balance request's email already told them.
+    let told = matches!(settlement, Settlement::Requested { emailed: true, .. });
+    let notify = input.get("notifyCustomer").and_then(Value::as_bool) != Some(false) && changed && !told;
     let payload = if notify { json!({ "orderId": order.to_string() }) } else { json!({ "orderId": order.to_string(), "notifyCustomer": false }) };
-    super::kit_writes_c::outbox(ctx, "order.edited", payload).await?;
-    let cols = returning_list(ctx, "order").await?;
+    seal(super::kit_writes_c::outbox(ctx, "order.edited", payload).await.map(|_| ()))?;
+    let cols = m16::seal(returning_list(ctx, "order").await, outside)?;
     // rust-api-ok: the column list comes from the table itself
-    let row = query_opt_c(ctx, &format!(r#"select {cols} from "order" where "order"."id" = $1"#), &[&order]).await?;
+    let row = m16::seal(query_opt_c(ctx, &format!(r#"select {cols} from "order" where "order"."id" = $1"#), &[&order]).await, outside)?;
     let row = row.as_ref().map(row_v).ok_or_else(|| back("edit: the order went away"))?;
     let out = V::obj().set("order", row).set("settlement", settlement.to_v()).set("totalPaise", V::I(a[4])).build();
     record_change(ctx, "orders.edit", i, &out).await;
     Ok(out)
 }
 
-/// `settleEditMoney` without its two outside branches (pay-link email, gateway refund), which
-/// `save_edit` handed back before writing anything.
-async fn settle_edit_money(ctx: &Ctx<'_>, order: Uuid, o: &OrderFacts, plan: &Plan, route: m16::Route) -> R<Settlement> {
+/// `settleEditMoney`: (the settlement, whether a gateway was asked).
+async fn settle_edit_money(ctx: &Ctx<'_>, order: Uuid, o: &OrderFacts, plan: &Plan, route: m16::Route, request_payment: bool) -> R<(Settlement, bool)> {
     let open: Vec<String> = OPEN_ATTEMPT.iter().map(|s| s.to_string()).collect();
     if !o.checkout_paid {
         exec_c(
@@ -857,7 +869,7 @@ async fn settle_edit_money(ctx: &Ctx<'_>, order: Uuid, o: &OrderFacts, plan: &Pl
             )
             .await?;
         }
-        return Ok(Settlement::None);
+        return Ok((Settlement::None, false));
     }
     let diff = plan.difference;
     exec_c(
@@ -874,33 +886,83 @@ async fn settle_edit_money(ctx: &Ctx<'_>, order: Uuid, o: &OrderFacts, plan: &Pl
             &[&i32_of(diff, "balance")?, &order],
         )
         .await?;
-        return Ok(Settlement::Owed(diff));
+        if !request_payment {
+            return Ok((Settlement::Owed(diff), false));
+        }
+        request_balance(ctx, order).await?;
+        return Ok((Settlement::Requested { amount: diff, emailed: o.email.as_deref().is_some_and(|e| !e.is_empty()) }, false));
     }
     if o.balance_due.unwrap_or(0) > 0 && !o.balance_paid {
         exec_c(ctx, r#"update "order" set "balance_due_paise" = 0 where "order"."id" = $1"#, &[&order]).await?;
     }
     if diff == 0 {
-        return Ok(Settlement::None);
+        return Ok((Settlement::None, false));
     }
     let owed_back = -diff;
     if route == m16::Route::None {
-        return Ok(Settlement::Kept(owed_back));
+        return Ok((Settlement::Kept(owed_back), false));
     }
     let mut outside = false;
-    let ids = match m16::refund_order_amount(ctx, order, owed_back, route, "Order edited", None, None, &mut outside).await? {
-        Ok(ids) => ids,
-        Err(r) => return Err(m16::edit_err(r)),
-    };
-    if outside {
-        // Never reached: every gateway refund handed back before the first write.
-        return Err(back("edit: a gateway was asked"));
-    }
     let (manual, name) = match route {
         m16::Route::Manual => (true, "manual"),
         m16::Route::Original => (false, "original"),
         _ => return Err(back("edit: store credit route (the router refuses it)")),
     };
-    Ok(Settlement::Refunded { amount: owed_back, manual, route: name, ids })
+    // refund_order_amount seals its own hand-backs once a gateway was asked.
+    let ids = match m16::refund_order_amount(ctx, order, owed_back, route, "Order edited", None, None, &mut outside).await? {
+        Ok(ids) => ids,
+        // A refusal (also after an earlier gateway call): TS throws and its transaction rolls back too.
+        Err(r) => return Err(m16::edit_err(r)),
+    };
+    Ok((Settlement::Refunded { amount: owed_back, manual, route: name, ids }, outside))
+}
+
+/// `requestBalance(ctx, orderId, { author })` right after the edit opened the balance: the first
+/// request's time, `order.balance_requested` on the outbox (the worker sends the pay link), and
+/// the timeline note.
+async fn request_balance(ctx: &Ctx<'_>, order: Uuid) -> R<()> {
+    let o = query_opt_c(
+        ctx,
+        r#"select "imported_from", "status", "balance_due_paise", "balance_paid_at" is not null, "checkout_paid_at" is not null, "balance_requested_at" from "order" where "order"."id" = $1 for update"#,
+        &[&order],
+    )
+    .await?;
+    let refuse = |reason: &str| m16::edit_err(m16::refusal("BALANCE_NOT_PAYABLE", format!("Order {order} has no balance to pay: {reason}")));
+    let Some(o) = o else { return Err(refuse("not found")) };
+    if o.get::<_, Option<String>>(0).is_some() {
+        return Err(refuse("imported order"));
+    }
+    let status: String = o.get(1);
+    let paid: bool = o.get(3);
+    let owed = if status == "cancelled" || status == "draft" || paid { 0 } else { i64::from(o.get::<_, Option<i32>>(2).unwrap_or(0)).max(0) };
+    if owed <= 0 {
+        return Err(refuse(if paid {
+            "already paid"
+        } else if status == "cancelled" {
+            "cancelled"
+        } else {
+            "none due"
+        }));
+    }
+    if !o.get::<_, bool>(4) {
+        return Err(refuse("deposit not paid yet"));
+    }
+    let first: Option<chrono::DateTime<chrono::Utc>> = o.get(5);
+    if first.is_none() {
+        exec_c(ctx, r#"update "order" set "balance_requested_at" = $1 where "order"."id" = $2"#, &[&super::kit_writes_a::now(), &order]).await?;
+    }
+    super::kit_writes_c::outbox(ctx, "order.balance_requested", json!({ "orderId": order.to_string() })).await?;
+    let author = ctx.session.email.clone();
+    let automatic = author.is_empty() || author == "system";
+    let body = format!("{}: {} due.", if automatic { "Balance requested automatically" } else { "Balance requested" }, rupees(owed));
+    exec_c(
+        ctx,
+        // rust-api-ok: NEW_ID_SQL is a fixed fragment
+        &format!(r#"insert into "order_note" ("id", "store_id", "order_id", "body", "author") values ({NEW_ID_SQL}, $1, $2, $3, $4)"#),
+        &[&store_of(ctx), &order, &body, &author],
+    )
+    .await?;
+    Ok(())
 }
 
 #[cfg(test)]

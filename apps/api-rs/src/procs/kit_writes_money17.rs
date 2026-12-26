@@ -32,18 +32,18 @@ use uuid::Uuid;
 const HOME: &str = "IN";
 const CUSTOM_ITEM_HANDLE: &str = "__custom-item";
 
-struct Market {
-    id: Uuid,
-    name: String,
-    handle: String,
-    currency: String,
-    is_primary: bool,
-    enabled: bool,
-    countries: Vec<String>,
+pub(super) struct Market {
+    pub id: Uuid,
+    pub name: String,
+    pub handle: String,
+    pub currency: String,
+    pub is_primary: bool,
+    pub enabled: bool,
+    pub countries: Vec<String>,
 }
 
 /// `storeMarkets`: the primary first, then A–Z, with their countries.
-async fn store_markets(ctx: &Ctx<'_>) -> R<Vec<Market>> {
+pub(super) async fn store_markets(ctx: &Ctx<'_>) -> R<Vec<Market>> {
     let rows = query_c(
         ctx,
         r#"select "id", "name", "handle", "currency", "is_primary", "enabled" from "market" order by "market"."is_primary" desc, "market"."name" asc, "market"."id" asc"#,
@@ -174,7 +174,7 @@ async fn market_pricing(ctx: &Ctx<'_>, market: Uuid) -> R<V> {
 }
 
 /// `unsoldVariants`: the variants whose product the market's active "chosen" catalog leaves out.
-async fn unsold_variants(ctx: &Ctx<'_>, market: Uuid, variant_ids: &[Uuid]) -> R<Vec<String>> {
+pub(super) async fn unsold_variants(ctx: &Ctx<'_>, market: Uuid, variant_ids: &[Uuid]) -> R<Vec<String>> {
     let mut ids: Vec<Uuid> = Vec::new();
     for v in variant_ids {
         if !ids.contains(v) {

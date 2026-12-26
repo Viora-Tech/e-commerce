@@ -1478,7 +1478,7 @@ Harness section: `money20` (money18's "placing it" case now expects a port).
 - Hands back BEFORE any write: more owed with "Email the payment link" (`requestBalance` sends it); a refund to the original payment when any payment it draws on is a gateway payment.
 - Hands back inside the transaction (rolled back, nothing outside asked): an order with no parcels yet, routing's hand-backs plus `OutOfStock` / `CannotShipToState` (TS words them per variant/state), held parcels with different holds, a packed parcel's stored GST Rust cannot copy exactly, a parcel with no location, a new store-credit holder, amounts past an integer.
 
-Still on TS: a checkout draft's convert, courier-priced draft rates, `billing.*`.
+Still on TS: courier-priced draft rates, `billing.*` (round 22 ported the checkout draft's convert, the pay-link email and gateway refunds).
 
 Harness section: `money21`.
 
@@ -2062,3 +2062,25 @@ thermal papers (label trim), image/encrypted/rotated labels, invites, profiles, 
 Still on TS: `shipments.manifestSheet`, `shipments.indiaPostLabel`, `gstInvoices.makeRecordedPdf`,
 `account.setAvatar` (sharp). Sweep cases: `PW_ONLY=files4`. See
 docs/handoff/changes/2026-12-26-api-rs-files4.md.
+
+## Money round 22: drafts and order edits that still handed back (unswept, 26 Dec)
+
+New `kit_writes_money22.rs`, plus money18 routing (pre-orders, bundles) and money21 (gateway refunds,
+pay link); `cargo check` clean, not built or swept:
+- `orders.convertDraft` for a shopper's checkout draft: its hold given back, routed again, its
+  noted code counted, number taken, `order.placed` unless the shopper pays online at checkout.
+- Abroad: COD refused, the draft market checks (no market / not sold there), export regime from
+  invoice settings (IGST or LUT, zero-rated under a LUT), no ship state.
+- Store credit applied: taken from the locked balance ("Used on order #N"), payment captured.
+- Saved delivery routes (`splitByDeliveryRoutes`, `saveParcelIds`), a line without a variant,
+  a variant's own `preorder_override`, pre-orders (parcel on hold, `markPreorderLines`, limit),
+  bundles held through their components, out of stock worded as TS words it, non-ASCII emails.
+- `orders.edit`: "Email the payment link" (`requestBalance`: balance_requested_at, note,
+  `order.balance_requested`; the worker sends the email) and refunds to the original gateway
+  payment through money16's sealed refund path (any later hand-back becomes a 500).
+- Still hands back: no online-fulfilling location, odd pre-order date/limit formats, non-ASCII
+  country codes / countries missing from the names table, emails with U+0085/U+FEFF, gateways
+  with no Rust adapter, and courier-priced draft rates abroad (TS caches live quotes in its own
+  memory for 15 min, and Rust has no booking parcel engine; see the comment in money19).
+- Sweep cases: `PW_ONLY=money22` (money20/money21 cases D4-D6, P4, P5 now expect a port).
+  See docs/handoff/changes/2026-12-26-api-rs-money-drafts.md.

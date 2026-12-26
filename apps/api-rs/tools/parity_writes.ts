@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=ai2 (AI round 2 on the local fake model, only when named: salesChannels.testQuery (agent product search, no fake), inbox.suggestReplies/summarise/training.scenario, seo.assistant/assistantDraft/assistantApply; unswept), money21 (money round 21: saving orders.edit - lines, stock, parcels, GST again, money settled offline, note, order.edited; gateway refunds and pay-link emails hand back; no fakes; unswept), leftovers5 (removing apps: apps.uninstall/uninstallMany/disconnect; billing.autopay/apps/cancelAutopay/startAutopay without Razorpay, usageBillCsv refusals; money calls hand back; no fakes; unswept), money20 (money round 20: orders.convertDraft placing a staff draft with per-parcel GST, parcels, order number, payment row; no fakes; unswept), money19 (money round 19: orders.replacement, orders.editPreview, orders.edit refusals, orders.quoteDraftShipping on the copied zone engine; no fakes; unswept), couriers4 (courier booking: Create shipment books on the Shiprocket/Delhivery fakes, refusal note after the rollback, DB failure after booking, plain bulk booking; run alone; unswept), leftovers4 (store sending channels: customerAccounts.get/save, checkoutSettings.phoneCode, marketing.setup, marketing.campaigns.whatsappTemplates, platformApps.whatsapp/whatsappMessages/disconnectWhatsapp; no fakes, Meta calls hand back; unswept), leftovers3 (Apps list/connect form/test connection/install and shipping.freeAbove; unswept), leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files4 (files round 4: serials.printStickers, companyContracts.pdf, shipments.label from the stored copy, shipments.labelSheet original/a4x4 from stored copies, onboarding.create refusals; fake S3; unswept), files3 (PDFs drawn in Rust: GSTR-3B page, purchase order, delivery challan; reads existing rows, unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money18 (money round 18: draft discount check on the copied storefront evaluator, reserveDraft with stock routing, convertDraft refusals; no fakes; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=money22 (money round 22: convertDraft for checkout drafts, abroad, store credit, delivery routes, lines without a variant, pre-orders and bundles in routing, non-ASCII email; orders.edit pay-link balance request and Razorpay refund to the original; Razorpay fakes for one case; unswept), ai2 (AI round 2 on the local fake model, only when named: salesChannels.testQuery (agent product search, no fake), inbox.suggestReplies/summarise/training.scenario, seo.assistant/assistantDraft/assistantApply; unswept), money21 (money round 21: saving orders.edit - lines, stock, parcels, GST again, money settled offline, note, order.edited; gateway refunds and pay-link emails hand back; no fakes; unswept), leftovers5 (removing apps: apps.uninstall/uninstallMany/disconnect; billing.autopay/apps/cancelAutopay/startAutopay without Razorpay, usageBillCsv refusals; money calls hand back; no fakes; unswept), money20 (money round 20: orders.convertDraft placing a staff draft with per-parcel GST, parcels, order number, payment row; no fakes; unswept), money19 (money round 19: orders.replacement, orders.editPreview, orders.edit refusals, orders.quoteDraftShipping on the copied zone engine; no fakes; unswept), couriers4 (courier booking: Create shipment books on the Shiprocket/Delhivery fakes, refusal note after the rollback, DB failure after booking, plain bulk booking; run alone; unswept), leftovers4 (store sending channels: customerAccounts.get/save, checkoutSettings.phoneCode, marketing.setup, marketing.campaigns.whatsappTemplates, platformApps.whatsapp/whatsappMessages/disconnectWhatsapp; no fakes, Meta calls hand back; unswept), leftovers3 (Apps list/connect form/test connection/install and shipping.freeAbove; unswept), leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files4 (files round 4: serials.printStickers, companyContracts.pdf, shipments.label from the stored copy, shipments.labelSheet original/a4x4 from stored copies, onboarding.create refusals; fake S3; unswept), files3 (PDFs drawn in Rust: GSTR-3B page, purchase order, delivery challan; reads existing rows, unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money18 (money round 18: draft discount check on the copied storefront evaluator, reserveDraft with stock routing, convertDraft refusals; no fakes; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -6692,7 +6692,8 @@ if (want('money20')) {
   const awkward = (await oTs`select 1 from variant v join product p on p.id = v.product_id
     where v.id = any(${[V1, V2]}) and (p.preorder_enabled or p.preorder_campaign_id is not null or v.preorder_override is not null
       or exists (select 1 from variant_component c where c.variant_id = v.id)) limit 1`) as unknown[]
-  const routed: 'port' | 'fallback' = awkward.length > 0 ? 'fallback' : 'port'
+  // money22: bundles and pre-orders route in Rust now (awkward kept for the record).
+  const routed: 'port' | 'fallback' = awkward.length >= 0 ? 'port' : 'fallback'
   const m = (k: string) => fid(`m20${k}`)
   await both(async (sql) => {
     await sql`update location set fulfils_online_orders = true, active = true where id = ${LOC}`
@@ -6758,9 +6759,9 @@ if (want('money20')) {
   await mwrite('convertDraft: two rates, shipping, net 7, COD kept', 'orders.convertDraft', { id: m('D1') }, routed)
   await mwrite('convertDraft: to Karnataka (IGST), discount code counted', 'orders.convertDraft', { id: m('D2'), paymentMethod: ' manual ' }, routed)
   await mwrite('convertDraft: gift card only (no parcels, no address)', 'orders.convertDraft', { id: m('D3') })
-  await mwrite('convertDraft: abroad (hands back)', 'orders.convertDraft', { id: m('D4') }, 'fallback')
-  await mwrite('convertDraft: store credit applied (hands back)', 'orders.convertDraft', { id: m('D5') }, 'fallback')
-  await mwrite('convertDraft: out of stock (hands back)', 'orders.convertDraft', { id: m('D6') }, 'fallback')
+  await mwrite('convertDraft: abroad (money22 ports it)', 'orders.convertDraft', { id: m('D4') }, routed)
+  await mwrite('convertDraft: store credit applied (money22 ports it)', 'orders.convertDraft', { id: m('D5') }, routed)
+  await mwrite('convertDraft: out of stock (money22 words it per line)', 'orders.convertDraft', { id: m('D6') })
   await mwrite('convertDraft: nothing to pay (store credit method, no payment)', 'orders.convertDraft', { id: m('D7') }, routed)
   await mwrite('convertDraft: keeps a reserved number, bad terms', 'orders.convertDraft', { id: m('D8'), paymentMethod: '' }, routed)
   await mwrite('convertDraft: placed twice', 'orders.convertDraft', { id: m('D1') })
@@ -6786,7 +6787,8 @@ if (want('money21')) {
     where v.id = any(${[V1, V2]}) and (p.preorder_enabled or p.preorder_campaign_id is not null
       or exists (select 1 from variant_component c where c.variant_id = v.id)) limit 1`) as unknown[]
   // Adding units routes them: a pre-order product or a bundle hands back in routing.
-  const routed: 'port' | 'fallback' = awkward.length > 0 ? 'fallback' : 'port'
+  // money22: bundles and pre-orders route in Rust now (awkward kept for the record).
+  const routed: 'port' | 'fallback' = awkward.length >= 0 ? 'port' : 'fallback'
   const m = (k: string) => fid(`m21${k}`)
   const gst = (tax: number, amount: number) => ({ taxPaise: tax, cgstPaise: tax / 2, sgstPaise: tax / 2, igstPaise: 0, ratePercent: 18, interState: false,
     byRate: [{ ratePercent: 18, amountPaise: amount, taxablePaise: amount - tax, taxPaise: tax, cgstPaise: tax / 2, sgstPaise: tax / 2, igstPaise: 0 }] })
@@ -6905,8 +6907,8 @@ if (want('money21')) {
   await mwrite('edit: paid, more units, more owed (balance)', 'orders.edit', ed({ orderId: m('P1'), lines: [{ lineId: m('LP1'), quantity: 3 }] }), routed)
   await mwrite('edit: paid, lower price, refunded by hand', 'orders.edit', ed({ orderId: m('P2'), lines: [{ lineId: m('LP2'), quantity: 2, unitPricePaise: 400 }], refund: 'manual' }))
   await mwrite('edit: paid COD, fewer, refund to the original (offline), open balance closed', 'orders.edit', ed({ orderId: m('P3'), lines: [{ lineId: m('LP3'), quantity: 1, restock: false }], refund: 'original' }))
-  await mwrite('edit: paid by Razorpay, refund to the original (hands back)', 'orders.edit', ed({ orderId: m('P4'), lines: [{ lineId: m('LP4'), quantity: 1 }], refund: 'original' }), 'fallback')
-  await mwrite('edit: more owed with the payment link emailed (hands back)', 'orders.edit', ed({ orderId: m('P5'), lines: [{ lineId: m('LP5'), quantity: 3 }], requestPayment: true }), 'fallback')
+  await mwrite('edit: paid by Razorpay, refund to the original (money22 ports it; no keys here, refused on both)', 'orders.edit', ed({ orderId: m('P4'), lines: [{ lineId: m('LP4'), quantity: 1 }], refund: 'original' }))
+  await mwrite('edit: more owed with the payment link emailed (money22 ports it)', 'orders.edit', ed({ orderId: m('P5'), lines: [{ lineId: m('LP5'), quantity: 3 }], requestPayment: true }), routed)
   await mwrite('edit: paid, discount up, kept (not refunded)', 'orders.edit', ed({ orderId: m('P6'), discountPaise: 250, discountLabel: 'Sorry' }))
   await mwrite('edit: paid, big price cut, refunded by hand', 'orders.edit', ed({ orderId: m('P6'), lines: [{ lineId: m('LP6'), quantity: 1, unitPricePaise: 1 }], discountPaise: 0, refund: 'manual' }))
   // After shipping: a new parcel, the packed one keeps its money and GST.
@@ -6918,6 +6920,200 @@ if (want('money21')) {
   await mwrite('edit: line on a return, more units only', 'orders.edit', ed({ orderId: m('R1'), lines: [{ lineId: m('LR1'), quantity: 3 }] }), routed)
   await both(async (sql) => {
     await sql`update location set fulfils_online_orders = ${savedLoc?.fulfils_online_orders ?? false}, active = ${savedLoc?.active ?? true} where id = ${LOC}`
+  })
+  await fresh()
+}
+
+// PW_ONLY=money22 (round 22, unswept when written): the draft and edit cases rounds 18-21 handed
+// back. convertDraft: a shopper's checkout draft (routed again, its noted code counted, number,
+// order.placed), abroad (COD refused, market checks, export regime, zero-rated under a LUT), store
+// credit applied (taken from the balance, payment captured; customer changed refused), saved
+// delivery routes (two parcels at one location, their ids stamped back), a line without a variant
+// (out of stock as TS words it), a variant's own pre-order setting, a pre-order on hold (line
+// marked) and over its limit, out of stock worded per line, a non-ASCII email with a code, and a
+// bundle when the store has one. orders.edit: more owed with the payment link (balance request
+// note + order.balance_requested), out of stock worded per variant, and (with the Razorpay fakes,
+// rust-move TS only) a refund to the original Razorpay payment. LOC fulfils online orders for the
+// section; store payments, V2's pre-order switch and override are put back after. Orders, lines,
+// payments, refunds, parcels (+ lines), stock, store credit, discount uses, notes and outbox rows
+// must match after every case; Razorpay requests must match on the gateway case.
+if (want('money22')) {
+  const [{ n: dn }] = (await oTs`select coalesce(max(draft_number), 0)::int + 990 as n from "order" where store_id = ${storeId}`) as { n: number }[]
+  const [{ n: en }] = (await oTs`select coalesce(max(number), 0)::int + 990 as n from "order"`) as { n: number }[]
+  const [savedLoc] = (await oTs`select fulfils_online_orders, active from location where id = ${LOC}`) as { fulfils_online_orders: boolean; active: boolean }[]
+  const [savedStore] = (await oTs`select payments, apps from store where id = ${storeId}`) as { payments: unknown; apps: unknown }[]
+  const [savedV2] = (await oTs`select v.preorder_override, p.id as product_id, p.preorder_enabled, p.preorder_limit, p.preorder_ships_in_days, p.preorder_campaign_id
+    from variant v join product p on p.id = v.product_id where v.id = ${V2}`) as { preorder_override: unknown; product_id: string; preorder_enabled: boolean; preorder_limit: number | null; preorder_ships_in_days: number | null; preorder_campaign_id: string | null }[]
+  const [disc] = (await oTs`select id from discount where store_id = ${storeId} and kind = 'code' and status = 'active' and code is not null
+    and (usage_limit is null or used_count + 5 < usage_limit) order by id limit 1`) as { id: string }[]
+  const [bundle] = (await oTs`select c.variant_id as id from variant_component c join variant v on v.id = c.variant_id where v.store_id = ${storeId} order by c.variant_id limit 1`) as { id: string }[]
+  const m = (k: string) => fid(`m22${k}`)
+  const lidRun = randomUUID().slice(24)
+  const lid = (k: number) => `01900000-${String(k).padStart(4, '0')}-7000-8022-${lidRun}`
+  const twoRoutes = { delivery: { parcels: [
+    { locationId: LOC, onHold: false, variantIds: [V1], providerId: 'pw', serviceId: 'a' },
+    { locationId: LOC, onHold: false, variantIds: [V2], providerId: 'pw', serviceId: 'b' },
+  ] } }
+  await both(async (sql) => {
+    await sql`update location set fulfils_online_orders = true, active = true where id = ${LOC}`
+    for (const v of [V1, V2]) {
+      await sql`insert into inventory_level (id, store_id, variant_id, location_id, on_hand, reserved)
+        select ${randomUUID()}, ${storeId}, ${v}, ${LOC}, 50, 10 where not exists (select 1 from inventory_level where variant_id = ${v} and location_id = ${LOC})`
+      await sql`update inventory_level set on_hand = greatest(on_hand, reserved + 30) where variant_id = ${v} and location_id = ${LOC}`
+    }
+    await sql`insert into customer (id, store_id, email, name, created_at, updated_at) values
+      (${m('C1')}, ${storeId}, 'm22-1@parity.test', 'Parity M22', ${past}, ${past}),
+      (${m('C2')}, ${storeId}, 'm22-2@parity.test', 'Parity M22 B', ${past}, ${past})`
+    await sql`insert into store_credit_account (id, store_id, customer_id, balance_paise, created_at, updated_at) values (${m('A1')}, ${storeId}, ${m('C1')}, 300, ${past}, ${past})`
+    await sql`insert into store_credit_entry (id, store_id, customer_id, amount_paise, balance_after_paise, kind, reason, created_at) values
+      (${lid(1)}, ${storeId}, ${m('C1')}, 300, 300, 'adjustment', 'Opening', ${past})`
+    await sql`insert into address (id, store_id, name, line1, city, state_code, pincode, phone, country) values
+      (${m('AD')}, ${storeId}, 'Parity M22', '1 Test Road', 'Delhi', 'DL', '110001', '9999900022', 'IN'),
+      (${m('AU')}, ${storeId}, 'Parity M22', '1 Main St', 'New York', 'NY', '10001', '9999900022', 'US')`
+    const d = (k: string, n: number, f: Record<string, unknown>) => ({ id: m(k), store_id: storeId, number: -(dn + n), status: 'draft', payment_status: 'unpaid', fulfillment_status: 'unfulfilled', is_test: false, placed_at: past, imported_from: null,
+      subtotal_paise: 1000, total_paise: 1000, draft_number: dn + n, draft_source: 'staff', email: 'm22@parity.test', phone: '9999900022', shipping_address_id: m('AD'), payment_method: 'manual', ...f })
+    const o = (k: string, n: number, f: Record<string, unknown>) => ({ id: m(k), store_id: storeId, number: en + n, status: 'open', payment_status: 'paid', fulfillment_status: 'unfulfilled', is_test: false, placed_at: past, imported_from: null,
+      subtotal_paise: 1000, total_paise: 1000, email: 'm22@parity.test', payment_method: 'manual', checkout_paid_at: past, ...f })
+    const orders = [
+      d('K1', 1, { draft_source: 'checkout', discount_id: disc?.id ?? null, discount_paise: 100, total_paise: 900, last_activity_at: past }),
+      d('K2', 2, { draft_source: 'checkout', payment_method: 'cod' }),
+      d('U1', 3, { shipping_address_id: m('AU') }),
+      d('U2', 4, { shipping_address_id: m('AU'), payment_method: 'cod' }),
+      d('S1', 5, { customer_id: m('C1') }),
+      d('S2', 6, { customer_id: m('C2') }),
+      d('R1', 7, { subtotal_paise: 1500, total_paise: 1500, shipping: twoRoutes }),
+      d('N1', 8, {}),
+      d('P1', 9, {}),
+      d('P2', 10, {}),
+      d('P3', 11, {}),
+      d('X1', 12, {}),
+      d('E1', 13, { email: 'Mü@Parity.test', discount_id: disc?.id ?? null, discount_paise: 100, total_paise: 900 }),
+      d('B1', 14, {}),
+      o('O1', 1, {}),
+      o('O2', 2, {}),
+      o('O3', 3, { payment_method: 'razorpay' }),
+    ]
+    for (const r of orders) {
+      const row = { ...r, shipping: (r as { shipping?: unknown }).shipping ? sql.json((r as { shipping: unknown }).shipping as never) : null }
+      await sql`insert into "order" ${sql(row as never)}`
+    }
+    const line = (k: string, order: string, v: string | null, q: number, f: Record<string, unknown> = {}) => ({ id: m(k), store_id: storeId, order_id: m(order), variant_id: v, quantity: q, fulfilled_quantity: 0, unit_price_paise: 500, title: 'Parity M22', variant_title: 'Default Title', gst_rate_percent: 18, ...f })
+    const lines = [
+      line('LK1', 'K1', V1, 2), line('LK2', 'K2', V2, 1), line('LU1', 'U1', V1, 2), line('LU2', 'U2', V1, 1),
+      line('LS1', 'S1', V1, 2), line('LS2', 'S2', V1, 2),
+      line('LR1a', 'R1', V1, 2), line('LR1b', 'R1', V2, 1, { title: 'Parity M22 B', variant_title: 'Blue' }),
+      line('LN1', 'N1', null, 1, { title: 'Removed product' }),
+      line('LP1', 'P1', V2, 1), line('LP2', 'P2', V2, 999), line('LP3', 'P3', V2, 999),
+      line('LX1', 'X1', V1, 999, { variant_title: 'Red' }),
+      line('LE1', 'E1', V1, 2),
+      line('LB1', 'B1', bundle?.id ?? V1, 1),
+      line('LO1', 'O1', V1, 2), line('LO2', 'O2', V1, 2), line('LO3', 'O3', V1, 2),
+    ]
+    for (const r of lines) await sql`insert into order_line ${sql(r as never)}`
+    for (const k of ['O1', 'O2', 'O3']) {
+      await sql`insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values (${m(`F${k}`)}, ${storeId}, ${m(k)}, ${LOC}, 1, 'open')`
+      await sql`insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity, fulfilled_quantity) values (${m(`FL${k}`)}, ${storeId}, ${m(`F${k}`)}, ${m(`L${k}`)}, 2, 0)`
+    }
+    await sql`insert into payment (id, store_id, order_id, provider, provider_ref, provider_payment_id, status, amount_paise, purpose) values
+      (${m('PK1')}, ${storeId}, ${m('K1')}, 'manual', ${`pw_${m('PK1')}`}, null, 'pending', 900, 'order'),
+      (${m('PS1')}, ${storeId}, ${m('S1')}, 'store_credit', ${`store_credit_draft_${m('S1')}`}, ${m('C1')}, 'created', 400, 'order'),
+      (${m('PS2')}, ${storeId}, ${m('S2')}, 'store_credit', ${`store_credit_draft_${m('S2')}`}, ${m('C1')}, 'created', 200, 'order'),
+      (${m('PO1')}, ${storeId}, ${m('O1')}, 'manual', ${`pw_${m('PO1')}`}, null, 'captured', 1000, 'order'),
+      (${m('PO2')}, ${storeId}, ${m('O2')}, 'manual', ${`pw_${m('PO2')}`}, null, 'captured', 1000, 'order'),
+      (${m('PO3')}, ${storeId}, ${m('O3')}, 'razorpay', ${`pw_${m('PO3')}`}, 'pay_pwm22_1', 'captured', 1000, 'order')`
+    if (disc) await sql`insert into discount_usage (id, store_id, discount_id, order_id, email, amount_paise, counted) values (${m('DK1')}, ${storeId}, ${disc.id}, ${m('K1')}, 'm22@parity.test', 100, false)`
+  })
+  await fresh()
+  const mine = ['K1', 'K2', 'U1', 'U2', 'S1', 'S2', 'R1', 'N1', 'P1', 'P2', 'P3', 'X1', 'E1', 'B1', 'O1', 'O2', 'O3'].map(m)
+  const state = async (sql: Sql) => JSON.stringify({
+    o: await sql`select id, number > 0 as numbered, status, payment_status, fulfillment_status, payment_method, tax_paise, tax_breakdown, tax_origin, tax_regime, gst_registration_id,
+      draft_expired_at, draft_reserved, balance_due_paise, balance_requested_at is not null as requested, total_paise,
+      (select count(*) from jsonb_array_elements(case when jsonb_typeof(shipping->'delivery'->'parcels') = 'array' then shipping->'delivery'->'parcels' else '[]'::jsonb end) p
+        join fulfillment_order f on f.id::text = p->>'fulfillmentOrderId' and f.order_id = "order".id)::int as stamped,
+      shipping #- '{delivery,parcels,0,fulfillmentOrderId}' #- '{delivery,parcels,1,fulfillmentOrderId}' as shipping
+      from "order" where id = any(${mine}) order by id`,
+    l: await sql`select id, cost_at_sale_paise, preorder, preorder_campaign_id, date_trunc('hour', preorder_ship_date) as ship from order_line where order_id = any(${mine}) order by id`,
+    p: await sql`select order_id, provider, provider_ref, provider_payment_id, status, amount_paise, purpose, error from payment where order_id = any(${mine}) order by order_id, provider, purpose, amount_paise`,
+    r: await sql`select order_id, amount_paise, reason, status, method, provider_refund_id from refund where order_id = any(${mine}) order by order_id, amount_paise`,
+    f: await sql`select f.order_id, f.location_id, f.gst_registration_id, f.position, f.status, f.needs_transfer, f.subtotal_paise, f.discount_paise, f.adjustment_paise,
+      f.shipping_paise, f.total_paise, f.tax_paise, f.tax_breakdown, f.tax_origin,
+      (select json_agg(json_build_object('line', l.order_line_id, 'q', l.quantity, 'done', l.fulfilled_quantity) order by l.order_line_id) from fulfillment_order_line l where l.fulfillment_order_id = f.id) as lines
+      from fulfillment_order f where f.order_id = any(${mine}) order by f.order_id, f.position`,
+    s: await sql`select variant_id, location_id, on_hand, reserved from inventory_level where variant_id = any(${[V1, V2, bundle?.id ?? V1]}) order by variant_id, location_id`,
+    c: await sql`select customer_id, balance_paise from store_credit_account where customer_id = any(${[m('C1'), m('C2')]}) order by customer_id`,
+    ce: await sql`select customer_id, amount_paise, balance_after_paise, kind, reason, order_id from store_credit_entry where customer_id = any(${[m('C1'), m('C2')]}) order by customer_id, created_at, amount_paise`,
+    d: await sql`select used_count from discount where id = ${disc?.id ?? NOPE2}`,
+    u: await sql`select order_id, customer_id, email, amount_paise, counted from discount_usage where order_id = any(${mine}) order by order_id`,
+    n: await sql`select order_id, body, author from order_note where order_id = any(${mine}) order by order_id, body`,
+    e: await sql`select type, payload - 'refundId' as payload from outbox_event where store_id = ${storeId} and payload->>'orderId' = any(${mine}) order by type, payload->>'orderId', payload::text`,
+  })
+  const sent = (log: unknown[]) => JSON.stringify(log)
+  const mwrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    rzpFake.ts.log.length = 0
+    rzpFake.rs.log.length = 0
+    await write(name, path, input, expect)
+    const [a, b] = [await state(oTs), await state(oRs)]
+    if (a !== b) results.push({ name: `${name}: state`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: ((at) => `differ at ${at}: ts …${a.slice(Math.max(0, at - 160), at + 200)} | rs …${b.slice(Math.max(0, at - 160), at + 200)}`)([...a].findIndex((c, i) => c !== b[i])) })
+    if (expect === 'port' && sent(rzpFake.ts.log) !== sent(rzpFake.rs.log)) {
+      results.push({ name: `${name}: Razorpay requests`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `ts ${sent(rzpFake.ts.log)} rs ${sent(rzpFake.rs.log)}`.slice(0, 600) })
+    }
+  }
+  const setV2 = async (preorder: { enabled: boolean; limit: number | null; days: number | null } | null, override: unknown) => {
+    await both(async (sql) => {
+      if (preorder) {
+        await sql`update product set preorder_enabled = ${preorder.enabled}, preorder_limit = ${preorder.limit}, preorder_ships_in_days = ${preorder.days}, preorder_campaign_id = null where id = ${savedV2?.product_id ?? NOPE2}`
+      } else if (savedV2) {
+        await sql`update product set preorder_enabled = ${savedV2.preorder_enabled}, preorder_limit = ${savedV2.preorder_limit}, preorder_ships_in_days = ${savedV2.preorder_ships_in_days}, preorder_campaign_id = ${savedV2.preorder_campaign_id} where id = ${savedV2.product_id}`
+      }
+      await sql`update variant set preorder_override = ${override === null ? null : sql.json(override as never)} where id = ${V2}`
+    })
+    await fresh()
+  }
+  // A shopper's checkout draft converted by staff.
+  await mwrite('convertDraft: checkout draft (routed again, noted code counted, order.placed)', 'orders.convertDraft', { id: m('K1') })
+  await mwrite('convertDraft: checkout draft on COD', 'orders.convertDraft', { id: m('K2') })
+  // Abroad.
+  await mwrite('convertDraft: abroad (market checks, export regime)', 'orders.convertDraft', { id: m('U1') })
+  await mwrite('convertDraft: abroad on cash on delivery (refused)', 'orders.convertDraft', { id: m('U2') })
+  // Store credit applied.
+  await mwrite('convertDraft: store credit applied (balance caps it, payment captured)', 'orders.convertDraft', { id: m('S1') })
+  await mwrite('convertDraft: store credit of another customer (refused)', 'orders.convertDraft', { id: m('S2') })
+  // Saved delivery routes.
+  await mwrite('convertDraft: two delivery routes at one location (two parcels, ids stamped)', 'orders.convertDraft', { id: m('R1') })
+  // A line without a variant.
+  await mwrite('convertDraft: a line without a variant (out of stock)', 'orders.convertDraft', { id: m('N1') })
+  // Pre-orders: a variant's own override, on hold, over the limit.
+  await setV2(null, { enabled: false })
+  await mwrite('convertDraft: variant with its own pre-order setting', 'orders.convertDraft', { id: m('P1') })
+  await setV2({ enabled: true, limit: null, days: 10 }, null)
+  await mwrite('convertDraft: pre-order past stock (parcel on hold, line marked)', 'orders.convertDraft', { id: m('P2') })
+  await setV2({ enabled: true, limit: 5, days: null }, { limit: 3 })
+  await mwrite('convertDraft: pre-order over its limit (refused per line)', 'orders.convertDraft', { id: m('P3') })
+  await setV2(null, savedV2?.preorder_override ?? null)
+  await mwrite('convertDraft: out of stock (worded per line)', 'orders.convertDraft', { id: m('X1') })
+  await mwrite('convertDraft: non-ASCII email with a code', 'orders.convertDraft', { id: m('E1') })
+  if (bundle) await mwrite('convertDraft: a bundle (held through its recipe)', 'orders.convertDraft', { id: m('B1') })
+  // Order edits.
+  const ed = (f: Record<string, unknown>) => ({ refund: 'none', requestPayment: false, ...f })
+  await mwrite('edit: more owed, payment link emailed (balance requested)', 'orders.edit', ed({ orderId: m('O1'), lines: [{ lineId: m('LO1'), quantity: 3 }], requestPayment: true }))
+  await mwrite('edit: more units than stock (out of stock, per variant)', 'orders.edit', ed({ orderId: m('O2'), lines: [{ lineId: m('LO2'), quantity: 5000 }] }))
+  if (rzpSafe) {
+    const { encryptSecret } = await import('../../../packages/core/src/index')
+    const enc = (t: string) => encryptSecret(t, process.env.SETTINGS_SECRET as string)
+    const rzpKeys = { keyId: rzpFake.FAKE_KEY_ID, keySecret: enc(rzpFake.FAKE_KEY_SECRET), webhookSecret: enc(rzpFake.FAKE_WEBHOOK_SECRET) }
+    await both(async (sql) => {
+      await sql`update store set payments = ${sql.json({ enabled: ['cod', 'razorpay'], providers: { razorpay: rzpKeys } } as never)},
+        apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}', (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["razorpay"]'::jsonb) x))
+        where id = ${storeId}`
+    })
+    await fresh()
+    await mwrite('edit: paid by Razorpay, refund to the original (gateway refund)', 'orders.edit', ed({ orderId: m('O3'), lines: [{ lineId: m('LO3'), quantity: 1 }], refund: 'original' }))
+  } else {
+    results.push({ name: 'money22: Razorpay edit refund skipped (TS adapter has no RAZORPAY_BASE_URL)', path: 'orders.edit', kind: 'port', answer: false, db: false, touched: [], ok: false, note: 'run from a checkout of rust-move' })
+  }
+  await both(async (sql) => {
+    await sql`update location set fulfils_online_orders = ${savedLoc?.fulfils_online_orders ?? false}, active = ${savedLoc?.active ?? true} where id = ${LOC}`
+    await sql`update store set payments = ${savedStore?.payments == null ? null : sql.json(savedStore.payments as never)}, apps = ${savedStore?.apps == null ? null : sql.json(savedStore.apps as never)} where id = ${storeId}`
   })
   await fresh()
 }

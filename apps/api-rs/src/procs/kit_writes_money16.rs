@@ -78,7 +78,7 @@ fn internal(why: &str) -> Out {
 
 /// After the first gateway call nothing may hand back (TS would run the refund again): a
 /// hand-back becomes a 500 and the transaction rolls back, as a later throw does in TS.
-fn seal<T>(r: R<T>, outside: bool) -> R<T> {
+pub(super) fn seal<T>(r: R<T>, outside: bool) -> R<T> {
     match r {
         Err(Out::Fallback(why)) if outside => Err(internal(&why)),
         other => other,
