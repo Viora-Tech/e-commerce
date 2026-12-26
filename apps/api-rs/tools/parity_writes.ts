@@ -9700,6 +9700,9 @@ if (want('files1') && fakeS3) {
     await row(k('I3'), k('O3'), 'tax_invoice', 'issued', 'PW/18-19/0003', snapService as never, at(7), 3, { pdf: 'pending' })
     await row(k('I4'), k('O4'), 'tax_invoice', 'cancelled', 'PW/18-19/0004', snapB2c as never, at(8), 4, { key: pdfKey(4) })
     await row(k('C1'), k('O1'), 'credit_note', 'issued', snapNote.number, snapNote as never, at(9), 1, { series: 'pwcn', key: pdfKey(5) })
+    // The app writes invoice times from JS (whole ms); a now() default keeps µs, which TS's
+    // "unchanged while rendering" check (eq on updatedAt) can never match. See the bug filed.
+    await sql`update invoice set updated_at = date_trunc('milliseconds', updated_at) where store_id = ${storeId}`
   })
   fakeS3.seed(pdfKey(1), pdf1, 'application/pdf')
   fakeS3.seed(pdfKey(2), pdf2, 'application/pdf')
