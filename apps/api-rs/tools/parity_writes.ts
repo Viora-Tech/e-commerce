@@ -6328,6 +6328,7 @@ if (want('apps8')) {
   await write('loyalty.emails', 'loyalty.emails', undefined)
   await write('search.synonyms.set', 'search.synonyms.set', { groups: [[' Mouse ', 'MICE', 'mouse'], ['pad'], ['Glass   Pad', 'glasspad', 'glass pad']] })
   await write('search.synonyms.set: clear', 'search.synonyms.set', { groups: [] })
+}
 if (want('content12') && shopifyFake) {
   // Shopify importer (unswept): the saved connection, Connect with a token and Test connection
   // against the local Shopify fake (tools/shopify_fake.ts, requests compared side by side), the
