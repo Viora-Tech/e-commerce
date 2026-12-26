@@ -7480,8 +7480,8 @@ if (want('ai2') && aiFake) {
       (${s2('C1')}, ${storeId}, 'ai2-pads', 'Ai2 pads', 'manual', 'active', ${past}, ${past})`
     await sql`insert into collection (id, store_id, handle, title, kind, rules, status, created_at, updated_at) values
       (${s2('C2')}, ${storeId}, 'ai2-auto', 'Ai2 auto', 'automatic', ${sql.json({ match: 'all', conditions: [] } as never)}, 'active', ${past}, ${past})`
-    await sql`insert into page (id, store_id, handle, title, body, published_at, created_at, updated_at) values
-      (${s2('G1')}, ${storeId}, 'ai2-shipping', 'Ai2 shipping', ${sql.json('We ship across India in three to five days.' as never)}, ${past}, ${past}, ${past})`
+    await sql`insert into page (id, store_id, handle, title, body, data, published_at, created_at, updated_at) values
+      (${s2('G1')}, ${storeId}, 'ai2-shipping', 'Ai2 shipping', ${sql.json('We ship across India in three to five days.' as never)}, '{}', ${past}, ${past}, ${past})`
     const row = (k: string, period: string, dimension: string, path: string, query: string | null, clicks: number, impressions: number, position: number) =>
       sql`insert into search_console_row (id, store_id, period, dimension, page, path, query, segment, clicks, impressions, position, fetched_at)
         values (${s2(k)}, ${storeId}, ${period}, ${dimension}, ${`${WWW}${path}`}, ${path}, ${query}, null, ${clicks}, ${impressions}, ${position}, ${past})`
