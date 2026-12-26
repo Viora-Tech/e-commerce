@@ -18,9 +18,10 @@
 //!    `runAssistant` maps the SDK's parts: `text`, `source` (running / done / failed), `proposal`,
 //!    `error`, `done`. Then the tokens (`finishAiCall`, own transaction, errors ignored).
 //! 3. The body: oRPC's event stream (`: \n\n`, then `event: message\ndata: {"json":…}` per
-//!    event, `event: done\ndata: {}` at the end). It is sent whole once the answer is finished:
-//!    api-rs has no streaming body type without a new crate (the bytes are the same as TS's, less
-//!    the keep-alive comments TS writes while it waits; see the handoff note).
+//!    event, `event: done\ndata: {}` at the end). Streamed as it happens: each event goes out
+//!    the moment it is made, and the model's words are read chunk by chunk, so the merchant sees
+//!    the answer word by word like TS (the bytes are the same, less the keep-alive comments TS
+//!    writes while it waits).
 //!
 //! Read tools live in `askai_reads_a.rs` / `askai_reads_b.rs`, proposals and approvals in
 //! `askai_actions*.rs`, shared formatting in `askai_kit.rs`; tool descriptions, JSON schemas and
@@ -94,21 +95,25 @@ fn tool_prog(name: &str) -> Option<&'static Value> {
 
 /// oRPC's event stream as it is written: the opening comment, then one `message` per event.
 struct Events {
-    buf: String,
+    out: tokio::sync::mpsc::UnboundedSender<String>,
 }
 
 impl Events {
-    fn new() -> Self {
-        Events { buf: String::from(": \n\n") }
+    fn new(out: tokio::sync::mpsc::UnboundedSender<String>) -> Self {
+        let _ = out.send(String::from(": \n\n"));
+        Events { out }
+    }
+    /// Sends one frame now; a closed browser just stops hearing (the loop still finishes and
+    /// meters the call, like TS's generator running to its end).
+    fn send(&self, s: String) {
+        let _ = self.out.send(s);
     }
     /// `event: message\ndata: <{json, meta}>` for one yielded value.
     fn push(&mut self, v: &V) {
         let mut meta = Vec::new();
         let json = rpc::encode(v, &mut Vec::new(), &mut meta);
         let data = rpc::wire(json, meta);
-        self.buf.push_str("event: message\ndata: ");
-        self.buf.push_str(&data.to_string());
-        self.buf.push_str("\n\n");
+        self.send(format!("event: message\ndata: {data}\n\n"));
     }
     fn text(&mut self, delta: &str) {
         self.push(&V::obj().set("type", "text").set("delta", delta).build());
@@ -117,15 +122,17 @@ impl Events {
         self.push(&V::obj().set("type", "error").set("message", FAILED).build());
     }
     /// The generator's end: `{ type: 'done' }`, then oRPC's `done` event for the return value.
-    fn finish(mut self) -> String {
+    fn finish(mut self) {
         self.push(&V::obj().set("type", "done").build());
-        self.buf.push_str("event: done\ndata: {}\n\n");
-        self.buf
+        self.send("event: done\ndata: {}\n\n".to_string());
     }
 }
 
-fn sse_response(body: String) -> Response {
-    let mut r = Response::new(axum::body::Body::from(body));
+fn sse_response(rx: tokio::sync::mpsc::UnboundedReceiver<String>) -> Response {
+    let stream = futures_util::stream::unfold(rx, |mut rx| async move {
+        rx.recv().await.map(|s| (Ok::<_, std::convert::Infallible>(axum::body::Bytes::from(s)), rx))
+    });
+    let mut r = Response::new(axum::body::Body::from_stream(stream));
     *r.status_mut() = StatusCode::OK;
     r.headers_mut().insert(axum::http::header::CONTENT_TYPE, axum::http::HeaderValue::from_static("text/event-stream"));
     r.headers_mut().insert("x-api-rs", axum::http::HeaderValue::from_static("1"));
@@ -133,7 +140,7 @@ fn sse_response(body: String) -> Response {
 }
 
 /// `POST /api/rpc/ai/assistant`.
-pub async fn serve(st: &crate::AppState, headers: &HeaderMap, raw: Value) -> Response {
+pub async fn serve(st: std::sync::Arc<crate::AppState>, headers: &HeaderMap, raw: Value) -> Response {
     let started = std::time::Instant::now();
     let out = answer(st, headers, raw).await;
     let tag = match &out {
@@ -144,7 +151,7 @@ pub async fn serve(st: &crate::AppState, headers: &HeaderMap, raw: Value) -> Res
     };
     println!("rpc ai.assistant {tag} {:.1}ms", started.elapsed().as_secs_f64() * 1000.0);
     match out {
-        Ok(body) => sse_response(body),
+        Ok(rx) => sse_response(rx),
         Err(o) => rpc::into_response(o),
     }
 }
@@ -167,7 +174,9 @@ async fn set_store(tx: &deadpool_postgres::Transaction<'_>, sid: &str, actor: &s
     Ok(())
 }
 
-async fn answer(st: &crate::AppState, headers: &HeaderMap, raw: Value) -> Result<String, Out> {
+async fn answer(st: std::sync::Arc<crate::AppState>, headers: &HeaderMap, raw: Value) -> Result<tokio::sync::mpsc::UnboundedReceiver<String>, Out> {
+    let st_arc = st.clone();
+    let st: &crate::AppState = &st;
     if let Some(why) = crate::step_up::refuse("ai.assistant", &raw) {
         return Err(back(why));
     }
@@ -221,7 +230,13 @@ async fn answer(st: &crate::AppState, headers: &HeaderMap, raw: Value) -> Result
         tx.commit().await.map_err(|e| Out::Err(RpcError::new("INTERNAL_SERVER_ERROR", 500, format!("{e}"))))?;
         Prepared { scope, session: session.clone(), actor: actor.clone(), input, store, call, page }
     };
-    Ok(run_loop(st, &mut client, headers, prepared).await)
+    // The loop runs on its own task so the answer streams while it works.
+    let (tx_out, rx) = tokio::sync::mpsc::unbounded_channel();
+    let headers = headers.clone();
+    tokio::spawn(async move {
+        run_loop(&st_arc, &mut client, &headers, prepared, Events::new(tx_out)).await;
+    });
+    Ok(rx)
 }
 
 // ---- page-context.ts ---------------------------------------------------------------------------
@@ -343,7 +358,7 @@ fn http() -> &'static reqwest::Client {
 
 /// One streamed request with the SDK's retry (`maxRetries: 1`: once more after 2 s on
 /// 408/409/429/5xx or a network error). Err = the step fails (TS: an `error` part).
-async fn post(p: &Provider, model: &str, body: &Value) -> Result<String, String> {
+async fn post(p: &Provider, model: &str, body: &Value) -> Result<reqwest::Response, String> {
     let mut last = String::new();
     for attempt in 0..2 {
         if attempt > 0 {
@@ -357,9 +372,8 @@ async fn post(p: &Provider, model: &str, body: &Value) -> Result<String, String>
             Err(e) => last = format!("network: {e}"),
             Ok(res) => {
                 let status = res.status().as_u16();
-                let text = res.text().await.map_err(|e| format!("model read: {e}"))?;
                 if (200..300).contains(&status) {
-                    return Ok(text);
+                    return Ok(res);
                 }
                 last = format!("model status {status}");
                 if !matches!(status, 408 | 409 | 429 | 500..=599) {
@@ -369,6 +383,14 @@ async fn post(p: &Provider, model: &str, body: &Value) -> Result<String, String>
         }
     }
     Err(last)
+}
+
+/// Takes the finished SSE blocks out of `pending` (all of it at the end of the body) and
+/// returns their `data:` frames. Bytes, so a character split across chunks stays whole.
+fn take_frames(pending: &mut Vec<u8>, end: bool) -> Vec<String> {
+    let cut = if end { pending.len() } else { pending.windows(2).rposition(|w| w == b"\n\n").map(|i| i + 2).unwrap_or(0) };
+    let done: Vec<u8> = pending.drain(..cut).collect();
+    sse_frames(&String::from_utf8_lossy(&done))
 }
 
 /// The `data:` frames of an SSE body.
@@ -492,8 +514,7 @@ fn invalid_error_text(c: &Call, offered: &[String]) -> String {
     )
 }
 
-async fn run_loop(st: &crate::AppState, client: &mut deadpool_postgres::Client, headers: &HeaderMap, p: Prepared) -> String {
-    let mut ev = Events::new();
+async fn run_loop(st: &crate::AppState, client: &mut deadpool_postgres::Client, headers: &HeaderMap, p: Prepared, mut ev: Events) {
     let scope = &p.scope;
     let env = ToolEnv {
         store_id: scope.member.store_id,
@@ -554,8 +575,8 @@ async fn run_loop(st: &crate::AppState, client: &mut deadpool_postgres::Client, 
             "prompt": prompt(&instructions, &msgs),
             "includeRawChunks": false,
         });
-        let text = match post(&call.provider, &call.model, &body).await {
-            Ok(t) => t,
+        let mut res = match post(&call.provider, &call.model, &body).await {
+            Ok(r) => r,
             Err(why) => {
                 eprintln!("askai: model request failed: {why}");
                 ev.error();
@@ -566,7 +587,22 @@ async fn run_loop(st: &crate::AppState, client: &mut deadpool_postgres::Client, 
         let mut parts: Vec<(Option<String>, Option<usize>)> = Vec::new(); // (text block id, call index)
         let mut texts: Vec<(String, String)> = Vec::new(); // (id, text)
         let mut calls: Vec<Call> = Vec::new();
-        for f in sse_frames(&text) {
+        let mut pending: Vec<u8> = Vec::new();
+        let mut read_failed = false;
+        loop {
+        let (frames, end) = match res.chunk().await {
+            Ok(Some(b)) => {
+                pending.extend(b.iter().filter(|c| **c != b'\r'));
+                (take_frames(&mut pending, false), false)
+            }
+            Ok(None) => (take_frames(&mut pending, true), true),
+            Err(e) => {
+                eprintln!("askai: model read failed: {e}");
+                read_failed = true;
+                (Vec::new(), true)
+            }
+        };
+        for f in frames {
             let Ok(v) = serde_json::from_str::<Value>(&f) else {
                 ev.error();
                 continue;
@@ -620,6 +656,14 @@ async fn run_loop(st: &crate::AppState, client: &mut deadpool_postgres::Client, 
                 "error" => ev.error(),
                 _ => {}
             }
+        }
+        if end {
+            break;
+        }
+        }
+        if read_failed {
+            ev.error();
+            break;
         }
         if calls.is_empty() {
             break;
@@ -682,7 +726,7 @@ async fn run_loop(st: &crate::AppState, client: &mut deadpool_postgres::Client, 
             }
         }
     }
-    ev.finish()
+    ev.finish();
 }
 
 /// One valid tool call in its own store transaction (TS `withStore`), committed when it
