@@ -46,7 +46,7 @@ const DEFAULT_ON: [&str; 7] = ["settings", "rewards", "recommendations", "lineIt
 const MAX_QUANTITY_GOAL: f64 = 10_000.0;
 const MAX_CARTS: i64 = 20;
 const MAX_NAME: usize = 60;
-const DRAWER_MANAGER: &str = "cart-upsell";
+pub(super) const DRAWER_MANAGER: &str = "cart-upsell";
 
 /// `normaliseSections`: every key once in its saved order (first place wins, missing keys at
 /// their default place), grouped as the tree shows them; always-on sections on.
@@ -116,7 +116,7 @@ fn schema_parse(raw: &Value) -> R<Option<Value>> {
 }
 
 /// `parseCartDrawerConfig(raw)`: the full config, or None when it does not parse.
-fn parse_config(raw: &Value) -> R<Option<Value>> {
+pub(super) fn parse_config(raw: &Value) -> R<Option<Value>> {
     let raw = if raw.is_null() { json!({}) } else { raw.clone() };
     let Some(mut c) = schema_parse(&raw)? else { return Ok(None) };
     let sections = normalise_sections(arr(&c, &["sections"]));
@@ -125,7 +125,7 @@ fn parse_config(raw: &Value) -> R<Option<Value>> {
 }
 
 /// `configOf`: the parsed config, else the default one.
-fn config_of(raw: &Value) -> R<Value> {
+pub(super) fn config_of(raw: &Value) -> R<Value> {
     match parse_config(raw)? {
         Some(c) => Ok(c),
         None => konst!("cart_drawer_defaults").get("none").cloned().ok_or_else(|| back("defaults")),
@@ -148,7 +148,7 @@ fn falsy_str(v: Option<&Value>) -> bool {
 }
 
 /// `checkComplete`: a gift, add-on or bundle without its product is refused.
-fn check_complete(d: &Value) -> R<()> {
+pub(super) fn check_complete(d: &Value) -> R<()> {
     let refuse = |label: &Value| Err(precondition(&format!("Pick the product for \"{}\" before publishing", label.as_str().unwrap_or_default())));
     for t in arr(d, &["rewards", "tiers"]) {
         let r = t.get("reward").cloned().unwrap_or(Value::Null);
@@ -170,7 +170,7 @@ fn check_complete(d: &Value) -> R<()> {
 }
 
 /// `versionBLive(b, a)`: B's look over A's money offers.
-fn version_b_live(b: &Value, a: &Value) -> Value {
+pub(super) fn version_b_live(b: &Value, a: &Value) -> Value {
     let mut out = b.clone();
     let mut rewards = a.get("rewards").cloned().unwrap_or(json!({}));
     if let Some(o) = rewards.as_object_mut() {
@@ -196,13 +196,13 @@ fn version_b_live(b: &Value, a: &Value) -> Value {
 
 // ---- rows -------------------------------------------------------------------------------------
 
-struct Drawer {
-    id: Uuid,
-    name: String,
-    draft: Value,
-    live: Option<Value>,
-    role: Option<String>,
-    created_at: chrono::DateTime<chrono::Utc>,
+pub(super) struct Drawer {
+    pub(super) id: Uuid,
+    pub(super) name: String,
+    pub(super) draft: Value,
+    pub(super) live: Option<Value>,
+    pub(super) role: Option<String>,
+    pub(super) created_at: chrono::DateTime<chrono::Utc>,
 }
 
 const DRAWER_COLS: &str = r#""id", "name", "draft", "live", "role", "created_at""#;
@@ -212,7 +212,7 @@ fn drawer(r: &Row) -> Drawer {
 }
 
 /// `drawerRows`: the main cart and Version B.
-async fn rows(ctx: &Ctx<'_>) -> R<(Option<Drawer>, Option<Drawer>)> {
+pub(super) async fn rows(ctx: &Ctx<'_>) -> R<(Option<Drawer>, Option<Drawer>)> {
     // rust-api-ok: DRAWER_COLS is a fixed column list; at most two rows (unique store+role)
     let rs = query_c(ctx, &format!(r#"select {DRAWER_COLS} from "cart_drawer" where "cart_drawer"."role" is not null"#), &[]).await?;
     let mut a = None;
@@ -228,7 +228,7 @@ async fn rows(ctx: &Ctx<'_>) -> R<(Option<Drawer>, Option<Drawer>)> {
     Ok((a, b))
 }
 
-async fn by_id(ctx: &Ctx<'_>, id: &Uuid) -> R<Option<Drawer>> {
+pub(super) async fn by_id(ctx: &Ctx<'_>, id: &Uuid) -> R<Option<Drawer>> {
     // rust-api-ok: DRAWER_COLS is a fixed column list
     Ok(query_opt_c(ctx, &format!(r#"select {DRAWER_COLS} from "cart_drawer" where "cart_drawer"."id" = $1"#), &[id]).await?.map(|r| drawer(&r)))
 }

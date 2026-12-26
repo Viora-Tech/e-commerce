@@ -1,0 +1,1 @@
+{"t":"def","inner":{"t":"obj","mode":"strip","keys":[["version",{"t":"def","inner":{"t":"enum","vals":["a","b"]},"val":"a"}]]},"val":{"version":"a"}}

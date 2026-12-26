@@ -554,6 +554,32 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("automations.listManual", Spec { required: Some("automations.run"), any: &[], write: false }),
     ("automations.testRun", Spec { required: Some("automations.write"), any: &[], write: false }),
     ("automations.publish", write("automations.publish")),
+    ("cartUpsell.state", write("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.stickyCart", write("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.themeLook", write("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.drawerColours", write("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.carts", write("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.discounts", write("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.discount", write("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.analyticsCsv", write("analytics.read")), // wave-upsell, unswept
+    ("cartUpsell.analyticsTopProducts", write("analytics.read")), // wave-upsell, unswept
+    ("cartUpsell.publish", write("discounts.write")), // wave-upsell, unswept
+    ("cartUpsell.unpublish", write("discounts.write")), // wave-upsell, unswept
+    ("cartUpsell.startTest", write("discounts.write")), // wave-upsell, unswept
+    ("cartUpsell.saveDiscount", write("discounts.write")), // wave-upsell, unswept
+    ("cartUpsell.stopSuggestions", write("discounts.write")), // wave-upsell, unswept
+    ("cartUpsell.approveSuggestion", write("discounts.write")), // wave-upsell, unswept
+    ("cartUpsell.approveAllSuggestions", write("discounts.write")), // wave-upsell, unswept
+    ("cartUpsell.saveSuggestion", write("discounts.write")), // wave-upsell, unswept
+    ("aftercare.sendBrandClaim", write("orders.write")), // wave-upsell, unswept
+    ("aftercare.answerBrandClaim", write("orders.write")), // wave-upsell, unswept
+    ("aftercare.askBrandAgain", write("orders.write")), // wave-upsell, unswept
+    ("aftercare.settleFee", write("orders.write")), // wave-upsell, unswept
+    ("aftercare.saveTest", write("orders.write")), // wave-upsell, unswept
+    ("aftercare.repair", write("orders.write")), // wave-upsell, unswept
+    ("aftercare.sendItemBack", write("orders.write")), // wave-upsell, unswept
+    ("aftercare.holdLonger", write("orders.write")), // wave-upsell, unswept
+    ("aftercare.answerOffer", write("orders.write")), // wave-upsell, unswept
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -1057,6 +1083,32 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "automations.listManual" => super::kit_writes_marketing2::list_manual(ctx, i).await,
         "automations.testRun" => super::kit_writes_marketing2::test_run(ctx, i).await,
         "automations.publish" => super::kit_writes_marketing2::publish(ctx, i).await,
+        "cartUpsell.state" => super::kit_writes_upsell1::cu_state(ctx, i).await,
+        "cartUpsell.stickyCart" => super::kit_writes_upsell1::cu_sticky_cart(ctx, i).await,
+        "cartUpsell.themeLook" => super::kit_writes_upsell1::cu_theme_look(ctx, i).await,
+        "cartUpsell.drawerColours" => super::kit_writes_upsell1::cu_drawer_colours(ctx, i).await,
+        "cartUpsell.carts" => super::kit_writes_upsell1::cu_carts(ctx, i).await,
+        "cartUpsell.discounts" => super::kit_writes_upsell1::cu_discounts(ctx, i).await,
+        "cartUpsell.discount" => super::kit_writes_upsell1::cu_discount(ctx, i).await,
+        "cartUpsell.analyticsCsv" => super::kit_writes_upsell1::cu_analytics_csv(ctx, i).await,
+        "cartUpsell.analyticsTopProducts" => super::kit_writes_upsell1::cu_analytics_top(ctx, i).await,
+        "cartUpsell.publish" => super::kit_writes_upsell1::cu_publish(ctx, i).await,
+        "cartUpsell.unpublish" => super::kit_writes_upsell1::cu_unpublish(ctx, i).await,
+        "cartUpsell.startTest" => super::kit_writes_upsell1::cu_start_test(ctx, i).await,
+        "cartUpsell.saveDiscount" => super::kit_writes_upsell1::cu_save_discount(ctx, i).await,
+        "cartUpsell.stopSuggestions" => super::kit_writes_upsell1::cu_stop_suggestions(ctx, i).await,
+        "cartUpsell.approveSuggestion" => super::kit_writes_upsell1::cu_approve_suggestion(ctx, i).await,
+        "cartUpsell.approveAllSuggestions" => super::kit_writes_upsell1::cu_approve_all(ctx, i).await,
+        "cartUpsell.saveSuggestion" => super::kit_writes_upsell1::cu_save_suggestion(ctx, i).await,
+        "aftercare.sendBrandClaim" => super::kit_writes_aftercare1::ac_send_brand_claim(ctx, i).await,
+        "aftercare.answerBrandClaim" => super::kit_writes_aftercare1::ac_answer_brand_claim(ctx, i).await,
+        "aftercare.askBrandAgain" => super::kit_writes_aftercare1::ac_ask_brand_again(ctx, i).await,
+        "aftercare.settleFee" => super::kit_writes_aftercare1::ac_settle_fee(ctx, i).await,
+        "aftercare.saveTest" => super::kit_writes_aftercare1::ac_save_test(ctx, i).await,
+        "aftercare.repair" => super::kit_writes_aftercare1::ac_repair(ctx, i).await,
+        "aftercare.sendItemBack" => super::kit_writes_aftercare1::ac_send_item_back(ctx, i).await,
+        "aftercare.holdLonger" => super::kit_writes_aftercare1::ac_hold_longer(ctx, i).await,
+        "aftercare.answerOffer" => super::kit_writes_aftercare1::ac_answer_offer(ctx, i).await,
         "staff.invite" => {
             let r = crate::ba::invites::staff_invite(ctx, &i).await;
             if let Ok(v) = &r {

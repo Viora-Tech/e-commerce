@@ -61,7 +61,7 @@ pub(super) async fn put_app(ctx: &Ctx<'_>, mut apps: Value, app: &str, value: Va
     Ok(())
 }
 
-fn entry_of<'a>(apps: &'a Value, app: &str) -> Option<&'a Value> {
+pub(super) fn entry_of<'a>(apps: &'a Value, app: &str) -> Option<&'a Value> {
     apps.get("settings").and_then(|s| s.get(app))
 }
 
@@ -101,7 +101,7 @@ pub(super) async fn cart_required(ctx: &Ctx<'_>) -> R<()> {
 
 /// `parseCartUpsellSettings(raw)`: the three parts with their defaults (any part refused: all
 /// defaults), and the drawer colours (`.optional().catch(undefined)`: a bad value is absent).
-fn parse_cart_settings(raw: Option<&Value>) -> R<(Value, Option<Value>)> {
+pub(super) fn parse_cart_settings(raw: Option<&Value>) -> R<(Value, Option<Value>)> {
     let raw = raw.filter(|v| !v.is_null()).cloned().unwrap_or(json!({}));
     match safe_parse(zprog!("cart_upsell_settings"), &raw).map_err(back)? {
         Some(parts) => {

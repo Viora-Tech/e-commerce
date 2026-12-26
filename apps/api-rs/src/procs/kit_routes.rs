@@ -431,6 +431,9 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("social.createPost", Spec { required: Some("marketing.write"), any: &[], write: true }),
     ("social.postNow", Spec { required: Some("marketing.write"), any: &[], write: true }),
     ("social.connect", Spec { required: Some("marketing.write"), any: &[], write: true }),
+    ("cartUpsell.previewLink", read("discounts.read")), // wave-upsell, unswept
+    ("cartUpsell.previewProducts", read("discounts.read")), // wave-upsell, unswept
+    ("aftercare.listBrandClaims", read("orders.read")), // wave-upsell, unswept
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option<R<V>> {
@@ -842,6 +845,9 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Option
         "social.createPost" => super::meta_social::create_post_later(ctx, i).await,
         "social.postNow" => super::meta_social::create_post_now(ctx, i).await,
         "social.connect" => super::meta_social::connect(ctx, i).await,
+        "cartUpsell.previewLink" => super::kit_writes_upsell1::cu_preview_link(ctx, i).await,
+        "cartUpsell.previewProducts" => super::kit_writes_upsell1::cu_preview_products(ctx, i).await,
+        "aftercare.listBrandClaims" => super::kit_writes_aftercare1::ac_list_brand_claims(ctx, i).await,
         _ => return super::kit_routes_b::call(ctx, path, i).await,
     })
 }

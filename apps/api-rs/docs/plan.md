@@ -1246,6 +1246,37 @@ Still on TS: anything that calls a courier, gateway, Meta, GitHub or Umami; the 
 engines (`shipping.freeAbove`, `deliveryOptions.ruleSuggestions`); `checkoutSettings.phoneCode`;
 `platform.*`, `onboarding.*`, `devEmails.*` (no store scope); `apps.*` install/uninstall; billing
 calls on the platform sales store; `dashboard.dismissCard` (answers `undefined`).
+## Wave upsell (unswept, 26 Dec): Cart drawer and aftercare
+
+`src/procs/kit_writes_upsell1.rs` + `kit_writes_aftercare1.rs`; handoff
+`docs/handoff/changes/2026-12-26-api-rs-wave-upsell.md`. Sweep sections `upsell1`, `upsell2`,
+`aftercare1`.
+
+- Cart drawer reads TS's activity log records as changes (not in its read list): `state`,
+  `stickyCart`, `themeLook`, `drawerColours`, `carts` (with per-cart stats), `discounts`,
+  `discount`, `analyticsCsv`, `analyticsTopProducts`. Rust answers them as writes and writes the
+  same `store_activity` row (`analyticsCsv` leaves the "TS reads logged as a change" list).
+- Cart drawer writes: `publish` (both versions; Version A through group 5's `write_owned`),
+  `unpublish`, `startTest`, `saveDiscount` (the builder's discount, `managed_by =
+  'cart-upsell-discount'`), `stopSuggestions`, `approveSuggestion`, `approveAllSuggestions`,
+  `saveSuggestion`. `publish` and `saveDiscount` are sensitive: while `STEP_UP_ENFORCE` is on they
+  hand back to TS's step-up gate, and a role that needs approval hands back like every write.
+- Plain reads: `previewLink` (signed like TS's `signOrderToken`), `previewProducts`.
+- Aftercare: `sendBrandClaim`, `answerBrandClaim`, `askBrandAgain`, `listBrandClaims`,
+  `settleFee`, `saveTest`, `repair`, `sendItemBack`, `holdLonger`, `answerOffer`.
+
+Hand-backs: an imported Liquid live theme (`themeLook`, `drawerColours`); a preview product in a
+pre-order campaign, not launched yet, or short of stock with pre-orders on (`buyStates`); no
+`SETTINGS_SECRET` (`previewLink`); the builder's superRefine and the brand answer's refine (TS
+answers Zod's issues); an update of a discount that is not the app's (TS 500); a brand credit that
+changes a saved replacement link (`updateReplacement`); any step that holds or releases exchange
+stock (`holdLonger` without a hold, `answerOffer` with a hold to make or release, closing a
+return that holds stock); serial units going back to sold (`sendItemBack`).
+
+Still on TS: `cartUpsell.getSuggestions` and `estimateSuggestions` (AI settings, credit
+estimate, run state), `pickSuggestions` (detached AI bulk job on the `ai-bulk` queue);
+`aftercare.get` (the claim page's whole read), `createClaim`/`createClaims` (numbering, warranty
+cover, emails), `offer` (stock holds), `sendNewItem` (makes an order).
 
 ## Fallbacks kept on purpose (TS answers)
 

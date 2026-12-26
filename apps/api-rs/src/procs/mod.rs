@@ -160,6 +160,8 @@ mod kit_writes_apps7;
 mod kit_writes_apps8;
 mod kit_writes_apps9;
 mod kit_writes_apps10;
+mod kit_writes_upsell1;
+mod kit_writes_aftercare1;
 mod kit_writes_loyalty;
 mod domains_rs;
 mod kit_writes_shopify_import;

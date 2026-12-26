@@ -987,7 +987,7 @@ impl Period {
 }
 
 /// The analytics' `Range` input (z.coerce.date + the one-year refine): (from, to, compare, carts).
-fn cart_range(i: &In) -> R<(DateTime<Utc>, DateTime<Utc>, Option<DateTime<Utc>>, Option<DateTime<Utc>>, Option<Vec<String>>)> {
+pub(super) fn cart_range(i: &In) -> R<(DateTime<Utc>, DateTime<Utc>, Option<DateTime<Utc>>, Option<DateTime<Utc>>, Option<Vec<String>>)> {
     i.object(false)?;
     let from = super::kit_batch8::coerce_date(i, "from")?;
     let to = super::kit_batch8::coerce_date(i, "to")?;
@@ -1016,6 +1016,44 @@ async fn cart_analytics_periods(ctx: &Ctx<'_>, i: &In) -> R<(Period, Period)> {
     let current = cart_period(ctx, from, to, &carts).await?;
     let previous = cart_period(ctx, compare_from, compare_to, &carts).await?;
     Ok((current, previous))
+}
+
+/// `cartUpsellCsv(current)` for `cartUpsell.analyticsCsv` (wave-upsell): the days, a blank
+/// line, then the sources, rupees with two decimals.
+pub(super) async fn cart_upsell_csv(ctx: &Ctx<'_>, i: &In) -> R<String> {
+    let (c, _) = cart_analytics_periods(ctx, i).await?;
+    let cell = |s: String| if s.contains('"') || s.contains(',') || s.contains('\n') { format!("\"{}\"", s.replace('"', "\"\"")) } else { s };
+    let mut rows: Vec<Vec<String>> = vec![vec!["Date".into(), "Drawer opens".into(), "Adds".into(), "Added revenue (INR)".into()]];
+    for d in &c.days {
+        rows.push(vec![d.day.clone(), format!("{}", d.opens), format!("{}", d.adds), format!("{:.2}", d.revenue / 100.0)]);
+    }
+    rows.push(vec![]);
+    rows.push(vec!["Source".into(), "Adds".into(), "Orders".into(), "Added revenue (INR)".into()]);
+    for s in c.sources.iter().filter(|s| s.adds > 0.0 || s.revenue > 0.0) {
+        rows.push(vec![s.source.to_string(), format!("{}", s.adds), format!("{}", s.orders), format!("{:.2}", s.revenue / 100.0)]);
+    }
+    let lines: Vec<String> = rows.into_iter().map(|r| r.into_iter().map(cell).collect::<Vec<_>>().join(",")).collect();
+    Ok(format!("{}\n", lines.join("\n")))
+}
+
+/// `cartUpsellCartStats(ctx, { from, to })` (wave-upsell): each cart with events in the period,
+/// its opens, orders and added revenue (the period folded for that cart alone).
+pub(super) async fn cart_upsell_cart_stats(ctx: &Ctx<'_>, from: DateTime<Utc>, to: DateTime<Utc>) -> R<V> {
+    let ids: Vec<String> = query_c(
+        ctx,
+        r#"select distinct e.drawer_id::text from cart_upsell_event e where e.store_id = $1 and e.drawer_id is not null and e.created_at >= $2 and e.created_at < $3"#,
+        &[&ctx.scope.member.store_id, &from, &to],
+    )
+    .await?
+    .iter()
+    .map(|r| r.get(0))
+    .collect();
+    let mut out = V::obj();
+    for id in ids {
+        let p = cart_period(ctx, from, to, &Some(vec![id.clone()])).await?;
+        out = out.set(&id, V::obj().set("opens", num(p.total.opens)).set("orders", num(p.total.orders)).set("revenuePaise", num(p.total.revenue)).build());
+    }
+    Ok(out.build())
 }
 
 /// `cartUpsell.analytics`.

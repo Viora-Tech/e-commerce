@@ -35,7 +35,7 @@ fn ids_of(d: &Value, k: &str) -> Vec<String> {
 
 /// `DiscountInputSchema`'s superRefine (with `checkProductValues` and `checkType`): any issue
 /// hands back, TS answers it.
-fn discount_refine(d: &Value) -> R<()> {
+pub(super) fn discount_refine(d: &Value) -> R<()> {
     let refuse = |why: &str| Err(back(format!("discount: {why} (Zod's superRefine, TS answers)")));
     let kind = s_at(d, "kind").unwrap_or_default();
     let method = s_at(d, "method").unwrap_or_default();
@@ -120,28 +120,28 @@ fn discount_refine(d: &Value) -> R<()> {
 }
 
 /// The `discount` columns `toRow` writes, in order, with their values.
-struct DiscountRow {
-    title: String,
-    kind: String,
-    code: Option<String>,
-    method: String,
-    value: i32,
-    min_subtotal: Option<i32>,
-    min_quantity: Option<i32>,
-    applies_to: String,
-    applies_to_ids: Value,
-    product_values: Option<Value>,
-    ty: String,
-    bxgy: Option<Value>,
-    combos: Option<Value>,
-    shipping_states: Value,
-    max_shipping: Option<i32>,
-    eligibility: String,
-    eligible_ids: Value,
-    combines_with: Value,
-    usage_limit: Option<i32>,
-    usage_per_customer: Option<i32>,
-    status: String,
+pub(super) struct DiscountRow {
+    pub(super) title: String,
+    pub(super) kind: String,
+    pub(super) code: Option<String>,
+    pub(super) method: String,
+    pub(super) value: i32,
+    pub(super) min_subtotal: Option<i32>,
+    pub(super) min_quantity: Option<i32>,
+    pub(super) applies_to: String,
+    pub(super) applies_to_ids: Value,
+    pub(super) product_values: Option<Value>,
+    pub(super) ty: String,
+    pub(super) bxgy: Option<Value>,
+    pub(super) combos: Option<Value>,
+    pub(super) shipping_states: Value,
+    pub(super) max_shipping: Option<i32>,
+    pub(super) eligibility: String,
+    pub(super) eligible_ids: Value,
+    pub(super) combines_with: Value,
+    pub(super) usage_limit: Option<i32>,
+    pub(super) usage_per_customer: Option<i32>,
+    pub(super) status: String,
 }
 
 fn opt_i32(d: &Value, k: &str) -> Option<i32> {
@@ -149,7 +149,7 @@ fn opt_i32(d: &Value, k: &str) -> Option<i32> {
 }
 
 /// `toRow` (services/discount.service.ts).
-fn to_row(d: &Value) -> DiscountRow {
+pub(super) fn to_row(d: &Value) -> DiscountRow {
     let method = s_at(d, "method").unwrap_or_default().to_string();
     let applies = s_at(d, "appliesTo").unwrap_or("all").to_string();
     let chosen = ids_of(d, "appliesToIds");
@@ -197,7 +197,7 @@ fn to_row(d: &Value) -> DiscountRow {
 }
 
 /// `assertCodeFree`: CONFLICT "Code X is already in use".
-async fn assert_code_free(ctx: &Ctx<'_>, code: &Option<String>, except: Option<Uuid>) -> R<()> {
+pub(super) async fn assert_code_free(ctx: &Ctx<'_>, code: &Option<String>, except: Option<Uuid>) -> R<()> {
     let Some(code) = code else { return Ok(()) };
     let clash = query_opt_c(ctx, r#"select "id" from "discount" where "discount"."code" = $1 limit 1"#, &[code]).await?;
     if let Some(r) = clash {

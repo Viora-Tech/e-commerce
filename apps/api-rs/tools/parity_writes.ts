@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -7306,6 +7306,7 @@ if (want('content12') && shopifyFake) {
     if (acctBefore === 0) await sql`delete from platform_account where store_id = ${storeId} and platform = 'shopify'`
   })
   await sync()
+}
 // ---- store1..store3: wave "store settings and platform" (kit_writes_store.rs, unswept) ----
 // PW_ONLY=store1: Home tiles and to-dos, the bug-report dot, Delivery options single-row calls,
 // the courier on/off switch, preview tokens, server switches, shipping profile helpers, two
@@ -7632,6 +7633,153 @@ if (want('apps9')) {
   await write('metaobjects.variantMetafields', 'metaobjects.variantMetafields', { variantIds: [V[0], V[0], NOPE] })
   await write('navigation.themePlacements', 'navigation.themePlacements', undefined)
 }
+
+// ---- wave-upsell (unswept, 26 Dec): Cart drawer reads TS logs, app discounts, analytics extras ----
+// PW_ONLY=upsell1 / upsell2 / aftercare1.
+if (want('upsell1') || want('upsell2')) {
+  await both(async (sql) => {
+    await sql`update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+      (select coalesce(jsonb_agg(distinct x), '[]'::jsonb) from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["cart-upsell"]'::jsonb) x))
+      where id = ${storeId}`
+  })
+}
+if (want('upsell1')) {
+  const u = (k: string) => fid(`up${k}`)
+  const P = ((await oTs`select id from product where store_id = ${storeId} and status = 'active' order by id limit 3`) as { id: string }[]).map((r) => r.id)
+  const [main] = (await oTs`select t.id, exists(select 1 from theme_import ti where ti.theme_id = t.id) as liquid from theme t where t.store_id = ${storeId} and t.role = 'main'`) as { id: string; liquid: boolean }[]
+  const look = main?.liquid ? 'fallback' : 'port'
+  await both(async (sql) => {
+    await sql`delete from cart_drawer where store_id = ${storeId}`
+    await sql`insert into cart_drawer (id, store_id, name, draft, live, role, created_at, updated_at, published_at) values
+      (${u('CA')}, ${storeId}, 'Main cart', ${sql.json({ settings: { title: 'Bag' } } as never)}, '{}'::jsonb, 'a', ${past}, ${past}, ${past}),
+      (${u('CC')}, ${storeId}, 'Draft one', '{}'::jsonb, null, null, ${past}, ${past}, null)`
+    await sql`insert into discount (id, store_id, title, kind, code, method, value, min_subtotal_paise, applies_to, applies_to_ids, type, status, managed_by, created_at, updated_at) values
+      (${u('D1')}, ${storeId}, 'Ten off over 1000', 'automatic', null, 'percent', 1000, 100000, 'all', '[]'::jsonb, 'order', 'active', 'cart-upsell-discount', ${past}, ${past}),
+      (${u('D2')}, ${storeId}, 'Gift', 'code', 'UPGIFT', 'percent', 10000, 50000, 'products', ${sql.json([P[0]] as never)}, 'gift', 'disabled', 'cart-upsell-discount', ${past}, ${past}),
+      (${u('D3')}, ${storeId}, 'Store code', 'code', 'UPTAKEN', 'fixed', 5000, null, 'all', '[]'::jsonb, 'order', 'active', null, ${past}, ${past})`
+    await sql`insert into cart_upsell_event (id, store_id, drawer_id, arm, kind, source, created_at) values
+      (${u('E1')}, ${storeId}, ${u('CA')}, 'a', 'open', 'drawer', ${past}),
+      (${u('E2')}, ${storeId}, ${u('CA')}, 'a', 'open', 'drawer', ${past}),
+      (${u('E3')}, ${storeId}, ${u('CC')}, 'a', 'open', 'drawer', ${past})`
+  })
+  await fresh()
+  const from = new Date(runStart - 10 * 86_400_000).toISOString()
+  const to = new Date(runStart).toISOString()
+  await write('cartUpsell.state', 'cartUpsell.state', undefined)
+  await write('cartUpsell.state: no B', 'cartUpsell.state', { version: 'b' })
+  await write('cartUpsell.state: draft cart', 'cartUpsell.state', { cartId: u('CC') })
+  await write('cartUpsell.state: deleted cart', 'cartUpsell.state', { cartId: NOPE2 })
+  await write('cartUpsell.stickyCart', 'cartUpsell.stickyCart', undefined)
+  await write('cartUpsell.drawerColours', 'cartUpsell.drawerColours', undefined, look)
+  await write('cartUpsell.themeLook', 'cartUpsell.themeLook', undefined, look)
+  await write('cartUpsell.carts', 'cartUpsell.carts', undefined)
+  await write('cartUpsell.carts: period', 'cartUpsell.carts', { from, to })
+  await write('cartUpsell.carts: backwards period (refine)', 'cartUpsell.carts', { from: to, to: from }, 'fallback')
+  await write('cartUpsell.discounts', 'cartUpsell.discounts', undefined)
+  await write('cartUpsell.discount', 'cartUpsell.discount', { id: u('D2') })
+  await write('cartUpsell.discount: not the app’s', 'cartUpsell.discount', { id: u('D3') })
+  await write('cartUpsell.saveDiscount: new, published', 'cartUpsell.saveDiscount', { form: { title: ' Big cart ', triggers: [{ kind: 'cartQuantity', quantity: 3 }], reward: { kind: 'fixed', paise: 20000 } }, publish: true })
+  await write('cartUpsell.saveDiscount: draft with a code on products', 'cartUpsell.saveDiscount', { form: { title: 'Pads', code: 'pads10', triggers: [{ kind: 'products', ids: [P[1], P[2]] }], reward: { kind: 'percent', value: 1000 } }, publish: false })
+  await write('cartUpsell.saveDiscount: update', 'cartUpsell.saveDiscount', { id: u('D1'), form: { title: 'Free shipping', triggers: [{ kind: 'cartTotal', paise: 99900 }], reward: { kind: 'freeShipping' } }, publish: true })
+  await write('cartUpsell.saveDiscount: code taken', 'cartUpsell.saveDiscount', { form: { title: 'Clash', code: 'UPTAKEN', triggers: [{ kind: 'cartTotal', paise: 10000 }], reward: { kind: 'percent', value: 500 } }, publish: true })
+  await write('cartUpsell.saveDiscount: gift on products (superRefine)', 'cartUpsell.saveDiscount', { form: { title: 'X', triggers: [{ kind: 'products', ids: [P[0]] }], reward: { kind: 'gift', productId: P[1] } }, publish: true }, 'fallback')
+  await write('cartUpsell.saveDiscount: not the app’s (TS 500)', 'cartUpsell.saveDiscount', { id: u('D3'), form: { title: 'X', triggers: [{ kind: 'cartTotal', paise: 10000 }], reward: { kind: 'percent', value: 500 } }, publish: true }, 'fallback')
+  await write('cartUpsell.analyticsCsv', 'cartUpsell.analyticsCsv', { from, to })
+  await write('cartUpsell.analyticsTopProducts', 'cartUpsell.analyticsTopProducts', { from, to, cartIds: [u('CA')] })
+  await write('cartUpsell.previewProducts', 'cartUpsell.previewProducts', { ids: [P[0], P[1], P[0]] })
+  await write('cartUpsell.previewLink: deleted cart', 'cartUpsell.previewLink', { cartId: NOPE2 })
+}
+if (want('upsell2')) {
+  const u = (k: string) => fid(`uq${k}`)
+  const P = ((await oTs`select id from product where store_id = ${storeId} and status = 'active' and not is_gift_card and not is_system_test order by id limit 4`) as { id: string }[]).map((r) => r.id)
+  const [{ user_id: UID }] = (await oTs`select user_id from session where id = 'pwparity_session'`) as { user_id: string }[]
+  await both(async (sql) => {
+    await sql`delete from cart_drawer where store_id = ${storeId}`
+    await sql`delete from cart_suggestion where store_id = ${storeId}`
+    await sql`delete from cart_suggestion_never where store_id = ${storeId}`
+    await sql`insert into cart_drawer (id, store_id, name, draft, live, role, created_at, updated_at) values
+      (${u('CA')}, ${storeId}, 'Main cart', ${sql.json({ settings: { title: 'Bag' } } as never)}, null, 'a', ${past}, ${past})`
+    await sql`insert into cart_suggestion (id, store_id, product_id, status, picks, picked_at, updated_at) values
+      (${u('S1')}, ${storeId}, ${P[0]}, 'to_check', ${sql.json([{ productId: P[1], reason: 'Goes with it' }, { productId: P[0], reason: 'self' }] as never)}, ${past}, ${past}),
+      (${u('S2')}, ${storeId}, ${P[1]}, 'to_check', ${sql.json([{ productId: P[2], reason: 'Pair' }] as never)}, ${past}, ${past}),
+      (${u('S3')}, ${storeId}, ${P[2]}, 'needs_look', ${sql.json([{ productId: NOPE, reason: 'gone' }] as never)}, ${past}, ${past})`
+    await sql`insert into cart_suggestion_never (id, store_id, product_id) values (${u('N1')}, ${storeId}, ${P[3]})`
+  })
+  await fresh()
+  await write('cartUpsell.publish: no B', 'cartUpsell.publish', { version: 'b' })
+  await write('cartUpsell.publish: main', 'cartUpsell.publish', undefined)
+  await write('cartUpsell.startTest', 'cartUpsell.startTest', undefined)
+  await write('cartUpsell.startTest: already running', 'cartUpsell.startTest', undefined)
+  await write('cartUpsell.publish: B', 'cartUpsell.publish', { version: 'b' })
+  await write('cartUpsell.unpublish: B', 'cartUpsell.unpublish', { version: 'b' })
+  await write('cartUpsell.unpublish: main', 'cartUpsell.unpublish', undefined)
+  await write('cartUpsell.stopSuggestions: nothing running', 'cartUpsell.stopSuggestions', undefined)
+  await both((sql) => sql`insert into ai_job (id, store_id, user_id, kind, status, options, total) values (${u('J1')}, ${storeId}, ${UID}, 'cartSuggestions', 'running', ${sql.json({ scope: 'all' } as never)}, 3)`)
+  await write('cartUpsell.stopSuggestions', 'cartUpsell.stopSuggestions', undefined)
+  await write('cartUpsell.approveSuggestion', 'cartUpsell.approveSuggestion', { productId: P[0] })
+  await write('cartUpsell.approveSuggestion: nothing on sale', 'cartUpsell.approveSuggestion', { productId: P[2] })
+  await write('cartUpsell.approveAllSuggestions', 'cartUpsell.approveAllSuggestions', { asOf: new Date(runStart).toISOString() })
+  await write('cartUpsell.saveSuggestion', 'cartUpsell.saveSuggestion', { productId: P[2], productIds: [P[1], P[0], P[1], P[2]] })
+  await write('cartUpsell.saveSuggestion: never list', 'cartUpsell.saveSuggestion', { productId: P[2], productIds: [P[3]] })
+  await write('cartUpsell.saveSuggestion: empty', 'cartUpsell.saveSuggestion', { productId: P[1], productIds: [] })
+  await write('cartUpsell.saveSuggestion: unknown product', 'cartUpsell.saveSuggestion', { productId: NOPE, productIds: [] })
+}
+
+// ---- wave-upsell aftercare (unswept, 26 Dec): brand claims, fee, test, repair, sent back, offers ----
+if (want('aftercare1')) {
+  const a = (k: string) => fid(`ac${k}`)
+  type L = { id: string; variant_id: string; order_id: string }
+  const lines = (await oTs`select distinct on (ol.order_id) ol.id, ol.variant_id, ol.order_id from order_line ol join "order" o on o.id = ol.order_id join variant v on v.id = ol.variant_id where o.status not in ('draft', 'cancelled') order by ol.order_id, ol.id limit 8`) as L[]
+  const [{ n: rn }] = (await oTs`select coalesce(max(number), 0)::int + 400 as n from return_request where store_id = ${storeId}`) as { n: number }[]
+  const offer = (choice: string, extra: Record<string, unknown> = {}) => ({ choice, at: new Date(runStart - 86_400_000).toISOString(), ...extra })
+  await both(async (sql) => {
+    await sql`insert into return_request (id, store_id, order_id, number, kind, status, reason, resolution, test_result, fee_paise, fee_paid_at, received_at, preferred_resolution, offer, held_stock, created_at, updated_at, requested_at) values
+      (${a('W1')}, ${storeId}, ${lines[0].order_id}, ${rn + 1}, 'warranty', 'received', 'defective', null, null, null, null, ${past}, null, null, null, ${past}, ${past}, ${past}),
+      (${a('W2')}, ${storeId}, ${lines[1].order_id}, ${rn + 2}, 'warranty', 'received', 'defective', null, 'fault', null, null, ${past}, null, null, null, ${past}, ${past}, ${past}),
+      (${a('W3')}, ${storeId}, ${lines[2].order_id}, ${rn + 3}, 'warranty', 'received', 'defective', 'repair', 'fault', 25000, null, ${past}, null, null, null, ${past}, ${past}, ${past}),
+      (${a('W4')}, ${storeId}, ${lines[3].order_id}, ${rn + 4}, 'warranty', 'rejected', 'defective', null, 'no_fault', null, null, ${past}, null, null, null, ${past}, ${past}, ${past}),
+      (${a('X1')}, ${storeId}, ${lines[4].order_id}, ${rn + 5}, 'exchange', 'requested', 'size', null, null, null, null, null, 'exchange', ${sql.json(offer('store_credit') as never)}, null, ${past}, ${past}, ${past}),
+      (${a('X2')}, ${storeId}, ${lines[5].order_id}, ${rn + 6}, 'exchange', 'requested', 'size', null, null, null, null, null, 'exchange', ${sql.json(offer('variant', { variantId: lines[5].variant_id }) as never)}, null, ${past}, ${past}, ${past}),
+      (${a('X3')}, ${storeId}, ${lines[6].order_id}, ${rn + 7}, 'exchange', 'requested', 'size', null, null, null, null, null, 'exchange', ${sql.json(offer('wait') as never)}, null, ${past}, ${past}, ${past}),
+      (${a('X4')}, ${storeId}, ${lines[7].order_id}, ${rn + 8}, 'exchange', 'approved', 'size', null, null, null, null, null, 'exchange', null, null, ${past}, ${past}, ${past})`
+    await sql`insert into return_request_line (id, store_id, return_request_id, order_line_id, quantity, restocked_quantity) values
+      (${a('L1')}, ${storeId}, ${a('W1')}, ${lines[0].id}, 1, 0),
+      (${a('L2')}, ${storeId}, ${a('W2')}, ${lines[1].id}, 1, 0),
+      (${a('L5')}, ${storeId}, ${a('X1')}, ${lines[4].id}, 1, 0),
+      (${a('L6')}, ${storeId}, ${a('X2')}, ${lines[5].id}, 1, 0)`
+  })
+  await fresh()
+  await write('aftercare.listBrandClaims: none yet', 'aftercare.listBrandClaims', undefined)
+  await write('aftercare.sendBrandClaim', 'aftercare.sendBrandClaim', { id: a('W1'), brand: ' Wooting ', askedPaise: 1500000, claimNumber: '' })
+  await write('aftercare.sendBrandClaim: again (details changed)', 'aftercare.sendBrandClaim', { id: a('W1'), brand: 'Wooting', askedPaise: 1400000, claimNumber: 'WT-9' })
+  await write('aftercare.sendBrandClaim: an exchange', 'aftercare.sendBrandClaim', { id: a('X1'), brand: 'X', askedPaise: 1 })
+  await write('aftercare.listBrandClaims', 'aftercare.listBrandClaims', undefined)
+  await write('aftercare.answerBrandClaim: approved', 'aftercare.answerBrandClaim', { id: a('W1'), approved: true, creditPaise: 900000, creditMethod: 'new_item' })
+  await write('aftercare.answerBrandClaim: approved without credit (refine)', 'aftercare.answerBrandClaim', { id: a('W1'), approved: true }, 'fallback')
+  await write('aftercare.answerBrandClaim: declined', 'aftercare.answerBrandClaim', { id: a('W1'), approved: false, reason: ' Out of warranty ', claimNumber: '' })
+  await write('aftercare.answerBrandClaim: not sent', 'aftercare.answerBrandClaim', { id: a('W2'), approved: false })
+  await write('aftercare.askBrandAgain', 'aftercare.askBrandAgain', { id: a('W1') })
+  await write('aftercare.askBrandAgain: unknown', 'aftercare.askBrandAgain', { id: NOPE })
+  await write('aftercare.saveTest', 'aftercare.saveTest', { id: a('W1'), result: 'fault', note: '  Switch chatter ' })
+  await write('aftercare.saveTest: settled', 'aftercare.saveTest', { id: a('W3'), result: 'fault' })
+  await write('aftercare.repair: no test yet', 'aftercare.repair', { id: a('X4'), pricePaise: 0 })
+  await write('aftercare.repair', 'aftercare.repair', { id: a('W2'), pricePaise: 0 })
+  await write('aftercare.repair: settled', 'aftercare.repair', { id: a('W3'), pricePaise: 100 })
+  await write('aftercare.sendItemBack: repair not paid', 'aftercare.sendItemBack', { id: a('W3'), courier: 'Delhivery' })
+  await write('aftercare.settleFee: paid', 'aftercare.settleFee', { id: a('W3'), how: 'paid' })
+  await write('aftercare.settleFee: nothing due', 'aftercare.settleFee', { id: a('W2'), how: 'waived' })
+  await write('aftercare.sendItemBack: repaired', 'aftercare.sendItemBack', { id: a('W3'), courier: ' Delhivery ', waybill: '' })
+  await write('aftercare.sendItemBack: again', 'aftercare.sendItemBack', { id: a('W3') })
+  await write('aftercare.sendItemBack: declined claim', 'aftercare.sendItemBack', { id: a('W4'), waybill: 'AWB1' })
+  await write('aftercare.answerOffer: store credit', 'aftercare.answerOffer', { id: a('X1'), yes: true })
+  await write('aftercare.answerOffer: answered', 'aftercare.answerOffer', { id: a('X1'), yes: false })
+  await write('aftercare.answerOffer: variant, not held (stock)', 'aftercare.answerOffer', { id: a('X2'), yes: true }, 'fallback')
+  await write('aftercare.answerOffer: no', 'aftercare.answerOffer', { id: a('X3'), yes: false })
+  await write('aftercare.answerOffer: a claim', 'aftercare.answerOffer', { id: a('W2'), yes: true })
+  await write('aftercare.holdLonger: nothing held (stock)', 'aftercare.holdLonger', { id: a('X4') }, 'fallback')
+  await write('aftercare.holdLonger: a claim', 'aftercare.holdLonger', { id: a('W2') })
+}
+
 for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.name}  [${r.touched.join(',')}]  ${r.ok && r.kind === 'port' ? '' : r.note.slice(0, 260)}`)
 const failed = results.filter((r) => !r.ok).length
 const ported = results.filter((r) => r.kind === 'port')
