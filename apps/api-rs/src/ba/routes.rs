@@ -846,8 +846,9 @@ async fn send_otp(db: &store::Db, _cfg: &Config, req: &Req) -> R {
         r.status = 400;
         return Ok(r);
     }
-    // `dev`: TS prints the code for the dev login page; no platform account: TS refuses.
-    let Some(platform) = mail::platform() else { return Err(fallback("no platform email sender")) };
+    // No platform account: `sendOtp` prints the code in development (and remembers it for the
+    // dev login page) and throws in production.
+    let platform = mail::platform();
     let identifier = format!("{kind}-otp-{email}");
     let now = now_ms();
     let otp = store::random_string(6, b"0123456789");
@@ -856,6 +857,18 @@ async fn send_otp(db: &store::Db, _cfg: &Config, req: &Req) -> R {
         store::delete_verification(db, &identifier).await.map_err(fb)?;
         return Ok(Reply::new().json(json!({ "success": true })));
     }
+    let Some(platform) = platform else {
+        if super::devotp::may_print_codes() {
+            println!("[otp] {kind} code for {email}: {otp}");
+            super::devotp::remember(&email, &otp);
+            return Ok(Reply::new().json(json!({ "success": true })));
+        }
+        eprintln!("sign-in code not sent: no platform email account");
+        let mut r = Reply::new();
+        r.status = 500;
+        r.body = None;
+        return Ok(r);
+    };
     if !mail::send_login_code(platform, &email, &otp).await {
         // `sendOtp` throws a plain Error: Better Auth answers 500 with no body.
         let mut r = Reply::new();
