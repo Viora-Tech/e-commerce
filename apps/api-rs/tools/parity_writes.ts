@@ -8471,6 +8471,10 @@ if (want('outside-meta') && fakes) {
     await fresh()
   }
   const run = (sqlText: string) => both((sql) => sql.unsafe(sqlText))
+  // #1966: no migration lets social_post_target.status be 'ready_manual' yet; add it on the
+  // throwaway copies only, as the fix migration would.
+  await run(`alter table social_post_target drop constraint if exists social_post_target_status_check`)
+  await run(`alter table social_post_target add constraint social_post_target_status_check check (status in ('scheduled','publishing','ready_manual','published','failed','skipped','cancelled'))`)
   // The throwaway copies come from a local DB that may predate 0325 (Meta ads results): add its
   // tables to the copies only (the SQL is CREATE ... IF NOT EXISTS).
   {
