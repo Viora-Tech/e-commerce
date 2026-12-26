@@ -12,7 +12,7 @@
  *
  *   cd packages/api && API_RS_BIN=…/api-rs.exe bun --no-env-file ../../apps/api-rs/tools/parity_writes.ts
  *
- * PW_ONLY=couriers4 (courier booking: Create shipment books on the Shiprocket/Delhivery fakes, refusal note after the rollback, DB failure after booking, plain bulk booking; run alone; unswept), leftovers3 (Apps list/connect form/test connection/install and shipping.freeAbove; unswept), leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files3 (PDFs drawn in Rust: GSTR-3B page, purchase order, delivery challan; reads existing rows, unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money18 (money round 18: draft discount check on the copied storefront evaluator, reserveDraft with stock routing, convertDraft refusals; no fakes; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
+ * PW_ONLY=money19 (money round 19: orders.replacement, orders.editPreview, orders.edit refusals, orders.quoteDraftShipping on the copied zone engine; no fakes; unswept), couriers4 (courier booking: Create shipment books on the Shiprocket/Delhivery fakes, refusal note after the rollback, DB failure after booking, plain bulk booking; run alone; unswept), leftovers3 (Apps list/connect form/test connection/install and shipping.freeAbove; unswept), leftovers2 (small calls left on TS: onboarding.start/slugAvailability/joinWaitlist, ai.status/settings/saveSettings, apps.orderStates; unswept), leftovers1 (MCP consent page: oauthConsent.request / decide, return-address encoding, auth code row; unswept), files3 (PDFs drawn in Rust: GSTR-3B page, purchase order, delivery challan; reads existing rows, unswept), files1,files2 (file downloads: GSTR-1 zip, sales register xlsx, stored invoice PDFs, bulk zip and merged PDF, theme zip, store export zip; compared by content (see fileContent), fake S3 started for them; unswept), money18 (money round 18: draft discount check on the copied storefront evaluator, reserveDraft with stock routing, convertDraft refusals; no fakes; unswept), money17 (money round 17: draft market, take over a checkout draft, hold a draft's items, pack by hand, return exchange, re-ship refusals; no fakes needed; unswept), money16 (money round 16: refund options, Cancel order, return refund / store credit; Razorpay fakes; unswept), inbox2,people3 (staff Inbox list/get/panel/send/status/assign/typing/settings/practice/facts/AI switch, Account notifications/push test/remove photo, mobile email-code sign-in; unswept), themes2 (Liquid + ammonia round: Edit code save/create/publish/publishAll, My sections save with Custom HTML, imported Theme settings; queues the theme convert job; swept 41/41), email1 (Settings → Notifications previews + staff.resendInvitation, swept 40/40; resend answers only with AUTH_MAIL_FAKE + PLATFORM_EMAIL_NAME + ADMIN_URL + AUTH_TRUSTED_ORIGINS), askai (Ask AI: ai.assistant event stream, read tools, proposals and approvals on the local fake model, only when named, unswept), upsell1,upsell2,aftercare1 (wave upsell: Cart drawer and aftercare, unswept), store1,store2,store3 (wave store settings and platform, unswept: store3 queues a BullMQ job), store4,store5 (store settings and platform round 2: courier pages, NDR queue, courier states and Test connection on the courier fake, bug report, platform console; swept 48/48), apps9 (apps rest: affiliate bank/TDS files, redeemFor, review asks/QR/widgets, A/B results, restock tags, catalogs, bulk sheet, variant fields, menu placements, unswept), search1 (notifications branding + Search & discovery writes, unswept), people1,people2,inbox1 (people and inbox: account, approvals, MCP & API, staff, session calls, quick replies/knowledge/blocks, unswept), finance1..finance5 (finance wave: GST invoices, GST products tab, purchase charges/documents/PO email, monthly expenses, profit costs, companies, company contracts, COD/RTO; unswept), content13 (marketing reads, notifications overview, automations listManual/testRun/publish, unswept), content12 (Shopify importer against the local Shopify fake tools/shopify_fake.ts, only when named, unswept), apps8 (apps group 8: affiliate reads, quantity-break extras, loyalty emails, synonyms, unswept), outside-send (sender email on the offline provider + umami.report, unswept), outside-send-ses (alone: sender email on the SES fake, unswept), outside-gsc (Google Search Console against the local Google fake, unswept), content11 (content round 11, unswept: document templates, store data page, short-link trend, template reads), content10 (content round 10, unswept: Autopilot planning on the local fake model (tools/fake_ai.ts), replace from link, theme/media/link calls), ai1 (AI calls against the local fake model tools/fake_ai.ts, only when named, unswept), apps7 (Judge.me import + loyalty points, unswept), money15 (round 15, money, gateway fakes + courier wallets, unswept), money14 (round 14, money, Razorpay fakes, unswept), money13 (round 13, money, unswept), couriers2 (courier round 2: pickups, manifest, inbound track, return pickup, RTO task, unswept), couriers1 (courier flows against the local courier fake, unswept), outside1 (kit 15 outside calls against local fakes, unswept), content9 (content round 9, unswept: file storage on a local fake S3 (tools/fake_s3.ts, only when content9 is named), design refines, runNow, web performance), content8 (content round 8, held-back calls, unswept), content7 (content round 7, BullMQ step jobs, unswept; queue keys compared on Redis dbs PW_BULL_DB_TS/RS, default 14/15), settings9-stepup (alone), settings9 (kit 15 round 11), settings8 (kit 15 round 7), apps6 (apps group 6, unswept), apps5 (apps group 5, unswept), apps4 (apps group 4, unswept), apps3 (apps group 3), apps2 (apps group 2), apps (apps group 1), catalog12 (round 12), catalog11 (round 11), catalog10 (round 10), catalog9 (group K), catalog8 (group J), orders2 (orders area round 1), settings7 (group I), settings6 (group H), customers,orderedits (groups F, G), stockdocs,pwriter (groups D, E), blog,pages,redirects,menus,policies,messages,preorder,accent (group A) and
  * content-types,themes,emails,menu-save,prefs,csv (group B) and
  * entries,metafields,collections,locations,stock,pbulk,members (group C) picks sections.
  */
@@ -6562,6 +6562,105 @@ if (want('money18')) {
   await both(async (sql) => {
     await sql`update location set fulfils_online_orders = ${savedLoc?.fulfils_online_orders ?? false}, active = ${savedLoc?.active ?? true} where id = ${LOC}`
   })
+  await fresh()
+}
+
+// PW_ONLY=money19 (round 19, unswept when written): orders.replacement (the Replacement card with
+// its profit and GST facts; logged as a change like TS), orders.editPreview (the whole plan),
+// orders.edit (its refusals; saving hands back) and orders.quoteDraftShipping (zone rates; a
+// "Calculated by courier" rate abroad hands back). No fakes. Orders, lines and payments must match
+// after every case.
+if (want('money19')) {
+  const [{ n: mn }] = (await oTs`select coalesce(max(number), 0)::int + 950 as n from "order"`) as { n: number }[]
+  const m = (k: string) => fid(`m9${k}`)
+  const courierAbroad = (await oTs`select 1 from shipping_rate r join shipping_zone z on z.id = r.zone_id
+    where z.store_id = ${storeId} and coalesce(r.courier_app_id, '') <> '' limit 1`) as unknown[]
+  const defaultProfile = (await oTs`select 1 from shipping_profile where store_id = ${storeId} and is_default limit 1`) as unknown[]
+  const quoted: 'port' | 'fallback' = defaultProfile.length > 0 ? 'port' : 'fallback'
+  await both(async (sql) => {
+    const o = (k: string, n: number, f: Record<string, unknown>) => ({ id: m(k), store_id: storeId, number: mn + n, status: 'open', payment_status: 'paid', fulfillment_status: 'unfulfilled', is_test: false, placed_at: past, imported_from: null, subtotal_paise: 1500, total_paise: 1500, email: 'm9@parity.test', ...f })
+    const orders = [
+      o('R1', 1, {}),
+      o('R2', 2, { carried_over_paise: 1500 }),
+      o('R3', 3, {}),
+      o('E1', 4, { discount_label: 'Old label', shipping_paise: 100, total_paise: 1600 }),
+      o('E2', 5, { status: 'cancelled' }),
+      o('E3', 6, { imported_from: 'shopify' }),
+      o('E4', 7, { payment_status: 'unpaid', email: null }),
+    ]
+    for (const r of orders) await sql`insert into "order" ${sql(r as never)}`
+    const line = (k: string, order: string, v: string, q: number, f: Record<string, unknown> = {}) => ({ id: m(k), store_id: storeId, order_id: m(order), variant_id: v, quantity: q, fulfilled_quantity: 0, unit_price_paise: 500, title: 'Parity M9', variant_title: 'Default Title', ...f })
+    for (const r of [
+      line('LR1', 'R1', V1, 3, { cost_at_sale_paise: 200 }),
+      line('LR2', 'R2', V1, 3),
+      line('LE1a', 'E1', V1, 2),
+      line('LE1b', 'E1', V2, 1, { fulfilled_quantity: 1 }),
+      line('LE4', 'E4', V1, 3),
+    ]) {
+      await sql`insert into order_line ${sql(r as never)}`
+    }
+    await sql`insert into order_replacement (id, store_id, order_id, replaces_order_id, reason, supplier_credit_paise, item_state, item_received_on)
+      values (${m('X1')}, ${storeId}, ${m('R2')}, ${m('R1')}, 'Faulty switch', 40000, 'received', '2026-12-20')`
+    await sql`insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, purpose)
+      values (${m('P1')}, ${storeId}, ${m('E1')}, 'manual', ${`pw_${m('P1')}`}, 'captured', 1600, 'order'),
+             (${m('P4')}, ${storeId}, ${m('E4')}, 'razorpay', ${`pw_${m('P4')}`}, 'created', 1500, 'order')`
+  })
+  await fresh()
+  const mine = ['R1', 'R2', 'R3', 'E1', 'E2', 'E3', 'E4'].map(m)
+  const state = async (sql: Sql) => JSON.stringify({
+    o: await sql`select id, status, subtotal_paise, discount_paise, shipping_paise, total_paise, discount_label, shipping_rate_name from "order" where id = any(${mine}) order by id`,
+    l: await sql`select id, quantity, unit_price_paise from order_line where order_id = any(${mine}) order by id`,
+    p: await sql`select id, status, amount_paise from payment where order_id = any(${mine}) order by id`,
+  })
+  const mwrite = async (name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') => {
+    await write(name, path, input, expect)
+    const [a, b] = [await state(oTs), await state(oRs)]
+    if (a !== b) results.push({ name: `${name}: state`, path, kind: 'port', answer: false, db: false, touched: [], ok: false, note: `ts ${a} rs ${b}`.slice(0, 600) })
+  }
+  // orders.replacement.
+  await mwrite('replacement: not linked', 'orders.replacement', { orderId: m('R3') })
+  await mwrite('replacement: unknown order', 'orders.replacement', { orderId: NOPE2 })
+  await mwrite('replacement: the new order', 'orders.replacement', { orderId: m('R2') })
+  await mwrite('replacement: the old order', 'orders.replacement', { orderId: m('R1') })
+  await mwrite('replacement: bad id (zod)', 'orders.replacement', { orderId: 'x' }, 'fallback')
+  // orders.editPreview.
+  const e1 = m('E1')
+  await mwrite('editPreview: unknown order', 'orders.editPreview', { orderId: NOPE2, lines: [{ lineId: m('LE1a'), quantity: 1 }] })
+  await mwrite('editPreview: cancelled', 'orders.editPreview', { orderId: m('E2'), lines: [] })
+  await mwrite('editPreview: imported', 'orders.editPreview', { orderId: m('E3'), lines: [] })
+  await mwrite('editPreview: nothing changed', 'orders.editPreview', { orderId: e1, lines: [{ lineId: m('LE1a'), quantity: 2 }] })
+  await mwrite('editPreview: unknown line', 'orders.editPreview', { orderId: e1, lines: [{ lineId: NOPE2, quantity: 1 }] })
+  await mwrite('editPreview: below what is packed', 'orders.editPreview', { orderId: e1, lines: [{ lineId: m('LE1b'), quantity: 0 }] })
+  await mwrite('editPreview: reprice a packed line', 'orders.editPreview', { orderId: e1, lines: [{ lineId: m('LE1b'), quantity: 1, unitPricePaise: 900 }] })
+  await mwrite('editPreview: fewer, no restock', 'orders.editPreview', { orderId: e1, lines: [{ lineId: m('LE1a'), quantity: 1, restock: false }] })
+  await mwrite('editPreview: remove, add, custom, labels', 'orders.editPreview', {
+    orderId: e1,
+    lines: [{ lineId: m('LE1a'), quantity: 0 }],
+    add: [{ variantId: V2, quantity: 2 }],
+    custom: [{ title: ' Gift wrap ', quantity: 1, unitPricePaise: 4900, taxable: false, hsCode: '' }],
+    shippingPaise: 0,
+    discountPaise: 99999,
+    discountLabel: '  ',
+    shippingLabel: ' Bluedart ',
+  })
+  await mwrite('editPreview: duplicate line ids (last wins)', 'orders.editPreview', { orderId: e1, lines: [{ lineId: m('LE1a'), quantity: 5 }, { lineId: m('LE1a'), quantity: 3, unitPricePaise: 450 }] })
+  await mwrite('editPreview: unknown variant', 'orders.editPreview', { orderId: e1, add: [{ variantId: NOPE2, quantity: 1 }] })
+  await mwrite('editPreview: everything removed', 'orders.editPreview', { orderId: m('E4'), lines: [{ lineId: m('LE4'), quantity: 0 }] })
+  await mwrite('editPreview: unpaid, no email', 'orders.editPreview', { orderId: m('E4'), lines: [{ lineId: m('LE4'), quantity: 4 }] })
+  // orders.edit: refusals, then the save hands back.
+  const ed = (f: Record<string, unknown>) => ({ refund: 'none', requestPayment: false, ...f })
+  await mwrite('edit: nothing changed', 'orders.edit', ed({ orderId: e1, lines: [] }))
+  await mwrite('edit: cancelled', 'orders.edit', ed({ orderId: m('E2') }))
+  await mwrite('edit: paying online now', 'orders.edit', ed({ orderId: m('E4'), lines: [{ lineId: m('LE4'), quantity: 4 }] }))
+  await mwrite('edit: saving (hands back)', 'orders.edit', ed({ orderId: e1, shippingLabel: 'Parity M9' }), 'fallback')
+  // orders.quoteDraftShipping.
+  const to = { countryCode: 'IN', pincode: '110001', stateCode: 'DL' }
+  await mwrite('quoteDraftShipping: no lines', 'orders.quoteDraftShipping', { lines: [], valuePaise: 0, to })
+  await mwrite('quoteDraftShipping: Delhi', 'orders.quoteDraftShipping', { lines: [{ variantId: V1, quantity: 2 }], valuePaise: 1000, to }, quoted)
+  await mwrite('quoteDraftShipping: free above, own price', 'orders.quoteDraftShipping', { lines: [{ variantId: V1, quantity: 1, unitPricePaise: 9_999_999 }], valuePaise: 9_999_999, to: { ...to, pincode: ' 400001 ', stateCode: 'MH' } }, quoted)
+  await mwrite('quoteDraftShipping: abroad', 'orders.quoteDraftShipping', { lines: [{ variantId: V1, quantity: 1 }], valuePaise: 1000, to: { countryCode: 'us', pincode: '10001', stateCode: 'NY' } }, courierAbroad.length > 0 ? 'fallback' : quoted)
+  await mwrite('quoteDraftShipping: unknown variant', 'orders.quoteDraftShipping', { lines: [{ variantId: NOPE2, quantity: 1 }], valuePaise: 0, to })
+  await mwrite('quoteDraftShipping: custom item (hands back)', 'orders.quoteDraftShipping', { lines: [{ custom: { title: 'Fee' }, quantity: 1, unitPricePaise: 100 }], valuePaise: 100, to }, 'fallback')
   await fresh()
 }
 

@@ -380,14 +380,14 @@ async fn via_original(ctx: &Ctx<'_>, p: &Held) -> R<bool> {
     Ok(gate_for(ctx, &p.provider).await?.is_some())
 }
 
-struct Options {
-    refundable: i64,
-    original: bool,
-    providers: Vec<String>,
+pub(super) struct Options {
+    pub(super) refundable: i64,
+    pub(super) original: bool,
+    pub(super) providers: Vec<String>,
 }
 
 /// `refundOptions(ctx, orderId, providers)`.
-async fn refund_options(ctx: &Ctx<'_>, order: Uuid) -> R<Options> {
+pub(super) async fn refund_options(ctx: &Ctx<'_>, order: Uuid) -> R<Options> {
     let held = held_payments(ctx, order).await?;
     let mut original = !held.is_empty();
     for p in &held {

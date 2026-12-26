@@ -4,7 +4,7 @@
 //! refusals (kit_writes_money17); the draft code check and convertDraft's refusals
 //! (kit_writes_money18). Each guard copies the TS
 //! procedure's `can(...)`; `orders.cancel`'s extra grants (`cancelNeeds`) are checked inside.
-use super::{kit_writes_money16 as m16, kit_writes_money17 as m17, kit_writes_money18 as m18, In, Spec, R};
+use super::{kit_writes_money16 as m16, kit_writes_money17 as m17, kit_writes_money18 as m18, kit_writes_money19 as m19, In, Spec, R};
 use crate::rpc::V;
 use crate::Ctx;
 
@@ -30,6 +30,11 @@ pub const ROUTES: &[(&str, Spec)] = &[
     // Round 18.
     ("orders.checkDraftDiscount", read("drafts.write")),
     ("orders.convertDraft", write("drafts.write")),
+    // Round 19. TS logs orders.replacement as a change (not in the read list).
+    ("orders.replacement", write("orders.read")),
+    ("orders.editPreview", read("orders.write")),
+    ("orders.edit", write("orders.write")),
+    ("orders.quoteDraftShipping", read("drafts.write")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -46,6 +51,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "returns.reship" => m17::returns_reship(ctx, i).await,
         "orders.checkDraftDiscount" => m18::orders_check_draft_discount(ctx, i).await,
         "orders.convertDraft" => m18::orders_convert_draft(ctx, i).await,
+        "orders.replacement" => m19::orders_replacement(ctx, i).await,
+        "orders.editPreview" => m19::orders_edit_preview(ctx, i).await,
+        "orders.edit" => m19::orders_edit(ctx, i).await,
+        "orders.quoteDraftShipping" => m19::orders_quote_draft_shipping(ctx, i).await,
         _ => return None,
     })
 }

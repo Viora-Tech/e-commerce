@@ -1443,6 +1443,22 @@ it alone: it books and packs fixture orders), against the Shiprocket and Delhive
 - Like TS, a booking the courier took is not cancelled when a later write fails (the AWB stays
   with the courier, the call is a 500 with nothing kept). TS bug #1954.
 
+## Writes, round 19: replacement card, order edit preview, draft shipping quote (unswept, 26 Dec)
+
+`kit_writes_money19.rs`, plus `sf_zone.rs` (routes in `kit_routes_money16.rs`):
+- `orders.replacement`: `replacementView` (`replacementFamily` through saved links and exchanges, the order rows, `combineReplacementProfit` on orders.profit's `profits_of`) and `replacementGst`.
+  - TS's action catalogue doesn't list it as a read, so TS writes an activity row per call (#1955). Rust writes it too; drop `record_change` when TS fixes it.
+  - `profit.rs` `OrderProfit` now carries `bits` (cost/packing/fee missing, GST estimated, live shipments, `estimated` without parcels) for the card's "imported, nothing booked here" case.
+  - Hands back: two exchanges at the same instant, a `gstr9FiledOn` Rust can't read as a day.
+- `orders.editPreview`: whole (`loadForEdit` + `planOrderEdit` + m16's `refund_options`, now `pub(super)`).
+- `orders.edit`: answers the refusals TS gives before its first write (not editable, every plan refusal, a payment on its way online; the also-needed `orders.refund` grant hands back as in m16). Saving the edit hands back.
+- `orders.quoteDraftShipping`: `sf_zone.rs` is storefront-rs `actions/checkout/zone.rs` up to `quote_profile_lines` (imports through sf_shim; the cart tail left out). Keep the two in step.
+  - Hands back: a custom item (TS books the hidden variant first, a write), a line without a variant, no default shipping profile (TS throws), and an address abroad when any profile has a "Calculated by courier" rate (TS prices it live through the courier app).
+
+Still on TS: placing a draft (`convertDraft`: `assertDraftOrderSellable`, `recordDiscountUse`, `routeAndBillDraft` with `taxParcels`, `markPreorderLines`, `unitCostSql`, `takeOrderNumber`, `spendDraftStoreCredit`, the payment row, `announceExchangeOrder`), saving an order edit (`editOrder`), courier-priced draft rates, `billing.*`.
+
+Harness section: `money19`.
+
 ## Fallbacks kept on purpose (TS answers)
 
 - `store.shell`: a store with no `store_plan` row (TS creates it), an app that decides set-up

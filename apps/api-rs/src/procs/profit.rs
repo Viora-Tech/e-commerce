@@ -638,6 +638,19 @@ pub(super) struct OrderProfit {
     pub(super) estimated: bool,
     fee_source: V,
     flags: V,
+    /// The flags the replacement card reads (`combineReplacementProfit`), plus `liveShipments`
+    /// and what `estimated` would be with no parcels.
+    pub(super) bits: ProfitBits,
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct ProfitBits {
+    pub(super) cost_missing: bool,
+    pub(super) packing_missing: bool,
+    pub(super) fee_missing: bool,
+    pub(super) gst_estimated: bool,
+    pub(super) live: f64,
+    pub(super) estimated_without_parcels: bool,
 }
 
 /// An order's facts and its profit.
@@ -1032,6 +1045,14 @@ async fn profits_chunk(ctx: &Ctx<'_>, sp: &StoreProfit, ids: &[uuid::Uuid]) -> R
                 estimated: pc.courier_estimated || pc.packing_estimated || fee_rate || conv_est,
                 fee_source,
                 flags,
+                bits: ProfitBits {
+                    cost_missing,
+                    packing_missing: pc.packing_missing,
+                    fee_missing,
+                    gst_estimated: gst_guess.is_some(),
+                    live,
+                    estimated_without_parcels: fee_rate || conv_est,
+                },
             },
         });
     }

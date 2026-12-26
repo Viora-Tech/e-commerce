@@ -121,3 +121,14 @@ For the reship cases, `store.shipping` is set to `{}` and put back afterwards.
   - Placing the order and a checkout draft hand back.
 - Not done this round: `quoteDraftShipping`, placing a draft, `orders.edit`/`editPreview`, `orders.replacement` (read), `billing.*`.
 - The section sets LOC to fulfil online orders and restores it afterwards. Routing expectations become "fallback" when V1/V2 is a bundle or may be on pre-order.
+
+## Round 19 (`PW_ONLY=money19`)
+
+New `kit_writes_money19.rs` and `sf_zone.rs`:
+- `orders.replacement`: the Replacement card, with the profit (only with `analytics.read`) and the GST facts (only with the GST invoices app). It writes TS's activity row, because the catalogue misses it as a read.
+- `orders.editPreview`: whole.
+- `orders.edit`: the refusals only (not editable, plan refusals, "paying online right now"). Saving hands back.
+- `orders.quoteDraftShipping`: the storefront's zone engine, copied as `sf_zone.rs`. It hands back custom items, a missing default profile, and courier-priced rates abroad.
+- Not done: placing a draft, saving an edit, `billing.*`.
+- The section writes its own orders, lines, a replacement link and payments. Every case also compares those orders' totals and labels, their lines and their payments.
+
