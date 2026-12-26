@@ -467,6 +467,7 @@ const plainOf = (blob: string): string | null => {
     return null
   }
 }
+const onlyPay = (process.env.PW_ONLY ?? '').split(',').includes('outside-pay')
 const onlyOrders12 = (process.env.PW_ONLY ?? '').split(',').includes('orders12')
 const mask = (v: unknown): unknown => {
   if (typeof v === 'string') {
@@ -481,6 +482,12 @@ const mask = (v: unknown): unknown => {
     // stored only as its sha256.
     if (/\/account\/login\/staff\?token=[A-Za-z0-9_-]{43}$/.test(v)) return v.replace(/token=[A-Za-z0-9_-]{43}$/, 'token=<staff-token>')
     if (onlyOrders12 && /^[0-9a-f]{64}$/.test(v)) return '<sha256>'
+    // outside-pay: Razorpay Connect makes a new random webhook secret on each copy; shown masked.
+    if (onlyPay && /^••••[A-Za-z0-9_-]{4}$/.test(v)) return '••••<last4>'
+    // outside-pay: a checkout recover link names the new cart (new id, then its signature).
+    if (/\/checkout\/recover\/[0-9a-f-]{36}\./.test(v)) {
+      return v.replace(/(\/checkout\/recover\/)([0-9a-f-]{36})\./, (m, p, id) => (newId(id) ? `${p}<newid>.` : m))
+    }
     // A connected domain's verification token is random on each copy (outside-domains).
     if (/^waimers-verify=[0-9a-f]{32}$/.test(v)) return '<token>'
     // A payment recorded by hand: `manual_<order>_<Date.now()>` (money14).
@@ -10157,28 +10164,28 @@ if (want('files5')) {
     if (ipOrder) {
       await both(async (sql) => {
         await sql`insert into shipment (id, store_id, order_id, provider, waybill, provider_ref, status, weight_grams, created_at, updated_at) values
-          (${ipIds[0]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF500000001IN', 'svc=registered;cod=129900', 'created', 1250, ${ipAt}, ${ipAt}),
-          (${ipIds[1]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF500000002IN', 'svc=speed;cod=0', 'created', null, ${ipAt}, ${ipAt}),
-          (${ipIds[2]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF500000003IN', null, 'created', 5, ${ipAt}, ${ipAt}),
-          (${ipIds[3]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF500000004IN', 'svc=speed;cod=1e3', 'created', 900, ${ipAt}, ${ipAt}),
-          (${ipIds[4]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF500000005IN', 'svc=speed;cod=0', 'cancelled', 900, ${ipAt}, ${ipAt}),
-          (${ipIds[5]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF500000005IN', 'svc=speed;cod=0', 'created', 900, ${ipAt}, ${ipAt})`
+          (${ipIds[0]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF987600001IN', 'svc=registered;cod=129900', 'created', 1250, ${ipAt}, ${ipAt}),
+          (${ipIds[1]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF987600002IN', 'svc=speed;cod=0', 'created', null, ${ipAt}, ${ipAt}),
+          (${ipIds[2]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF987600003IN', null, 'created', 5, ${ipAt}, ${ipAt}),
+          (${ipIds[3]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF987600004IN', 'svc=speed;cod=1e3', 'created', 900, ${ipAt}, ${ipAt}),
+          (${ipIds[4]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF987600005IN', 'svc=speed;cod=0', 'cancelled', 900, ${ipAt}, ${ipAt}),
+          (${ipIds[5]}, ${storeId}, ${ipOrder.id}, 'india-post', 'EF987600005IN', 'svc=speed;cod=0', 'created', 900, ${ipAt}, ${ipAt})`
       })
       await fresh()
       // India Post not connected: no customer id ("Booked at counter").
-      await write('indiaPostLabel: COD, registered, not connected', 'shipments.indiaPostLabel', { waybill: 'EF500000001IN' })
+      await write('indiaPostLabel: COD, registered, not connected', 'shipments.indiaPostLabel', { waybill: 'EF987600001IN' })
       await write('indiaPostLabel: prepaid, no weight, lower-case and spaces', 'shipments.indiaPostLabel', { waybill: '  ef500000002in ' })
-      await write('indiaPostLabel: no provider_ref', 'shipments.indiaPostLabel', { waybill: 'EF500000003IN' })
-      await write('indiaPostLabel: cod=1e3 (JS Number)', 'shipments.indiaPostLabel', { waybill: 'EF500000004IN' }, 'fallback')
-      await write('indiaPostLabel: two parcels with one number', 'shipments.indiaPostLabel', { waybill: 'EF500000005IN' }, 'fallback')
+      await write('indiaPostLabel: no provider_ref', 'shipments.indiaPostLabel', { waybill: 'EF987600003IN' })
+      await write('indiaPostLabel: cod=1e3 (JS Number)', 'shipments.indiaPostLabel', { waybill: 'EF987600004IN' }, 'fallback')
+      await write('indiaPostLabel: two parcels with one number', 'shipments.indiaPostLabel', { waybill: 'EF987600005IN' }, 'fallback')
       // Connected, with a customer id (plain text in settings: decryptProviderSettings leaves it).
       const ipInstalled = ((ipApps as { installed?: string[] } | null)?.installed ?? []).filter((a) => a !== 'india-post')
       await both(async (sql) => {
         await sql`update store set apps = ${sql.json({ ...((ipApps as object | null) ?? {}), installed: [...ipInstalled, 'india-post'] } as never)}, shipping = ${sql.json({ ...((ipShipping as object | null) ?? {}), enabled: ['india-post'], providers: { 'india-post': { originPincode: '110001', customerId: ' CUST42 ' } } } as never)} where id = ${storeId}`
       })
       await fresh()
-      await write('indiaPostLabel: connected, customer id', 'shipments.indiaPostLabel', { waybill: 'EF500000001IN' })
-      await write('indiaPostLabel: connected, prepaid', 'shipments.indiaPostLabel', { waybill: 'EF500000002IN' })
+      await write('indiaPostLabel: connected, customer id', 'shipments.indiaPostLabel', { waybill: 'EF987600001IN' })
+      await write('indiaPostLabel: connected, prepaid', 'shipments.indiaPostLabel', { waybill: 'EF987600002IN' })
       await both(async (sql) => {
         await sql`delete from shipment where id in ${sql(ipIds)}`
         await sql`update store set apps = ${ipApps === null ? null : sql.json(ipApps as never)}, shipping = ${ipShipping === null ? null : sql.json(ipShipping as never)} where id = ${storeId}`
