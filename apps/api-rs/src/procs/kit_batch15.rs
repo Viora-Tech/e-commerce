@@ -1830,8 +1830,9 @@ pub async fn theme_preview_context(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(V::obj().set("storeName", name).set("navLinks", V::A(nav_links)).set("footerColumns", V::A(columns)).build())
 }
 
-/// `themes.get` (`getTheme` + `presentOne`): the library card, or 404. A theme from before the
-/// EMI embed whose old switches `carryEmi` would carry hands back (TS adds the embed).
+/// `themes.get` (`getTheme` + `presentOne`): the library card, or 404. `carryEmi`: a theme from
+/// before the EMI embed gets it, on, from its old switches (cards `showEmi`, the product
+/// template's `showEmiHint`).
 pub async fn theme_get(ctx: &Ctx<'_>, i: In) -> R<V> {
     use super::kit_writes_content3 as c3;
     let input = parse_in(zprog!("in_theme_get"), &i)?;
@@ -1842,24 +1843,24 @@ pub async fn theme_get(ctx: &Ctx<'_>, i: In) -> R<V> {
     let row = query_opt_c(ctx, &format!(r#"select {cols} from "theme" where ("theme"."id" = $1 and "theme"."store_id" = $2)"#), &[&id, &sid])
         .await?
         .ok_or_else(|| super::kit::not_found("Theme not found"))?;
-    let settings = c3::parse_theme(&row.get::<_, Option<Value>>(4).unwrap_or(Value::Null))?;
-    let embed = settings.get("appEmbeds").and_then(|e| e.get("emi-pay-later/Offers"));
-    if !matches!(embed, Some(Value::Object(_))) {
-        if settings.get("cards").and_then(|c| c.get("showEmi")) == Some(&Value::Bool(true)) {
-            return Err(hand_back("EMI switch on cards: carryEmi adds the embed (TS answers)"));
-        }
+    let mut settings = c3::parse_theme(&row.get::<_, Option<Value>>(4).unwrap_or(Value::Null))?;
+    // `settings.appEmbeds[EMI_EMBED]` is truthy for any object (the parsed embed is one).
+    let has_embed = settings.get("appEmbeds").and_then(|e| e.get("emi-pay-later/Offers")).is_some_and(|e| !matches!(e, Value::Null | Value::Bool(false)));
+    if !has_embed {
         let product = query_opt_c(ctx, r#"select "sections" from "theme_template" where ("theme_template"."theme_id" = $1 and "theme_template"."template" = 'product' and "theme_template"."suffix" = '')"#, &[&id]).await?;
         let sections: Option<Value> = product.and_then(|r| r.get(0));
         let hint = sections.as_ref().and_then(|s| s.get("content")).and_then(Value::as_array).is_some_and(|c| {
             c.iter().any(|s| s.get("type") == Some(&Value::String("MainProduct".into())) && s.get("props").and_then(|p| p.get("showEmiHint")) == Some(&Value::Bool(true)))
         });
-        if hint {
-            return Err(hand_back("old EMI line on the product template: carryEmi adds the embed (TS answers)"));
+        let on_cards = settings.get("cards").and_then(|c| c.get("showEmi")) == Some(&Value::Bool(true));
+        if hint || on_cards {
+            let embeds = settings.get_mut("appEmbeds").and_then(Value::as_object_mut).ok_or_else(|| hand_back("appEmbeds not an object"))?;
+            embeds.insert("emi-pay-later/Offers".into(), json!({ "enabled": true, "settings": { "underPrice": hint, "onCards": on_cards } }));
         }
     }
     let facts = c3::facts_of(ctx, &id).await?;
     let secret = c3::secret_of(ctx)?;
-    c3::card(&row, &facts, secret, &sid)
+    c3::card_with(&row, &facts, secret, &sid, Some(settings))
 }
 
 // ---- Settings writes (kit 15 round 7): deletes and small saves ------------------------------

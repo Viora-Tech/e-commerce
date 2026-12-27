@@ -133,6 +133,8 @@ pub fn parse(node: &Value, input: Option<&Value>) -> Z {
             Some(v) => parse(&node["inner"], Some(v)),
         },
         "opt" => match input {
+            // zod 4 `$ZodOptional`: a defaulted inner (`.default().optional()`) still fills absence.
+            None if node["inner"]["t"] == "def" => parse(&node["inner"], None),
             None => Ok(None),
             Some(v) => parse(&node["inner"], Some(v)),
         },
@@ -374,6 +376,12 @@ pub fn parse(node: &Value, input: Option<&Value>) -> Z {
                     Ok(Some(Value::Object(out)))
                 }
                 // `normalisePhone(v) ?? v`: '' and +91 numbers come back unchanged either way.
+                (Some("phone_norm"), Some(Value::String(v))) => {
+                    if v.is_empty() {
+                        return Ok(Some(Value::String(v)));
+                    }
+                    indian_phone(&v).map(|p| Some(Value::String(p))).ok_or_else(|| ZErr::Unsupported("phone other than India (libphonenumber)".into()))
+                }
                 (Some("phone_or_self"), Some(Value::String(v))) => {
                     let b = v.as_bytes();
                     if v.is_empty() || (b.len() == 13 && v.starts_with("+91") && b[3..].iter().all(u8::is_ascii_digit)) {
@@ -654,6 +662,18 @@ fn check_hook(hook: &str, v: &Value) -> Result<bool, ZErr> {
     match (hook, v) {
         // invoices/src/settings.ts seller.gstin: '' or a valid GSTIN (validateGstin).
         ("gstin", Value::String(g)) => Ok(g.is_empty() || gstin_ok(g)),
+        // core accounts/phone.ts `v === '' || isValidPhone(v)`: '' and Indian numbers; any other
+        // number is libphonenumber's to judge (TS answers).
+        ("phone", Value::String(p)) => {
+            if p.is_empty() || indian_phone(p).is_some() {
+                Ok(true)
+            } else {
+                Err(ZErr::Unsupported("phone other than India (libphonenumber)".into()))
+            }
+        }
+        // core settings/general.ts moneyFormat: '' or isMoneyFormat (60 UTF-16 units, an
+        // {{amount...}} tag with JS `\s` and ASCII `\w`) and no < or >.
+        ("money_format", Value::String(m)) => Ok(m.is_empty() || money_format_ok(m)),
         // shipping/src/pincode.ts isValidPincode: spaces and dashes dropped, then 6 digits not
         // starting with 0. Non-ASCII text (JS `\s` differs) is TS's to judge.
         ("pincode", Value::String(p)) => {
@@ -740,6 +760,32 @@ fn check_hook(hook: &str, v: &Value) -> Result<bool, ZErr> {
         ("email_design", Value::Object(d)) => email_design_ok(d),
         _ => Err(ZErr::Unsupported(format!("check hook {hook}"))),
     }
+}
+
+/// `normalisePhone` for Indian numbers only: digits with spaces, ( ) . - and one leading +;
+/// +91 / 91 / 0 / no prefix before ten digits starting 6-9. None: not this shape (TS judges).
+fn indian_phone(t: &str) -> Option<String> {
+    let body = t.strip_prefix('+');
+    let rest = body.unwrap_or(t);
+    if rest.is_empty() || !rest.bytes().all(|b| b.is_ascii_digit() || b" ().-".contains(&b)) {
+        return None;
+    }
+    let digits: String = rest.chars().filter(char::is_ascii_digit).collect();
+    let local = match (body.is_some(), digits.len()) {
+        (true, 12) => digits.strip_prefix("91")?,
+        (false, 10) => digits.as_str(),
+        (false, 11) => digits.strip_prefix('0')?,
+        (false, 12) => digits.strip_prefix("91")?,
+        _ => return None,
+    };
+    (local.len() == 10 && matches!(local.as_bytes()[0], b'6'..=b'9')).then(|| format!("+91{local}"))
+}
+
+fn money_format_ok(m: &str) -> bool {
+    const SP: &str = "[\\t\\n\\x0B\\x0C\\r \\u{A0}\\u{1680}\\u{2000}-\\u{200A}\\u{2028}\\u{2029}\\u{202F}\\u{205F}\\u{3000}\\u{FEFF}]*";
+    static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re = RE.get_or_init(|| regex::Regex::new(&format!("\\{{\\{{{SP}amount[A-Za-z0-9_]*{SP}\\}}\\}}")).expect("money format re"));
+    m.encode_utf16().count() <= 60 && re.is_match(m) && !m.contains(['<', '>'])
 }
 
 fn gstin_ok(g: &str) -> bool {
@@ -907,6 +953,17 @@ mod tests {
         assert!(super::check_hook("gstin", &json!("27AAPFU0939F1ZV")).unwrap());
         assert!(!super::check_hook("gstin", &json!("27AAPFU0939F1ZX")).unwrap());
         assert!(super::check_hook("gstin", &json!("")).unwrap());
+        assert!(super::check_hook("phone", &json!("98765 43210")).unwrap());
+        assert!(super::check_hook("phone", &json!("")).unwrap());
+        assert!(super::check_hook("phone", &json!("+14155552671")).is_err());
+        assert_eq!(super::indian_phone("+91 98765-43210").as_deref(), Some("+919876543210"));
+        assert_eq!(super::indian_phone("09876543210").as_deref(), Some("+919876543210"));
+        assert_eq!(super::indian_phone("919876543210").as_deref(), Some("+919876543210"));
+        assert_eq!(super::indian_phone("12345"), None);
+        assert!(super::check_hook("money_format", &json!("Rs. {{amount}}")).unwrap());
+        assert!(super::check_hook("money_format", &json!("\u{20b9}{{ amount_no_decimals }}")).unwrap());
+        assert!(!super::check_hook("money_format", &json!("Rs. amount")).unwrap());
+        assert!(!super::check_hook("money_format", &json!("<b>{{amount}}</b>")).unwrap());
         assert!(super::check_hook("series_pattern", &json!("INV/{FY}/")).unwrap());
         assert!(!super::check_hook("series_pattern", &json!("INV/{FY}{FY}")).unwrap());
         assert!(!super::check_hook("series_pattern", &json!("INV {X}")).unwrap());

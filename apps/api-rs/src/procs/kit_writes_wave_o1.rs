@@ -829,6 +829,12 @@ pub async fn orders_checkout_drop_off(ctx: &Ctx<'_>, i: In) -> R<V> {
     logged(ctx, "orders.checkoutDropOff", i, r).await
 }
 
+/// `analytics.checkoutDropOff`: TS's activity log records the call (not in `NOT_A_CHANGE`).
+pub async fn analytics_checkout_drop_off(ctx: &Ctx<'_>, i: In) -> R<V> {
+    let r = super::kit_batch_b::analytics_checkout_drop_off(ctx, copy(&i)).await;
+    logged(ctx, "analytics.checkoutDropOff", i, r).await
+}
+
 /// `customerPrivacy.request`.
 pub async fn customer_privacy_request(ctx: &Ctx<'_>, i: In) -> R<V> {
     let r = super::kit_batch4::privacy_request(ctx, copy(&i)).await;

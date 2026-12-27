@@ -969,6 +969,17 @@ pub async fn theme_import_report(ctx: &Ctx<'_>, i: In) -> R<V> {
     Ok(V::obj().set("fileName", super::cell(&r, 0)).set("themeInfo", super::cell(&r, 1)).set("report", super::cell(&r, 2)).set("importedAt", super::cell(&r, 3)).build())
 }
 
+/// `themes.import.editor` (`liquidEditorInfo`): null for our own themes (no `theme_import` row).
+/// An imported theme needs its Liquid layout rendered: TS answers.
+pub async fn theme_import_editor(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let t = id(&i.uuid("themeId")?)?;
+    if query_opt_c(ctx, r#"select 1 from "theme_import" where "theme_import"."theme_id" = $1"#, &[&t]).await?.is_none() {
+        return Ok(V::Null);
+    }
+    Err(hand_back("imported theme: the Liquid layout render (TS answers)".to_string()))
+}
+
 /// `metaobjects.definition`: the definition by id or type, its entry count and filled keys.
 pub async fn metaobject_definition(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;

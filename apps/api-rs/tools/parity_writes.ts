@@ -1384,8 +1384,11 @@ if (want('pwriter') && LOC) {
   await write('products.save: duplicate variant', 'products.save', { id: PX, title: 'Parity tee 2', options: sizes, variants: [{ optionValues: ['S'], pricePaise: 1 }, { optionValues: ['S'], pricePaise: 2 }] })
   await write('products.save: deposit above price', 'products.save', { title: 'Parity pre', preorderEnabled: true, preorderPaymentMode: 'fixed', preorderDepositPaise: 5000, variants: [{ optionValues: [], pricePaise: 4000 }] })
   await write('products.save: deposit missing (zod)', 'products.save', { title: 'Parity pre', preorderEnabled: true, preorderPaymentMode: 'fixed', variants: [{ optionValues: [], pricePaise: 4000 }] }, 'fallback')
-  await write('products.save: with images', 'products.save', { title: 'Parity pic', mediaIds: [MEDIA], variants: [{ optionValues: [], pricePaise: 1 }] }, 'fallback')
-  await write('products.save: product with images', 'products.save', { id: P1, title: 'Anything', variants: [{ optionValues: [], pricePaise: 1 }] }, 'fallback')
+  await write('products.save: with images', 'products.save', { title: 'Parity pic', mediaIds: [MEDIA], variants: [{ optionValues: [], pricePaise: 1 }] })
+  await write('products.save: variant image list, one unknown', 'products.save', { title: 'Parity pic 2', mediaIds: [MEDIA, MEDIA, NOPE2], variants: [{ optionValues: [], pricePaise: 1, mediaIds: [MEDIA, NOPE2, MEDIA] }] })
+  await write('products.save: single variant image', 'products.save', { title: 'Parity pic 3', variants: [{ optionValues: [], pricePaise: 1, mediaId: MEDIA }] })
+  await write('products.save: unknown single variant image', 'products.save', { title: 'Parity pic 4', variants: [{ optionValues: [], pricePaise: 1, mediaId: NOPE2 }] })
+  await write('products.save: product with images', 'products.save', { id: P1, title: 'Anything', variants: [{ optionValues: [], pricePaise: 1 }] })
   await write('products.save: sale date', 'products.save', { title: 'Parity sale', saleStartsAt: '2027-01-01T00:00:00Z', variants: [{ optionValues: [], pricePaise: 1 }] }, 'fallback')
   await write('products.save: unknown product', 'products.save', { id: NOPE2, title: 'Ghost', variants: [{ optionValues: [], pricePaise: 1 }] }, 'fallback')
   await write('products.save: unknown campaign', 'products.save', { id: PY, title: 'Parity pack', preorderCampaignId: NOPE2, variants: [{ id: VY1, optionValues: [], pricePaise: 90000 }] })
@@ -1399,6 +1402,8 @@ if (want('pwriter') && LOC) {
   await write('duplicate: tee', 'products.duplicate', { id: PX })
   await write('duplicate: tee with stock', 'products.duplicate', { id: PX, photos: false, stock: true })
   await write('duplicate: with photos', 'products.duplicate', { id: P1 }, 'fallback')
+  // After the duplicate: P1's gallery emptied (variant images pruned with it).
+  await write('products.save: product images cleared', 'products.save', { id: P1, title: 'Anything', mediaIds: [], variants: [{ optionValues: [], pricePaise: 1 }] })
   await write('duplicate: unknown', 'products.duplicate', { id: NOPE2 }, 'fallback')
   await write('setComponents: pack of 2 tees', 'products.setComponents', { variantId: VY1, components: [{ variantId: VX1, quantity: 2 }] })
   await write('setComponents: self', 'products.setComponents', { variantId: VX1, components: [{ variantId: VX1, quantity: 1 }] })
@@ -4657,6 +4662,16 @@ if (want('content11')) {
 
   // ---- theme template reads ----
   await write('themes.templates.get: product', 'themes.templates.get', { themeId, template: 'product' })
+  // themes.get: carryEmi (old EMI switches -> the embed) is now Rust's too.
+  await write('themes.get', 'themes.get', { id: themeId })
+  await write('themes.get: unknown', 'themes.get', { id: '00000000-0000-7000-8000-00000000c011' })
+  // themes.import.editor: null for our own theme; an imported one still hands back.
+  await write('themes.import.editor: imported theme (hands back)', 'themes.import.editor', { themeId }, 'fallback')
+  const [own] = (await oTs`select id::text from theme where store_id = ${storeId} and id not in (select theme_id from theme_import) order by created_at limit 1`) as { id: string }[]
+  if (own) await write('themes.import.editor: own theme (null)', 'themes.import.editor', { themeId: own.id })
+  await write('analytics.checkoutDropOff: 30 days', 'analytics.checkoutDropOff', { range: { key: '30d' } })
+  await write('analytics.checkoutDropOff: custom', 'analytics.checkoutDropOff', { range: { key: 'custom', from: '2026-11-01', to: '2026-11-30' } })
+  await write('analytics.checkoutDropOff: default', 'analytics.checkoutDropOff', {})
   await write('themes.templates.get: home', 'themes.templates.get', { themeId, template: 'home', suffix: '' })
   await write('themes.templates.get: missing alternate', 'themes.templates.get', { themeId, template: 'product', suffix: 'c11-none' })
   await write('themes.templates.get: unknown theme', 'themes.templates.get', { themeId: NOPE, template: 'page' })
@@ -4858,10 +4873,18 @@ if (want('settings9')) {
   await write('shipping.packages.delete: again (gone)', 'shipping.packages.delete', { id: 's9-b' })
   await write('shipping.packages.delete: move to unknown', 'shipping.packages.delete', { id: 's9-c', moveTo: 'nope' })
   // Store settings.
-  // Expected fallbacks: the phone check is libphonenumber's (isValidPhone, normalisePhone) and
-  // the money-format refine is not copied, so store.updateGeneral stays with TS.
-  await write('store.updateGeneral: blanks', 'store.updateGeneral', { name: ' S9 Store ', contactEmail: '', contactPhone: '', address: { city: ' Pune ' }, timezone: 'Asia/Kolkata', gstRatePercent: 12.5 }, 'fallback')
-  await write('store.updateGeneral: email (hands back)', 'store.updateGeneral', { name: 'S9', contactEmail: 'a@b.co', contactPhone: '', address: {}, timezone: 'Asia/Kolkata' }, 'fallback')
+  // Indian phone numbers are copied; any other number is libphonenumber's (TS answers).
+  await write('store.updateGeneral: blanks', 'store.updateGeneral', { name: ' S9 Store ', contactEmail: '', contactPhone: '', address: { city: ' Pune ' }, timezone: 'Asia/Kolkata', gstRatePercent: 12.5 })
+  await write('store.updateGeneral: email', 'store.updateGeneral', { name: 'S9', contactEmail: 'a@b.co', contactPhone: '', address: {}, timezone: 'Asia/Kolkata' })
+  await write('store.updateGeneral: Indian phone', 'store.updateGeneral', { name: 'S9', contactPhone: ' 098765 43210 ', address: {}, timezone: 'Asia/Kolkata' })
+  await write('store.updateGeneral: +91 phone', 'store.updateGeneral', { name: 'S9', contactPhone: '+91 (98765) 43210', address: {} })
+  await write('store.updateGeneral: US phone (hands back)', 'store.updateGeneral', { name: 'S9', contactPhone: '+1 415 555 2671', address: {} }, 'fallback')
+  await write('store.updateGeneral: bad phone (hands back)', 'store.updateGeneral', { name: 'S9', contactPhone: '12345', address: {} }, 'fallback')
+  await write('store.updateGeneral: money format', 'store.updateGeneral', { name: 'S9', address: {}, moneyFormat: ' Rs. {{ amount_no_decimals }} ' })
+  await write('store.updateGeneral: rupee money format', 'store.updateGeneral', { name: 'S9', address: {}, moneyFormat: '\u20b9{{amount}}' })
+  await write('store.updateGeneral: bad money format (hands back)', 'store.updateGeneral', { name: 'S9', address: {}, moneyFormat: '<b>{{amount}}</b>' }, 'fallback')
+  await write('store.updateGeneral: blank GSTIN', 'store.updateGeneral', { name: 'S9', address: {}, gstin: ' ' })
+  await write('store.updateGeneral: bad GSTIN (hands back)', 'store.updateGeneral', { name: 'S9', address: {}, gstin: '27AAPFU0939F1ZX' }, 'fallback')
   // Zod refuses {} on both sides; Rust hands a refusal back so TS words the issues.
   await write('store.updateTheme: unchanged settings', 'store.updateTheme', {}, 'fallback')
   // Notification and courier settings: secrets are compared decrypted (mask's <enc:…>).

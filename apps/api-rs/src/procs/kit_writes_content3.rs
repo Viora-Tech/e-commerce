@@ -296,6 +296,11 @@ pub(super) async fn facts_of(ctx: &Ctx<'_>, theme_id: &Uuid) -> R<Facts> {
 
 /// `present(storeId, toRecord(row), facts)`.
 pub(super) fn card(row: &tokio_postgres::Row, f: &Facts, secret: &str, store_id: &Uuid) -> R<V> {
+    card_with(row, f, secret, store_id, None)
+}
+
+/// `card` with the settings already read (`themes.get` adds the carried EMI embed).
+pub(super) fn card_with(row: &tokio_postgres::Row, f: &Facts, secret: &str, store_id: &Uuid, settings: Option<Value>) -> R<V> {
     let id: Uuid = row.get(0);
     let raw: Value = row.get::<_, Option<Value>>(4).unwrap_or(Value::Null);
     let role: String = row.get(2);
@@ -309,7 +314,10 @@ pub(super) fn card(row: &tokio_postgres::Row, f: &Facts, secret: &str, store_id:
         .set("name", row.get::<_, String>(1))
         .set("role", if role == "main" { "main" } else { "unpublished" })
         .set("preset", opt_s(row.get(3)))
-        .set("settings", parse_theme(&raw)?)
+        .set("settings", match settings {
+            Some(s) => s,
+            None => parse_theme(&raw)?,
+        })
         .set("ownPacks", own.as_deref().map(strs).unwrap_or(V::Null))
         .set("thumbnailUrl", opt_s(row.get(5)))
         .set("updatedBy", opt_s(row.get(6)))

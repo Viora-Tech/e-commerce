@@ -129,6 +129,9 @@ function transform(src: string): Node {
   if (m) return { t: 'tx', hook: 'filter_truthy' }
   // `(v) => normalisePhone(v) ?? v`: Rust keeps '' and +91 numbers (normalisePhone gives them
   // back unchanged or null) and hands back anything else (libphonenumber is not copied).
+  // `(v) => (v === '' ? '' : (normalisePhone(v) ?? v))` after the `phone` refine: Rust gives ''
+  // and Indian numbers in E.164 and hands back the rest (libphonenumber is not copied).
+  if (/^\(?(\w+)\)? => \1 === "" \? "" : normalisePhone\(\1\) \?\? \1$/.test(s.replace(/\s+/g, ' ').trim())) return { t: 'tx', hook: 'phone_norm' }
   if (/^\(?(\w+)\)? => normalisePhone\(\1\) \?\? \1$/.test(s.replace(/\s+/g, ' ').trim())) return { t: 'tx', hook: 'phone_or_self' }
   return unsupported(`transform ${s.slice(0, 160)}`)
 }
@@ -234,10 +237,13 @@ type Check = { _zod: { def: Record<string, unknown> } }
 type Def = Record<string, unknown> & { shape?: Record<string, { _zod: { def: Def } }>; innerType?: { _zod: { def: Def } }; checks?: Check[] }
 const dig = (d: Def | undefined, ...path: string[]): Def | undefined =>
   path.reduce<Def | undefined>((at, k) => (k === '>' ? at?.innerType?._zod.def : at?.shape?.[k]?._zod.def), d)
-const SUPER_REFINES: { hook: string; file: string; hash: string; exports: string[]; find: (root: Def) => Check | undefined }[] = [
+const SUPER_REFINES: { hook: string; file: string; hash: string; exports: string[]; quiet?: boolean; find: (root: Def) => Check | undefined }[] = [
   { hook: 'invoice_settings', file: 'invoices/src/settings.ts', hash: 'deb90adb34e8', exports: ['InvoiceSettingsSchema'], find: (r) => r.checks?.at(-1) },
   { hook: 'workflow_definition', file: 'core/src/automations/definition.ts', hash: 'e53c2a2f9865', exports: ['WorkflowDefinitionSchema'], find: (r) => r.checks?.at(-1) },
   { hook: 'gstin', file: 'invoices/src/settings.ts', hash: '2d9e1dfb1281', exports: ['InvoiceSettingsSchema'], find: (r) => dig(r, 'seller', '>', 'gstin')?.checks?.[0] },
+  // core tax/settings.ts GstinSchema inside a procedure input (zod_input.ts exports it as S):
+  // optional, so `quiet` (inputs without a gstin key skip it).
+  { hook: 'gstin', file: 'core/src/tax/settings.ts', hash: 'de13b1605676', exports: ['S'], quiet: true, find: (r) => (dig(r, 'gstin', '>') ?? dig(r, 'gstin'))?.checks?.find((c) => c._zod.def.check === 'custom') },
   { hook: 'email_design', file: 'core/src/notifications/email-template-design.ts', hash: '6f6b9013333d', exports: ['SaveDesignInput'], find: (r) => dig(r, 'design')?.checks?.at(-1) },
 ]
 function superRefineHashes(file: string): string[] {
@@ -259,7 +265,7 @@ function superRefineHashes(file: string): string[] {
  * Named-function `.refine`s Rust copies by hand (`check_hook`), tied to the function's source:
  * `hash` is the SHA-1 (12 hex) of String(fn) without whitespace. A changed function is unsupported.
  */
-const FN_REFINES: Record<string, string> = { 'series_pattern': 'c88bb9d13450', 'filter_group': '2c947d424587', 'pincode': '37c2abf0785b', 'designable_email': '15cb39264123', 'safe_image': '9d8e120ad049', 'safe_link': 'e7e6f23ca1c2', 'https_prefix': '9d2a30218a4e' }
+const FN_REFINES: Record<string, string> = { 'series_pattern': 'c88bb9d13450', 'filter_group': '2c947d424587', 'pincode': '37c2abf0785b', 'designable_email': '15cb39264123', 'safe_image': '9d8e120ad049', 'safe_link': 'e7e6f23ca1c2', 'https_prefix': '9d2a30218a4e', 'phone': 'e1bb8933c698', 'money_format': '8dfbe221b7f1' }
 const fnHash = (fn: unknown) => new Bun.CryptoHasher('sha1').update(String(fn).replace(/\s+/g, '')).digest('hex').slice(0, 12)
 const fnHook = (fn: unknown): string | undefined => {
   if (process.env.ZOD_HASHES) console.log(`refine ${String(fn).slice(0, 40)}: ${fnHash(fn)}`)
@@ -272,6 +278,7 @@ for (const h of SUPER_REFINES) {
   if (process.env.ZOD_HASHES) console.log(`${h.file}: ${have.join(' ')}`)
   const check = h.find(schema._zod.def as Def)
   if (check && have.includes(h.hash)) hooks.set(check, h.hook)
+  else if (!check && h.quiet) continue
   else gaps.push(`superRefine hook ${h.hook}: ${check ? 'source changed (hash)' : 'not found'}`)
 }
 

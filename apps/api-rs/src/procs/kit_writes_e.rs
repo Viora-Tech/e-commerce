@@ -215,7 +215,12 @@ fn variant_cols(v: &Value, current: Option<&Value>) -> R<Vec<(&'static str, Para
     if let Some(b) = v.get("boxOwn").and_then(Value::as_bool) {
         c.push(("box_own", Box::new(b)));
     }
-    c.push(("media_id", Box::new(None::<Uuid>)));
+    // `variantRow`: the ordered list's first image wins, else the single `mediaId`.
+    let media = match v.get("mediaIds").and_then(Value::as_array) {
+        Some(list) => list.first().and_then(Value::as_str).map(str::to_string),
+        None => s_at(v, "mediaId").filter(|s| !s.is_empty()).map(str::to_string),
+    };
+    c.push(("media_id", Box::new(media.map(|m| uid(&m)).transpose()?)));
     Ok(c)
 }
 
@@ -313,24 +318,104 @@ async fn unique_handle(ctx: &Ctx<'_>, base: &str, except: Option<&Uuid>) -> R<St
     }
 }
 
-/// Any image in the write, or on the product already: TS's gallery code owns those rows.
-async fn no_images(ctx: &Ctx<'_>, w: &Value, variants: &[Value], product: Option<&Uuid>) -> R<()> {
-    let named = !strings(w, "mediaIds").is_empty()
-        || variants.iter().any(|v| s_at(v, "mediaId").is_some() || !strings(v, "mediaIds").is_empty());
-    if named {
-        return Err(back("images in the save (TS's gallery code)"));
-    }
-    if let Some(p) = product {
-        let hit = query_opt_c(
-            ctx,
-            r#"select 1 where exists (select 1 from "product_media" where "product_media"."product_id" = $1) or exists (select 1 from "variant" where "variant"."product_id" = $1 and "variant"."media_id" is not null) or exists (select 1 from "variant_media" inner join "variant" on "variant"."id" = "variant_media"."variant_id" where "variant"."product_id" = $1)"#,
-            &[p],
-        )
-        .await?;
-        if hit.is_some() {
-            return Err(back("the product has images (TS's gallery code)"));
+/// `[...new Set(ids)]`: exact ids, first occurrence wins.
+fn unique_ids(ids: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for id in ids {
+        if !out.contains(&id) {
+            out.push(id);
         }
     }
+    out
+}
+
+/// `variantMediaIds` + `mediaInStore` + `withKnownMedia`: variant images that are not this
+/// store's media are dropped; with an ordered `mediaIds` list the main image is its first known id.
+async fn with_known_media(ctx: &Ctx<'_>, variants: &[Value]) -> R<Vec<Value>> {
+    let mut named: Vec<Uuid> = Vec::new();
+    for v in variants {
+        for id in s_at(v, "mediaId").filter(|s| !s.is_empty()).into_iter().map(str::to_string).chain(strings(v, "mediaIds")) {
+            // A non-uuid id can match no media row: TS's lookup finds nothing for it.
+            if let Ok(u) = Uuid::parse_str(&id) {
+                named.push(u);
+            }
+        }
+    }
+    let known: Vec<String> = if named.is_empty() {
+        Vec::new()
+    } else {
+        query_c(ctx, r#"select "id" from "media" where "media"."id" = any($1)"#, &[&named]).await?.iter().map(|r| r.get::<_, Uuid>(0).to_string()).collect()
+    };
+    Ok(variants
+        .iter()
+        .map(|v| {
+            let mut v = v.clone();
+            if v.get("mediaIds").is_some_and(|m| !m.is_null()) {
+                let list = unique_ids(strings(&v, "mediaIds").into_iter().filter(|id| known.contains(id)));
+                v["mediaId"] = list.first().map_or(Value::Null, |f| Value::String(f.clone()));
+                v["mediaIds"] = json!(list);
+            } else if let Some(m) = s_at(&v, "mediaId").filter(|m| !m.is_empty()) {
+                if !known.iter().any(|k| k == m) {
+                    v["mediaId"] = Value::Null;
+                }
+            }
+            v
+        })
+        .collect())
+}
+
+/// `loadVariantMedia`: each variant's image ids in order; no list rows reads as its `media_id`.
+async fn load_variant_media(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<HashMap<Uuid, Vec<Uuid>>> {
+    let mut out: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+    if ids.is_empty() {
+        return Ok(out);
+    }
+    for r in query_c(ctx, r#"select "variant_id", "media_id" from "variant_media" where "variant_media"."variant_id" = any($1) order by "variant_media"."variant_id" asc, "variant_media"."position" asc"#, &[&ids]).await? {
+        out.entry(r.get(0)).or_default().push(r.get(1));
+    }
+    for r in query_c(ctx, r#"select "id", "media_id" from "variant" where "variant"."id" = any($1)"#, &[&ids]).await? {
+        let id: Uuid = r.get(0);
+        let single: Option<Uuid> = r.get(1);
+        out.entry(id).or_insert_with(|| single.into_iter().collect());
+    }
+    Ok(out)
+}
+
+/// `nextVariantMedia`: `mediaIds` wins; a single `mediaId` goes first and keeps the rest.
+fn next_variant_media(v: &Value, current: &[Uuid]) -> R<Vec<Uuid>> {
+    let mut list: Vec<Uuid> = Vec::new();
+    let mut push = |u: Uuid| {
+        if !list.contains(&u) {
+            list.push(u);
+        }
+    };
+    if v.get("mediaIds").is_some_and(|m| !m.is_null()) {
+        for id in strings(v, "mediaIds") {
+            push(uid(&id)?);
+        }
+        return Ok(list);
+    }
+    let Some(first) = s_at(v, "mediaId").filter(|s| !s.is_empty()) else { return Ok(list) };
+    push(uid(first)?);
+    for c in current {
+        push(*c);
+    }
+    Ok(list)
+}
+
+/// `writeVariantMedia` with `current` given (the column was written from the same list).
+async fn write_variant_media(ctx: &Ctx<'_>, variant: &Uuid, list: &[Uuid], current: &[Uuid]) -> R<()> {
+    if list == current {
+        return Ok(());
+    }
+    let store = ctx.scope.member.store_id;
+    exec_c(ctx, r#"delete from "variant_media" where "variant_media"."variant_id" = $1"#, &[variant]).await?;
+    for (pos, m) in list.iter().enumerate() {
+        let pos = pos as i32;
+        // rust-api-ok: NEW_ID_SQL is a fixed fragment
+        exec_c(ctx, &format!(r#"insert into "variant_media" ("id", "store_id", "variant_id", "media_id", "position") values ({NEW_ID_SQL}, $1, $2, $3, $4)"#), &[&store, variant, m, &pos]).await?;
+    }
+    exec_c(ctx, r#"update "variant" set "media_id" = $1 where "variant"."id" = $2"#, &[&list.first().copied(), variant]).await?;
     Ok(())
 }
 
@@ -541,6 +626,8 @@ async fn set_options_and_variants(ctx: &Ctx<'_>, product: &Uuid, options: &[Valu
     }
     let remove: Vec<Uuid> = existing.iter().filter(|e| !seen.contains(&e.0) && !e.2).map(|e| e.0).collect();
     let location = default_location(ctx).await?;
+    // Each variant's current image list, so a write that sends only `mediaId` keeps the rest.
+    let images = load_variant_media(ctx, &existing.iter().map(|e| e.0).collect::<Vec<_>>()).await?;
     let mut position: i32 = 0;
     let mut costed: Vec<Uuid> = Vec::new();
     for (v, m) in variants.iter().zip(matched.iter()) {
@@ -560,6 +647,8 @@ async fn set_options_and_variants(ctx: &Ctx<'_>, product: &Uuid, options: &[Valu
             if v.get("costPaise").is_some_and(|c| !c.is_null()) {
                 costed.push(*id);
             }
+            let current = images.get(id).cloned().unwrap_or_default();
+            write_variant_media(ctx, id, &next_variant_media(v, &current)?, &current).await?;
             if has(v, "stockDelta") {
                 let d = v.get("stockDelta").and_then(Value::as_i64).unwrap_or(0);
                 // A bundle has no count of its own: a change to the number it mirrors moves nothing.
@@ -595,6 +684,7 @@ async fn set_options_and_variants(ctx: &Ctx<'_>, product: &Uuid, options: &[Valu
         )
         .await?;
         link(ctx, &id, v, &lookups).await?;
+        write_variant_media(ctx, &id, &next_variant_media(v, &[])?, &[]).await?;
         if let Some(on) = v.get("onHand").and_then(Value::as_i64).filter(|n| *n != 0) {
             set_stock(ctx, &id, &location, on, "received", None).await?;
         }
@@ -606,15 +696,33 @@ async fn set_options_and_variants(ctx: &Ctx<'_>, product: &Uuid, options: &[Valu
     prune_option_values(ctx, product).await
 }
 
-/// `setProductMedia` with no images (the only case ported): clears what an image-free product
-/// holds anyway, statement for statement.
-async fn empty_gallery(ctx: &Ctx<'_>, product: &Uuid) -> R<()> {
+/// `setProductMedia`: the gallery in the given order (usable files only), then
+/// `pruneVariantMedia`: variant images no longer in it go and each main image is re-pointed.
+async fn set_product_media(ctx: &Ctx<'_>, product: &Uuid, media_ids: &[String]) -> R<()> {
+    let store = ctx.scope.member.store_id;
+    let unique = unique_ids(media_ids.iter().cloned());
+    let parsed: Vec<Uuid> = unique.iter().filter_map(|m| Uuid::parse_str(m).ok()).collect();
+    let valid: Vec<Uuid> = if parsed.is_empty() {
+        Vec::new()
+    } else {
+        query_c(ctx, r#"select "id" from "media" where ("media"."id" = any($1) and "media"."status" in ('processing', 'ready'))"#, &[&parsed]).await?.iter().map(|r| r.get(0)).collect()
+    };
+    let ordered: Vec<Uuid> = parsed.into_iter().filter(|u| valid.contains(u)).collect();
     exec_c(ctx, r#"delete from "product_media" where "product_media"."product_id" = $1"#, &[product]).await?;
+    for (pos, m) in ordered.iter().enumerate() {
+        let pos = pos as i32;
+        // rust-api-ok: NEW_ID_SQL is a fixed fragment
+        exec_c(ctx, &format!(r#"insert into "product_media" ("id", "store_id", "product_id", "media_id", "position") values ({NEW_ID_SQL}, $1, $2, $3, $4)"#), &[&store, product, m, &pos]).await?;
+    }
     let ids: Vec<Uuid> = query_c(ctx, r#"select "id" from "variant" where "variant"."product_id" = $1"#, &[product]).await?.iter().map(|r| r.get(0)).collect();
     if ids.is_empty() {
         return Ok(());
     }
-    exec_c(ctx, r#"delete from "variant_media" where "variant_media"."variant_id" = any($1)"#, &[&ids]).await?;
+    if ordered.is_empty() {
+        exec_c(ctx, r#"delete from "variant_media" where "variant_media"."variant_id" = any($1)"#, &[&ids]).await?;
+    } else {
+        exec_c(ctx, r#"delete from "variant_media" where ("variant_media"."variant_id" = any($1) and not ("variant_media"."media_id" = any($2)))"#, &[&ids, &ordered]).await?;
+    }
     exec_c(
         ctx,
         r#"update "variant" set "media_id" = (select "variant_media"."media_id" from "variant_media" where "variant_media"."variant_id" = "variant"."id" order by "variant_media"."position" limit 1) where "variant"."id" = any($1)"#,
@@ -644,7 +752,8 @@ pub(super) async fn write_product(ctx: &Ctx<'_>, id: Option<Uuid>, w: &Value, im
             w["preorderCampaignId"] = Value::Null;
         }
     }
-    no_images(ctx, &w, &variants, id.as_ref()).await?;
+    // A variant image must be this store's media; a foreign or stale id is dropped.
+    let variants = with_known_media(ctx, &variants).await?;
     let reason = s_at(&w, "inventoryReason").unwrap_or("correction").to_string();
     let status = s_at(&w, "status").unwrap_or("draft").to_string();
     let store = ctx.scope.member.store_id;
@@ -695,8 +804,8 @@ pub(super) async fn write_product(ctx: &Ctx<'_>, id: Option<Uuid>, w: &Value, im
         }
     };
     set_options_and_variants(ctx, &pid, &options, &variants, &reason).await?;
-    if has(&w, "mediaIds") {
-        empty_gallery(ctx, &pid).await?;
+    if w.get("mediaIds").is_some_and(|m| !m.is_null()) {
+        set_product_media(ctx, &pid, &strings(&w, "mediaIds")).await?;
     }
     let p = pid.to_string();
     outbox(ctx, "catalog.products_changed", json!({ "productIds": [p] })).await?;
