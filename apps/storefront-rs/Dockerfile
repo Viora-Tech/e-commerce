@@ -5,8 +5,8 @@
 # (`x-hono-forward`, apps/storefront/src/lib/storefront-rs) and answers itself on any failure.
 # Reached only from the storefront container (internal network, no Traefik route).
 #
-# Build with THIS FOLDER as the context (only Cargo.toml, Cargo.lock and src/ are needed):
-#   docker build -t vextro/storefront-rs apps/storefront-rs
+# Build with the REPO ROOT as the context (as the deploy platform does):
+#   docker build -f apps/storefront-rs/Dockerfile -t koomerce/storefront-rs .
 #
 # Runtime env: DATABASE_URL (the `app` role), DATABASE_URL_DIRECT when DATABASE_URL is pooled
 # (LISTEN needs a real session), SETTINGS_SECRET (the storefront's), TRUSTED_PROXY (the
@@ -16,12 +16,14 @@
 FROM rust:1-slim-bookworm AS builder
 WORKDIR /src
 # Dependencies first, in their own layer: a source change does not rebuild them.
-COPY Cargo.toml Cargo.lock ./
+COPY apps/storefront-rs/Cargo.toml apps/storefront-rs/Cargo.lock ./
 RUN mkdir src && echo 'fn main() {}' > src/main.rs \
   && cargo build --release --locked \
   && rm -rf src target/release/deps/storefront_rs* target/release/storefront-rs*
-COPY src ./src
-RUN cargo build --release --locked && strip target/release/storefront-rs
+COPY apps/storefront-rs/src ./src
+# COPY keeps the checkout's older file times: touch main.rs or cargo keeps the empty placeholder.
+RUN touch src/main.rs && cargo build --release --locked && strip target/release/storefront-rs \
+  && test "$(stat -c%s target/release/storefront-rs)" -gt 5000000
 
 # --- Run: glibc + CA certs only, no shell, non-root -----------------------------------------
 FROM gcr.io/distroless/cc-debian12:nonroot
