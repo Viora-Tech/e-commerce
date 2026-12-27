@@ -10640,7 +10640,7 @@ if (want('files5') && fakeS3) {
 // "Ref <first 8 hex>", and "Printed <time>" can cross a minute between the two calls:
 //   if (v.includes('Pickup manifest')) return v.replace(/Ref [0-9A-F]{8}/g, 'Ref <ref>').replace(/Printed \d{1,2} [A-Za-z]{3,4} \d{4}, \d{1,2}:\d{2} [ap]m/g, 'Printed <time>')
 // (put it before the newId check in mask's string branch).
-{
+if (want('files5') && fakeS3) {
   // Parcels with an order, not cancelled, oldest first (same ids on both copies).
   const mships = (await oTs`select s.id, s.provider, s.order_id from shipment s join "order" o on o.id = s.order_id where s.store_id = ${storeId} and s.status <> 'cancelled' order by s.created_at, s.id limit 6`) as { id: string; provider: string; order_id: string }[]
   const mIds = mships.map((m) => m.id)
@@ -10654,7 +10654,7 @@ if (want('files5') && fakeS3) {
     const prov = mships[0]?.provider as string
     await both(async (sql) => {
       await sql`delete from shipment_manifest where id = ${fixed}`
-      await sql`insert into shipment_manifest (id, store_id, provider, pickup_id, shipment_ids, created_at) values (${fixed}, ${storeId}, ${prov}, null, ${sql.array(two, 'uuid')}, now() - interval '1 day')`
+      await sql`insert into shipment_manifest (id, store_id, provider, pickup_id, shipment_ids, created_at) values (${fixed}, ${storeId}, ${prov}, null, ${`{${two.join(',')}}`}::uuid[], now() - interval '1 day')`
     })
     await fresh()
     await write('manifestSheet: chosen two, manifest on file (reused, any order)', 'shipments.manifestSheet', { shipmentIds: [two[1], two[0]] })

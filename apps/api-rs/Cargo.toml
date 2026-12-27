@@ -12,7 +12,7 @@ deadpool-postgres = "0.14"
 uuid = "1"
 chrono = { version = "0.4", default-features = false, features = ["std", "clock"] }
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 bytes = "1"
 futures-util = { version = "0.3", default-features = false }
 hmac = "0.12"
