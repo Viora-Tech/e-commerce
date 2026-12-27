@@ -233,6 +233,7 @@ mod files_gst;
 mod files_misc;
 mod pdf_font;
 mod pdf_draw;
+mod pdf_linebreak;
 mod pdf_docs;
 mod pdf_po;
 mod pdf_invoice;

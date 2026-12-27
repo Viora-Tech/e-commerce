@@ -7,8 +7,7 @@
 //! - `shipments.labelSheet` (`printLabelSheet` + core `mergeLabelSheet`) in every paper: the
 //!   thermal ones trim each label to its drawing with files5_pdfbounds.rs (files round 5).
 //!
-//! A PNG/JPEG label, or a contract pdf_draw refuses (a paragraph of 3+ lines on a contract that
-//! breaks pages, a break too close to call), hands back before any write and before the heavy
+//! A PNG/JPEG label, or a contract pdf_draw refuses (a page break too close to call), hands back before any write and before the heavy
 //! budget.
 //! Devanagari and CJK text is shaped in pdf_draw.rs like react-pdf's font fallback.
 use super::pdf_draw::{bx, has_cjk, render, st, stack, tx, Abs, PageSpec, N, Rgb, TA};

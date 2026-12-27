@@ -12,9 +12,8 @@
 //! padding, border and margin, and `render` texts given the page number and the page count. A
 //! break decided within `TIGHT` points of the edge refuses (`Err`): a hair of line-height
 //! difference could flip it, so the caller hands the document back to TS.
-//! Lines break greedily, not with textkit's Knuth-Plass: the two agree up to 2 lines a paragraph,
-//! so a document with a paragraph of 3+ lines keeps the old rule (one page per `<Page>` with 6%
-//! to spare, else `Err`).
+//! Lines break like textkit's `linebreaker` (Knuth & Plass, pdf_linebreak.rs), so paragraphs
+//! wrap, and pages break, where they do in TS.
 //!
 //! Text goes the way textkit takes it: each character to the first face of the stack that has
 //! it (`fontSubstitution`, the stack's last face when none has), each run of one face shaped
@@ -436,6 +435,60 @@ pub(super) fn has_cjk(text: &str) -> bool {
     text.chars().any(|c| matches!(c as u32, 0x2E80..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF))
 }
 
+/// The script a glyph's text is in, as textkit's `scriptItemizer` splits runs: None for
+/// characters of no script (spaces, digits, punctuation), which stay in the run before them.
+fn script_of(text: &str) -> Option<u32> {
+    let c = text.chars().next()?;
+    if !c.is_alphabetic() && !matches!(c as u32, 0x900..=0x97F) {
+        return None;
+    }
+    let u = c as u32;
+    Some(match u {
+        0..=0x24F | 0x1E00..=0x1EFF => 1,
+        0x370..=0x3FF => 2,
+        0x400..=0x52F => 3,
+        0x900..=0x97F | 0xA8E0..=0xA8FF => 4,
+        0x2E80..=0x9FFF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF => 5,
+        _ => 0x10000 + (u >> 7),
+    })
+}
+
+/// `wrapWords`: the paragraph's glyphs split into runs of one face and one script, each run
+/// into words and runs of spaces.
+fn syllables(gl: &[G]) -> Vec<super::pdf_linebreak::Syl> {
+    let mut out: Vec<super::pdf_linebreak::Syl> = Vec::new();
+    let mut run_face = usize::MAX;
+    let mut run_script: Option<u32> = None;
+    let mut prev_space: Option<bool> = None;
+    for (i, g) in gl.iter().enumerate() {
+        let sc = script_of(&g.text);
+        let mut new_run = g.face != run_face;
+        if let Some(s) = sc {
+            if run_script.is_some_and(|r| r != s) {
+                new_run = true;
+            }
+            run_script = Some(s);
+        }
+        if g.face != run_face {
+            run_face = g.face;
+        }
+        let same = !new_run && prev_space == Some(g.space);
+        if same {
+            if let Some(last) = out.last_mut() {
+                last.w += g.adv as f64;
+                last.end = i + 1;
+                if g.space && g.brk {
+                    last.one_space = false;
+                }
+            }
+        } else {
+            out.push(super::pdf_linebreak::Syl { space: g.space, one_space: g.space, w: g.adv as f64, end: i + 1 });
+        }
+        prev_space = Some(g.space);
+    }
+    out
+}
+
 struct Ctx<'a> {
     f: &'a Fonts,
     /// `fontStack` added Noto Sans SC.
@@ -446,10 +499,6 @@ struct Ctx<'a> {
     total: Option<usize>,
     /// The closest any break decision came to its edge.
     tight: f32,
-    /// A paragraph broke into 3 or more lines. textkit breaks lines with Knuth-Plass (best fit
-    /// over the paragraph); our greedy breaks agree with it up to 2 lines, not always past that,
-    /// so such a paragraph can be a line taller or shorter in TS.
-    long_para: bool,
 }
 
 /// The characters each glyph of one shaped cluster stands for, as fontkit tracks `codePoints`:
@@ -598,43 +647,32 @@ impl Ctx<'_> {
         (ts.lh.unwrap_or(h), asc)
     }
 
-    /// The text broken into lines no wider than `width` (greedy, at spaces; a word wider than
-    /// the line breaks between clusters, as textkit does with hyphenation off). Widths are the
-    /// shaped advances.
+    /// The text broken into lines of `width` as textkit breaks them: paragraphs at `\n`
+    /// (`splitParagraphs`: a text ending in `\n` has no empty last paragraph, an empty one in
+    /// between is an empty line), each paragraph through pdf_linebreak.rs (Knuth & Plass on the
+    /// shaped advances). A word wider than the line overflows it, as in textkit.
     fn lines(&mut self, ts: &TS, text: &str, width: f32) -> Vec<Line> {
         let mut out = Vec::new();
-        for para in text.split('\n') {
-            let first = out.len();
+        if text.is_empty() {
+            return out;
+        }
+        let body = text.strip_suffix('\n').unwrap_or(text);
+        for para in body.split('\n') {
             let gl = self.shape(ts, para);
+            let syls = syllables(&gl);
+            let nodes = super::pdf_linebreak::nodes(&syls);
             let mut start = 0;
-            while start < gl.len() {
-                // Find the break.
-                let mut w = 0.0;
-                let mut end = start;
-                let mut last_space: Option<usize> = None;
-                while end < gl.len() {
-                    let g = &gl[end];
-                    if g.space {
-                        last_space = Some(end);
-                    } else if g.brk && w + g.adv > width + 0.01 && end > start {
-                        break;
-                    }
-                    w += g.adv;
-                    end += 1;
+            for b in super::pdf_linebreak::breaks(&nodes, width as f64) {
+                let (end, hyphen) = super::pdf_linebreak::line_end(&nodes, b);
+                let end = end.clamp(start, gl.len());
+                let mut line: Vec<G> = gl[start..end].to_vec();
+                if hyphen {
+                    line.extend(self.shape(ts, "-"));
                 }
-                let stop = if end >= gl.len() {
-                    gl.len()
-                } else if let Some(sp) = last_space.filter(|sp| *sp > start) {
-                    sp + 1
-                } else {
-                    end.max(start + 1)
-                };
-                out.push(self.make_line(ts, &gl[start..stop]));
-                start = stop;
+                out.push(self.make_line(ts, &line));
+                start = end;
             }
-            if out.len() - first >= 3 {
-                self.long_para = true;
-            }
+            out.push(self.make_line(ts, &gl[start.min(gl.len())..]));
         }
         out
     }
@@ -1285,7 +1323,7 @@ pub(super) fn text_width(fams: &[Family], weight: u16, size: f32, text: &str) ->
         return None;
     }
     let fam = [fams.first().copied().unwrap_or(Family::Inter), fams.get(1).copied().unwrap_or(Family::Devanagari)];
-    let mut cx = Ctx { f, cjk: fams.contains(&Family::Cjk), cache: HashMap::new(), page_no: 1, total: None, tight: f32::MAX, long_para: false };
+    let mut cx = Ctx { f, cjk: fams.contains(&Family::Cjk), cache: HashMap::new(), page_no: 1, total: None, tight: f32::MAX };
     let ts = TS { fam, size, weight, color: Rgb(0.0, 0.0, 0.0), talign: TA::Left, ls: 0.0, upper: false, lh: None, mono: false };
     Some(cx.shape(&ts, text).iter().map(|g| g.adv).sum())
 }
@@ -1313,7 +1351,7 @@ pub(super) fn render_cjk(fam: [Family; 2], cjk: bool, pages: &[PageSpec]) -> Res
 /// document), then each page drawn at its full height, its absolute children last (`fixed`
 /// ones on every page it broke into, the rest on its first).
 fn lay_out(f: &Fonts, cjk: bool, fam: [Family; 2], pages: &[PageSpec]) -> Result<Vec<Page>, String> {
-    let mut cx = Ctx { f, cjk, cache: HashMap::new(), page_no: 1, total: None, tight: f32::MAX, long_para: false };
+    let mut cx = Ctx { f, cjk, cache: HashMap::new(), page_no: 1, total: None, tight: f32::MAX };
     let base = TS { fam, size: 12.0, weight: 400, color: Rgb(0.0, 0.0, 0.0), talign: TA::Left, ls: 0.0, upper: false, lh: None, mono: false };
     let mut laid: Vec<(usize, Vec<N>)> = Vec::new();
     for (pi, p) in pages.iter().enumerate() {
@@ -1326,26 +1364,7 @@ fn lay_out(f: &Fonts, cjk: bool, fam: [Family; 2], pages: &[PageSpec]) -> Result
             laid.push((pi, kids));
         }
     }
-    if cx.long_para {
-        // Line counts may differ from TS: keep to what was safe before pages were broken here,
-        // one page per `<Page>` with 6% to spare.
-        for (pi, p) in pages.iter().enumerate() {
-            if p.kids.is_empty() {
-                continue;
-            }
-            if laid.iter().filter(|(i, _)| *i == pi).count() > 1 {
-                return Err("a paragraph of 3+ lines on a document that breaks pages (textkit's Knuth-Plass lines are not copied)".into());
-            }
-            let (w, h) = p.size;
-            let s = &p.style;
-            let need = cx.height(&N::B(s.clone(), p.kids.clone()), w, &base);
-            let inner = h - s.pad[0] - s.pad[2];
-            let content = need - s.pad[0] - s.pad[2];
-            if content > inner * 0.94 {
-                return Err(format!("content {content:.0}pt tall on a {inner:.0}pt page with a paragraph of 3+ lines (react-pdf could break it)"));
-            }
-        }
-    } else if cx.tight < tight_limit() {
+    if cx.tight < tight_limit() {
         return Err(format!("a page break {:.2}pt from where it is decided (react-pdf could break it the other way)", cx.tight));
     }
     cx.total = Some(laid.len());
@@ -1585,12 +1604,23 @@ mod tests {
     }
 
     #[test]
-    fn a_long_paragraph_on_a_broken_document_hands_back() {
+    fn a_long_paragraph_splits_at_a_line_keeping_two_lines_each_side() {
         let words: Vec<String> = (0..2600).map(|i| format!("w{i}")).collect();
-        assert!(page_texts(stack(Family::Inter), &[a4(vec![tx(st(), words.join(" "))])]).is_err());
-        // Short enough for one page with room to spare: drawn.
-        let few: Vec<String> = (0..200).map(|i| format!("w{i}")).collect();
-        assert_eq!(page_texts(stack(Family::Inter), &[a4(vec![tx(st(), few.join(" "))])]).unwrap().len(), 1);
+        let pages = page_texts(stack(Family::Inter), &[a4(vec![tx(st(), words.join(" "))])]).unwrap();
+        assert!(pages.len() >= 2);
+        let text = pages.iter().flatten().cloned().collect::<Vec<_>>().join("");
+        assert_eq!(text.split_whitespace().count(), 2600, "every word once");
+        assert!(pages.iter().all(|p| p.len() >= 2), "orphans/widows");
+    }
+
+    #[test]
+    fn empty_paragraphs_are_empty_lines_and_a_last_newline_adds_none() {
+        let f = fonts().unwrap();
+        let mut cx = Ctx { f, cjk: false, cache: HashMap::new(), page_no: 1, total: None, tight: f32::MAX };
+        let ts = TS { fam: stack(Family::Inter), size: 8.0, weight: 400, color: Rgb(0.0, 0.0, 0.0), talign: TA::Left, ls: 0.0, upper: false, lh: None, mono: false };
+        assert_eq!(cx.lines(&ts, "a\n\nb", 200.0).len(), 3);
+        assert_eq!(cx.lines(&ts, "a\n", 200.0).len(), 1);
+        assert_eq!(cx.lines(&ts, "", 200.0).len(), 0);
     }
 
     #[test]
