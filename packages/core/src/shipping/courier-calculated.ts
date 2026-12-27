@@ -69,6 +69,46 @@ export const courierRateId = (rateId: string, serviceId: string): string =>
 type Cached = { at: number; options: RateOption[] | null }
 const cache = new Map<string, Cached>()
 
+/**
+ * The slice of ioredis this cache needs (core never depends on ioredis; the apps pass the
+ * connection `@commerce/queue` already makes). With it, every server (the Next apps, api-rs)
+ * shares one quote per parcel, so an order placed through any of them charges the price the
+ * shopper or staff saw. Without it, or while Redis is unreachable, each process keeps its own.
+ */
+export type CourierQuoteRedis = {
+  get(key: string): Promise<string | null>
+  set(key: string, value: string, px: 'PX', ms: number): Promise<unknown>
+}
+let shared: CourierQuoteRedis | null = null
+
+/** Called once by an app at start: share quotes through Redis (`courierquote:<key>`). */
+export function shareCourierQuotes(redis: CourierQuoteRedis | null): void {
+  shared = redis
+}
+
+const REDIS_PREFIX = 'courierquote:'
+
+async function sharedGet(key: string): Promise<Cached | null> {
+  if (!shared) return null
+  try {
+    const raw = await shared.get(REDIS_PREFIX + key)
+    if (!raw) return null
+    const v = JSON.parse(raw) as Cached
+    return typeof v?.at === 'number' ? { at: v.at, options: v.options ?? null } : null
+  } catch {
+    return null
+  }
+}
+
+async function sharedSet(key: string, value: Cached, ttlMs: number): Promise<void> {
+  if (!shared) return
+  try {
+    await shared.set(REDIS_PREFIX + key, JSON.stringify(value), 'PX', ttlMs)
+  } catch {
+    // Redis down: the process cache below still answers.
+  }
+}
+
 const keyOf = (storeId: string, q: CourierQuoteQuery) =>
   [
     storeId,
@@ -106,7 +146,7 @@ export async function courierQuote(
   now: number = Date.now(),
 ): Promise<RateOption[] | null> {
   const key = keyOf(quoting.storeId, query)
-  const hit = cache.get(key)
+  const hit = (await sharedGet(key)) ?? cache.get(key)
   const ttl = hit?.options ? COURIER_QUOTE_TTL_MS : COURIER_FAILURE_TTL_MS
   if (hit && now - hit.at < ttl) return hit.options
   let options: RateOption[] | null
@@ -122,6 +162,7 @@ export async function courierQuote(
     if (oldest !== undefined) cache.delete(oldest)
   }
   cache.set(key, { at: now, options })
+  await sharedSet(key, { at: now, options }, options ? COURIER_QUOTE_TTL_MS : COURIER_FAILURE_TTL_MS)
   return options
 }
 

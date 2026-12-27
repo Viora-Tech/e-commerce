@@ -1,7 +1,7 @@
 import 'server-only'
 import { appRouter, createRequestMemo, remember } from '@commerce/api'
 import { loadEnv } from '@commerce/config'
-import { createRedisRateLimitStore } from '@commerce/core'
+import { createRedisRateLimitStore, shareCourierQuotes } from '@commerce/core'
 import {
   aiBulkQueue,
   appEventQueue,
@@ -34,6 +34,8 @@ import { reportError } from './sentry-report'
 
 /** Everything the router needs from this host, minus the request headers. */
 export function apiHost() {
+  // Courier quotes abroad live in Redis, shared with the shop and api-rs (same key, same TTL).
+  shareCourierQuotes(sharedRedis(loadEnv(process.env).REDIS_URL))
   return {
     db: db(),
     auth: auth(),

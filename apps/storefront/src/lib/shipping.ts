@@ -11,6 +11,7 @@ import {
   parseShippingSettings,
   previewCartParcels,
   quoteCartShipping,
+  shareCourierQuotes,
   type Serviceability,
   type ShippingRateOption,
   type ShippingSettings,
@@ -69,6 +70,8 @@ export async function loadShippingSettings(
  * throws, so its rate is not offered.
  */
 export function storeCourierQuoter(storeId: string): CourierQuoter {
+  // Quotes live in Redis so the admin, api-rs and every shop server charge the same price.
+  shareCourierQuotes(sharedRedis(env().REDIS_URL))
   return courierQuoterFor(
     storeId,
     env().SETTINGS_SECRET,
