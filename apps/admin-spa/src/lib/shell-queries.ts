@@ -3,6 +3,7 @@
  * with its counts on the first frame. React-free query options (a plain object): the router
  * loader and a SolidJS build use the same definition.
  */
+import { queryClient } from './query-client'
 import { queryKeys } from './query-keys'
 import { fetchSession, fetchStores, type Session, type StoreOption } from './session'
 import { activeStoreId, fetchShell, type Shell } from './shell'
@@ -31,4 +32,10 @@ export function shellQuery() {
     },
     staleTime: 60_000,
   }
+}
+
+/** The store's apps from the shell (`listApps()` in the Next pages); [] when unreadable. */
+export async function shellApps() {
+  const data = await queryClient.ensureQueryData(shellQuery())
+  return data.shell?.apps ?? []
 }

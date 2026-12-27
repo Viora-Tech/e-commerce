@@ -15,34 +15,34 @@ Moved: 219. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/account/appearance` | `(admin)/account/appearance/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/account/bug-reports` | `(admin)/account/bug-reports/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/account/language` | `(admin)/account/language/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/account/notifications` | `(admin)/account/notifications/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/account` | `(admin)/account/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/account/security` | `(admin)/account/security/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/account/sessions` | `(admin)/account/sessions/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/account/stores` | `(admin)/account/stores/page.tsx` | client only | Moved (Next server page run in the loader) |
+| `/account/appearance` | `(admin)/account/appearance/page.tsx` | server reads → loader | Moved |
+| `/account/bug-reports` | `(admin)/account/bug-reports/page.tsx` | server reads → loader | Moved |
+| `/account/language` | `(admin)/account/language/page.tsx` | client only | Moved |
+| `/account/notifications` | `(admin)/account/notifications/page.tsx` | client only | Moved |
+| `/account` | `(admin)/account/page.tsx` | client only | Moved |
+| `/account/security` | `(admin)/account/security/page.tsx` | client only | Moved |
+| `/account/sessions` | `(admin)/account/sessions/page.tsx` | client only | Moved |
+| `/account/stores` | `(admin)/account/stores/page.tsx` | client only | Moved |
 
 ## analytics (6)
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/analytics/live` | `(admin)/analytics/live/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/analytics` | `(admin)/analytics/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/analytics/reports/[slug]` | `(admin)/analytics/reports/[slug]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/analytics/reports/answer` | `(admin)/analytics/reports/answer/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/analytics/reports` | `(admin)/analytics/reports/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/analytics/reports/query` | `(admin)/analytics/reports/query/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/analytics/live` | `(admin)/analytics/live/page.tsx` | server reads → loader | Moved |
+| `/analytics` | `(admin)/analytics/page.tsx` | server reads → loader | Moved |
+| `/analytics/reports/[slug]` | `(admin)/analytics/reports/[slug]/page.tsx` | server reads → loader | Moved |
+| `/analytics/reports/answer` | `(admin)/analytics/reports/answer/page.tsx` | server reads → loader | Moved |
+| `/analytics/reports` | `(admin)/analytics/reports/page.tsx` | server reads → loader | Moved |
+| `/analytics/reports/query` | `(admin)/analytics/reports/query/page.tsx` | server reads → loader | Moved |
 
 ## apps (4)
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/apps/[pluginId]/[[...path]]` | `(admin)/apps/[pluginId]/[[...path]]/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/apps/install` | `(admin)/apps/install/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/apps` | `(admin)/apps/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/apps/store` | `(admin)/apps/store/page.tsx` | client only | Moved (Next server page run in the loader) |
+| `/apps/[pluginId]/[[...path]]` | `(admin)/apps/[pluginId]/[[...path]]/page.tsx` | client only | Moved |
+| `/apps/install` | `(admin)/apps/install/page.tsx` | server reads → loader | Moved |
+| `/apps` | `(admin)/apps/page.tsx` | client only | Moved |
+| `/apps/store` | `(admin)/apps/store/page.tsx` | client only | Moved |
 
 ## content (18)
 
@@ -102,49 +102,49 @@ Moved: 219. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/growth/attribution` | `(admin)/growth/attribution/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/growth/automations/[id]` | `(admin)/growth/automations/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/growth/automations` | `(admin)/growth/automations/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/growth/autopilot` | `(admin)/growth/autopilot/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/growth/campaigns/[id]` | `(admin)/growth/campaigns/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/growth/campaigns/new` | `(admin)/growth/campaigns/new/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/growth/campaigns` | `(admin)/growth/campaigns/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/growth/links` | `(admin)/growth/links/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/growth` | `(admin)/growth/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/growth/attribution` | `(admin)/growth/attribution/page.tsx` | server reads → loader | Moved |
+| `/growth/automations/[id]` | `(admin)/growth/automations/[id]/page.tsx` | server reads → loader | Moved |
+| `/growth/automations` | `(admin)/growth/automations/page.tsx` | server reads → loader | Moved |
+| `/growth/autopilot` | `(admin)/growth/autopilot/page.tsx` | server reads → loader | Moved |
+| `/growth/campaigns/[id]` | `(admin)/growth/campaigns/[id]/page.tsx` | server reads → loader | Moved |
+| `/growth/campaigns/new` | `(admin)/growth/campaigns/new/page.tsx` | server reads → loader | Moved |
+| `/growth/campaigns` | `(admin)/growth/campaigns/page.tsx` | server reads → loader | Moved |
+| `/growth/links` | `(admin)/growth/links/page.tsx` | client only | Moved |
+| `/growth` | `(admin)/growth/page.tsx` | server reads → loader | Moved |
 
 ## markets (9)
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/markets/[id]` | `(admin)/markets/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/markets/catalogs/[id]` | `(admin)/markets/catalogs/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/markets/catalogs/new` | `(admin)/markets/catalogs/new/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/markets/catalogs` | `(admin)/markets/catalogs/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/markets/new` | `(admin)/markets/new/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/markets` | `(admin)/markets/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/markets/rollouts/[id]` | `(admin)/markets/rollouts/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/markets/rollouts/new` | `(admin)/markets/rollouts/new/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/markets/rollouts` | `(admin)/markets/rollouts/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/markets/[id]` | `(admin)/markets/[id]/page.tsx` | server reads → loader | Moved |
+| `/markets/catalogs/[id]` | `(admin)/markets/catalogs/[id]/page.tsx` | server reads → loader | Moved |
+| `/markets/catalogs/new` | `(admin)/markets/catalogs/new/page.tsx` | server reads → loader | Moved |
+| `/markets/catalogs` | `(admin)/markets/catalogs/page.tsx` | server reads → loader | Moved |
+| `/markets/new` | `(admin)/markets/new/page.tsx` | server reads → loader | Moved |
+| `/markets` | `(admin)/markets/page.tsx` | server reads → loader | Moved |
+| `/markets/rollouts/[id]` | `(admin)/markets/rollouts/[id]/page.tsx` | server reads → loader | Moved |
+| `/markets/rollouts/new` | `(admin)/markets/rollouts/new/page.tsx` | server reads → loader | Moved |
+| `/markets/rollouts` | `(admin)/markets/rollouts/page.tsx` | server reads → loader | Moved |
 
 ## online-store (15)
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/online-store/blog` | `(admin)/online-store/blog/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/online-store` | `(admin)/online-store/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/online-store/pages/[id]/content` | `(admin)/online-store/pages/[id]/content/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/online-store/pages/[id]` | `(admin)/online-store/pages/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/online-store/pages/new` | `(admin)/online-store/pages/new/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/online-store/pages` | `(admin)/online-store/pages/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/online-store/preferences` | `(admin)/online-store/preferences/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/online-store/seo/assistant` | `(admin)/online-store/seo/assistant/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/online-store/seo` | `(admin)/online-store/seo/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/online-store/themes/[id]/import` | `(admin)/online-store/themes/[id]/import/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/online-store/themes/[id]/uploaded` | `(admin)/online-store/themes/[id]/uploaded/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/online-store/themes/import` | `(admin)/online-store/themes/import/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/online-store/themes` | `(admin)/online-store/themes/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/online-store/themes/[id]/code` | `(editor)/online-store/themes/[id]/code/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/online-store/themes/[id]/editor` | `(editor)/online-store/themes/[id]/editor/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/online-store/blog` | `(admin)/online-store/blog/page.tsx` | client only | Moved |
+| `/online-store` | `(admin)/online-store/page.tsx` | client only | Moved |
+| `/online-store/pages/[id]/content` | `(admin)/online-store/pages/[id]/content/page.tsx` | server reads → loader | Moved |
+| `/online-store/pages/[id]` | `(admin)/online-store/pages/[id]/page.tsx` | server reads → loader | Moved |
+| `/online-store/pages/new` | `(admin)/online-store/pages/new/page.tsx` | server reads → loader | Moved |
+| `/online-store/pages` | `(admin)/online-store/pages/page.tsx` | server reads → loader | Moved |
+| `/online-store/preferences` | `(admin)/online-store/preferences/page.tsx` | server reads → loader | Moved |
+| `/online-store/seo/assistant` | `(admin)/online-store/seo/assistant/page.tsx` | server reads → loader | Moved |
+| `/online-store/seo` | `(admin)/online-store/seo/page.tsx` | server reads → loader | Moved |
+| `/online-store/themes/[id]/import` | `(admin)/online-store/themes/[id]/import/page.tsx` | server reads → loader | Moved |
+| `/online-store/themes/[id]/uploaded` | `(admin)/online-store/themes/[id]/uploaded/page.tsx` | server reads → loader | Moved |
+| `/online-store/themes/import` | `(admin)/online-store/themes/import/page.tsx` | client only | Moved |
+| `/online-store/themes` | `(admin)/online-store/themes/page.tsx` | server reads → loader | Moved |
+| `/online-store/themes/[id]/code` | `(editor)/online-store/themes/[id]/code/page.tsx` | server reads → loader | Moved |
+| `/online-store/themes/[id]/editor` | `(editor)/online-store/themes/[id]/editor/page.tsx` | server reads → loader | Moved |
 
 ## orders (20)
 
@@ -184,19 +184,19 @@ Moved: 219. Generated 25 Dec 2026; update the Status column as pages move.
 | `/products/[id]` | `(admin)/products/[id]/page.tsx` | server reads → loader | Moved |
 | `/products/[id]/variants/[variantId]` | `(admin)/products/[id]/variants/[variantId]/page.tsx` | server reads → loader | Moved |
 | `/products/bulk-edit` | `(admin)/products/bulk-edit/page.tsx` | server reads → loader | Moved |
-| `/products/bulk-write` | `(admin)/products/bulk-write/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/products/bulk-write` | `(admin)/products/bulk-write/page.tsx` | server reads → loader | Moved |
 | `/products/collections/[id]` | `(admin)/products/collections/[id]/page.tsx` | server reads → loader | Moved |
 | `/products/collections/new` | `(admin)/products/collections/new/page.tsx` | client only | Moved |
 | `/products/collections` | `(admin)/products/collections/page.tsx` | server reads → loader | Moved |
-| `/products/gift-cards/[id]` | `(admin)/products/gift-cards/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/products/gift-cards/new` | `(admin)/products/gift-cards/new/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/products/gift-cards` | `(admin)/products/gift-cards/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/products/gift-cards/products/new` | `(admin)/products/gift-cards/products/new/page.tsx` | client only | Moved (Next server page run in the loader) |
+| `/products/gift-cards/[id]` | `(admin)/products/gift-cards/[id]/page.tsx` | server reads → loader | Moved |
+| `/products/gift-cards/new` | `(admin)/products/gift-cards/new/page.tsx` | server reads → loader | Moved |
+| `/products/gift-cards` | `(admin)/products/gift-cards/page.tsx` | server reads → loader | Moved |
+| `/products/gift-cards/products/new` | `(admin)/products/gift-cards/products/new/page.tsx` | client only | Moved |
 | `/products/new` | `(admin)/products/new/page.tsx` | server reads → loader | Moved |
 | `/products` | `(admin)/products/page.tsx` | server reads → loader | Moved |
-| `/products/preorders/campaigns/[id]` | `(admin)/products/preorders/campaigns/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/products/preorders/campaigns/new` | `(admin)/products/preorders/campaigns/new/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/products/preorders` | `(admin)/products/preorders/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/products/preorders/campaigns/[id]` | `(admin)/products/preorders/campaigns/[id]/page.tsx` | server reads → loader | Moved |
+| `/products/preorders/campaigns/new` | `(admin)/products/preorders/campaigns/new/page.tsx` | server reads → loader | Moved |
+| `/products/preorders` | `(admin)/products/preorders/page.tsx` | server reads → loader | Moved |
 
 ## sales-channels (16)
 

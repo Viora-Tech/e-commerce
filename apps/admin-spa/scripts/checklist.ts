@@ -3,7 +3,8 @@ import path from 'node:path'
 
 /**
  * Writes docs/migration-checklist.md: every Next admin page and whether the SPA has it: moved by
- * hand (Orders, Products, Customers, Discounts, Stock, Settings), run through its Next server page (docs/generated-routes.json, from
+ * hand (Orders, Products, Customers, Discounts, Stock, Settings, Apps, Analytics, Growth,
+ * Markets, Online store, Account), run through its Next server page (docs/generated-routes.json, from
  * scripts/gen-server-routes.ts), or still linked to Next and why. Usage: `bun scripts/checklist.ts`.
  */
 const appDir = path.resolve(import.meta.dir, '../../admin/src/app')
@@ -39,8 +40,25 @@ for (const f of [
 done['(admin)/[...missing]/page.tsx'] = 'Moved (SPA not-found page)'
 for (const f of pages) if (f.startsWith('(admin)/orders/')) done[f] = 'Moved'
 /* Moved by hand onto TanStack Query reads, 28 Dec 2026: whole areas. */
-const movedAreas = ['customers', 'discounts', 'stock', 'settings']
+/* 28 Dec 2026 (batch 2): Apps, Analytics, Growth, Markets, Online store (with its two editor
+   pages), Account and the Products extras (gift cards, pre-orders, Write with AI). */
+const movedAreas = [
+  'customers',
+  'discounts',
+  'stock',
+  'settings',
+  'apps',
+  'analytics',
+  'growth',
+  'markets',
+  'online-store',
+  'account',
+  'products/gift-cards',
+  'products/preorders',
+  'products/bulk-write',
+]
 for (const f of pages) if (movedAreas.some((a) => f.startsWith(`(admin)/${a}/`))) done[f] = 'Moved'
+for (const f of pages) if (f.startsWith('(editor)/online-store/')) done[f] = 'Moved'
 for (const f of [
   '(admin)/products/page.tsx',
   '(admin)/products/new/page.tsx',

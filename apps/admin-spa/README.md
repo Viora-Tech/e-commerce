@@ -5,8 +5,12 @@ TanStack Query**, built to plain files in `dist/`. It runs beside today's Next a
 (`apps/admin`) while pages move over one area at a time. Branch `rust-move` only; nothing here is
 deployed and the live admin is unchanged.
 
-Status (28 Dec 2026): all 219 Next admin pages have a route here. Orders, Products, Customers,
-Discounts, Stock and Settings are moved by hand (TanStack Query, no Next server code); the others run their Next server page in the route loader (see below); login,
+Status (28 Dec 2026): all 219 Next admin pages have a route here. Orders, Products (with gift
+cards, pre-orders and Write with AI), Customers, Discounts, Stock, Settings, Apps, Analytics,
+Growth, Markets, Online store (with the theme and code editors) and Account are moved by hand
+(TanStack Query, no Next server code); the others (Content, Sales channels, Platform, Home, the
+store picker, the checkout editor, invitations) run their Next server page in the route loader
+(see below); login,
 onboarding, OAuth consent and the dev email previews read small API procedures
 (`signInPage.options`, `onboarding.start`, `oauthConsent.request`, `devEmails.*`). Unknown
 addresses show "Page not found" inside the shell.
@@ -60,9 +64,10 @@ browser ──▶ static files (index.html + hashed /assets/*)       ← any sta
   component reads the same query with `useSuspenseQuery`. List pages keep the Next behaviour of
   reading the first page once for the address they opened on (`useOpenedSearch`,
   `shouldReload: false`); after that the list fetches its own rows as tabs and filters change.
-- **Every other page runs its own Next server page in the loader.** Orders, Products, Customers,
-  Discounts, Stock and Settings were moved by hand (above; Settings pages wear the Settings
-  frame through `src/shell/in-settings.ts`, and a "no store" answer sends the member to the store
+- **Every other page runs its own Next server page in the loader.** The areas listed under
+  Status were moved by hand (above; Settings pages wear the Settings frame through
+  `src/shell/in-settings.ts`, Account pages the Account rail through `src/shell/in-account.ts`,
+  and a "no store" answer sends the member to the store
   picker through `src/shell/store-guard.ts`). For the rest, `scripts/gen-server-routes.ts` writes one route per Next
   `(admin)` page whose loader calls the page function itself (`src/lib/server-page.ts`) with the
   `params`/`searchParams` Next would pass, wraps it in the page's own Next layouts (Settings,

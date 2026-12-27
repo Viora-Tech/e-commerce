@@ -8,15 +8,8 @@ import { api } from '@/lib/api-client'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
 import { parseRowsPerPage } from '@/lib/rows-per-page'
 import { orGone } from './load-guards'
-import { queryClient } from './query-client'
 import { queryKeys } from './query-keys'
-import { shellQuery } from './shell-queries'
-
-/** The store's apps from the shell (`listApps()` in the Next pages); [] when unreadable. */
-async function shellApps() {
-  const data = await queryClient.ensureQueryData(shellQuery())
-  return data.shell?.apps ?? []
-}
+import { shellApps } from './shell-queries'
 
 /** The Customers list's first page, stats and tags for the address it opened on. */
 export function customersListQuery(search: SearchParams) {
