@@ -169,7 +169,10 @@ function whatsappTemplates(path: string, method: string, headers: Headers, body:
  *     refused, #200); `code-wa-empty…` → `{}` (no token: "Meta did not return access").
  *   - `/{waba}/phone_numbers`: waba `55555…` lists no number; others list `106540352242922`.
  *   - `/{phone}/register`: a phone id starting `999` is refused (#133005, the PIN mismatch).
- *   - `/{phone}?fields=…`: a phone id starting `888` answers 500 (the caller keeps nothing).
+ *   - `/{phone}?fields=…`: a phone id starting `888` answers 500 (the caller keeps nothing); asked
+ *     for `is_on_biz_app` (a WhatsApp Business app number) it says true.
+ *   - `/{phone}/smb_app_data` (Bearer token, JSON body): a phone id starting `777` is refused for
+ *     contacts (#2593109); otherwise `req-<sync_type>`.
  */
 export function whatsappSignup(path: string, method: string, body: string, q: URLSearchParams): Response | null {
   if (method === 'GET' && /^\/v[0-9.]+\/oauth\/access_token$/.test(path)) {
@@ -178,6 +181,15 @@ export function whatsappSignup(path: string, method: string, body: string, q: UR
     if (code.startsWith('code-wa-nosub')) return Response.json({ access_token: 'wa-signup-nosub', token_type: 'bearer' })
     if (code.startsWith('code-wa-empty')) return Response.json({})
     return null
+  }
+  const smb = /^\/v[0-9.]+\/([^/]+)\/smb_app_data$/.exec(path)
+  if (smb && method === 'POST') {
+    let syncType = ''
+    try {
+      syncType = String((JSON.parse(body) as { sync_type?: unknown }).sync_type ?? '')
+    } catch {}
+    if ((smb[1] ?? '').startsWith('777')) return err(400, 2593109, 'The business declined to share its app data.')
+    return Response.json({ request_id: `req-${syncType}` })
   }
   const token = (method === 'POST' ? new URLSearchParams(body).get('access_token') : q.get('access_token')) ?? ''
   if (!token.startsWith('wa-signup-')) return null
@@ -199,7 +211,8 @@ export function whatsappSignup(path: string, method: string, body: string, q: UR
   const phone = /^\/v[0-9.]+\/([^/]+)$/.exec(path)
   if (phone && method === 'GET') {
     if ((phone[1] ?? '').startsWith('888')) return new Response('upstream down', { status: 500 })
-    return Response.json({ display_phone_number: '+91 98765 43210', verified_name: 'Parity Store', quality_rating: 'GREEN', id: phone[1] })
+    const biz = (q.get('fields') ?? '').includes('is_on_biz_app') ? { is_on_biz_app: true, platform_type: 'CLOUD_API' } : {}
+    return Response.json({ display_phone_number: '+91 98765 43210', verified_name: 'Parity Store', quality_rating: 'GREEN', id: phone[1], ...biz })
   }
   return null
 }

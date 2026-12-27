@@ -4688,6 +4688,8 @@ results.push({ name: 'every table the same at the end (masked)', path: '-', kind
 if (want('content13')) {
   const k = (s: string) => fid(`c13_${s}`)
   const flow = (trigger: string, start: string | null) => ({ schemaVersion: 1, trigger: { type: trigger, config: {} }, start, nodes: start ? { n1: { kind: 'action', id: 'n1', action: 'order.add_tags', config: { tags: ['c13-vip'] }, next: null } } : {}, settings: {} })
+  // One moment for both copies (each side's own now() was ms apart and showed in updatedAt).
+  const c13t = Date.now()
   await both(async (sql) => {
     // Campaigns an earlier section made carry each side's own clock (ms apart): line them up.
     await sql`update marketing_campaign set created_at = ${past}, updated_at = ${past} where store_id = ${storeId}`
@@ -4696,9 +4698,9 @@ if (want('content13')) {
     await sql`insert into marketing_campaign (id, store_id, kind, name, status, segment_id, created_at, updated_at) values
       (${k('C1')}, ${storeId}, 'email', 'Parity C13 Sale!', 'draft', ${k('S1')}, ${past}, ${past})`
     await sql`insert into marketing_session (id, store_id, visitor_id, channel, source, medium, campaign, campaign_id, started_at) values
-      (${k('MS1')}, ${storeId}, 'c13-v1', 'email', 'newsletter', 'email', 'parity-c13-sale', ${k('C1')}, now() - interval '1 hour'),
-      (${k('MS2')}, ${storeId}, 'c13-v2', 'paid_social', 'instagram', 'cpc', 'C13 Reels', null, now() - interval '2 hours'),
-      (${k('MS3')}, ${storeId}, 'c13-v3', 'direct', null, null, null, null, now() - interval '3 hours')`
+      (${k('MS1')}, ${storeId}, 'c13-v1', 'email', 'newsletter', 'email', 'parity-c13-sale', ${k('C1')}, ${new Date(c13t - 3_600_000)}),
+      (${k('MS2')}, ${storeId}, 'c13-v2', 'paid_social', 'instagram', 'cpc', 'C13 Reels', null, ${new Date(c13t - 7_200_000)}),
+      (${k('MS3')}, ${storeId}, 'c13-v3', 'direct', null, null, null, null, ${new Date(c13t - 10_800_000)})`
     await sql`insert into short_link (id, store_id, slug, name, destination, utm_campaign, created_at, updated_at) values (${k('L1')}, ${storeId}, 'c13-reels', 'Reels', '/collections/all', 'c13 reels', ${past}, ${past})`
     await sql`insert into automation_workflow (id, store_id, name, status, origin, trigger_type, draft_definition, created_at, updated_at) values
       (${k('W1')}, ${storeId}, 'Parity c13 manual', 'on', 'automations', 'manual.order', null, ${past}, ${past}),
@@ -11404,7 +11406,8 @@ if (only.includes('whatsapp3') && fakes) {
   await outside('platformApps.completeWhatsapp: number read from the account (registered)', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000004', wabaId: '123456780' })
   await outside('platformApps.completeWhatsapp: register refused (PIN mismatch)', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000005', wabaId: '123456789', phoneNumberId: '99912345' })
   await outside('platformApps.completeWhatsapp: number details fail (kept empty)', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000006', wabaId: '123456789', phoneNumberId: '88812345' })
-  await outside('platformApps.completeWhatsapp: WhatsApp Business app number (hands back)', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000007', wabaId: '123456789', businessApp: true }, 'fallback')
+  await outside('platformApps.completeWhatsapp: WhatsApp Business app number (contacts + history asked)', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000007', wabaId: '123456789', businessApp: true })
+  await outside('platformApps.completeWhatsapp: WhatsApp Business app number, contacts refused', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000009', wabaId: '123456789', phoneNumberId: '77712345', businessApp: true })
   await outside('platformApps.completeWhatsapp: short code (zod)', 'platformApps.completeWhatsapp', { code: 'short', wabaId: '123456789' }, 'fallback')
   await outside('platformApps.completeWhatsapp: bad account id (zod)', 'platformApps.completeWhatsapp', { code: 'code-wa-good-0000008', wabaId: 'abc' }, 'fallback')
   await restore()

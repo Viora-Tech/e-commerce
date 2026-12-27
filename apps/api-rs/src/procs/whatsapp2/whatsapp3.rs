@@ -186,6 +186,89 @@ fn next_settings(current: &Value, phone: &str, token: &str, waba: &str) -> Value
     next
 }
 
+/// JS `new Date().toISOString()`.
+fn iso_now() -> String {
+    chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+}
+
+/// `encodeURIComponent` for an id.
+fn uri_component(s: &str) -> String {
+    s.bytes()
+        .map(|b| if b.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") })
+        .collect()
+}
+
+/// A JSON value as JS prints it in a template string (`${code}`).
+fn js_text(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Number(n) => match n.as_f64() {
+            Some(f) if f.fract() == 0.0 && f.abs() < 1e21 => format!("{}", f as i64),
+            _ => n.to_string(),
+        },
+        other => other.to_string(),
+    }
+}
+
+/// `requestSmbAppData`: one `smb_app_data` ask; Meta's `request_id`, or Meta's words.
+async fn smb_ask(app_secret: &str, token: &str, phone: &str, sync_type: &str) -> Result<String, String> {
+    let url = format!("{}/{}/smb_app_data?appsecret_proof={}", graph(), uri_component(phone), proof(token, app_secret));
+    let hs: Vec<(&str, String)> = vec![("accept", "*/*".to_string()), ("authorization", format!("Bearer {token}")), ("content-type", "application/json".to_string())];
+    let body = json!({ "messaging_product": "whatsapp", "sync_type": sync_type }).to_string();
+    let got = match super::super::pay_net::send("POST", &url, &hs, Some(body), std::time::Duration::from_millis(30_000)).await {
+        Ok(g) => g,
+        Err(_) => return Err("Could not reach Meta.".into()),
+    };
+    let v: Value = serde_json::from_str(&got.text).unwrap_or_else(|_| json!({}));
+    let err = v.get("error");
+    if !(200..300).contains(&got.status) {
+        let code = err.and_then(|e| e.get("code")).filter(|c| truthy(Some(c))).map(|c| format!(" ({})", js_text(c))).unwrap_or_default();
+        // A message that is not text makes TS throw a TypeError; its exact words are not rebuilt.
+        let msg = match err.and_then(|e| e.get("message")) {
+            Some(Value::String(m)) => slice16(m, 200),
+            _ => REFUSED.to_string(),
+        };
+        return Err(format!("{msg}{code}"));
+    }
+    Ok(match v.get("request_id") {
+        Some(Value::String(r)) => slice16(r, 100),
+        _ => String::new(),
+    })
+}
+
+/// `runWhatsappAppSync`: one round of the owed asks (contacts, then history), stopping at the
+/// first failure; the detail keys to merge. Never fails.
+async fn app_sync(app_secret: &str, token: &str, phone: &str, detail: &Map<String, Value>, at: &str) -> Vec<(String, String)> {
+    let get = |k: &str| detail.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+    let attempts = get("appSyncAttempts").parse::<f64>().unwrap_or(0.0) as i64 + 1;
+    let mut patch: Vec<(String, String)> = vec![("appSyncAttempts".into(), attempts.to_string()), ("appSyncAt".into(), at.to_string())];
+    let owed = |k: &str| matches!(get(k).as_str(), "pending" | "failed");
+    let mut failed = false;
+    for (sync_type, key, id_key) in [("smb_app_state_sync", "contactsSync", "contactsRequestId"), ("history", "historySync", "historyRequestId")] {
+        if !owed(key) {
+            continue;
+        }
+        match smb_ask(app_secret, token, phone, sync_type).await {
+            Ok(id) => {
+                patch.push((key.into(), "requested".into()));
+                if !id.is_empty() {
+                    patch.push((id_key.into(), id));
+                }
+            }
+            Err(m) => {
+                patch.push((key.into(), if attempts >= 6 { "gave_up" } else { "failed" }.into()));
+                patch.push(("appSyncError".into(), slice16(&m, 200)));
+                failed = true;
+                break;
+            }
+        }
+    }
+    if !failed {
+        patch.push(("appSyncError".into(), String::new()));
+    }
+    patch
+}
+
 /// `platformApps.completeWhatsapp`.
 pub(super) async fn complete(ctx: &Ctx<'_>, i: In) -> R<V> {
     let input = signup_input(&i)?;
@@ -193,9 +276,6 @@ pub(super) async fn complete(ctx: &Ctx<'_>, i: In) -> R<V> {
         return Err(Out::Err(RpcError::new("PRECONDITION_FAILED", 412, NOT_SET_UP)));
     };
     let Some(secret) = ctx.keys.current.clone() else { return Err(back("completeWhatsapp: no SETTINGS_SECRET")) };
-    if input.business_app {
-        return Err(back("completeWhatsapp: a WhatsApp Business app number (coexistence detail and the app sync are not ported)"));
-    }
     let sid = ctx.scope.member.store_id;
     // Same number again: keep its PIN, so re-registering does not lock it.
     let existing: Option<Value> = query_opt_c(ctx, r#"select "detail" from "platform_account" where ("platform_account"."store_id" = $1 and "platform_account"."platform" = 'whatsapp')"#, &[&sid])
@@ -281,14 +361,20 @@ pub(super) async fn complete(ctx: &Ctx<'_>, i: In) -> R<V> {
     }
     // 3. The number joins the Cloud API; a refusal is kept on the account, not thrown.
     let form = super::super::meta_graph::form(&[("access_token", &token), ("appsecret_proof", &pf), ("messaging_product", "whatsapp"), ("pin", &pin)]);
-    let (registered, register_error) = match signup_call("POST", &format!("{api}/{phone}/register"), Some(form)).await {
-        Ok(_) => (true, None),
-        Err(Ok(m)) => (false, Some(m)),
-        // A TypeError is an Error too: its message is what TS keeps.
-        Err(Err(())) => return Err(internal()),
+    // A WhatsApp Business app number is already registered: Meta says to skip this (no PIN).
+    let (registered, register_error) = if input.business_app {
+        (true, None)
+    } else {
+        match signup_call("POST", &format!("{api}/{phone}/register"), Some(form)).await {
+            Ok(_) => (true, None),
+            Err(Ok(m)) => (false, Some(m)),
+            // A TypeError is an Error too: its message is what TS keeps.
+            Err(Err(())) => return Err(internal()),
+        }
     };
     // 4. What the merchant recognises the number by; any failure reads as nothing known.
-    let q = super::super::meta_graph::form(&[("fields", "display_phone_number,verified_name,quality_rating"), ("access_token", &token), ("appsecret_proof", &pf)]);
+    let fields = if input.business_app { "display_phone_number,verified_name,quality_rating,is_on_biz_app,platform_type" } else { "display_phone_number,verified_name,quality_rating" };
+    let q = super::super::meta_graph::form(&[("fields", fields), ("access_token", &token), ("appsecret_proof", &pf)]);
     let shown = match signup_call("GET", &format!("{api}/{phone}?{q}"), None).await {
         Ok(v) if v.is_null() => return Err(internal()),
         Ok(v) => v,
@@ -312,8 +398,16 @@ pub(super) async fn complete(ctx: &Ctx<'_>, i: In) -> R<V> {
     if let Some(e) = register_error.filter(|e| !e.is_empty()) {
         detail.insert("registerError".into(), json!(slice16(&e, 200)));
     }
-    if !pin.is_empty() {
+    if !pin.is_empty() && !input.business_app {
         detail.insert("pin".into(), json!(crate::crypto::encrypt_secret(&pin, &secret)));
+    }
+    if input.business_app {
+        // `coexistenceDetail()`: the 24-hour window for the contacts and history asks starts now.
+        detail.insert("coexistence".into(), json!("yes"));
+        detail.insert("appSyncSince".into(), json!(iso_now()));
+        detail.insert("contactsSync".into(), json!("pending"));
+        detail.insert("historySync".into(), json!("pending"));
+        detail.insert("appSyncAttempts".into(), json!("0"));
     }
     if let Some(b) = on_biz_app {
         detail.insert("onBizApp".into(), json!(if b { "yes" } else { "no" }));
@@ -333,6 +427,29 @@ pub(super) async fn complete(ctx: &Ctx<'_>, i: In) -> R<V> {
         .await,
         outside,
     )?;
+    // A WhatsApp Business app number: ask Meta for the app's contacts, then its chat history, now
+    // (`syncWhatsappAppData`; the worker's sweep retries a failed ask inside the window).
+    if input.business_app {
+        let mut d = match detail {
+            Value::Object(m) => m,
+            _ => Map::new(),
+        };
+        let at = iso_now();
+        let patch = app_sync(&app_secret, &token, &phone, &d, &at).await;
+        for (k, v) in patch {
+            d.insert(k, json!(v));
+        }
+        let when = chrono::DateTime::parse_from_rfc3339(&at).map(|t| t.with_timezone(&chrono::Utc)).unwrap_or_else(|_| chrono::Utc::now());
+        seal(
+            super::super::exec_c(
+                ctx,
+                r#"update "platform_account" set "detail" = $1, "updated_at" = $2 where ("platform_account"."store_id" = $3 and "platform_account"."platform" = 'whatsapp')"#,
+                &[&Value::Object(d), &when, &sid],
+            )
+            .await,
+            outside,
+        )?;
+    }
     let out = seal(super::super::leftovers4::account_view(ctx).await, outside)?;
     record_change(ctx, "platformApps.completeWhatsapp", &i, &out).await;
     Ok(out)
