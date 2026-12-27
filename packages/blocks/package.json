@@ -27,6 +27,7 @@
     "./embed": "./src/embed-sanitize.ts",
     "./canvas-html": "./src/canvas-sanitize.ts",
     "./richtext-html": "./src/richtext-html.ts",
+    "./lexical-html": "./src/lexical-html.ts",
     "./richtext-node": "./src/richtext-node.ts",
     "./slots": "./src/slots.tsx",
     "./element-style": "./src/element-style.ts",
@@ -37,6 +38,7 @@
     "./card-tree": "./src/sections/blocks-theme-card-tree.ts",
     "./icon-set": "./src/components/blocks-theme/blocks-icon-set.ts",
     "./imported-defaults": "./src/sections/imported-defaults.ts",
+    "./plain-product": "./src/plain-product.ts",
     "./phone-input": "./src/components/store-phone-input.tsx",
     "./phone-input-lazy": "./src/components/store-phone-input-lazy.tsx"
   },

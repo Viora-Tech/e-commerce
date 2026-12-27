@@ -23,12 +23,19 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   if (!found) return {}
   const title = found.seoTitle ?? found.title
   const description = found.seoDescription || undefined
+  const url = await marketCanonical(`/blogs/${found.handle}`)
   return {
     title,
     // None of its own: the layout's store description stays, as Shopify's `page_description`.
     ...(description ? { description } : {}),
-    alternates: { canonical: await marketCanonical(`/blogs/${found.handle}`) },
-    openGraph: { type: 'website', title, description, images: await storeShareImages(storeId) },
+    alternates: { canonical: url },
+    openGraph: {
+      type: 'website',
+      url,
+      title,
+      description,
+      images: await storeShareImages(storeId),
+    },
   }
 }
 

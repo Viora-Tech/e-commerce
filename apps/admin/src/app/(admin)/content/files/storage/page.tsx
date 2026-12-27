@@ -1,8 +1,6 @@
 import type { Metadata } from 'next'
-import PageBody from '@/components/layout/page-body'
-import StorageUsage from '@/components/media/storage-usage'
+import FileStorageView from '@/components/media/file-storage-view'
 import { appRouter, call, serverContext } from '@/lib/api'
-import FilesSettings from './files-settings'
 
 export const metadata: Metadata = { title: 'File storage' }
 
@@ -10,10 +8,5 @@ export const metadata: Metadata = { title: 'File storage' }
 export default async function Page() {
   const context = await serverContext()
   const usage = await call(appRouter.media.usage, undefined, { context })
-  return (
-    <PageBody width="narrow">
-      <StorageUsage usage={usage} />
-      <FilesSettings />
-    </PageBody>
-  )
+  return <FileStorageView usage={usage} />
 }

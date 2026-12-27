@@ -1,4 +1,4 @@
-import { type Permission, permissions } from '@commerce/core'
+import { type Permission, permissions } from '@commerce/core/permissions'
 import type { Metadata } from 'next'
 import ServerLoadFailed from '@/components/states/server-load-failed'
 import ThemesLibrary from '@/components/themes/themes-library'

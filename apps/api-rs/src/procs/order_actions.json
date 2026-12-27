@@ -1,0 +1,594 @@
+[
+ {
+  "id": "delhivery",
+  "name": "Delhivery",
+  "icon": "Truck",
+  "kind": "connection",
+  "builtIn": false,
+  "providerIds": [
+   "delhivery"
+  ],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "ship-delhivery",
+    "label": {
+     "en": "Create shipment",
+     "hi": "शिपमेंट बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "shipment",
+     "providerId": "delhivery"
+    },
+    "permission": "orders.fulfil",
+    "requires": [
+     "open",
+     "unfulfilled",
+     "paid-or-cod"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "shiprocket",
+  "name": "Shiprocket",
+  "icon": "Truck",
+  "kind": "connection",
+  "builtIn": false,
+  "providerIds": [
+   "shiprocket"
+  ],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "ship-shiprocket",
+    "label": {
+     "en": "Create shipment",
+     "hi": "शिपमेंट बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "shipment",
+     "providerId": "shiprocket"
+    },
+    "permission": "orders.fulfil",
+    "requires": [
+     "open",
+     "unfulfilled",
+     "paid-or-cod"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "rapidshyp",
+  "name": "RapidShyp",
+  "icon": "Truck",
+  "kind": "connection",
+  "builtIn": false,
+  "providerIds": [
+   "rapidshyp"
+  ],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "ship-rapidshyp",
+    "label": {
+     "en": "Create shipment",
+     "hi": "शिपमेंट बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "shipment",
+     "providerId": "rapidshyp"
+    },
+    "permission": "orders.fulfil",
+    "requires": [
+     "open",
+     "unfulfilled",
+     "paid-or-cod"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "shipway",
+  "name": "Shipway",
+  "icon": "Truck",
+  "kind": "connection",
+  "builtIn": false,
+  "providerIds": [
+   "shipway"
+  ],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "ship-shipway",
+    "label": {
+     "en": "Create shipment",
+     "hi": "शिपमेंट बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "shipment",
+     "providerId": "shipway"
+    },
+    "permission": "orders.fulfil",
+    "requires": [
+     "open",
+     "unfulfilled",
+     "paid-or-cod"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "bluedart",
+  "name": "Blue Dart",
+  "icon": "Truck",
+  "kind": "connection",
+  "builtIn": false,
+  "providerIds": [
+   "bluedart"
+  ],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "ship-bluedart",
+    "label": {
+     "en": "Create shipment",
+     "hi": "शिपमेंट बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "shipment",
+     "providerId": "bluedart"
+    },
+    "permission": "orders.fulfil",
+    "requires": [
+     "open",
+     "unfulfilled",
+     "paid-or-cod"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dtdc",
+  "name": "DTDC",
+  "icon": "Truck",
+  "kind": "connection",
+  "builtIn": false,
+  "providerIds": [
+   "dtdc"
+  ],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "ship-dtdc",
+    "label": {
+     "en": "Create shipment",
+     "hi": "शिपमेंट बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "shipment",
+     "providerId": "dtdc"
+    },
+    "permission": "orders.fulfil",
+    "requires": [
+     "open",
+     "unfulfilled",
+     "paid-or-cod"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "india-post",
+  "name": "India Post",
+  "icon": "Truck",
+  "kind": "connection",
+  "builtIn": false,
+  "providerIds": [
+   "india-post"
+  ],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "ship-india-post",
+    "label": {
+     "en": "Create shipment",
+     "hi": "शिपमेंट बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "shipment",
+     "providerId": "india-post"
+    },
+    "permission": "orders.fulfil",
+    "requires": [
+     "open",
+     "unfulfilled",
+     "paid-or-cod"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "xpressbees",
+  "name": "Xpressbees",
+  "icon": "Truck",
+  "kind": "connection",
+  "builtIn": false,
+  "providerIds": [
+   "xpressbees"
+  ],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "ship-xpressbees",
+    "label": {
+     "en": "Create shipment",
+     "hi": "शिपमेंट बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "shipment",
+     "providerId": "xpressbees"
+    },
+    "permission": "orders.fulfil",
+    "requires": [
+     "open",
+     "unfulfilled",
+     "paid-or-cod"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "ekart",
+  "name": "Ekart",
+  "icon": "Truck",
+  "kind": "connection",
+  "builtIn": false,
+  "providerIds": [
+   "ekart"
+  ],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "ship-ekart",
+    "label": {
+     "en": "Create shipment",
+     "hi": "शिपमेंट बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "shipment",
+     "providerId": "ekart"
+    },
+    "permission": "orders.fulfil",
+    "requires": [
+     "open",
+     "unfulfilled",
+     "paid-or-cod"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "shadowfax",
+  "name": "Shadowfax",
+  "icon": "Truck",
+  "kind": "connection",
+  "builtIn": false,
+  "providerIds": [
+   "shadowfax"
+  ],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "ship-shadowfax",
+    "label": {
+     "en": "Create shipment",
+     "hi": "शिपमेंट बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "shipment",
+     "providerId": "shadowfax"
+    },
+    "permission": "orders.fulfil",
+    "requires": [
+     "open",
+     "unfulfilled",
+     "paid-or-cod"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "dhl-express",
+  "name": "DHL Express",
+  "icon": "Truck",
+  "kind": "connection",
+  "builtIn": false,
+  "providerIds": [
+   "dhl-express"
+  ],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "ship-dhl-express",
+    "label": {
+     "en": "Create shipment",
+     "hi": "शिपमेंट बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "shipment",
+     "providerId": "dhl-express"
+    },
+    "permission": "orders.fulfil",
+    "requires": [
+     "open",
+     "unfulfilled",
+     "paid-or-cod"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "fedex",
+  "name": "FedEx",
+  "icon": "Truck",
+  "kind": "connection",
+  "builtIn": false,
+  "providerIds": [
+   "fedex"
+  ],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "ship-fedex",
+    "label": {
+     "en": "Create shipment",
+     "hi": "शिपमेंट बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "shipment",
+     "providerId": "fedex"
+    },
+    "permission": "orders.fulfil",
+    "requires": [
+     "open",
+     "unfulfilled",
+     "paid-or-cod"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "shipglobal",
+  "name": "ShipGlobal",
+  "icon": "Truck",
+  "kind": "connection",
+  "builtIn": false,
+  "providerIds": [
+   "shipglobal"
+  ],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "ship-shipglobal",
+    "label": {
+     "en": "Create shipment",
+     "hi": "शिपमेंट बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "shipment",
+     "providerId": "shipglobal"
+    },
+    "permission": "orders.fulfil",
+    "requires": [
+     "open",
+     "unfulfilled",
+     "paid-or-cod"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "gst-invoices",
+  "name": "GST invoices",
+  "icon": "FileText",
+  "kind": "builtin",
+  "builtIn": false,
+  "providerIds": [],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "generate-invoice",
+    "label": {
+     "en": "Generate GST invoice",
+     "hi": "GST इनवॉइस बनाएं"
+    },
+    "targets": [
+     "detail",
+     "row"
+    ],
+    "handler": {
+     "type": "procedure",
+     "procedure": "gst-invoices/generate"
+    },
+    "requires": [
+     "not-test"
+    ],
+    "whenState": [
+     "!invoiced"
+    ]
+   },
+   {
+    "id": "add-to-queue",
+    "label": {
+     "en": "Add to invoice queue",
+     "hi": "इनवॉइस कतार में जोड़ें"
+    },
+    "targets": [
+     "detail",
+     "row",
+     "bulk"
+    ],
+    "handler": {
+     "type": "procedure",
+     "procedure": "gst-invoices/queue-add"
+    },
+    "requires": [
+     "not-test"
+    ],
+    "whenState": [
+     "!invoiced"
+    ]
+   },
+   {
+    "id": "email-invoice",
+    "label": {
+     "en": "Email invoice to customer",
+     "hi": "ग्राहक को इनवॉइस ईमेल करें"
+    },
+    "targets": [
+     "detail",
+     "row"
+    ],
+    "handler": {
+     "type": "procedure",
+     "procedure": "gst-invoices/email"
+    },
+    "whenState": [
+     "invoice-pdf"
+    ]
+   },
+   {
+    "id": "download-invoice",
+    "label": {
+     "en": "Download invoice",
+     "hi": "इनवॉइस डाउनलोड करें"
+    },
+    "targets": [
+     "detail",
+     "row"
+    ],
+    "handler": {
+     "type": "procedure",
+     "procedure": "gst-invoices/download"
+    },
+    "permission": "orders.read",
+    "whenState": [
+     "invoice-pdf"
+    ]
+   },
+   {
+    "id": "make-delivery-challan",
+    "label": {
+     "en": "Make delivery challan",
+     "hi": "डिलीवरी चालान बनाएं"
+    },
+    "targets": [
+     "detail"
+    ],
+    "handler": {
+     "type": "procedure",
+     "procedure": "gst-invoices/challan"
+    },
+    "requires": [
+     "not-test"
+    ],
+    "whenState": [
+     "challan-ok"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "reviews",
+  "name": "Reviews",
+  "icon": "Star",
+  "kind": "builtin",
+  "builtIn": false,
+  "providerIds": [],
+  "setupState": false,
+  "actions": [
+   {
+    "id": "review-qr",
+    "label": {
+     "en": "Review QR card",
+     "hi": "रिव्यू QR कार्ड"
+    },
+    "targets": [
+     "detail"
+    ],
+    "handler": {
+     "type": "link",
+     "path": "/apps/reviews/qr/order-{orderId}"
+    },
+    "permission": "products.read"
+   }
+  ]
+ }
+]

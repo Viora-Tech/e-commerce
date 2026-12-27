@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["leaveOutInBox",{"t":"def","inner":{"t":"bool"},"val":true}],["usePastOrders",{"t":"def","inner":{"t":"bool"},"val":true}],["pickNew",{"t":"def","inner":{"t":"bool"},"val":true}]]}

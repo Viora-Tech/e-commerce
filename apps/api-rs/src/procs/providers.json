@@ -1,0 +1,1093 @@
+{
+ "payments": [
+  {
+   "plugin": "core",
+   "id": "cod",
+   "label": "Cash on delivery",
+   "fields": []
+  },
+  {
+   "plugin": "core",
+   "id": "manual",
+   "label": "UPI to your own ID — you confirm it",
+   "fields": [
+    {
+     "key": "upiId",
+     "label": "UPI ID",
+     "help": "e.g. waimers@hdfcbank"
+    },
+    {
+     "key": "payeeName",
+     "label": "Payee name",
+     "help": "Shown in the UPI app."
+    },
+    {
+     "key": "bankName",
+     "label": "Bank"
+    },
+    {
+     "key": "accountName",
+     "label": "Account holder"
+    },
+    {
+     "key": "accountNumber",
+     "label": "Account number"
+    },
+    {
+     "key": "ifsc",
+     "label": "IFSC"
+    },
+    {
+     "key": "note",
+     "label": "Instructions for the shopper",
+     "multiline": true
+    }
+   ]
+  },
+  {
+   "plugin": "razorpay",
+   "id": "razorpay",
+   "label": "Razorpay",
+   "fields": [
+    {
+     "key": "keyId",
+     "label": "Key ID",
+     "required": true
+    },
+    {
+     "key": "keySecret",
+     "label": "Key secret",
+     "secret": true,
+     "connect": true
+    },
+    {
+     "key": "webhookSecret",
+     "label": "Webhook secret",
+     "secret": true,
+     "required": true,
+     "generate": true,
+     "help": "Generate one, then paste the same value as the secret of your Razorpay dashboard webhook."
+    },
+    {
+     "key": "displayName",
+     "label": "Name shown in checkout"
+    },
+    {
+     "key": "enableEmi",
+     "label": "Offer EMI (Snapmint cardless EMI, card EMI)",
+     "type": "boolean",
+     "help": "Turn Snapmint on under Razorpay Dashboard > Payment Methods first; this only moves EMI to the top of Checkout."
+    },
+    {
+     "key": "enablePaypal",
+     "label": "Offer PayPal to shoppers abroad",
+     "type": "boolean",
+     "help": "Turn PayPal on in your Razorpay dashboard first. Razorpay shows it only on orders in another currency than rupees."
+    },
+    {
+     "key": "accessToken",
+     "label": "Access token",
+     "secret": true,
+     "hidden": true
+    },
+    {
+     "key": "refreshToken",
+     "label": "Refresh token",
+     "secret": true,
+     "hidden": true
+    },
+    {
+     "key": "accessExpiresAt",
+     "label": "Access expires",
+     "hidden": true
+    },
+    {
+     "key": "accountId",
+     "label": "Razorpay account",
+     "hidden": true
+    },
+    {
+     "key": "oauthMode",
+     "label": "Connected in",
+     "hidden": true
+    },
+    {
+     "key": "webhookId",
+     "label": "Webhook id",
+     "hidden": true
+    }
+   ]
+  },
+  {
+   "plugin": "razorpay",
+   "id": "razorpay_upi",
+   "label": "UPI — confirmed automatically",
+   "fields": [],
+   "credentialsFrom": "razorpay"
+  },
+  {
+   "plugin": "cashfree",
+   "id": "cashfree",
+   "label": "Cashfree",
+   "fields": [
+    {
+     "key": "appId",
+     "label": "App ID",
+     "required": true
+    },
+    {
+     "key": "secretKey",
+     "label": "Secret key",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "mode",
+     "label": "Test or live",
+     "help": "'test' uses Cashfree's sandbox, 'live' takes real money",
+     "hidden": true
+    },
+    {
+     "key": "displayName",
+     "label": "Name shown in checkout"
+    },
+    {
+     "key": "notifyUrl",
+     "label": "Payment updates URL",
+     "hidden": true
+    }
+   ]
+  },
+  {
+   "plugin": "decentro",
+   "id": "decentro",
+   "label": "Decentro (UPI)",
+   "fields": [
+    {
+     "key": "clientId",
+     "label": "Client ID",
+     "required": true
+    },
+    {
+     "key": "clientSecret",
+     "label": "Client secret",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "consumerUrn",
+     "label": "Consumer URN",
+     "required": true
+    },
+    {
+     "key": "mode",
+     "label": "Test or live",
+     "help": "'test' uses Decentro's staging, 'live' takes real money",
+     "hidden": true
+    },
+    {
+     "key": "webhookSecret",
+     "label": "Callback secret",
+     "secret": true
+    },
+    {
+     "key": "payoutConsumerUrn",
+     "label": "Payouts consumer URN"
+    }
+   ]
+  },
+  {
+   "plugin": "snapmint",
+   "id": "snapmint",
+   "label": "Snapmint",
+   "fields": [
+    {
+     "key": "merchantId",
+     "label": "Merchant ID",
+     "required": true
+    },
+    {
+     "key": "merchantKey",
+     "label": "Merchant key",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "merchantToken",
+     "label": "Merchant token",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "mode",
+     "label": "Sandbox or live",
+     "help": "'test' uses Snapmint's sandbox, 'live' takes real money",
+     "hidden": true
+    }
+   ]
+  },
+  {
+   "plugin": "velocity",
+   "id": "velocity",
+   "label": "Velocity",
+   "fields": [
+    {
+     "key": "merchantId",
+     "label": "Merchant ID",
+     "required": true
+    },
+    {
+     "key": "apiKey",
+     "label": "API key",
+     "required": true
+    },
+    {
+     "key": "apiSecret",
+     "label": "API secret",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "webhookSecret",
+     "label": "Webhook secret",
+     "secret": true,
+     "required": true,
+     "generate": true
+    },
+    {
+     "key": "emiType",
+     "label": "Plan",
+     "help": "'pay_in_3', 'pay_in_4' or 'pay_in_6'"
+    },
+    {
+     "key": "minOrderRupees",
+     "label": "Smallest order (₹)",
+     "help": "Velocity shows only from this order amount, in whole rupees. Empty: no limit."
+    },
+    {
+     "key": "maxOrderRupees",
+     "label": "Largest order (₹)",
+     "help": "Velocity shows only up to this order amount, in whole rupees. Empty: no limit."
+    },
+    {
+     "key": "mode",
+     "label": "Sandbox or live",
+     "help": "'test' uses Velocity's staging, 'live' takes real money",
+     "hidden": true
+    }
+   ]
+  }
+ ],
+ "shipping": [
+  {
+   "plugin": "core",
+   "id": "fake",
+   "label": "Demo courier (no account needed)",
+   "fields": []
+  },
+  {
+   "plugin": "delhivery",
+   "id": "delhivery",
+   "label": "Delhivery",
+   "fields": [
+    {
+     "key": "apiToken",
+     "label": "API token",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "clientName",
+     "label": "Client name",
+     "required": true,
+     "help": "As shown on the Delhivery dashboard."
+    },
+    {
+     "key": "pickupLocationName",
+     "label": "Pickup location name",
+     "required": true,
+     "help": "The registered warehouse name, spelled exactly as on the dashboard."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code",
+     "required": true
+    },
+    {
+     "key": "baseUrl",
+     "label": "API base URL",
+     "help": "Leave blank for production. Staging: https://staging-express.delhivery.com"
+    },
+    {
+     "key": "expressMode",
+     "label": "Quote Express transit times",
+     "type": "boolean",
+     "help": "Off quotes Surface, the slower and safer promise."
+    },
+    {
+     "key": "webhookSecret",
+     "label": "Webhook shared secret",
+     "secret": true,
+     "help": "Required for automatic tracking updates via webhook (a webhook call without it is refused). Paste the same value into the extra header field when you register the tracking webhook in the Delhivery Merchant Portal (API → Webhooks), so we can tell a genuine call from a stray one."
+    }
+   ]
+  },
+  {
+   "plugin": "shiprocket",
+   "id": "shiprocket",
+   "label": "Shiprocket",
+   "fields": [
+    {
+     "key": "email",
+     "label": "API user email",
+     "required": true,
+     "help": "The API user's email from Shiprocket Settings > API - not the dashboard login."
+    },
+    {
+     "key": "password",
+     "label": "API user password",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "pickupLocationName",
+     "label": "Pickup location nickname",
+     "required": true,
+     "help": "The registered pickup location nickname, spelled exactly as on the Shiprocket dashboard."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code",
+     "required": true
+    },
+    {
+     "key": "baseUrl",
+     "label": "API base URL",
+     "help": "Leave blank for production."
+    },
+    {
+     "key": "webhookSecret",
+     "label": "Webhook shared secret",
+     "secret": true,
+     "help": "Required for automatic tracking updates via webhook (a webhook call without it is refused). Paste the same value into the Token field when registering the tracking webhook in Shiprocket (Settings > API > Webhooks), so we can tell a genuine call from a stray one."
+    }
+   ]
+  },
+  {
+   "plugin": "rapidshyp",
+   "id": "rapidshyp",
+   "label": "RapidShyp",
+   "fields": [
+    {
+     "key": "apiKey",
+     "label": "API key",
+     "secret": true,
+     "required": true,
+     "help": "From the RapidShyp dashboard: Settings > API."
+    },
+    {
+     "key": "storeName",
+     "label": "Store name",
+     "required": true,
+     "help": "RapidShyp's channel identifier. Use \"DEFAULT\" unless RapidShyp set up a named channel for you."
+    },
+    {
+     "key": "pickupAddressName",
+     "label": "Pickup location nickname",
+     "required": true,
+     "help": "The registered pickup location nickname, spelled exactly as on the RapidShyp dashboard."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code",
+     "required": true
+    },
+    {
+     "key": "baseUrl",
+     "label": "API base URL",
+     "help": "Leave blank for production."
+    }
+   ]
+  },
+  {
+   "plugin": "shipway",
+   "id": "shipway",
+   "label": "Shipway",
+   "fields": [
+    {
+     "key": "email",
+     "label": "Shipway email",
+     "required": true,
+     "help": "The email you sign in to Shipway with."
+    },
+    {
+     "key": "licenseKey",
+     "label": "License Key",
+     "secret": true,
+     "required": true,
+     "help": "Shipway > Profile > Manage profile."
+    },
+    {
+     "key": "warehouseId",
+     "label": "Pickup warehouse ID",
+     "required": true,
+     "help": "Test connection lists your Shipway warehouses."
+    },
+    {
+     "key": "returnWarehouseId",
+     "label": "Return warehouse ID",
+     "help": "Where RTOs and returns go. Blank: the pickup warehouse."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code",
+     "required": true
+    },
+    {
+     "key": "returnReasonId",
+     "label": "Return reason ID",
+     "help": "Sent on return pickups. Blank: Shipway’s \"Others\" reason."
+    },
+    {
+     "key": "webhookSecret",
+     "label": "Webhook token",
+     "secret": true,
+     "help": "Any long random text. Put the same text after token= in the webhook URL you paste into Shipway."
+    },
+    {
+     "key": "baseUrl",
+     "label": "API base URL",
+     "help": "Leave blank."
+    }
+   ]
+  },
+  {
+   "plugin": "bluedart",
+   "id": "bluedart",
+   "label": "Blue Dart",
+   "fields": [
+    {
+     "key": "clientId",
+     "label": "Client ID",
+     "required": true,
+     "help": "DHL developer portal → My Apps → your Blue Dart app → Consumer Key."
+    },
+    {
+     "key": "clientSecret",
+     "label": "Client secret",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "loginId",
+     "label": "Login ID",
+     "required": true,
+     "help": "Given by Blue Dart with your API access."
+    },
+    {
+     "key": "licenceKey",
+     "label": "Licence key",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "customerCode",
+     "label": "Customer code",
+     "required": true
+    },
+    {
+     "key": "originArea",
+     "label": "Origin area code",
+     "required": true,
+     "help": "Blue Dart’s 3-letter area code for the PIN code you ship from, e.g. DEL."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code",
+     "required": true
+    },
+    {
+     "key": "baseUrl",
+     "label": "API base URL",
+     "help": "Leave blank for production. Sandbox: https://apigateway-sandbox.bluedart.com"
+    },
+    {
+     "key": "surfaceMode",
+     "label": "Book Surface instead of Apex (air)",
+     "type": "boolean",
+     "help": "Off books Apex, Blue Dart’s air service."
+    },
+    {
+     "key": "registerPickup",
+     "label": "Register a pickup with every waybill",
+     "type": "boolean",
+     "help": "On by default."
+    },
+    {
+     "key": "pickupAddress",
+     "label": "Pickup address",
+     "help": "For scheduling pickups from Shipments."
+    },
+    {
+     "key": "pickupPhone",
+     "label": "Pickup phone"
+    }
+   ]
+  },
+  {
+   "plugin": "dtdc",
+   "id": "dtdc",
+   "label": "DTDC",
+   "fields": [
+    {
+     "key": "apiKey",
+     "label": "API key",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "customerCode",
+     "label": "Customer code",
+     "required": true
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code",
+     "required": true
+    },
+    {
+     "key": "serviceType",
+     "label": "Service type",
+     "help": "DTDC's service type id. Blank books B2C PRIORITY."
+    },
+    {
+     "key": "trackingUsername",
+     "label": "Tracking username"
+    },
+    {
+     "key": "trackingPassword",
+     "label": "Tracking password",
+     "secret": true
+    },
+    {
+     "key": "baseUrl",
+     "label": "API base URL",
+     "help": "Leave blank for production. Demo: https://demodashboardapi.shipsy.in"
+    }
+   ]
+  },
+  {
+   "plugin": "india-post",
+   "id": "india-post",
+   "label": "India Post",
+   "fields": [
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code",
+     "required": true,
+     "help": "The PIN code of the post office you book parcels at."
+    },
+    {
+     "key": "customerId",
+     "label": "Speed Post customer ID",
+     "help": "Your India Post business (BNPL) customer ID, if you have one. Printed on the label."
+    },
+    {
+     "key": "contractRates",
+     "label": "I have contract rates",
+     "type": "boolean",
+     "help": "Price parcels from India Post’s contractual card (bulk customers) instead of the counter rates."
+    },
+    {
+     "key": "codEnabled",
+     "label": "Cash on delivery",
+     "type": "boolean",
+     "help": "Turn on only when your India Post business account collects COD."
+    },
+    {
+     "key": "codFeeRupees",
+     "label": "COD fee per parcel (₹)",
+     "help": "What India Post charges you per COD parcel, from your agreement. Added to the rate shown."
+    },
+    {
+     "key": "dataGovApiKey",
+     "label": "data.gov.in API key",
+     "secret": true,
+     "help": "Optional. Free from data.gov.in; shows the post office for each PIN code."
+    },
+    {
+     "key": "tariffOverride",
+     "label": "Your own rates (JSON)",
+     "multiline": true,
+     "help": "Optional. Replaces India Post’s published tariff with your negotiated card, same shape."
+    }
+   ]
+  },
+  {
+   "plugin": "xpressbees",
+   "id": "xpressbees",
+   "label": "Xpressbees",
+   "fields": [
+    {
+     "key": "email",
+     "label": "Login email",
+     "required": true,
+     "help": "The email you sign in to shipment.xpressbees.com with."
+    },
+    {
+     "key": "password",
+     "label": "Password",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "warehouseName",
+     "label": "Pickup warehouse name",
+     "required": true,
+     "help": "The pickup warehouse name, spelled exactly as on the Xpressbees dashboard."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code",
+     "required": true
+    },
+    {
+     "key": "baseUrl",
+     "label": "API base URL",
+     "help": "Leave blank for production."
+    },
+    {
+     "key": "webhookSecret",
+     "label": "Webhook secret",
+     "secret": true,
+     "help": "Required for automatic tracking updates. Use the same value as the secret on the Xpressbees webhook page."
+    }
+   ]
+  },
+  {
+   "plugin": "ekart",
+   "id": "ekart",
+   "label": "Ekart",
+   "fields": [
+    {
+     "key": "clientId",
+     "label": "Client ID",
+     "required": true,
+     "help": "From your Ekart onboarding email."
+    },
+    {
+     "key": "username",
+     "label": "API username",
+     "required": true
+    },
+    {
+     "key": "password",
+     "label": "API password",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code",
+     "required": true
+    },
+    {
+     "key": "pickupAlias",
+     "label": "Pickup address alias",
+     "help": "The alias of your registered pickup address on Ekart. Leave blank if you registered only one."
+    },
+    {
+     "key": "sellerName",
+     "label": "Seller name",
+     "required": true,
+     "help": "Printed on the label."
+    },
+    {
+     "key": "sellerAddress",
+     "label": "Seller billing address",
+     "required": true
+    },
+    {
+     "key": "sellerGstin",
+     "label": "Seller GSTIN",
+     "help": "Leave blank if you are not GST registered."
+    },
+    {
+     "key": "baseUrl",
+     "label": "API base URL",
+     "help": "Leave blank for production."
+    },
+    {
+     "key": "webhookSecret",
+     "label": "Webhook secret",
+     "secret": true,
+     "help": "Required for automatic tracking updates: the 6-30 character secret on your Ekart track_updated webhook."
+    }
+   ]
+  },
+  {
+   "plugin": "shadowfax",
+   "id": "shadowfax",
+   "label": "Shadowfax",
+   "fields": [
+    {
+     "key": "apiToken",
+     "label": "API key",
+     "secret": true,
+     "required": true,
+     "help": "From the email Shadowfax sends when your account is activated."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code",
+     "required": true
+    },
+    {
+     "key": "sellerGstin",
+     "label": "Seller GSTIN",
+     "help": "Used on return pickups. Leave blank if not registered."
+    },
+    {
+     "key": "baseUrl",
+     "label": "API base URL",
+     "help": "Leave blank for production. Staging keys: https://dale.staging.shadowfax.in/api"
+    },
+    {
+     "key": "webhookSecret",
+     "label": "Webhook key",
+     "secret": true,
+     "help": "Required for automatic tracking updates. Use the same value as the Authorization key on the Shadowfax portal Webhook tab."
+    }
+   ]
+  },
+  {
+   "plugin": "dhl-express",
+   "id": "dhl-express",
+   "label": "DHL Express",
+   "fields": [
+    {
+     "key": "apiKey",
+     "label": "API key",
+     "required": true,
+     "help": "From your app on developer.dhl.com (MyDHL API)."
+    },
+    {
+     "key": "apiSecret",
+     "label": "API secret",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "accountNumber",
+     "label": "DHL account number",
+     "required": true,
+     "help": "Your 9-digit DHL Express shipper account."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code",
+     "required": true
+    },
+    {
+     "key": "originCity",
+     "label": "Origin city",
+     "required": true
+    },
+    {
+     "key": "iec",
+     "label": "IEC (Importer-Exporter Code)",
+     "help": "Printed on the commercial invoice. 10 characters, from DGFT."
+    },
+    {
+     "key": "mode",
+     "label": "Test or live",
+     "help": "'test' uses DHL's sandbox; 'live' books real shipments."
+    },
+    {
+     "key": "bookPickup",
+     "label": "Book a pickup with each shipment",
+     "type": "boolean"
+    }
+   ]
+  },
+  {
+   "plugin": "fedex",
+   "id": "fedex",
+   "label": "FedEx",
+   "fields": [
+    {
+     "key": "clientId",
+     "label": "API key",
+     "required": true,
+     "help": "From your project on developer.fedex.com."
+    },
+    {
+     "key": "clientSecret",
+     "label": "Secret key",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "accountNumber",
+     "label": "FedEx account number",
+     "help": "The 9-digit account shipments are billed to. Leave empty, with the origin, to use FedEx for tracking only."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code"
+    },
+    {
+     "key": "originCity",
+     "label": "Origin city"
+    },
+    {
+     "key": "iec",
+     "label": "IEC (Importer-Exporter Code)",
+     "help": "Printed on the commercial invoice. 10 characters, from DGFT."
+    },
+    {
+     "key": "mode",
+     "label": "Test or live",
+     "help": "'test' uses FedEx's sandbox; 'live' books real shipments."
+    },
+    {
+     "key": "bookPickup",
+     "label": "Request a pickup after each booking",
+     "type": "boolean"
+    }
+   ]
+  },
+  {
+   "plugin": "shipglobal",
+   "id": "shipglobal",
+   "label": "ShipGlobal",
+   "fields": [
+    {
+     "key": "username",
+     "label": "API username",
+     "required": true,
+     "help": "From ShipGlobal › Settings › API."
+    },
+    {
+     "key": "password",
+     "label": "API password",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "addressNickname",
+     "label": "Pickup address nickname",
+     "help": "Optional. The nickname of a saved ShipGlobal pickup address; blank uses your default."
+    },
+    {
+     "key": "customerNickname",
+     "label": "Customer nickname",
+     "help": "Franchise accounts only, as ShipGlobal gave it."
+    },
+    {
+     "key": "originPincode",
+     "label": "Origin PIN code",
+     "required": true
+    },
+    {
+     "key": "originCity",
+     "label": "Origin city",
+     "required": true
+    },
+    {
+     "key": "iec",
+     "label": "IEC (Importer-Exporter Code)",
+     "help": "10 characters, from DGFT."
+    },
+    {
+     "key": "iossNumber",
+     "label": "IOSS number",
+     "help": "For parcels to the EU, if you have one."
+    },
+    {
+     "key": "service",
+     "label": "Service",
+     "help": "Booked when you pick none from the live rates. One of ShipGlobal Direct, ShipGlobal First Class, ShipGlobal Premium, UPS Promotional, UPS, Fedex."
+    }
+   ]
+  }
+ ],
+ "notifications": [
+  {
+   "plugin": "core",
+   "id": "log",
+   "label": "Worker log (development only)",
+   "fields": []
+  },
+  {
+   "plugin": "core",
+   "id": "log-sms",
+   "label": "SMS log (development only)",
+   "fields": []
+  },
+  {
+   "plugin": "ses",
+   "id": "ses",
+   "label": "Email (Amazon SES)",
+   "fields": [
+    {
+     "key": "region",
+     "label": "AWS region",
+     "required": true,
+     "help": "e.g. ap-south-1"
+    },
+    {
+     "key": "accessKeyId",
+     "label": "Access key ID",
+     "required": true
+    },
+    {
+     "key": "secretAccessKey",
+     "label": "Secret access key",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "fromEmail",
+     "label": "From address",
+     "required": true,
+     "help": "Must be verified in SES (the address or its domain)."
+    },
+    {
+     "key": "fromName",
+     "label": "From name",
+     "help": "e.g. Waimers"
+    },
+    {
+     "key": "configurationSetName",
+     "label": "Configuration set",
+     "help": "For bounces and complaints: a configuration set whose event destination is the SNS topic below."
+    },
+    {
+     "key": "eventsTopicArn",
+     "label": "SNS topic ARN",
+     "help": "The topic that configuration set sends bounces and complaints to, subscribed to the address shown on this page."
+    }
+   ]
+  },
+  {
+   "plugin": "whatsapp",
+   "id": "whatsapp",
+   "label": "WhatsApp (Meta Cloud API)",
+   "fields": [
+    {
+     "key": "phoneNumberId",
+     "label": "Phone number ID",
+     "required": true,
+     "help": "From Meta for Developers > WhatsApp > API setup."
+    },
+    {
+     "key": "accessToken",
+     "label": "Access token",
+     "secret": true,
+     "required": true
+    },
+    {
+     "key": "templateLanguage",
+     "label": "Template language",
+     "help": "Language code of your approved templates. Defaults to en."
+    },
+    {
+     "key": "businessAccountId",
+     "label": "WhatsApp Business Account ID",
+     "help": "Needed for Marketing: lists your approved templates for broadcasts and automations."
+    },
+    {
+     "key": "useTextMessages",
+     "label": "Send plain text instead of templates (test mode)",
+     "type": "boolean",
+     "help": "Only reaches numbers that messaged you in the last 24h or test numbers."
+    }
+   ]
+  }
+ ],
+ "storage": [
+  {
+   "plugin": "core",
+   "id": "local",
+   "label": "Local disk",
+   "fields": []
+  },
+  {
+   "plugin": "r2",
+   "id": "r2",
+   "label": "Cloudflare R2",
+   "fields": [
+    {
+     "key": "accountId",
+     "label": "Account ID",
+     "required": true,
+     "help": "Cloudflare dashboard, R2 overview, right-hand column."
+    },
+    {
+     "key": "accessKeyId",
+     "label": "Access key ID",
+     "required": true
+    },
+    {
+     "key": "secretAccessKey",
+     "label": "Secret access key",
+     "secret": true,
+     "required": true,
+     "help": "From an R2 API token with Object Read & Write on this bucket."
+    },
+    {
+     "key": "bucket",
+     "label": "Bucket",
+     "required": true
+    },
+    {
+     "key": "publicBaseUrl",
+     "label": "Public URL",
+     "required": true,
+     "help": "The bucket public URL (pub-xxxx.r2.dev) or a custom domain connected to the bucket. Add a CORS rule allowing PUT from your admin origin."
+    }
+   ]
+  },
+  {
+   "plugin": "s3",
+   "id": "s3",
+   "label": "Amazon S3",
+   "fields": [
+    {
+     "key": "accessKeyId",
+     "label": "Access key ID",
+     "required": true
+    },
+    {
+     "key": "secretAccessKey",
+     "label": "Secret access key",
+     "secret": true,
+     "required": true,
+     "help": "From the IAM user created for this bucket. Shown once — paste it right after creating the access key."
+    },
+    {
+     "key": "region",
+     "label": "Region",
+     "required": true,
+     "help": "The AWS region the bucket was created in, e.g. ap-south-1."
+    },
+    {
+     "key": "bucket",
+     "label": "Bucket",
+     "required": true
+    },
+    {
+     "key": "publicBaseUrl",
+     "label": "Public URL / CloudFront domain",
+     "help": "Leave blank to use the bucket's own S3 URL. Set this once a CloudFront distribution is in front of the bucket."
+    },
+    {
+     "key": "pathPrefix",
+     "label": "Path prefix",
+     "help": "Optional folder inside the bucket, e.g. waimers, so this store never collides with anything else already in the bucket."
+    }
+   ]
+  }
+ ]
+}

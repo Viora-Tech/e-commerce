@@ -1,0 +1,1 @@
+{"t":"union","opts":[{"t":"obj","mode":"strip","keys":[["templateId",{"t":"str","ops":["trim",{"min":1},{"max":80}]}],["name",{"t":"opt","inner":{"t":"str","ops":["trim",{"max":120}]}}]]},{"t":"obj","mode":"strip","keys":[["triggerType",{"t":"str","ops":["trim",{"min":1},{"max":80}]}],["name",{"t":"opt","inner":{"t":"str","ops":["trim",{"max":120}]}}]]}]}

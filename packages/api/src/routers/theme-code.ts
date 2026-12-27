@@ -8,6 +8,7 @@ import {
   permissions,
   publishCodeDrafts,
   publishThemeDrafts,
+  queueThemeConvert,
   queueThemeScreenshot,
   readCodeFile,
   readCodeFileVersion,
@@ -54,6 +55,12 @@ export const themeCodeRouter = {
             themeId: input.themeId,
           })
         }
+        if (result.saved || result.published) {
+          await queueThemeConvert(context.tx, context.themeConvert, {
+            storeId: context.scope.storeId,
+            themeId: input.themeId,
+          })
+        }
         return result
       }),
     ),
@@ -86,6 +93,11 @@ export const themeCodeRouter = {
         })
         // Published code changes what the theme looks like: retake its picture.
         await queueThemeScreenshot(context.themeScreenshots, {
+          storeId: context.scope.storeId,
+          themeId: input.themeId,
+        })
+        // ...and re-check its converted sections against the new Liquid files.
+        await queueThemeConvert(context.tx, context.themeConvert, {
           storeId: context.scope.storeId,
           themeId: input.themeId,
         })

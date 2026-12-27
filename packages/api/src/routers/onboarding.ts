@@ -15,6 +15,7 @@ import {
   rateLimitKey,
   releaseSignupInvite,
   retryAfterSeconds,
+  unfinishedStore,
   userOwnsAStore,
   WaitlistEntrySchema,
 } from '@commerce/core'
@@ -39,6 +40,31 @@ const CODE = {
 
 /** Creating your own store, once signed in. See `packages/core/src/onboarding`. */
 export const onboardingRouter = {
+  /**
+   * What the onboarding page opens with (the browser-only admin reads this instead of the
+   * database): whether this person may create a store, the platform's store domain, and the
+   * unfinished store to resume in the active organization. Same decision as the Next page.
+   */
+  start: protectedProcedure.handler(async ({ context }) => {
+    const { user, activeOrganizationId } = context.session
+    const decision = await checkSignupGate(context.db, {
+      email: user.email,
+      mode: env().MERCHANT_SIGNUP_MODE,
+      ownsAStoreAlready: await userOwnsAStore(context.db, user.id),
+    })
+    const resume =
+      decision.allowed && activeOrganizationId
+        ? await unfinishedStore(context.db, activeOrganizationId, user.id)
+        : null
+    return {
+      allowed: decision.allowed,
+      platformDomain: env().PLATFORM_STORE_DOMAIN,
+      name: user.name,
+      email: user.email,
+      resume,
+    }
+  }),
+
   /** Live check while typing the store address. */
   slugAvailability: protectedProcedure
     .input(z.object({ slug: z.string().trim().toLowerCase().min(1).max(60) }))

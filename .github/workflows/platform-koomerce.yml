@@ -19,6 +19,8 @@ jobs:
       worker: ${{ steps.changed.outputs.worker }}
       storefront: ${{ steps.changed.outputs.storefront }}
       admin: ${{ steps.changed.outputs.admin }}
+      api-rs: ${{ steps.changed.outputs.api-rs }}
+      admin-spa: ${{ steps.changed.outputs.admin-spa }}
     steps:
       - name: What changed
         id: changed
@@ -30,6 +32,8 @@ jobs:
             worker apps/worker/** packages/** patches/** package.json bun.lock turbo.json
             storefront apps/storefront/** packages/** patches/** package.json bun.lock turbo.json
             admin apps/admin/** packages/** patches/** package.json bun.lock turbo.json
+            api-rs apps/api-rs/**
+            admin-spa apps/admin-spa/** apps/admin/** packages/** patches/** package.json bun.lock turbo.json
         run: |
           set -euo pipefail
           files="$RUNNER_TEMP/changed.txt"
@@ -162,6 +166,62 @@ jobs:
           build-args: "APK_REFRESH=${{ github.run_id }}"
           cache-from: "type=gha,scope=admin"
           cache-to: "type=gha,scope=admin,mode=max"
+          provenance: "mode=min"
+  build-api-rs:
+    needs: [changes]
+    if: needs.changes.outputs.api-rs == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: "apps/api-rs"
+          file: "apps/api-rs/Dockerfile"
+          platforms: linux/amd64
+          push: true
+          tags: "ghcr.io/viora-tech/e-commerce-api-rs:${{ github.sha }}"
+          cache-from: "type=gha,scope=api-rs"
+          cache-to: "type=gha,scope=api-rs,mode=max"
+          provenance: "mode=min"
+  build-admin-spa:
+    needs: [changes]
+    if: needs.changes.outputs.admin-spa == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: "."
+          file: "apps/admin-spa/Dockerfile"
+          platforms: linux/amd64
+          push: true
+          tags: "ghcr.io/viora-tech/e-commerce-admin-spa:${{ github.sha }}"
+          cache-from: "type=gha,scope=admin-spa"
+          cache-to: "type=gha,scope=admin-spa,mode=max"
           provenance: "mode=min"
   deploy:
     runs-on: ubuntu-24.04

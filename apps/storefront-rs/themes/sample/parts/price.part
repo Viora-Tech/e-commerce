@@ -1,0 +1,2 @@
+<span class="price">{{ it.price.money() }}</span>
+{% if it.compare_at_price %}<s>{{ it.compare_at_price.money() }}</s>{% endif %}

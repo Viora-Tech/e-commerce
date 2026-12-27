@@ -274,6 +274,18 @@ const paths: Record<IconName, { viewBox: string; body: string }> = {
 /** Whether a stored string (a section setting) names an icon in this set. */
 export const isIconName = (name: string): name is IconName => Object.hasOwn(paths, name)
 
+/**
+ * The icon as the HTML string `<Icon>` renders on the server, for pages written without React
+ * (the storefront's plain HTML product page, `plain-html/main-product`).
+ */
+export function iconSvg(name: IconName, size = 24): string {
+  const { viewBox, body } = paths[name]
+  return `<svg class="icon icon--${name}" width="${size}" height="${size}" viewBox="${viewBox}" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${body}</svg>`
+}
+
+/** Every icon name, for the Rust storefront's copy of the set (`gen_static.ts`). */
+export const ICON_NAMES = Object.keys(paths) as IconName[]
+
 export default function Icon({ name, size = 24 }: { name: IconName; size?: number }) {
   const { viewBox, body } = paths[name]
   return (

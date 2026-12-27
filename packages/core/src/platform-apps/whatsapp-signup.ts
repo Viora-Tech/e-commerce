@@ -23,11 +23,14 @@
  * Every call takes `fetchImpl`, so tests never reach Meta.
  */
 import { createHmac, randomInt } from 'node:crypto'
+import { testBaseUrl } from '@commerce/payments'
 import { z } from 'zod'
 import { CommerceError } from '../errors'
 import { META_GRAPH_VERSION } from '../sales-channels/providers'
 
-const GRAPH = `https://graph.facebook.com/${META_GRAPH_VERSION}`
+/** graph.facebook.com, or `META_GRAPH_BASE_URL` in tests (`testBaseUrl`: loopback only in production); read per call. */
+const graph = () =>
+  `${testBaseUrl('META_GRAPH_BASE_URL') ?? 'https://graph.facebook.com'}/${META_GRAPH_VERSION}`
 
 export class WhatsappSignupError extends CommerceError {
   constructor(message: string) {
@@ -109,8 +112,15 @@ const postForm = (token: string, app: WhatsappSignupApp, form: Record<string, st
   body: new URLSearchParams({ access_token: token, appsecret_proof: proof(token, app), ...form }),
 })
 
-/** A six-digit two-step verification PIN. */
-const newWhatsappPin = () => String(randomInt(0, 1_000_000)).padStart(6, '0')
+/**
+ * A six-digit two-step verification PIN. Tests only: `WHATSAPP_TEST_PIN` (six digits, ignored in
+ * production) fixes it, so the api-rs parity sweep can compare the register call.
+ */
+const newWhatsappPin = () => {
+  const fixed = process.env.WHATSAPP_TEST_PIN
+  if (fixed && process.env.NODE_ENV !== 'production' && /^\d{6}$/.test(fixed)) return fixed
+  return String(randomInt(0, 1_000_000)).padStart(6, '0')
+}
 
 export async function completeWhatsappSignup(
   fetchImpl: typeof fetch,
@@ -122,7 +132,7 @@ export async function completeWhatsappSignup(
   // 1. The 30-second code → the business token (no redirect_uri: the code came from the SDK).
   const { access_token: token } = await call<{ access_token: string }>(
     fetchImpl,
-    `${GRAPH}/oauth/access_token?${new URLSearchParams({
+    `${graph()}/oauth/access_token?${new URLSearchParams({
       client_id: app.appId,
       client_secret: app.appSecret,
       code: input.code,
@@ -131,7 +141,7 @@ export async function completeWhatsappSignup(
   if (!token) throw new WhatsappSignupError('Meta did not return access. Try connecting again.')
 
   // 2. Our app hears this account's webhooks (account updates, message statuses).
-  await call(fetchImpl, `${GRAPH}/${input.wabaId}/subscribed_apps`, postForm(token, app))
+  await call(fetchImpl, `${graph()}/${input.wabaId}/subscribed_apps`, postForm(token, app))
 
   const businessApp = input.businessApp === true
   // A WhatsApp Business app number's session event may name only the account: read its number.
@@ -139,7 +149,7 @@ export async function completeWhatsappSignup(
   if (!phoneNumberId) {
     const numbers = await call<{ data?: { id?: string }[] }>(
       fetchImpl,
-      `${GRAPH}/${input.wabaId}/phone_numbers?${new URLSearchParams({
+      `${graph()}/${input.wabaId}/phone_numbers?${new URLSearchParams({
         fields: 'id',
         access_token: token,
         appsecret_proof: proof(token, app),
@@ -159,7 +169,7 @@ export async function completeWhatsappSignup(
     try {
       await call(
         fetchImpl,
-        `${GRAPH}/${phoneNumberId}/register`,
+        `${graph()}/${phoneNumberId}/register`,
         postForm(token, app, { messaging_product: 'whatsapp', pin }),
       )
     } catch (err) {
@@ -176,7 +186,7 @@ export async function completeWhatsappSignup(
     is_on_biz_app?: boolean
   }>(
     fetchImpl,
-    `${GRAPH}/${phoneNumberId}?${new URLSearchParams({
+    `${graph()}/${phoneNumberId}?${new URLSearchParams({
       fields: `display_phone_number,verified_name,quality_rating${businessApp ? ',is_on_biz_app,platform_type' : ''}`,
       access_token: token,
       appsecret_proof: proof(token, app),

@@ -1,0 +1,19 @@
+---
+name: Rich text
+settings:
+  heading: text = "Why Waimers"
+  text: textarea = "Genuine gear from the brands pros use.\nFast shipping across India & easy 7-day returns.\nPay with UPI, cards or \"cash on delivery\"."
+  align: select(left, center, right) = center, label "Alignment"
+  width: number(20..80) = 48, label "Max width (rem)"
+---
+<section class="rte-sec rte-sec--{{ align }}" style="max-width:{{ width }}rem">
+  {% if heading %}
+  <h2>{{ heading }}</h2>
+  {% endif %}
+  <div class="rte">{{ text | lines_to_br }}</div>
+</section>
+
+<style>
+.rte-sec { margin: 0 auto; padding: 3rem 2rem; line-height: 1.6; }
+.rte-sec--center { text-align: center; } .rte-sec--right { text-align: right; }
+</style>

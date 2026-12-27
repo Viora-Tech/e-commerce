@@ -185,7 +185,25 @@ export type DesignModeKey = {
   altKey: boolean
 }
 
+/**
+ * The own editor (`@commerce/editor-core`): a section or block was selected there. The page
+ * outlines it and scrolls to it, without a whole `state` (null: nothing selected).
+ */
+export type DesignModeSelect = {
+  type: 'theme-design:select'
+  sectionId: string | null
+  blockId: string | null
+}
+
+/**
+ * The own editor: one template's sections were reordered (none added or removed). The page moves
+ * the section elements in place, before the drafts are written and it fetches itself.
+ */
+export type DesignModeReorder = { type: 'theme-design:reorder'; template: string; order: string[] }
+
 export type DesignModeMessage =
+  | DesignModeSelect
+  | DesignModeReorder
   | DesignModeKey
   | DesignModeReady
   | DesignModeState
@@ -202,6 +220,8 @@ export type DesignModeMessage =
   | DesignModeTiming
 
 const TYPES = new Set([
+  'theme-design:select',
+  'theme-design:reorder',
   'theme-design:key',
   'theme-design:ready',
   'theme-design:state',

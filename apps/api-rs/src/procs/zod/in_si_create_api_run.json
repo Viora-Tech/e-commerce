@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["resources",{"t":"arr","el":{"t":"enum","vals":["products","collections","customers","orders","pages","articles","menus","redirects","files","metaobjects","metafields","discounts","gift_cards","store_credit"]},"min":1}],["includeUnusedFiles",{"t":"opt","inner":{"t":"bool"}}]]}

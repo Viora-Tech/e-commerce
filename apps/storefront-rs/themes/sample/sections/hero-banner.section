@@ -1,0 +1,38 @@
+---
+name: Hero banner
+settings:
+  heading: text = "Glass pads, tuned for aim"
+  subheading: text = "New: Yuki Aim x Demon1", label "Small text above"
+  image: image
+  button: link
+  show_button: checkbox = true
+  height: select(small, medium, large) = large
+  align: select(left, center, right) = left, label "Text position"
+  text_color: color = "#ffffff", label "Heading colour"
+  overlay_color: color = "#000000", label "Overlay colour"
+  overlay_opacity: number(0..100) = 35, label "Overlay opacity %"
+---
+<section class="hero hero--{{ height }}" style="--overlay:{{ overlay_color }};--overlay-opacity:{{ overlay_opacity }}%">
+  {% if image %}
+  <img class="hero-img" src="{{ image.size(1600) }}" alt="{{ heading }}" width="1600" height="900" loading="eager">
+  {% endif %}
+  <div class="hero-inner hero-inner--{{ align }}">
+    {% if subheading %}
+    <p class="hero-kicker">{{ subheading }}</p>
+    {% endif %}
+    <h1 class="hero-title" style="color:{{ text_color }}">{{ heading }}</h1>
+    {% if show_button and button %}
+    <a class="btn" href="{{ button.url }}">{{ button.label }}</a>
+    {% endif %}
+  </div>
+</section>
+
+<style>
+.hero { position: relative; display: flex; align-items: flex-end; overflow: hidden; background: #111; }
+.hero--small { min-height: 16rem; } .hero--medium { min-height: 24rem; } .hero--large { min-height: 34rem; }
+.hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hero::after { content: ""; position: absolute; inset: 0; background: var(--overlay); opacity: calc(var(--overlay-opacity) / 100); }
+.hero-inner { position: relative; z-index: 1; padding: 3rem 2rem; width: 100%; color: #fff; }
+.hero-inner--center { text-align: center; } .hero-inner--right { text-align: right; }
+.hero-title { font-size: 2.75rem; margin: 0.5rem 0 1.25rem; }
+</style>

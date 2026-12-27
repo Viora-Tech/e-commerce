@@ -1,0 +1,24 @@
+<section class="rte-sec rte-sec--{{ section.settings.align }}" style="max-width:{{ section.settings.width }}rem">
+  {%- if section.settings.heading != blank %}
+  <h2>{{ section.settings.heading | escape }}</h2>
+  {%- endif %}
+  <div class="rte">{{ section.settings.text | escape | newline_to_br }}</div>
+</section>
+
+{% stylesheet %}
+.rte-sec { margin: 0 auto; padding: 3rem 2rem; line-height: 1.6; }
+.rte-sec--center { text-align: center; } .rte-sec--right { text-align: right; }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Rich text",
+  "settings": [
+    { "id": "heading", "type": "text", "label": "Heading", "default": "Why Waimers" },
+    { "id": "text", "type": "textarea", "label": "Text", "default": "Genuine gear from the brands pros use.\nFast shipping across India & easy 7-day returns.\nPay with UPI, cards or \"cash on delivery\"." },
+    { "id": "align", "type": "select", "label": "Alignment", "default": "center", "options": [
+      { "value": "left", "label": "left" }, { "value": "center", "label": "center" }, { "value": "right", "label": "right" } ] },
+    { "id": "width", "type": "range", "label": "Max width (rem)", "default": 48, "min": 20, "max": 80 }
+  ]
+}
+{% endschema %}

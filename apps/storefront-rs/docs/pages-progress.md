@@ -1,0 +1,283 @@
+# Rust pages: progress and what is left (24 Dec 2026)
+
+Status of "every storefront page drawable by Rust" (Next's plain HTML route is the reference; the
+Rust page must be byte-equal, `tools/page_parity/whole.py`). Nothing here is live: Rust serves no
+pages to shoppers, and the new Next page kinds wait behind `STOREFRONT_PLAIN_MORE=1`.
+
+## Done
+
+| Piece | Next | Rust | Check |
+| --- | --- | --- | --- |
+| Home, `/pages/<h>` (all-Liquid templates) | `plain-html/render.ts` | `render/mod.rs` | whole.py 36/36, sections 351/351 (24 Dec evening) |
+| Quantity breaks / EMI embeds on content pages | `drawsOn` (d0cabf388) | `app-embeds.json` | whole.py `--breaks-on` |
+| Reviews floating tab (app embed) | `reviews-tab.ts`, `embeds.ts` | `reviews_tab.rs` | 7 generated cases + 3 whole.py cases |
+| Store policies `/policies/<type>` | `policy-page.ts` (behind `STOREFRONT_PLAIN_MORE=1`) | `policy.rs`, `Kind::Policy` | 2 equal + 2 matching 404s |
+| Shadow mode (off) | `shadow.ts`, `shadow-run.ts` | n/a | `shadow.test.ts`; `shadow_report.py` |
+| Product buy box writer (`MainProduct`) | `plain-html/main-product/` (behind `STOREFRONT_PLAIN_MORE=1`) | `render/main_product/html.rs` (writer only) | 15 generated cases byte-equal (`gen_main_product.ts`) |
+| One-file `.section` themes (MiniJinja, main engine from 25 Dec) | n/a (Rust first) | `src/jinja/**`, hooks in `render/mod.rs` | `cargo test jinja::` 24 tests, bench page byte-equal to Liquid, `tools/jinja_page/run.py`; see `docs/jinja-engine.md` |
+
+The Reviews tab needs no script: the tab is the panel's `popovertarget`.
+
+## The real blocker for product and collection pages
+
+On import, **our own `MainProduct` replaces the theme's `main-product` section** (checkout runs
+on ours; `packages/core/src/theme-import/main-product-props.ts`), and `MainCollection`,
+`MainBlog`, `MainArticle`, `MainNotFound` replace the other main sections. So every imported
+theme's product, collection, blog, article and 404 template has one React section, and both
+Next and Rust hand those pages back (`own-section`). The local Waimers copy also has our
+`ImageBanner` on the home template.
+
+The app pieces the brief listed (Quantity breaks tiers above Add to cart, the EMI box under the
+price, Buy with EMI, the reviews block) are drawn **inside** `MainProduct` (`ProductView`,
+`aboveBuy`, `UnderPrice`), so they cannot be islands on their own: the buy box they sit in has to
+go plain first. That buy box is about 2,600 lines of React (`packages/blocks/src/components/
+product-*.tsx`, gallery, variant picker, price, buy buttons, delivery estimate, notify-me,
+accordions) plus the app widgets (Quantity breaks cards ~1,200 lines, EMI offers, reviews).
+
+What "plain MainProduct" means, per side:
+
+1. Next: a string writer for the buy box that draws what `ProductView` draws for the settings an
+   imported theme uses, with a scoped stylesheet (the page has no Tailwind), and plain-JS island
+   modules for the gallery, variant picker (price, stock, URL), add to cart / buy now (Rust
+   `src/actions` has the cart writes), quantity breaks tier picking, EMI sheet.
+2. Rust: the same writer, byte-equal, checked by new whole.py product cases (breaks on, EMI on,
+   reviews on), with the product SEO head (price meta tags, Product JSON-LD) both sides.
+
+Honest estimate: 3 to 5 weeks for product pages with the Waimers apps (both sides, parity),
+then 1 to 2 weeks for `MainCollection` (grid, filters, sort, paging) and about a week for blog,
+article and 404 together.
+
+## Product page buy box: where it stands (24 Dec night)
+
+Next draws an imported product page plain when `STOREFRONT_PLAIN_MORE=1` and the product needs
+nothing the writer lacks. Checked on the local Waimers copy: the plain page looks the same as
+React's (one 6 px gap fixed, see the handoff note), picking a variant swaps price, stock, buttons
+and gallery order, Add to cart and Buy it now work.
+
+The Rust page now draws the plain product page too (25 Dec, branch `rust-move`), byte-equal
+with Next (`STOREFRONT_PLAIN_MORE=1`):
+
+- `main_product/load.rs`: the loader (product, hidden variants, sellable stock, pre-order
+  settings, option values, variant images, custom fields as text and HTML, imported rating,
+  breadcrumb collection, UPI discount, policy panels, the Quantity breaks deal check) with the
+  same `main-product:<why>` hand-back reasons.
+- `main_product/settings.rs` + `sanitize.rs`: settings, and a sanitiser matching
+  `richtextHtml` (28 cases in `generated/richtext-cases.json`, all equal; unsure input hands
+  back with `main-product:rust-richtext`).
+- `main_product/seo.rs`: title, description, canonical, share pictures, head style, Markdown
+  link, price meta tags, `productGraph` JSON-LD (Product / ProductGroup, offers with shipping
+  and returns, AggregateOffer, rating, breadcrumbs).
+- `render/mod.rs` + `document.rs`: first `MainProduct` allowed on the product template, theme
+  product sheets before the box, island script after the graph; the Quantity breaks and EMI
+  embeds no longer skip a product page (the box draws them or hands back).
+
+Parity (`whole.py --products`, local DB, Next + Rust running): 6/6 whole documents equal:
+in stock with 4 variants, 12 variants, sold out, no price ("Price coming soon"), UPI price +
+refund/shipping policy panels, 12 variants + UPI. Content pages still 38/38. `--breaks-on`:
+Quantity breaks installed + embed on is equal (no active deal on the local copy, so no cards
+drawn); EMI on and Reviews on: both sides hand back (`main-product:emi`, `main-product:reviews`).
+Unit tests: 117 pass.
+
+**Quantity breaks cards with a live deal (25 Dec), both sides.** Next draws them in the plain box
+(`plain-html/main-product/breaks-draw.ts`: one JS renderer run on the server for the first paint
+and again in the island; `breaks.ts`: colours, CSS, island; adds go through
+`/theme-actions/break-add` and `/break-buy-now`, the same actions React calls). Rust:
+`main_product/breaks.rs` (loader, colours from the imported theme, first state, island JSON),
+prices from `actions::discounts::tier_amount`. Hand-backs: `main-product:breaks-ab` (A/B test
+running, both sides), `main-product:rust-breaks-colours` / `-drawer-colours` / `-tiers` (Rust only).
+Parity: `whole.py --products` **10/10** (the 6 above + 4 deal cases: tiers + gift + add-ons;
+amount savings + colours + 12 variants; all products with the embed off; picker off), content
+pages still **38/38**. Card prices = cart charges, checked through `break-add` on the local
+cart: ₹3,999 / ₹7,198 / ₹10,000 + gift ₹0 + add-on ₹1,599.
+
+**EMI & offers widget + Buy with EMI sheet (25 Dec), both sides.** Next:
+`plain-html/main-product/emi-draw.ts` (one JS renderer for the banner, card line, offers line and
+the whole sheet: first paint on the server, redraws in the island), `emi.ts` (data, island: open,
+slide-out close, plan pick, Buy through `box.wcEmi`, which buys what Buy it now would, or the
+picked quantity break, with `pay` set), wired in `load.ts` (embed placement `emiPlacement`,
+`emiConfigWhere(…, 'productPage')`). Rust: `main_product/emi.rs` (settings read strictly as Zod
+would, provider readiness, Velocity plans, the cards, the data script). Also fixed on both sides:
+the old built-in EMI hint now follows the embed's "under the price" (what React shows), not the
+section prop. Hand-backs: `main-product:emi-network` (Snapmint or Razorpay ready: Next reads
+their real URLs), `main-product:emi-staff` (Velocity on Sandbox keys, staff only),
+`main-product:rust-emi-settings` (Rust only, settings Zod might refuse). The app's Offers card
+and tab are drawn since 25 Dec (night), see below.
+Parity: `whole.py --products` **14/14** at the time, **17/17** with the reviews cases, **23/23** with video and launch (+4: Cashfree card EMI; Velocity Pay in 4 with a fee +
+Cashfree + offers line on 12 variants; embed not under the price; EMI + quantity breaks),
+content pages **38/38**. Browser: the sheet opens, plan picks redraw, Buy posts
+`break-buy-now` with `pay: cashfree_emi`.
+
+Left inside the box:
+- Snapmint / Razorpay EMI: done (25 Dec, both sides). Their plan URLs take an env base
+  (`SNAPMINT_SCRIPT_BASE`, `RAZORPAY_API_BASE`; unset = the real ones) so a local fake answers.
+  Next reads them in `load.ts` (`withEmiPlans`); Rust in `main_product/emi_plans.rs` (same
+  regex, the same JS key order for Razorpay's banks, 6 h cache / 10 min after a failure, 1.5 s
+  wait). One JS renderer (`emi-draw.ts`) draws the Snapmint "Recommended" UPI banner (plans or
+  the [3, 6] estimate, the fee, "Pay X now"), Razorpay's credit-card banner or card line with
+  bank logos and "+N", "Secured by Razorpay", and the sheet's bank rows (no-cost months, credit /
+  debit switches, "Show N more banks", Pay later); `emi.rs` writes the same bytes. Razorpay
+  whose banks could not be read is drawn since 25 Dec (night): estimated plans, and the sheet
+  shows Razorpay's own widget (the data's `w`, `RAZORPAY_WIDGET_SRC`; tests use the fake at
+  `/razorpay/affordability.js`, never the real script). Checked by 77 generated
+  card cases (11 provider mixes x 7 prices, `main-product-emi-cases.json`, Rust test
+  `matches_next_cards`) and 8 whole.py cases (`--emi-net`, which starts the fake on port 4697;
+  Next and Rust must run with `fake_emi_env()`). Browser: the plain sheet's text, after "Show
+  more banks", is the same as React's on the same data.
+- Reviews: the stars and structured data are done (25 Dec, both sides; `main_product/reviews.rs`,
+  settings read strictly, else `main-product:rust-reviews-settings`). The widget in a theme's
+  reviews slot (Judge.me's block, Waimers' product tab) is drawn too (25 Dec, both sides):
+  `plain-html/main-product/reviews-widget.ts` and `main_product/reviews_widget.rs` write the
+  summary with per-star bars, Write a review / Sign in to review, the chips, every card (up to
+  100, six shown, "Show more reviews") with photos (their 240-wide copies) and the store's reply,
+  helpful votes, and the write form in a dialog with photo upload (shrunk in the browser) and the
+  verified-buyer note. Its island posts to the same `/reviews/photo`, `/reviews/submit` and
+  `/reviews/helpful` routes the React widget uses; `?write=1` / `?write_review` open the form.
+  The shopper's state is the server's, as on React: signed in and bought it, signed in without an
+  order, signed out. A review request link (`?review=`) stays on React (`proxy.ts` marks it
+  personal for the plain path; Rust hands back `main-product:reviews-link`). The look is a scoped
+  stylesheet under `.wc-rv` (the Tailwind classes written out). Other app block slots (the reviews
+  carousel, product offers) and a reviews slot with no widget still hand back (`app-block`).
+  Checked by 9 generated cases (`main-product-reviews-cases.json`, Rust `matches_next`) and
+  whole.py: Waimers' product template with the app on (its Judge.me tab), 10 review cases equal
+  (`--products --emi-net` 50/50, pages 38/38). The island listens on the document with state per
+  widget (the theme's tabs script can copy the panel) and moves the dialog to `<body>` when it
+  first opens (inside a shut tab a modal would block the page unseen). Browser: chips, Show
+  more, helpful (and its failure), stars, photo upload and removal, send, server errors, thanks
+  and `?write=1` all work on the plain page (the `/reviews/*` answers stubbed in the page).
+  Note for the runner: a seeded primary market (India) makes Rust hand back `market` without
+  Next's market headers; take it out for the run and put it back exactly.
+- Videos (25 Dec, both sides): play in place (their smaller copy), thumbnails show them, the
+  lightbox, share pictures and structured data take pictures only; the island maps slides to
+  lightbox pictures for zoom and variant reordering. 3 whole.py cases (tagged media rows).
+- Launch date ahead (25 Dec, both sides): "Launches <date>" (Node's en-IN words in India time),
+  a disabled "Launching in 3d 0h" button, no stock bar / UPI note / breaks cards / dispatch line;
+  the island counts down every 30 s and reloads at launch; EMI sheet "Not out yet". 3 whole.py
+  cases (launch days out so the countdown holds between the two fetches).
+- Pre-order outside a campaign (25 Dec, both sides): the product's own terms with each variant's
+  override, from the first variant that sells on pre-order: the label on the button, "Expected to
+  ship <date>" (ship date or ships in N days, India time), "Pay X now, Y later" (fixed or percent,
+  whole rupees) with the store's non-refundable line, the note with `{ship_date}` /
+  `{ship_month}` filled in (else "Available for pre-order"), the updates link, the title badge
+  and the pre-order returns line per variant, the quantity cap (stock plus room left under the
+  limit), no Buy it now, dispatch line, breaks cards or dispatch badges; `PreOrder` and
+  `availabilityStarts` in the structured data. The island gives the theme's sticky bar the
+  pre-order label on a pre-order variant and its own back on another. Pre-order campaigns are drawn
+  too (25 Dec, late): the campaign's terms (each unless the product keeps its own), its badge,
+  its price after the discount, its note and its button / badge colours as React's Tailwind
+  classes and CSS variables (the rules in `MAIN_PRODUCT_CSS`, in the utilities layer as on the
+  React page). 9 whole.py cases, 2 generated campaign cases. Still handed back: a pre-order note
+  on a page whose theme sections hold their own `/cart/add` product form
+  (`main-product:preorder-liquid-note`, React's `LiquidPreorderNote`).
+- Markets prices: drawn on both sides (25 Dec). The box prices in the market's currency with its
+  rate, rounding, adjustment and catalog (fixed prices, compare-at shown or hidden), as React's
+  `Price`/`useFormatPaise`: price, MRP, saving, badge, deposit line. No tax note outside rupees;
+  abroad no UPI price, payment signals or EMI. Not sold here draws React's "Not available in
+  your country" panel. Rust now also draws a domain market with one country and one language
+  (Next's `NO_MARKET`); subfolder markets (`/ae/...`) never reach the plain path (Next's proxy).
+  Since 25 Dec (late) also drawn: Quantity breaks cards in a market (every amount
+  `formatPresentment`'s; the island converts with the same rule from the data's `m`), EMI tiles in
+  a rupee market at home (they stay at the rupee price, as React's `EmiOffers`), and on Rust a
+  product outside the market's catalog (drawn without a Liquid `product`, as Next does). Since 25 Dec
+  (night) also the catalog's fixed prices (`formatPresentmentCart` over the picks, no "each"; the
+  island gets the product's fixed prices in `m.fixed`). Still Next's: fixed prices in a currency
+  the page cannot word (`main-product:market-breaks-fixed`). whole.py `--products` has 14 market
+  cases.
+
+- EMI app Offers card and tab (25 Dec, night, both sides): `productEmiDeals` on Next and
+  `main_product/deals.rs` on Rust (picked codes then automatic discounts with `dealDiscountsFor`'s
+  rules, product collections, the free-shipping hint from the zones, `null` under the Delivery
+  options app when an option is on; Rust reads that without Zod). `emi-draw.ts` `emDeals` /
+  `emDealsList` draw the "N offers · save up to" line, the sheet title "EMI & offers", the
+  Plans / Offers tabs and the Offers list with Copy code; `emi.rs` writes the same line. With a
+  UPI offer the box drops its own UPI line (React's `upiInOffers`). Checked by 105 generated EMI
+  cases, the vitest `emi-deals.test.ts` (rows and list equal React's `dealItems` /
+  `EmiDealsList`), Rust tests `discounts_like_deal_discounts_for` and `free_shipping_thresholds`,
+  6 whole.py `emi offers:` cases, and in the browser (the Offers tab is the same HTML as React's).
+
+## Store SEO quick wins (25 Dec)
+
+Twin of the Next change (`docs/handoff/changes/2026-12-24-seo-quick-wins.md`):
+- `render/merchant_ld.rs`: return policy (Returns shown to Google), handling days, sale price,
+  store-wide ShippingService, PostalAddress, thin-title fallback, `parse_page` / `paged_title`
+  and `<html lang>`.
+- `render/product_ld.rs`: the product graph, moved out of `main_product/seo.rs`.
+- `document.rs`: og:type product, a 404 with no canonical, OnlineStore on home, the collection
+  " – Page N" title.
+- `seo.rs`: image sitemap.
+
+Parity after the change (local DB, Next with `STOREFRONT_PLAIN_MORE=1`): pages 38/38,
+`--products` 6/6. The four new "breaks:" product cases get a Rust 500 from the work-in-progress
+`main_product/breaks.rs:421` ("error deserializing column 4"). That file belongs to the Quantity
+breaks work, not the SEO change. In cmd, set the flag as `set "STOREFRONT_PLAIN_MORE=1"`: written
+`set X=1 && …`, the value keeps a trailing space and the policy and product pages fall back to
+React.
+
+## Waimers hand-backs and own sections (25 Dec)
+
+Sweep of every page of the local Waimers copy (Next with `STOREFRONT_PLAIN_MORE=1`):
+
+| Page | Before | Now |
+| --- | --- | --- |
+| Home | `own-section` (our ImageBanner in the home template) | plain on both sides, equal (outside the theme's perfect-match section, which picks products by the current second) |
+| `/blogs/news` | `own-section` (MainBlog) | plain on both sides, equal; 10 URLs checked with 15 test posts (tags, pages, bad page numbers) |
+| Products (72) | drawn | drawn |
+| `/pages/*` | drawn | drawn |
+| `/collections/<handle>` (7 + all) | `app-embed`, then MainCollection | plain on both sides, equal |
+| `/collections` | own index page | plain on both sides, equal |
+| Articles (`/blogs/<blog>/<post>`) | MainArticle | plain on both sides, equal (rich text, share links, older/newer) |
+| 404 (any missing page) | MainNotFound | plain on both sides, equal, status 404; both write the same broken-link counts |
+| `/search`, `/cart` | Next's own pages | still React (search sends analytics events; cart is per shopper) |
+| Policies | not published locally | - |
+
+Our own sections now drawn plain (`render/own/`, Next `lib/plain-html/own/`): ImageBanner
+anywhere (frame settings this port does not cover hand back as `own:ImageBanner`), and the blog
+template's first MainBlog. CSS comes from packages/blocks via
+`tools/page_parity/gen_own_sections.ts`. The blog list reads up to page 100 (`MAX_PAGE`); the rule
+checker refuses `offset`, so the rows before the page are read and dropped in Rust, the same
+work as Next's `offset`.
+
+Collection page (25 Dec, both sides, byte-equal on 21 URLs: every handle, pages, sorts, the old `sort`, filters, price, no-match, trailing slash; past-last-page, unknown and `?view=` hand back on both):
+- The quantity-breaks embed draws nothing on a collection page: both sides leave it out there
+  (`LISTING_SILENT_EMBEDS`, Next `plain-html/embeds.ts`, Rust `render/mod.rs`).
+- `MainCollection`: Next `lib/plain-html/own/collection.ts` + `collection-load.ts`, Rust
+  `render/own/collection.rs`. Breadcrumbs, header, the filter form (`theme` surface groups:
+  gift card and tags by default), chips, the sort menu, the phone drawer, the theme's own cards
+  (`themeCardsFor` / `render_theme_cards`), pagination, the collection graph in the graph slot,
+  `noindex, follow` on filtered, re-sorted and empty views. One small script
+  (`COLLECTION_ISLAND`) replaces the three React parts. Behind `STOREFRONT_PLAIN_MORE=1`.
+- Hands back (both sides): a section frame (`props.settings`), a written description
+  (`collection-description`), kept `_themeSections` (`own:MainCollection:theme-sections`), a
+  market price list (`collection-market`), a non-ASCII handle (`collection-handle`), `?view=`,
+  a theme with no card snippet (`own:MainCollection`).
+- CSS: blocks rules plus the Tailwind utilities the writer names, compiled with the storefront's
+  Tailwind by `tools/page_parity/gen_own_sections.ts`.
+- Not started: `/search` and `/cart` (see below).
+
+Articles, `/collections` and 404 (25 Dec, both sides, byte-equal on 23 URLs together with a
+re-check of products, blog and collections):
+- Article: Next `own/article.ts` + `own/richtext.ts`, Rust `own/article.rs` + `own/richtext.rs`
+  (a string copy of the React rich text writer, tested on 15 cases against the TS writer).
+  `?view=` hands back on both.
+- `/collections`: `own/pages.ts` / `own/pages.rs`.
+- 404: drawn with the template named by the path (`liquidTemplateFor`), so a missing article or
+  a collection page past its end keeps its blog/collection global and listing. Broken links:
+  Rust `render/broken_links.rs` buffers and writes every 30 s like `lib/broken-links.ts`;
+  checked with the same requests on both sides (same hits and referrer).
+- The ~7px title offset: measured at 1440 and 390 on product, collection, blog, article and
+  `/collections`: plain and React titles sit at the same place. The gap seen before was the
+  theme's heading-rise animation still moving; no CSS change.
+- Not ported: `/search` (React sends the search beacon and pixel event; plain would drop them)
+  and `/cart` (per-shopper client page). Waimers needs no own ProductCard writer (theme cards).
+
+## Left, in order
+
+1. Reviews widget in the theme's review slot; Snapmint/Razorpay EMI (breaks cards, Cashfree/Velocity EMI and the reviews stars + structured data done).
+2. ~~Collection page main section plain~~ done 25 Dec (byte-equal).
+3. Loyalty launcher as an island (button drawn by the server, panel in a frame like the chat
+   card; 3 to 5 days per side, `docs/app-embeds.md`).
+4. Reviews carousel in a theme app block slot (`app-block` skip; about 2 days per side).
+5. `/collections` index, search results, wishlist, `/cart` without theme templates: each is our
+   own React page with product cards; plain versions need the same card writer as step 2.
+6. ~~Article and 404 main sections~~ done 25 Dec (byte-equal).
+7. Turn on shadow mode on one server at a low share and read `shadow_report.py` before any page
+   goes to Rust for real.

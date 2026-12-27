@@ -1,35 +1,40 @@
-import { liveThemeSettings, parsePreferences } from '@commerce/core'
-import { store } from '@commerce/db'
-import { eq } from 'drizzle-orm'
+import { parsePreferences } from '@commerce/core'
 import type { Metadata } from 'next'
 import JsonLd from '@/components/seo/json-ld'
-import { marketCanonical, requestOrigin, socialProfiles, storeGraph } from '@/lib/seo'
-import { storeRead } from '@/lib/store-cache'
+import { homeIdentity } from '@/lib/home-identity'
+import { marketCanonical, requestOrigin, storeGraph } from '@/lib/seo'
+import { storeShareImages } from '@/lib/share-image'
+import { layoutData } from '@/lib/store-layout'
 import { renderTemplate } from '@/lib/template-render'
 
 type Params = { params: Promise<{ storeId: string }> }
 
-// Title, description and social image come from the layout (Online Store > Preferences).
-export async function generateMetadata(): Promise<Metadata> {
-  return { alternates: { canonical: await marketCanonical('/') } }
+// Title, description and social image as the layout writes them (Online Store > Preferences),
+// plus this page's own `og:url`.
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { storeId } = await params
+  const canonical = await marketCanonical('/')
+  const s = (await layoutData(storeId)).current
+  if (!s) return { alternates: { canonical } }
+  const { seo } = parsePreferences(s.preferences)
+  return {
+    alternates: { canonical },
+    openGraph: {
+      type: 'website',
+      siteName: s.name,
+      url: canonical,
+      title: seo.title || s.name,
+      description: seo.description || undefined,
+      images: await storeShareImages(storeId),
+    },
+  }
 }
 
 export default async function Home({ params }: Params) {
   const { storeId } = await params
   const origin = await requestOrigin()
   const [identity, page] = await Promise.all([
-    storeRead(storeId, 'home-identity', async (tx) => {
-      const [s] = await tx.select().from(store).where(eq(store.id, storeId))
-      const theme = await liveThemeSettings(tx, storeId)
-      return {
-        name: s?.name ?? '',
-        logoUrl: theme.brand.logo?.url,
-        sameAs: socialProfiles(theme.social.links),
-        description: parsePreferences(s?.preferences).seo.description || undefined,
-        email: s?.contactEmail,
-        phone: s?.contactPhone,
-      }
-    }),
+    homeIdentity(storeId, origin),
     renderTemplate(storeId, 'home'),
   ])
   // The sections come first so a theme's `main > section:first-child` rules (the hero
@@ -37,7 +42,7 @@ export default async function Home({ params }: Params) {
   return (
     <>
       {page}
-      <JsonLd data={storeGraph({ ...identity, origin })} />
+      <JsonLd data={storeGraph(identity)} />
     </>
   )
 }

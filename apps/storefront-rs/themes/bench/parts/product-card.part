@@ -1,0 +1,23 @@
+{# One product card. Reads `product` and the grid's settings; `loop.index` is the card's place. #}
+    <div class="card" style="background:{{ card_color }}">
+      <a class="card-media" href="/products/{{ product.handle }}">
+        {% if product.image %}
+        <img src="{{ product.image.size(600) }}" alt="{{ product.image.alt }}" width="600" height="600" loading="{% if loop.index > 4 %}lazy{% else %}eager{% endif %}">
+        {% endif %}
+        {% if show_badge and product.compare_at_price > product.price %}
+        <span class="badge badge--{{ badge_style }}">{{ t("products.product.sale") }} -{{ ((product.compare_at_price - product.price) * 100 / product.compare_at_price) | round | int }}%</span>
+        {% endif %}
+      </a>
+      <div class="card-body">
+        {% if show_vendor %}
+        <p class="card-vendor">{{ product.vendor }}</p>
+        {% endif %}
+        <a class="card-title" href="/products/{{ product.handle }}">{{ product.title }}</a>
+        <p class="card-price">
+          <span class="price">{% if product.variants > 1 %}{{ t("products.product.from") }} {% endif %}{{ product.price | money }}</span>
+          {% if show_compare and product.compare_at_price > product.price %}
+          <s class="compare">{{ product.compare_at_price | money }}</s>
+          {% endif %}
+        </p>
+      </div>
+    </div>

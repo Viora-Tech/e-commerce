@@ -8,6 +8,7 @@ import {
 } from '@commerce/core'
 import { sharedRedis } from '@commerce/queue'
 import { toNextJsHandler } from 'better-auth/next-js'
+import { apiRsAuthEnv, forwardAuth } from '@/lib/api-rs/forward'
 import { auth } from '@/lib/auth'
 import { isBlockedAuthPath } from '@/lib/auth-paths'
 import { withEvlog } from '@/lib/request-log'
@@ -23,6 +24,12 @@ const authPost = (request: Request) => authHandlers().POST(request)
 export const GET = withEvlog(async (request: Request): Promise<Response> => {
   if (isBlockedAuthPath(new URL(request.url).pathname)) {
     return Response.json({ error: 'Not found' }, { status: 404 })
+  }
+  // api-rs first when `API_RS_AUTH` is on (`forwardAuth`); TS when Rust hands it back.
+  const env = apiRsAuthEnv()
+  if (env.url) {
+    const fwd = await forwardAuth(request, null, env)
+    if (fwd.kind !== 'ts') return fwd.response
   }
   return authHandlers().GET(request)
 })
@@ -64,6 +71,19 @@ export const POST = withEvlog(async (request: Request): Promise<Response> => {
   // makes the store with them; Better Auth's own endpoint would let anyone signed in make
   // one (security audit 2026-09-28 branch, ported 2026-10-06).
   if (isBlockedAuthPath(path)) return Response.json({ error: 'Not found' }, { status: 404 })
+  // api-rs first when `API_RS_AUTH` is on. Rust applies these same limits on the same Redis
+  // keys, so when it already counted them TS answers without counting again.
+  const env = apiRsAuthEnv()
+  if (env.url) {
+    const fwd = await forwardAuth(request, await request.clone().text(), env)
+    if (fwd.kind !== 'ts') return fwd.response
+    if (fwd.limitsCounted) return authPost(request)
+  }
+  return limitedPost(request, path)
+})
+
+/** The route's own limits, then Better Auth. */
+async function limitedPost(request: Request, path: string): Promise<Response> {
   const ip = clientIp(request.headers)
   if (path.endsWith(SOCIAL_SIGN_IN_PATH)) {
     const bySocialIp = await checkRateLimit(
@@ -97,4 +117,4 @@ export const POST = withEvlog(async (request: Request): Promise<Response> => {
     if (!byEmail.ok) return tooManyRequests(retryAfterSeconds(byEmail))
   }
   return authPost(request)
-})
+}

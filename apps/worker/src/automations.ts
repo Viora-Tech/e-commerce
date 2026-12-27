@@ -36,6 +36,7 @@ import {
   Worker,
 } from '@commerce/queue'
 import { appDeps } from './app-events'
+import { rustWorkerJobs } from './sweeps'
 
 /** How often due waits, retries, lost runs, approvals and schedules are picked up. */
 export const AUTOMATIONS_TICK_MS = 30_000
@@ -87,6 +88,10 @@ export function createAutomationsWorker(connection: IORedis, db: Db, opts: Opts)
       growthSweep(tx, storeId, opts.settingsSecret, now, start),
   ]
 
+  // A queue on RUST_WORKER_JOBS (`automations-trigger`, `automations-step`) is consumed by the
+  // Rust worker (apps/worker-rs): its TS worker is made but never started.
+  const rust = rustWorkerJobs(process.env.RUST_WORKER_JOBS)
+
   const triggerQueue = new Queue<AutomationTriggerJob>(AUTOMATION_TRIGGER_QUEUE, { connection })
   const stepQueue = new Queue<AutomationStepJob>(AUTOMATION_STEP_QUEUE, { connection })
 
@@ -105,7 +110,12 @@ export function createAutomationsWorker(connection: IORedis, db: Db, opts: Opts)
           ? { alert: true }
           : runTriggerJob(db, job.data, stepQueue, log),
     ),
-    { connection, concurrency: QUEUE_LIMITS.automationsTrigger.concurrency, ...KEEP_FINISHED },
+    {
+      connection,
+      concurrency: QUEUE_LIMITS.automationsTrigger.concurrency,
+      autorun: !rust.has('automations-trigger'),
+      ...KEEP_FINISHED,
+    },
   )
 
   const step = new Worker<AutomationStepJob>(
@@ -114,7 +124,12 @@ export function createAutomationsWorker(connection: IORedis, db: Db, opts: Opts)
       const r = await runStepJob(db, job.data, deps, stepQueue)
       return { nodes: r.nodes, parked: r.parked?.status ?? 'done' }
     }),
-    { connection, concurrency: QUEUE_LIMITS.automationsStep.concurrency, ...KEEP_FINISHED },
+    {
+      connection,
+      concurrency: QUEUE_LIMITS.automationsStep.concurrency,
+      autorun: !rust.has('automations-step'),
+      ...KEEP_FINISHED,
+    },
   )
 
   const tick = () => runTickJob(db, stepQueue, log, sweeps)

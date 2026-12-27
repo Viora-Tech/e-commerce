@@ -2,7 +2,7 @@ import type { ProductDetail } from '@commerce/blocks'
 import { formatArticleDate, readingMinutes } from '@commerce/core/blog'
 import type { TemplateKey } from '@commerce/core/theme'
 import { api } from '@/lib/api-client'
-import { catalogCards } from './customize-config'
+import { catalogCards } from './customize-catalog'
 import { searchLinkTargets, searchLiveTargets } from './customize-link-targets'
 import {
   articleHref,

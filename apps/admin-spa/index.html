@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <!-- No <title> here: the route head (HeadContent) sets it, and a browser keeps the first one. -->
+    <!-- next-themes' no-flash step, before the first paint: light, dark or the system's. -->
+    <script>
+      ;(() => {
+        const root = document.documentElement
+        let dark = false
+        try {
+          const t = localStorage.getItem('theme') || 'system'
+          dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches)
+        } catch {}
+        root.classList.add(dark ? 'dark' : 'light')
+        root.style.colorScheme = dark ? 'dark' : 'light'
+      })()
+    </script>
+  </head>
+  <body class="min-h-svh bg-sidebar font-sans text-body text-foreground antialiased">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

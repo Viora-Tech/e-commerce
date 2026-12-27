@@ -130,6 +130,9 @@ export const quantityBreaksEmbeds: AppEmbedDefinition[] = [
     fields,
     defaultProps: BREAK_LOOK,
     enabledByDefault: true,
+    // Only product pages (and pages with product cards) show the tier cards; home, content
+    // pages and blogs show nothing of it.
+    drawsOn: ['product', 'collection', 'search', 'cart'],
     // Drawn by the product page, above its buy buttons (`breaksPlacement`).
     render: () => null,
   },

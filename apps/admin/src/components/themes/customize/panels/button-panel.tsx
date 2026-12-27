@@ -2,8 +2,8 @@
 
 import { blockPanelsContent } from '@/data/customize-block-panels'
 import { useCopy } from '@/hooks/use-copy'
-import { useSelectedBlock } from '@/hooks/use-selected-block'
 import { withSaved } from '@/lib/customize-block-panels'
+import { useSelectedBlock } from '@/lib/selected-block'
 import PanelChoice from './panel-choice'
 import PanelField, { type PanelFields } from './panel-field'
 

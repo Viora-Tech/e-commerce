@@ -17,3 +17,13 @@ export function loadFailure(error: unknown): Failed {
 export function didFail<T>(value: T | Failed): value is Failed {
   return typeof value === 'object' && value !== null && 'failed' in value
 }
+
+/**
+ * For a server page's `.catch(...)` on a read of one record: NOT_FOUND (no such record) or a
+ * malformed id becomes null, so the page says it is not there; anything else is `{ failed }`.
+ */
+export function orMissingOrFailed(error: unknown): Failed | null {
+  const code = (error as { code?: unknown } | null)?.code
+  if (code === 'NOT_FOUND' || code === 'BAD_REQUEST') return null
+  return loadFailure(error)
+}

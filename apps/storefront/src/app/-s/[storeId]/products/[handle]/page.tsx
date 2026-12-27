@@ -63,6 +63,7 @@ import {
   productGraph,
   requestOrigin,
 } from '@/lib/seo'
+import { productTitle } from '@/lib/seo-merchant'
 import { shareImageUrl } from '@/lib/share-image'
 import { estimateDeliveryAction } from '@/lib/shipping-actions'
 import { storeRead } from '@/lib/store-cache'
@@ -126,7 +127,7 @@ const loadProduct = cache((storeId: string, handle: string) =>
     const pricePaise = defaultVariant(product)?.pricePaise
     return {
       product,
-      title: seo?.seoTitle || product.title,
+      seoTitle: seo?.seoTitle ?? null,
       description: productDescription({
         seoDescription: seo?.seoDescription,
         prose: seoProse(text),
@@ -148,7 +149,18 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { storeId, handle } = await params
   const found = await loadProduct(storeId, handle)
   if (!found) return {}
-  const { product, title, description } = found
+  const { product, description } = found
+  const extras = await storeRead(storeId, `product-extras|${product.id}`, (tx) =>
+    loadProductPageExtras(tx, product.id, product.vendor),
+  )
+  // A thin title gets its collection or brand (`productTitle`), as the plain page writes it.
+  const title = productTitle({
+    seoTitle: found.seoTitle,
+    title: product.title,
+    vendor: product.vendor,
+    collection: extras.collection?.title,
+    storeName: found.storeName,
+  })
   const url = await marketCanonical(`/products/${product.handle}`)
   const first = defaultVariant(product)
   const price = first?.pricePaise
@@ -161,7 +173,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     description,
     // The Markdown copy for AI agents (`/products/<handle>.md`, `lib/shopify-json/paths.ts`).
     alternates: { canonical: url, types: { 'text/markdown': `${url}.md` } },
-    openGraph: { type: 'website', url, title, description, images },
+    // No `type` here: Next only knows `website`, and a product page is `og:type=product`
+    // (drawn in the page below, which React puts in the head).
+    openGraph: { url, title, description, images },
     twitter: { card: images.length ? 'summary_large_image' : 'summary', title, description },
     // Shopify's product price tags, which link previews, price sites and AI agents read; the
     // `og:` twins for readers that only know those.
@@ -429,6 +443,7 @@ export default async function ProductPage({ params, searchParams }: Params) {
   })
   return (
     <>
+      <meta property="og:type" content="product" />
       <JsonLd data={schema} />
       {/* Pixels app: ViewContent, sent only after a yes to marketing. */}
       <PixelTrack

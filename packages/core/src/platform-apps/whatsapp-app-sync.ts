@@ -25,11 +25,14 @@ import {
   storesWithWhatsappAppSyncDue,
   withStore,
 } from '@commerce/db'
+import { testBaseUrl } from '@commerce/payments'
 import { and, eq } from 'drizzle-orm'
 import { decryptNotificationSettings, parseNotificationSettings } from '../notifications/settings'
 import { META_GRAPH_VERSION } from '../sales-channels/providers'
 
-const GRAPH = `https://graph.facebook.com/${META_GRAPH_VERSION}`
+/** graph.facebook.com, or `META_GRAPH_BASE_URL` in tests (loopback only in production), as signup. */
+const graph = () =>
+  `${testBaseUrl('META_GRAPH_BASE_URL') ?? 'https://graph.facebook.com'}/${META_GRAPH_VERSION}`
 
 const WHATSAPP_APP_SYNC_WINDOW_MS = 24 * 60 * 60_000
 export const WHATSAPP_APP_SYNC_MAX_ATTEMPTS = 6
@@ -78,7 +81,7 @@ async function requestSmbAppData(
   let res: Response
   try {
     res = await fetchImpl(
-      `${GRAPH}/${encodeURIComponent(input.phoneNumberId)}/smb_app_data?appsecret_proof=${proof}`,
+      `${graph()}/${encodeURIComponent(input.phoneNumberId)}/smb_app_data?appsecret_proof=${proof}`,
       {
         method: 'POST',
         headers: { authorization: `Bearer ${input.token}`, 'content-type': 'application/json' },

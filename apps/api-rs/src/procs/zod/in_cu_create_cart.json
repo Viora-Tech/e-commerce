@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["name",{"t":"str","ops":["trim",{"min":1},{"max":60}]}],["layout",{"t":"def","inner":{"t":"nullable","inner":{"t":"enum","vals":["classic","compact","upsellFirst","side","minimal"]}},"val":null}]]}

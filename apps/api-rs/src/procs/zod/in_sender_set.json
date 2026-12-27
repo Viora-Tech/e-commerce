@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["email",{"t":"str","ops":["trim",{"min":3},{"max":254}]}],["displayName",{"t":"opt","inner":{"t":"nullable","inner":{"t":"str","ops":["trim",{"max":100}]}}}]]}

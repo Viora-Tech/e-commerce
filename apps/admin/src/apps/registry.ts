@@ -591,28 +591,4 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
   },
 }
 
-/**
- * The manifest page matching a path under the app root, with its params:
- * `invoices/abc` matches `invoices/[id]` with `{ id: 'abc' }`.
- */
-export function matchAppPage<T extends { path: string }>(
-  pages: readonly T[],
-  segments: readonly string[],
-): { page: T; params: Record<string, string> } | null {
-  for (const page of pages) {
-    const pattern = page.path === '' ? [] : page.path.split('/')
-    if (pattern.length !== segments.length) continue
-    const params: Record<string, string> = {}
-    const ok = pattern.every((part, i) => {
-      const seg = segments[i] ?? ''
-      const dyn = /^\[(\w+)\]$/.exec(part)
-      if (dyn?.[1]) {
-        params[dyn[1]] = seg
-        return true
-      }
-      return part === seg
-    })
-    if (ok) return { page, params }
-  }
-  return null
-}
+export { matchAppPage } from './match-app-page'

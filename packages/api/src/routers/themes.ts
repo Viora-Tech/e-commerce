@@ -16,6 +16,7 @@ import {
   permissions,
   publishTheme,
   putBackDrafts,
+  queueThemeConvert,
   queueThemeScreenshot,
   renameTheme,
   restoreThemeVersion,
@@ -107,6 +108,8 @@ const importRouter = {
         if (!result.report) {
           await queueThemeScreenshot(context.themeScreenshots, { storeId, themeId: created.id })
         }
+        // A Shopify theme: convert its sections to the readable format in the background.
+        await queueThemeConvert(context.tx, context.themeConvert, { storeId, themeId: created.id })
         return {
           theme: await presentOne(context.tx, storeId, created),
           report: result.report,

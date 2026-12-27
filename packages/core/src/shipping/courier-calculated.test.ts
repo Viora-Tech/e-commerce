@@ -11,6 +11,7 @@ import {
   courierRateId,
   expandCourierRate,
   priceCourierRates,
+  shareCourierQuotes,
   withCourierPick,
 } from './courier-calculated'
 import { cartParcel } from './parcel'
@@ -67,7 +68,10 @@ const part = (weightGrams: number) => [
   { profileId: 'general', measure: { valuePaise: 250_000, weightGrams } },
 ]
 
-afterEach(() => clearCourierQuoteCache())
+afterEach(() => {
+  clearCourierQuoteCache()
+  shareCourierQuotes(null)
+})
 
 describe('courier-calculated rates', () => {
   it('an unpriced courier rate is never offered, so never ₹0', () => {
@@ -166,6 +170,41 @@ describe('courier-calculated rates', () => {
       },
     )
     expect(quoter).not.toHaveBeenCalled()
+  })
+
+  it('shares a quote through Redis, so another server charges the same price', async () => {
+    const store = new Map<string, { value: string; px: number }>()
+    shareCourierQuotes({
+      get: async (k) => store.get(k)?.value ?? null,
+      set: async (k, value, _px, ms) => {
+        store.set(k, { value, px: ms })
+      },
+    })
+    const q = { appId: 'shipglobal', countryCode: 'US', postcode: '10 001', weightGrams: 800, valuePaise: 1 }
+    const first = vi.fn<CourierQuoter>(async () => [option('UPS', 300_000, [3, 5])])
+    await courierQuote(tx, { storeId: 's1', quoter: first }, q, 1_000)
+    expect(store.get('courierquote:s1|shipglobal|US|10001|800|1|')?.px).toBe(15 * 60_000)
+    clearCourierQuoteCache() // a different process: its own memory is empty
+    const second = vi.fn<CourierQuoter>(async () => [option('UPS', 999_000, [3, 5])])
+    const got = await courierQuote(tx, { storeId: 's1', quoter: second }, q, 2_000)
+    expect(second).not.toHaveBeenCalled()
+    expect(got?.[0]?.pricePaise).toBe(300_000)
+  })
+
+  it('keeps quoting from its own memory when Redis is down', async () => {
+    shareCourierQuotes({
+      get: async () => {
+        throw new Error('down')
+      },
+      set: async () => {
+        throw new Error('down')
+      },
+    })
+    const q = { appId: 'shipglobal', countryCode: 'US', postcode: '10001', weightGrams: 800, valuePaise: 1 }
+    const ok = vi.fn<CourierQuoter>(async () => [option('UPS', 300_000, [3, 5])])
+    expect((await courierQuote(tx, { storeId: 's1', quoter: ok }, q, 1_000))?.length).toBe(1)
+    await courierQuote(tx, { storeId: 's1', quoter: ok }, q, 2_000)
+    expect(ok).toHaveBeenCalledTimes(1)
   })
 
   it('reuses a recent answer and retries a failure only after a short pause', async () => {

@@ -1,4 +1,4 @@
-import { findReport } from '@commerce/api'
+import { findReport } from '@commerce/api/reports'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import ReportView from '@/components/analytics/report-view'

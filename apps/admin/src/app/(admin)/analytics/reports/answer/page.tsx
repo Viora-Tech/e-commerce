@@ -1,4 +1,4 @@
-import { ANSWER_REPORT_SLUG, parseSnapshot } from '@commerce/api'
+import { ANSWER_REPORT_SLUG, parseSnapshot } from '@commerce/api/reports'
 import type { Metadata } from 'next'
 import AnswerReportView, { type SavedAnswer } from '@/components/analytics/answer-report-view'
 import { appRouter, call, serverContext } from '@/lib/api'

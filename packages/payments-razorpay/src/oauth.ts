@@ -15,9 +15,16 @@
  * Nothing here runs without `RAZORPAY_OAUTH_CLIENT_ID` and `RAZORPAY_OAUTH_CLIENT_SECRET`.
  */
 
+import { testBaseUrl } from '@commerce/payments'
+
 const RAZORPAY_AUTHORIZE_URL = 'https://auth.razorpay.com/authorize'
-const RAZORPAY_TOKEN_URL = 'https://auth.razorpay.com/token'
+const RAZORPAY_AUTH = 'https://auth.razorpay.com'
 const RAZORPAY_API = 'https://api.razorpay.com'
+
+// Tests only: RAZORPAY_AUTH_BASE_URL (token endpoint) and RAZORPAY_BASE_URL (webhooks) point these
+// calls at a local fake, as razorpay.ts does for the SDK (api-rs pay_rzp.rs reads the same).
+const tokenUrl = () => `${testBaseUrl('RAZORPAY_AUTH_BASE_URL') || RAZORPAY_AUTH}/token`
+const apiBase = () => testBaseUrl('RAZORPAY_BASE_URL') || RAZORPAY_API
 
 /** Create orders, take payments, refund: the documented read-write scope. */
 const RAZORPAY_OAUTH_SCOPE = 'read_write'
@@ -92,7 +99,7 @@ async function tokenRequest(
   body: Record<string, string>,
   now: Date,
 ): Promise<RazorpayTokens> {
-  const res = await fetchImpl(RAZORPAY_TOKEN_URL, {
+  const res = await fetchImpl(tokenUrl(), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
@@ -197,7 +204,7 @@ export async function registerRazorpayWebhook(
   fetchImpl: typeof fetch = fetch,
 ): Promise<string> {
   const res = await fetchImpl(
-    `${RAZORPAY_API}/v2/accounts/${encodeURIComponent(input.accountId)}/webhooks`,
+    `${apiBase()}/v2/accounts/${encodeURIComponent(input.accountId)}/webhooks`,
     {
       method: 'POST',
       headers: {
@@ -232,7 +239,7 @@ export async function updateRazorpayWebhook(
   fetchImpl: typeof fetch = fetch,
 ): Promise<boolean> {
   const res = await fetchImpl(
-    `${RAZORPAY_API}/v2/accounts/${encodeURIComponent(input.accountId)}/webhooks/${encodeURIComponent(input.webhookId)}`,
+    `${apiBase()}/v2/accounts/${encodeURIComponent(input.accountId)}/webhooks/${encodeURIComponent(input.webhookId)}`,
     {
       method: 'PATCH',
       headers: {

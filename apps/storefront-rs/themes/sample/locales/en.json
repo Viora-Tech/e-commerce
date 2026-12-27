@@ -1,0 +1,6 @@
+{
+  "general": { "search": "Search", "cart": "Cart", "view_all": "View all" },
+  "products": { "product": { "sale": "Sale", "from": "From" } },
+  "faq": { "still_stuck": "Still stuck? Write to us." },
+  "cart": { "add_to_cart": "Add to cart" }
+}

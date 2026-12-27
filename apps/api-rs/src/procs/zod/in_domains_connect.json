@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["hostname",{"t":"str","ops":["trim",{"min":1},{"max":300}]}],["redirectToPrimary",{"t":"opt","inner":{"t":"bool"}}],["includeWwwTwin",{"t":"opt","inner":{"t":"bool"}}]]}

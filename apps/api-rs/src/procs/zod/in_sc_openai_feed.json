@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["endpoint",{"t":"str","ops":["trim",{"max":500}]}],["apiKey",{"t":"str","ops":["trim",{"min":8},{"max":500}]}]]}

@@ -25,7 +25,10 @@ import {
   STORE_EXPORT_QUEUE,
   type StoreExportJob,
   type StoreExportQueue,
+  THEME_CONVERT_QUEUE,
   THEME_SCREENSHOT_QUEUE,
+  type ThemeConvertJob,
+  type ThemeConvertQueue,
   type ThemeScreenshotJob,
   type ThemeScreenshotQueue,
 } from '@commerce/core'
@@ -54,6 +57,8 @@ export const HEARTBEAT_QUEUE = '{system}-heartbeat'
  * one-time cleanup on boot.
  */
 export const SWEEPS_QUEUE = '{system}-sweeps'
+/** Sweeps moved to the Rust worker (`RUST_WORKER_JOBS`, apps/worker-rs); empty unless that is set. */
+export const SWEEPS_RS_QUEUE = '{system}-sweeps-rs'
 /** Repeat job that polls open shipments. Braces keep every key on one slot. */
 export const SHIPPING_TRACK_QUEUE = '{shipping}-track'
 /** Repeat job that sends new orders to Shiprocket as pending orders (and takes back cancelled ones, RapidShyp too). */
@@ -313,7 +318,21 @@ export function storeExportQueue(redisUrl: string): StoreExportQueue {
   return g.__storeExportQueue
 }
 
-export type { ThemeScreenshotJob, ThemeScreenshotQueue }
+export type { ThemeConvertJob, ThemeConvertQueue, ThemeScreenshotJob, ThemeScreenshotQueue }
+
+/**
+ * Process-wide theme convert queue (after a Shopify theme import or an Edit code publish),
+ * consumed by worker-rs when `theme-convert` is in `RUST_WORKER_JOBS`.
+ */
+export function themeConvertQueue(redisUrl: string): ThemeConvertQueue {
+  const g = globalThis as { __themeConvertQueue?: ThemeConvertQueue }
+  if (!g.__themeConvertQueue) {
+    g.__themeConvertQueue = new Queue<ThemeConvertJob>(THEME_CONVERT_QUEUE, {
+      connection: createConnection(redisUrl),
+    })
+  }
+  return g.__themeConvertQueue
+}
 
 /** Process-wide theme screenshot queue (after Publish and Save), cached like the others. */
 export function themeScreenshotQueue(redisUrl: string): ThemeScreenshotQueue {

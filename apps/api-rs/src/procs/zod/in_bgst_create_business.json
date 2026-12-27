@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["legalName",{"t":"str","ops":["trim",{"min":1},{"max":160}]}],["tradeName",{"t":"def","inner":{"t":"str","ops":["trim",{"max":160}]},"val":""}],["pan",{"t":"refine","inner":{"t":"str","ops":["trim","upper"]},"expr":{"op":"test","re":"^[A-Z]{5}[0-9]{4}[A-Z]$","a":{"path":[]}}}]]}

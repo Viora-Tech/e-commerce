@@ -4,9 +4,14 @@ import { islandScript } from './islands'
 import {
   PLAIN_OPT_OUT_COOKIE,
   type PlainRouteInput,
+  plainArticleHandles,
+  plainBlogHandle,
+  plainCollectionHandle,
   plainKind,
   plainPageHandle,
   plainPath,
+  plainPolicyType,
+  plainProductHandle,
   plainSkipNonce,
   plainSkipToken,
   wantsPlainHtml,
@@ -31,17 +36,46 @@ describe('plainKind', () => {
     expect(plainKind('/pages/about/')).toBe('page')
   })
 
+  it('draws a blog\'s list of posts', () => {
+    expect(plainKind('/blogs/notes')).toBe('blog')
+    expect(plainKind('/blogs/notes/')).toBe('blog')
+    expect(plainBlogHandle('/blogs/caf%C3%A9')).toBe('café')
+    expect(plainBlogHandle('/blogs/%E0%A4')).toBe('%E0%A4')
+    expect(plainBlogHandle('/pages/x')).toBeNull()
+  })
+
+  it('draws a blog post', () => {
+    expect(plainKind('/blogs/notes/a-post')).toBe('article')
+    expect(plainKind('/blogs/notes/a-post/')).toBe('article')
+    expect(plainArticleHandles('/blogs/caf%C3%A9/a%20b')).toEqual(['café', 'a b'])
+    expect(plainArticleHandles('/blogs/notes')).toBeNull()
+  })
+
+  it("draws a collection's listing", () => {
+    expect(plainKind('/collections/mice')).toBe('collection')
+    expect(plainKind('/collections/mice/')).toBe('collection')
+    expect(plainKind('/collections/mice.json')).toBeNull()
+    expect(plainKind('/collections')).toBe('collections')
+    expect(plainKind('/collections/')).toBe('collections')
+    expect(plainCollectionHandle('/collections/glass%20pads')).toBe('glass%20pads')
+    expect(plainCollectionHandle('/blogs/x')).toBeNull()
+  })
+
   it('leaves everything else to the React pages', () => {
     for (const path of [
-      '/products/x',
-      '/collections/mice',
+      '/products/x/y',
+      '/products/x.json',
+      '/products/x.js',
+      '/collections/mice/products/x',
       '/cart',
       '/checkout',
       '/account',
       '/search',
       '/pages/wishlist',
       '/pages/a/b',
-      '/blogs/notes',
+      '/blogs/notes/a/b',
+      '/blogs/notes/a-post.atom',
+      '/blogs/notes.atom',
     ]) {
       expect(plainKind(path)).toBeNull()
     }
@@ -51,6 +85,40 @@ describe('plainKind', () => {
     expect(plainPageHandle('/pages/hall%2Dof-fame')).toBe('hall-of-fame')
     expect(plainPageHandle('/pages/%E0%A4')).toBe('%E0%A4')
     expect(plainPageHandle('/')).toBeNull()
+  })
+})
+
+describe('policy pages', () => {
+  it('knows the five policy paths', () => {
+    expect(plainKind('/policies/refund-policy')).toBe('policy')
+    expect(plainKind('/policies/contact-information/')).toBe('policy')
+    expect(plainKind('/policies/other')).toBeNull()
+    expect(plainPolicyType('/policies/privacy-policy')).toBe('privacy-policy')
+    expect(plainPolicyType('/pages/privacy-policy')).toBeNull()
+  })
+
+  it('go plain only with the newer kinds switched on', () => {
+    const policy = { ...base, pathname: '/policies/shipping-policy' }
+    expect(wantsPlainHtml(policy)).toBe(false)
+    expect(wantsPlainHtml({ ...policy, moreKinds: true })).toBe(true)
+    expect(wantsPlainHtml({ ...base, moreKinds: false })).toBe(true)
+  })
+})
+
+describe('product pages', () => {
+  it('knows a product page, not its JSON, JS or feed copies', () => {
+    expect(plainKind('/products/glide-pad')).toBe('product')
+    expect(plainKind('/products/glide-pad/')).toBe('product')
+    expect(plainKind('/products/glide-pad.md')).toBeNull()
+    expect(plainKind('/products/glide-pad.oembed')).toBeNull()
+    expect(plainProductHandle('/products/glide%2Dpad')).toBe('glide-pad')
+    expect(plainProductHandle('/pages/x')).toBeNull()
+  })
+
+  it('go plain only with the newer kinds switched on', () => {
+    const product = { ...base, pathname: '/products/glide-pad' }
+    expect(wantsPlainHtml(product)).toBe(false)
+    expect(wantsPlainHtml({ ...product, moreKinds: true })).toBe(true)
   })
 })
 

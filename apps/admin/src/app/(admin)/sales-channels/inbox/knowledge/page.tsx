@@ -1,9 +1,7 @@
 import type { Metadata } from 'next'
-import InboxReadFailed from '@/components/inbox/inbox-read-failed'
+import InboxGate from '@/components/inbox/inbox-gate'
 import KnowledgePage from '@/components/inbox/knowledge-page'
-import NotInstalled from '@/components/inbox/not-installed'
-import PageBody from '@/components/layout/page-body'
-import { failed, read } from '@/components/sales-channels/server-read'
+import { read } from '@/components/sales-channels/server-read'
 import { appRouter, call, serverContext } from '@/lib/api'
 
 export const metadata: Metadata = { title: 'Knowledge base' }
@@ -11,11 +9,9 @@ export const metadata: Metadata = { title: 'Knowledge base' }
 export default async function Page() {
   const context = await serverContext()
   const view = await read(call(appRouter.inbox.settings.get, undefined, { context }))
-  if (view === 'not-installed') return <NotInstalled />
-  if (failed(view)) return <InboxReadFailed failure={view} />
   return (
-    <PageBody>
-      <KnowledgePage aiOn={view.settings.ai.mode !== 'off'} />
-    </PageBody>
+    <InboxGate view={view}>
+      {(v) => <KnowledgePage aiOn={v.settings.ai.mode !== 'off'} />}
+    </InboxGate>
   )
 }

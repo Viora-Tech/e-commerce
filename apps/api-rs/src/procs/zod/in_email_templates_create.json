@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["name",{"t":"str","ops":["trim",{"min":1},{"max":120}]}],["design",{"t":"obj","mode":"strip","keys":[["project",{"t":"unsupported","why":"refine (p) => JSON.stringify(p ?? null).length <= MAX_DESIGN_PROJECT"}],["mjml",{"t":"str","ops":[{"max":400000}]}],["html",{"t":"def","inner":{"t":"str","ops":[{"max":1600000}]},"val":""}]]}]]}

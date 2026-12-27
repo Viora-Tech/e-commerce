@@ -4,6 +4,13 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { SEO_DESCRIPTION_MAX, seoContent } from '@/data/seo'
 import { MARKET_HEADERS, marketPath } from './markets'
+import {
+  postalAddressLd,
+  returnPolicyLd,
+  shippingLd,
+  shippingServiceLd,
+  strikethroughLd,
+} from './seo-merchant'
 import { type LdOption, variantOptionProps, variesBy } from './seo-variants'
 import { originFromHost } from './store-resolver'
 
@@ -60,6 +67,10 @@ type StoreIdentity = {
   phone?: string | null | undefined
   /** The store's profiles (Theme settings › Social media), for `sameAs`. */
   sameAs?: readonly string[] | undefined
+  /** Settings › General's address, for the store's `PostalAddress`. */
+  address?: Parameters<typeof postalAddressLd>[0]
+  /** The store's returns and India shipping (rupee stores), for the store-wide policies. */
+  policies?: OfferPolicies | null | undefined
 }
 
 /**
@@ -105,7 +116,11 @@ export function productDescription(p: {
   return metaDescription(seoContent.autoDescription.product(p.title, p.storeName, vendor, p.price))
 }
 
-/** Organization + WebSite with a sitelinks search box, for the home page. */
+/**
+ * OnlineStore (Google's Organization subtype for shops) + WebSite, for the home page: logo,
+ * social profiles, contact, address and the store-wide return and shipping policies, which
+ * Google reads for every product that does not say otherwise.
+ */
 export function storeGraph(s: StoreIdentity) {
   const org = `${s.origin}/#organization`
   const contact =
@@ -119,17 +134,28 @@ export function storeGraph(s: StoreIdentity) {
           },
         }
       : {}
+  const address = postalAddressLd(s.address)
   return {
     '@context': 'https://schema.org',
     '@graph': [
       {
-        '@type': 'Organization',
+        '@type': 'OnlineStore',
         '@id': org,
         name: s.name,
         url: `${s.origin}/`,
         ...(s.logoUrl ? { logo: s.logoUrl } : {}),
         ...(s.sameAs?.length ? { sameAs: [...s.sameAs] } : {}),
         ...contact,
+        ...(address ? { address } : {}),
+        ...(s.policies
+          ? (() => {
+              const service = shippingServiceLd(s.policies.shipping, 'INR')
+              return {
+                hasMerchantReturnPolicy: returnPolicyLd(s.policies.returns),
+                ...(service ? { hasShippingService: service } : {}),
+              }
+            })()
+          : {}),
       },
       {
         '@type': 'WebSite',
@@ -164,6 +190,8 @@ type ProductForLd = {
     sku: string | null
     barcode?: string | null | undefined
     pricePaise: number | null
+    /** The MRP (compare-at price): Google's strikethrough price when above the price. */
+    mrpPaise?: number | null | undefined
     available: number
     purchasable?: boolean | undefined
     /** The option values this variant is (`options[].values[].id`), for its ProductGroup entry. */
@@ -198,63 +226,6 @@ const priceValidUntil = (now: Date) =>
     .toISOString()
     .slice(0, 10)
 
-/** `hasMerchantReturnPolicy`: the store's return window in India, or no returns at all. */
-function returnPolicyLd(returns: OfferPolicies['returns']) {
-  return returns.enabled
-    ? {
-        '@type': 'MerchantReturnPolicy',
-        applicableCountry: 'IN',
-        returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
-        merchantReturnDays: returns.windowDays,
-        returnMethod: 'https://schema.org/ReturnByMail',
-      }
-    : {
-        '@type': 'MerchantReturnPolicy',
-        applicableCountry: 'IN',
-        returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted',
-      }
-}
-
-/**
- * `shippingDetails` for one price: free when the store charges nothing or the price clears a
- * free-shipping threshold, else the cheapest flat India rate. Null when the store's rates
- * depend on weight or order value only (no single honest figure).
- */
-function shippingLd(shipping: OfferPolicies['shipping'], pricePaise: number, currency: string) {
-  const free =
-    shipping === null || (shipping.freeAbovePaise !== null && pricePaise >= shipping.freeAbovePaise)
-  const ratePaise = free ? 0 : shipping?.fromPaise
-  if (ratePaise == null) return null
-  return {
-    '@type': 'OfferShippingDetails',
-    shippingRate: {
-      '@type': 'MonetaryAmount',
-      value: paiseToAmount(ratePaise),
-      currency,
-    },
-    shippingDestination: { '@type': 'DefinedRegion', addressCountry: 'IN' },
-    ...(shipping
-      ? {
-          deliveryTime: {
-            '@type': 'ShippingDeliveryTime',
-            handlingTime: {
-              '@type': 'QuantitativeValue',
-              minValue: 0,
-              maxValue: 1,
-              unitCode: 'DAY',
-            },
-            transitTime: {
-              '@type': 'QuantitativeValue',
-              minValue: shipping.minDays,
-              maxValue: shipping.maxDays,
-              unitCode: 'DAY',
-            },
-          },
-        }
-      : {}),
-  }
-}
-
 /**
  * Product with one Offer per variant (INR, stock), its rating and a few reviews when the
  * Reviews app has published ones, and its breadcrumb trail. With several variants it is a
@@ -286,6 +257,7 @@ export function productGraph(
     ...gtinLd(v.barcode),
     price: paiseToAmount(v.pricePaise),
     priceCurrency: currency,
+    ...strikethroughLd(v.pricePaise, v.mrpPaise, currency),
     availability:
       v.available > 0
         ? 'https://schema.org/InStock'
@@ -320,7 +292,12 @@ export function productGraph(
         '@type': 'Product',
         name: `${p.title} - ${v.title}`,
         url: offers[i]?.url ?? url,
-        ...(v.sku ? { sku: v.sku } : {}),
+        // Google needs a unique id per variant: the SKU, else a stable one from the group's id.
+        ...(v.sku
+          ? { sku: v.sku }
+          : gtinLd(v.barcode).gtin
+            ? {}
+            : { sku: `${p.handle}-${numericId(v.id)}` }),
         ...gtinLd(v.barcode),
         ...(v.imageUrl ? { image: v.imageUrl } : {}),
         ...variantOptionProps(options, v.optionValueIds),
@@ -352,12 +329,13 @@ export function productGraph(
             ? undefined
             : offers.length > 1
               ? {
+                  // The price range only: each variant's own Offer sits in `hasVariant`, so the
+                  // list is not written twice (it doubled a big product's block).
                   '@type': 'AggregateOffer',
                   priceCurrency: currency,
                   lowPrice: paiseToAmount(Math.min(...prices)),
                   highPrice: paiseToAmount(Math.max(...prices)),
                   offerCount: offers.length,
-                  offers,
                 }
               : offers[0],
         ...(p.rating && p.rating.count > 0

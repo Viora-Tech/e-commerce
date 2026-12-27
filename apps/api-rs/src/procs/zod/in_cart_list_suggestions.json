@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["tab",{"t":"enum","vals":["to_check","needs_look","nothing_fits","live"]}],["page",{"t":"def","inner":{"t":"num","int":"safeint","gt":1,"gtIncl":true},"val":1}],["perPage",{"t":"def","inner":{"t":"num","int":"safeint","gt":1,"gtIncl":true,"lt":100,"ltIncl":true},"val":50}]]}

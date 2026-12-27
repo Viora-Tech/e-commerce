@@ -1,0 +1,47 @@
+<footer class="ftr" style="background:{{ section.settings.background }};color:{{ section.settings.text_color }}">
+  <div class="ftr-cols">
+    {%- for block in section.blocks %}
+    <div class="ftr-col" data-block-id="{{ block.id }}">
+      <h3>{{ block.settings.title | escape }}</h3>
+      <ul>
+        {%- assign links = block.settings.links | split: ',' %}
+        {%- for link in links %}
+        <li><a href="/search?q={{ link | strip | url_encode | escape }}">{{ link | strip | escape }}</a></li>
+        {%- endfor %}
+      </ul>
+    </div>
+    {%- endfor %}
+  </div>
+  <p class="ftr-copy">&copy; {{ section.settings.year }} {{ shop.name | escape }}. {{ section.settings.copyright | escape }}</p>
+</footer>
+
+{% stylesheet %}
+.ftr { padding: 3rem 2rem 1.5rem; }
+.ftr-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2rem; }
+.ftr ul { list-style: none; padding: 0; margin: 0; } .ftr li { margin: 0.375rem 0; }
+.ftr a { color: inherit; text-decoration: none; opacity: 0.85; }
+.ftr-copy { margin-top: 2rem; font-size: 0.875rem; opacity: 0.7; }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Footer",
+  "settings": [
+    { "id": "copyright", "type": "text", "label": "Copyright line", "default": "All rights reserved." },
+    { "id": "year", "type": "number", "label": "Year", "default": 2026 },
+    { "id": "background", "type": "color", "label": "Background", "default": "#18181b" },
+    { "id": "text_color", "type": "color", "label": "Text colour", "default": "#d4d4d8" }
+  ],
+  "blocks": [
+    { "type": "column", "name": "Link column", "settings": [
+      { "id": "title", "type": "text", "label": "Title" },
+      { "id": "links", "type": "text", "label": "Links (comma separated)" }
+    ] }
+  ],
+  "presets": [{ "blocks": [
+    { "type": "column", "settings": { "title": "Shop", "links": "Mousepads, Glasspads, Mice, Keyboards, Gift cards" } },
+    { "type": "column", "settings": { "title": "Help", "links": "Track order, Returns, Warranty, Shipping, Contact" } },
+    { "type": "column", "settings": { "title": "Brands", "links": "Yuki Aim, WLMOUSE, Pulsar, Wraith, Vantage" } }
+  ] }]
+}
+{% endschema %}

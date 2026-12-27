@@ -1,5 +1,6 @@
 import type { NewsletterState } from '@commerce/blocks/puck'
 import { resolveThemeVariantId } from '@commerce/core'
+import { openBuyNow } from '@/lib/buy-now'
 import { addLineAction, cartCountAction } from '@/lib/cart-actions'
 import { requestCartWords } from '@/lib/cart-refusal'
 import { submitContact } from '@/lib/contact-actions'
@@ -11,6 +12,7 @@ import { requestPriceCents } from '@/lib/market-pricing'
 import { localizationAction, marketSuggestionAction } from '@/lib/market-switch'
 import { subscribeAction } from '@/lib/newsletter-actions'
 import { recordConsentAction } from '@/lib/privacy-actions'
+import { addBreakAction, buyBreakNowAction } from '@/lib/quantity-break-actions'
 import { recommendationsResponse } from '@/lib/recommendations-route'
 import { withEvlog } from '@/lib/request-log'
 import { requestedSections, sectionPagePath, validSectionId } from '@/lib/section-rendering'
@@ -110,6 +112,49 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     return wantsJson(req)
       ? Response.json({ ok: true })
       : new Response(null, { status: 303, headers: { location: '/cart' } })
+  }
+  // Buy it now on a plain product page (`lib/plain-html/main-product/island.ts`): a cart of its
+  // own holding this line, and where its checkout opens, as the React button's action does.
+  if (action === 'buy-now') {
+    const body = (await req.json().catch(() => null)) as {
+      id?: unknown
+      quantity?: unknown
+      pay?: unknown
+    } | null
+    const raw = typeof body?.id === 'string' || typeof body?.id === 'number' ? String(body.id) : ''
+    const variantId = raw ? await inStore(storeId, (tx) => resolveThemeVariantId(tx, raw)) : null
+    if (!variantId) return new Response('Choose a product', { status: 422 })
+    const quantity = Math.min(99, Math.max(1, Math.floor(Number(body?.quantity)) || 1))
+    try {
+      // The EMI sheet's "Buy with EMI" names the way to pay (`openBuyNow` checks it).
+      const pay = typeof body?.pay === 'string' ? body.pay : null
+      const result = await openBuyNow(storeId, [{ variantId, quantity }], pay)
+      if ('href' in result) return Response.json(result)
+      return Response.json({ status: 422, description: result.error }, { status: 422 })
+    } catch {
+      const failed = (await requestCartWords()).failed
+      return Response.json({ status: 422, description: failed }, { status: 422 })
+    }
+  }
+  // A Quantity breaks tier on a plain product page (`plain-html/main-product/breaks.ts`): the
+  // same server actions as React's tier cards, which check the deal and price it again.
+  if (action === 'break-add' || action === 'break-buy-now') {
+    const body = (await req.json().catch(() => null)) as {
+      dealId?: unknown
+      productId?: unknown
+      lines?: unknown
+      extras?: unknown
+      pay?: unknown
+    } | null
+    const args = [
+      String(body?.dealId ?? ''),
+      String(body?.productId ?? ''),
+      (Array.isArray(body?.lines) ? body.lines : []) as { variantId: string; quantity: number }[],
+    ] as const
+    const extras = (body?.extras ?? null) as Parameters<typeof addBreakAction>[3]
+    if (action === 'break-add') return Response.json((await addBreakAction(...args, extras)) ?? {})
+    const pay = typeof body?.pay === 'string' ? body.pay : null
+    return Response.json(await buyBreakNowAction(...args, pay, extras))
   }
   if (action === 'newsletter') {
     const form = await req.formData().catch(() => null)

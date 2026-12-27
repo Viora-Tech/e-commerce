@@ -6,26 +6,24 @@ import SectionBoxField from './section-box-field'
 
 const props = { id: 'bar', paddingTop: 10, paddingBottom: 12, colours: { background: '' } }
 const section = { type: 'BlocksAnnouncementBar', props }
-const dispatch = vi.fn()
-const puck = {
-  selectedItem: section,
-  config: {
-    components: {
-      BlocksAnnouncementBar: { fields: { paddingTop: { max: 240 } }, defaultProps: {} },
-    },
+const patch = vi.fn()
+const api = {
+  selected: section,
+  components: {
+    BlocksAnnouncementBar: { fields: { paddingTop: { max: 240 } }, defaultProps: {} },
   },
-  appState: { data: { root: {}, content: [section] } },
-  dispatch,
+  patch,
 }
 vi.mock('@/components/media/media-pick-dialog', () => ({ default: () => null }))
-vi.mock('@/lib/customize-puck', async (original) => ({
-  ...(await original<typeof import('@/lib/customize-puck')>()),
-  useCustomizePuck: (select: (s: typeof puck) => unknown) => select(puck),
+vi.mock('@/lib/selected-block', async (original) => ({
+  ...(await original<typeof import('@/lib/selected-block')>()),
+  useSelectedBlock: () => api,
 }))
 
-beforeEach(() => dispatch.mockReset())
+beforeEach(() => patch.mockReset())
 
-const savedProps = () => dispatch.mock.calls.at(-1)?.[0].data.props
+/** The section's settings after the last edit (the field sends only what changed). */
+const savedProps = () => ({ ...props, ...patch.mock.calls.at(-1)?.[0] })
 
 describe('SectionBoxField', () => {
   it('changes one screen size and keeps the saved number on the others', async () => {

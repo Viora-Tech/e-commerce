@@ -1,7 +1,7 @@
 import 'server-only'
 import { appRouter, createRequestMemo, remember } from '@commerce/api'
 import { loadEnv } from '@commerce/config'
-import { createRedisRateLimitStore } from '@commerce/core'
+import { createRedisRateLimitStore, shareCourierQuotes } from '@commerce/core'
 import {
   aiBulkQueue,
   appEventQueue,
@@ -20,11 +20,13 @@ import {
   queueHealth,
   sharedRedis,
   storeExportQueue,
+  themeConvertQueue,
   themeScreenshotQueue,
 } from '@commerce/queue'
 import { ORPCError, call as orpcCall } from '@orpc/server'
 import { headers } from 'next/headers'
 import { cache } from 'react'
+import { callViaApiRs } from './api-rs/call'
 import { auth, getSession } from './auth'
 import { db, ownerDb } from './db'
 import { FORBIDDEN_DIGEST } from './forbidden'
@@ -32,6 +34,8 @@ import { reportError } from './sentry-report'
 
 /** Everything the router needs from this host, minus the request headers. */
 export function apiHost() {
+  // Courier quotes abroad live in Redis, shared with the shop and api-rs (same key, same TTL).
+  shareCourierQuotes(sharedRedis(loadEnv(process.env).REDIS_URL))
   return {
     db: db(),
     auth: auth(),
@@ -42,6 +46,7 @@ export function apiHost() {
     mediaVideo: mediaVideoQueue(loadEnv(process.env).REDIS_URL),
     storeExport: storeExportQueue(loadEnv(process.env).REDIS_URL),
     themeScreenshots: themeScreenshotQueue(loadEnv(process.env).REDIS_URL),
+    themeConvert: themeConvertQueue(loadEnv(process.env).REDIS_URL),
     aiBulk: aiBulkQueue(loadEnv(process.env).REDIS_URL),
     purchaseDocuments: purchaseDocumentQueue(loadEnv(process.env).REDIS_URL),
     channelSync: channelSyncQueue(loadEnv(process.env).REDIS_URL),
@@ -96,6 +101,10 @@ export const serverContext = cache(async () => {
  */
 const call = (async (...args: unknown[]) => {
   try {
+    // Rust admin API (apps/api-rs): off unless API_RS_URL and API_RS_PATHS list this procedure.
+    const [procedure, input, options] = args as [object, unknown, { context?: { headers?: Headers } } | undefined]
+    const rust = await callViaApiRs(appRouter, procedure, input, options?.context?.headers)
+    if (rust) return rust.output
     return await (orpcCall as (...a: unknown[]) => Promise<unknown>)(...args)
   } catch (error) {
     if (error instanceof ORPCError && error.code === 'FORBIDDEN') {

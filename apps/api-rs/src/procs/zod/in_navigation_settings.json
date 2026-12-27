@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["main",{"t":"def","inner":{"t":"nullable","inner":{"t":"str","ops":["trim",{"min":1}]}},"val":null}],["footer",{"t":"def","inner":{"t":"arr","el":{"t":"str","ops":["trim",{"min":1}]},"max":8},"val":[]}]]}

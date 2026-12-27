@@ -1,0 +1,1248 @@
+//! Whole storefront pages for a store on an imported Shopify (Liquid) theme with Preferences ›
+//! Storefront speed (`plainHtml`) on: the Rust side of `apps/storefront/src/lib/plain-html/render.ts`
+//! (`renderPlainPage`) and the section loop of `liquid-theme.ts` (`renderLiquidSections`,
+//! `liquidLayoutFor`).
+//!
+//! A page either goes out whole, or comes back as a skip with the reason Next's plain route would
+//! give (`x-plain-skip-reason`), and Next draws it: one of our own sections in the template or
+//! groups, an app embed that is on, a theme A/B test, a subfolder market. The island apps (Inbox
+//! chat, Chatwoot, Pixels, Umami, the market pop-up) are drawn as Next draws them (`islands.rs`),
+//! except two cases Rust hands back: `chatwoot-identity` and `experiments` (see there).
+//!
+//! Local parity runs only (`RS_ALLOW_UNSIGNED=1` and `RS_PAGES_FORCE=1`): the skip reasons are
+//! ignored, our own sections are left out, and the reasons go in `x-rs-ignored`, so a store whose
+//! Next page is not plain can still be compared section by section.
+//!
+//! Not ported yet (TODO): `attachImageMedia`'s video posters and small
+//! copies on template settings (images it fills come from `SettingData::image`), and the shared
+//! page cache (the trace's TTL is sent as `x-rs-cache-ttl` for it).
+
+pub mod document;
+pub mod globals;
+pub mod html;
+pub mod islands;
+pub mod main_product;
+pub mod own;
+pub mod merchant_ld;
+pub mod broken_links;
+pub mod policy;
+pub mod product_ld;
+
+use crate::liquid::runtime::ThemeRuntime;
+use crate::liquid::theme::bundle::ThemeBundle;
+use crate::liquid::theme::lazy_data::{json_value, CacheFill, LazySettingData};
+use crate::liquid::theme::render::{google_fonts_href, liquid_placement, section_wrapper, setting_prop_key, LayoutParts, PageRender, SettingValues};
+use crate::liquid::theme::settings::{theme_settings_value, DataSettingValues};
+use crate::liquid::theme::store::load_theme_bundle;
+use crate::liquid::value::{Obj, Value};
+use crate::pages::data::cache::DataCache;
+use crate::pages::data::db::Tx;
+use crate::pages::data::listing::{listing_query, Query};
+use crate::pages::data::localization::{market_from_headers, money_format_of, LiquidMarket};
+use crate::pages::data::pricing::{is_currency, market_pricing_for};
+use crate::pages::data::products::collection_list;
+use crate::pages::data::{cart, customer, source, LazyData};
+use crate::pages::routes::{kind_of, Kind};
+use crate::{AnyErr, AppState};
+use axum::body::Body;
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::Response;
+use crate::liquid::drops::globals::{resource_globals, PageResource};
+use globals::{page_globals, Loaded, PageAbout};
+use serde_json::Value as Json;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
+use uuid::Uuid;
+
+/// `COLLECTION_PER_PAGE` (storefront data/collections.ts): Next's 404 past the last page.
+const COLLECTION_PER_PAGE: i64 = 24;
+/// `PAYMENT_TYPES` (liquid-context.ts).
+const PAYMENT_TYPES: [&str; 5] = ["upi", "visa", "master", "rupay", "american_express"];
+const CART_COOKIE: &str = "wc_cart";
+const CONSENT_COOKIE: &str = "wc_consent";
+const THEME_COOKIE: &str = "theme";
+const NONCE_HEADER: &str = "x-nonce";
+const CONSENT_PENDING_HEADER: &str = "x-consent-pending";
+const EDGE_CACHE_HEADER: &str = "x-edge-cache-control";
+const NO_STORE: &str = "private, no-cache, no-store, max-age=0";
+/// `STOREFRONT_EAGER_SECTIONS`: template sections drawn above the fold.
+fn eager_sections() -> usize {
+    std::env::var("STOREFRONT_EAGER_SECTIONS").ok().and_then(|v| v.parse().ok()).unwrap_or(html::DEFAULT_EAGER_SECTIONS)
+}
+
+/// Parity mode: skip reasons ignored (only with unsigned requests allowed, never in production).
+fn forced() -> bool {
+    static F: OnceLock<bool> = OnceLock::new();
+    *F.get_or_init(|| {
+        let on = |k: &str| std::env::var(k).ok().as_deref() == Some("1");
+        on("RS_PAGES_FORCE") && on("RS_ALLOW_UNSIGNED")
+    })
+}
+
+/// The embeds our apps ship (`appEmbedSourcesForStore`), from `generated/app-embeds.json`
+/// (`gen_static.ts`, from `commerce.blocks.config.ts`): app id, embed type, on by default, and
+/// the page kinds each draws on (`drawsOn`).
+const APP_EMBEDS_JSON: &str = include_str!("generated/app-embeds.json");
+
+struct AppEmbed {
+    app: String,
+    kind: String,
+    default_on: bool,
+    /// None: every page (`'every-page'`, or a value we cannot read: the safe side).
+    draws_on: Option<Vec<String>>,
+    /// The page draws it itself (`PLAIN_EMBEDS`, plain-html/embeds.ts): never a reason to skip.
+    plain: bool,
+}
+
+fn app_embeds() -> &'static [AppEmbed] {
+    static E: OnceLock<Vec<AppEmbed>> = OnceLock::new();
+    E.get_or_init(|| {
+        let list: Vec<Json> = serde_json::from_str(APP_EMBEDS_JSON).expect("app-embeds.json");
+        list.iter()
+            .map(|e| AppEmbed {
+                app: e["app"].as_str().unwrap_or_default().to_string(),
+                kind: e["type"].as_str().unwrap_or_default().to_string(),
+                default_on: e["enabledByDefault"].as_bool().unwrap_or(false),
+                draws_on: e["drawsOn"].as_array().map(|a| a.iter().filter_map(|k| k.as_str().map(str::to_string)).collect()),
+                plain: e["plain"].as_bool().unwrap_or(false),
+            })
+            .collect()
+    })
+}
+
+/// The page kind as `StorefrontPageKind` names it (`@commerce/plugins`).
+fn page_kind_name(kind: &Kind) -> &'static str {
+    match kind {
+        Kind::Home => "home",
+        Kind::Page(_) => "page",
+        Kind::Product(_) => "product",
+        Kind::Collection(_) => "collection",
+        Kind::Collections => "collections",
+        Kind::Search => "search",
+        Kind::Cart => "cart",
+        Kind::Blog(_) => "blog",
+        Kind::Article(..) => "article",
+        Kind::NotFound => "not-found",
+        // A policy is a content page as far as embeds go (render.ts).
+        Kind::Policy(_) => "page",
+    }
+}
+
+/// `embedOnFor(resolveAppEmbeds(...), kind)`: an installed app's embed that is on (the theme's
+/// switch, else its default) and draws on this kind of page.
+fn embed_on_for(installed: &[String], theme_embeds: Option<&Json>, kind: &str) -> bool {
+    app_embeds().iter().any(|e| {
+        !e.plain
+            // On a product page these draw inside the buy box, which the page writes itself
+            // (`MAIN_PRODUCT_EMBEDS`): it draws them, or hands back.
+            && !(kind == "product" && MAIN_PRODUCT_EMBEDS.contains(&e.kind.as_str()))
+            // On a listing these draw nothing (`LISTING_SILENT_EMBEDS`, embeds.ts).
+            && !(kind == "collection" && LISTING_SILENT_EMBEDS.contains(&e.kind.as_str()))
+            && embed_enabled(e, installed, theme_embeds)
+            && e.draws_on.as_ref().is_none_or(|k| k.iter().any(|k| k == kind))
+    })
+}
+
+/// App embeds that draw inside the buy box on a product page (`MAIN_PRODUCT_EMBEDS`, page.ts).
+const MAIN_PRODUCT_EMBEDS: [&str; 2] = ["quantity-breaks/Offer", "emi-pay-later/Offers"];
+
+/// App embeds that draw nothing on a collection page (`LISTING_SILENT_EMBEDS`, embeds.ts).
+const LISTING_SILENT_EMBEDS: [&str; 1] = ["quantity-breaks/Offer"];
+
+fn is_main_product(item: &Json) -> bool {
+    item.get("type").and_then(Json::as_str) == Some("MainProduct")
+}
+
+/// An installed app's embed that is on: the theme's switch, else its default.
+fn embed_enabled(e: &AppEmbed, installed: &[String], theme_embeds: Option<&Json>) -> bool {
+    installed.iter().any(|a| *a == e.app) && theme_embeds.and_then(|t| t.get(&e.kind)).and_then(|t| t.get("enabled")).and_then(Json::as_bool).unwrap_or(e.default_on)
+}
+
+/// The embeds this page draws itself (`plainEmbeds` in render.ts), in app order, as HTML for after
+/// the footer.
+async fn plain_embeds(tx: &Tx<'_>, installed: &[String], theme_settings: &Json) -> Result<String, AnyErr> {
+    let mut out = String::new();
+    for e in app_embeds().iter().filter(|e| e.plain && embed_enabled(e, installed, theme_settings.get("appEmbeds"))) {
+        if e.kind == crate::pages::reviews_tab::FLOATING_TAB {
+            use crate::pages::reviews_tab as tab;
+            let raw = tab::resolved_props(theme_settings);
+            let data = match crate::pages::data::reviews::load(tx).await? {
+                Some(app) => tab::load(tx, &app, tab::min_rating(&raw)).await?,
+                None => None,
+            };
+            out.push_str(&tab::tab_html(&tab::tab_props(&raw), data.as_ref()));
+        }
+    }
+    Ok(out)
+}
+
+/// What one request asks for, with what `main.rs` already resolved.
+pub struct PageRequest<'a> {
+    pub store: Uuid,
+    pub origin: &'a str,
+    pub path: &'a str,
+    pub query: &'a str,
+    pub headers: &'a HeaderMap,
+    pub market: Option<Uuid>,
+    pub catalog: Option<Uuid>,
+}
+
+/// The answer for a storefront page path: the page, or a 404 that says why Next must draw it.
+/// None when the path is not a storefront page.
+pub async fn route(st: &AppState, req: &PageRequest<'_>) -> Option<Result<Response, AnyErr>> {
+    let kind = kind_of(req.path)?;
+    Some(match render(st, req, kind).await {
+        // A path whose page does not exist gets the theme's 404 page with status 404, counted
+        // for the Broken links tab (`renderPlainPage` / `noteNotFoundRequest`). When that page
+        // cannot be drawn plain, Next draws (and counts) it.
+        Ok(Err("not-found")) => match render(st, req, Kind::NotFound).await {
+            Ok(Ok(res)) => {
+                broken_links::note(&st.pool, req.store, req.path, header_str(req.headers, "referer"));
+                Ok(res)
+            }
+            Ok(Err(_)) => Ok(skipped("not-found")),
+            Err(e) => Err(e),
+        },
+        Ok(Ok(res)) => Ok(res),
+        Ok(Err(reason)) => Ok(skipped(reason)),
+        Err(e) => Err(e),
+    })
+}
+
+fn skipped(reason: &str) -> Response {
+    Response::builder()
+        .status(StatusCode::NOT_FOUND)
+        .header(header::CONTENT_TYPE, "text/plain")
+        .header("x-plain-skip-reason", reason)
+        .body(Body::from("Not found"))
+        .unwrap()
+}
+
+fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    headers.get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()).flat_map(|v| v.split(';')).find_map(|c| {
+        let (k, v) = c.trim().split_once('=')?;
+        (k == name).then_some(v)
+    })
+}
+
+fn header_str<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    headers.get(name).and_then(|v| v.to_str().ok())
+}
+
+/// `newNonce`: 16 random bytes, base64url. `RandomState` keys come from the OS.
+fn new_nonce() -> String {
+    use base64::Engine as _;
+    use std::hash::{BuildHasher, Hasher};
+    let mut bytes = Vec::with_capacity(16);
+    for i in 0..2u8 {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u8(i);
+        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+        bytes.extend_from_slice(&h.finish().to_le_bytes());
+    }
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
+}
+
+/// One template row's visible top-level items (`templateSections`: hidden ones left out).
+fn template_items(sections: &Json) -> Vec<Json> {
+    sections
+        .get("content")
+        .and_then(Json::as_array)
+        .map(|a| a.iter().filter(|i| i.pointer("/props/_hidden") != Some(&Json::Bool(true))).cloned().collect())
+        .unwrap_or_default()
+}
+
+fn item_type(item: &Json) -> &str {
+    item.get("type").and_then(Json::as_str).unwrap_or("")
+}
+
+/// Our own sections a plain page draws anywhere in a template (`OWN_SECTIONS`, render.ts).
+const OWN_SECTIONS: [&str; 1] = ["ImageBanner"];
+
+/// JavaScript falsiness of a JSON value.
+fn falsy(v: &Json) -> bool {
+    match v {
+        Json::Null => true,
+        Json::Bool(b) => !b,
+        Json::Number(n) => n.as_f64() == Some(0.0),
+        Json::String(s) => s.is_empty(),
+        _ => false,
+    }
+}
+
+fn is_liquid(item: &Json) -> bool {
+    item.get("type").and_then(Json::as_str) == Some("LiquidSection")
+}
+
+async fn template_row(tx: &Tx<'_>, theme: Uuid, key: &str, suffix: &str) -> Result<Option<Json>, AnyErr> {
+    const SQL: &str = "select sections from theme_template where theme_id = $1 and template = $2 and coalesce(suffix, '') = $3 limit 1";
+    if !suffix.is_empty() {
+        if let Some(r) = tx.query(SQL, &[&theme, &key, &suffix]).await?.first() {
+            return Ok(Some(r.get(0)));
+        }
+    }
+    Ok(tx.query(SQL, &[&theme, &key, &""]).await?.first().map(|r| r.get(0)))
+}
+
+/// The page's own row: title, SEO fields, body (pages) and template suffix.
+#[derive(Default)]
+pub struct Own {
+    pub title: String,
+    pub seo_title: String,
+    pub seo_description: String,
+    pub body: String,
+    pub suffix: String,
+    pub handle: String,
+    /// A policy's body (jsonb) and when it last changed.
+    pub policy: Option<(Json, chrono::DateTime<chrono::Utc>)>,
+}
+
+async fn own_row(tx: &Tx<'_>, kind: &Kind) -> Result<Option<Own>, AnyErr> {
+    let s = |r: &tokio_postgres::Row, i: usize| r.get::<_, Option<String>>(i).unwrap_or_default();
+    let (sql, args): (&str, Vec<&str>) = match kind {
+        Kind::Product(h) => ("select title, seo_title, seo_description, '' , template_suffix, handle from product where handle = $1", vec![h]),
+        Kind::Collection(h) => ("select title, seo_title, seo_description, '', template_suffix, handle from collection where handle = $1", vec![h]),
+        Kind::Page(h) => (
+            "select title, seo_title, seo_description, body::text, template_suffix, handle from page where handle = $1 and published_at is not null",
+            vec![h],
+        ),
+        Kind::Blog(h) => ("select title, seo_title, seo_description, '', template_suffix, handle from blog where handle = $1", vec![h]),
+        Kind::Article(b, a) => (
+            "select a.title, a.seo_title, a.seo_description, '', a.template_suffix, a.handle from article a join blog b on b.id = a.blog_id where b.handle = $1 and a.handle = $2",
+            vec![b, a],
+        ),
+        Kind::Policy(t) => {
+            let rows = tx
+                .query("select title, seo_title, seo_description, body, updated_at from page where handle = $1 and published_at is not null", &[t])
+                .await?;
+            return Ok(rows.first().map(|r| {
+                let body: Option<Json> = r.get(3);
+                let body = body.unwrap_or(Json::Null);
+                Own {
+                    title: s(r, 0),
+                    seo_title: s(r, 1),
+                    seo_description: s(r, 2),
+                    body: match &body {
+                        Json::String(t) => t.clone(),
+                        Json::Null => String::new(),
+                        other => other.to_string(),
+                    },
+                    suffix: String::new(),
+                    handle: t.clone(),
+                    policy: Some((body, r.get(4))),
+                }
+            }));
+        }
+        _ => return Ok(Some(Own::default())),
+    };
+    let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = args.iter().map(|a| a as &(dyn tokio_postgres::types::ToSql + Sync)).collect();
+    let rows = tx.query(sql, &params).await?;
+    // `/collections/all` without a collection of that handle: every product (`ALL_PRODUCTS`).
+    if rows.is_empty() && matches!(kind, Kind::Collection(h) if h == "all") {
+        return Ok(Some(Own { title: "All products".into(), handle: "all".into(), ..Own::default() }));
+    }
+    Ok(rows.first().map(|r| Own {
+        title: s(r, 0),
+        seo_title: s(r, 1),
+        seo_description: s(r, 2),
+        body: s(r, 3),
+        suffix: s(r, 4),
+        handle: s(r, 5),
+        policy: None,
+    }))
+}
+
+/// Each theme's asset texts (`assetText`), kept per theme version.
+fn asset_texts(bundle: &ThemeBundle) -> HashMap<String, Arc<str>> {
+    static KEPT: OnceLock<Mutex<HashMap<String, (String, HashMap<String, Arc<str>>)>>> = OnceLock::new();
+    let kept = KEPT.get_or_init(Default::default);
+    if let Some((v, m)) = kept.lock().unwrap().get(&bundle.theme_id) {
+        if *v == bundle.version {
+            return m.clone();
+        }
+    }
+    let m: HashMap<String, Arc<str>> = bundle.assets.keys().filter_map(|f| bundle.asset_text(f).map(|t| (f.clone(), t))).collect();
+    kept.lock().unwrap().insert(bundle.theme_id.clone(), (bundle.version.clone(), m.clone()));
+    m
+}
+
+/// `loadImportedFiles`, for a theme that calls `file_url`.
+async fn imported_files(tx: &Tx<'_>) -> Result<HashMap<String, String>, AnyErr> {
+    let rows = tx
+        .query(
+            "select m.resource, m.source_id, md.url from shopify_import_mapping m join media md on md.id = m.local_id \
+             where m.resource in ('media', 'file_name') and md.status <> 'failed'",
+            &[],
+        )
+        .await?;
+    let mut out = HashMap::new();
+    for r in rows {
+        let (resource, source_id, url): (String, String, String) = (r.get(0), r.get(1), r.get(2));
+        let last = source_id.split(['?', '#']).next().unwrap_or("").rsplit('/').next().unwrap_or("").to_string();
+        let name = crate::pages::data::drops::percent_decode(&last).unwrap_or(last);
+        let key = crate::liquid::filters::shopify_assets::imported_file_key(if resource == "file_name" { &source_id } else { &name });
+        if !key.is_empty() {
+            out.entry(key).or_insert(url);
+        }
+    }
+    Ok(out)
+}
+
+/// A drawn section: its wrapper and HTML (`LiquidSectionHtml`).
+pub struct Placed {
+    pub tag: String,
+    pub id: String,
+    pub class: String,
+    pub html: String,
+    /// Our own section drawn as plain HTML (the product buy box): written as it is, unwrapped.
+    pub raw: bool,
+}
+
+/// `placed` in render.ts.
+fn draw(list: &[Placed]) -> String {
+    list.iter()
+        .map(|s| {
+            if s.raw {
+                s.html.clone()
+            } else {
+                format!("<{t} id=\"{}\" class=\"{}\">{}</{t}>", document::escape_html(&s.id), document::escape_html(&s.class), s.html, t = s.tag)
+            }
+        })
+        .collect()
+}
+
+struct Group<'a> {
+    key: &'a str,
+    items: Vec<Json>,
+}
+
+/// `renderLiquidSections` for one template: each Liquid section placed, rendered until its data
+/// is all there, and passed through the same steps as on Next.
+#[allow(clippy::too_many_arguments)]
+async fn render_group(page: &Arc<PageRender>, fill: &CacheFill<'_>, g: &Group<'_>, nonce: &str, cookie_label: &str, buy_box: Option<&str>, own: &HashMap<usize, String>, base: usize) -> Vec<Placed> {
+    let location = match g.key {
+        "header" => "header-group",
+        "footer" => "footer-group",
+        _ => "template",
+    };
+    let fold = if location == "template" { eager_sections() } else { usize::MAX };
+    let mut out: Vec<Placed> = Vec::new();
+    let mut video_before = false;
+    let mut index = 0;
+    let first_main = g.items.iter().position(is_main_product);
+    for (position, item) in g.items.iter().enumerate() {
+        if Some(position) == first_main {
+            if let Some(html) = buy_box {
+                out.push(Placed { tag: String::new(), id: String::new(), class: String::new(), html: html.to_string(), raw: true });
+            }
+            continue;
+        }
+        if !is_liquid(item) {
+            if let Some(html) = own.get(&(base + position)) {
+                out.push(Placed { tag: String::new(), id: String::new(), class: String::new(), html: html.clone(), raw: true });
+            }
+            continue;
+        }
+        let props = json_value(item.get("props").unwrap_or(&Json::Null));
+        let section = liquid_placement(&page.bundle, &props, location, index);
+        index += 1;
+        let below = position >= fold;
+        // A section with a one-file `.section` (our own themes, converted ones) draws with MiniJinja.
+        let (tag, id, class, done) = match crate::jinja::render::draw(page, &section, &props, location, fill).await {
+            Some(((tag, id, class), done)) => (tag, id, class, done),
+            None => {
+                let (tag, id, class) = section_wrapper(&page.bundle, &section.id, &section.kind, location);
+                (tag, id, class, page.render_section_complete(&section, fill).await)
+            }
+        };
+        // A video from Files plays its smaller copy, and one without a poster gets its first
+        // frame; one query each, only for a section with videos.
+        let sources = html::video_sources(&done.html);
+        let (sized, posters) = if sources.is_empty() {
+            (done.html, HashMap::new())
+        } else {
+            let small = compact_videos(fill.tx, &sources).await.unwrap_or_default();
+            let posters = poster_addresses(fill.tx, &sources, &small).await.unwrap_or_default();
+            (html::with_compact_videos(&done.html, &small), posters)
+        };
+        let parked = html::reveal_consent_early(&html::defer_theme_scripts(&sized), nonce);
+        let folded = if below { html::below_the_fold(&parked) } else { html::without_video_covers(&parked) };
+        let lcp = location == "template" && !below && !video_before;
+        let mut placed = html::compact_theme_html(&html::with_video_posters(&folded, &posters, lcp, nonce));
+        video_before |= placed.to_ascii_lowercase().contains("<video");
+        let kind = item.pointer("/props/sectionType").and_then(Json::as_str).unwrap_or("");
+        if kind == "footer" && item.pointer(&format!("/props/{}", "_cookieSettingsLink")) != Some(&Json::Bool(false)) {
+            placed = html::with_cookie_settings_link(&placed, cookie_label);
+        }
+        out.push(Placed { tag, id, class, html: placed, raw: false });
+    }
+    out
+}
+
+/// At most this many addresses per lookup (`MAX_LOOKUP`).
+const MAX_LOOKUP: usize = 50;
+/// A video poster's width when it has sized copies (`POSTER_PICK_WIDTH`).
+const POSTER_PICK_WIDTH: i64 = 1280;
+
+fn wanted(urls: &[String]) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    urls.iter().filter(|u| seen.insert(u.as_str())).take(MAX_LOOKUP).cloned().collect()
+}
+
+/// `compactVideosByUrl`: each video's smaller copy the worker made.
+async fn compact_videos(tx: &Tx<'_>, urls: &[String]) -> Result<HashMap<String, String>, AnyErr> {
+    let rows = tx.query("select url, compact_url from media where url = any($1) and compact_url is not null", &[&wanted(urls)]).await?;
+    Ok(rows.into_iter().map(|r| (r.get(0), r.get(1))).collect())
+}
+
+/// `posterAddresses`: each video's poster (its 1280 WebP copy when it has one), by the video's
+/// address and its smaller copy's.
+async fn poster_addresses(tx: &Tx<'_>, urls: &[String], small: &HashMap<String, String>) -> Result<HashMap<String, String>, AnyErr> {
+    let rows = tx
+        .query(
+            "select v.url, p.url, p.variants from media v join media p on p.id = v.poster_media_id where v.url = any($1)",
+            &[&wanted(urls)],
+        )
+        .await?;
+    let mut out = HashMap::new();
+    for r in rows {
+        let (video, poster, variants): (String, String, Option<Json>) = (r.get(0), r.get(1), r.get(2));
+        // `pickVariantUrls`: the narrowest copy at least that wide, else the widest.
+        let picked = variants.as_ref().and_then(Json::as_object).and_then(|v| {
+            let mut widths: Vec<i64> = v.keys().filter_map(|k| k.parse().ok()).collect();
+            widths.sort_unstable();
+            let w = widths.iter().find(|w| **w >= POSTER_PICK_WIDTH).or(widths.last())?;
+            v.get(&w.to_string())?.get("webp")?.as_str().map(str::to_string)
+        });
+        let url = picked.unwrap_or(poster);
+        if let Some(copy) = small.get(&video) {
+            out.insert(copy.clone(), url.clone());
+        }
+        out.insert(video, url);
+    }
+    Ok(out)
+}
+
+/// What the store row holds for a page.
+struct StoreRow {
+    name: String,
+    prefs: Json,
+    apps: Vec<String>,
+    /// `store.apps` as parsed (`parseAppsSettings`), for the island apps.
+    parsed_apps: islands::Apps,
+    email: Option<String>,
+    phone: Option<String>,
+}
+
+async fn store_row(tx: &Tx<'_>, store: Uuid) -> Result<Option<StoreRow>, AnyErr> {
+    let rows = tx.query("select name, preferences, apps, contact_email, contact_phone from store where id = $1", &[&store]).await?;
+    Ok(rows.first().map(|r| {
+        let apps: Option<Json> = r.get(2);
+        let parsed_apps = islands::Apps::parse(apps.as_ref());
+        StoreRow {
+            name: r.get(0),
+            prefs: r.get::<_, Option<Json>>(1).unwrap_or(Json::Null),
+            apps: parsed_apps.installed.clone(),
+            parsed_apps,
+            email: r.get(3),
+            phone: r.get(4),
+        }
+    }))
+}
+
+/// The page, or the reason Next draws it.
+async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Result<Response, &'static str>, AnyErr> {
+    let started = Instant::now();
+    let force = forced();
+    let mut ignored: Vec<&'static str> = Vec::new();
+    // A policy has no template of its own: only the header and footer groups are the theme's.
+    // A policy and the collections list have no template of their own (`template_key` none).
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections);
+    let Some(template_key) = kind.template_key().or(no_template.then_some("page")) else { return Ok(Err("own-section")) };
+    // A subfolder market is not drawn plain yet; a domain market needs Next's market headers. One
+    // with a single country and language has no Liquid market (`liquidMarketFor`'s NO_MARKET) but
+    // still prices in its currency.
+    let market: Option<LiquidMarket> = match req.market {
+        None => None,
+        Some(_) => match market_from_headers(|k| header_str(req.headers, k).map(str::to_string)) {
+            Some(m) if m.prefix.is_empty() => Some(m),
+            None if header_str(req.headers, "x-market-id").is_some_and(|v| !v.is_empty())
+                && header_str(req.headers, "x-market-prefix").unwrap_or("").is_empty() =>
+            {
+                None
+            }
+            _ => return Ok(Err("market")),
+        },
+    };
+    let client = st.pool.get().await?;
+    let tx = Tx::begin(&client, req.store, req.catalog).await?;
+    let out = render_in(&tx, &client, req, kind, template_key, market, force, &mut ignored, started).await;
+    tx.end().await;
+    out
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn render_in(
+    tx: &Tx<'_>,
+    client: &deadpool_postgres::Client,
+    req: &PageRequest<'_>,
+    kind: Kind,
+    template_key: &'static str,
+    market: Option<LiquidMarket>,
+    force: bool,
+    ignored: &mut Vec<&'static str>,
+    started: Instant,
+) -> Result<Result<Response, &'static str>, AnyErr> {
+    macro_rules! skip {
+        ($r:expr) => {
+            if force {
+                ignored.push($r);
+            } else {
+                return Ok(Err($r));
+            }
+        };
+    }
+    let Some(store) = store_row(tx, req.store).await? else { return Ok(Err("store")) };
+    let prefs = &store.prefs;
+    if prefs.pointer("/delivery/plainHtml") != Some(&Json::Bool(true)) {
+        skip!("switch-off");
+    }
+    // Our widgets, drawn by the island's modules (`parseMarketSettings`: a broken value is the default).
+    let suggest_market = match prefs.pointer("/markets") {
+        Some(Json::Object(m)) => match m.get("suggestMarket") {
+            None => true,
+            Some(Json::Bool(b)) => *b,
+            Some(_) => true,
+        },
+        _ => true,
+    };
+    let market_banner = suggest_market && tx.query("select count(*) from market where enabled", &[]).await?.first().map_or(0, |r| r.get::<_, i64>(0)) > 1;
+    let inbox_chat = islands::inbox_launcher(&store.parsed_apps);
+    // The Inbox app's chat wins over Chatwoot's, as on the React page.
+    let chatwoot = if inbox_chat.is_some() { None } else { islands::chatwoot(&store.parsed_apps) };
+    let ab = tx
+        .query(
+            "select 1 from rollout r join rollout_change c on c.rollout_id = r.id and c.kind = 'theme' \
+             where r.status = 'active' and r.audience is not null limit 1",
+            &[],
+        )
+        .await?;
+    if !ab.is_empty() {
+        skip!("theme-ab-test");
+    }
+    // Local parity runs only (`force`): `x-rs-theme: <id>` draws another theme of the store, e.g.
+    // the one-file sample theme (`tools/jinja_page/run.py`).
+    let theme_rows = match header_str(req.headers, "x-rs-theme").filter(|_| force).and_then(|t| Uuid::parse_str(t).ok()) {
+        Some(id) => tx.query("select id, settings from theme where id = $1", &[&id]).await?,
+        None => tx.query("select id, settings from theme where role = 'main' limit 1", &[]).await?,
+    };
+    let Some(theme_row) = theme_rows.into_iter().next() else {
+        return Ok(Err("no-theme"));
+    };
+    let theme_id: Uuid = theme_row.get(0);
+    let theme_settings: Json = theme_row.get::<_, Option<Json>>(1).unwrap_or(Json::Null);
+    let embeds = theme_settings.get("appEmbeds");
+    // Only an embed that draws on this kind of page sends it to Next (`drawsOn`).
+    if embed_on_for(&store.apps, embeds, page_kind_name(&kind)) {
+        skip!("app-embed");
+    }
+
+    // The page's own row. A missing one is a 404, which Next draws (its own not-found page, as
+    // the plain route hands back `not-found`).
+    let Some(own) = own_row(tx, &kind).await? else { return Ok(Err("not-found")) };
+    // An imported theme, else one of our own one-file section themes (`crate::jinja::store`).
+    let bundle = match load_theme_bundle(&***client, theme_id).await? {
+        Some(b) => b,
+        None => match crate::jinja::store::load_section_bundle(&***client, theme_id).await? {
+            Some(b) => b,
+            None => return Ok(Err("not-imported")),
+        },
+    };
+    if bundle.layout.is_none() && !crate::jinja::render::is_section_theme(&bundle) {
+        return Ok(Err("not-imported"));
+    }
+
+    // Data shared by every render of the page (`tracedContext`).
+    let pricing = market_pricing_for(tx, req.market).await?;
+    let currency = pricing.as_ref().map(|p| p.currency.clone()).filter(|c| is_currency(c)).unwrap_or_else(|| "INR".into());
+    let store_money = source::money_format(tx).await?;
+    let money_format = if currency == "INR" { store_money } else { money_format_of(&currency) };
+    let shop_currency = pricing.as_ref().map(|p| p.currency.clone()).unwrap_or_else(|| "INR".into());
+    let host = header_str(req.headers, "host").unwrap_or("");
+    let cart_id = cookie(req.headers, CART_COOKIE).and_then(|v| Uuid::parse_str(v).ok());
+    let token = header_str(req.headers, "cookie").and_then(customer::token_from_cookie);
+    let (shop, cart_data, collections, shopper) = tokio::try_join!(
+        source::shop(tx, host, req.origin, &shop_currency),
+        cart::cart(tx, cart_id, pricing.as_ref()),
+        collection_list(tx),
+        customer::load(tx, token.as_deref(), pricing.as_ref(), None),
+    )?;
+    let cache = Arc::new(DataCache::new(collections, pricing.clone()));
+    let set = Arc::new(LazySettingData::new(cache.clone() as Arc<dyn LazyData>));
+    let values: Arc<dyn SettingValues> = Arc::new(DataSettingValues::new(set.clone()));
+    let fill = CacheFill { cache: &cache, tx };
+
+    // The blog page's data (`loadPlainBlog`), or why it is Next's.
+    let blog_page = match &kind {
+        Kind::Blog(handle) => match own::blog::load(tx, handle, req.query, req.origin).await? {
+            Ok(b) => Some(b),
+            Err(why) => return Ok(Err(why)),
+        },
+        _ => None,
+    };
+    // The collection page's data (`loadPlainCollection`), or why it is Next's.
+    let collection_page = match &kind {
+        Kind::Collection(handle) => match own::collection::load(tx, handle, req.query, req.origin, &store.name, money_format.as_deref(), pricing.is_some()).await? {
+            Ok(c) => Some(c),
+            Err(why) => return Ok(Err(why)),
+        },
+        _ => None,
+    };
+    // The article page's data (`loadPlainArticle`), or why it is Next's.
+    let article_page = match &kind {
+        Kind::Article(blog, handle) => match own::article::load(tx, blog, handle, req.query, req.origin).await? {
+            Ok(a) => Some(a),
+            Err(why) => return Ok(Err(why)),
+        },
+        _ => None,
+    };
+    // `/collections`: Next's own list (no theme template) between the theme's header and footer.
+    let tiles = if kind == Kind::Collections { Some(own::pages::tiles(tx).await?) } else { None };
+    // Templates: the page's, then the header and footer groups.
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections);
+    let mut groups: Vec<Group> = Vec::new();
+    for key in [template_key, "header", "footer"] {
+        if no_template && key == template_key {
+            groups.push(Group { key, items: vec![] });
+            continue;
+        }
+        let suffix = match (&collection_page, &article_page) {
+            (Some(c), _) if key == template_key => c.suffix.as_str(),
+            (_, Some(a)) if key == template_key => a.suffix.as_str(),
+            _ if key == template_key => own.suffix.as_str(),
+            _ => "",
+        };
+        let Some(row) = template_row(tx, theme_id, key, suffix).await? else { return Ok(Err("own-section")) };
+        let items = template_items(&row);
+        // A product template's first `MainProduct` (our buy box) is drawn plain too.
+        let first_main = if key == "product" { items.iter().position(is_main_product) } else { None };
+        // A blog template's first `MainBlog`, and our image banner anywhere (`own/`).
+        let first_blog = if key == "blog" { items.iter().position(|i| item_type(i) == "MainBlog") } else { None };
+        // A collection template's first `MainCollection`, unless its section frame is set.
+        let first_collection = if key == "collection" {
+            items.iter().position(|i| item_type(i) == "MainCollection").filter(|p| items[*p].pointer("/props/settings").is_none_or(falsy))
+        } else {
+            None
+        };
+        // An article template's first `MainArticle`, and the 404 template's first `MainNotFound`.
+        let first_article = if key == "article" { items.iter().position(|i| item_type(i) == "MainArticle") } else { None };
+        let first_not_found = if key == "not_found" { items.iter().position(|i| item_type(i) == "MainNotFound") } else { None };
+        let ours = |i: usize| [first_main, first_blog, first_collection, first_article, first_not_found].contains(&Some(i));
+        if !items.iter().enumerate().all(|(i, item)| is_liquid(item) || ours(i) || OWN_SECTIONS.contains(&item_type(item))) {
+            skip!("own-section");
+        }
+        groups.push(Group { key, items });
+    }
+    // Image settings gain the media library's sizes (`attachImageMedia`), for our own sections.
+    let mut urls = Vec::new();
+    for g in &groups {
+        for item in g.items.iter().filter(|i| !is_liquid(i)) {
+            own::media::collect(item, &mut urls);
+        }
+    }
+    if !urls.is_empty() {
+        let found = own::media::lookup(tx, &urls).await?;
+        for g in groups.iter_mut() {
+            for item in g.items.iter_mut().filter(|i| !is_liquid(i)) {
+                own::media::attach(item, &found);
+            }
+        }
+    }
+    // Our own sections, written now so one this port cannot draw sends the page to Next.
+    let mut own_html: HashMap<usize, String> = HashMap::new();
+    let mut own_pieces = own::Pieces::default();
+    for (gi, g) in groups.iter().enumerate() {
+        for (i, item) in g.items.iter().enumerate() {
+            let props = item.get("props").and_then(Json::as_object);
+            let drawn = match item_type(item) {
+                "ImageBanner" => {
+                    own_pieces.frame = true;
+                    own_pieces.image_banner = true;
+                    props.and_then(|p| own::image_banner::html(p, gi == 0 && i == 0))
+                }
+                "MainBlog" if gi == 0 && blog_page.is_some() => {
+                    own_pieces.blog = true;
+                    blog_page.as_ref().and_then(|b| own::blog::html(&b.blog))
+                }
+                "MainArticle" if gi == 0 && article_page.is_some() => {
+                    own_pieces.article = true;
+                    article_page.as_ref().and_then(|a| own::article::html(&a.article))
+                }
+                "MainNotFound" if gi == 0 && kind == Kind::NotFound => {
+                    own_pieces.not_found = true;
+                    Some(own::pages::not_found_html())
+                }
+                _ => continue,
+            };
+            match drawn {
+                Some(h) => {
+                    own_html.insert(gi * 1_000_000 + i, h);
+                }
+                None => skip!(match item_type(item) {
+                    "ImageBanner" => "own:ImageBanner",
+                    "MainArticle" => "own:MainArticle",
+                    _ => "own:MainBlog",
+                }),
+            }
+        }
+    }
+    // The product page's buy box: its data, or why it is Next's for now.
+    let mut buy_box: Option<main_product::load::Loaded> = None;
+    if let Kind::Product(handle) = &kind {
+        if let Some(item) = groups[0].items.iter().find(|i| is_main_product(i)) {
+            let props = item.get("props").cloned().unwrap_or(Json::Null);
+            match main_product::load::load(
+                tx,
+                req.store,
+                handle,
+                &props,
+                pricing.as_ref(),
+                header_str(req.headers, "x-market-country"),
+                &store.apps,
+                theme_id,
+                &theme_settings,
+            )
+            .await?
+            {
+                Ok(l) => buy_box = Some(l),
+                Err(why) => {
+                    if !force {
+                        return Ok(Err(why));
+                    }
+                    ignored.push(why);
+                }
+            }
+        }
+    }
+    let theme_banner = groups[2].items.iter().any(|i| i.pointer("/props/sectionType").and_then(Json::as_str) == Some("cookie-banner"));
+
+    // `/collections/all/` is the same page as `/collections/all` to the theme (Next's `request.path` has no slash).
+    let path = req.path.strip_suffix('/').filter(|p| !p.is_empty()).unwrap_or(req.path);
+    // A 404 keeps the listing of the path it stands in for (Next reads `x-listing` by path), so a
+    // collection page past its end lists nothing rather than its first products.
+    let path_kind = match kind {
+        Kind::NotFound => kind_of(path).filter(|k| *k != Kind::NotFound),
+        _ => Some(kind.clone()),
+    };
+    let listing: Option<Query> = path_kind.as_ref().is_some_and(|k| k.listed()).then(|| listing_query(req.query));
+    // Next names the Liquid template from the path (`liquidTemplateFor`), so a missing article's
+    // 404 still renders as `article` (with its blog, when that exists).
+    let liquid_template = path_kind.as_ref().map_or("404", |k| k.liquid_template());
+    let theme_id_s = theme_id.to_string();
+    let payment: Vec<String> = PAYMENT_TYPES.iter().map(|s| s.to_string()).collect();
+    let about = PageAbout {
+        template: liquid_template,
+        path,
+        host,
+        origin: req.origin,
+        theme_id: &theme_id_s,
+        market: market.as_ref(),
+        payment_types: &payment,
+    };
+    // `themeSettingsFor` and `resourceGlobals` read before the first render: fill until loaded.
+    let schema: Vec<Value> = match &bundle.settings_schema {
+        Value::Array(a) => a.as_ref().clone(),
+        _ => vec![],
+    };
+    let setting_values: Obj = match &bundle.settings {
+        Value::Object(o) => o.as_ref().clone(),
+        _ => Obj::new(),
+    };
+    let mut settings = Value::Null;
+    for _ in 0..8 {
+        settings = theme_settings_value(&schema, &setting_values, &*values);
+        if !LazyData::missing(&*cache) {
+            break;
+        }
+        cache.fill(tx).await?;
+    }
+    let drop_globals = resource_globals(
+        &PageResource { template: liquid_template, path, listing: listing.as_ref() },
+        cache.clone() as Arc<dyn LazyData>,
+        cache.collection_list.clone(),
+        &fill,
+    )
+    .await;
+    let own_key = match &kind {
+        Kind::Product(_) => Some("product"),
+        Kind::Collection(_) => Some("collection"),
+        Kind::Page(_) => Some("page"),
+        Kind::Blog(_) => Some("blog"),
+        Kind::Article(..) => Some("article"),
+        _ => None,
+    };
+    // Outside the market's catalog Next still draws the page, with no Liquid `product` (its
+    // batched product read leaves unsold products out): the same here, not a 404.
+    let unsold_page = buy_box.as_ref().is_some_and(|b| b.input.not_sold_here) && !drop_globals.contains_key("product");
+    if !unsold_page && own_key.is_some_and(|k| !drop_globals.contains_key(k)) {
+        // Hidden or unpublished: a 404 (Next's).
+        return Ok(Err("not-found"));
+    }
+    // `pastLastPage`: a collection page past the last one is a 404, not an empty copy.
+    if let (Kind::Collection(handle), Some(q)) = (&kind, &listing) {
+        let page_no = q.iter().find(|(k, _)| k == "page").and_then(|(_, v)| v.first()).and_then(|v| v.parse::<i64>().ok()).unwrap_or(1);
+        if page_no > 1 {
+            let id = cache.collection(handle).map(|c| c.id.clone());
+            let filter = id.as_deref().filter(|i| *i != "all");
+            let mut listed = cache.listing(filter, q);
+            if listed.is_none() && LazyData::missing(&*cache) {
+                cache.fill(tx).await?;
+                listed = cache.listing(filter, q);
+            }
+            // Next counts its own 24-a-page listing (`COLLECTION_PER_PAGE`), not the theme's.
+            if listed.is_some_and(|l| l.total <= (page_no - 1) * COLLECTION_PER_PAGE) {
+                return Ok(Err("not-found"));
+            }
+        }
+    }
+    // Chatwoot identifying a signed-in shopper, and a shopper GrowthBook may assign: Next's.
+    if chatwoot.as_ref().is_some_and(|c| c.identifies) && shopper.is_some() {
+        skip!("chatwoot-identity");
+    }
+    if islands::growthbook_connected(&store.parsed_apps)
+        && islands::test_visitor(cookie(req.headers, "wc_ab"), cookie(req.headers, "wc_vid"))
+        && document::analytics_allowed(prefs, header_str(req.headers, CONSENT_PENDING_HEADER) == Some("1"), header_str(req.headers, "cf-ipcountry"), cookie(req.headers, CONSENT_COOKIE))
+    {
+        skip!("experiments");
+    }
+    let (pixels, pixel_ids) = match islands::pixels(tx, &store.parsed_apps).await? {
+        Some((items, ids)) => (Some(items), ids),
+        None => (None, vec![]),
+    };
+    let lang = header_str(req.headers, "x-market-locale").unwrap_or("en");
+    let island_apps = islands::IslandApps {
+        umami: islands::umami(&store.parsed_apps),
+        pixels,
+        pixel_ids,
+        chat: inbox_chat.as_ref().map(|w| islands::chat_spec(w, &store.name)),
+        chatwoot: chatwoot.as_ref().map(islands::Chatwoot::island),
+        market: market_banner.then(|| islands::market_island(lang)),
+        launcher: inbox_chat.as_ref().map(islands::chat_launcher_html).unwrap_or_default(),
+        embeds: plain_embeds(tx, &store.apps, &theme_settings).await?,
+    };
+    let customer_value = json_value(&customer::drop(shopper.as_ref()));
+    let loaded = Loaded {
+        shop: &shop,
+        cart: &cart_data,
+        currency: &currency,
+        money_format: money_format.as_deref(),
+        settings,
+        customer: customer_value,
+    };
+    let g = page_globals(&about, &loaded, &drop_globals);
+
+    let nonce = header_str(req.headers, NONCE_HEADER).map(str::to_string).unwrap_or_else(new_nonce);
+    let forwarded_nonce = req.headers.contains_key(NONCE_HEADER);
+    let runtime = ThemeRuntime {
+        nonce: nonce.clone(),
+        locale: bundle.locale.clone(),
+        currency: currency.clone(),
+        money_format: money_format.clone(),
+        asset_base: format!("/theme-assets/{theme_id}"),
+        asset_sums: bundle.assets.clone(),
+        asset_url_fn: None,
+        asset_texts: asset_texts(&bundle),
+        shopify_host: shopify_host(tx, theme_id).await?,
+        imported_files: if bundle.uses_file_url() { Some(imported_files(tx).await?) } else { None },
+        posted_form: None,
+        forms_available: Some(store.apps.iter().any(|a| a == "forms")),
+    };
+    let mut page = PageRender::new(bundle.clone(), g, Some(Arc::new(runtime) as Arc<dyn std::any::Any + Send + Sync>), values);
+    page.reviews_ready = store.apps.iter().any(|a| a == "reviews");
+    let page = Arc::new(page);
+
+    // The layout first (its fonts are its own), then the template, header and footer.
+    let mut layout: LayoutParts = page.render_layout_complete(&fill).await;
+    let fonts_href = google_fonts_href(&layout.fonts);
+    let head = if template_key == "product" { html::avif_image_preloads(&layout.head) } else { layout.head.clone() };
+    layout.head = html::bundle_theme_stylesheets(&html::compact_theme_html(&html::defer_theme_scripts(&head)));
+    layout.before_header = html::compact_theme_html(&html::defer_theme_scripts(&layout.before_header));
+    layout.after_footer = html::compact_theme_html(&html::defer_theme_scripts(&layout.after_footer));
+    // One-file sections: our theme's theme.css and each used section's scoped CSS, once.
+    let items: Vec<&Json> = groups.iter().flat_map(|g| g.items.iter()).collect();
+    layout.head.push_str(&crate::jinja::render::page_head_for(&bundle, &items));
+
+    let cookie_label = "Cookie settings";
+    // The buy box, after the theme's own product stylesheets (as the React page links them).
+    let box_html = buy_box.as_ref().map(|b| {
+        let sheets: String = crate::liquid::theme::theme_cards::main_product_stylesheets(&bundle)
+            .iter()
+            .map(|f| format!("<link rel=\"stylesheet\" href=\"{}\">", document::escape_html(&format!("/theme-assets/{theme_id}/{f}?v={}", bundle.assets.get(f).cloned().unwrap_or_default()))))
+            .collect();
+        // The Quantity breaks cards above the buttons, as Next's `breaksHtml`.
+        // The EMI & offers widget under each variant's price, as Next's `emiCardsHtml`.
+        let emi_cards = |v: &main_product::PlainVariant| b.emi.as_ref().map_or(String::new(), |e| main_product::emi::cards(e, v.price_paise.unwrap_or(0)));
+        let slots = main_product::html::Slots {
+            above_buy: b.breaks.as_ref().map(|q| main_product::breaks::html(q, b.input.money_format.as_deref(), b.input.pricing.as_ref())),
+            under_price: b.emi.as_ref().map(|_| &emi_cards as &dyn Fn(&main_product::PlainVariant) -> String),
+        };
+        sheets + &main_product::html::main_product_html(&b.input, &slots)
+    });
+    // The collection page's `MainCollection`, with the theme's own card for each product.
+    if let Some(c) = &collection_page {
+        if let Some((i, item)) = groups[0].items.iter().enumerate().find(|(_, i)| item_type(i) == "MainCollection") {
+            let empty = serde_json::Map::new();
+            let props = item.get("props").and_then(Json::as_object).unwrap_or(&empty);
+            if props.get("_themeSections").and_then(Json::as_array).is_some_and(|a| !a.is_empty()) {
+                skip!("own:MainCollection:theme-sections");
+            }
+            let handles = &c.collection.handles;
+            let cards = if handles.is_empty() {
+                None
+            } else {
+                page.render_theme_cards(handles, &[], &fill).await.map(|(head, list)| {
+                    let tidy = |h: &str| html::compact_theme_html(&html::defer_theme_scripts(h));
+                    (tidy(&head), list.iter().map(|c| tidy(c)).collect::<Vec<_>>())
+                })
+            };
+            own_pieces.collection = true;
+            match own::collection::html(&c.collection, &own::collection::Settings::of(props), cards.as_ref()) {
+                Some(h) => {
+                    own_html.insert(i, h);
+                }
+                None => skip!("own:MainCollection"),
+            }
+        }
+    }
+    let mut main = render_group(&page, &fill, &groups[0], &nonce, cookie_label, box_html.as_deref(), &own_html, 0).await;
+    let mut header_html = render_group(&page, &fill, &groups[1], &nonce, cookie_label, None, &own_html, 1_000_000).await;
+    let mut footer_html = render_group(&page, &fill, &groups[2], &nonce, cookie_label, None, &own_html, 2_000_000).await;
+    let mut product_seo = match &buy_box {
+        Some(b) => Some(main_product::seo::product_seo(tx, req.store, req.origin, &store.name, b).await?),
+        None => None,
+    };
+    // The Reviews app's widget in a theme's reviews slot on a product page (Judge.me's block),
+    // written into the first one in document order (`reviewsWidgetHtml` / `fillReviewsSlot`).
+    let slot_attr = crate::liquid::theme::app_blocks::APP_BLOCK_SLOT_ATTR;
+    let has_slot = |list: &[Placed]| list.iter().any(|s| s.html.contains(slot_attr));
+    let mut reviews_filled = false;
+    if let Some(b) = buy_box.as_ref().filter(|_| store.apps.iter().any(|a| a == main_product::reviews::APP_ID)) {
+        if has_slot(&main) || has_slot(&header_html) || has_slot(&footer_html) {
+            // A review request link makes the shopper a verified buyer: Next's (React) page.
+            if listing_query(req.query).iter().any(|(k, _)| k == "review") {
+                skip!("main-product:reviews-link");
+            }
+            let facts = main_product::reviews_widget::ProductFacts {
+                id: b.product_id,
+                handle: &b.input.product.handle,
+                title: &b.input.product.title,
+                images: &b.input.product.images,
+            };
+            let me = shopper.as_ref().map(|s| main_product::reviews_widget::Shopper { id: s.id, email: s.email.as_deref(), name: s.name.as_deref() });
+            match main_product::reviews_widget::load(tx, &facts, &store.name, me.as_ref()).await? {
+                Ok(w) => {
+                    let widget = main_product::reviews_widget::html(&w);
+                    'fill: for list in [&mut header_html, &mut main, &mut footer_html] {
+                        for s in list.iter_mut() {
+                            if let Some(filled) = main_product::reviews_widget::fill_slot(&s.html, &widget) {
+                                s.html = filled;
+                                reviews_filled = true;
+                                break 'fill;
+                            }
+                        }
+                    }
+                }
+                Err(why) => skip!(why),
+            }
+        }
+    }
+    if let Some(seo) = product_seo.as_mut() {
+        seo.reviews = reviews_filled;
+    }
+    let parts = [&main, &header_html, &footer_html];
+    let slots: Vec<String> = parts
+        .iter()
+        .flat_map(|p| p.iter().filter(|s| s.html.contains(slot_attr)).flat_map(|s| main_product::reviews_widget::app_block_slots(&s.html)))
+        .collect();
+    if slots.iter().any(|s| s != "reviews") || (!slots.is_empty() && !reviews_filled) {
+        skip!("app-block");
+    }
+    // A pre-order note under a theme's own product form (`LiquidPreorderNote`) is Next's for now.
+    if buy_box.as_ref().is_some_and(|b| b.input.preorder.as_ref().is_some_and(|p| p.note.is_some()))
+        && parts.iter().any(|p| p.iter().any(|s| s.html.contains("/cart/add")))
+    {
+        skip!("main-product:preorder-liquid-note");
+    }
+
+    // The home page's store markup: address and the store-wide policies (`homeIdentity`).
+    let page_no = merchant_ld::parse_page(listing.as_ref().and_then(|q| q.iter().find(|(k, _)| k == "page")).and_then(|(_, v)| v.first()).map(String::as_str));
+    let home_facts = if kind == Kind::Home { Some(merchant_ld::store_facts(tx, req.store).await?) } else { None };
+    // The head of a page our own writer draws (`articlePage.seo`, `collectionsSeo`, the 404's).
+    if tiles.is_some() {
+        own_pieces.collections = true;
+    }
+    let plain_seo = |title: &str, description: String, canonical: &str, noindex: bool| own::OwnSeo {
+        title: title.to_string(),
+        description: Some(description),
+        canonical: canonical.to_string(),
+        json_ld: None,
+        og_type: "website",
+        extra_head: String::new(),
+        images: None,
+        noindex,
+    };
+    let own_page = if let Some(a) = article_page {
+        Some(a.seo)
+    } else if tiles.is_some() {
+        Some(plain_seo("Collections", format!("See every collection at {} and pick the one you want to shop.", store.name), "/collections", false))
+    } else if kind == Kind::NotFound {
+        // A 404 points nowhere: no canonical, no `og:url` (as Next's 404).
+        Some(plain_seo("Page not found", format!("This page does not exist or has moved. Search {} or go back to the shop.", store.name), "", true))
+    } else {
+        None
+    };
+    let doc = document::Document {
+        kind: &kind,
+        store_name: &store.name,
+        email: store.email.as_deref(),
+        phone: store.phone.as_deref(),
+        prefs,
+        theme: &theme_settings,
+        bundle: &bundle,
+        header_items: &groups[1].items,
+        own: &own,
+        origin: req.origin,
+        headers: req.headers,
+        nonce: &nonce,
+        layout: &layout,
+        fonts_href: fonts_href.as_deref(),
+        theme_banner,
+        page_title: g_title(&page),
+        main: match (&own.policy, &tiles) {
+            (Some((body, updated)), _) => policy::policy_main_html(&own.title, body, updated),
+            (_, Some(t)) => own::pages::collections_index_html(t),
+            _ => draw(&main),
+        },
+        header: draw(&header_html),
+        footer: draw(&footer_html),
+        theme_cookie: cookie(req.headers, THEME_COOKIE),
+        consent_cookie: cookie(req.headers, CONSENT_COOKIE),
+        consent_pending: header_str(req.headers, CONSENT_PENDING_HEADER) == Some("1"),
+        country: header_str(req.headers, "cf-ipcountry"),
+        lang,
+        unbundled: force && header_str(req.headers, "x-rs-unbundled") == Some("1"),
+        apps: island_apps,
+        product: product_seo,
+        home: home_facts,
+        page_no,
+        own_css: own::css(own_pieces),
+        blog: blog_page.map(|b| b.seo),
+        collection: collection_page.map(|c| c.seo),
+        own_page,
+    };
+    let body = doc.html();
+
+    let trace = page.trace();
+    let status = if kind == Kind::NotFound { StatusCode::NOT_FOUND } else { StatusCode::OK };
+    let mut res = Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+        .header(header::CACHE_CONTROL, header_str(req.headers, EDGE_CACHE_HEADER).unwrap_or(NO_STORE))
+        .header("x-rs-render-ms", format!("{:.1}", started.elapsed().as_secs_f64() * 1000.0));
+    if trace.keepable(cart_data.item_count == 0, shopper.is_some()) {
+        res = res.header("x-rs-cache-ttl", trace.ttl(Duration::from_secs(3600)).as_secs().to_string());
+    }
+    if doc.consent_pending {
+        res = res.header(CONSENT_PENDING_HEADER, "1");
+    }
+    if !forwarded_nonce {
+        // Standalone: our own CSP for the nonce we wrote (`scriptCsp`, production form).
+        res = res.header(
+            header::CONTENT_SECURITY_POLICY,
+            format!(
+                "script-src 'self' 'nonce-{nonce}' 'strict-dynamic' https: 'unsafe-inline'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+            ),
+        );
+    }
+    if !ignored.is_empty() {
+        res = res.header("x-rs-ignored", ignored.join(","));
+    }
+    Ok(Ok(res.body(Body::from(body)).unwrap()))
+}
+
+/// The page's `page_title` global as the globals set it.
+fn g_title(page: &PageRender) -> String {
+    match page.globals.get("page_title") {
+        Some(Value::Str(s)) => s.to_string(),
+        _ => String::new(),
+    }
+}
+
+/// The Shopify shop the theme came from (`themeInfo.shopifyHost`).
+async fn shopify_host(tx: &Tx<'_>, theme: Uuid) -> Result<Option<String>, AnyErr> {
+    let rows = tx.query("select theme_info from theme_import where theme_id = $1 order by created_at desc limit 1", &[&theme]).await?;
+    Ok(rows
+        .first()
+        .and_then(|r| r.get::<_, Option<Json>>(0))
+        .and_then(|i| i.get("shopifyHost").and_then(Json::as_str).map(str::to_string)))
+}
+
+/// Keeps `setting_prop_key` reachable for `document.rs` (the logo lookup).
+pub fn prop_key(id: &str) -> String {
+    setting_prop_key(id)
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_embeds_match_the_manifests() {
+        let e = app_embeds();
+        let qb = e.iter().find(|e| e.kind == "quantity-breaks/Offer").expect("quantity breaks");
+        assert!(qb.default_on);
+        assert_eq!(qb.app, "quantity-breaks");
+        assert!(e.iter().any(|e| e.kind == "loyalty/ReferralPopup" && e.draws_on.is_none()));
+        assert!(e.iter().any(|e| e.kind == "emi-pay-later/Offers" && !e.default_on));
+    }
+
+    #[test]
+    fn embed_on_only_where_it_draws() {
+        let qb = vec!["quantity-breaks".to_string()];
+        // Quantity breaks on by default: nothing on home, content pages and blogs.
+        for k in ["home", "page", "blog", "article"] {
+            assert!(!embed_on_for(&qb, None, k), "{k}");
+        }
+        for k in ["collection", "search", "cart"] {
+            assert!(embed_on_for(&qb, None, k), "{k}");
+        }
+        // On a product page the buy box draws it (or hands back): not a page-level skip.
+        assert!(!embed_on_for(&qb, None, "product"));
+        // Switched off in the theme: nowhere.
+        let off = serde_json::json!({"quantity-breaks/Offer": {"enabled": false}});
+        assert!(!embed_on_for(&qb, Some(&off), "product"));
+        // Not installed: nowhere, even when the theme says on.
+        let on = serde_json::json!({"reviews/FloatingTab": {"enabled": true}});
+        assert!(!embed_on_for(&qb, Some(&on), "page"));
+        // The Reviews tab is drawn by the page itself (`plain`): never a reason to skip.
+        let reviews = vec!["reviews".to_string()];
+        assert!(!embed_on_for(&reviews, Some(&on), "page"));
+        assert!(!embed_on_for(&reviews, Some(&on), "product"));
+        // An every-page embed the page cannot draw (Loyalty) that is on: everywhere.
+        let loyalty = vec!["loyalty".to_string()];
+        let lon = serde_json::json!({"loyalty/Widget": {"enabled": true}});
+        assert!(embed_on_for(&loyalty, Some(&lon), "page"));
+        assert!(embed_on_for(&loyalty, Some(&lon), "home"));
+        assert!(!embed_on_for(&loyalty, None, "page"));
+    }
+
+    #[test]
+    fn page_kind_names() {
+        assert_eq!(page_kind_name(&Kind::Home), "home");
+        assert_eq!(page_kind_name(&Kind::Page("x".into())), "page");
+        assert_eq!(page_kind_name(&Kind::Article("b".into(), "a".into())), "article");
+        assert_eq!(page_kind_name(&Kind::NotFound), "not-found");
+    }
+}

@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["tab",{"t":"def","inner":{"t":"enum","vals":["scheduled","needs_approval","published","failed","all"]},"val":"scheduled"}],["from",{"t":"opt","inner":{"t":"date"}}],["to",{"t":"opt","inner":{"t":"date"}}],["limit",{"t":"def","inner":{"t":"num","int":"safeint","gt":1,"gtIncl":true,"lt":500,"ltIncl":true},"val":100}]]}
