@@ -62,7 +62,8 @@ pub async fn resolve_order_numbers(ctx: &Ctx<'_>, i: In) -> R<V> {
     for x in items {
         // z.number().int(): a safe integer. One past int4 fails in Postgres for TS: leave it to TS.
         let f = x.as_f64().ok_or_else(|| super::bad_input("numbers"))?;
-        if f.fract() != 0.0 || f.abs() > 9_007_199_254_740_991.0 {
+        // dev 27 Dec (#1916): .min(1).max(2_147_483_647); a bigger number goes to TS below.
+        if f.fract() != 0.0 || f.abs() > 9_007_199_254_740_991.0 || f < 1.0 {
             return Err(super::bad_input("numbers"));
         }
         if f < i32::MIN as f64 || f > i32::MAX as f64 {

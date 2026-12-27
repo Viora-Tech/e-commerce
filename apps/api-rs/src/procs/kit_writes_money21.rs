@@ -335,7 +335,13 @@ async fn hold_added_units(ctx: &Ctx<'_>, order: Uuid, units: &[(Uuid, Uuid, i64)
         .iter()
         .map(|(l, v, q)| super::kit_writes_money18::RouteLine { key: l.to_string(), variant: *v, quantity: *q, gift_card: false })
         .collect();
-    // `preorder: null` on every line: an edit never sells past stock.
+    // dev 27 Dec (edit-stock.ts): a pre-order variant sells past stock in an edit too (a size swap
+    // on a pre-order), and its line is marked pre-order. Not copied yet: hand those edits back.
+    let added: Vec<Uuid> = units.iter().map(|u| u.1).collect();
+    if super::kit_writes_money22::draft_preorders(ctx, &added).await?.iter().any(|(_, p)| p.enabled) {
+        return Err(back("edit: adds a pre-order variant (TS routes it past stock and marks the line)"));
+    }
+    // Every other line: `preorder: null`, an edit never sells past stock.
     let parcels = match super::kit_writes_money18::route_reserve(ctx, &lines, &[], ship.as_deref()).await? {
         Ok((_, p)) => p,
         Err(super::kit_writes_money18::RouteErr::NoLocation(state)) => {

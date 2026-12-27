@@ -239,6 +239,8 @@ async fn cashfree_refund(app_id: &str, secret: &str, live: bool, _payment: &str,
         let existing = cashfree_call(app_id, secret, live, reqwest::Method::GET, &format!("{path}/{refund_id}"), None).await.ok().filter(|e| e.ok).map(|e| e.json);
         match existing {
             Some(e) if paise_of(e.get("refund_amount")) == Some(amount) => e,
+            // Refused and no refund under our id (#1968): TS words the refusal with the same id.
+            None => return Err(super::kit_writes_a::back("refund: Cashfree refused (TS words gatewayRefusal)")),
             _ => return Err(internal()),
         }
     };

@@ -269,12 +269,12 @@ async fn refund_payment(ctx: &Ctx<'_>, a: &RefundArgs<'_>, gate: Option<&Gate>) 
                 };
                 let send = presentment.as_ref().map(|(_, m)| *m).unwrap_or(a.amount);
                 outside = true;
-                rzp_refund_once(gw, &pp, send, note, &key).await?
+                rzp_refund_once(gw, &pp, send, note, &key).await.map_err(super::kit_writes_money::gateway_refused)?
             }
             Gate::Other(gw) => {
                 let c = RefundCtx { provider_ref: provider_ref.as_deref(), refund_key: &key, whole: already == 0 && a.amount >= paid, note: a.reason.as_deref() };
                 outside = true;
-                super::kit_writes_money3::refund(gw, &pp, a.amount, &c).await?
+                super::kit_writes_money3::refund(gw, &pp, a.amount, &c).await.map_err(super::kit_writes_money::gateway_refused)?
             }
         };
         refund_status = st;
@@ -849,6 +849,11 @@ async fn order_out(ctx: &Ctx<'_>, order: Uuid) -> R<V> {
 
 /// `orders.cancel` (`cancelOrderByStaff`): reason, restock, notify, and how the money goes back.
 pub async fn orders_cancel(ctx: &Ctx<'_>, i: In) -> R<V> {
+    // "Already refunded another way" with its method / reference (dev, 27 Dec): stored on the
+    // refund rows and the timeline by TS; not copied here yet, and the old zod program would drop them.
+    if ["refundMethod", "refundReference"].iter().any(|k| i.raw().get(*k).is_some_and(|v| !v.is_null())) {
+        return Err(back("cancel: manual refund method / reference (TS stores them)"));
+    }
     let input = parse_in(zprog!("in_m16_cancel"), &i)?;
     let order = uid_at(&input, "orderId")?;
     let route = route_of(s_at(&input, "refund"))?;

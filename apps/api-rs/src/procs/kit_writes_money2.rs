@@ -852,7 +852,10 @@ pub(super) async fn rzp_refund_once(k: &Rzp, payment: &str, amount: i64, note: O
         Ok(r) => refund_result(&r).map_err(|_| internal()),
         Err(()) => match find_by_key(k, payment, &key).await {
             Ok(Some(made)) => same_amount(&made, amount).map_err(|_| internal()),
-            _ => Err(internal()),
+            // Razorpay refused and no refund exists under this key (#1968): TS words the
+            // refusal ("Razorpay refused the refund: ...") with the same refund key.
+            Ok(None) => Err(super::kit_writes_a::back("refund: the gateway refused (TS words gatewayRefusal)")),
+            Err(_) => Err(internal()),
         },
     }
 }

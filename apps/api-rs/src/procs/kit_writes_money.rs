@@ -1302,11 +1302,11 @@ pub async fn orders_refund(ctx: &Ctx<'_>, i: In) -> R<V> {
         let (rid, st) = match gate {
             Gate::Razorpay(Some(gw)) => {
                 let send = presentment.as_ref().map(|(_, m)| *m).unwrap_or(amount);
-                super::kit_writes_money2::rzp_refund_once(&gw, &ppid, send, note, &key).await?
+                super::kit_writes_money2::rzp_refund_once(&gw, &ppid, send, note, &key).await.map_err(gateway_refused)?
             }
             Gate::Other(Some(gw)) => {
                 let c = super::kit_writes_money3::RefundCtx { provider_ref: provider_ref.as_deref(), refund_key: &key, whole: already == 0 && amount >= paid, note: reason.as_deref() };
-                super::kit_writes_money3::refund(&gw, &ppid, amount, &c).await?
+                super::kit_writes_money3::refund(&gw, &ppid, amount, &c).await.map_err(gateway_refused)?
             }
             _ => return Err(bad(format!("Payment provider {provider} is not installed"))),
         };
@@ -2252,5 +2252,15 @@ mod tests {
         assert_eq!(retention_cutoff(leap).to_rfc3339(), "2020-02-29T10:00:00+00:00");
         let leap2 = DateTime::parse_from_rfc3339("2032-02-29T10:00:00Z").unwrap().with_timezone(&Utc);
         assert_eq!(retention_cutoff(leap2).to_rfc3339(), "2024-02-29T10:00:00+00:00");
+    }
+}
+
+/// A gateway refund that failed (a 500 here) goes to TS since #1968: TS words the refusal
+/// ("Razorpay refused the refund: ...") as a 400. TS sends the same refund key, and every adapter
+/// treats a repeat of that key as the same refund, so the retry never refunds twice.
+pub(super) fn gateway_refused(e: crate::rpc::Out) -> crate::rpc::Out {
+    match e {
+        crate::rpc::Out::Err(ref r) if r.status == 500 => super::kit_writes_a::back("refund: the gateway refused (TS words gatewayRefusal)"),
+        other => other,
     }
 }
