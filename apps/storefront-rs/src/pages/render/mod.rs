@@ -17,6 +17,9 @@
 //! copies on template settings (images it fills come from `SettingData::image`), and the shared
 //! page cache (the trace's TTL is sent as `x-rs-cache-ttl` for it).
 
+/// Set by Next's proxy on a page `STOREFRONT_RS_PAGES` sends to Rust: the plain HTML switch is not asked.
+pub const RS_PAGE_HEADER: &str = "x-rs-page";
+
 pub mod document;
 pub mod globals;
 pub mod html;
@@ -605,7 +608,10 @@ async fn render_in(
     }
     let Some(store) = store_row(tx, req.store).await? else { return Ok(Err("store")) };
     let prefs = &store.prefs;
-    if prefs.pointer("/delivery/plainHtml") != Some(&Json::Bool(true)) {
+    // Next's `STOREFRONT_RS_PAGES` sends these page kinds here whatever the store's plain HTML
+    // switch says (`x-rs-page: 1`, set by the proxy; only Next's signed forward reaches this).
+    let rs_page = header_str(req.headers, RS_PAGE_HEADER) == Some("1");
+    if !rs_page && prefs.pointer("/delivery/plainHtml") != Some(&Json::Bool(true)) {
         skip!("switch-off");
     }
     // Our widgets, drawn by the island's modules (`parseMarketSettings`: a broken value is the default).

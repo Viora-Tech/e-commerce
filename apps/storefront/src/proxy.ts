@@ -88,7 +88,7 @@ import {
   readPreview,
   storefrontLock,
 } from './lib/storefront-gate'
-import { isRustPage, rustPath, wantsRust } from './lib/storefront-rs/route'
+import { isRustPage, RUST_PAGE_HEADER, rustPath, wantsRust } from './lib/storefront-rs/route'
 import { rustEnv, rustResting } from './lib/storefront-rs/state'
 
 /** No page kinds: every page stays on Next for this visitor. */
@@ -404,6 +404,9 @@ async function routeRequest(
     !handedBack &&
     !(headers.get(MARKET_HEADERS.prefix) ?? '') &&
     isRustPage(pick.pathname, rustKinds)
+  // Tells Rust this page was sent by `STOREFRONT_RS_PAGES` (it then skips the plain HTML switch).
+  if (rustPage) headers.set(RUST_PAGE_HEADER, '1')
+  else headers.delete(RUST_PAGE_HEADER)
   // Preferences › Storefront speed: an imported theme's page as plain HTML (`lib/plain-html`).
   const plain =
     !locked &&

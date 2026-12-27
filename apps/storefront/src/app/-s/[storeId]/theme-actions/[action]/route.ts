@@ -17,6 +17,7 @@ import { recommendationsResponse } from '@/lib/recommendations-route'
 import { withEvlog } from '@/lib/request-log'
 import { requestedSections, sectionPagePath, validSectionId } from '@/lib/section-rendering'
 import { inStore } from '@/lib/store-context'
+import { cartAddFromRust } from '@/lib/storefront-rs/cart'
 
 type Params = { params: Promise<{ storeId: string; action: string }> }
 
@@ -75,6 +76,9 @@ async function cartLines(req: Request): Promise<{ id: string; quantity: number }
 export const POST = withEvlog(async (req: Request, { params }: Params) => {
   const { storeId, action } = await params
   if (action === 'cart-add') {
+    // `STOREFRONT_RS_ACTIONS=cart`: the Rust server adds it; null means Next does it here.
+    const rust = await cartAddFromRust(req)
+    if (rust) return rust
     const lines = await cartLines(req)
     if (lines.length === 0) return new Response('Choose a product', { status: 422 })
     // Why it was refused, in the shopper's words; never the words of an error of ours.

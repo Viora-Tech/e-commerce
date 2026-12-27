@@ -21,6 +21,8 @@ export const NEXT_RENDER = 'next'
 
 /** Why Next answered a request meant for Rust (on the fallback answer, next to `x-storefront-render`). */
 export const RUST_FALLBACK_HEADER = 'x-rust-fallback'
+/** On a page `STOREFRONT_RS_PAGES` sends to Rust (`RS_PAGE_HEADER` in storefront-rs). */
+export const RUST_PAGE_HEADER = 'x-rs-page'
 
 /** Shopify's JSON paths Rust answers (not `.md` or `/collections/<h>.json`: Rust has no copy yet). */
 const RUST_JSON = [
