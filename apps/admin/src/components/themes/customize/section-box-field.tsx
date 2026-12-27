@@ -4,15 +4,13 @@ import { CUSTOM_CSS_MAX } from '@commerce/blocks/section-settings'
 import type { Field } from '@puckeditor/core'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import type { CustomizeDoc } from '@/lib/customize-doc'
-import { useCustomizePuck } from '@/lib/customize-puck'
 import {
   backgroundOf,
   backgroundPatch,
   perScreen,
   type SectionBox,
 } from '@/lib/customize-section-box'
-import { locateBlock } from '@/lib/customize-slots'
+import { useSelectedBlock } from '@/lib/selected-block'
 import AnimationField from './animation-field'
 import BackgroundField from './background-field'
 import CssCodeField from './css-code-field'
@@ -32,21 +30,11 @@ export default function SectionBoxField({ box }: SectionBoxFieldProps) {
   // Hooks
   const groups = useCopy(customizeContent.inspector.groups)
   const css = useCopy(customizeContent.css)
-  const selected = useCustomizePuck((s) => s.selectedItem)
-  const components = useCustomizePuck((s) => s.config.components)
-  const data = useCustomizePuck((s) => s.appState.data as unknown as CustomizeDoc)
-  const dispatch = useCustomizePuck((s) => s.dispatch)
+  const { selected, components, patch } = useSelectedBlock()
 
   // Event handlers
-  const handlePatch = (patch: Record<string, unknown>) => {
-    const at = selected ? locateBlock(data, String(selected.props.id)) : null
-    if (!selected || !at) return
-    dispatch({
-      type: 'replace',
-      destinationIndex: at.index,
-      destinationZone: at.zone,
-      data: { ...selected, props: { ...selected.props, ...patch } },
-    })
+  const handlePatch = (values: Record<string, unknown>) => {
+    patch(values)
   }
 
   // Early returns

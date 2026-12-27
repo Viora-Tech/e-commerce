@@ -1,5 +1,4 @@
-import AcceptInvitation from '@/components/invitations/accept-invitation'
-import InvitationStateCard from '@/components/invitations/invitation-state-card'
+import AcceptInvitationView from '@/components/invitations/accept-invitation-view'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { getSession } from '@/lib/auth'
 
@@ -14,19 +13,10 @@ export default async function AcceptInvitationPage({ params }: AcceptInvitationP
   ])
 
   return (
-    <main className="flex min-h-svh items-start justify-center px-4 pt-[12vh]">
-      {preview.state === 'pending' ? (
-        <AcceptInvitation
-          invitationId={id}
-          email={preview.email}
-          storeName={preview.storeName}
-          inviterName={preview.inviterName}
-          roleName={preview.roleName}
-          signedInEmail={session?.user.email ?? null}
-        />
-      ) : (
-        <InvitationStateCard state={preview.state} />
-      )}
-    </main>
+    <AcceptInvitationView
+      invitationId={id}
+      preview={preview}
+      signedInEmail={session?.user.email ?? null}
+    />
   )
 }

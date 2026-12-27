@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["bannerMessage",{"t":"str","ops":["trim",{"max":500}]}],["requestDueDays",{"t":"num","int":"safeint","gt":7,"gtIncl":true,"lt":90,"ltIncl":true}],["bannerRegions",{"t":"opt","inner":{"t":"enum","vals":["consent_required","everyone"]}}]]}

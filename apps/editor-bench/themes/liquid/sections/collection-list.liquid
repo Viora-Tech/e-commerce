@@ -1,0 +1,32 @@
+<section class="cols-sec">
+  <h2>{{ section.settings.heading | escape }}</h2>
+  <div class="cols" style="--cols:{{ section.settings.columns }}">
+    {%- for collection in collections limit: section.settings.limit %}
+    <a class="col-card" href="/collections/{{ collection.handle }}">
+      {%- if collection.image != blank %}
+      <img src="{{ collection.image | image_url: width: 400 | escape }}" alt="{{ collection.title | escape }}" width="400" height="400" loading="lazy">
+      {%- endif %}
+      <span>{% if section.settings.uppercase %}{{ collection.title | upcase | escape }}{% else %}{{ collection.title | escape }}{% endif %}</span>
+    </a>
+    {%- endfor %}
+  </div>
+</section>
+
+{% stylesheet %}
+.cols-sec { padding: 3rem 2rem; }
+.cols { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 1rem; }
+.col-card { display: flex; flex-direction: column; gap: 0.5rem; color: #18181b; text-decoration: none; font-weight: 600; }
+.col-card img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 0.75rem; background: #f4f4f5; }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Collection list",
+  "settings": [
+    { "id": "heading", "type": "text", "label": "Heading", "default": "Shop by collection" },
+    { "id": "limit", "type": "range", "label": "Collections to show", "default": 6, "min": 1, "max": 6 },
+    { "id": "columns", "type": "range", "label": "Columns", "default": 3, "min": 1, "max": 6 },
+    { "id": "uppercase", "type": "checkbox", "label": "Uppercase titles", "default": false }
+  ]
+}
+{% endschema %}

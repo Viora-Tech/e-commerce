@@ -34,6 +34,13 @@ const clampDays = (raw: string, fallback: number) => {
   return Number.isFinite(n) && n >= 1 && n <= 30 ? n : fallback
 }
 
+/** An empty box clears the handling days (null: the structured data keeps 0–1). */
+const handlingDays = (raw: string, fallback: number | null) => {
+  if (raw.trim() === '') return null
+  const n = Number.parseInt(raw, 10)
+  return Number.isFinite(n) && n >= 0 && n <= 30 ? n : fallback
+}
+
 const clampRupees = (raw: string, fallback: number) => {
   const n = Number.parseInt(raw, 10)
   return Number.isFinite(n) && n >= 0 ? n : fallback
@@ -204,6 +211,21 @@ export default function ShippingPolicyFields({
                 set('defaultMaxTransitDays', clampDays(v, value.defaultMaxTransitDays))
               }
               help={p.transitHelp}
+            />
+            <TextField
+              id="policy-min-handling"
+              type="number"
+              label={p.handlingMin}
+              value={value.handlingMinDays == null ? '' : String(value.handlingMinDays)}
+              onChange={(v) => set('handlingMinDays', handlingDays(v, value.handlingMinDays))}
+            />
+            <TextField
+              id="policy-max-handling"
+              type="number"
+              label={p.handlingMax}
+              value={value.handlingMaxDays == null ? '' : String(value.handlingMaxDays)}
+              onChange={(v) => set('handlingMaxDays', handlingDays(v, value.handlingMaxDays))}
+              help={p.handlingHelp}
             />
             <ReturnAddressFields
               value={value.warehouse}

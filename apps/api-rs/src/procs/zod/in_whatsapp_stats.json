@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["days",{"t":"def","inner":{"t":"union","opts":[{"t":"enum","vals":[7]},{"t":"enum","vals":[30]},{"t":"enum","vals":[90]}]},"val":30}]]}

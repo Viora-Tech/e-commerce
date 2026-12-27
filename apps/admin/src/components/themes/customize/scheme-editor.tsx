@@ -22,8 +22,8 @@ import { useState } from 'react'
 import NameDialog from '@/components/fields/name-dialog'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { useCustomizePuck } from '@/lib/customize-puck'
 import { LabelGroup } from '@/lib/label-group'
+import { usePageUsesScheme } from '@/lib/page-scheme-use'
 import SwatchRow from './swatch-row'
 
 type SchemeEditorProps = {
@@ -70,9 +70,7 @@ export default function SchemeEditor({ theme, schemeId, onChange, onClose }: Sch
   const copy = useCopy(customizeContent.themePanel)
   const [renaming, setRenaming] = useState(false)
   // Sections keep their scheme as `style.colorScheme`; the open page's tree says which are used.
-  const pageUses = useCustomizePuck((s) =>
-    JSON.stringify(s.appState.data).includes(`"colorScheme":"${schemeId}"`),
-  )
+  const pageUses = usePageUsesScheme(schemeId)
 
   // Helpers
   const setScheme = (patch: Partial<ColorScheme>) =>

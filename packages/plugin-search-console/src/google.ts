@@ -18,9 +18,11 @@ import type { SearchConsoleSite } from './settings'
  */
 
 const AUTHORIZE_URL = 'https://accounts.google.com/o/oauth2/v2/auth'
-const TOKEN_URL = 'https://oauth2.googleapis.com/token'
-const REVOKE_URL = 'https://oauth2.googleapis.com/revoke'
-const API = 'https://searchconsole.googleapis.com/webmasters/v3'
+// `GOOGLE_OAUTH_BASE_URL` / `SEARCH_CONSOLE_BASE_URL` move the hosts (local fakes for the api-rs parity tool only).
+const oauthBase = () => process.env.GOOGLE_OAUTH_BASE_URL || 'https://oauth2.googleapis.com'
+const tokenUrl = () => `${oauthBase()}/token`
+const revokeUrl = () => `${oauthBase()}/revoke`
+const apiBase = () => `${process.env.SEARCH_CONSOLE_BASE_URL || 'https://searchconsole.googleapis.com'}/webmasters/v3`
 
 /**
  * `webmasters` (not `webmasters.readonly`): submitting a sitemap needs it, and it covers every
@@ -110,7 +112,7 @@ async function tokenRequest(
 ): Promise<TokenResponse> {
   let res: Response
   try {
-    res = await fetchImpl(TOKEN_URL, {
+    res = await fetchImpl(tokenUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams(form).toString(),
@@ -203,7 +205,7 @@ export async function revokeGoogleToken(
   fetchImpl: typeof fetch = fetch,
 ): Promise<boolean> {
   try {
-    const res = await fetchImpl(REVOKE_URL, {
+    const res = await fetchImpl(revokeUrl(), {
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ token }).toString(),
@@ -251,7 +253,7 @@ export function searchConsoleClient(accessToken: string, fetchImpl: typeof fetch
   const call = async <T>(path: string, init: { method: string; body?: unknown }): Promise<T> => {
     let res: Response
     try {
-      res = await fetchImpl(`${API}${path}`, {
+      res = await fetchImpl(`${apiBase()}${path}`, {
         method: init.method,
         headers: {
           authorization: `Bearer ${accessToken}`,

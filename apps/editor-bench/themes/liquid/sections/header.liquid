@@ -1,0 +1,44 @@
+<header class="hdr" style="background:{{ section.settings.background }};color:{{ section.settings.text_color }}">
+  <a class="hdr-logo" href="/">{{ section.settings.logo_text | default: shop.name | escape }}</a>
+  <nav class="hdr-nav">
+    {%- for block in section.blocks %}
+    <a href="{{ block.settings.url | escape }}" data-block-id="{{ block.id }}">{{ block.settings.label | escape }}</a>
+    {%- endfor %}
+  </nav>
+  {%- if section.settings.show_search %}
+  <a class="hdr-search" href="/search">{{ 'general.search' | t }}</a>
+  {%- endif %}
+  <a class="hdr-cart" href="/cart">{{ 'general.cart' | t }}</a>
+</header>
+
+{% stylesheet %}
+.hdr { display: flex; align-items: center; gap: 1.5rem; padding: 1rem 2rem; }
+.hdr-logo { font-weight: 700; font-size: 1.25rem; color: inherit; text-decoration: none; }
+.hdr-nav { display: flex; gap: 1rem; flex: 1; }
+.hdr a { color: inherit; text-decoration: none; }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Header",
+  "settings": [
+    { "id": "logo_text", "type": "text", "label": "Logo text (blank = shop name)", "default": "" },
+    { "id": "background", "type": "color", "label": "Background", "default": "#0a0a0a" },
+    { "id": "text_color", "type": "color", "label": "Text colour", "default": "#fafafa" },
+    { "id": "show_search", "type": "checkbox", "label": "Show search", "default": true }
+  ],
+  "blocks": [
+    { "type": "link", "name": "Menu link", "settings": [
+      { "id": "label", "type": "text", "label": "Label" },
+      { "id": "url", "type": "url", "label": "Link" }
+    ] }
+  ],
+  "presets": [{ "blocks": [
+    { "type": "link", "settings": { "label": "Mousepads", "url": "/collections/mousepads" } },
+    { "type": "link", "settings": { "label": "Glasspads", "url": "/collections/glasspads" } },
+    { "type": "link", "settings": { "label": "Mice", "url": "/collections/mice" } },
+    { "type": "link", "settings": { "label": "Keyboards", "url": "/collections/keyboards" } },
+    { "type": "link", "settings": { "label": "Best sellers", "url": "/collections/best-sellers" } }
+  ] }]
+}
+{% endschema %}

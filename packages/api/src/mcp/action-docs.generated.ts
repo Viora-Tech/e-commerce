@@ -795,6 +795,8 @@ export const ACTION_DOCS: Record<string, string> = {
   'onboarding.joinWaitlist':
     'Invite mode: leave your details so the platform can invite you later.',
   'onboarding.slugAvailability': 'Live check while typing the store address.',
+  'onboarding.start':
+    "What the onboarding page opens with (the browser-only admin reads this instead of the database): whether this person may create a store, the platform's store domain, and the unfinished store to resum…",
   'orders.abandonedStats':
     'Abandoned checkouts in a period: how many, their value, and how many were recovered.',
   'orders.addNote': "Add a staff note to the order's timeline.",
@@ -1375,6 +1377,8 @@ export const ACTION_DOCS: Record<string, string> = {
     '"Move existing files to <connection>": queues the worker job; see packages/core/src/media/migrate.ts.',
   'store.origin':
     'The store\'s public web address (https://<live primary domain>, STOREFRONT_URL only when it has none): every admin "View store", preview and share link starts here.',
+  'store.serverConfig':
+    "The few server settings admin pages show, read here so a browser-only admin never needs the server's environment.",
   'store.setCourierActive': 'Switch a connected courier app off or on.',
   'store.setupChecklist': "The Settings home's setup checklist: what is done, from real data.",
   'store.shell':

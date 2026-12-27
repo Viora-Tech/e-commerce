@@ -264,6 +264,15 @@ export default function LiquidDesignMode({ adminOrigin, own = false }: LiquidDes
       if (data.type === 'theme-design:refresh') ownCanvas.written(data)
       if (data.type === 'theme-design:text') ownCanvas.text(data)
       if (data.type === 'theme-design:section') void ownCanvas.section(data)
+      // The own editor: the selection alone, and a reorder moved in place (`state` still names).
+      if (data.type === 'theme-design:select' && own) {
+        const next =
+          data.sectionId === null ? null : { sectionId: data.sectionId, blockId: data.blockId }
+        scrollToOwn(next)
+        selected = next
+        overlay.setSelected(next?.sectionId ?? null, next?.blockId ?? null, clicked)
+      }
+      if (data.type === 'theme-design:reorder' && own) reorderSections(document, data.order)
       if (data.type !== 'theme-design:state') return
       inspector = data.inspector !== false
       signatures = data.blocks

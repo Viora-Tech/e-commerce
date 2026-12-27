@@ -87,6 +87,8 @@ import {
   readPreview,
   storefrontLock,
 } from './lib/storefront-gate'
+import { rustPath, wantsRust } from './lib/storefront-rs/route'
+import { rustEnv, rustResting } from './lib/storefront-rs/state'
 
 /*
  * The storefront's proxy: every request's store, market and route. The host lookups and the
@@ -397,10 +399,13 @@ async function routeRequest(
       method: request.method,
       pathname: pick.pathname,
       rsc: request.headers.has('rsc'),
-      personal: Boolean(preview) || posted !== null || referred,
+      // A review request link (`?review=`) makes the shopper a verified buyer: React's page.
+      personal:
+        Boolean(preview) || posted !== null || referred || request.nextUrl.searchParams.has('review'),
       marketPrefix: headers.get(MARKET_HEADERS.prefix) ?? '',
       cookie: (name) => request.cookies.get(name)?.value,
       handedBack,
+      moreKinds: process.env.STOREFRONT_PLAIN_MORE === '1',
     })
   // A product page of a store on the Bun + Hono service (`lib/hono-island`); Next draws it on failure.
   const hono =
@@ -419,9 +424,27 @@ async function routeRequest(
       handedBack,
       resting: honoResting(),
     })
+  // The SEO files, Shopify's JSON and the feeds from the Rust server (`lib/storefront-rs`), only
+  // while `STOREFRONT_RS_URL` is set, in every market (`x-market-id`); Next answers on failure.
+  const rustUrl = rustEnv().url
+  const rust =
+    rustUrl !== null &&
+    !locked &&
+    !plain &&
+    !hono &&
+    wantsRust({
+      serviceUrl: rustUrl,
+      method: request.method,
+      pathname: pick.pathname,
+      searchParams: request.nextUrl.searchParams,
+      rsc: request.headers.has('rsc'),
+      personal: Boolean(preview) || posted !== null || referred,
+      handedBack,
+      resting: rustResting(),
+    })
   // A shed request that is not a plain HTML page (whose route can serve the cached parts and
-  // answers a miss itself) or a Hono product page (another service) gets the busy page now.
-  if (shed && !plain && !hono) return busyResponse(request.method)
+  // answers a miss itself), a Hono product page or a Rust file (other services) gets the busy page now.
+  if (shed && !plain && !hono && !rust) return busyResponse(request.method)
   // Right after a sale, a shared page's copy from before it, while the new one is drawn
   // (`lib/page-copies.ts`). With none to show, this view draws the current one.
   let earlier: string | null = null
@@ -435,7 +458,7 @@ async function routeRequest(
       sectionRendering:
         request.nextUrl.searchParams.has('section_id') ||
         request.nextUrl.searchParams.has('sections'),
-      otherService: hono,
+      otherService: hono || rust,
     }) &&
     request.headers.get('user-agent') !== WARM_USER_AGENT
   ) {
@@ -460,8 +483,10 @@ async function routeRequest(
       ? plainPath(storeId, pick.pathname)
       : hono
         ? honoPath(storeId, pick.pathname)
-        : route.path
-  if (!locked) toSectionRendering(url, headers, storeId, request.method, pick.pathname)
+        : rust
+          ? rustPath(storeId, pick.pathname)
+          : route.path
+  if (!locked && !rust) toSectionRendering(url, headers, storeId, request.method, pick.pathname)
   const response = NextResponse.rewrite(url, { request: { headers } })
   return finishPageResponse(response, {
     request,

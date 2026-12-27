@@ -1,11 +1,11 @@
 'use client'
 
 import { CUSTOM_CSS_MAX } from '@commerce/blocks/section-settings'
-import { AutoField, type Field } from '@puckeditor/core'
+import type { Field } from '@puckeditor/core'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
-import { useCustomizePuck } from '@/lib/customize-puck'
 import { segmentsInline } from '@/lib/customize-segments'
+import { useSelectedBlockId } from '@/lib/selected-block'
 import AnimationField from './animation-field'
 import BackgroundField from './background-field'
 import CssCodeField from './css-code-field'
@@ -13,6 +13,7 @@ import FieldFrame from './field-frame'
 import SchemeChips from './scheme-chips'
 import SettingsSegmented from './settings-segmented'
 import SpacingField from './spacing-field'
+import StableAutoField from './stable-auto-field'
 
 type SettingsGroupBodyProps = {
   /** The group's key in the section settings (`layout`, `spacing`, `style`, `advanced`). */
@@ -56,7 +57,7 @@ export default function SettingsGroupBody({
 }: SettingsGroupBodyProps) {
   // Hooks
   const css = useCopy(customizeContent.css)
-  const blockId = useCustomizePuck((s) => String(s.selectedItem?.props.id ?? ''))
+  const blockId = useSelectedBlockId() ?? ''
 
   // Render logic
   const isSpacing = group === 'spacing' && 'paddingTop' in fields && 'paddingBottom' in fields
@@ -149,7 +150,7 @@ export default function SettingsGroupBody({
           )
         }
         return (
-          <AutoField
+          <StableAutoField
             key={key}
             field={field}
             value={value[key]}

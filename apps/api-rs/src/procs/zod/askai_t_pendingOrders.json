@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["olderThanDays",{"t":"def","inner":{"t":"num","int":"safeint","gt":0,"gtIncl":true,"lt":30,"ltIncl":true},"val":0}]]}

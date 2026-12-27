@@ -8,7 +8,6 @@ import { motion, useReducedMotion } from 'motion/react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS } from '@/lib/customize-chrome'
-import type { CustomizeDoc } from '@/lib/customize-doc'
 import {
   findItemBlock,
   itemBlockRows,
@@ -17,10 +16,9 @@ import {
   withItemBlockToggled,
   withItemBlockValue,
 } from '@/lib/customize-item-blocks'
-import { useCustomizePuck } from '@/lib/customize-puck'
-import { locateBlock } from '@/lib/customize-slots'
 import { storeItemName, useStoreMenus } from '@/lib/customize-store-menus'
 import { useLiquidBlocks } from '@/lib/customize-theme-context'
+import { useSelectedBlock } from '@/lib/selected-block'
 import InspectorHead from './inspector-head'
 import InspectorRemove from './inspector-remove'
 import StableAutoField from './stable-auto-field'
@@ -50,24 +48,15 @@ export default function ItemBlockInspector({
   const arrayCopy = useCopy(customizeContent.array)
   const { setFocus } = useLiquidBlocks()
   const storeMenus = useStoreMenus()
-  const fields = useCustomizePuck((s) => s.config.components[section.type]?.fields)
-  const data = useCustomizePuck((s) => s.appState.data as unknown as CustomizeDoc)
-  const dispatch = useCustomizePuck((s) => s.dispatch)
+  const { components, patch, deselect } = useSelectedBlock()
   const reducedMotion = useReducedMotion()
 
   // Helpers
-  const replaceProps = (props: Record<string, unknown>) => {
-    const at = locateBlock(data, section.props.id)
-    if (!at) return
-    dispatch({
-      type: 'replace',
-      destinationIndex: at.index,
-      destinationZone: at.zone,
-      data: { ...section, props: { ...props, id: section.props.id } },
-    })
-  }
+  // The section is the selected block: its next settings, one undo step.
+  const replaceProps = (props: Record<string, unknown>) => patch({ ...props, id: section.props.id })
 
   // Render logic
+  const fields = components[section.type]?.fields
   const place = findItemBlock(section.props, fields, blockId)
   const row = place
     ? itemBlockRows(section.props, fields, arrayCopy.itemFallback, (list, item) =>
@@ -121,7 +110,7 @@ export default function ItemBlockInspector({
           ]}
           onClose={() => {
             setFocus(null)
-            dispatch({ type: 'setUi', ui: { itemSelector: null } })
+            deselect()
           }}
         />
         <p className="-mt-2.5 text-xs leading-[1.0625rem] text-muted-foreground">

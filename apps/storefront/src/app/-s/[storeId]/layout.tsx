@@ -78,7 +78,7 @@ import { liquidShim, shimPreview } from '@/lib/liquid-shim'
 import { liquidLayoutFor, reactAttrs } from '@/lib/liquid-theme'
 import { liveThemeId } from '@/lib/live-theme-id'
 import { requestMarketPricing } from '@/lib/market-pricing'
-import { MARKET_HEADERS } from '@/lib/markets'
+import { MARKET_HEADERS, themeHtmlLang } from '@/lib/markets'
 import { subscribeAction } from '@/lib/newsletter-actions'
 import { sectionFilesAttr } from '@/lib/page-styles/request-sheet'
 import { storePixels } from '@/lib/pixels/pixels'
@@ -374,8 +374,8 @@ export default async function StoreLayout({ children, params }: Props) {
     const liquidFavicon = liquid.favicon ?? theme.brand.favicon?.url ?? null
     return (
       <html
-        lang={lang}
         {...reactAttrs(liquid.htmlAttrs)}
+        lang={themeHtmlLang(liquid.htmlAttrs.lang, lang, await headers())}
         {...emiRootAttrs(theme)}
         suppressHydrationWarning
       >
@@ -442,7 +442,7 @@ export default async function StoreLayout({ children, params }: Props) {
 
   return (
     <html
-      lang={lang}
+      lang={themeHtmlLang(undefined, lang, await headers())}
       data-theme={htmlThemeAttr(mode)}
       className={themeFontVariables}
       {...themeRootAttrs(theme)}

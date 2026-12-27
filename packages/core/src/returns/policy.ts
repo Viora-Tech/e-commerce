@@ -49,6 +49,30 @@ export const SelfServiceSchema = z.object({
   changeAddress: z.boolean().default(false),
 })
 
+/** schema.org refund types Google reads (`refundType`), in our words. */
+export const GOOGLE_REFUND_TYPES = ['full', 'store_credit', 'exchange'] as const
+/** schema.org return methods Google reads (`returnMethod`). */
+export const GOOGLE_RETURN_METHODS = ['mail', 'in_store', 'kiosk'] as const
+/** schema.org return fees Google reads (`returnFees`); a fixed amount is not offered yet. */
+export const GOOGLE_RETURN_FEES = ['free', 'customer'] as const
+
+/**
+ * "Returns shown to Google": the written refund policy's terms for the store's structured data
+ * (product offers and the home page's store markup), apart from the online return requests
+ * switch above. A store that never saved it keeps the markup made from that switch. Unset
+ * fields (method, fees, refund type) are left out of the markup rather than guessed.
+ */
+export const GoogleReturnsSchema = z.object({
+  /** The policy takes items back at all (faulty items count). */
+  accepts: z.boolean().default(true),
+  /** Days after delivery, as the policy page says. */
+  windowDays: z.number().int().min(1).max(365).default(7),
+  refundType: z.enum(GOOGLE_REFUND_TYPES).nullable().default(null),
+  returnMethod: z.enum(GOOGLE_RETURN_METHODS).nullable().default(null),
+  returnFees: z.enum(GOOGLE_RETURN_FEES).nullable().default(null),
+})
+export type GoogleReturns = z.infer<typeof GoogleReturnsSchema>
+
 export const ReturnPolicySchema = z.object({
   /** Shoppers can ask for a return from their account. */
   enabled: z.boolean().default(true),
@@ -101,6 +125,8 @@ export const ReturnPolicySchema = z.object({
   refundFee: RefundFeeSchema.prefault({}),
   /** Shopper self-service on the order page before it ships (`order/shopper-self-service.ts`). */
   selfService: SelfServiceSchema.prefault({}),
+  /** What the structured data says about returns; null until the merchant saves it. */
+  shownToGoogle: GoogleReturnsSchema.nullable().default(null),
 })
 export type ReturnPolicy = z.infer<typeof ReturnPolicySchema>
 

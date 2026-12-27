@@ -361,6 +361,26 @@ export const refundFeeContent = {
   prepaidHint: 'Of the item price.',
 } as const
 
+/** Settings → Returns → Returns shown to Google: the written policy for the structured data. */
+export const googleReturnsContent = {
+  title: 'Returns shown to Google',
+  description:
+    'What Google Shopping and search results say about your returns. Match your refund and returns policy page, even when online return requests are off.',
+  on: 'Use my returns policy',
+  onHint:
+    'Off: Google sees returns only when online return requests are on. On: it sees the terms below.',
+  accepts: 'We take items back',
+  acceptsHint: 'Faulty, damaged or wrong items count. Off tells Google you take no returns.',
+  window: 'Days after delivery',
+  refund: 'Refunded as',
+  method: 'How items come back',
+  fees: 'Who pays for the return',
+  notStated: 'Not stated',
+  refundOptions: { full: 'Full refund', store_credit: 'Store credit', exchange: 'Exchange only' },
+  methodOptions: { mail: 'By courier', in_store: 'In store', kiosk: 'At a drop-off point' },
+  feeOptions: { free: 'We pay', customer: 'The customer pays' },
+} as const
+
 /** Settings → Returns → Before an order ships: the shop's own cancel and address change. */
 export const selfServiceContent = {
   title: 'Before an order ships',

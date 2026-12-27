@@ -18,7 +18,6 @@
  * again. Those rows are `failed` afterwards, which the poll skips, so only the merchant's
  * button repeats it. A failed API call or lookup returns the previous state, like `dns`.
  */
-import * as dns from 'node:dns/promises'
 import { CloudflareError, type CloudflareHostnames, type CustomHostname } from './cloudflare'
 import {
   createDnsDomainProvider,
@@ -27,6 +26,7 @@ import {
   lookup,
   normHost,
   normTxt,
+  systemResolver,
   type TlsChecker,
 } from './dns-provider'
 import { apexOf, isApex } from './hostname'
@@ -149,7 +149,7 @@ export function createCloudflareDomainProvider(opts: {
   log?: ((message: string) => void) | undefined
 }): DomainProvider {
   const api = opts.hostnames
-  const resolver = opts.resolver ?? dns
+  const resolver = opts.resolver ?? systemResolver()
   const timeoutMs = opts.lookupTimeoutMs ?? LOOKUP_TIMEOUT_MS
   const direct = createDnsDomainProvider({
     resolver,

@@ -2,11 +2,16 @@
 import { type StoreTx, shippingRate, shippingZone, store } from '@commerce/db'
 import { eq } from 'drizzle-orm'
 import { transitRange } from '../policies/client'
-import { parseReturnPolicy } from '../returns/policy'
+import { type GoogleReturns, parseReturnPolicy } from '../returns/policy'
 import { parseShippingSettings } from '../shipping/settings'
 
 export type OfferPolicies = {
-  returns: { enabled: boolean; windowDays: number }
+  returns: {
+    enabled: boolean
+    windowDays: number
+    /** Settings › Returns › Returns shown to Google; null: the markup follows `enabled`. */
+    google: GoogleReturns | null
+  }
   /** Null when the store has no shipping rates for India (shipping then costs nothing). */
   shipping: {
     /** The cheapest flat price of a rate with no order-value or weight condition. */
@@ -15,7 +20,19 @@ export type OfferPolicies = {
     freeAbovePaise: number | null
     minDays: number
     maxDays: number
+    /** Working days to dispatch (Settings › Shipping); null keeps the old 0–1. */
+    handling: { minDays: number; maxDays: number } | null
   } | null
+}
+
+/** Settings › Shipping's handling days as a range, or null while either is unset. */
+export function handlingRange(policy: {
+  handlingMinDays: number | null
+  handlingMaxDays: number | null
+}): { minDays: number; maxDays: number } | null {
+  const { handlingMinDays: min, handlingMaxDays: max } = policy
+  if (min == null || max == null) return null
+  return { minDays: Math.min(min, max), maxDays: Math.max(min, max) }
 }
 
 /** A zone reaches India when it lists it (every zone made before markets lists IN). */
@@ -44,7 +61,11 @@ export async function productOfferPolicies(tx: StoreTx, storeId: string): Promis
   const flat = india.filter((r) => r.condition === 'none').map((r) => r.pricePaise)
   const free = india.map((r) => r.freeAbovePaise).filter((v): v is number => v != null && v > 0)
   return {
-    returns: { enabled: returns.enabled, windowDays: returns.windowDays },
+    returns: {
+      enabled: returns.enabled,
+      windowDays: returns.windowDays,
+      google: returns.shownToGoogle,
+    },
     shipping:
       india.length === 0
         ? null
@@ -52,6 +73,7 @@ export async function productOfferPolicies(tx: StoreTx, storeId: string): Promis
             fromPaise: flat.length > 0 ? Math.min(...flat) : null,
             freeAbovePaise: free.length > 0 ? Math.min(...free) : null,
             ...transitRange(india, policy.defaultMinTransitDays, policy.defaultMaxTransitDays),
+            handling: handlingRange(policy),
           },
   }
 }

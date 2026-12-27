@@ -1,12 +1,13 @@
 'use client'
 
-import { AutoField, type Field } from '@puckeditor/core'
+import type { Field } from '@puckeditor/core'
 import { useEffect, useRef } from 'react'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import FieldFrame from './field-frame'
 import ImageField from './image-field'
+import StableAutoField from './stable-auto-field'
 
 type VideoValue = {
   url?: string
@@ -73,7 +74,7 @@ export default function VideoSettingField({
     <FieldFrame label={label}>
       <div className="flex flex-col gap-3 rounded-lg border border-border p-2.5">
         {links.map(([key, sub]) => (
-          <AutoField
+          <StableAutoField
             key={key}
             field={
               key === 'url' || key === 'mobileUrl'

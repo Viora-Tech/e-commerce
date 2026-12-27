@@ -1,0 +1,20 @@
+{
+  "name": "@commerce/theme-format",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Our own themes' one-file section format (docs/theme-format.md): front matter parser, CSS scoping, converter from Puck section configs. Pure, zero runtime dependencies, browser safe.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "bun ../../scripts/typecheck.ts"
+  },
+  "devDependencies": {
+    "@commerce/config": "workspace:*",
+    "@types/node": "^22.20.4",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.11"
+  }
+}

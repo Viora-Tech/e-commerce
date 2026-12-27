@@ -3,7 +3,6 @@
 import type { TemplateSection } from '@commerce/core/theme'
 import { blockPanelsContent } from '@/data/customize-block-panels'
 import { useCopy } from '@/hooks/use-copy'
-import { useSelectedBlock } from '@/hooks/use-selected-block'
 import {
   quoteCards,
   quoteColumns,
@@ -15,6 +14,7 @@ import {
   withQuoteStars,
   withReviews,
 } from '@/lib/customize-block-panels'
+import { useSelectedBlock } from '@/lib/selected-block'
 import SectionIcon from '../section-icon'
 import SliderField from '../slider-field'
 import PanelBlocks from './panel-blocks'

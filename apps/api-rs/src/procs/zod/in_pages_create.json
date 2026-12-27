@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["handle",{"t":"str","ops":["trim",{"re":"^[a-z0-9]+(?:-[a-z0-9]+)*$"}]}],["title",{"t":"str","ops":["trim",{"min":1},{"max":120}]}],["templateSuffix",{"t":"opt","inner":{"t":"nullable","inner":{"t":"str","ops":[{"re":"^[a-z0-9-]{0,40}$"}]}}}]]}

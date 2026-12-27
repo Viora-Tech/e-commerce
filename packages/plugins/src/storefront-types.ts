@@ -28,6 +28,23 @@ export type AppBlockDefinition = {
 }
 
 /**
+ * The kinds of storefront page, by path: `/`, `/pages/<h>`, `/products/<h>`, `/collections/<h>`,
+ * `/collections`, `/search`, `/cart`, `/blogs/<h>`, `/blogs/<b>/<a>`, and the 404 page. The Rust
+ * storefront names its page kinds the same (`page_kind_name` in `src/pages/render/mod.rs`).
+ */
+export type StorefrontPageKind =
+  | 'home'
+  | 'page'
+  | 'product'
+  | 'collection'
+  | 'collections'
+  | 'search'
+  | 'cart'
+  | 'blog'
+  | 'article'
+  | 'not-found'
+
+/**
  * A site-wide storefront widget an installed app contributes (Shopify's "app embeds"): a chat
  * bubble, a pop-up, a floating bar. Unlike a block it is not placed on a page; the merchant turns
  * it on per theme in the theme editor's Apps panel and edits its settings there, and the
@@ -44,6 +61,15 @@ export type AppEmbedDefinition = {
   defaultProps: Record<string, unknown>
   /** Off until the merchant turns it on, unless this says otherwise. */
   enabledByDefault?: boolean | undefined
+  /**
+   * The page kinds the embed puts something on when it is on, for a page made only of the
+   * theme's own sections: `'every-page'`, or the kinds that show it (Quantity breaks: product
+   * pages and the pages with product cards). The plain HTML pages (Next's plain route and the
+   * Rust storefront) hand a page to React only when an embed that is on draws on that page's
+   * kind. Required, so a new embed must decide; when unsure say `'every-page'` (only costs
+   * speed, never a missing widget).
+   */
+  drawsOn: 'every-page' | readonly StorefrontPageKind[]
   /** Draws the embed with its settings. Client islands are fine. */
   // biome-ignore lint/suspicious/noExplicitAny: erased render signature, like AppBlockDefinition.
   render: (props: any) => unknown

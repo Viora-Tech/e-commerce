@@ -77,6 +77,10 @@ export const shippingSettingsContent = {
     minTransit: 'Usual delivery time: fewest days',
     maxTransit: 'Usual delivery time: most days',
     transitHelp: 'Used when the courier does not tell us how long delivery takes.',
+    handlingMin: 'Time to dispatch: fewest working days',
+    handlingMax: 'Time to dispatch: most working days',
+    handlingHelp:
+      'As your shipping policy says ("ships in 2–3 working days"). Google Shopping shows it as handling time. Leave empty to keep 0–1 day.',
     codAllowed: 'Offer cash on delivery where the courier allows it',
     insureByDefault: 'Shipping insurance on by default',
     insureByDefaultHelp:

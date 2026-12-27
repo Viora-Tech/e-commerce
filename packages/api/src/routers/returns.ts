@@ -3,6 +3,7 @@ import {
   CUSTOM_REASON_MAX_LENGTH,
   CUSTOM_REASON_PREFIX,
   ExchangeRulesSchema,
+  GoogleReturnsSchema,
   MAX_CUSTOM_REASONS,
   permissions,
   REFUND_METHODS,
@@ -295,6 +296,8 @@ export const returnsRouter = {
         showLink: z.boolean().optional(),
         refundFee: RefundFeeSchema.optional(),
         selfService: SelfServiceSchema.optional(),
+        // Settings › Returns › Returns shown to Google; null puts the markup back on the switch.
+        shownToGoogle: GoogleReturnsSchema.nullable().optional(),
       }),
     )
     .handler(({ context, input }) =>

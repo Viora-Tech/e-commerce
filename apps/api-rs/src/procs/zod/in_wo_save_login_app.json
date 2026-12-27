@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["provider",{"t":"enum","vals":["google","apple","facebook","truecaller"]}],["fields",{"t":"rec","key":{"t":"str","ops":[]},"val":{"t":"str","ops":[{"max":8000}]}}]]}

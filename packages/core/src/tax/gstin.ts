@@ -44,7 +44,7 @@ export const GST_STATE_CODES: Readonly<Record<string, string>> = {
   LA: '38',
 }
 
-const BY_GST_CODE: Readonly<Record<string, string>> = Object.fromEntries(
+export const BY_GST_CODE: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(GST_STATE_CODES).map(([letters, digits]) => [digits, letters]),
 )
 

@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["rules",{"t":"arr","el":{"t":"obj","mode":"strip","keys":[["field",{"t":"enum","vals":["tag","type","vendor"]}],["value",{"t":"str","ops":["trim",{"min":1},{"max":255}]}],["action",{"t":"enum","vals":["boost","bury"]}]]},"max":50}]]}

@@ -1,5 +1,5 @@
-import { loadEnv } from '@commerce/config'
 import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import McpPage from '@/components/mcp/mcp-page'
 import { mcpContent } from '@/data/mcp'
 import { appRouter, call, serverContext } from '@/lib/api'
@@ -13,10 +13,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function Page() {
   const context = await serverContext()
-  const [overview, grants] = await Promise.all([
+  const [overview, grants, config] = await Promise.all([
     call(appRouter.apiAccess.overview, undefined, { context }),
     call(appRouter.apiAccess.grants, undefined, { context }),
+    call(appRouter.store.serverConfig, undefined, { context }),
   ])
-  const serverUrl = mcpServerUrl(loadEnv(process.env).ADMIN_URL, overview.store.slug)
+  // `apiAccess.overview` already needs settings.read, so the admin address is always here.
+  if (!config.adminUrl) notFound()
+  const serverUrl = mcpServerUrl(config.adminUrl, overview.store.slug)
   return <McpPage overview={overview} grants={grants} serverUrl={serverUrl} />
 }

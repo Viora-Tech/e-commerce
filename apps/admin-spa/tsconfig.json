@@ -1,0 +1,34 @@
+{
+  "extends": "@commerce/config/tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["vite/client"],
+    "paths": {
+      "@spa/*": ["./src/*"],
+      "@/lib/api": ["./src/adapters/server/api.ts"],
+      "@/lib/auth": ["./src/adapters/server/auth.ts"],
+      "@/lib/copy-server": ["./src/adapters/server/copy-server.ts"],
+      "@/lib/store-guard": ["./src/adapters/server/store-guard.ts"],
+      "@/lib/shell-data": ["./src/adapters/server/shell-data.ts"],
+      "@/lib/storefront-origin": ["./src/adapters/server/storefront-origin.ts"],
+      "@/lib/active-store-name": ["./src/adapters/server/active-store-name.ts"],
+      "@/lib/platform-access": ["./src/adapters/server/platform-access.ts"],
+      "@/*": ["../admin/src/*"],
+      "next/headers": ["./src/adapters/server/next-headers.ts"],
+      "next/cache": ["./src/adapters/server/next-cache.ts"],
+      "@orpc/client": ["../admin/node_modules/@orpc/client/dist/index.d.mts"],
+      "@orpc/server": ["../admin/node_modules/@orpc/server/dist/index.d.mts"],
+      "next/navigation": ["./src/adapters/next-navigation.ts"],
+      "next/link": ["./src/adapters/next-link.tsx"],
+      "next/image": ["./src/adapters/next-image.tsx"],
+      "next/dynamic": ["./src/adapters/next-dynamic.tsx"]
+    },
+    "resolveJsonModule": true,
+    "exactOptionalPropertyTypes": false
+  },
+  "include": ["src", "vite.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}

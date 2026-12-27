@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["providerId",{"t":"str","ops":[{"min":1}]}],["balancePaise",{"t":"num","int":"safeint","gt":0,"gtIncl":true}]]}

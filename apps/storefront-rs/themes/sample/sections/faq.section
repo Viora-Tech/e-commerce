@@ -1,0 +1,28 @@
+---
+name: FAQ
+settings:
+  heading: text = "Questions"
+  open_first: checkbox = true, label "Open the first question"
+blocks: max 30
+  question: label "Question"
+    title: text = "How long does delivery take?"
+    answer: richtext = "<p>2 to 5 working days.</p>"
+presets:
+  - FAQ: question, question, question
+---
+<section class="faq">
+  <h2>{{ heading }}</h2>
+  {% for block in blocks %}
+    <details {{ block.attrs }} {% if open_first and loop.first %}open{% endif %}>
+      <summary>{{ block.title }}</summary>
+      <div class="faq__answer">{{ block.answer }}</div>
+    </details>
+  {% endfor %}
+  <p class="faq__more">{{ t("faq.still_stuck") }}</p>
+</section>
+
+<style>
+  .faq { max-width: 48rem; margin-inline: auto; }
+  details { border-bottom: 1px solid #e5e5e5; padding-block: 1rem; }
+  summary { cursor: pointer; font-weight: 600; }
+</style>

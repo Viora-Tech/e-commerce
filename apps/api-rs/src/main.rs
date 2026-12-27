@@ -1,0 +1,427 @@
+//! api-rs: the Koomerce admin API (the oRPC procedures behind the admin screens and the merchant
+//! phone app) in Rust, Rust plan step 4. axum + tokio-postgres (deadpool), like storefront-rs.
+//!
+//! It answers `POST /api/rpc/<path>` in the oRPC RPC format, for the procedures it has ported,
+//! with the same JSON as `packages/api` (checked by `tools/parity.ts`). Everything else, and any
+//! call it cannot answer exactly like TS, gets `501 x-api-rs: fallback`, and the caller sends it
+//! to the TS route instead. Off: nothing calls it unless `API_RS_URL` is set on the admin.
+//!
+//! Every store procedure runs in one transaction that first does
+//! `set_config('app.store_id', $1, true), set_config('app.actor_name', $2, true)` as the `app`
+//! role, exactly like `withStore` with the actor, so row-level security applies.
+mod step_up;
+mod step_up_list;
+mod auth;
+mod ba;
+mod collate;
+mod crypto;
+mod procs;
+mod redis;
+mod rpc;
+mod scope;
+
+use axum::{
+    body::Bytes,
+    extract::{Path, Query, State},
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+    Router,
+};
+use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
+use rpc::Out;
+use std::collections::HashMap;
+use std::sync::Arc;
+use std::time::Instant;
+use tokio_postgres::NoTls;
+
+pub struct AppState {
+    pub pool: Pool,
+    /// The admin's `AUTH_SECRET` (Better Auth cookie signatures).
+    pub secret: String,
+    /// `SETTINGS_SECRET` (+ previous): customer phones, blind indexes.
+    pub keys: crypto::Keyring,
+    /// `REDIS_URL` (Dragonfly): visitor counts for the dashboard. None: those procedures fall back.
+    pub redis: Option<redis::Redis>,
+    /// `DATABASE_URL_OWNER`: the platform console's connection (`platform.*`, procs/platform_rs).
+    /// None: those calls fall back to TS.
+    pub owner: Option<Pool>,
+}
+
+/// What a ported procedure sees: the store transaction, the guard's scope, the session and the
+/// request headers (activity rows record the IP and browser).
+pub struct Ctx<'a> {
+    pub tx: &'a deadpool_postgres::Transaction<'a>,
+    pub scope: &'a scope::Scope,
+    pub session: &'a auth::Session,
+    pub headers: &'a HeaderMap,
+    pub keys: &'a crypto::Keyring,
+    pub redis: Option<&'a redis::Redis>,
+}
+
+async fn rpc_post(
+    State(st): State<Arc<AppState>>,
+    Path(rest): Path<String>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let input = match rpc::input_of(&body) {
+        Ok(v) => v,
+        Err(r) => return rpc::fallback(&r),
+    };
+    // Ask AI answers as an event stream (oRPC event iterator), not JSON: procs/askai.rs.
+    if rest.trim_matches('/') == "ai/assistant" {
+        return procs::askai::serve(st.clone(), &headers, input).await;
+    }
+    handle(st, rest, headers, input).await
+}
+
+/// oRPC sends GET for procedures marked `method: 'GET'`; the input is `?data=<json body>`.
+async fn rpc_get(
+    State(st): State<Arc<AppState>>,
+    Path(rest): Path<String>,
+    Query(q): Query<HashMap<String, String>>,
+    headers: HeaderMap,
+) -> Response {
+    // TS's StrictGetMethodPlugin refuses a single GET to a procedure not marked GET (405) and
+    // none of the ported ones is; TS answers every single GET. (Inside a batch the plugin sees the
+    // batch's POST, so a GET item runs like a POST: `rpc_batch` does the same.)
+    let _ = (st, rest, headers, q);
+    rpc::fallback("single GET (TS checks the method)")
+}
+
+async fn handle(
+    st: Arc<AppState>,
+    rest: String,
+    headers: HeaderMap,
+    input: serde_json::Value,
+) -> Response {
+    let started = Instant::now();
+    let path = rest.trim_matches('/').replace('/', ".");
+    let out = run(&st, &path, &headers, input).await;
+    let tag = match &out {
+        Out::Ok(_) => "ok".to_string(),
+        Out::Err(e) => e.code.to_string(),
+        Out::Fallback(r) => format!("fallback ({r})"),
+    };
+    println!("rpc {path} {tag} {:.1}ms", started.elapsed().as_secs_f64() * 1000.0);
+    rpc::into_response(out)
+}
+
+async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::Value) -> Out {
+    // Step-up (`reauth.*`, protectedProcedure): sign-in code, not store-scoped (ba::stepup).
+    if path.starts_with("reauth.") {
+        return ba::stepup::call(st, path, headers, input).await.unwrap_or_else(|| Out::Fallback("not ported".into()));
+    }
+    // `invitations.accept` (protectedProcedure): no store scope until it joins one (ba::invites).
+    if path == "invitations.accept" {
+        return ba::invites::call(st, path, headers, input).await.unwrap_or_else(|| Out::Fallback("not ported".into()));
+    }
+    // `me`, account pages, the invitation preview, the mobile app's token calls (session only).
+    if ba::people::handles(path) {
+        return ba::people::call(st, path, headers, input).await;
+    }
+    // Change email, Delete my account, and the MCP consent page (session only, no store scope).
+    if ba::account_more::handles(path) {
+        return ba::account_more::call(st, path, headers, input).await;
+    }
+    if ba::oauth_consent::handles(path) {
+        return ba::oauth_consent::call(st, path, headers, input).await;
+    }
+    // `onboarding.start`, `slugAvailability`, `joinWaitlist` (session only, no store scope).
+    if ba::onboarding::handles(path) {
+        return ba::onboarding::call(st, path, headers, input).await;
+    }
+    // The mobile app's email-code sign-in (`base` procedures, no session).
+    if ba::people_auth::handles(path) {
+        return ba::people_auth::call(st, path, headers, input).await;
+    }
+    // `signInPage.options` (a `base` procedure): public, no session or store.
+    if path == "signInPage.options" {
+        return procs::kit_writes_store::sign_in_page_options();
+    }
+    // `platform.*` (platformProcedure): Koomerce staff only, on the owner connection.
+    if procs::platform_rs::handles(path) {
+        return procs::platform_rs::call(st, path, headers, input).await;
+    }
+    let Some(spec) = procs::spec(path) else {
+        return Out::Fallback("not ported".into());
+    };
+    if let Some(why) = step_up::refuse(path, &input) {
+        return Out::Fallback(why);
+    }
+    let mut client = match st.pool.get().await {
+        Ok(c) => c,
+        Err(e) => return Out::Fallback(format!("pool: {e}")),
+    };
+    let now = chrono::Utc::now();
+    let session = match auth::session(&client, headers, &st.secret, now).await {
+        Ok(s) => s,
+        Err(o) => return o,
+    };
+    let member = match scope::membership(&client, &session).await {
+        Ok(m) => m,
+        Err(o) => return o,
+    };
+    let actor = {
+        let n = session.name.trim();
+        if n.is_empty() { session.email.clone() } else { n.to_string() }
+    };
+    let tx = match client.transaction().await {
+        Ok(t) => t,
+        Err(e) => return Out::Fallback(format!("db: {e}")),
+    };
+    let sid = member.store_id.to_string();
+    if let Err(e) = tx
+        .query(
+            "select set_config('app.store_id', $1, true), set_config('app.actor_name', $2, true)",
+            &[&sid, &actor],
+        )
+        .await
+    {
+        return Out::Fallback(format!("db: {e}"));
+    }
+    let scope = match scope::scope_for(&tx, member, &spec.wanted()).await {
+        Ok(s) => s,
+        Err(o) => return o,
+    };
+    // `waitsForApproval`: a change whose permission the role ticks is queued by TS.
+    if spec.write {
+        if let Some(p) = spec.required {
+            if scope.must_ask(p) {
+                return Out::Fallback("needs approval (TS queues it)".into());
+            }
+        }
+    }
+    let ctx = Ctx { tx: &tx, scope: &scope, session: &session, headers, keys: &st.keys, redis: st.redis.as_ref() };
+    // Jobs a call queues with `afterCommit` are added once its transaction has committed; work it
+    // leaves with `after_rollback` runs only when it fails (procs/after_rollback.rs).
+    let ((out, jobs), undo) = procs::after_rollback::scope(procs::run_with_after_commit(procs::call(&ctx, path, input))).await;
+    let out = match out {
+        Out::Ok(v) => match tx.commit().await {
+            Ok(()) => {
+                procs::flush_after_commit(jobs).await;
+                Out::Ok(v)
+            }
+            Err(e) => Out::Err(rpc::RpcError::new("INTERNAL_SERVER_ERROR", 500, format!("{e}"))),
+        },
+        other => {
+            drop(tx); // rolls back
+            other
+        }
+    };
+    if matches!(out, Out::Err(_)) && !undo.is_empty() {
+        procs::after_rollback::run(&st.pool, &sid, undo).await;
+    }
+    out
+}
+
+/// `POST /api/rpc/__batch__` with `x-orpc-batch: streaming|buffered`: oRPC's batch format
+/// (`BatchHandlerPlugin`, at most 10 items). Each item runs like a single call (its own
+/// transaction), all at once; the answer lists them in finishing order, each with its `index`.
+/// An item api-rs cannot answer comes back as `status: 501` with the item header
+/// `x-api-rs: fallback` (nothing was done for it): the admin's hook sends exactly those items to
+/// TS. Streaming answers as an event stream (`event: message` per item), buffered as JSON; the
+/// outer status is 207 and an item's status is left out when it equals it, like oRPC.
+async fn rpc_batch(State(st): State<Arc<AppState>>, headers: HeaderMap, body: Bytes) -> Response {
+    let mode = match headers.get("x-orpc-batch").and_then(|v| v.to_str().ok()) {
+        None => return rpc::fallback("batch without x-orpc-batch"),
+        Some("buffered") => "buffered",
+        Some(_) => "streaming",
+    };
+    let bad = || {
+        text(
+            StatusCode::BAD_REQUEST,
+            "Invalid batch request, this could be caused by a malformed request body or a missing header",
+        )
+    };
+    let Ok(serde_json::Value::Array(items)) = serde_json::from_slice::<serde_json::Value>(&body) else {
+        return bad();
+    };
+    if items.len() > 10 {
+        return text(StatusCode::PAYLOAD_TOO_LARGE, "Batch request size exceeds the maximum allowed size");
+    }
+    let mut parsed = Vec::with_capacity(items.len());
+    for it in &items {
+        let Some(url) = it.get("url").and_then(|u| u.as_str()) else { return bad() };
+        let method = it.get("method").and_then(|m| m.as_str()).unwrap_or("POST").to_ascii_uppercase();
+        let mut h = headers.clone();
+        if let Some(serde_json::Value::Object(ih)) = it.get("headers") {
+            for (k, v) in ih {
+                let val = match v {
+                    serde_json::Value::String(s) => s.clone(),
+                    serde_json::Value::Array(a) => a.iter().filter_map(|x| x.as_str()).collect::<Vec<_>>().join(", "),
+                    _ => continue,
+                };
+                if let (Ok(name), Ok(val)) = (
+                    axum::http::HeaderName::from_bytes(k.as_bytes()),
+                    axum::http::HeaderValue::from_str(&val),
+                ) {
+                    h.insert(name, val);
+                }
+            }
+        }
+        parsed.push((url.to_string(), method, h, it.get("body").cloned()));
+    }
+    let mut set = tokio::task::JoinSet::new();
+    for (index, (url, method, h, body)) in parsed.into_iter().enumerate() {
+        let st = st.clone();
+        set.spawn(async move {
+            let started = Instant::now();
+            let (path, query) = split_url(&url);
+            let out = match path.strip_prefix("/api/rpc/") {
+                None => Out::Fallback("batch item outside /api/rpc".into()),
+                Some(rest) => {
+                    let p = rest.trim_matches('/').replace('/', ".");
+                    let input = if method == "GET" {
+                        rpc::input_of(query_param(&query, "data").unwrap_or_default().as_bytes())
+                    } else {
+                        match &body {
+                            None => Ok(serde_json::Value::Null),
+                            Some(b) => rpc::input_of(b.to_string().as_bytes()),
+                        }
+                    };
+                    match input {
+                        Err(r) => Out::Fallback(r),
+                        Ok(input) => {
+                            let o = run(&st, &p, &h, input).await;
+                            let tag = match &o {
+                                Out::Ok(_) => "ok".to_string(),
+                                Out::Err(e) => e.code.to_string(),
+                                Out::Fallback(r) => format!("fallback ({r})"),
+                            };
+                            println!("rpc {p} {tag} {:.1}ms (batch)", started.elapsed().as_secs_f64() * 1000.0);
+                            o
+                        }
+                    }
+                }
+            };
+            let (status, hs, body) = rpc::parts(&out);
+            let mut item = serde_json::Map::new();
+            item.insert("index".into(), serde_json::json!(index));
+            if status != 207 {
+                item.insert("status".into(), serde_json::json!(status));
+            }
+            if !hs.is_empty() {
+                let m: serde_json::Map<String, serde_json::Value> =
+                    hs.into_iter().map(|(k, v)| (k.to_string(), serde_json::Value::String(v))).collect();
+                item.insert("headers".into(), serde_json::Value::Object(m));
+            }
+            item.insert("body".into(), body);
+            serde_json::Value::Object(item)
+        });
+    }
+    let mut done = Vec::new();
+    while let Some(r) = set.join_next().await {
+        if let Ok(v) = r {
+            done.push(v);
+        }
+    }
+    let (ctype, payload) = if mode == "buffered" {
+        ("application/json", serde_json::Value::Array(done).to_string())
+    } else {
+        let mut s = String::from(": \n\n");
+        for v in done {
+            s.push_str("event: message\ndata: ");
+            s.push_str(&v.to_string());
+            s.push_str("\n\n");
+        }
+        ("text/event-stream", s)
+    };
+    let mut r = Response::new(axum::body::Body::from(payload));
+    *r.status_mut() = StatusCode::MULTI_STATUS;
+    r.headers_mut().insert(axum::http::header::CONTENT_TYPE, axum::http::HeaderValue::from_static(ctype));
+    r.headers_mut().insert("x-api-rs", axum::http::HeaderValue::from_static("1"));
+    r
+}
+
+fn text(status: StatusCode, body: &'static str) -> Response {
+    let mut r = Response::new(axum::body::Body::from(body));
+    *r.status_mut() = status;
+    r.headers_mut().insert("x-api-rs", axum::http::HeaderValue::from_static("1"));
+    r
+}
+
+/// `http://host/api/rpc/a/b?data=..` → (`/api/rpc/a/b`, `data=..`).
+fn split_url(url: &str) -> (String, String) {
+    let after = url.split_once("://").map(|(_, r)| r).unwrap_or(url);
+    let path_q = after.find('/').map(|i| &after[i..]).unwrap_or("/");
+    let path_q = path_q.split('#').next().unwrap_or("");
+    match path_q.split_once('?') {
+        Some((p, q)) => (p.to_string(), q.to_string()),
+        None => (path_q.to_string(), String::new()),
+    }
+}
+
+/// The last value of `key` in a query string, decoded like `URLSearchParams`.
+fn query_param(q: &str, key: &str) -> Option<String> {
+    let mut found = None;
+    for pair in q.split('&') {
+        let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
+        let dec = |s: &str| {
+            percent_encoding::percent_decode_str(&s.replace('+', " ")).decode_utf8_lossy().into_owned()
+        };
+        if dec(k) == key {
+            found = Some(dec(v));
+        }
+    }
+    found
+}
+
+async fn healthz(State(st): State<Arc<AppState>>) -> impl IntoResponse {
+    match st.pool.get().await {
+        Ok(c) if c.query_one("select 1", &[]).await.is_ok() => (StatusCode::OK, "ok"),
+        _ => (StatusCode::SERVICE_UNAVAILABLE, "db down"),
+    }
+}
+
+/// The procedures api-rs answers, for the admin's proxy (`GET /api/rpc-ported`).
+async fn ported() -> impl IntoResponse {
+    let list: Vec<&str> = procs::PORTED.iter().chain(procs::kit_routes::ROUTES).chain(procs::kit_routes_b::ROUTES).chain(procs::kit_routes_writes::ROUTES).chain(procs::kit_routes_wave_orders::ROUTES).map(|(p, _)| *p).collect();
+    axum::Json(list)
+}
+
+#[tokio::main]
+async fn main() {
+    let url = std::env::var("DATABASE_URL")
+        .unwrap_or_else(|_| "postgres://app:app@localhost:5432/commerce".into());
+    let secret = std::env::var("AUTH_SECRET").unwrap_or_default();
+    if secret.is_empty() {
+        eprintln!("api-rs: AUTH_SECRET is not set; every cookie call answers UNAUTHORIZED");
+    }
+    let cfg: tokio_postgres::Config = url.parse().expect("DATABASE_URL");
+    let mgr = Manager::from_config(cfg, NoTls, ManagerConfig { recycling_method: RecyclingMethod::Fast });
+    let size = std::env::var("POOL").ok().and_then(|s| s.parse().ok()).unwrap_or(10);
+    let pool = Pool::builder(mgr).max_size(size).build().expect("pool");
+    let state = Arc::new(AppState { pool, secret, keys: crypto::Keyring::from_env(),
+        redis: std::env::var("REDIS_URL").ok().and_then(|u| redis::Redis::from_url(&u)),
+        owner: std::env::var("DATABASE_URL_OWNER").ok().filter(|u| !u.trim().is_empty()).and_then(|u| {
+            let cfg: tokio_postgres::Config = u.parse().ok()?;
+            let mgr = Manager::from_config(cfg, NoTls, ManagerConfig { recycling_method: RecyclingMethod::Fast });
+            Pool::builder(mgr).max_size(2).build().ok()
+        }),
+    });
+    let app = Router::new()
+        .route("/healthz", get(healthz))
+        .route("/api/rpc-ported", get(ported))
+        .route("/api/rpc/__batch__", post(rpc_batch))
+        .route("/api/rpc/{*rest}", post(rpc_post).get(rpc_get))
+        // Merchant sign-in (Better Auth compatible), `src/ba`; unported paths answer 501 fallback.
+        .route("/api/auth/{*rest}", get(ba::handle).post(ba::handle))
+        // Development sign-in code readback (404 unless DEV_LOGIN_OTP=1, never in production).
+        .route("/api/dev/otp", get(ba::devotp::handle))
+        // axum's 2 MB default would answer 413 to a profile photo near its limit
+        // (`AVATAR_DATA_URL_MAX` is 2,796,227 characters); 4 MiB covers it with its JSON.
+        .layer(axum::extract::DefaultBodyLimit::max(4 * 1024 * 1024))
+        .with_state(state);
+    let port: u16 = std::env::var("PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(4640);
+    let bind = std::env::var("BIND").unwrap_or_else(|_| "127.0.0.1".into());
+    let listener = tokio::net::TcpListener::bind(format!("{bind}:{port}")).await.expect("bind");
+    println!("api-rs listening on {bind}:{port}");
+    axum::serve(listener, app)
+        .with_graceful_shutdown(async {
+            let _ = tokio::signal::ctrl_c().await;
+        })
+        .await
+        .expect("serve");
+}

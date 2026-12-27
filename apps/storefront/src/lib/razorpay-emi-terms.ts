@@ -18,6 +18,16 @@ const KEEP_FAILED_MS = 10 * 60_000
 const WAIT_MS = 1_500
 const READ_TIMEOUT_MS = 10_000
 
+/**
+ * Razorpay's Methods API, or `RAZORPAY_API_BASE` (`methods?key_id=…` is added to it) so tests
+ * and parity runs read a local fake instead.
+ */
+function methodsUrl(keyId: string | null): string | null {
+  const url = razorpayMethodsUrl(keyId)
+  const base = process.env.RAZORPAY_API_BASE
+  return url && base && keyId ? `${base}methods?key_id=${keyId}` : url
+}
+
 type Kept = { at: number; banks: RazorpayEmiBankTerms[] | null; ok: boolean }
 
 const kept = new Map<string, Kept>()
@@ -57,7 +67,7 @@ function start(keyId: string, url: string): Promise<RazorpayEmiBankTerms[] | nul
 export async function razorpayEmiBanks(
   keyId: string | null,
 ): Promise<RazorpayEmiBankTerms[] | null> {
-  const url = razorpayMethodsUrl(keyId)
+  const url = methodsUrl(keyId)
   if (!url || !keyId) return null
   const hit = kept.get(keyId)
   if (hit && fresh(hit)) return hit.banks
@@ -69,7 +79,7 @@ export async function razorpayEmiBanks(
 
 /** The banks if this process already has them, never waiting (product tiles in lists). */
 export function keptRazorpayEmiBanks(keyId: string | null): RazorpayEmiBankTerms[] | null {
-  const url = razorpayMethodsUrl(keyId)
+  const url = methodsUrl(keyId)
   if (!url || !keyId) return null
   const hit = kept.get(keyId)
   if (hit && fresh(hit)) return hit.banks

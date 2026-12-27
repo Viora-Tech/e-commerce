@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["clientId",{"t":"str","ops":["trim",{"min":10},{"max":200}]}],["clientSecret",{"t":"str","ops":["trim",{"min":10},{"max":500}]}]]}

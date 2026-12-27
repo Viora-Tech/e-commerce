@@ -1,0 +1,1 @@
+{"t":"obj","mode":"strip","keys":[["order",{"t":"arr","el":{"t":"enum","vals":["razorpay","cashfree"]},"max":8}],["methods",{"t":"opt","inner":{"t":"rec","key":{"t":"enum","vals":["upi","card","netbanking","wallet","emi"]},"val":{"t":"enum","vals":["razorpay","cashfree"]}}}]]}

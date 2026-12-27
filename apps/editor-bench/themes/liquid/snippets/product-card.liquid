@@ -1,0 +1,23 @@
+{%- comment %}Starts on a new line (no new line at the end) so the cards sit in the grid like the MiniJinja version.{% endcomment %}
+    <div class="card" style="background:{{ settings.card_color }}">
+      <a class="card-media" href="/products/{{ product.handle }}">
+        {%- if product.image %}
+        <img src="{{ product.image.src | image_url: width: 600 | escape }}" alt="{{ product.image.alt | escape }}" width="600" height="600" loading="{% if index > 4 %}lazy{% else %}eager{% endif %}">
+        {%- endif %}
+        {%- if settings.show_badge and product.compare_at_price > product.price %}
+        <span class="badge badge--{{ settings.badge_style }}">{{ 'products.product.sale' | t }} -{{ product.compare_at_price | minus: product.price | times: 100 | divided_by: product.compare_at_price | round }}%</span>
+        {%- endif %}
+      </a>
+      <div class="card-body">
+        {%- if settings.show_vendor %}
+        <p class="card-vendor">{{ product.vendor | escape }}</p>
+        {%- endif %}
+        <a class="card-title" href="/products/{{ product.handle }}">{{ product.title | escape }}</a>
+        <p class="card-price">
+          <span class="price">{% if product.variants > 1 %}{{ 'products.product.from' | t }} {% endif %}{{ product.price | money }}</span>
+          {%- if settings.show_compare and product.compare_at_price > product.price %}
+          <s class="compare">{{ product.compare_at_price | money }}</s>
+          {%- endif %}
+        </p>
+      </div>
+    </div>

@@ -1,0 +1,42 @@
+---
+name: Product grid
+settings:
+  heading: text = "New arrivals"
+  limit: number(1..12) = 12  # Products to show
+  columns: number(1..6) = 4
+  show_vendor: checkbox = true  # Show brand
+  show_compare: checkbox = true  # Show compare-at price
+  show_badge: checkbox = true  # Show sale badge
+  show_view_all: checkbox = true  # Show View all
+  badge_style: select(solid, outline, soft) = solid
+  card_color: color = "#ffffff"  # Card colour
+  background: color = "#f4f4f5"
+---
+<section class="grid-sec" style="background:{{ background }}">
+  <div class="sec-head">
+    <h2>{{ heading }}</h2>
+    {% if show_view_all %}
+    <a href="/collections/all">{{ t("general.view_all") }}</a>
+    {% endif %}
+  </div>
+  <div class="grid" style="--cols:{{ columns }}">
+    {% for product in products[:limit] %}
+    {% include "product-card" %}
+    {% endfor %}
+  </div>
+</section>
+
+<style>
+.grid-sec { padding: 3rem 2rem; }
+.sec-head { display: flex; justify-content: space-between; align-items: baseline; }
+.grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.card { border-radius: 0.75rem; overflow: hidden; border: 0.0625rem solid #e4e4e7; }
+.card-media { position: relative; display: block; aspect-ratio: 1; background: #fafafa; }
+.card-media img { width: 100%; height: 100%; object-fit: cover; }
+.badge { position: absolute; top: 0.5rem; left: 0.5rem; font-size: 0.75rem; font-weight: 600; padding: 0.125rem 0.5rem; border-radius: 1rem; }
+.badge--solid { background: #dc2626; color: #fff; } .badge--outline { border: 0.0625rem solid #dc2626; color: #dc2626; background: #fff; } .badge--soft { background: #fee2e2; color: #991b1b; }
+.card-body { padding: 0.75rem; }
+.card-vendor { margin: 0; font-size: 0.75rem; color: #71717a; text-transform: uppercase; }
+.card-title { display: block; color: #18181b; text-decoration: none; font-weight: 500; margin: 0.25rem 0; }
+.card-price { margin: 0; } .compare { color: #a1a1aa; margin-left: 0.5rem; }
+</style>
