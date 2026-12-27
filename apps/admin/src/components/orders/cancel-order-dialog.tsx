@@ -33,6 +33,7 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { useStoreCreditReturn } from '@/hooks/use-store-credit-return'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { type CancelHandMethod, cancelConfirmLabel } from '@/lib/cancel-refund'
 import {
   type CancellationChargeDraft,
   CHARGE_OFF,
@@ -41,6 +42,7 @@ import {
 } from '@/lib/cancellation-charge'
 import CancellationChargeField from './cancellation-charge-field'
 import { methodLabel, type OrderDetail } from './order-detail-types'
+import RefundedAnotherWayFields from './refunded-another-way-fields'
 
 type CancelOrderDialogProps = {
   /** The order to cancel; null keeps the dialog closed. */
@@ -87,8 +89,10 @@ const today = () => {
 
 /**
  * "Cancel order", laid out as Shopify's (owner, 2 Nov 2026): how the money goes back first (the
- * original payment, store credit with or without an expiry date, recorded by hand, or later),
- * then the reason, a staff note, and restock / email checkboxes. In the shared dialog shell.
+ * original payment, store credit with or without an expiry date, already refunded another way
+ * with its method and reference, or later), one line each, then the folded cancellation charge,
+ * the reason, a staff note, and restock / email checkboxes. The red button says what happens
+ * (owner, 27 Dec 2026). In the shared dialog shell.
  */
 export default function CancelOrderDialog({
   order,
@@ -115,6 +119,8 @@ export default function CancelOrderDialog({
   const [expiresOn, setExpiresOn] = useState('')
   const [backExpiresOn, setBackExpiresOn] = useState('')
   const [charge, setCharge] = useState<CancellationChargeDraft>(CHARGE_OFF)
+  const [handMethod, setHandMethod] = useState<CancelHandMethod>('upi')
+  const [handReference, setHandReference] = useState('')
   const [busy, setBusy] = useState(false)
   const [optionsFailed, setOptionsFailed] = useState(false)
   /** Bumped by Try again when the refund choices did not load. */
@@ -130,6 +136,8 @@ export default function CancelOrderDialog({
     setExpires(false)
     setExpiresOn('')
     setCharge(CHARGE_OFF)
+    setHandMethod('upi')
+    setHandReference('')
     setOptions(null)
   }, [order])
 
@@ -174,6 +182,9 @@ export default function CancelOrderDialog({
         refund,
         ...(chargeOn ? { cancellationCharge: chargeInput(charge) } : {}),
         ...(label && (alsoLabel || labelRequired) ? { cancelShipmentId: label.id } : {}),
+        ...(refund === 'manual'
+          ? { refundMethod: handMethod, refundReference: handReference.trim() || undefined }
+          : {}),
         ...(refund === 'store_credit' && expires && expiresOn
           ? { storeCreditExpiresOn: expiresOn }
           : {}),
@@ -197,33 +208,33 @@ export default function CancelOrderDialog({
   // Everything is packed under the label: the order cannot be cancelled without it.
   const labelRequired = Boolean(label && order && !canStaffCancel(order))
   const reasonItems = Object.entries(copy.reasons).map(([value, label]) => ({ value, label }))
-  const amount = options ? fmt.money(options.refundablePaise) : ''
-  const via = (options?.providers ?? []).map((p) => methodLabel(p, detail)).join(', ')
-  const offlineOnly = (options?.providers ?? []).every((p) => OFFLINE_PROVIDERS.has(p))
-  const routes: { id: RefundRoute; label: string; hint: string }[] = options
-    ? [
-        ...(options.original && !offlineOnly
-          ? [
-              {
-                id: 'original' as const,
-                label: routeCopy.original(via),
-                hint: routeCopy.amount(amount),
-              },
-            ]
-          : []),
-        { id: 'store_credit', label: routeCopy.storeCredit, hint: routeCopy.amount(amount) },
-        // By hand only when the money cannot go back by itself (cash on delivery, old gateways).
-        ...(!options.original || offlineOnly
-          ? [{ id: 'manual' as const, label: routeCopy.manual, hint: routeCopy.manualHint }]
-          : []),
-        { id: 'none', label: copy.later, hint: copy.laterHint },
-      ]
-    : []
   // The charge applies only when money goes back now ("Later" keeps everything anyway).
   const canCharge = Boolean(options && options.refundablePaise > 0 && route !== 'none')
   const chargeOn = canCharge && charge.on
-  const chargeInvalid =
-    chargeOn && previewChargePaise(charge, options?.refundablePaise ?? 0) === null
+  const chargePaise = chargeOn ? previewChargePaise(charge, options?.refundablePaise ?? 0) : 0
+  const chargeInvalid = chargeOn && chargePaise === null
+  // What goes back now, after a valid charge: shown on each row and on the red button.
+  const refundPaise = options ? options.refundablePaise - (chargePaise ?? 0) : 0
+  const amount = options ? fmt.money(refundPaise) : ''
+  const via = (options?.providers ?? []).map((p) => methodLabel(p, detail)).join(', ')
+  const offlineOnly = (options?.providers ?? []).every((p) => OFFLINE_PROVIDERS.has(p))
+  // One line each (owner, 27 Dec 2026): the choice on the left, what it gives back on the right.
+  const routes: { id: RefundRoute; label: string; side: string }[] = options
+    ? [
+        ...(options.original && !offlineOnly
+          ? [{ id: 'original' as const, label: routeCopy.original(via), side: amount }]
+          : []),
+        { id: 'store_credit', label: routeCopy.storeCredit, side: amount },
+        // Money the merchant already sent back by UPI, bank or cash: only recorded here.
+        { id: 'manual', label: copy.anotherWay, side: amount },
+        { id: 'none', label: copy.later, side: copy.laterShort },
+      ]
+    : []
+  const confirmLabel = cancelConfirmLabel(copy, {
+    route,
+    refundAmount: options && options.refundablePaise > 0 && !chargeInvalid ? amount : null,
+    methodLabel: detail.refundDialog.methods[handMethod],
+  })
   const expiryItems = [
     { value: 'never', label: copy.noExpiry },
     { value: 'date', label: copy.addExpiry },
@@ -252,19 +263,29 @@ export default function CancelOrderDialog({
                 {routes.map((r) => (
                   <div
                     key={r.id}
-                    className="rounded-lg border border-border px-3 py-2.5 has-data-checked:border-primary"
+                    className="rounded-lg border border-border px-3 py-2 has-data-checked:border-primary"
                   >
-                    <label htmlFor={`cancel-refund-${r.id}`} className="flex items-start gap-3">
-                      <RadioGroupItem
-                        id={`cancel-refund-${r.id}`}
-                        value={r.id}
-                        className="mt-0.5"
-                      />
-                      <span className="flex flex-col gap-0.5 text-body">
-                        <span className="text-ink-strong">{r.label}</span>
-                        <span className="text-caption text-muted-foreground">{r.hint}</span>
+                    <Label
+                      htmlFor={`cancel-refund-${r.id}`}
+                      className="flex items-center gap-3 font-normal"
+                    >
+                      <RadioGroupItem id={`cancel-refund-${r.id}`} value={r.id} />
+                      <span className="min-w-0 flex-1 text-body text-ink-strong">
+                        {r.label}
                       </span>
-                    </label>
+                      <span className="shrink-0 text-body tabular-nums text-muted-foreground">
+                        {r.side}
+                      </span>
+                    </Label>
+                    {r.id === 'manual' && route === 'manual' ? (
+                      <RefundedAnotherWayFields
+                        method={handMethod}
+                        onMethod={setHandMethod}
+                        reference={handReference}
+                        onReference={setHandReference}
+                        disabled={busy}
+                      />
+                    ) : null}
                     {/* Shopify's store credit choice: no expiry, or a last day picked here. */}
                     {r.id === 'store_credit' && route === 'store_credit' ? (
                       <div className="mt-2 flex flex-col gap-2 pl-7 sm:flex-row sm:items-center">
@@ -328,7 +349,7 @@ export default function CancelOrderDialog({
               <FieldLabel>{copy.refundHeading}</FieldLabel>
               <div className="flex flex-col gap-2">
                 {REFUND_ROW_SKELETONS.map((key) => (
-                  <Skeleton key={key} className="h-15 w-full rounded-lg" />
+                  <Skeleton key={key} className="h-10 w-full rounded-lg" />
                 ))}
               </div>
             </Field>
@@ -434,7 +455,7 @@ export default function CancelOrderDialog({
               }
             >
               <CancelCircle aria-hidden="true" />
-              {copy.confirm}
+              {confirmLabel}
             </Button>
           </DialogFooter>
         </form>
