@@ -9,6 +9,15 @@
 import { appendFile } from 'node:fs/promises'
 import path from 'node:path'
 
+// The own editor's field list is built from the section configs (admin's field-manifest.ts),
+// which is marked `server-only`; that guard only matters inside Next, so it loads as empty here.
+Bun.plugin({
+  name: 'server-only-shim',
+  setup(b) {
+    b.onLoad({ filter: /server-only[\\/]index\.js$/ }, () => ({ contents: 'export {}', loader: 'js' }))
+  },
+})
+
 const dist = path.resolve(import.meta.dir, '../dist')
 const api = process.env.ADMIN_API_URL ?? 'http://localhost:3200'
 const port = Number(process.env.PORT ?? 3300)
@@ -25,6 +34,7 @@ Bun.serve({
   port,
   async fetch(req) {
     const url = new URL(req.url)
+    if (url.pathname === '/api/own-editor/fields' && req.method === 'GET') return ownEditorFields(req, url)
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/uploads/')) {
       // Buffered once so a hand-back can be replayed with the same body.
       const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await req.arrayBuffer()
@@ -59,6 +69,8 @@ Bun.serve({
   },
 })
 console.log(`admin-spa on http://localhost:${port} (API ${api})`)
+// Warm the own editor's field list now, so the first editor open does not wait for it.
+setTimeout(() => { manifest ??= import(path.resolve(import.meta.dir, '../../admin/src/lib/own-editor/field-manifest.ts')) }, 0)
 
 type Item = { index: number; status?: number; headers?: Record<string, string>; body?: unknown }
 
@@ -122,4 +134,23 @@ async function batch(req: Request, url: URL, body: ArrayBuffer): Promise<Respons
   let out = ': \n\n'
   for (const item of items) out += `event: message\ndata: ${JSON.stringify(item)}\n\n`
   return new Response(out, { headers: { 'content-type': 'text/event-stream' } })
+}
+
+const LIST = /^[a-z0-9-]{1,60}(,[a-z0-9-]{1,60}){0,40}$/
+const listOf = (value: string | null) => (value && LIST.test(value) ? value.split(',') : [])
+let manifest: Promise<{ fieldManifest: (apps: string[], packs: string[]) => string }> | undefined
+
+/**
+ * `/api/own-editor/fields` as the Next route answered it: signed-in members only (the session is
+ * checked on the API server), JSON of the section fields for these apps and theme packs.
+ */
+async function ownEditorFields(req: Request, url: URL): Promise<Response> {
+  const session = await fetch(new URL('/api/auth/get-session', api), { headers: req.headers })
+  const signedIn = session.ok && (await session.text()).trim() !== 'null'
+  if (!signedIn) return new Response('Unauthorized', { status: 401 })
+  manifest ??= import(path.resolve(import.meta.dir, '../../admin/src/lib/own-editor/field-manifest.ts'))
+  const body = (await manifest).fieldManifest(listOf(url.searchParams.get('apps')), listOf(url.searchParams.get('packs')))
+  return new Response(body, {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'private, max-age=3600' },
+  })
 }
