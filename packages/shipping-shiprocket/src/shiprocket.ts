@@ -458,11 +458,15 @@ export class ShiprocketProvider implements ShippingProvider {
       this.buildOrderPayload(input),
     )
     if (!order.shipment_id) {
-      throw new CourierError(
-        'rejected',
-        this.id,
-        `Shiprocket rejected the order: ${order.message || 'no detail returned'}`,
-      )
+      const said = order.message || 'no detail returned'
+      const place = input.pickupLocationName || this.config.pickupLocationName
+      throw new CourierError('rejected', this.id, `Shiprocket rejected the order: ${said}`, {
+        reason: order.message || undefined,
+        // "Wrong Pickup location entered": the admin explains where the exact nickname is.
+        ...(/pickup location/i.test(said) && place
+          ? { detail: { code: 'no_pickup_location' as const, pickupLocationName: place } }
+          : {}),
+      })
     }
     return order
   }

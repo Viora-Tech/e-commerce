@@ -206,9 +206,18 @@ export async function courierFetch(
   try {
     const response = await fetchImpl(url, { ...rest, signal: AbortSignal.timeout(timeoutMs) })
     if (response.status === 401 || response.status === 403) {
-      throw new CourierError('auth', provider, `${provider} rejected the credentials.`, {
-        status: response.status,
-      })
+      // A 401/403 is not always the login: a courier also answers 403 for a shipment that is
+      // not in this account, or a step the plan does not allow. Show its own words when it
+      // gives any, so staff are not sent to re-type a password that works.
+      const reason = (await readRefusal(response)).reason
+      throw new CourierError(
+        'auth',
+        provider,
+        reason
+          ? `${provider} refused the request (HTTP ${response.status}): ${reason}`
+          : `${provider} rejected the credentials.`,
+        { status: response.status, reason },
+      )
     }
     if (response.status === 429) {
       throw new CourierError('rate_limited', provider, `${provider} is rate limiting us.`, {

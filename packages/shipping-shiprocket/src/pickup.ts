@@ -22,6 +22,10 @@ type GeneratePickupResponse = {
 
 type Post = <T>(path: string, body: unknown) => Promise<T>
 
+/** Shiprocket's words for a parcel that already has a pickup ("Already in Pickup Queue"). */
+const alreadyOnPickup = (said: string | undefined) =>
+  !!said && /already\b.*\b(pickup|queue|scheduled|generated)|pickup.*already/i.test(said)
+
 /** Shiprocket took the pickup request. */
 const pickupTaken = (r: GeneratePickupResponse | undefined) => Number(r?.pickup_status) === 1
 
@@ -58,11 +62,22 @@ export async function scheduleShiprocketPickup(
         : 'Pick the parcels to be picked up.',
     )
   }
-  const r = await post<GeneratePickupResponse>(GENERATE_PICKUP, {
-    shipment_id: parcels.map((p) => Number(p.providerRef)),
-  })
+  const ids = parcels.map((p) => Number(p.providerRef))
+  const fallbackId = parcels.map((p) => p.waybill).join(', ')
+  let r: GeneratePickupResponse
+  try {
+    r = await post<GeneratePickupResponse>(GENERATE_PICKUP, { shipment_id: ids })
+  } catch (error) {
+    // Asked again for a parcel Shiprocket already has on a pickup (the ask at booking went
+    // through): that is done, not a failure.
+    if (error instanceof CourierError && alreadyOnPickup(error.reason)) {
+      return { providerPickupId: fallbackId }
+    }
+    throw error
+  }
   if (!pickupTaken(r)) {
     const said = (r?.message || r?.response?.data || '').trim()
+    if (alreadyOnPickup(said)) return { providerPickupId: fallbackId }
     throw new CourierError(
       'rejected',
       provider,
@@ -71,8 +86,6 @@ export async function scheduleShiprocketPickup(
     )
   }
   return {
-    providerPickupId:
-      r.response?.pickup_token_number?.toString().trim() ||
-      parcels.map((p) => p.waybill).join(', '),
+    providerPickupId: r.response?.pickup_token_number?.toString().trim() || fallbackId,
   }
 }

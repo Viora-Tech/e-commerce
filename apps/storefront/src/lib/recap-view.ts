@@ -2,9 +2,11 @@ import 'server-only'
 import { settingsSecret } from '@commerce/config'
 import {
   buildRecapStory,
+  linkExpiry,
   type RecapStory,
   recapFacts,
   sampleRecapFacts,
+  signRecapToken,
   storeCheckoutLook,
   verifyRecapToken,
   yearRecapState,
@@ -61,5 +63,35 @@ export async function loadRecap(storeId: string, token: string): Promise<RecapLo
         preview: verified.purpose === 'recap-preview',
       },
     } as const
+  })
+}
+
+export type RecapStart =
+  | { kind: 'ready'; token: string }
+  | { kind: 'none'; year: number }
+  | { kind: 'ended' }
+  | { kind: 'off' }
+
+/**
+ * `/recap` for a signed-in shopper: their own private link, signed now with the same end date as
+ * the sent links, so the page and its share card work as if it came in the message. No thank-you
+ * code is made here: codes go out with the message only (`core/src/recap/send.ts`).
+ */
+export async function recapStartFor(storeId: string, customerId: string): Promise<RecapStart> {
+  return inStore(storeId, async (tx) => {
+    const { installed, settings } = await yearRecapState(tx, storeId)
+    if (!installed) return { kind: 'off' } as const
+    if (!settings.enabled) return { kind: 'ended' } as const
+    const facts = await recapFacts({ tx, storeId }, { customerId, year: settings.year })
+    const expiresAt = linkExpiry(settings.linkEndsOn, facts.timeZone)
+    if (expiresAt.getTime() <= Date.now()) return { kind: 'ended' } as const
+    if (buildRecapStory(facts, settings).kind === 'none') {
+      return { kind: 'none', year: settings.year } as const
+    }
+    const token = signRecapToken(
+      { purpose: 'recap', storeId, customerId, year: settings.year, expiresAt },
+      settingsSecret(),
+    )
+    return { kind: 'ready', token } as const
   })
 }
