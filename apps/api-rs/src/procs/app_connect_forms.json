@@ -529,5 +529,9 @@
  {
   "id": "quantity-breaks",
   "form": null
+ },
+ {
+  "id": "year-recap",
+  "form": null
  }
 ]
