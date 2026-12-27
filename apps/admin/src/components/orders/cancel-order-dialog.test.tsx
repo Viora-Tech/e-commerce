@@ -41,7 +41,8 @@ function deferred<T>() {
   return { promise, resolve, reject }
 }
 
-const confirmButton = () => screen.getByRole('button', { name: 'Cancel order' })
+/** The red button: its words say what will happen ("Cancel and refund ₹499"). */
+const confirmButton = () => screen.getByRole('button', { name: /^Cancel( order|,| and)/ })
 
 beforeEach(() => {
   orders.refundOptions.mockReset().mockResolvedValue(options)
@@ -98,5 +99,46 @@ describe('CancelOrderDialog', { timeout: 20_000 }, () => {
 
     pending.resolve(undefined)
     await waitFor(() => expect(onDone).toHaveBeenCalled())
+  })
+
+  it('says on the red button what happens: a refund to the original payment, or nothing now', async () => {
+    const user = userEvent.setup()
+    render(<CancelOrderDialog order={order} onClose={() => undefined} onDone={() => undefined} />)
+    await waitFor(() => expect(confirmButton().textContent).toMatch(/^Cancel and refund ₹499/))
+
+    await user.click(screen.getByRole('radio', { name: /Later/ }))
+    expect(confirmButton().textContent).toBe('Cancel order')
+  })
+
+  it('records a refund already sent by UPI with its reference (27 Dec 2026)', async () => {
+    const user = userEvent.setup()
+    const onDone = vi.fn()
+    render(<CancelOrderDialog order={order} onClose={() => undefined} onDone={onDone} />)
+    await waitFor(() => expect((confirmButton() as HTMLButtonElement).disabled).toBe(false))
+    expect(screen.queryByLabelText('Reference number (optional)')).toBeNull()
+
+    await user.click(screen.getByRole('radio', { name: /Already refunded another way/ }))
+    await user.type(screen.getByLabelText('Reference number (optional)'), ' 4321UTR ')
+    expect(confirmButton().textContent).toBe('Cancel, refund recorded (UPI)')
+
+    await user.click(confirmButton())
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(orders.cancel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        refund: 'manual',
+        refundMethod: 'upi',
+        refundReference: '4321UTR',
+      }),
+    )
+  })
+
+  it('keeps the cancellation charge folded until it is opened', async () => {
+    const user = userEvent.setup()
+    render(<CancelOrderDialog order={order} onClose={() => undefined} onDone={() => undefined} />)
+    const fold = await screen.findByRole('button', { name: /Keep a cancellation charge/ })
+    expect(screen.queryByRole('switch')).toBeNull()
+
+    await user.click(fold)
+    expect(screen.getByRole('switch')).toBeTruthy()
   })
 })

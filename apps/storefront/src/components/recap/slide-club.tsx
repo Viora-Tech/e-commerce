@@ -1,49 +1,38 @@
-import { RECAP_BIG, RECAP_CARD, RECAP_HEADING, RECAP_VIOLET_TEXT } from '@/lib/recap-classes'
-import RecapEyebrow from './recap-eyebrow'
+import { RECAP_BODY, RECAP_HEADING, RECAP_MUTED } from '@/lib/recap-classes'
+import { recapDay } from '@/lib/recap-format'
+import RecapDotGrid from './recap-dot-grid'
 import RecapSlideFrame from './recap-slide-frame'
 import type { SlideProps } from './slide-types'
 
-/** One-order story, slide 2: how many new shoppers joined, and who else picked their brand or city. */
+/**
+ * One-order story, slide 2: "You weren't alone." over a field of dots with one violet "you".
+ * The count is the shoppers of their brand, else the orders to their city, else the store's new
+ * shoppers ("same product" counts are not recorded).
+ */
 export default function SlideClub({ slide, view, copy }: SlideProps<'club'>) {
-  const { year } = view.story
+  const c = copy.club
+  const line = slide.brand
+    ? c.brand(slide.brand.shoppers, slide.brand.name)
+    : slide.city
+      ? c.city(slide.city.orders, slide.city.name)
+      : c.store(slide.newCustomers, view.storeName)
+  const pick = view.story.slides.find((s) => s.id === 'pick')
   return (
     <RecapSlideFrame
-      eyebrow={<RecapEyebrow tone="gold">{copy.club.eyebrow}</RecapEyebrow>}
-      hero={
-        <div className="flex h-full w-full flex-col justify-center">
-          <p className={`${RECAP_BIG} ${RECAP_VIOLET_TEXT} text-[9rem] lg:text-[16rem]`}>
-            {slide.newCustomers.toLocaleString('en-IN')}
-          </p>
-          <p className="mt-3 max-w-[20rem] text-[1rem] font-medium text-recap-text lg:hidden">
-            {copy.club.line(view.storeName, year)}
-          </p>
-          <p className="mt-3 hidden text-[0.9375rem] text-recap-muted lg:block">
-            {copy.club.newJoined(year)}
-          </p>
-        </div>
+      head={
+        <>
+          <h2 className={RECAP_HEADING}>{c.heading}</h2>
+          <p className={RECAP_BODY}>{line}</p>
+        </>
       }
+      picture={<RecapDotGrid you={c.you} label={c.dotsLabel} />}
     >
-      <h2 className={`${RECAP_HEADING} hidden lg:block`}>
-        {copy.club.wide(slide.newCustomers, view.storeName)}
-      </h2>
-      {slide.brand ? (
-        <div className={`${RECAP_CARD} flex items-center gap-4`}>
-          <p className="font-recap-display text-[2rem] font-black text-recap-gold">
-            {slide.brand.shoppers}
+      {pick?.id === 'pick' && pick.deliveredInDays !== null ? (
+        <div>
+          <p className="font-recap-body text-[0.875rem] font-medium text-recap-text">
+            {c.delivered(pick.deliveredInDays)}
           </p>
-          <p className="text-[0.875rem] leading-snug text-recap-text/85">
-            {copy.club.brand(slide.brand.name)}
-          </p>
-        </div>
-      ) : null}
-      {slide.city ? (
-        <div className={`${RECAP_CARD} flex items-center gap-4`}>
-          <p className="font-recap-display text-[2rem] font-black text-recap-gold">
-            {slide.city.orders}
-          </p>
-          <p className="text-[0.875rem] leading-snug text-recap-text/85">
-            {copy.club.city(slide.city.name)}
-          </p>
+          <p className={RECAP_MUTED}>{c.ordered(recapDay(pick.orderedOn))}</p>
         </div>
       ) : null}
     </RecapSlideFrame>

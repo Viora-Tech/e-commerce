@@ -1,5 +1,11 @@
 import { settingsSecret } from '@commerce/config'
-import { ORDER_CANCEL_REASONS, OrderEditSchema, permissions, REFUND_ROUTES } from '@commerce/core'
+import {
+  ORDER_CANCEL_REASONS,
+  OrderEditSchema,
+  permissions,
+  REFUND_METHODS,
+  REFUND_ROUTES,
+} from '@commerce/core'
 import { z } from 'zod'
 import { type AlsoNeeds, can, inputField } from '../procedures'
 import { storeRegistries } from '../services/apps.service'
@@ -16,6 +22,8 @@ import {
 const refundRoute = z.enum(REFUND_ROUTES)
 /** An edit's refund: store credit is offered on cancel only for now. */
 const editRefundRoute = refundRoute.exclude(['store_credit'])
+/** How money already sent back by hand went (store credit is its own route). */
+const manualRefundMethod = z.enum(REFUND_METHODS).exclude(['store_credit'])
 
 /**
  * Money going back is its own grant (`orders.refund`, and its "Needs approval" tick), on top of
@@ -86,6 +94,14 @@ export const orderEditRoutes = {
          * spent from (`storeCredit.getOrderExpiry` gives the date to pre-fill).
          */
         returnedCreditExpiresOn: z.iso.date().nullish(),
+        /**
+         * With refund `manual` ("Already refunded another way"): how the money already went
+         * back (UPI, bank transfer, cash, ...), stored on the refund like the payment card's
+         * Refund dialog. Ignored with any other route.
+         */
+        refundMethod: manualRefundMethod.optional(),
+        /** With refund `manual`: the UPI / bank reference, on the refund's reason and the timeline. */
+        refundReference: z.string().trim().max(80).optional(),
         /**
          * The Orders list's bulk "Cancel orders" (#1408): refused with BAD_REQUEST (code
          * ORDER_NEEDS_REFUND_DECISION) unless the order has nothing to refund.

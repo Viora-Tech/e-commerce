@@ -24,9 +24,18 @@ export const orderCancelContent = {
   refundHeading: 'Refund payment',
   later: 'Later',
   laterHint: 'Nothing goes back now. You can refund from the payment card any time.',
+  /** The one-line row's right side for Later (owner, 27 Dec 2026: compact refund rows). */
+  laterShort: 'Nothing now',
+  /** Money already sent back by hand (UPI, bank, cash): cancel and record it (27 Dec 2026). */
+  anotherWay: 'Already refunded another way',
+  anotherWayMethod: 'How you refunded',
+  anotherWayReference: 'Reference number (optional)',
+  anotherWayReferencePlaceholder: 'UPI or bank reference',
   /** "Keep a cancellation charge" (owner, 22 Dec 2026): part stays, the rest goes back. */
   charge: {
     toggle: 'Keep a cancellation charge',
+    /** The folded header's right side once a valid charge is set. */
+    kept: (amount: string) => `${amount} kept`,
     hint: 'Keep part of the payment and refund the rest.',
     percent: 'Percent',
     amount: 'Amount',
@@ -65,6 +74,10 @@ export const orderCancelContent = {
   nothingToRefund: 'Nothing was paid, so there is nothing to refund.',
   optionsFailed: 'Could not load how the money can go back.',
   confirm: 'Cancel order',
+  /** The red button says what happens (owner, 27 Dec 2026). */
+  confirmRefund: (amount: string) => `Cancel and refund ${amount}`,
+  confirmCredit: (amount: string) => `Cancel and give ${amount} store credit`,
+  confirmRecorded: (method: string) => `Cancel, refund recorded (${method})`,
   keep: 'Keep order',
   done: 'Order cancelled',
   failed: 'Could not cancel the order',

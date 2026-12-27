@@ -68,7 +68,14 @@ export type RecapProduct = {
 export type HourBucket = 'early' | 'lunch' | 'evening' | 'night'
 
 export type RecapSlide =
-  | { id: 'intro'; image: string | null }
+  | {
+      id: 'intro'
+      image: string | null
+      /** Days of the year (0 = 1 January, store time) with at least one order, ascending. */
+      orderDays: number[]
+      /** 365 or 366. */
+      daysInYear: number
+    }
   | {
       id: 'orders'
       orders: number
@@ -87,6 +94,8 @@ export type RecapSlide =
       newToYou: number
       /** Up to 4 brand names for the chips; empty when only one brand. */
       brands: string[]
+      /** Up to 4 brands with the items bought from each, most first (the top brand included). */
+      brandUnits: { name: string; units: number }[]
     }
   | { id: 'saved'; savedPaise: number; discountPaise: number; image: string | null }
   | { id: 'hour'; hour: number; bucket: HourBucket; hours: number[] }
@@ -200,6 +209,7 @@ function brandSlide(facts: RecapFacts, items: number): RecapSlide | null {
     brandsTried: ranked.length,
     newToYou,
     brands: ranked.length > 1 ? ranked.slice(0, 4).map(([v]) => v) : [],
+    brandUnits: ranked.slice(0, 4).map(([name, n]) => ({ name, units: n })),
   }
 }
 
@@ -241,6 +251,23 @@ function sinceSlide(facts: RecapFacts): RecapSlide | null {
     dots,
     points: facts.points && facts.points > 0 ? facts.points : null,
   }
+}
+
+/** 365 or 366. */
+const daysIn = (year: number) => (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 86_400_000
+
+/** The days of the year with an order, in store time (0 = 1 January). */
+function orderDaysOf(facts: RecapFacts): number[] {
+  const start = Date.UTC(facts.year, 0, 1)
+  const days = new Set<number>()
+  for (const o of facts.orders) {
+    const d = wallClock(o.placedAt, facts.timeZone)
+    const day = Math.floor(
+      (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - start) / 86_400_000,
+    )
+    if (day >= 0 && day < daysIn(facts.year)) days.add(day)
+  }
+  return [...days].sort((a, b) => a - b)
 }
 
 function monthsOf(facts: RecapFacts): number[] {
@@ -324,7 +351,12 @@ export function buildRecapStory(facts: RecapFacts, settings: YearRecapSettings):
   const since = sinceSlide(facts)
   const rank = settings.showRank ? rankStep(facts.topPercent) : null
   const slides: (RecapSlide | null)[] = [
-    { id: 'intro', image: product?.image ?? null },
+    {
+      id: 'intro',
+      image: product?.image ?? null,
+      orderDays: orderDaysOf(facts),
+      daysInYear: daysIn(facts.year),
+    },
     { id: 'orders', orders, items, months, busiestMonth: busiest },
     product ? { id: 'product', ...product } : null,
     brand,

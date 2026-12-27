@@ -118,6 +118,45 @@ describe('buildRecapStory', () => {
     expect(brand).toMatchObject({ name: 'Pulsar', unitsFromBrand: 3, brandsTried: 2, newToYou: 1 })
   })
 
+  it('counts the items from each brand for the brand blocks', () => {
+    const brand = buildRecapStory(facts(), settings).slides.find((s) => s.id === 'brand')
+    expect(brand).toMatchObject({
+      brandUnits: [
+        { name: 'Pulsar', units: 3 },
+        { name: 'Wooting', units: 1 },
+      ],
+    })
+  })
+
+  it('marks the order days of the year in store time for the day ring', () => {
+    const intro = buildRecapStory(
+      facts({
+        orders: [
+          ...facts().orders,
+          // 31 Dec 20:00 UTC is 1 Jan 2027 in Kolkata: not a day of 2026.
+          {
+            placedAt: at('2026-12-31T20:00:00Z'),
+            items: 1,
+            discountPaise: 0,
+            deliveredAt: null,
+            city: null,
+          },
+          // A second order on 14 March counts once.
+          {
+            placedAt: at('2026-03-14T05:00:00Z'),
+            items: 1,
+            discountPaise: 0,
+            deliveredAt: null,
+            city: null,
+          },
+        ],
+      }),
+      settings,
+    ).slides.find((s) => s.id === 'intro')
+    // 14 Mar = day 72, 20 Mar = 78, 2 Jul = 182 (2026 is not a leap year).
+    expect(intro).toMatchObject({ orderDays: [72, 78, 182], daysInYear: 365 })
+  })
+
   it('hides the rank slide outside the top quarter and when turned off', () => {
     expect(ids(facts({ topPercent: null }))).not.toContain('rank')
     expect(ids(facts(), { ...settings, showRank: false })).not.toContain('rank')

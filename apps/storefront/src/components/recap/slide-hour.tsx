@@ -1,63 +1,38 @@
-import {
-  RECAP_BIG,
-  RECAP_CARD,
-  RECAP_GOLD_TEXT,
-  RECAP_HEADING,
-  RECAP_VIOLET_TEXT,
-} from '@/lib/recap-classes'
-import RecapEyebrow from './recap-eyebrow'
-import RecapGlow from './recap-glow'
+import { hourBucket } from '@commerce/core/recap'
+import { cn } from '@commerce/ui/lib/utils'
+import { RECAP_BODY, RECAP_HEADING, RECAP_MUTED } from '@/lib/recap-classes'
+import RecapHourRing from './recap-hour-ring'
 import RecapSlideFrame from './recap-slide-frame'
 import type { SlideProps } from './slide-types'
 
-/** Slide 6: the hour most orders came in, the bucket's name ("Night owl") and 24 hour bars. */
-export default function SlideHour({ slide, copy }: SlideProps<'hour'>) {
-  const most = Math.max(1, ...slide.hours)
-  const words = copy.hour.lines[slide.bucket]
-  const night = slide.bucket === 'night' || slide.bucket === 'evening'
+/**
+ * Slide 6, "Shopper type": a clock of orders per hour, the type the busiest hours earn ("Night
+ * Owl", fixed rules in `hourBucket`) and how many orders earned it.
+ */
+export default function SlideHour({ slide, view, copy }: SlideProps<'hour'>) {
+  const time = `${copy.hour.hourNumber(slide.hour)} ${copy.hour.amPm(slide.hour)}`
+  const type = copy.hour.types[slide.bucket]
+  const inBucket = slide.hours.reduce((n, c, h) => (hourBucket(h) === slide.bucket ? n + c : n), 0)
   return (
     <RecapSlideFrame
-      eyebrow={<RecapEyebrow>{copy.hour.eyebrow}</RecapEyebrow>}
-      hero={
-        <div className="relative flex h-full w-full items-end justify-center gap-4 pb-6">
-          <RecapGlow
-            kind="gold"
-            className="right-[8%] top-[6%] h-[12rem] w-[12rem] lg:h-[18rem] lg:w-[18rem]"
-          />
-          <div
-            aria-hidden
-            className={`absolute right-[14%] top-[10%] size-[7.5rem] rounded-full lg:size-[11rem] ${night ? 'bg-linear-to-br from-[#ffe7b0] to-recap-gold shadow-[inset_-1.75rem_-0.75rem_0_0_rgba(20,12,34,0.95)]' : 'bg-linear-to-br from-[#ffe7b0] to-recap-gold'}`}
-          />
-          <p className={`${RECAP_BIG} ${RECAP_VIOLET_TEXT} relative text-[11rem] lg:text-[20rem]`}>
-            {copy.hour.hourNumber(slide.hour)}
+      pictureFirst
+      head={<h2 className={RECAP_HEADING}>{copy.hour.heading(type)}</h2>}
+      picture={
+        <RecapHourRing hours={slide.hours} label={copy.hour.ringLabel(time)}>
+          <p className="font-recap-body text-[1.75rem] font-semibold tracking-[-0.03em] text-recap-text lg:text-[2.75rem]">
+            {time}
           </p>
-          <p className={`${RECAP_BIG} ${RECAP_GOLD_TEXT} relative pb-4 text-[3rem] lg:text-[5rem]`}>
-            {copy.hour.amPm(slide.hour)}
-          </p>
-        </div>
+          <p className={RECAP_MUTED}>{copy.hour.mostOrders}</p>
+        </RecapHourRing>
       }
     >
-      <h2 className={`${RECAP_HEADING} hidden lg:block`}>{words.line}</h2>
-      <p className="text-[1rem] font-medium leading-snug text-recap-text lg:hidden">
-        {words.line} {words.tag}
-      </p>
-      <p className="hidden text-[0.9375rem] text-recap-muted lg:block">{words.tag}</p>
-      <div className={RECAP_CARD}>
-        <div className="flex h-[3.5rem] items-end gap-[0.1875rem]">
-          {slide.hours.map((n, h) => (
-            <div
-              // biome-ignore lint/suspicious/noArrayIndexKey: the 24 hours of a day never move.
-              key={h}
-              className={`flex-1 rounded-full ${n === 0 ? 'bg-white/20' : h === slide.hour ? 'bg-recap-gold' : 'bg-recap-violet'}`}
-              style={{ height: n > 0 ? `${Math.max(16, (n / most) * 100)}%` : '0.1875rem' }}
-            />
-          ))}
-        </div>
-        <div className="mt-2 flex justify-between text-[0.5625rem] text-recap-muted">
-          {copy.hour.axis.map((a) => (
-            <span key={a}>{a}</span>
-          ))}
-        </div>
+      <div className="flex flex-col gap-1">
+        <p className="font-recap-body text-[0.8125rem] font-medium text-recap-text">
+          {copy.hour.earned}
+        </p>
+        <p className={cn(RECAP_BODY, 'text-[0.875rem]')}>
+          {copy.hour.earnedLine(inBucket, view.story.orders, slide.bucket)}
+        </p>
       </div>
     </RecapSlideFrame>
   )

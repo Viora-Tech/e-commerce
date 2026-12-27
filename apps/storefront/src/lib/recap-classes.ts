@@ -1,21 +1,24 @@
-/** Class strings the Year recap slides share (Figma "Year recap 2026" type and surfaces). */
+/** Class strings the Year recap slides share (Figma "Year recap 2026", "8 · Calm data style"). */
 
-/** A hero number or word: Figtree Black, tight. */
-export const RECAP_BIG = 'font-recap-display font-black leading-[0.82] tracking-[-0.05em]'
-/** Lavender to violet fill on big type. */
-export const RECAP_VIOLET_TEXT =
-  'bg-linear-to-b from-[#f4ecff] via-[#c9b0f2] to-recap-violet bg-clip-text text-transparent'
-/** Cream to gold fill on big type. */
-export const RECAP_GOLD_TEXT =
-  'bg-linear-to-b from-[#ffe7b0] to-recap-gold bg-clip-text text-transparent'
-/** A slide's headline. */
+/** A slide's one big sentence: Geist SemiBold 44 on a phone, tight. */
 export const RECAP_HEADING =
-  'font-recap-display text-[2.125rem] font-extrabold leading-[1.02] tracking-[-0.03em] text-recap-text text-balance lg:text-[3rem]'
-/** A glassy card on the dark slides. */
-export const RECAP_CARD =
-  'rounded-[1.5rem] border border-white/10 bg-white/[0.05] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] backdrop-blur-md'
-export const RECAP_CHIP =
-  'inline-flex items-center rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-[0.8125rem] font-semibold text-recap-text'
-export const RECAP_GOLD_CHIP =
-  'inline-flex items-center rounded-full bg-recap-gold px-3 py-1.5 text-[0.8125rem] font-semibold text-recap-ink'
-export const RECAP_MUTED = 'text-[0.9375rem] font-medium leading-snug text-recap-muted'
+  'font-recap-body text-[2.75rem] font-semibold leading-[1.05] tracking-[-0.03em] text-recap-text text-balance wrap-break-word lg:text-[4rem]'
+/** The words under the headline. */
+export const RECAP_BODY =
+  'font-recap-body text-[1rem] leading-[1.45] text-recap-body lg:text-[1.125rem]'
+/** Small grey words (labels under numbers, notes). */
+export const RECAP_MUTED = 'font-recap-body text-[0.75rem] leading-snug text-recap-muted'
+/** The small violet line over a headline ("Your most-loved gear"). */
+export const RECAP_EYEBROW = 'font-recap-body text-[0.8125rem] font-medium text-recap-lilac'
+/** A number in a stats row. */
+export const RECAP_STAT =
+  'font-recap-body text-[1.75rem] font-semibold leading-tight text-recap-text'
+
+export const RECAP_PILL_BASE =
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full font-recap-body font-medium no-underline touch-manipulation transition-[scale,background-color] duration-[140ms] ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.97] motion-reduce:active:scale-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-recap-lilac disabled:opacity-40'
+/** White pill (Next, Start, Shop now). */
+export const RECAP_PILL_LIGHT = `${RECAP_PILL_BASE} min-h-11 px-5 text-[0.875rem] bg-white text-recap-ink`
+/** Dark pill (Share my year, Instagram, WhatsApp). */
+export const RECAP_PILL_DARK = `${RECAP_PILL_BASE} min-h-11 px-5 text-[0.875rem] bg-recap-panel text-recap-text`
+/** The footer's small white Next pill (2.25rem tall, its tap area padded by the footer). */
+export const RECAP_PILL_NEXT = `${RECAP_PILL_BASE} relative h-9 px-4 after:absolute after:inset-x-0 after:-inset-y-1 text-[0.8125rem] bg-white text-recap-ink`

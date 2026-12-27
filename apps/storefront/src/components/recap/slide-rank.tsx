@@ -1,41 +1,33 @@
-import { RECAP_BIG, RECAP_CARD, RECAP_HEADING, RECAP_VIOLET_TEXT } from '@/lib/recap-classes'
-import RecapEyebrow from './recap-eyebrow'
+import { cn } from '@commerce/ui/lib/utils'
+import { RECAP_BODY, RECAP_MUTED } from '@/lib/recap-classes'
+import RecapRankBars from './recap-rank-bars'
 import RecapSlideFrame from './recap-slide-frame'
 import type { SlideProps } from './slide-types'
 
-/** The rank slide (top quarter only): "TOP 5%", a bar of all shoppers with them marked. */
+/** The rank slide (top quarter only): "Top 5%" and a row of shoppers with one tall violet "you". */
 export default function SlideRank({ slide, view, copy }: SlideProps<'rank'>) {
-  const [top, pct] = copy.rank.top(slide.topPercent).split(' ')
+  const top = copy.rank.top(slide.topPercent)
   return (
     <RecapSlideFrame
-      eyebrow={<RecapEyebrow>{copy.rank.eyebrow}</RecapEyebrow>}
-      hero={
-        <div className="flex h-full w-full flex-col justify-center">
-          <p className={`${RECAP_BIG} text-[6.5rem] text-recap-text lg:text-[10rem]`}>{top}</p>
-          <p className={`${RECAP_BIG} ${RECAP_VIOLET_TEXT} text-[10rem] lg:text-[16rem]`}>{pct}</p>
-          <p className="mt-3 text-[1rem] font-medium text-recap-muted lg:hidden">
-            {copy.rank.of(view.storeName, view.story.year)}
+      centered
+      head={
+        <>
+          <h2 className="font-recap-body text-[3.5rem] font-semibold leading-none tracking-[-0.04em] text-recap-text lg:text-[6.5rem]">
+            {top}
+          </h2>
+          <p className={cn(RECAP_MUTED, 'text-[0.8125rem] lg:text-[1rem]')}>
+            {copy.rank.of(view.storeName)}
           </p>
+        </>
+      }
+      picture={
+        <div className="flex w-full flex-col items-center gap-6 pt-6">
+          <RecapRankBars topPercent={slide.topPercent} you={copy.rank.you} label={top} />
+          <p className={cn(RECAP_BODY, 'text-center text-[0.875rem]')}>{copy.rank.body}</p>
         </div>
       }
     >
-      <h2 className={`${RECAP_HEADING} hidden lg:block`}>{copy.rank.wide}</h2>
-      <p className="hidden text-[0.9375rem] text-recap-muted lg:block">
-        {copy.rank.of(view.storeName, view.story.year)}
-      </p>
-      <div className={RECAP_CARD}>
-        <div className="relative h-2 rounded-full bg-linear-to-r from-white/15 via-recap-violet/70 to-recap-gold">
-          <span
-            className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-recap-ink bg-recap-gold"
-            style={{ left: `${100 - slide.topPercent}%` }}
-          />
-        </div>
-        <div className="mt-2 flex justify-between text-[0.6875rem] text-recap-muted">
-          <span>{copy.rank.all}</span>
-          <span className="font-semibold text-recap-gold">{copy.rank.you}</span>
-        </div>
-      </div>
-      <p className="text-[0.6875rem] text-recap-muted">{copy.rank.note}</p>
+      <p className={`${RECAP_MUTED} text-center lg:text-left`}>{copy.rank.note}</p>
     </RecapSlideFrame>
   )
 }

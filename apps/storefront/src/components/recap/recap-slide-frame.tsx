@@ -1,52 +1,51 @@
 import type { ReactNode } from 'react'
-import RecapGlow from './recap-glow'
 
 type RecapSlideFrameProps = {
-  /** The pill; on a phone it sits over the hero, on a computer over the words. */
-  eyebrow?: ReactNode
-  /** The big number, word or photo: middle of a phone, left half of a computer. */
-  hero: ReactNode
-  /** The words and cards: bottom of a phone, right half of a computer. */
-  children: ReactNode
-  glow?: 'violet' | 'gold'
-  /** Words first on a phone (headline slides like "One order."). */
-  wordsFirst?: boolean
+  /** The one big sentence and the words under it: top of a phone, left on a computer. */
+  head?: ReactNode
+  /** The data picture: middle of a phone, right half of a computer. */
+  picture?: ReactNode
+  /** Stats or buttons under the picture on a phone, under the words on a computer. */
+  children?: ReactNode
+  /** Centre the words (rank, the phone intro). */
+  centered?: boolean
+  /** On a phone, the picture comes before the words (Shopper type). */
+  pictureFirst?: boolean
 }
 
 /**
- * One recap slide's frame (Figma "Year recap 2026", 390 × 844 and 1440 × 900): the purple to
- * ink gradient, a light, and the hero and words placed for a phone or a wide screen. The top bar
- * and progress belong to the player.
+ * One recap slide's frame (Figma "Year recap 2026", "8 · Calm data style", 390 × 844 and
+ * 1440 × 900): the ink background, the words and the picture placed for a phone or a wide
+ * screen. The top bar, progress and footer belong to the player.
  */
 export default function RecapSlideFrame({
-  eyebrow,
-  hero,
+  head,
+  picture,
   children,
-  glow = 'violet',
-  wordsFirst = false,
+  centered = false,
+  pictureFirst = false,
 }: RecapSlideFrameProps) {
   return (
-    <section className="relative flex h-full w-full overflow-hidden bg-linear-to-b from-recap-plum via-recap-night via-50% to-recap-ink">
-      <RecapGlow
-        kind={glow}
-        className="left-1/2 top-[18%] h-[34rem] w-[34rem] -translate-x-1/2 lg:left-[28%] lg:top-[48%] lg:h-[46rem] lg:w-[46rem] lg:-translate-y-1/2"
-      />
-      <RecapGlow
-        kind="low"
-        className="-bottom-40 -left-20 h-[28rem] w-[28rem] opacity-60 lg:-bottom-60 lg:h-[40rem] lg:w-[40rem]"
-      />
-      <div className="relative z-10 mx-auto flex h-full w-full max-w-[90rem] flex-col gap-5 px-7 pb-9 pt-[5.75rem] lg:grid lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-16 lg:px-[6rem] lg:pb-[5.5rem] lg:pt-[7rem]">
-        {eyebrow ? <div className="lg:hidden">{eyebrow}</div> : null}
-        <div
-          className={`flex min-h-0 flex-1 items-center lg:h-full lg:justify-center ${wordsFirst ? 'order-2 lg:order-none' : ''}`}
-        >
-          {hero}
+    <section className="relative flex h-full w-full overflow-hidden bg-recap-ink">
+      <div className="relative mx-auto flex h-full w-full max-w-[90rem] flex-col gap-6 px-6 pt-[max(6.5rem,calc(env(safe-area-inset-top)+5.75rem))] pb-[max(6rem,calc(env(safe-area-inset-bottom)+5.25rem))] lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-center lg:gap-16 lg:px-[5rem] lg:pt-[7rem] lg:pb-[7rem]">
+        <div className="contents lg:flex lg:flex-col lg:gap-8">
+          {head ? (
+            <div
+              className={`${pictureFirst ? 'order-2' : 'order-1'} flex flex-col gap-4 motion-safe:animate-recap-in lg:order-none ${centered ? 'items-center text-center lg:items-start lg:text-left' : ''}`}
+            >
+              {head}
+            </div>
+          ) : null}
+          {children ? (
+            <div className="order-3 flex flex-col gap-4 motion-safe:animate-recap-in lg:order-none">
+              {children}
+            </div>
+          ) : null}
         </div>
         <div
-          className={`flex flex-col gap-4 motion-safe:animate-recap-in lg:max-w-[30rem] ${wordsFirst ? 'order-1 lg:order-none' : ''}`}
+          className={`relative flex min-h-0 items-center justify-center lg:order-none lg:h-full lg:flex-1 ${pictureFirst ? 'order-1 pt-4' : 'order-2 flex-1'}`}
         >
-          {eyebrow ? <div className="hidden lg:block">{eyebrow}</div> : null}
-          {children}
+          {picture}
         </div>
       </div>
     </section>

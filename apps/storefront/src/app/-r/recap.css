@@ -1,6 +1,6 @@
 /*
- * The Year recap page's styles (`app/-r`): the approved purple and gold look (Figma "Year recap
- * 2026", variables collection "Recap 2026"), never the store's theme. The store's pages load
+ * The Year recap page's styles (`app/-r`): the calm data look (Figma "Year recap 2026", section
+ * "8 · Calm data style": ink, white Geist, one violet accent), never the store's theme. The store's pages load
  * `app/globals.css` instead; the two are never on one document.
  */
 @import "tailwindcss";
@@ -25,22 +25,25 @@
 }
 
 @theme {
-  --color-recap-ink: #08060c;
-  --color-recap-violet: #9b6fe0;
-  --color-recap-gold: #f0c674;
-  --color-recap-gold-soft: #ffe3a3;
-  --color-recap-text: #f6f1e9;
-  --color-recap-muted: #a69cb8;
-  --color-recap-plum: #341a5a;
-  --color-recap-night: #140c22;
+  --color-recap-ink: #0c0b10;
+  --color-recap-violet: #7b2cf5;
+  --color-recap-lilac: #a26bff;
+  --color-recap-text: #ffffff;
+  --color-recap-body: #c9c6d1;
+  --color-recap-muted: #8e8a99;
+  --color-recap-line: #2a2733;
+  /* Light bars and blocks (months with orders, other brands). */
+  --color-recap-bar: #e6e3ec;
+  /* Raised panels (the gift, the share card, the stat picker). */
+  --color-recap-panel: #16141c;
   /* shadcn's token names, in the recap's colours, for the Switch. */
-  --color-primary: #f0c674;
-  --color-input: rgba(255, 255, 255, 0.22);
-  --color-background: #f6f1e9;
-  --color-ring: #f0c674;
+  --color-primary: #7b2cf5;
+  --color-input: #2a2733;
+  --color-background: #ffffff;
+  --color-ring: #a26bff;
   --color-destructive: #f87171;
-  --font-recap-display: var(--font-recap-figtree), "Figtree", ui-sans-serif, system-ui, sans-serif;
-  --font-recap-body: var(--font-archivo), "Archivo", ui-sans-serif, system-ui, sans-serif;
+  --font-recap-body:
+    var(--font-recap-geist), "Geist", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
 }
 
 @theme {

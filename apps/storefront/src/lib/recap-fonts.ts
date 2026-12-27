@@ -1,21 +1,14 @@
-import { Archivo, Figtree } from 'next/font/google'
+import { Geist } from 'next/font/google'
 
 /*
- * The Year recap's two faces (Figma "Year recap 2026"): Figtree's heavy weights for the big
- * numbers and headings, Archivo for the words. Only the recap page loads them.
+ * The Year recap's one face (Figma "Year recap 2026", "8 · Calm data style"): Geist, SemiBold for
+ * the headlines, Regular and Medium for the words. Only the recap page loads it.
  */
-const display = Figtree({
+const geist = Geist({
   subsets: ['latin'],
-  weight: ['700', '800', '900'],
-  variable: '--font-recap-figtree',
+  weight: ['400', '500', '600'],
+  variable: '--font-recap-geist',
   display: 'swap',
 })
 
-const body = Archivo({
-  subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-archivo',
-  display: 'swap',
-})
-
-export const recapFontVariables = `${display.variable} ${body.variable}`
+export const recapFontVariables = geist.variable

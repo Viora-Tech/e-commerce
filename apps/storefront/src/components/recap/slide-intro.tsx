@@ -1,48 +1,49 @@
-import { RECAP_BIG, RECAP_HEADING, RECAP_MUTED } from '@/lib/recap-classes'
-import RecapEyebrow from './recap-eyebrow'
-import RecapPhoto from './recap-photo'
+import { cn } from '@commerce/ui/lib/utils'
+import { RECAP_BODY, RECAP_HEADING, RECAP_MUTED, RECAP_PILL_LIGHT } from '@/lib/recap-classes'
+import RecapDayRing from './recap-day-ring'
 import RecapSlideFrame from './recap-slide-frame'
 import type { SlideProps } from './slide-types'
 
-/** Slide 1: the year in giant faded type, their top product over it, "Arjun, this was your 2026." */
-export default function SlideIntro({ slide, view, copy, total }: SlideProps<'intro'>) {
+/** Slide 1: the year as a ring of days, the order days long and violet, then Start. */
+export default function SlideIntro({ slide, view, copy }: SlideProps<'intro'>) {
   const { story } = view
+  const days = slide.orderDays.length
   return (
     <RecapSlideFrame
-      hero={
-        <div className="relative flex h-full w-full items-center justify-center">
-          <p
-            aria-hidden
-            className={`${RECAP_BIG} absolute top-[4%] text-[9.5rem] text-white/12 lg:top-auto lg:text-[18rem]`}
-          >
-            {story.year}
+      head={
+        <h1 className={`${RECAP_HEADING} hidden lg:block`}>
+          {copy.intro.titleWide(story.year, view.storeName)}
+        </h1>
+      }
+      picture={
+        <RecapDayRing
+          orderDays={slide.orderDays}
+          daysInYear={slide.daysInYear}
+          label={copy.intro.ringLabel(days, story.year)}
+          className="w-full max-w-[20rem] lg:max-w-[40rem]"
+        >
+          <p className="font-recap-body text-[1.75rem] font-semibold tracking-[-0.03em] text-recap-text lg:hidden">
+            {copy.intro.title(story.year)}
           </p>
-          <RecapPhoto
-            src={slide.image}
-            alt=""
-            tilt="left"
-            className="h-[80%] w-[80%] lg:h-[70%] lg:w-[70%]"
-          />
-        </div>
+          <p className={`${RECAP_MUTED} lg:hidden`}>{copy.intro.at(view.storeName)}</p>
+          <p className="hidden font-recap-body text-[4rem] font-semibold leading-none text-recap-text lg:block">
+            {story.orders}
+          </p>
+          <p className={`${RECAP_MUTED} mt-2 hidden lg:block`}>{copy.intro.orders(story.orders)}</p>
+        </RecapDayRing>
       }
     >
-      <RecapEyebrow>{copy.intro.eyebrow}</RecapEyebrow>
-      <h1 className={RECAP_HEADING}>{copy.intro.heading(story.firstName, story.year)}</h1>
-      <p className={`${RECAP_MUTED} lg:hidden`}>{copy.intro.body(total)}</p>
-      <p className={`${RECAP_MUTED} hidden lg:block`}>{copy.intro.bodyWide(total)}</p>
+      <p className={cn(RECAP_BODY, 'text-center text-[0.875rem] lg:text-left lg:text-[1.125rem]')}>
+        {copy.intro.body(story.firstName, days)}
+      </p>
       <button
         type="button"
         data-recap-next
-        className="hidden w-fit items-center gap-3 rounded-full bg-linear-to-b from-recap-gold-soft to-recap-gold py-1.5 pl-5 pr-1.5 text-[0.9375rem] font-bold text-recap-ink lg:inline-flex"
+        className={`${RECAP_PILL_LIGHT} mx-auto min-w-[5.25rem] lg:mx-0 lg:min-w-[6rem] lg:self-start`}
       >
         {copy.intro.start}
-        <span
-          aria-hidden
-          className="grid size-7 place-items-center rounded-full bg-recap-ink text-recap-gold"
-        >
-          →
-        </span>
       </button>
+      <p className={`${RECAP_MUTED} hidden lg:block`}>{copy.chrome.keysHint}</p>
     </RecapSlideFrame>
   )
 }

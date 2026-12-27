@@ -630,9 +630,6 @@
   "apps/admin/src/components/orders/add-tracking-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/orders/cancel-order-dialog.tsx": {
-    "label": 1
-  },
   "apps/admin/src/components/orders/edit/edit-add-search.tsx": {
     "button": 1
   },
