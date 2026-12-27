@@ -6778,12 +6778,21 @@ if (want('money19')) {
     await fresh()
     // live: both sides ask the courier the same; none: neither asks (cache, no weight, switched
     // off); tsOnly: TS asks and api-rs reads TS's quote from Redis.
-    const cqWrite = async (name: string, input: unknown, mode: 'live' | 'none' | 'tsOnly' = 'live') => {
+    // `want`: the answer's options count, or 'unavailable' (none, courierUnavailable), so a case
+    // can't pass with both sides failing the same way.
+    const cqWrite = async (name: string, input: unknown, want: number | 'unavailable', mode: 'live' | 'none' | 'tsOnly' = 'live') => {
       courierFake.reset()
       await mwrite(name, 'orders.quoteDraftShipping', input)
       const last = results[results.length - 1]
       if (!last || last.kind !== 'port') return
       const log = courierFake.requests()
+      const j = ((await tsCall('orders.quoteDraftShipping', input)).body as { json?: { kind?: string; courierUnavailable?: boolean; options?: unknown[] } } | null)?.json
+      const got = j?.kind === 'none' && j.courierUnavailable ? 'unavailable' : j?.kind === 'rates' ? (j.options?.length ?? 0) : `kind ${j?.kind}`
+      if (got !== want) {
+        last.ok = false
+        last.note = `expected ${want}, TS answered ${got} ${last.note}`
+        return
+      }
       const ts = JSON.stringify(sentBy(log, 'ts'))
       const rs = JSON.stringify(sentBy(log, 'rs'))
       const bad =
@@ -6799,20 +6808,20 @@ if (want('money19')) {
     }
     const us = (pincode: string) => ({ countryCode: 'us', pincode, stateCode: '' })
     const ca = (pincode: string) => ({ countryCode: 'CA', pincode, stateCode: 'ON' })
-    await cqWrite('quoteDraftShipping: courier abroad, two services + handling fee', { lines: [{ variantId: V1, quantity: 2 }], valuePaise: 230000, to: us('99007') })
-    await cqWrite('quoteDraftShipping: courier abroad, again (from the cache)', { lines: [{ variantId: V1, quantity: 2 }], valuePaise: 230000, to: us(' 99007 ') }, 'none')
-    await cqWrite('quoteDraftShipping: courier abroad, four services, box volumetric', { lines: [{ variantId: V1, quantity: 1 }, { variantId: V2, quantity: 1, unitPricePaise: 1000 }], valuePaise: 1149900, to: us('10001') })
-    await cqWrite('quoteDraftShipping: courier abroad, courier down (fixed rate left)', { lines: [{ variantId: V1, quantity: 1 }], valuePaise: 1000, to: us('99001') })
-    await cqWrite('quoteDraftShipping: courier abroad, courier down (unavailable)', { lines: [{ variantId: V1, quantity: 1 }], valuePaise: 1000, to: ca('99001') })
-    await cqWrite('quoteDraftShipping: courier abroad, refusal (unavailable)', { lines: [{ variantId: V1, quantity: 3 }], valuePaise: 1000, to: ca('99002') })
-    await cqWrite('quoteDraftShipping: courier abroad, negative fee, four services', { lines: [{ variantId: V1, quantity: 3 }], valuePaise: 1000, to: ca('m5v 2t6') })
-    await cqWrite('quoteDraftShipping: courier abroad, no weight (never asked)', { lines: [{ variantId: V2, quantity: 1 }], valuePaise: 1000, to: ca('10001') }, 'none')
+    await cqWrite('quoteDraftShipping: courier abroad, two services + handling fee', { lines: [{ variantId: V1, quantity: 2 }], valuePaise: 230000, to: us('99007') }, 3)
+    await cqWrite('quoteDraftShipping: courier abroad, again (from the cache)', { lines: [{ variantId: V1, quantity: 2 }], valuePaise: 230000, to: us(' 99007 ') }, 3, 'none')
+    await cqWrite('quoteDraftShipping: courier abroad, four services, box volumetric', { lines: [{ variantId: V1, quantity: 1 }, { variantId: V2, quantity: 1, unitPricePaise: 1000 }], valuePaise: 1149900, to: us('10001') }, 5)
+    await cqWrite('quoteDraftShipping: courier abroad, courier down (fixed rate left)', { lines: [{ variantId: V1, quantity: 1 }], valuePaise: 1000, to: us('99001') }, 1)
+    await cqWrite('quoteDraftShipping: courier abroad, courier down (unavailable)', { lines: [{ variantId: V1, quantity: 1 }], valuePaise: 1000, to: ca('99001') }, 'unavailable')
+    await cqWrite('quoteDraftShipping: courier abroad, refusal (unavailable)', { lines: [{ variantId: V1, quantity: 3 }], valuePaise: 1000, to: ca('99002') }, 'unavailable')
+    await cqWrite('quoteDraftShipping: courier abroad, negative fee, four services', { lines: [{ variantId: V1, quantity: 3 }], valuePaise: 1000, to: ca('m5v 2t6') }, 4)
+    await cqWrite('quoteDraftShipping: courier abroad, no weight (never asked)', { lines: [{ variantId: V2, quantity: 1 }], valuePaise: 1000, to: ca('10001') }, 'unavailable', 'none')
     // TS shares its quote through Redis (api-rs's db): api-rs answers from it without asking.
     const core = await from('@commerce/core')
     const { sharedRedis } = await import('../../../packages/queue/src/redis')
     core.shareCourierQuotes(sharedRedis(RS_REDIS))
     try {
-      await cqWrite('quoteDraftShipping: courier abroad, TS quote read from Redis', { lines: [{ variantId: V1, quantity: 4 }], valuePaise: 5000, to: us('10002') }, 'tsOnly')
+      await cqWrite('quoteDraftShipping: courier abroad, TS quote read from Redis', { lines: [{ variantId: V1, quantity: 4 }], valuePaise: 5000, to: us('10002') }, 5, 'tsOnly')
     } finally {
       core.shareCourierQuotes(null)
     }
@@ -6821,7 +6830,7 @@ if (want('money19')) {
       await sql`update store set shipping = ${sql.json(shipping({ inactive: ['shipglobal'] }) as never)} where id = ${storeId}`
     })
     await fresh()
-    await cqWrite('quoteDraftShipping: courier abroad, courier switched off', { lines: [{ variantId: V1, quantity: 5 }], valuePaise: 1000, to: ca('10003') }, 'none')
+    await cqWrite('quoteDraftShipping: courier abroad, courier switched off', { lines: [{ variantId: V1, quantity: 5 }], valuePaise: 1000, to: ca('10003') }, 'unavailable', 'none')
     await both(async (sql) => {
       await sql`delete from shipping_rate where zone_id = any(${[cq('ZUS'), cq('ZCA')]})`
       await sql`delete from shipping_zone where id = any(${[cq('ZUS'), cq('ZCA')]})`
