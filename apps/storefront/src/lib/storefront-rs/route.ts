@@ -1,5 +1,6 @@
 import { FEED_FILES } from '@/data/product-feed'
 import { SEO_FILES } from '@/data/seo'
+import { plainKind } from '../plain-html/route'
 import { HONO_PREFIX } from '../routing'
 
 /**
@@ -51,6 +52,21 @@ export type RustRouteInput = {
   handedBack: boolean
   /** The breaker is open after repeated failures. */
   resting: boolean
+  /** `STOREFRONT_RS_PAGES`: page kinds Rust draws (empty: pages stay on Next). */
+  pageKinds?: ReadonlySet<string>
+  /** The market's subfolder (`/en-us`): Rust draws no subfolder market page yet. */
+  marketPrefix?: string
+}
+
+/**
+ * Whether this is a page Rust is asked to draw (`STOREFRONT_RS_PAGES`). Rust answers 404 with
+ * `x-plain-skip-reason` for anything it cannot draw whole (an own section, an app embed, a
+ * subfolder market...), and the forward route then hands the request to Next's React page.
+ */
+export function isRustPage(pathname: string, kinds: ReadonlySet<string> | undefined): boolean {
+  if (!kinds || kinds.size === 0) return false
+  const kind = plainKind(pathname)
+  return kind !== null && kinds.has(kind)
 }
 
 /** Whether this request goes to the Rust server. */
@@ -60,7 +76,8 @@ export function wantsRust(input: RustRouteInput): boolean {
   if (input.rsc || input.personal) return false
   // A section rendering request is a theme section, never one of these files.
   if (input.searchParams.has('section_id') || input.searchParams.has('sections')) return false
-  return isRustPath(input.pathname)
+  if (isRustPath(input.pathname)) return true
+  return !input.marketPrefix && isRustPage(input.pathname, input.pageKinds)
 }
 
 /** The internal path the proxy rewrites a Rust request to (under the Hono prefix: never public). */

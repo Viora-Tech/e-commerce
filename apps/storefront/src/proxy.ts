@@ -37,6 +37,7 @@ import {
   pageKey,
 } from './lib/page-copies'
 import {
+  PLAIN_OPT_OUT_COOKIE,
   PLAIN_SKIP_HEADER,
   plainPath,
   plainSkipNonce,
@@ -87,8 +88,11 @@ import {
   readPreview,
   storefrontLock,
 } from './lib/storefront-gate'
-import { rustPath, wantsRust } from './lib/storefront-rs/route'
+import { isRustPage, rustPath, wantsRust } from './lib/storefront-rs/route'
 import { rustEnv, rustResting } from './lib/storefront-rs/state'
+
+/** No page kinds: every page stays on Next for this visitor. */
+const NO_KINDS: ReadonlySet<string> = new Set()
 
 /*
  * The storefront's proxy: every request's store, market and route. The host lookups and the
@@ -390,9 +394,20 @@ async function routeRequest(
     personal: Boolean(preview) || locked || posted !== null || referred,
     ttlSeconds: edgeTtlSeconds(),
   })
+  // `STOREFRONT_RS_PAGES`: these page kinds go to the Rust server first (it hands back to React).
+  const rustUrl = rustEnv().url
+  // The plain opt-out cookie (`wc_plain=off`) keeps this visitor on React pages here too.
+  const rustKinds =
+    request.cookies.get(PLAIN_OPT_OUT_COOKIE)?.value === 'off' ? NO_KINDS : rustEnv().pages
+  const rustPage =
+    rustUrl !== null &&
+    !handedBack &&
+    !(headers.get(MARKET_HEADERS.prefix) ?? '') &&
+    isRustPage(pick.pathname, rustKinds)
   // Preferences › Storefront speed: an imported theme's page as plain HTML (`lib/plain-html`).
   const plain =
     !locked &&
+    !rustPage &&
     wantsPlainHtml({
       enabled: lock.plainHtml,
       killed: plainHtmlKilled(),
@@ -401,7 +416,10 @@ async function routeRequest(
       rsc: request.headers.has('rsc'),
       // A review request link (`?review=`) makes the shopper a verified buyer: React's page.
       personal:
-        Boolean(preview) || posted !== null || referred || request.nextUrl.searchParams.has('review'),
+        Boolean(preview) ||
+        posted !== null ||
+        referred ||
+        request.nextUrl.searchParams.has('review'),
       marketPrefix: headers.get(MARKET_HEADERS.prefix) ?? '',
       cookie: (name) => request.cookies.get(name)?.value,
       handedBack,
@@ -410,6 +428,7 @@ async function routeRequest(
   // A product page of a store on the Bun + Hono service (`lib/hono-island`); Next draws it on failure.
   const hono =
     !locked &&
+    !rustPage &&
     !plain &&
     wantsHono({
       enabled: lock.honoProduct,
@@ -426,7 +445,6 @@ async function routeRequest(
     })
   // The SEO files, Shopify's JSON and the feeds from the Rust server (`lib/storefront-rs`), only
   // while `STOREFRONT_RS_URL` is set, in every market (`x-market-id`); Next answers on failure.
-  const rustUrl = rustEnv().url
   const rust =
     rustUrl !== null &&
     !locked &&
@@ -441,6 +459,8 @@ async function routeRequest(
       personal: Boolean(preview) || posted !== null || referred,
       handedBack,
       resting: rustResting(),
+      pageKinds: rustKinds,
+      marketPrefix: headers.get(MARKET_HEADERS.prefix) ?? '',
     })
   // A shed request that is not a plain HTML page (whose route can serve the cached parts and
   // answers a miss itself), a Hono product page or a Rust file (other services) gets the busy page now.

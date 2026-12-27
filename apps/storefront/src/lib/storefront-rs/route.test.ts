@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { HONO_PREFIX, routeForStore } from '../routing'
-import { isRustPath, type RustRouteInput, rustPath, rustVerdict, wantsRust } from './route'
-import { rustServiceUrl } from './state'
+import {
+  isRustPage,
+  isRustPath,
+  type RustRouteInput,
+  rustPath,
+  rustVerdict,
+  wantsRust,
+} from './route'
+import { rustPageKinds, rustServiceUrl } from './state'
 
 const base: RustRouteInput = {
   serviceUrl: 'http://storefront-rs:4600',
@@ -138,5 +145,38 @@ describe('rustServiceUrl (STOREFRONT_RS_URL)', () => {
     expect(rustServiceUrl('  ')).toBeNull()
     expect(rustServiceUrl('not a url')).toBeNull()
     expect(rustServiceUrl('ftp://x')).toBeNull()
+  })
+})
+
+describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
+  const kinds = rustPageKinds(' Collection, product ,,')
+
+  it('reads the kinds, trimmed and lower-cased; unset is none', () => {
+    expect([...kinds]).toEqual(['collection', 'product'])
+    expect(rustPageKinds(undefined).size).toBe(0)
+    expect(rustPageKinds('').size).toBe(0)
+  })
+
+  it('takes only the listed page kinds', () => {
+    expect(isRustPage('/collections/glasspads', kinds)).toBe(true)
+    expect(isRustPage('/products/claw-aquila-speed', kinds)).toBe(true)
+    expect(isRustPage('/', kinds)).toBe(false)
+    expect(isRustPage('/collections', kinds)).toBe(false)
+    expect(isRustPage('/cart', kinds)).toBe(false)
+    expect(isRustPage('/checkout', kinds)).toBe(false)
+    expect(isRustPage('/products/claw-aquila-speed', new Set())).toBe(false)
+    expect(isRustPage('/products/claw-aquila-speed', undefined)).toBe(false)
+  })
+
+  it('sends listed pages to Rust, never in a subfolder market, a preview or a client navigation', () => {
+    const page = { ...base, pathname: '/collections/glasspads', pageKinds: kinds }
+    expect(wantsRust(page)).toBe(true)
+    expect(wantsRust({ ...page, marketPrefix: '/en-us' })).toBe(false)
+    expect(wantsRust({ ...page, personal: true })).toBe(false)
+    expect(wantsRust({ ...page, rsc: true })).toBe(false)
+    expect(wantsRust({ ...page, handedBack: true })).toBe(false)
+    expect(wantsRust({ ...page, resting: true })).toBe(false)
+    expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
+    expect(wantsRust({ ...page, pageKinds: new Set() })).toBe(false)
   })
 })
