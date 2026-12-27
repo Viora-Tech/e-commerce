@@ -24,6 +24,8 @@ export async function GET(request: NextRequest, { params }: Context) {
   const format = request.nextUrl.searchParams.get('format') === 'square' ? 'square' : 'story'
   const showName = view.shareFirstName && request.nextUrl.searchParams.get('name') !== '0'
   const copy = recapCopy(request.headers.get(MARKET_HEADERS.locale))
+  const host =
+    request.headers.get('x-forwarded-host')?.split(',')[0]?.trim() || request.nextUrl.host
   const rank = story.slides.find((s) => s.id === 'rank')
   const product = story.slides.find((s) => s.id === 'product' || s.id === 'pick')
   const badges = [
@@ -44,6 +46,7 @@ export async function GET(request: NextRequest, { params }: Context) {
     badges,
     photo,
     storeName: view.storeName,
+    site: `${host.replace(/^www\./, '')}/recap`,
   }
   return new ImageResponse(
     <ShareCard card={card} copy={copy} font={fonts.length ? 'Inter' : 'sans-serif'} />,

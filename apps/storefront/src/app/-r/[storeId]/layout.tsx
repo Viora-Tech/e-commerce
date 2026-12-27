@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#08060c',
+  themeColor: '#0b0a0f',
   colorScheme: 'dark',
   width: 'device-width',
   initialScale: 1,
@@ -23,7 +23,7 @@ export const viewport: Viewport = {
 
 /**
  * The document of a customer's private Year recap link (`/recap/<token>`,
- * `lib/recap-routing.ts`): the recap's own purple and gold look, with none of the theme's header,
+ * `lib/recap-routing.ts`): the recap's own ink, violet and cyan look, with none of the theme's header,
  * scripts or pixels. The proxy routes here.
  */
 export default async function RecapLayout({ children }: Props) {

@@ -3,6 +3,7 @@
 import { Switch } from '@commerce/ui/shadcn/switch'
 import { useState } from 'react'
 import type { RecapContent } from '@/data/recap'
+import { RECAP_SLANT_DARK, RECAP_SLANT_LIGHT } from '@/lib/recap-classes'
 
 type RecapShareSheetProps = {
   open: boolean
@@ -79,21 +80,23 @@ export default function RecapShareSheet({
       aria-modal="true"
       aria-label={s.title}
       data-recap-stay
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-sm lg:items-center"
+      className="fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/70 lg:items-center"
     >
-      <div className="w-full max-w-[26rem] rounded-t-[1.75rem] border border-white/10 bg-[#140c22] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:rounded-[1.75rem]">
+      <div className="w-full max-w-[26rem] rounded-t-[1rem] border border-recap-key-edge bg-recap-ink p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] lg:rounded-[1rem]">
         <div className="flex items-center justify-between">
-          <h2 className="font-recap-display text-[1.25rem] font-extrabold">{s.title}</h2>
+          <h2 className="font-recap-display text-[1.5rem] font-black italic tracking-[-0.02em]">
+            {s.title}
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={s.close}
-            className="grid size-9 place-items-center rounded-full bg-white/8 text-recap-text focus-visible:outline-2 focus-visible:outline-recap-gold"
+            className="grid size-11 place-items-center rounded-[0.375rem] bg-recap-key text-recap-text focus-visible:outline-2 focus-visible:outline-recap-cyan"
           >
             ✕
           </button>
         </div>
-        <fieldset className="mt-4 grid grid-cols-2 gap-1 rounded-full border-0 bg-white/6 p-1">
+        <fieldset className="mt-4 grid grid-cols-2 gap-1 rounded-[0.5rem] border-0 bg-recap-key p-1">
           <legend className="sr-only">{s.title}</legend>
           {(['story', 'square'] as const).map((f) => (
             <button
@@ -101,7 +104,7 @@ export default function RecapShareSheet({
               type="button"
               aria-pressed={format === f}
               onClick={() => setFormat(f)}
-              className={`rounded-full py-2 text-[0.875rem] font-semibold ${format === f ? 'bg-recap-gold text-recap-ink' : 'text-recap-text/80'}`}
+              className={`min-h-10 rounded-[0.375rem] font-recap-label text-[0.8125rem] font-bold uppercase tracking-[0.1em] focus-visible:outline-2 focus-visible:outline-recap-cyan ${format === f ? 'bg-recap-violet text-recap-text' : 'text-recap-muted'}`}
             >
               {f === 'story' ? s.story : s.square}
             </button>
@@ -113,38 +116,29 @@ export default function RecapShareSheet({
             key={src}
             src={src}
             alt={s.making}
-            className={`rounded-[1rem] border border-white/10 bg-recap-night object-contain ${format === 'story' ? 'aspect-[9/16] h-[19rem]' : 'aspect-square h-[15rem]'}`}
+            className={`rounded-[0.5rem] border border-recap-key-edge bg-recap-key-low object-contain ${format === 'story' ? 'aspect-[9/16] h-[19rem]' : 'aspect-square h-[15rem]'}`}
           />
         </div>
         {nameAllowed ? (
           <label
             htmlFor="recap-share-name"
-            className="mt-4 flex items-center justify-between gap-3 text-[0.9375rem] font-medium"
+            className="mt-4 flex items-center justify-between gap-3 font-recap-body text-[0.9375rem] font-medium"
           >
             {s.firstName}
             <Switch id="recap-share-name" checked={showName} onCheckedChange={setShowName} />
           </label>
         ) : null}
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={handleShare}
-            disabled={busy}
-            className="rounded-full bg-linear-to-b from-recap-gold-soft to-recap-gold py-3 text-[0.9375rem] font-bold text-recap-ink disabled:opacity-60"
-          >
+        <div className="mt-5 grid gap-3 px-2">
+          <button type="button" onClick={handleShare} disabled={busy} className={RECAP_SLANT_LIGHT}>
             {busy ? s.making : s.shareNow}
           </button>
-          <button
-            type="button"
-            onClick={handleCopyLink}
-            className="rounded-full border border-white/16 bg-white/5 py-3 text-[0.9375rem] font-semibold"
-          >
+          <button type="button" onClick={handleCopyLink} className={RECAP_SLANT_DARK}>
             {s.copyLink}
           </button>
         </div>
         <p
           aria-live="polite"
-          className="mt-3 min-h-[1.25rem] text-center text-[0.8125rem] text-recap-muted"
+          className="mt-3 min-h-[1.25rem] text-center font-recap-body text-[0.8125rem] text-recap-muted"
         >
           {note}
         </p>

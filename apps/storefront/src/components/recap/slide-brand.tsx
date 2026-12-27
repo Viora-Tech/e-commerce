@@ -1,68 +1,59 @@
 import {
   RECAP_BIG,
-  RECAP_CARD,
-  RECAP_CHIP,
-  RECAP_GOLD_TEXT,
-  RECAP_HEADING,
+  RECAP_EYEBROW,
   RECAP_MUTED,
+  RECAP_TAG,
+  RECAP_TAG_DARK,
+  RECAP_TITLE,
 } from '@/lib/recap-classes'
-import RecapEyebrow from './recap-eyebrow'
+import RecapBand from './recap-band'
+import RecapKeycap from './recap-keycap'
 import RecapSlideFrame from './recap-slide-frame'
 import type { SlideProps } from './slide-types'
 
-/** Slide 4: the favourite brand in gold over its own outline, brands tried and new to you. */
+/** Slide 4: the favourite brand in big caps over a violet band, two keycap stats and the brand tags. */
 export default function SlideBrand({ slide, copy }: SlideProps<'brand'>) {
+  const many = slide.brands.length > 0
   return (
     <RecapSlideFrame
-      eyebrow={<RecapEyebrow>{copy.brand.eyebrow}</RecapEyebrow>}
+      head={
+        <>
+          <p className={RECAP_EYEBROW}>{copy.brand.eyebrow}</p>
+          <h2 className={`${RECAP_TITLE} uppercase`}>{slide.name}</h2>
+          <p className="sr-only">
+            {copy.brand.line(slide.unitsFromBrand, slide.items, slide.name)}
+          </p>
+        </>
+      }
       hero={
-        <div className="relative flex h-full w-full items-center overflow-hidden">
+        <div className="relative h-full min-h-[10rem] w-full overflow-hidden">
+          <RecapBand className="inset-y-[18%] right-0 left-0 lg:left-[8%]" cut="6rem" />
           <p
             aria-hidden
-            className={`${RECAP_BIG} absolute -top-2 left-0 whitespace-nowrap text-[6rem] text-transparent [-webkit-text-stroke:0.0625rem_rgba(255,255,255,0.08)] lg:text-[9rem]`}
+            className={`${RECAP_BIG} absolute top-1/2 left-0 -translate-y-1/2 whitespace-nowrap text-[7rem] uppercase text-recap-ink/25 lg:text-[11rem]`}
           >
             {`${slide.name} ${slide.name}`}
-          </p>
-          <p
-            className={`${RECAP_BIG} ${RECAP_GOLD_TEXT} relative break-words text-[5.5rem] lg:text-[8.5rem]`}
-          >
-            {slide.name}
           </p>
         </div>
       }
     >
-      <h2 className={`${RECAP_HEADING} hidden lg:block`}>
-        {copy.brand.line(slide.unitsFromBrand, slide.items, slide.name)}
-      </h2>
-      <p className="text-[1rem] font-medium leading-snug text-recap-text lg:hidden">
-        {copy.brand.line(slide.unitsFromBrand, slide.items, slide.name)} {copy.brand.tail}
-      </p>
-      <p className={`${RECAP_MUTED} hidden lg:block`}>{copy.brand.tail}</p>
-      {slide.brands.length > 0 ? (
-        <>
-          <div className="grid grid-cols-2 gap-3">
-            <div className={RECAP_CARD}>
-              <p className="font-recap-display text-[2rem] font-black text-recap-gold">
-                {slide.brandsTried}
-              </p>
-              <p className="text-[0.75rem] text-recap-muted">{copy.brand.tried}</p>
-            </div>
-            <div className={RECAP_CARD}>
-              <p className="font-recap-display text-[2rem] font-black text-recap-gold">
-                {slide.newToYou}
-              </p>
-              <p className="text-[0.75rem] text-recap-muted">{copy.brand.newToYou}</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {slide.brands.map((b) => (
-              <span key={b} className={RECAP_CHIP}>
-                {b}
-              </span>
-            ))}
-          </div>
-        </>
+      <div className="grid grid-cols-2 gap-3">
+        <RecapKeycap
+          value={copy.brand.of(slide.unitsFromBrand, slide.items)}
+          label={copy.brand.fromLabel(slide.name)}
+        />
+        {many ? <RecapKeycap value={slide.brandsTried} label={copy.brand.tried} /> : null}
+      </div>
+      {many ? (
+        <div className="flex flex-wrap gap-2">
+          {slide.brands.map((b, i) => (
+            <span key={b} className={i === 0 ? RECAP_TAG : RECAP_TAG_DARK}>
+              {b}
+            </span>
+          ))}
+        </div>
       ) : null}
+      <p className={RECAP_MUTED}>{many ? copy.brand.newLine(slide.newToYou) : copy.brand.tail}</p>
     </RecapSlideFrame>
   )
 }

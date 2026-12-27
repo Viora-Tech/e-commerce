@@ -1,22 +1,19 @@
 import type { ReactNode } from 'react'
+import { RECAP_EYEBROW } from '@/lib/recap-classes'
 
 type RecapEyebrowProps = {
   children: ReactNode
-  /** Gold for the gift and "welcome" slides. */
-  tone?: 'plain' | 'gold'
+  /** `filled`: white caps on a violet tag (the intro); `plain`: violet caps. */
+  tone?: 'plain' | 'filled'
 }
 
-/** The small caps pill over a slide's words ("THIS YEAR YOU PLACED"). */
+/** The spaced caps line over a slide's words ("MOST-USED GEAR"). */
 export default function RecapEyebrow({ children, tone = 'plain' }: RecapEyebrowProps) {
-  const colours =
-    tone === 'gold'
-      ? 'border-recap-gold/50 text-recap-gold'
-      : 'border-white/15 bg-white/5 text-recap-text/80'
-  return (
-    <p
-      className={`inline-flex w-fit items-center rounded-full border px-3 py-1 text-[0.625rem] font-semibold uppercase tracking-[0.22em] lg:text-[0.6875rem] ${colours}`}
-    >
+  return tone === 'filled' ? (
+    <p className="inline-flex w-fit items-center rounded-[0.25rem] bg-recap-violet px-2.5 py-1 font-recap-label text-[0.8125rem] font-bold uppercase tracking-[0.1em] text-recap-text">
       {children}
     </p>
+  ) : (
+    <p className={RECAP_EYEBROW}>{children}</p>
   )
 }

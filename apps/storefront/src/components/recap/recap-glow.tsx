@@ -1,17 +1,16 @@
 type RecapGlowProps = {
-  /** `violet`: the soft purple light up top; `gold`: a warm spot; `low`: purple near the bottom. */
-  kind: 'violet' | 'gold' | 'low'
+  /** `violet`: the deep violet light low behind a hero; `cyan`: the contact light under a photo. */
+  kind: 'violet' | 'cyan'
   className?: string
 }
 
 const KINDS: Record<RecapGlowProps['kind'], string> = {
   violet:
-    'bg-[radial-gradient(closest-side,rgba(155,111,224,0.55),rgba(155,111,224,0.18)_55%,transparent)]',
-  gold: 'bg-[radial-gradient(closest-side,rgba(240,198,116,0.55),rgba(240,198,116,0.16)_55%,transparent)]',
-  low: 'bg-[radial-gradient(closest-side,rgba(120,70,200,0.5),transparent)]',
+    'bg-[radial-gradient(closest-side,rgba(123,44,245,0.55),rgba(95,36,188,0.41)_25%,rgba(67,27,130,0.28)_50%,transparent)]',
+  cyan: 'rounded-[50%] bg-recap-cyan/45 blur-2xl',
 }
 
-/** A blurred light behind a slide's hero, as the Figma frames' "Light" layers. */
+/** A light behind a slide's hero, as the redesign frames' "Ellipse" and radial layers. */
 export default function RecapGlow({ kind, className = '' }: RecapGlowProps) {
   return <div aria-hidden className={`pointer-events-none absolute ${KINDS[kind]} ${className}`} />
 }

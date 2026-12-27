@@ -1,6 +1,7 @@
 'use client'
 
 import { type MouseEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
+import { RECAP_SLANT_KEY_DARK, RECAP_SLANT_KEY_LIGHT } from '@/lib/recap-classes'
 import { recapCopy } from '@/lib/recap-copy'
 import type { RecapView } from '@/lib/recap-view'
 import RecapShareSheet from './recap-share-sheet'
@@ -98,7 +99,7 @@ export default function RecapPlayer({ view, locale }: RecapPlayerProps) {
         </div>
       </div>
 
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 mx-auto max-w-[90rem] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] lg:px-[6rem] lg:pt-8">
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 mx-auto max-w-[90rem] px-4 pt-[max(0.875rem,env(safe-area-inset-top))] lg:px-[5rem] lg:pt-6">
         <div
           className="flex gap-1"
           role="progressbar"
@@ -110,10 +111,10 @@ export default function RecapPlayer({ view, locale }: RecapPlayerProps) {
           {slides.map((s, i) => (
             <div
               key={s.id}
-              className="h-[0.1875rem] flex-1 overflow-hidden rounded-full bg-white/25"
+              className="h-[0.1875rem] flex-1 overflow-hidden rounded-[0.125rem] bg-white/25"
             >
               <div
-                className={`h-full origin-left rounded-full bg-white/95 ${i < index || (i === index && last) ? '' : i === index ? 'motion-safe:animate-recap-fill' : 'scale-x-0'}`}
+                className={`h-full origin-left bg-white ${i < index || (i === index && last) ? '' : i === index ? 'motion-safe:animate-recap-fill' : 'scale-x-0'}`}
                 style={
                   i === index && !last
                     ? {
@@ -127,10 +128,10 @@ export default function RecapPlayer({ view, locale }: RecapPlayerProps) {
             </div>
           ))}
         </div>
-        <div className="mt-3 flex items-center justify-between gap-3">
+        <div className="mt-2 flex items-center justify-between gap-3">
           <a
             href="/"
-            className="pointer-events-auto flex min-h-9 items-center no-underline"
+            className="pointer-events-auto flex min-h-11 items-center no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-recap-cyan"
             aria-label={view.storeName}
           >
             {view.logoUrl ? (
@@ -138,26 +139,26 @@ export default function RecapPlayer({ view, locale }: RecapPlayerProps) {
               <img
                 src={view.logoUrl}
                 alt={view.storeName}
-                className="h-7 w-auto max-w-[9rem] object-contain object-left lg:h-8"
+                className="h-6 w-auto max-w-[8rem] object-contain object-left lg:h-7"
               />
             ) : (
-              <span className="font-recap-display text-[1.125rem] font-extrabold text-recap-text">
+              <span className="font-recap-display text-[1.125rem] font-black italic uppercase text-recap-text">
                 {view.storeName}
               </span>
             )}
           </a>
-          <div className="pointer-events-auto flex items-center gap-2">
+          <div className="pointer-events-auto flex items-center">
             <button
               type="button"
               onClick={() => setSharing(true)}
-              className="rounded-full bg-white/12 px-4 py-2 text-[0.8125rem] font-semibold text-recap-text backdrop-blur-md focus-visible:outline-2 focus-visible:outline-recap-gold"
+              className="flex min-h-11 items-center px-2 font-recap-label text-[0.75rem] font-bold uppercase tracking-[0.1em] text-recap-text touch-manipulation focus-visible:outline-2 focus-visible:outline-recap-cyan"
             >
               {copy.chrome.share}
             </button>
             <a
               href="/"
               aria-label={copy.chrome.close}
-              className="grid size-9 place-items-center rounded-full bg-white/12 text-recap-text no-underline backdrop-blur-md focus-visible:outline-2 focus-visible:outline-recap-gold"
+              className="grid size-11 place-items-center text-[0.875rem] text-recap-text no-underline focus-visible:outline-2 focus-visible:outline-recap-cyan"
             >
               ✕
             </a>
@@ -165,34 +166,35 @@ export default function RecapPlayer({ view, locale }: RecapPlayerProps) {
         </div>
       </header>
 
-      <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-20 mx-auto hidden max-w-[90rem] items-center justify-between px-[6rem] pb-8 text-[0.75rem] text-recap-muted lg:flex">
-        <span className="font-semibold tracking-[0.18em] text-recap-text/80">
-          {copy.chrome.counter(index + 1, total)}
+      <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-20 mx-auto hidden max-w-[90rem] items-center gap-5 px-[5rem] pb-10 lg:flex">
+        <span className="pointer-events-auto flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => go(-1)}
+            aria-label={copy.chrome.back}
+            className={RECAP_SLANT_KEY_DARK}
+            disabled={index === 0}
+          >
+            <span aria-hidden>←</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => go(1)}
+            aria-label={copy.chrome.next}
+            className={RECAP_SLANT_KEY_LIGHT}
+            disabled={last}
+          >
+            <span aria-hidden>→</span>
+          </button>
         </span>
-        <span className="flex items-center gap-4">
-          <span className="pointer-events-auto flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => go(-1)}
-              aria-label={copy.chrome.back}
-              className="grid size-8 place-items-center rounded-md border border-white/15 text-recap-text disabled:opacity-40"
-              disabled={index === 0}
-            >
-              ←
-            </button>
-            <button
-              type="button"
-              onClick={() => go(1)}
-              aria-label={copy.chrome.next}
-              className="grid size-8 place-items-center rounded-md border border-white/15 text-recap-text disabled:opacity-40"
-              disabled={last}
-            >
-              →
-            </button>
+        <span className="font-recap-label text-[0.75rem] font-semibold tracking-[0.06em] text-recap-muted">
+          {copy.chrome.keysHint}
+        </span>
+        <span className="font-recap-label text-[0.75rem] font-semibold tracking-[0.06em] text-recap-muted">
+          <span className="mr-2 rounded-[0.25rem] border border-recap-key-edge px-2 py-0.5 text-recap-text">
+            Space
           </span>
-          <span>{copy.chrome.move}</span>
-          <span className="rounded-md border border-white/15 px-2 py-1 text-recap-text">Space</span>
-          <span>{paused ? copy.chrome.play : copy.chrome.pauseHint}</span>
+          {paused ? copy.chrome.play : copy.chrome.pause}
         </span>
       </footer>
 
