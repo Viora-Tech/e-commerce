@@ -3,9 +3,8 @@ import path from 'node:path'
 
 /**
  * Writes docs/migration-checklist.md: every Next admin page and whether the SPA has it: moved by
- * hand (Orders, Products, Customers, Discounts, Stock, Settings, Apps, Analytics, Growth,
- * Markets, Online store, Account), run through its Next server page (docs/generated-routes.json, from
- * scripts/gen-server-routes.ts), or still linked to Next and why. Usage: `bun scripts/checklist.ts`.
+ * hand (every area since 28 Dec 2026), run through its Next server page (docs/generated-routes.json,
+ * from scripts/gen-server-routes.ts), or still linked to Next and why. Usage: `bun scripts/checklist.ts`.
  */
 const appDir = path.resolve(import.meta.dir, '../../admin/src/app')
 const pages: string[] = []
@@ -56,9 +55,22 @@ const movedAreas = [
   'products/gift-cards',
   'products/preorders',
   'products/bulk-write',
+  // 28 Dec 2026 (batch 3): the last ones.
+  'content',
+  'sales-channels',
+  'dev/editor',
 ]
 for (const f of pages) if (movedAreas.some((a) => f.startsWith(`(admin)/${a}/`))) done[f] = 'Moved'
 for (const f of pages) if (f.startsWith('(editor)/online-store/')) done[f] = 'Moved'
+/* Batch 3: the staff console, Home, the store picker, the checkout editor and invitations. */
+for (const f of pages) if (f.startsWith('(platform)/')) done[f] = 'Moved'
+for (const f of [
+  '(admin)/page.tsx',
+  '(admin)/select-store/page.tsx',
+  '(editor)/settings/checkout/editor/page.tsx',
+  'accept-invitation/[id]/page.tsx',
+])
+  done[f] = 'Moved'
 for (const f of [
   '(admin)/products/page.tsx',
   '(admin)/products/new/page.tsx',

@@ -48,24 +48,24 @@ Moved: 219. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/content/blog-posts/[id]` | `(admin)/content/blog-posts/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/blog-posts/blogs` | `(admin)/content/blog-posts/blogs/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/blog-posts/new` | `(admin)/content/blog-posts/new/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/blog-posts` | `(admin)/content/blog-posts/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/files/[id]` | `(admin)/content/files/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/files` | `(admin)/content/files/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/files/storage` | `(admin)/content/files/storage/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/menus/[id]` | `(admin)/content/menus/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/menus` | `(admin)/content/menus/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/menus/redirects` | `(admin)/content/menus/redirects/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/metaobjects/[type]/[id]` | `(admin)/content/metaobjects/[type]/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/metaobjects/[type]/definition` | `(admin)/content/metaobjects/[type]/definition/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/metaobjects/[type]/new` | `(admin)/content/metaobjects/[type]/new/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/metaobjects/[type]` | `(admin)/content/metaobjects/[type]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/metaobjects/new/blank` | `(admin)/content/metaobjects/new/blank/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content/metaobjects/new` | `(admin)/content/metaobjects/new/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/content/metaobjects` | `(admin)/content/metaobjects/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/content` | `(admin)/content/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/content/blog-posts/[id]` | `(admin)/content/blog-posts/[id]/page.tsx` | server reads → loader | Moved |
+| `/content/blog-posts/blogs` | `(admin)/content/blog-posts/blogs/page.tsx` | server reads → loader | Moved |
+| `/content/blog-posts/new` | `(admin)/content/blog-posts/new/page.tsx` | server reads → loader | Moved |
+| `/content/blog-posts` | `(admin)/content/blog-posts/page.tsx` | server reads → loader | Moved |
+| `/content/files/[id]` | `(admin)/content/files/[id]/page.tsx` | server reads → loader | Moved |
+| `/content/files` | `(admin)/content/files/page.tsx` | server reads → loader | Moved |
+| `/content/files/storage` | `(admin)/content/files/storage/page.tsx` | server reads → loader | Moved |
+| `/content/menus/[id]` | `(admin)/content/menus/[id]/page.tsx` | server reads → loader | Moved |
+| `/content/menus` | `(admin)/content/menus/page.tsx` | server reads → loader | Moved |
+| `/content/menus/redirects` | `(admin)/content/menus/redirects/page.tsx` | server reads → loader | Moved |
+| `/content/metaobjects/[type]/[id]` | `(admin)/content/metaobjects/[type]/[id]/page.tsx` | server reads → loader | Moved |
+| `/content/metaobjects/[type]/definition` | `(admin)/content/metaobjects/[type]/definition/page.tsx` | server reads → loader | Moved |
+| `/content/metaobjects/[type]/new` | `(admin)/content/metaobjects/[type]/new/page.tsx` | server reads → loader | Moved |
+| `/content/metaobjects/[type]` | `(admin)/content/metaobjects/[type]/page.tsx` | server reads → loader | Moved |
+| `/content/metaobjects/new/blank` | `(admin)/content/metaobjects/new/blank/page.tsx` | server reads → loader | Moved |
+| `/content/metaobjects/new` | `(admin)/content/metaobjects/new/page.tsx` | client only | Moved |
+| `/content/metaobjects` | `(admin)/content/metaobjects/page.tsx` | server reads → loader | Moved |
+| `/content` | `(admin)/content/page.tsx` | server reads → loader | Moved |
 
 ## customers (10)
 
@@ -86,7 +86,7 @@ Moved: 219. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/dev/editor` | `(admin)/dev/editor/page.tsx` | client only | Moved (Next server page run in the loader) |
+| `/dev/editor` | `(admin)/dev/editor/page.tsx` | client only | Moved |
 | `/dev/emails/[template]` | `(admin)/dev/emails/[template]/page.tsx` | client only | Moved |
 | `/dev/emails` | `(admin)/dev/emails/page.tsx` | client only | Moved |
 
@@ -175,7 +175,7 @@ Moved: 219. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/` | `(admin)/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/` | `(admin)/page.tsx` | server reads → loader | Moved |
 
 ## products (16)
 
@@ -202,28 +202,28 @@ Moved: 219. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/sales-channels/agentic/controls` | `(admin)/sales-channels/agentic/controls/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/sales-channels/agentic/knowledge` | `(admin)/sales-channels/agentic/knowledge/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/sales-channels/agentic` | `(admin)/sales-channels/agentic/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/sales-channels/agentic/readiness` | `(admin)/sales-channels/agentic/readiness/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/sales-channels/inbox/agent` | `(admin)/sales-channels/inbox/agent/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/sales-channels/inbox/agent/practice` | `(admin)/sales-channels/inbox/agent/practice/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/sales-channels/inbox/conversations` | `(admin)/sales-channels/inbox/conversations/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/sales-channels/inbox/knowledge` | `(admin)/sales-channels/inbox/knowledge/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/sales-channels/inbox` | `(admin)/sales-channels/inbox/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/sales-channels/inbox/quick-replies` | `(admin)/sales-channels/inbox/quick-replies/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/sales-channels/inbox/settings` | `(admin)/sales-channels/inbox/settings/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/sales-channels/social/[channel]/ads/campaigns/[campaignId]` | `(admin)/sales-channels/social/[channel]/ads/campaigns/[campaignId]/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/sales-channels/social/[channel]/ads/campaigns` | `(admin)/sales-channels/social/[channel]/ads/campaigns/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/sales-channels/social/[channel]/ads` | `(admin)/sales-channels/social/[channel]/ads/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/sales-channels/social/[channel]` | `(admin)/sales-channels/social/[channel]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/sales-channels/social` | `(admin)/sales-channels/social/page.tsx` | client only | Moved (Next server page run in the loader) |
+| `/sales-channels/agentic/controls` | `(admin)/sales-channels/agentic/controls/page.tsx` | server reads → loader | Moved |
+| `/sales-channels/agentic/knowledge` | `(admin)/sales-channels/agentic/knowledge/page.tsx` | server reads → loader | Moved |
+| `/sales-channels/agentic` | `(admin)/sales-channels/agentic/page.tsx` | server reads → loader | Moved |
+| `/sales-channels/agentic/readiness` | `(admin)/sales-channels/agentic/readiness/page.tsx` | server reads → loader | Moved |
+| `/sales-channels/inbox/agent` | `(admin)/sales-channels/inbox/agent/page.tsx` | server reads → loader | Moved |
+| `/sales-channels/inbox/agent/practice` | `(admin)/sales-channels/inbox/agent/practice/page.tsx` | server reads → loader | Moved |
+| `/sales-channels/inbox/conversations` | `(admin)/sales-channels/inbox/conversations/page.tsx` | server reads → loader | Moved |
+| `/sales-channels/inbox/knowledge` | `(admin)/sales-channels/inbox/knowledge/page.tsx` | server reads → loader | Moved |
+| `/sales-channels/inbox` | `(admin)/sales-channels/inbox/page.tsx` | server reads → loader | Moved |
+| `/sales-channels/inbox/quick-replies` | `(admin)/sales-channels/inbox/quick-replies/page.tsx` | server reads → loader | Moved |
+| `/sales-channels/inbox/settings` | `(admin)/sales-channels/inbox/settings/page.tsx` | server reads → loader | Moved |
+| `/sales-channels/social/[channel]/ads/campaigns/[campaignId]` | `(admin)/sales-channels/social/[channel]/ads/campaigns/[campaignId]/page.tsx` | client only | Moved |
+| `/sales-channels/social/[channel]/ads/campaigns` | `(admin)/sales-channels/social/[channel]/ads/campaigns/page.tsx` | client only | Moved |
+| `/sales-channels/social/[channel]/ads` | `(admin)/sales-channels/social/[channel]/ads/page.tsx` | client only | Moved |
+| `/sales-channels/social/[channel]` | `(admin)/sales-channels/social/[channel]/page.tsx` | server reads → loader | Moved |
+| `/sales-channels/social` | `(admin)/sales-channels/social/page.tsx` | client only | Moved |
 
 ## select-store (1)
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/select-store` | `(admin)/select-store/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/select-store` | `(admin)/select-store/page.tsx` | server reads → loader | Moved |
 
 ## settings (54)
 
@@ -282,7 +282,7 @@ Moved: 219. Generated 25 Dec 2026; update the Status column as pages move.
 | `/settings/taxes` | `(admin)/settings/taxes/page.tsx` | server reads → loader | Moved |
 | `/settings/templates/[kind]` | `(admin)/settings/templates/[kind]/page.tsx` | server reads → loader | Moved |
 | `/settings/templates` | `(admin)/settings/templates/page.tsx` | server reads → loader | Moved |
-| `/settings/checkout/editor` | `(editor)/settings/checkout/editor/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/settings/checkout/editor` | `(editor)/settings/checkout/editor/page.tsx` | server reads → loader | Moved |
 
 ## stock (16)
 
@@ -315,17 +315,17 @@ Moved: 219. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/platform/audit` | `(platform)/platform/audit/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/platform` | `(platform)/platform/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/platform/stores/[id]` | `(platform)/platform/stores/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/platform/stores` | `(platform)/platform/stores/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/platform/users` | `(platform)/platform/users/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/platform/audit` | `(platform)/platform/audit/page.tsx` | server reads → loader | Moved |
+| `/platform` | `(platform)/platform/page.tsx` | server reads → loader | Moved |
+| `/platform/stores/[id]` | `(platform)/platform/stores/[id]/page.tsx` | server reads → loader | Moved |
+| `/platform/stores` | `(platform)/platform/stores/page.tsx` | server reads → loader | Moved |
+| `/platform/users` | `(platform)/platform/users/page.tsx` | server reads → loader | Moved |
 
 ## accept-invitation (1)
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/accept-invitation/[id]` | `accept-invitation/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/accept-invitation/[id]` | `accept-invitation/[id]/page.tsx` | server reads → loader | Moved |
 
 ## oauth (1)
 

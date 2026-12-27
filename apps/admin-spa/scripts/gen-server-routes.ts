@@ -160,13 +160,16 @@ for (const { dir, parent, groupLayout, named } of groups) {
       ...(groupLayout && existsSync(own) ? [own] : []),
       ...layoutsFor(pageDir, groupDir),
     ]
+    const all = targets(parent, segments)
+    // Served by a hand-written route (on API reads): nothing to generate or link.
+    if (all.every(handled)) continue
     const source = readFileSync(page, 'utf8')
     const blocker = serverOnly.find(([re]) => re.test(source))
     if (blocker) {
       linked.push({ page: path.relative(app, page).replaceAll('\\', '/'), reason: blocker[1] })
       continue
     }
-    for (const t of targets(parent, segments)) {
+    for (const t of all) {
       if (handled(t)) continue
       const lines = [
         GENERATED,

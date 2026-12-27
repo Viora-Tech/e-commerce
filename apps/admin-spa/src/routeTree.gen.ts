@@ -13,6 +13,7 @@ import { Route as AdminRouteImport } from './routes/_admin'
 import { Route as EditorRouteImport } from './routes/_editor'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
+import { Route as PlatformRouteImport } from './routes/platform'
 import { Route as AdminIndexRouteImport } from './routes/_admin/index'
 import { Route as AdminSplatRouteImport } from './routes/_admin/$'
 import { Route as OauthAuthorizeRouteImport } from './routes/oauth/authorize'
@@ -250,6 +251,11 @@ const OnboardingRoute = OnboardingRouteImport.update({
   path: '/onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PlatformRoute = PlatformRouteImport.update({
+  id: '/platform',
+  path: '/platform',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -266,9 +272,9 @@ const OauthAuthorizeRoute = OauthAuthorizeRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlatformIndexRoute = PlatformIndexRouteImport.update({
-  id: '/platform/',
-  path: '/platform/',
-  getParentRoute: () => rootRouteImport,
+  id: '/',
+  path: '/',
+  getParentRoute: () => PlatformRoute,
 } as any)
 const AdminAccountIndexRoute = AdminAccountIndexRouteImport.update({
   id: '/account/',
@@ -371,19 +377,19 @@ const AcceptInvitationIdIndexRoute = AcceptInvitationIdIndexRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const PlatformAuditIndexRoute = PlatformAuditIndexRouteImport.update({
-  id: '/platform/audit/',
-  path: '/platform/audit/',
-  getParentRoute: () => rootRouteImport,
+  id: '/audit/',
+  path: '/audit/',
+  getParentRoute: () => PlatformRoute,
 } as any)
 const PlatformStoresIndexRoute = PlatformStoresIndexRouteImport.update({
-  id: '/platform/stores/',
-  path: '/platform/stores/',
-  getParentRoute: () => rootRouteImport,
+  id: '/stores/',
+  path: '/stores/',
+  getParentRoute: () => PlatformRoute,
 } as any)
 const PlatformUsersIndexRoute = PlatformUsersIndexRouteImport.update({
-  id: '/platform/users/',
-  path: '/platform/users/',
-  getParentRoute: () => rootRouteImport,
+  id: '/users/',
+  path: '/users/',
+  getParentRoute: () => PlatformRoute,
 } as any)
 const AdminAccountAppearanceIndexRoute =
   AdminAccountAppearanceIndexRouteImport.update({
@@ -934,9 +940,9 @@ const AdminStockTransfersIndexRoute =
     getParentRoute: () => AdminRoute,
   } as any)
 const PlatformStoresIdIndexRoute = PlatformStoresIdIndexRouteImport.update({
-  id: '/platform/stores/$id/',
-  path: '/platform/stores/$id/',
-  getParentRoute: () => rootRouteImport,
+  id: '/stores/$id/',
+  path: '/stores/$id/',
+  getParentRoute: () => PlatformRoute,
 } as any)
 const AdminAnalyticsReportsSlugIndexRoute =
   AdminAnalyticsReportsSlugIndexRouteImport.update({
@@ -1501,6 +1507,7 @@ export interface FileRoutesByFullPath {
   '/': typeof AdminIndexRoute
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
+  '/platform': typeof PlatformRouteWithChildren
   '/$': typeof AdminSplatRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/platform/': typeof PlatformIndexRoute
@@ -1947,6 +1954,7 @@ export interface FileRoutesById {
   '/_editor': typeof EditorRouteWithChildren
   '/login': typeof LoginRoute
   '/onboarding': typeof OnboardingRoute
+  '/platform': typeof PlatformRouteWithChildren
   '/_admin/$': typeof AdminSplatRoute
   '/oauth/authorize': typeof OauthAuthorizeRoute
   '/_admin/': typeof AdminIndexRoute
@@ -2172,6 +2180,7 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/onboarding'
+    | '/platform'
     | '/$'
     | '/oauth/authorize'
     | '/platform/'
@@ -2617,6 +2626,7 @@ export interface FileRouteTypes {
     | '/_editor'
     | '/login'
     | '/onboarding'
+    | '/platform'
     | '/_admin/$'
     | '/oauth/authorize'
     | '/_admin/'
@@ -2842,13 +2852,9 @@ export interface RootRouteChildren {
   EditorRoute: typeof EditorRouteWithChildren
   LoginRoute: typeof LoginRoute
   OnboardingRoute: typeof OnboardingRoute
+  PlatformRoute: typeof PlatformRouteWithChildren
   OauthAuthorizeRoute: typeof OauthAuthorizeRoute
-  PlatformIndexRoute: typeof PlatformIndexRoute
   AcceptInvitationIdIndexRoute: typeof AcceptInvitationIdIndexRoute
-  PlatformAuditIndexRoute: typeof PlatformAuditIndexRoute
-  PlatformStoresIndexRoute: typeof PlatformStoresIndexRoute
-  PlatformUsersIndexRoute: typeof PlatformUsersIndexRoute
-  PlatformStoresIdIndexRoute: typeof PlatformStoresIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -2881,6 +2887,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/platform': {
+      id: '/platform'
+      path: '/platform'
+      fullPath: '/platform'
+      preLoaderRoute: typeof PlatformRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_admin/': {
       id: '/_admin/'
       path: '/'
@@ -2904,10 +2917,10 @@ declare module '@tanstack/react-router' {
     }
     '/platform/': {
       id: '/platform/'
-      path: '/platform'
+      path: '/'
       fullPath: '/platform/'
       preLoaderRoute: typeof PlatformIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof PlatformRoute
     }
     '/_admin/account/': {
       id: '/_admin/account/'
@@ -3051,24 +3064,24 @@ declare module '@tanstack/react-router' {
     }
     '/platform/audit/': {
       id: '/platform/audit/'
-      path: '/platform/audit'
+      path: '/audit'
       fullPath: '/platform/audit/'
       preLoaderRoute: typeof PlatformAuditIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof PlatformRoute
     }
     '/platform/stores/': {
       id: '/platform/stores/'
-      path: '/platform/stores'
+      path: '/stores'
       fullPath: '/platform/stores/'
       preLoaderRoute: typeof PlatformStoresIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof PlatformRoute
     }
     '/platform/users/': {
       id: '/platform/users/'
-      path: '/platform/users'
+      path: '/users'
       fullPath: '/platform/users/'
       preLoaderRoute: typeof PlatformUsersIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof PlatformRoute
     }
     '/_admin/account/appearance/': {
       id: '/_admin/account/appearance/'
@@ -3751,10 +3764,10 @@ declare module '@tanstack/react-router' {
     }
     '/platform/stores/$id/': {
       id: '/platform/stores/$id/'
-      path: '/platform/stores/$id'
+      path: '/stores/$id'
       fullPath: '/platform/stores/$id/'
       preLoaderRoute: typeof PlatformStoresIdIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof PlatformRoute
     }
     '/_admin/analytics/reports/$slug/': {
       id: '/_admin/analytics/reports/$slug/'
@@ -4900,18 +4913,34 @@ const EditorRouteChildren: EditorRouteChildren = {
 const EditorRouteWithChildren =
   EditorRoute._addFileChildren(EditorRouteChildren)
 
+interface PlatformRouteChildren {
+  PlatformIndexRoute: typeof PlatformIndexRoute
+  PlatformAuditIndexRoute: typeof PlatformAuditIndexRoute
+  PlatformStoresIndexRoute: typeof PlatformStoresIndexRoute
+  PlatformUsersIndexRoute: typeof PlatformUsersIndexRoute
+  PlatformStoresIdIndexRoute: typeof PlatformStoresIdIndexRoute
+}
+
+const PlatformRouteChildren: PlatformRouteChildren = {
+  PlatformIndexRoute: PlatformIndexRoute,
+  PlatformAuditIndexRoute: PlatformAuditIndexRoute,
+  PlatformStoresIndexRoute: PlatformStoresIndexRoute,
+  PlatformUsersIndexRoute: PlatformUsersIndexRoute,
+  PlatformStoresIdIndexRoute: PlatformStoresIdIndexRoute,
+}
+
+const PlatformRouteWithChildren = PlatformRoute._addFileChildren(
+  PlatformRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRouteWithChildren,
   EditorRoute: EditorRouteWithChildren,
   LoginRoute: LoginRoute,
   OnboardingRoute: OnboardingRoute,
+  PlatformRoute: PlatformRouteWithChildren,
   OauthAuthorizeRoute: OauthAuthorizeRoute,
-  PlatformIndexRoute: PlatformIndexRoute,
   AcceptInvitationIdIndexRoute: AcceptInvitationIdIndexRoute,
-  PlatformAuditIndexRoute: PlatformAuditIndexRoute,
-  PlatformStoresIndexRoute: PlatformStoresIndexRoute,
-  PlatformUsersIndexRoute: PlatformUsersIndexRoute,
-  PlatformStoresIdIndexRoute: PlatformStoresIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
