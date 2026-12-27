@@ -139,6 +139,7 @@ mod courier_shipfrom;
 mod courier_flows3;
 mod courier_booking;
 mod courier_book;
+mod courier_quotes;
 pub mod after_rollback;
 mod courier_fake;
 mod courier_delhivery;

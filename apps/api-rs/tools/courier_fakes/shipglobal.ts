@@ -13,7 +13,7 @@
  *   99003  priced in USD (no rates)                99004  a non-JSON 200 body
  *   99005  billed in KG, one service with no subtotal_fee (logistic_fee is the price), one with
  *          no title, one with a transit time with no number
- *   99006  HTTP 429
+ *   99006  HTTP 429                                 99007  two services (Direct, First Class)
  *
  * Tracking (`/apiv1/tools/tracking`), by `tracking`:
  *   any other      created, picked up and out for delivery, out of order, plus one unreadable time
@@ -68,6 +68,7 @@ function rates(b: Record<string, unknown>): FakeAnswer {
   if (postcode === '99003') return { json: { success: true, billed_weight: 500, billed_weight_unit: 'GM', currency: 'USD', services: SERVICES } }
   if (postcode === '99004') return { text: '<html>maintenance</html>' }
   if (postcode === '99006') return { status: 429, json: { success: false, msg: 'Too many requests' } }
+  if (postcode === '99007') return { json: { success: true, billed_weight: 1500, billed_weight_unit: 'GM', currency: 'INR', services: SERVICES.slice(0, 2) } }
   if (postcode === '99005')
     return {
       json: {

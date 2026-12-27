@@ -8,8 +8,11 @@
 //! profiles.ts (`splitProfileParts`, `quoteProfiles`, `combine`) and local-options.ts (local
 //! delivery and pickup in store).
 //!
-//! Only the way `checkoutDelivery` calls it: no courier quoter, so a "Calculated by courier"
-//! rate is never priced and never offered (`priceCourierRates` with no quoting).
+//! `quote_profile_lines` is the way `checkoutDelivery` calls it: no courier quoter, so a
+//! "Calculated by courier" rate is never priced and never offered (`priceCourierRates` with no
+//! quoting). api-rs's draft quote (`orders.quoteDraftShipping`) prices them abroad through
+//! [`prepare_profile_lines`] + courier_quotes.rs + [`finish_profile_lines`]: the same steps with
+//! the courier rates expanded in between.
 use super::sf_shim::{AnyErr, WTx};
 use super::zodish::{js_trim, J, Z};
 use serde_json::Value;
@@ -52,6 +55,14 @@ pub struct Rate {
     pub max_days: Option<f64>,
     pub position: f64,
     pub courier_app: Option<String>,
+    /// `handlingFeePaise` (added to each courier price of a calculated rate).
+    pub handling_fee: Option<f64>,
+    /// On a rate priced from a courier's answer (`expandCourierRate`): the service picked
+    /// (`OrderCourierPick`, TS key order).
+    pub courier: Option<J>,
+    /// On such a rate: the courier option's own `minTransitDays` / `maxTransitDays` (None =
+    /// the option left it out, so the key is left out as JSON.stringify drops undefined).
+    pub raw_days: Option<(Option<J>, Option<J>)>,
 }
 
 #[derive(Clone, Debug)]
@@ -181,8 +192,23 @@ fn rates_for_zone(z: &Zone, value: f64, weight: f64) -> Vec<Opt> {
         o.set("listPricePaise", J::Num(r.price));
         o.set("pricePaise", J::Num(price));
         o.set("codSurchargePaise", opt_num(r.cod));
-        o.set("minTransitDays", opt_num(r.min_days));
-        o.set("maxTransitDays", opt_num(r.max_days));
+        match &r.raw_days {
+            Some((min, max)) => {
+                if let Some(v) = min {
+                    o.set("minTransitDays", v.clone());
+                }
+                if let Some(v) = max {
+                    o.set("maxTransitDays", v.clone());
+                }
+            }
+            None => {
+                o.set("minTransitDays", opt_num(r.min_days));
+                o.set("maxTransitDays", opt_num(r.max_days));
+            }
+        }
+        if let Some(c) = &r.courier {
+            o.set("courier", c.clone());
+        }
         out.push((price, r.position, o));
     }
     out.sort_by(|a, b| (a.0 - b.0).partial_cmp(&0.0).unwrap().then((a.1 - b.1).partial_cmp(&0.0).unwrap()));
@@ -578,7 +604,7 @@ async fn load_zones(tx: &WTx<'_>) -> Result<Vec<Zone>, AnyErr> {
     let rrows = tx
         .query(
             &format!(
-                r#"select "id", "zone_id", "name", "condition", "min_value", "max_value", "price_paise", "free_above_paise", "cod_surcharge_paise", "min_transit_days", "max_transit_days", "position", "courier_app_id" from "shipping_rate" where "shipping_rate"."zone_id" in {} order by "shipping_rate"."position" asc, "shipping_rate"."id" asc"#,
+                r#"select "id", "zone_id", "name", "condition", "min_value", "max_value", "price_paise", "free_above_paise", "cod_surcharge_paise", "min_transit_days", "max_transit_days", "position", "courier_app_id", "handling_fee_paise" from "shipping_rate" where "shipping_rate"."zone_id" in {} order by "shipping_rate"."position" asc, "shipping_rate"."id" asc"#,
                 in_list(1, ids.len())
             ),
             &params,
@@ -628,6 +654,9 @@ async fn load_zones(tx: &WTx<'_>) -> Result<Vec<Zone>, AnyErr> {
                 max_days: on(r.get(10)),
                 position: r.get::<_, i32>(11) as f64,
                 courier_app: r.get(12),
+                handling_fee: on(r.get(13)),
+                courier: None,
+                raw_days: None,
             })
             .collect();
         out.push(Zone {
@@ -700,15 +729,39 @@ async fn line_profiles(tx: &WTx<'_>, shipped: &[&QLine], general: &str) -> Resul
 
 /// `quoteProfileLines` (no courier quoter): the quote and the measure (value, weight).
 pub async fn quote_profile_lines(tx: &WTx<'_>, lines: &[QLine], value: f64, to: &To) -> Result<(Quote, (f64, f64)), AnyErr> {
+    let Some(p) = prepare_profile_lines(tx, lines, value).await? else { return Ok((Quote::NotConfigured, (0.0, 0.0))) };
+    let quote = finish_profile_lines(tx, &p, to).await?;
+    Ok((quote, p.measure))
+}
+
+/// `quoteProfileLines` up to `priceCourierRates`: the profiles, the parts, the measure and each
+/// shipped line with its profile id (for `profileParcels`).
+pub struct Prepared {
+    pub profiles: Vec<Profile>,
+    /// (profile id, value, weight).
+    pub parts: Vec<(String, f64, f64)>,
+    pub measure: (f64, f64),
+    pub shipped: Vec<(String, QLine)>,
+}
+
+/// The first half of `quoteProfileLines`; None for a cart with nothing to ship (`not_configured`).
+pub async fn prepare_profile_lines(tx: &WTx<'_>, lines: &[QLine], value: f64) -> Result<Option<Prepared>, AnyErr> {
     let loaded = load_rate_profiles(tx).await?;
     let general = loaded.iter().find(|p| p.is_default).map(|p| p.id.clone()).unwrap_or_default();
     let shipped: Vec<&QLine> = lines.iter().filter(|l| l.ships()).collect();
     let profile_of = line_profiles(tx, &shipped, &general).await?;
     let (parts, measure) = split_profile_parts(lines, value, &profile_of);
-    let Some(measure) = measure else { return Ok((Quote::NotConfigured, (0.0, 0.0))) };
-    let zoned = quote_profiles(&loaded, &parts, to);
-    let local = local_options(&load_locations(tx).await?, to, measure.0);
-    Ok((with_local(zoned, local), measure))
+    let Some(measure) = measure else { return Ok(None) };
+    let shipped = shipped.iter().map(|l| (profile_of(l), (*l).clone())).collect();
+    Ok(Some(Prepared { profiles: loaded, parts, measure, shipped }))
+}
+
+/// The second half: the zone quote on `p.profiles` (courier rates priced or not), then local
+/// delivery and pickup.
+pub async fn finish_profile_lines(tx: &WTx<'_>, p: &Prepared, to: &To) -> Result<Quote, AnyErr> {
+    let zoned = quote_profiles(&p.profiles, &p.parts, to);
+    let local = local_options(&load_locations(tx).await?, to, p.measure.0);
+    Ok(with_local(zoned, local))
 }
 
 /// `loadRateProfiles` for api-rs's hand-back checks (quoteDraftShipping).

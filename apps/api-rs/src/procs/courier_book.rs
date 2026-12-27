@@ -187,7 +187,7 @@ fn is_domestic(country: &str) -> bool {
     c.is_empty() || c == "IN" || c == "IND" || c == "INDIA"
 }
 
-fn num(v: Option<&Value>) -> Option<f64> {
+pub(crate) fn num(v: Option<&Value>) -> Option<f64> {
     v.and_then(Value::as_f64)
 }
 
@@ -201,17 +201,20 @@ fn js_round(x: f64) -> f64 {
     (x + 0.5).floor()
 }
 
-struct Line {
-    title: String,
-    variant_title: Option<String>,
-    quantity: i32,
-    unit: i32,
-    hs: Option<String>,
-    origin: Option<String>,
-    sku: Option<String>,
-    weight: Option<i32>,
-    box_preset: Option<String>,
-    dims: (Option<i32>, Option<i32>, Option<i32>),
+/// A parcel line; the parcel helpers below read only `quantity`, `weight`, `box_preset` and
+/// `dims` (courier_quotes.rs builds lines with just those for a draft's parcel abroad).
+#[derive(Default)]
+pub(crate) struct Line {
+    pub(crate) title: String,
+    pub(crate) variant_title: Option<String>,
+    pub(crate) quantity: i32,
+    pub(crate) unit: i32,
+    pub(crate) hs: Option<String>,
+    pub(crate) origin: Option<String>,
+    pub(crate) sku: Option<String>,
+    pub(crate) weight: Option<i32>,
+    pub(crate) box_preset: Option<String>,
+    pub(crate) dims: (Option<i32>, Option<i32>, Option<i32>),
 }
 
 fn line_title(title: &str, variant: Option<&str>) -> String {
@@ -225,7 +228,7 @@ fn line_title(title: &str, variant: Option<&str>) -> String {
     parts.join(" / ")
 }
 
-fn volume(d: (f64, f64, f64)) -> f64 {
+pub(crate) fn volume(d: (f64, f64, f64)) -> f64 {
     d.0 * d.1 * d.2
 }
 
@@ -237,12 +240,12 @@ fn biggest(boxes: &[(f64, f64, f64)]) -> Option<(f64, f64, f64)> {
     })
 }
 
-fn box_dims(b: &Value) -> Option<(f64, f64, f64)> {
+pub(crate) fn box_dims(b: &Value) -> Option<(f64, f64, f64)> {
     Some((num(b.get("lengthCm"))?, num(b.get("widthCm"))?, num(b.get("heightCm"))?))
 }
 
 /// `resolveParcelPackage(lines, boxPresets)`.
-fn parcel_package(lines: &[Line], presets: &[Value]) -> Option<(f64, f64, f64)> {
+pub(crate) fn parcel_package(lines: &[Line], presets: &[Value]) -> Option<(f64, f64, f64)> {
     let mut dims = Vec::new();
     for l in lines.iter().filter(|l| l.quantity > 0) {
         if let (Some(a), Some(b), Some(c)) = l.dims {
@@ -261,7 +264,7 @@ fn parcel_package(lines: &[Line], presets: &[Value]) -> Option<(f64, f64, f64)> 
 }
 
 /// `parcelBoxPreset(lines, boxPresets)`.
-fn parcel_box<'a>(lines: &[Line], presets: &'a [Value]) -> Option<&'a Value> {
+pub(crate) fn parcel_box<'a>(lines: &[Line], presets: &'a [Value]) -> Option<&'a Value> {
     let ids: Vec<Option<&str>> = lines.iter().filter(|l| l.quantity > 0).map(|l| l.box_preset.as_deref()).collect();
     let named: Vec<&Value> = presets.iter().filter(|b| ids.contains(&b.get("id").and_then(Value::as_str))).collect();
     let mut big: Option<&Value> = None;
@@ -276,7 +279,7 @@ fn parcel_box<'a>(lines: &[Line], presets: &'a [Value]) -> Option<&'a Value> {
 }
 
 /// `resolveParcelWeightGrams(lines, packingGrams)`.
-fn parcel_weight(lines: &[Line], packing: f64) -> f64 {
+pub(crate) fn parcel_weight(lines: &[Line], packing: f64) -> f64 {
     let packing = js_round(if packing.is_nan() { 0.0 } else { packing }).max(0.0);
     if !lines.is_empty() && lines.iter().all(|l| l.weight.is_some() && l.quantity > 0) {
         let grams: f64 = lines.iter().map(|l| f64::from(l.quantity) * f64::from(l.weight.unwrap_or(0))).sum();

@@ -693,8 +693,8 @@ pub async fn orders_edit(ctx: &Ctx<'_>, i: In) -> R<V> {
 //
 // The zone engine is storefront-rs's, copied as sf_zone.rs. Hands back: a custom item (TS books
 // the hidden "Custom item" variant first, a write), a line without a variant, a store with no
-// default shipping profile (TS throws), and an address abroad when any profile has a
-// "Calculated by courier" rate (TS asks the courier app live).
+// default shipping profile (TS throws). Abroad, "Calculated by courier" rates are priced live
+// through the courier app (courier_quotes.rs); an adapter branch api-rs lacks hands back.
 
 fn bad_request(msg: impl Into<String>) -> crate::rpc::Out {
     crate::rpc::Out::Err(crate::rpc::RpcError::new("BAD_REQUEST", 400, msg))
@@ -767,20 +767,20 @@ pub async fn orders_quote_draft_shipping(ctx: &Ctx<'_>, i: In) -> R<V> {
     if !profiles.iter().any(|p| p.is_default) {
         return Err(back("quoteDraftShipping: no default shipping profile (TS throws)"));
     }
-    // Kept as a hand-back in round 22 (a read: nothing is written either way). TS prices these
-    // rates through `courierQuote`, whose answers live in the TS process's own memory for 15
-    // minutes (30 s for a failure) so the order is later placed at the price staff saw. A Rust
-    // copy would keep a second, separate cache: the same draft could be quoted two different
-    // live prices depending on which server answered, which no parity run can pin. It also needs
-    // the booking parcel engine (`cartParcelFor`: box, packing, billed weight, #2575), which
-    // api-rs does not have. Port it once the quote cache is shared (Redis) on both sides.
-    if abroad && profiles.iter().any(|p| p.zones.iter().any(|zz| zz.rates.iter().any(|r| r.courier_app.as_deref().is_some_and(|a| !a.is_empty())))) {
-        return Err(back("quoteDraftShipping: a \"Calculated by courier\" rate abroad (priced live by the courier app)"));
+    // "Calculated by courier" rates abroad priced live through the courier app (courier_quotes.rs,
+    // quotes shared with TS through Redis), as `quoteStoreDraftShipping` passes its quoter.
+    let Some(mut prepared) = z::prepare_profile_lines(&tx, &qlines, value).await.map_err(engine)? else {
+        return Ok(not_configured());
+    };
+    let mut failed = false;
+    if abroad && super::courier_quotes::any_courier_rate(&prepared.profiles) {
+        let parcels = super::courier_quotes::profile_parcels(ctx, &prepared.shipped).await?;
+        failed = super::courier_quotes::price_courier_rates(ctx, &mut prepared.profiles, &prepared.parts, &to, &parcels).await?;
     }
-    let (quote, _) = z::quote_profile_lines(&tx, &qlines, value, &to).await.map_err(engine)?;
+    let quote = z::finish_profile_lines(&tx, &prepared, &to).await.map_err(engine)?;
     let opts = match quote {
         z::Quote::NotConfigured => return Ok(not_configured()),
-        z::Quote::NoRates => return Ok(V::obj().set("kind", "none").set("courierUnavailable", false).build()),
+        z::Quote::NoRates => return Ok(V::obj().set("kind", "none").set("courierUnavailable", failed).build()),
         z::Quote::Rates(o) => o,
     };
     let mut out: Vec<(f64, V)> = Vec::new();

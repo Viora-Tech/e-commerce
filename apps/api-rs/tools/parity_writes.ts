@@ -6660,8 +6660,6 @@ if (want('money18')) {
 if (want('money19')) {
   const [{ n: mn }] = (await oTs`select coalesce(max(number), 0)::int + 950 as n from "order"`) as { n: number }[]
   const m = (k: string) => fid(`m9${k}`)
-  const courierAbroad = (await oTs`select 1 from shipping_rate r join shipping_zone z on z.id = r.zone_id
-    where z.store_id = ${storeId} and coalesce(r.courier_app_id, '') <> '' limit 1`) as unknown[]
   const defaultProfile = (await oTs`select 1 from shipping_profile where store_id = ${storeId} and is_default limit 1`) as unknown[]
   // A store with no saved default still has the built-in General profile (both sides answer).
   const quoted: 'port' | 'fallback' = 'port'
@@ -6747,9 +6745,90 @@ if (want('money19')) {
   await mwrite('quoteDraftShipping: no lines', 'orders.quoteDraftShipping', { lines: [], valuePaise: 0, to })
   await mwrite('quoteDraftShipping: Delhi', 'orders.quoteDraftShipping', { lines: [{ variantId: V1, quantity: 2 }], valuePaise: 1000, to }, quoted)
   await mwrite('quoteDraftShipping: free above, own price', 'orders.quoteDraftShipping', { lines: [{ variantId: V1, quantity: 1, unitPricePaise: 9_999_999 }], valuePaise: 9_999_999, to: { ...to, pincode: ' 400001 ', stateCode: 'MH' } }, quoted)
-  await mwrite('quoteDraftShipping: abroad', 'orders.quoteDraftShipping', { lines: [{ variantId: V1, quantity: 1 }], valuePaise: 1000, to: { countryCode: 'us', pincode: '10001', stateCode: 'NY' } }, courierAbroad.length > 0 ? 'fallback' : quoted)
+  await mwrite('quoteDraftShipping: abroad', 'orders.quoteDraftShipping', { lines: [{ variantId: V1, quantity: 1 }], valuePaise: 1000, to: { countryCode: 'us', pincode: '10001', stateCode: 'NY' } }, quoted)
   await mwrite('quoteDraftShipping: unknown variant', 'orders.quoteDraftShipping', { lines: [{ variantId: NOPE2, quantity: 1 }], valuePaise: 0, to })
   await mwrite('quoteDraftShipping: custom item (hands back)', 'orders.quoteDraftShipping', { lines: [{ custom: { title: 'Fee' }, quantity: 1, unitPricePaise: 100 }], valuePaise: 100, to }, 'fallback')
+  // "Calculated by courier" rates abroad, priced by api-rs itself (courier_quotes.rs) on the
+  // ShipGlobal fake (courier_fakes/shipglobal.ts: 99007 two services, 99001 down, 99002 a refusal,
+  // any other four services). Besides answers and rows, the quote requests each side sent the
+  // courier must match; a call the cache answers sends none on either side.
+  {
+    const [{ apps: appsB, shipping: shipB }] = (await oTs`select apps, shipping from store where id = ${storeId}`) as { apps: { installed?: string[] } | null; shipping: unknown }[]
+    const savedV = (await oTs`select id, weight_grams, box_preset_id, package_length_cm, package_width_cm, package_height_cm from variant where id = any(${[V1, V2]})`) as Record<string, unknown>[]
+    const { encryptSecret } = await import('../../../packages/core/src/index')
+    // Made-up login only: the fake never checks it, and no real courier is ever called.
+    const sg = { username: 'sg-fake-user', password: encryptSecret('sg-fake-pass', process.env.SETTINGS_SECRET as string), originPincode: '131028', originCity: 'Sonipat', service: 'ShipGlobal Direct' }
+    const boxes = [
+      { id: 'pw-cq-small', name: 'Small', lengthCm: 30, widthCm: 20, heightCm: 10, weightGrams: 120, isDefault: true },
+      { id: 'pw-cq-big', name: 'Big', lengthCm: 50, widthCm: 40, heightCm: 30, weightGrams: 400 },
+    ]
+    const shipping = (extra: Record<string, unknown> = {}) => ({ enabled: ['shipglobal'], providers: { shipglobal: sg }, policy: { originPincode: '131028' }, boxPresets: boxes, ...extra })
+    const cq = (k: string) => fid(`cq_${k}`)
+    await both(async (sql) => {
+      await sql`update store set apps = ${sql.json({ ...(appsB ?? {}), installed: [...(appsB?.installed ?? []).filter((a) => a !== 'shipglobal'), 'shipglobal'] } as never)}, shipping = ${sql.json(shipping() as never)} where id = ${storeId}`
+      await sql`update variant set weight_grams = 700, box_preset_id = null, package_length_cm = null, package_width_cm = null, package_height_cm = null where id = ${V1}`
+      await sql`update variant set weight_grams = null, box_preset_id = 'pw-cq-big', package_length_cm = null, package_width_cm = null, package_height_cm = null where id = ${V2}`
+      await sql`insert into shipping_zone (id, store_id, name, country_codes, position) values
+        (${cq('ZUS')}, ${storeId}, 'USA (parity)', ${['US']}, 50), (${cq('ZCA')}, ${storeId}, 'Canada (parity)', ${['CA']}, 51)`
+      await sql`insert into shipping_rate (id, store_id, zone_id, name, price_paise, position, courier_app_id, handling_fee_paise, min_transit_days) values
+        (${cq('RUS1')}, ${storeId}, ${cq('ZUS')}, 'Courier', 0, 0, 'shipglobal', 500, 3),
+        (${cq('RUS2')}, ${storeId}, ${cq('ZUS')}, 'Standard international', 250000, 1, null, null, 9),
+        (${cq('RCA1')}, ${storeId}, ${cq('ZCA')}, 'Courier', 0, 0, 'shipglobal', -100, null)`
+    })
+    await fresh()
+    // live: both sides ask the courier the same; none: neither asks (cache, no weight, switched
+    // off); tsOnly: TS asks and api-rs reads TS's quote from Redis.
+    const cqWrite = async (name: string, input: unknown, mode: 'live' | 'none' | 'tsOnly' = 'live') => {
+      courierFake.reset()
+      await mwrite(name, 'orders.quoteDraftShipping', input)
+      const last = results[results.length - 1]
+      if (!last || last.kind !== 'port') return
+      const log = courierFake.requests()
+      const ts = JSON.stringify(sentBy(log, 'ts'))
+      const rs = JSON.stringify(sentBy(log, 'rs'))
+      const bad =
+        mode === 'tsOnly' ? (ts === '[]' || rs !== '[]' ? 'expected TS to ask and api-rs to read Redis' : null)
+        : ts !== rs ? 'courier requests differ'
+        : mode === 'live' && rs === '[]' ? 'expected a live courier quote, none was sent'
+        : mode === 'none' && rs !== '[]' ? 'expected no courier request'
+        : null
+      if (bad) {
+        last.ok = false
+        last.note = `${bad}: ts ${ts.slice(0, 300)} | rs ${rs.slice(0, 300)} ${last.note}`
+      }
+    }
+    const us = (pincode: string) => ({ countryCode: 'us', pincode, stateCode: '' })
+    const ca = (pincode: string) => ({ countryCode: 'CA', pincode, stateCode: 'ON' })
+    await cqWrite('quoteDraftShipping: courier abroad, two services + handling fee', { lines: [{ variantId: V1, quantity: 2 }], valuePaise: 230000, to: us('99007') })
+    await cqWrite('quoteDraftShipping: courier abroad, again (from the cache)', { lines: [{ variantId: V1, quantity: 2 }], valuePaise: 230000, to: us(' 99007 ') }, 'none')
+    await cqWrite('quoteDraftShipping: courier abroad, four services, box volumetric', { lines: [{ variantId: V1, quantity: 1 }, { variantId: V2, quantity: 1, unitPricePaise: 1000 }], valuePaise: 1149900, to: us('10001') })
+    await cqWrite('quoteDraftShipping: courier abroad, courier down (fixed rate left)', { lines: [{ variantId: V1, quantity: 1 }], valuePaise: 1000, to: us('99001') })
+    await cqWrite('quoteDraftShipping: courier abroad, courier down (unavailable)', { lines: [{ variantId: V1, quantity: 1 }], valuePaise: 1000, to: ca('99001') })
+    await cqWrite('quoteDraftShipping: courier abroad, refusal (unavailable)', { lines: [{ variantId: V1, quantity: 3 }], valuePaise: 1000, to: ca('99002') })
+    await cqWrite('quoteDraftShipping: courier abroad, negative fee, four services', { lines: [{ variantId: V1, quantity: 3 }], valuePaise: 1000, to: ca('m5v 2t6') })
+    await cqWrite('quoteDraftShipping: courier abroad, no weight (never asked)', { lines: [{ variantId: V2, quantity: 1 }], valuePaise: 1000, to: ca('10001') }, 'none')
+    // TS shares its quote through Redis (api-rs's db): api-rs answers from it without asking.
+    const core = await from('@commerce/core')
+    const { sharedRedis } = await import('../../../packages/queue/src/redis')
+    core.shareCourierQuotes(sharedRedis(RS_REDIS))
+    try {
+      await cqWrite('quoteDraftShipping: courier abroad, TS quote read from Redis', { lines: [{ variantId: V1, quantity: 4 }], valuePaise: 5000, to: us('10002') }, 'tsOnly')
+    } finally {
+      core.shareCourierQuotes(null)
+    }
+    // A courier switched off is not asked (TS: "not connected"), so its rate is not offered.
+    await both(async (sql) => {
+      await sql`update store set shipping = ${sql.json(shipping({ inactive: ['shipglobal'] }) as never)} where id = ${storeId}`
+    })
+    await fresh()
+    await cqWrite('quoteDraftShipping: courier abroad, courier switched off', { lines: [{ variantId: V1, quantity: 5 }], valuePaise: 1000, to: ca('10003') }, 'none')
+    await both(async (sql) => {
+      await sql`delete from shipping_rate where zone_id = any(${[cq('ZUS'), cq('ZCA')]})`
+      await sql`delete from shipping_zone where id = any(${[cq('ZUS'), cq('ZCA')]})`
+      for (const v of savedV) await sql`update variant set weight_grams = ${v.weight_grams as never}, box_preset_id = ${v.box_preset_id as never}, package_length_cm = ${v.package_length_cm as never}, package_width_cm = ${v.package_width_cm as never}, package_height_cm = ${v.package_height_cm as never} where id = ${v.id as never}`
+      await sql`update store set apps = ${sql.json(appsB as never)}, shipping = ${shipB === null ? null : sql.json(shipB as never)} where id = ${storeId}`
+    })
+  }
   await fresh()
 }
 
