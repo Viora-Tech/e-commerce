@@ -1453,7 +1453,8 @@ it alone: it books and packs fixture orders), against the Shiprocket and Delhive
 - `orders.editPreview`: whole (`loadForEdit` + `planOrderEdit` + m16's `refund_options`, now `pub(super)`).
 - `orders.edit`: answers the refusals TS gives before its first write (not editable, every plan refusal, a payment on its way online; the also-needed `orders.refund` grant hands back as in m16). Saving the edit hands back.
 - `orders.quoteDraftShipping`: `sf_zone.rs` is storefront-rs `actions/checkout/zone.rs` up to `quote_profile_lines` (imports through sf_shim; the cart tail left out). Keep the two in step.
-  - Hands back: a custom item (TS books the hidden variant first, a write), a line without a variant, no default shipping profile (TS throws), and an address abroad when any profile has a "Calculated by courier" rate (TS prices it live through the courier app).
+  - Hands back: a custom item (TS books the hidden variant first, a write), a line without a variant, no default shipping profile (TS throws).
+  - Abroad, "Calculated by courier" rates are priced in Rust since 27 Dec (`courier_quotes.rs`: `priceCourierRates`, `expandCourierRate`, `courierQuote` with TS's cache shared in Redis as `courierquote:<key>`, `profileParcels`). Hands back only an adapter branch api-rs lacks or a setting that does not decrypt. api-rs's `REDIS_URL` must be the admin's Redis on live. Parity: money19 courier cases.
 
 Still on TS: placing a draft (`convertDraft`: `assertDraftOrderSellable`, `recordDiscountUse`, `routeAndBillDraft` with `taxParcels`, `markPreorderLines`, `unitCostSql`, `takeOrderNumber`, `spendDraftStoreCredit`, the payment row, `announceExchangeOrder`), saving an order edit (`editOrder`), courier-priced draft rates, `billing.*`.
 
