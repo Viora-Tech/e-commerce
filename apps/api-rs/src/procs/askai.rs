@@ -304,6 +304,7 @@ async fn page_line(ctx: &Ctx<'_>, page: &Value) -> R<String> {
     Ok(format!("{base}{}", selection_line(ctx, page).await?))
 }
 
+/// The ticked rows in the order the merchant ticked them (`selectionLine`).
 async fn selection_line(ctx: &Ctx<'_>, page: &Value) -> R<String> {
     let ids: Vec<uuid::Uuid> = page["selectedIds"].as_array().into_iter().flatten().filter_map(uuid_of).collect();
     let raw_count = page["selectedIds"].as_array().map(|a| a.len()).unwrap_or(0);
@@ -314,7 +315,7 @@ async fn selection_line(ctx: &Ctx<'_>, page: &Value) -> R<String> {
     let (noun, names): (&str, Vec<String>) = match kind {
         "products" | "collections" => {
             let table = if kind == "products" { "product" } else { "collection" };
-            let sql = format!(r#"select "title", "handle" from "{table}" where "{table}"."id" = any($1)"#);
+            let sql = format!(r#"select "title", "handle" from "{table}" where "{table}"."id" = any($1) order by array_position($1, "{table}"."id")"#);
             let rows = super::query_c(ctx, &sql, &[&ids]).await?;
             let mut names = Vec::new();
             for r in &rows {
@@ -323,7 +324,7 @@ async fn selection_line(ctx: &Ctx<'_>, page: &Value) -> R<String> {
             (kind, names)
         }
         "orders" => {
-            let rows = super::query_c(ctx, r#"select "number" from "order" where "order"."id" = any($1)"#, &[&ids]).await?;
+            let rows = super::query_c(ctx, r#"select "number" from "order" where "order"."id" = any($1) order by array_position($1, "order"."id")"#, &[&ids]).await?;
             ("orders", rows.iter().map(|r| format!("#{}", r.get::<_, i32>(0))).collect())
         }
         "customers" => return Ok(format!(" The merchant has ticked {raw_count} customers in the list (no customer details are shared).")),
@@ -501,17 +502,55 @@ fn thrown_error_text() -> String {
     "Error: Failed query".to_string()
 }
 
-/// The SDK's `NoSuchToolError` / `InvalidToolInputError` as `error.toString()`. The zod issues
-/// of an invalid input are not rebuilt (known gap: the text after "Error message:" differs).
+/// The SDK's `NoSuchToolError` / `InvalidToolInputError` as `error.toString()`. Wrong-typed
+/// fields get zod's issue list; other invalid inputs keep a short text (known gap).
 fn invalid_error_text(c: &Call, offered: &[String]) -> String {
     if !c.known {
         return format!("AI_NoSuchToolError: Model tried to call unavailable tool '{}'. Available tools: {}.", c.name, offered.join(", "));
     }
-    format!(
-        "AI_InvalidToolInputError: Invalid input for tool {}: AI_TypeValidationError: Type validation failed: Value: {}.\nError message: ZodError: invalid input",
-        c.name,
-        c.input
-    )
+    let detail = type_issues(&c.name, &c.input).unwrap_or_else(|| "ZodError: invalid input".to_string());
+    format!("AI_InvalidToolInputError: Invalid input for tool {}: AI_TypeValidationError: Type validation failed: Value: {}.\nError message: {detail}", c.name, c.input)
+}
+
+/// zod 4's `error.message` (`JSON.stringify(issues, null, 2)`) when the only problems are
+/// top-level fields of the wrong type: one `invalid_type` issue per field, in schema order.
+/// Checked by parsing again without those fields; anything else stays the short text.
+fn type_issues(tool: &str, input: &Value) -> Option<String> {
+    let prog = tool_prog(tool)?;
+    let obj = input.as_object()?;
+    let keys = prog.get("keys")?.as_array()?;
+    let js_type = |v: &Value| match v {
+        Value::String(_) => "string",
+        Value::Number(_) => "number",
+        Value::Bool(_) => "boolean",
+        Value::Null => "null",
+        Value::Array(_) => "array",
+        Value::Object(_) => "object",
+    };
+    let mut issues = Vec::new();
+    let mut rest = obj.clone();
+    for k in keys {
+        let (Some(name), Some(mut sch)) = (k.get(0).and_then(Value::as_str), k.get(1)) else { return None };
+        let Some(v) = obj.get(name) else { continue };
+        while matches!(sch.get("t").and_then(Value::as_str), Some("def" | "opt")) {
+            sch = sch.get("inner")?;
+        }
+        let want = match sch.get("t").and_then(Value::as_str)? {
+            "num" => "number",
+            "str" => "string",
+            "bool" => "boolean",
+            _ => continue,
+        };
+        let got = js_type(v);
+        if got != want {
+            issues.push(json!({ "expected": want, "code": "invalid_type", "path": [name], "message": format!("Invalid input: expected {want}, received {got}") }));
+            rest.remove(name);
+        }
+    }
+    if issues.is_empty() || !matches!(super::zparse::safe_parse(prog, &Value::Object(rest)), Ok(Some(_))) {
+        return None;
+    }
+    serde_json::to_string_pretty(&Value::Array(issues)).ok()
 }
 
 async fn run_loop(st: &crate::AppState, client: &mut deadpool_postgres::Client, headers: &HeaderMap, p: Prepared, mut ev: Events) {

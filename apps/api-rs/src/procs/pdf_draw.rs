@@ -397,6 +397,20 @@ fn cluster_texts(font: &super::pdf_font::Font, chars: &[char], gids: &[u16]) -> 
             out[0] = Some('\u{93f}'.to_string());
         }
     }
+    // A Devanagari sign after the conjunct (ं, ँ, ः, a vowel sign, a stress mark) drawn with a
+    // GSUB variant keeps its own code point in fontkit too: when the last glyph is still empty
+    // and another empty glyph is left for the conjunct, it takes the last untaken sign.
+    let empty = out.iter().filter(|o| o.is_none()).count();
+    if empty >= 2 && out.last().is_some_and(Option::is_none) {
+        if let Some(ci) = (0..chars.len()).rev().find(|&ci| !taken[ci]) {
+            let c = chars[ci] as u32;
+            if matches!(c, 0x900..=0x903 | 0x93a..=0x93c | 0x93e | 0x940..=0x94c | 0x94e | 0x94f | 0x951..=0x957 | 0x962 | 0x963) {
+                taken[ci] = true;
+                let last = out.len() - 1;
+                out[last] = Some(chars[ci].to_string());
+            }
+        }
+    }
     let rest: String = chars.iter().zip(&taken).filter(|(_, t)| !**t).map(|(c, _)| *c).collect();
     if !rest.is_empty() {
         match out.iter().position(Option::is_none) {

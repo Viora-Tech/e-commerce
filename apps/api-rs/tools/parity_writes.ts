@@ -733,6 +733,14 @@ async function alignId(table: string, rsId: string, tsId: string, children: [str
     for (const [t, c] of children) await tx.unsafe(`update "${t}" set "${c}" = $1 where "${c}" = $2`, [tsId, rsId])
   })
 }
+/** On for a call whose TS answer lists rows in random order: answers are compared sorted. */
+let unorderedAnswer = false
+const sortDeep = (v: unknown): unknown =>
+  Array.isArray(v)
+    ? v.map(sortDeep).sort((x, y) => (JSON.stringify(x) < JSON.stringify(y) ? -1 : 1))
+    : v && typeof v === 'object'
+      ? Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, sortDeep(x)]))
+      : v
 type Result = { name: string; path: string; ok: boolean; answer: boolean; db: boolean; kind: 'port' | 'fallback'; note: string; touched: string[] }
 const results: Result[] = []
 async function write(name: string, path: string, input: unknown, expect: 'port' | 'fallback' = 'port') {
@@ -744,7 +752,9 @@ async function write(name: string, path: string, input: unknown, expect: 'port' 
     await fix1915(path, replay)
     const { diff, touched } = await dbDiff()
     const bq = await bullDiff()
-    const answer = t.status === 500 ? replay.status === 500 : JSON.stringify(mask(t.body)) === JSON.stringify(mask(replay.body))
+    const answer = t.status === 500 ? replay.status === 500 : unorderedAnswer
+      ? JSON.stringify(sortDeep(mask(t.body))) === JSON.stringify(sortDeep(mask(replay.body)))
+      : JSON.stringify(mask(t.body)) === JSON.stringify(mask(replay.body))
     results.push({
       name: `${name} (falls back)`, path, kind: 'fallback', answer, db: !diff, touched,
       ok: expect === 'fallback' && answer && !diff && !bq,
@@ -4681,6 +4691,7 @@ if (want('content13')) {
   await both(async (sql) => {
     // Campaigns an earlier section made carry each side's own clock (ms apart): line them up.
     await sql`update marketing_campaign set created_at = ${past}, updated_at = ${past} where store_id = ${storeId}`
+    await sql`update short_link set created_at = ${past}, updated_at = ${past} where store_id = ${storeId}`
     await sql`insert into customer_segment (id, store_id, name, rules) values (${k('S1')}, ${storeId}, 'Parity c13 spenders', ${sql.json({ match: 'all', conditions: [{ field: 'orders', op: 'gte', value: '1' }] } as never)})`
     await sql`insert into marketing_campaign (id, store_id, kind, name, status, segment_id, created_at, updated_at) values
       (${k('C1')}, ${storeId}, 'email', 'Parity C13 Sale!', 'draft', ${k('S1')}, ${past}, ${past})`
@@ -9601,7 +9612,9 @@ if (want('apps9')) {
   await write('catalogs.update: missing', 'catalogs.update', { id: NOPE, name: 'x' })
   await write('catalogs.setProducts: include', 'catalogs.setProducts', { id: a9('K1'), productIds: [P[1]], included: true })
   await write('catalogs.setProducts: exclude', 'catalogs.setProducts', { id: a9('K1'), productIds: [P[1]], included: false })
+  unorderedAnswer = true
   await write('catalogs.setProducts: exclude from all (falls back)', 'catalogs.setProducts', { id: a9('K2'), productIds: [P[1]], included: false }, 'fallback')
+  unorderedAnswer = false
   await write('catalogs.productPrices: included', 'catalogs.productPrices', { id: a9('K1') })
   await write('catalogs.productPrices: excluded page 2', 'catalogs.productPrices', { id: a9('K1'), tab: 'excluded', page: 2, perPage: 5, sort: 'title-desc' })
   await write('catalogs.productPrices: all store', 'catalogs.productPrices', { id: a9('K2'), tab: 'all', search: 'a' })
@@ -9906,7 +9919,12 @@ if (want('askai') && aiFake) {
     await fresh()
   }
   // Products an earlier section made carry each side's own clock (ms apart): line them up first.
-  await both((sql) => sql`update product set created_at = date_trunc('minute', created_at) where store_id = ${storeId} and created_at <> date_trunc('minute', created_at)`)
+  // (Rounding them to the minute made ties that each side broke in its own order: copy TS's
+  // times onto the Rust copy by id instead.)
+  {
+    const rows = (await oTs`select id, created_at::text as at from product where store_id = ${storeId}`) as { id: string; at: string }[]
+    if (rows.length) await oRs`update product p set created_at = v.at::timestamptz from (select unnest(${rows.map((r) => r.id)}::uuid[]) as id, unnest(${rows.map((r) => r.at)}::text[]) as at) v where p.id = v.id and p.created_at <> v.at::timestamptz`
+  }
   await fresh()
   // The stream itself: plain text, history and page, Hindi, a refusal before the stream.
   await askCase('text only', 'hello', [[{ text: 'Hi! ' }, { text: 'How can I help?' }]])

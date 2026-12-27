@@ -33,8 +33,11 @@ export function startGatewayFakes() {
   const server = Bun.serve({
     port: 0,
     hostname: '127.0.0.1',
-    async fetch(req) {
+    async fetch(req, srv) {
       const url = new URL(req.url)
+      // cf-hang: drop the connection after 1 s idle for every caller (the in-process TS fetch did
+      // not hit Bun's default 10 s limit before its own 15 s timeout, while api-rs did).
+      if (req.headers.get('x-client-id') === 'cf-hang') srv.timeout(req, 1)
       const text = req.method === 'GET' ? '' : await req.text()
       let body: unknown = null
       try {
@@ -108,7 +111,7 @@ export function startGatewayFakes() {
  * Velocity `GET /merchant/api/orders/connection-test-*\/sessions` by API key: vl-good 404,
  *   vl-bad 401 with `error`, vl-down 500 `{}`.
  * Wave 2: cf-num / cf-list 500 with a message that is not text (TS shows `String(message)`), and
- *   cf-hang answers after 12 s (past Bun.serve's 10 s idle limit: the connection drops, so both
+ *   cf-hang answers after 3 s (past its 1 s idle limit, `server.timeout`: the connection drops, so both
  *   sides show Bun's ECONNRESET words; if it does not drop, both see the 404).
  */
 function testConnection(path: string, headers: Headers): Response | Promise<Response> | null {
@@ -120,7 +123,7 @@ function testConnection(path: string, headers: Headers): Response | Promise<Resp
     if (id === 'cf-down') return new Response('upstream down', { status: 503 })
     if (id === 'cf-num') return json({ message: 42 }, 500)
     if (id === 'cf-list') return json({ message: ['a', null, 3] }, 500)
-    if (id === 'cf-hang') return Bun.sleep(12_000).then(() => json({ message: 'order not found' }, 404))
+    if (id === 'cf-hang') return Bun.sleep(3_000).then(() => json({ message: 'order not found' }, 404))
     return json({ message: 'Something broke at the parity fake' }, 500)
   }
   if (path === '/v1/merchants/orders/order_status') {
