@@ -549,7 +549,7 @@ fn classic(v: &View, size: (f32, f32)) -> Res<PageSpec> {
     }
     kids.push(bx(st().row().gap(8.0).mt(12.0), parties));
     let mut table = vec![bx(
-        st().row().bg(accent).pad2(5.0, 6.0),
+        st().row().bg(accent).pad2(5.0, 6.0).fixed(),
         cols.iter().map(|c| tx(st().wp(c.width).pad2(0.0, 3.0).talign(c.align).color("#ffffff").bold().size(7.0), c.label.clone())).collect(),
     )];
     for (i, l) in v.lines.iter().enumerate() {
@@ -565,7 +565,7 @@ fn classic(v: &View, size: (f32, f32)) -> Res<PageSpec> {
                 bx(st().wp(c.width).pad2(0.0, 3.0), ck)
             })
             .collect();
-        table.push(bx(st().row().pad2(5.0, 6.0).bg(if i % 2 == 1 { TINT } else { "#ffffff" }), cells));
+        table.push(bx(st().row().pad2(5.0, 6.0).bg(if i % 2 == 1 { TINT } else { "#ffffff" }).nowrap(), cells));
     }
     kids.push(bx(st().mt(14.0).flex(1.0), table));
     let mut left = vec![];
@@ -611,10 +611,10 @@ fn classic(v: &View, size: (f32, f32)) -> Res<PageSpec> {
         sig.push(tx(st().size(6.5).color(MUTED), v.label("signature")));
         right.push(bx(st().items(Al::End).mt(10.0).gap(3.0), sig));
     }
-    kids.push(bx(st().row().gap(24.0).mt(10.0), vec![bx(st().flex(1.0).gap(8.0).justify(Just::End), left), bx(st().wp(42.0).gap(2.0), right)]));
+    kids.push(bx(st().row().gap(24.0).mt(10.0).nowrap(), vec![bx(st().flex(1.0).gap(8.0).justify(Just::End), left), bx(st().wp(42.0).gap(2.0), right)]));
     let mut abs = vec![];
     if let Some(footer) = settings_text(v, "footer") {
-        abs.push(Abs { left: 24.0, width: size.0 - 48.0, top: None, bottom: Some(12.0), node: tx(st().size(6.5).color(MUTED).center(), footer) });
+        abs.push(Abs { left: 24.0, width: size.0 - 48.0, top: None, bottom: Some(12.0), node: tx(st().size(6.5).color(MUTED).center().fixed(), footer) });
     }
     Ok(PageSpec { size, style: st().pad(24.0).size(8.0).color("#111111"), kids, abs })
 }
@@ -649,7 +649,7 @@ fn minimal(v: &View, size: (f32, f32)) -> Res<PageSpec> {
     }
     kids.push(bx(st().row().bb(0.5, RULE), parties));
     let mut table = vec![bx(
-        st().row().pad2(7.0, 14.0).bb(0.5, RULE),
+        st().row().pad2(7.0, 14.0).bb(0.5, RULE).fixed(),
         cols.iter().map(|c| tx(st().wp(c.width).pad2(0.0, 3.0).talign(c.align).size(7.0).color(MUTED), c.label.clone())).collect(),
     )];
     for (i, l) in v.lines.iter().enumerate() {
@@ -665,7 +665,7 @@ fn minimal(v: &View, size: (f32, f32)) -> Res<PageSpec> {
                 bx(st().wp(c.width).pad2(0.0, 3.0), ck)
             })
             .collect();
-        table.push(bx(st().row().pad2(8.0, 14.0).bb(0.5, RULE), cells));
+        table.push(bx(st().row().pad2(8.0, 14.0).bb(0.5, RULE).nowrap(), cells));
     }
     kids.push(bx(st().flex(1.0), table));
     let mut left = vec![];
@@ -703,7 +703,7 @@ fn minimal(v: &View, size: (f32, f32)) -> Res<PageSpec> {
     if collect > 0 {
         right.push(bx(cell().bt(0.5, RULE), vec![sum_row("Collect on delivery", &rupees(collect), true, 11.0, MUTED)]));
     }
-    kids.push(bx(st().row().bt(0.5, RULE), vec![bx(st().flex(1.0).br(0.5, RULE), left), bx(st().wp(45.0), right)]));
+    kids.push(bx(st().row().bt(0.5, RULE).nowrap(), vec![bx(st().flex(1.0).br(0.5, RULE), left), bx(st().wp(45.0), right)]));
     if let Some(f) = settings_text(v, "footer") {
         kids.push(tx(cell().size(6.5).color(MUTED).center().bt(0.5, RULE), f));
     }
@@ -766,7 +766,7 @@ fn compact(v: &View, size: (f32, f32)) -> Res<PageSpec> {
         if v.prices && v.field("discount") && i_of(l, "discountPaise") > 0 {
             lk.push(tx(st().color(MUTED).right(), format!("incl. discount {}", amount(i_of(l, "discountPaise")))));
         }
-        kids.push(bx(st().pad2(2.5, 0.0), lk));
+        kids.push(bx(st().pad2(2.5, 0.0).nowrap(), lk));
     }
     kids.push(dashed());
     if v.prices {
@@ -812,4 +812,144 @@ fn compact(v: &View, size: (f32, f32)) -> Res<PageSpec> {
         kids.push(tx(st().mt(8.0).center().size(6.5).color(MUTED), f));
     }
     Ok(PageSpec { size, style: st().pad(18.0).size(7.5).color("#000000"), kids, abs: vec![] })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn doc(kind: &str, n: usize, desc: &dyn Fn(usize) -> String) -> Value {
+        let lines: Vec<Value> = (0..n)
+            .map(|i| {
+                json!({
+                    "description": desc(i), "sku": format!("SKU-{i}"), "hsn": "84716060", "unit": "pcs", "quantity": 1,
+                    "unitPricePaise": 100000, "discountPaise": 0, "taxablePaise": 84746, "cgstPaise": 7627, "sgstPaise": 7627,
+                    "igstPaise": 0, "totalPaise": 100000, "ratePercent": 18
+                })
+            })
+            .collect();
+        json!({
+            "kind": kind, "number": "WMR/26-27/0040", "issuedAt": "2026-12-01T10:00:00.000Z",
+            "order": { "name": "#1040", "placedAt": "2026-11-30T10:00:00.000Z", "collectPaise": 0 },
+            "seller": { "name": "Parity Traders", "address": ["14 Sector 29", "Gurugram 122001"], "gstin": "06ABCDE1234F1Z5" },
+            "buyer": { "name": "Asha Rao", "address": ["2 MG Road", "Bengaluru 560001"] },
+            "lines": lines,
+            "totals": { "grossPaise": 100000 * n as i64, "discountPaise": 0, "taxablePaise": 84746 * n as i64, "cgstPaise": 7627 * n as i64, "sgstPaise": 7627 * n as i64, "igstPaise": 0, "totalPaise": 100000 * n as i64 },
+            "amountInWords": "Rupees forty thousand only",
+            "taxSummary": [{ "ratePercent": 18, "taxablePaise": 84746 * n as i64, "cgstPaise": 7627 * n as i64, "sgstPaise": 7627 * n as i64, "igstPaise": 0 }],
+            "interState": false,
+            "reason": if kind == "delivery_challan" { json!("जॉब वर्क के लिए भेजा गया माल") } else { Value::Null }
+        })
+    }
+
+    fn settings(template: &str) -> Value {
+        json!({
+            "template": template, "paper": "A4", "accentColor": "#111111", "font": "inter", "footer": "Thank you for shopping",
+            "documents": { "tax_invoice": { "fields": {}, "labels": {} } }
+        })
+    }
+
+    fn texts(doc: &Value, settings: &Value, mark: Option<&str>) -> Vec<Vec<String>> {
+        let pages = pages_for(doc, settings, mark).unwrap();
+        super::super::pdf_draw::page_texts(stack(family(settings)), &pages).unwrap()
+    }
+
+    /// Item names in page order, and on which page each one is.
+    fn items(pages: &[Vec<String>], prefix: &str) -> Vec<(usize, String)> {
+        let mut out = vec![];
+        for (pi, p) in pages.iter().enumerate() {
+            for t in p {
+                if t.starts_with(prefix) {
+                    out.push((pi, t.clone()));
+                }
+            }
+        }
+        out
+    }
+
+    fn check_long(template: &str, head: &str) {
+        let d = doc("tax_invoice", 40, &|i| format!("Item {i:02}"));
+        let s = settings(template);
+        let pages = texts(&d, &s, None);
+        assert!(pages.len() >= 2, "{template}: {} pages", pages.len());
+        let found = items(&pages, "Item ");
+        assert_eq!(found.iter().map(|(_, t)| t.clone()).collect::<Vec<_>>(), (0..40).map(|i| format!("Item {i:02}")).collect::<Vec<_>>(), "{template}");
+        if !head.is_empty() {
+            for (pi, p) in pages.iter().enumerate() {
+                if found.iter().any(|(fp, _)| *fp == pi) {
+                    assert!(p.iter().any(|t| t == head), "{template}: header missing on page {pi}");
+                }
+            }
+        }
+        // Totals and words once, on the last page.
+        let last = pages.len() - 1;
+        let words: Vec<usize> = pages.iter().enumerate().filter(|(_, p)| p.iter().any(|t| t == "Rupees forty thousand only")).map(|(i, _)| i).collect();
+        assert_eq!(words, vec![last], "{template}");
+        // The seller's title block only on page 1.
+        assert!(pages[0].iter().any(|t| t == "WMR/26-27/0040"));
+        assert!(pages[1..].iter().all(|p| !p.iter().any(|t| t == "WMR/26-27/0040")), "{template}");
+        // Draws as a PDF with that many pages.
+        let pdf = draw(&d, &s).unwrap();
+        let parsed = lopdf::Document::load_mem(&pdf).unwrap();
+        assert_eq!(parsed.get_pages().len(), pages.len());
+    }
+
+    #[test]
+    fn a_forty_line_classic_invoice_breaks_pages() {
+        check_long("classic", "Taxable");
+        // The fixed footer on every page.
+        let pages = texts(&doc("tax_invoice", 40, &|i| format!("Item {i:02}")), &settings("classic"), None);
+        assert!(pages.iter().all(|p| p.last().map(String::as_str) == Some("Thank you for shopping")));
+    }
+
+    #[test]
+    fn a_forty_line_minimal_invoice_breaks_pages() {
+        check_long("minimal", "Taxable");
+    }
+
+    #[test]
+    fn a_long_compact_invoice_breaks_pages() {
+        let d = doc("tax_invoice", 60, &|i| format!("Item {i:02}"));
+        let pages = texts(&d, &settings("compact"), None);
+        assert!(pages.len() >= 2);
+        let found = items(&pages, "");
+        let names: Vec<String> = found.iter().filter_map(|(_, t)| t.split_once(". Item ").map(|(_, n)| n.to_string())).collect();
+        assert_eq!(names, (0..60).map(|i| format!("{i:02}")).collect::<Vec<_>>());
+    }
+
+    /// Writes the PDFs for the cases a TS script rendered (`PDF_CMP_DIR/cases.json`) so their
+    /// page texts can be compared; does nothing without the variable.
+    #[test]
+    #[ignore]
+    fn write_cases_for_ts_compare() {
+        let Ok(dir) = std::env::var("PDF_CMP_DIR") else { return };
+        let cases: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(format!("{dir}/cases.json")).unwrap()).unwrap();
+        for c in cases {
+            let name = c["name"].as_str().unwrap();
+            if c["kind"] == "contract" {
+                continue;
+            }
+            let r = if c["kind"] == "challan" { draw_challan(&c["doc"], &c["settings"], false) } else { draw(&c["doc"], &c["settings"]) };
+            let _ = std::fs::remove_file(format!("{dir}/out/{name}.pdf"));
+            let _ = std::fs::remove_file(format!("{dir}/out/{name}.err"));
+            match r {
+                Ok(b) => std::fs::write(format!("{dir}/out/{name}.pdf"), b).unwrap(),
+                Err(e) => std::fs::write(format!("{dir}/out/{name}.err"), e).unwrap(),
+            }
+        }
+    }
+
+    #[test]
+    fn a_long_hindi_challan_breaks_each_copy() {
+        let d = doc("delivery_challan", 45, &|i| format!("कीबोर्ड स्विच का डिब्बा K{i:02}"));
+        let s = settings("classic");
+        let one = texts(&d, &s, Some("ORIGINAL FOR CONSIGNEE"));
+        assert!(one.len() >= 2, "{} pages", one.len());
+        let found: Vec<String> = one.iter().flatten().map(|t| t.trim().to_string()).filter(|t| t.len() == 3 && t.starts_with('K') && t[1..].chars().all(|c| c.is_ascii_digit())).collect();
+        assert_eq!(found.len(), 45);
+        let pdf = draw_challan(&d, &s, false).unwrap();
+        let parsed = lopdf::Document::load_mem(&pdf).unwrap();
+        assert_eq!(parsed.get_pages().len(), one.len() * 3);
+    }
 }

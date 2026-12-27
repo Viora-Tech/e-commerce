@@ -44,7 +44,7 @@ fn g_row(cells: &[String], widths: &[f32], head: bool) -> N {
             tx(s, c.clone())
         })
         .collect();
-    bx(st().row().pad2(8.0, 12.0).bb(0.5, G_RULE), kids)
+    bx(st().row().pad2(8.0, 12.0).bb(0.5, G_RULE).nowrap(), kids)
 }
 
 /// `Gstr3bPdf`: 3.1 and 3.2 on one A4 page. `b` is the `gstr3b` object the summary returns.

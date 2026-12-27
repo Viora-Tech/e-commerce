@@ -275,7 +275,7 @@ pub(super) async fn purchase_order_pdf(ctx: &Ctx<'_>, i: In) -> R<V> {
     );
     let parties = bx(st().row().bb(0.5, RULE), vec![party_box("Buyer", &buyer, false), party_box("Ship to", &ship_to, true), party_box("Supplier", &supplier, true)]);
     let mut table = vec![bx(
-        st().row().pad2(7.0, 14.0).bb(0.5, RULE),
+        st().row().pad2(7.0, 14.0).bb(0.5, RULE).fixed(),
         cols.iter().map(|(_, l, w, a)| tx(st().wp(*w).talign(*a).size(7.0).color(MUTED), *l)).collect(),
     )];
     for (i, l) in lines.iter().enumerate() {
@@ -299,7 +299,7 @@ pub(super) async fn purchase_order_pdf(ctx: &Ctx<'_>, i: In) -> R<V> {
                 bx(st().wp(*w), kids)
             })
             .collect();
-        table.push(bx(st().row().pad2(8.0, 14.0).bb(0.5, RULE), cells));
+        table.push(bx(st().row().pad2(8.0, 14.0).bb(0.5, RULE).nowrap(), cells));
     }
     let units: i64 = lines.iter().map(|l| l.qty).sum();
     let total: i64 = lines.iter().map(|l| l.total).sum();
@@ -308,7 +308,7 @@ pub(super) async fn purchase_order_pdf(ctx: &Ctx<'_>, i: In) -> R<V> {
         None => vec![],
     };
     let foot = bx(
-        st().row().bt(0.5, RULE),
+        st().row().bt(0.5, RULE).nowrap(),
         vec![
             bx(st().pad2(10.0, 14.0).flex(1.0).gap(2.0).br(0.5, RULE), notes),
             bx(

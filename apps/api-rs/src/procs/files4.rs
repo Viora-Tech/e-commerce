@@ -1,12 +1,15 @@
 //! Files round 4 (unswept): the last PDFs drawn or joined in Rust.
 //! - `serials.printStickers` (serial-stickers.service.ts `printStickerSheet`, core
 //!   `numbersToPrint`, invoices stickers/layout.ts + sticker-pdf.tsx);
-//! - `companyContracts.pdf` (`signedContractPdf` + contract-pdf.tsx), one page only;
+//! - `companyContracts.pdf` (`signedContractPdf` + contract-pdf.tsx), over as many pages as react-pdf breaks it into;
 //! - `shipments.label` (`shipmentLabelFile`): the stored copy, the courier's `getLabel`, the public
 //!   link (files round 5);
 //! - `shipments.labelSheet` (`printLabelSheet` + core `mergeLabelSheet`) in every paper: the
 //!   thermal ones trim each label to its drawing with files5_pdfbounds.rs (files round 5).
-//! A PNG/JPEG label or a page break hands back before any write and before the heavy budget.
+//!
+//! A PNG/JPEG label, or a contract pdf_draw refuses (a paragraph of 3+ lines on a contract that
+//! breaks pages, a break too close to call), hands back before any write and before the heavy
+//! budget.
 //! Devanagari and CJK text is shaped in pdf_draw.rs like react-pdf's font fallback.
 use super::pdf_draw::{bx, has_cjk, render, st, stack, tx, Abs, PageSpec, N, Rgb, TA};
 use super::pdf_font::Family;
@@ -430,6 +433,15 @@ fn item_name(v: &Value) -> Result<String, Out> {
     })
 }
 
+/// `formatMoney(paise)` in rupees: no decimals for a whole amount ("₹1,500", "₹1,500.01").
+fn contract_money(paise: i64) -> String {
+    if paise % 100 != 0 {
+        return super::pdf_docs::rupees(paise);
+    }
+    let whole = super::askai_kit::group_en_in(&(paise.unsigned_abs() / 100).to_string());
+    if paise < 0 { format!("-₹{whole}") } else { format!("₹{whole}") }
+}
+
 fn c_row(cells: Vec<(String, f32, bool)>, head: bool) -> N {
     let kids = cells
         .into_iter()
@@ -439,7 +451,7 @@ fn c_row(cells: Vec<(String, f32, bool)>, head: bool) -> N {
             tx(s, t)
         })
         .collect();
-    bx(st().row().pad2(5.0, 0.0).bb(0.5, C_RULE), kids)
+    bx(st().row().pad2(5.0, 0.0).bb(0.5, C_RULE).nowrap(), kids)
 }
 fn c_heading(t: String) -> N {
     tx(st().size(11.0).weight(600).mt(18.0).mb(6.0), t)
@@ -448,8 +460,16 @@ fn c_pair(label: &str, value: String) -> N {
     bx(st().row().mb(2.0), vec![tx(st().w(80.0).color(C_MUTED), label), tx(st().flex(1.0), value)])
 }
 
-/// The signed contract as one A4 page (contract-pdf.tsx). Err = hand back.
+/// The signed contract on A4 (contract-pdf.tsx), broken into pages like react-pdf: the price
+/// list starts a new page past 12 rows (`break`), the draft order moves whole up to 15 lines
+/// (`wrap`), and the footer prints "Page x of y" on every page. Err = hand back.
 fn contract_pdf(s: &Value, sha: Option<&str>, signed_name: &str, at_label: &str, ip: Option<&str>, device: Option<&str>) -> Result<Vec<u8>, Out> {
+    let page = contract_page(s, sha, signed_name, at_label, ip, device)?;
+    render(stack(Family::Inter), &[page]).map_err(|e| back(format!("contract PDF: {e}")))
+}
+
+/// contract-pdf.tsx's `<Page>`.
+fn contract_page(s: &Value, sha: Option<&str>, signed_name: &str, at_label: &str, ip: Option<&str>, device: Option<&str>) -> Result<PageSpec, Out> {
     let name = s_of(s, "name")?;
     let store_name = s_of(s, "storeName")?;
     let company = s_of(s, "companyName")?;
@@ -492,38 +512,35 @@ fn contract_pdf(s: &Value, sha: Option<&str>, signed_name: &str, at_label: &str,
     }
     let mut sig = vec![tx(st().size(11.0).weight(600).mb(6.0), "Signature"), bx(st().w(240.0).bb(0.5, C_INK).mb(8.0), vec![bx(st().h(80.0), vec![])])];
     sig.extend(proof);
-    kids.push(bx(st().mt(26.0), sig));
+    kids.push(bx(st().mt(26.0).nowrap(), sig));
     if let Some(p) = price_list {
         let prices = p.get("prices").and_then(Value::as_array).ok_or_else(|| back("contract snapshot: prices"))?;
-        if prices.len() > 12 {
-            return Err(back("contract price list over 12 rows starts a new page (multi-page PDF)"));
-        }
         let mut b = vec![c_heading(format!("Price list: {}", s_of(p, "name")?)), c_row(vec![("Product".into(), 60.0, false), ("SKU".into(), 22.0, false), ("Price".into(), 18.0, true)], true)];
         for x in prices {
             let sku = x.get("sku").and_then(Value::as_str).unwrap_or("").to_string();
-            b.push(c_row(vec![(item_name(x)?, 60.0, false), (sku, 22.0, false), (super::pdf_docs::rupees(i_of(x, "pricePaise")?), 18.0, true)], false));
+            b.push(c_row(vec![(item_name(x)?, 60.0, false), (sku, 22.0, false), (contract_money(i_of(x, "pricePaise")?), 18.0, true)], false));
         }
-        kids.push(bx(st(), b));
+        kids.push(bx(st().brk(prices.len() > 12), b));
     }
     if let Some(d) = draft {
         let lines = d.get("lines").and_then(Value::as_array).ok_or_else(|| back("contract snapshot: lines"))?;
         let mut b = vec![c_heading(format!("Draft order #{}", s_of(d, "ref")?)), c_row(vec![("Product".into(), 60.0, false), ("Qty".into(), 12.0, false), ("Amount".into(), 28.0, true)], true)];
         for l in lines {
             let q = i_of(l, "quantity")?;
-            b.push(c_row(vec![(item_name(l)?, 60.0, false), (q.to_string(), 12.0, false), (super::pdf_docs::rupees(q * i_of(l, "unitPricePaise")?), 28.0, true)], false));
+            b.push(c_row(vec![(item_name(l)?, 60.0, false), (q.to_string(), 12.0, false), (contract_money(q * i_of(l, "unitPricePaise")?), 28.0, true)], false));
         }
-        b.push(c_row(vec![("Total".into(), 72.0, false), (super::pdf_docs::rupees(i_of(d, "totalPaise")?), 28.0, true)], false));
-        kids.push(bx(st(), b));
+        b.push(c_row(vec![("Total".into(), 72.0, false), (contract_money(i_of(d, "totalPaise")?), 28.0, true)], false));
+        kids.push(bx(st().wrap_if(lines.len() > 15), b));
     }
-    let footer = [sha.filter(|x| !x.is_empty()).map(|x| format!("Copy {x}")), Some("Page 1 of 1".to_string())].into_iter().flatten().collect::<Vec<_>>().join("   ·   ");
+    let footer = [sha.filter(|x| !x.is_empty()).map(|x| format!("Copy {x}")), Some("Page {{page}} of {{pages}}".to_string())].into_iter().flatten().collect::<Vec<_>>().join("   ·   ");
     let w = 595.28;
     let page = PageSpec {
         size: (w, 841.89),
         style: st().pad2(48.0, 52.0).pb(56.0).size(9.0).lh(1.45).color(C_INK),
         kids,
-        abs: vec![Abs { left: 52.0, width: w - 104.0, top: Some(806.0), bottom: None, node: tx(st().lh(1.0).size(6.5).color(C_MUTED), footer) }],
+        abs: vec![Abs { left: 52.0, width: w - 104.0, top: Some(806.0), bottom: None, node: tx(st().lh(1.0).size(6.5).color(C_MUTED).fixed().dynamic(), footer) }],
     };
-    render(stack(Family::Inter), &[page]).map_err(|e| back(format!("contract PDF: {e}")))
+    Ok(page)
 }
 
 /// `companyContracts.pdf` after fin_companies.rs's refusals (contracts on, the contract signed):
@@ -1011,4 +1028,72 @@ pub async fn label_sheet(ctx: &Ctx<'_>, i: In) -> R<V> {
         None => V::Null,
     };
     Ok(V::obj().set("file", file).set("printed", printed).set("skipped", V::A(skipped)).build())
+}
+
+#[cfg(test)]
+mod contract_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn snapshot(prices: usize, lines: usize) -> Value {
+        let text = (1..=14).map(|i| format!("Clause {i}\nThe company buys the goods at the listed prices, term {i}.")).collect::<Vec<_>>().join("\n\n");
+        json!({
+            "name": "Supply contract", "storeName": "Parity Store", "companyName": "Acme Pvt Ltd", "text": text,
+            "startsOn": "2026-12-01", "endsOn": null, "paymentTerms": "net_30",
+            "priceList": { "name": "Wholesale", "prices": (0..prices).map(|i| json!({ "title": format!("Product {i:02}"), "variantTitle": null, "sku": format!("P{i}"), "pricePaise": 150000 })).collect::<Vec<_>>() },
+            "draftOrder": if lines == 0 { Value::Null } else { json!({ "ref": "D12", "totalPaise": 100, "lines": (0..lines).map(|i| json!({ "title": format!("Line {i:02}"), "variantTitle": null, "quantity": 1, "unitPricePaise": 100 })).collect::<Vec<_>>() }) }
+        })
+    }
+
+    fn texts(s: &Value) -> Vec<Vec<String>> {
+        let page = contract_page(s, Some("abc123"), "Asha Rao", "18 Dec 2026, 3:45 pm", Some("10.0.0.1"), None).ok().unwrap();
+        super::super::pdf_draw::page_texts(stack(Family::Inter), &[page]).unwrap()
+    }
+
+    #[test]
+    fn a_thirty_row_price_list_starts_a_new_page_and_numbers_every_page() {
+        let pages = texts(&snapshot(30, 0));
+        let n = pages.len();
+        assert!(n >= 2);
+        for (i, p) in pages.iter().enumerate() {
+            assert_eq!(p.last().cloned().unwrap_or_default(), format!("Copy abc123   ·   Page {} of {n}", i + 1));
+        }
+        let heading = pages.iter().position(|p| p.iter().any(|t| t == "Price list: Wholesale")).unwrap();
+        // `break`: the heading is the first thing on its page.
+        assert_eq!(pages[heading][0], "Price list: Wholesale");
+        let rows: Vec<String> = pages.iter().flatten().filter(|t| t.starts_with("Product ")).cloned().collect();
+        assert_eq!(rows, (0..30).map(|i| format!("Product {i:02}")).collect::<Vec<_>>());
+        // The signature block moves whole.
+        let sig: Vec<usize> = pages.iter().enumerate().filter(|(_, p)| p.iter().any(|t| t == "Signature" || t == "Signed by")).map(|(i, _)| i).collect();
+        assert!(!sig.is_empty() && sig.windows(2).all(|w| w[0] == w[1]), "{sig:?}");
+        let pdf = contract_pdf(&snapshot(30, 0), Some("abc123"), "Asha Rao", "18 Dec 2026, 3:45 pm", Some("10.0.0.1"), None).ok().unwrap();
+        assert_eq!(lopdf::Document::load_mem(&pdf).unwrap().get_pages().len(), n);
+    }
+
+    /// The contract cases of `PDF_CMP_DIR/cases.json` drawn for a page-text compare with TS.
+    #[test]
+    #[ignore]
+    fn write_contract_cases_for_ts_compare() {
+        let Ok(dir) = std::env::var("PDF_CMP_DIR") else { return };
+        let cases: Vec<Value> = serde_json::from_str(&std::fs::read_to_string(format!("{dir}/cases.json")).unwrap()).unwrap();
+        for c in cases.iter().filter(|c| c["kind"] == "contract") {
+            let name = c["name"].as_str().unwrap();
+            let sh = &c["sheet"];
+            let sg = &sh["signed"];
+            let r = contract_pdf(&sh["snapshot"], sh["sha256"].as_str(), sg["name"].as_str().unwrap_or(""), sg["atLabel"].as_str().unwrap_or(""), sg["ip"].as_str(), sg["device"].as_str());
+            let _ = std::fs::remove_file(format!("{dir}/out/{name}.pdf"));
+            let _ = std::fs::remove_file(format!("{dir}/out/{name}.err"));
+            match r {
+                Ok(b) => std::fs::write(format!("{dir}/out/{name}.pdf"), b).unwrap(),
+                Err(_) => std::fs::write(format!("{dir}/out/{name}.err"), "handed back").unwrap(),
+            }
+        }
+    }
+
+    #[test]
+    fn a_short_draft_order_moves_whole() {
+        let pages = texts(&snapshot(10, 12));
+        let on: Vec<usize> = pages.iter().enumerate().filter(|(_, p)| p.iter().any(|t| t.starts_with("Line "))).map(|(i, _)| i).collect();
+        assert!(on.windows(2).all(|w| w[0] == w[1]), "{on:?}");
+    }
 }
