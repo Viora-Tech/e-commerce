@@ -270,9 +270,7 @@ export default function CancelOrderDialog({
                       className="flex items-center gap-3 font-normal"
                     >
                       <RadioGroupItem id={`cancel-refund-${r.id}`} value={r.id} />
-                      <span className="min-w-0 flex-1 text-body text-ink-strong">
-                        {r.label}
-                      </span>
+                      <span className="min-w-0 flex-1 text-body text-ink-strong">{r.label}</span>
                       <span className="shrink-0 text-body tabular-nums text-muted-foreground">
                         {r.side}
                       </span>
