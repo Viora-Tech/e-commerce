@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import path from 'node:path'
 import { tanstackRouter } from '@tanstack/router-plugin/vite'
 import react from '@vitejs/plugin-react'
@@ -67,8 +68,33 @@ const swapServerModules: Plugin = {
   },
 }
 
+/**
+ * The Next admin's public folder (app icons, courier and payment logos, EMI logos, flags, fonts,
+ * theme and section previews) is referenced by absolute paths like `/app-icons/x.svg` from the
+ * shared pages. Serve it in dev and copy it into dist on build, so those pictures are not missing.
+ * Our own public/ files win when both have the same name.
+ */
+const adminPublic = path.resolve(here, '../admin/public')
+const nextPublic: Plugin = {
+  name: 'admin-next-public',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const url = decodeURIComponent((req.url ?? '').split('?')[0] ?? '')
+      const file = path.join(adminPublic, path.normalize(url))
+      if (url === '/' || !file.startsWith(adminPublic) || !fs.existsSync(file) || !fs.statSync(file).isFile()) return next()
+      const type: Record<string, string> = { '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.woff2': 'font/woff2', '.js': 'text/javascript', '.json': 'application/json' }
+      res.setHeader('content-type', type[path.extname(file).toLowerCase()] ?? 'application/octet-stream')
+      fs.createReadStream(file).pipe(res)
+    })
+  },
+  closeBundle() {
+    fs.cpSync(adminPublic, path.resolve(here, 'dist'), { recursive: true, force: false, errorOnExist: false })
+  },
+}
+
 export default defineConfig(({ mode }) => ({
   plugins: [
+    nextPublic,
     // File routes in src/routes; each route's page code becomes its own chunk.
     // Pending screens too (the default leaves them in the route tree, so every page's skeleton,
     // and what it imports, would load with the first page).
