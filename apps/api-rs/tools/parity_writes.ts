@@ -8680,6 +8680,9 @@ if (want('outside-meta') && fakes) {
   await outside('social.saveAutomation: window ends first', 'social.saveAutomation', { automation: { ...auto, kind: 'new_product', windowFrom: '21:00', windowTo: '09:00' } }, 'fallback')
   await outside('social.saveAutomation: collection missing', 'social.saveAutomation', { automation: { ...auto, kind: 'new_product', productSource: 'collection' } }, 'fallback')
   const [au] = await oTs`select id from social_automation where kind = 'routine'`
+  // Each side made the routine itself (own id): give Rust's TS's id so the update reaches it.
+  const [auRs] = await oRs`select id from social_automation where kind = 'routine'`
+  if (au && auRs) await alignId('social_automation', auRs.id as string, au.id as string)
   await outside('social.saveAutomation: update', 'social.saveAutomation', { id: (au?.id ?? NOPE) as string, automation: { ...auto, enabled: false, postsPerDay: 2 } })
   await outside('social.saveAutomation: update missing', 'social.saveAutomation', { id: NOPE, automation: { ...auto, kind: 'new_product' } })
   await outside('social.automations: one', 'social.automations', undefined)
@@ -8695,8 +8698,12 @@ if (want('outside-meta') && fakes) {
   }
   // Caption preview: the template on both sides; an AI style hands back before anything is counted.
   if (mp) {
-    await outside('social.captionPreview: template', 'social.captionPreview', { productId: mp.id as string, networks: ['instagram', 'x', 'instagram', 'facebook'], style: { mode: 'template', includePrice: true, hashtagCount: 3, cta: '  Grab yours  ' } })
-    await outside('social.captionPreview: template, Hindi defaults', 'social.captionPreview', { productId: mp.id as string, networks: ['youtube'], style: { mode: 'template', hashtagCount: 99 } })
+    // TS takes whichever collection row comes first when a product is in several (Rust hands
+    // that back): preview a product in at most one collection.
+    const [one] = await oTs`select p.id from product p where p.status = 'active' and exists (select 1 from product_media pm where pm.product_id = p.id) and (select count(distinct cp.collection_id) from collection_product cp where cp.product_id = p.id) <= 1 order by p.id limit 1`
+    const capId = (one?.id ?? mp.id) as string
+    await outside('social.captionPreview: template', 'social.captionPreview', { productId: capId, networks: ['instagram', 'x', 'instagram', 'facebook'], style: { mode: 'template', includePrice: true, hashtagCount: 3, cta: '  Grab yours  ' } })
+    await outside('social.captionPreview: template, Hindi defaults', 'social.captionPreview', { productId: capId, networks: ['youtube'], style: { mode: 'template', hashtagCount: 99 } })
     if (aiFake) await aiCase('social.captionPreview: AI style (falls back)', 'social.captionPreview', { productId: mp.id as string, networks: ['instagram'] }, 'fallback')
   }
   await outside('social.captionPreview: missing product', 'social.captionPreview', { productId: NOPE, networks: ['instagram'], style: { mode: 'template' } })
@@ -11297,10 +11304,12 @@ if (only.includes('billing3') && process.env.PLATFORM_SALES_STORE_ID === B3_SALE
   await b3Clear()
   await b3Trial()
   if (paidOrder) {
-    await both((sql) => sql`update "order" set payment_status = 'paid' where id = ${paidOrder.id}`)
+    // Each side made its own sales orders (own ids): match them by number.
+    await both((sql) => sql`update "order" set payment_status = 'paid' where store_id = ${B3_SALES} and number = ${paidOrder.number}`)
     await b3Fee('b3f2', '2026-08', 'due', 5_000, { sales_order_id: paidOrder.id, sales_order_number: paidOrder.number })
   }
   if (openOrder && openOrder.id !== paidOrder?.id) await b3Fee('b3f3', '2026-09', 'due', 7_000, { sales_order_id: openOrder.id, sales_order_number: openOrder.number })
+  await both((sql) => sql`update usage_bill u set sales_order_id = o.id from "order" o where u.store_id = ${storeId} and u.id in (${fid('b3f2')}, ${fid('b3f3')}) and o.store_id = ${B3_SALES} and o.number = u.sales_order_number`)
   await fresh()
   await write('billing.choose: fee paid on its link (settled) + fee with an open order (cancelled)', 'billing.choose', { plan: 'pro', interval: 'month' })
 

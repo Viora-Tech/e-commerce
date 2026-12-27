@@ -376,7 +376,9 @@ async fn overview(ctx: &Ctx<'_>) -> R<V> {
     let facts = k["facts"].as_object().cloned().unwrap_or_default();
     let total = facts.len() as i64;
     let published = facts.values().filter(|f| f["published"] == json!(true)).count() as i64;
-    let policies = match super::kit_batch3::policies_list(ctx, In::new(Value::Null)).await? {
+    // `loadPolicies` answers `{ policies, settings }`: the overview lists `policies`.
+    let all = fields(super::kit_batch3::policies_list(ctx, In::new(Value::Null)).await?)?;
+    let policies = match super::field(&all, "policies").clone() {
         V::A(list) => list
             .into_iter()
             .map(|p| {
