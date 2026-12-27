@@ -1,5 +1,5 @@
 import type { RecapContent } from '@/data/recap'
-import { RECAP_HEADING, RECAP_MUTED, RECAP_SLANT_LIGHT } from '@/lib/recap-classes'
+import { RECAP_BODY, RECAP_HEADING, RECAP_PILL_LIGHT } from '@/lib/recap-classes'
 
 type RecapEndedProps = { copy: RecapContent }
 
@@ -9,8 +9,8 @@ export default function RecapEnded({ copy }: RecapEndedProps) {
     <main className="grid min-h-dvh place-items-center bg-recap-ink px-6">
       <div className="flex max-w-[26rem] flex-col items-center gap-4 text-center">
         <h1 className={RECAP_HEADING}>{copy.ended.title}</h1>
-        <p className={RECAP_MUTED}>{copy.ended.body}</p>
-        <a href="/" className={`${RECAP_SLANT_LIGHT} mt-2`}>
+        <p className={RECAP_BODY}>{copy.ended.body}</p>
+        <a href="/" className={`${RECAP_PILL_LIGHT} mt-2`}>
           {copy.ended.shop}
         </a>
       </div>

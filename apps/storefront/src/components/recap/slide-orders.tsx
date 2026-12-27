@@ -1,42 +1,42 @@
-import { RECAP_BIG, RECAP_EYEBROW, RECAP_MUTED } from '@/lib/recap-classes'
-import RecapMonthKeys from './recap-month-keys'
+import { RECAP_BODY, RECAP_HEADING, RECAP_MUTED, RECAP_STAT } from '@/lib/recap-classes'
+import RecapMonthBars from './recap-month-bars'
 import RecapSlideFrame from './recap-slide-frame'
 import type { SlideProps } from './slide-types'
 
-/** Slide 2: the giant order count beside "ORDERS / 9 ITEMS", and a key per month lit by orders. */
-export default function SlideOrders({ slide, view, copy }: SlideProps<'orders'>) {
-  const months = slide.months
+/** Slide 2: "You ordered 6 times.", a bar per month with the busiest violet, and the totals. */
+export default function SlideOrders({ slide, copy }: SlideProps<'orders'>) {
   const busiest = slide.busiestMonth
+  const stats = [
+    { value: String(slide.orders), label: copy.orders.ordersLabel(slide.orders) },
+    { value: String(slide.items), label: copy.orders.itemsLabel(slide.items) },
+    ...(busiest !== null
+      ? [{ value: copy.orders.monthShort(busiest), label: copy.orders.busiestLabel }]
+      : []),
+  ]
   return (
     <RecapSlideFrame
       head={
         <>
-          <p className={RECAP_EYEBROW}>{copy.orders.eyebrowYear(view.story.year)}</p>
-          <h2 className="flex items-center gap-4">
-            <span className={`${RECAP_BIG} text-[9.5rem] lg:text-[16rem]`}>{slide.orders}</span>
-            <span className="flex flex-col font-recap-display text-[1.875rem] font-black italic uppercase leading-[0.95] tracking-[-0.02em] text-recap-text lg:text-[3rem]">
-              <span>{copy.orders.orders(slide.orders)}</span>
-              <span>{copy.orders.itemsShort(slide.items)}</span>
-            </span>
-          </h2>
+          <h2 className={RECAP_HEADING}>{copy.orders.heading(slide.orders)}</h2>
+          <p className={RECAP_BODY}>{copy.orders.body(slide.items, busiest)}</p>
         </>
       }
-      hero={
-        months && busiest !== null ? (
-          <div className="flex h-full w-full items-end px-4 lg:items-center lg:px-0">
-            <RecapMonthKeys months={months} busiest={busiest} copy={copy} />
+      picture={
+        slide.months && busiest !== null ? (
+          <div className="flex h-full w-full items-end pt-8 lg:items-center">
+            <RecapMonthBars months={slide.months} busiest={busiest} copy={copy} />
           </div>
         ) : null
       }
     >
-      {months && busiest !== null ? (
-        <>
-          <p className="inline-flex w-fit items-center rounded-[0.25rem] bg-recap-cyan px-2.5 py-1 font-recap-label text-[0.75rem] font-bold uppercase tracking-[0.1em] text-recap-ink">
-            {copy.orders.busiestTag(busiest)}
-          </p>
-          <p className={RECAP_MUTED}>{copy.orders.keysNote(busiest)}</p>
-        </>
-      ) : null}
+      <dl className="grid grid-cols-3 gap-4 border-t border-recap-line pt-5">
+        {stats.map((s) => (
+          <div key={s.label} className="flex flex-col-reverse">
+            <dt className={RECAP_MUTED}>{s.label}</dt>
+            <dd className={RECAP_STAT}>{s.value}</dd>
+          </div>
+        ))}
+      </dl>
     </RecapSlideFrame>
   )
 }

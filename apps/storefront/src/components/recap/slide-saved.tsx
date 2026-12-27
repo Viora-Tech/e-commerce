@@ -1,45 +1,34 @@
-import { RECAP_BIG, RECAP_EYEBROW, RECAP_LABEL, RECAP_MUTED } from '@/lib/recap-classes'
+import { RECAP_BODY, RECAP_HEADING, RECAP_MUTED } from '@/lib/recap-classes'
 import { recapMoney } from '@/lib/recap-format'
-import RecapBand from './recap-band'
-import RecapKeycap from './recap-keycap'
-import RecapPhoto from './recap-photo'
 import RecapSlideFrame from './recap-slide-frame'
 import type { SlideProps } from './slide-types'
 
-/** Slide 5: what discounts saved them this year (private page only, never on a share card). */
+/**
+ * Slide 5: what discount codes saved them this year (private page only, never on a share card).
+ * One total line: the per-item savings in the frame are not recorded.
+ */
 export default function SlideSaved({ slide, copy }: SlideProps<'saved'>) {
+  const amount = recapMoney(slide.savedPaise)
   return (
     <RecapSlideFrame
       head={
         <>
-          <p className={RECAP_EYEBROW}>{copy.saved.eyebrow}</p>
-          <h2 className={`${RECAP_BIG} text-[4.5rem] lg:text-[8rem]`}>
-            {recapMoney(slide.savedPaise)}
-          </h2>
-          <p className="sr-only">{copy.saved.kept}</p>
+          <h2 className={RECAP_HEADING}>{copy.saved.heading(amount)}</h2>
+          <p className={RECAP_BODY}>{copy.saved.body}</p>
         </>
       }
-      hero={
-        <div className="relative h-full min-h-[12rem] w-full">
-          <RecapBand className="right-0 bottom-[6%] left-[16%] h-[42%]" cut="4.5rem" />
-          <RecapPhoto
-            src={slide.image}
-            alt=""
-            tilt="right"
-            className="absolute top-0 right-0 bottom-[6%] left-[24%] lg:left-[12%]"
-          />
+      picture={
+        <div className="flex w-full flex-col gap-6">
+          <div className="flex flex-col gap-2">
+            <p className="flex justify-between font-recap-body text-[0.8125rem]">
+              <span className="text-recap-text">{copy.saved.codes}</span>
+              <span className="text-recap-lilac">−{recapMoney(slide.discountPaise)}</span>
+            </p>
+            <div className="h-[0.1875rem] w-full rounded-full bg-recap-bar" />
+          </div>
+          <p className={RECAP_MUTED}>{copy.saved.note}</p>
         </div>
       }
-    >
-      <div className="grid grid-cols-2 gap-3">
-        <RecapKeycap
-          value={recapMoney(slide.discountPaise)}
-          label={copy.saved.codes}
-          tone="violet"
-        />
-      </div>
-      <p className={RECAP_MUTED}>{copy.saved.keptWide}</p>
-      <p className={RECAP_LABEL}>{copy.saved.note}</p>
-    </RecapSlideFrame>
+    />
   )
 }

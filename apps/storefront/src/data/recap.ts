@@ -1,5 +1,5 @@
 /** Words on a customer's Year recap page, its share sheet and share cards (Year recap app). */
-import type { HourBucket } from '@commerce/core/recap'
+import type { HourBucket, RecapSlide } from '@commerce/core/recap'
 
 const MONTHS = [
   'January',
@@ -16,197 +16,174 @@ const MONTHS = [
   'December',
 ]
 
-const HOUR_LINES: Record<HourBucket, { line: string; tag: string; badge: string }> = {
-  early: {
-    line: 'Most of your orders came in before 9 in the morning.',
-    tag: 'Early riser.',
-    badge: 'Early riser',
-  },
-  lunch: {
-    line: 'Most of your orders came in during the day.',
-    tag: 'Lunch-break shopper.',
-    badge: 'Day shopper',
-  },
-  evening: {
-    line: 'Most of your orders came in between 5 and 10 in the evening.',
-    tag: 'Evening player.',
-    badge: 'Evening player',
-  },
-  night: {
-    line: 'Most of your orders came in after 10 at night.',
-    tag: 'Night owl, unlocked.',
-    badge: 'Night owl',
-  },
+/** The shopper type each hour bucket earns (fixed rules: `hourBucket` in core). */
+const TYPES: Record<HourBucket, string> = {
+  early: 'Early Riser',
+  lunch: 'Day Shopper',
+  evening: 'Evening Player',
+  night: 'Night Owl',
 }
+
+/** When each bucket's orders came in, for "How you earned it". */
+const RANGES: Record<HourBucket, string> = {
+  early: 'between 5 and 9 in the morning',
+  lunch: 'between 9 AM and 5 PM',
+  evening: 'between 5 and 10 in the evening',
+  night: 'between 10 PM and 5 AM',
+}
+
+const TAGS: Record<HourBucket, string> = {
+  early: 'First coffee, first cart.',
+  lunch: 'Shopping on the lunch break.',
+  evening: 'After work, before the match.',
+  night: 'Best gaming hours, best shopping hours.',
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 export const recapContent = {
   pageTitle: (store: string, year: number) => `Your ${year} with ${store}`,
   chrome: {
     share: 'Share',
     close: 'Close',
-    next: 'Next slide',
-    back: 'Previous slide',
+    next: 'Next',
+    back: 'Back',
+    nextSlide: 'Next slide',
+    backSlide: 'Previous slide',
     pause: 'Pause',
     play: 'Play',
-    move: 'move',
-    pauseHint: 'pause · click anywhere to go on',
-    counter: (i: number, n: number) =>
-      `${String(i).padStart(2, '0')} / ${String(n).padStart(2, '0')}`,
+    sound: 'Sound',
+    keysHint: '← → to move · Space to pause · M for sound',
     progress: (i: number, n: number) => `Slide ${i} of ${n}`,
-    keysHint: 'Arrow keys or click to move',
   },
+  /** The chapter name in the footer, per slide. */
+  chapters: {
+    intro: 'Your year',
+    orders: 'Your orders',
+    product: 'Your pick',
+    brand: 'Your brand',
+    saved: 'You saved',
+    hour: 'Shopper type',
+    since: 'With us since',
+    rank: 'Your rank',
+    pick: 'Your pick',
+    club: 'In good company',
+    thanks: 'Thank you',
+  } as Record<RecapSlide['id'], string>,
   intro: {
-    eyebrow: 'Your year in gear',
-    heading: (name: string | null, year: number) =>
-      name ? `${name}, this was your ${year}.` : `This was your ${year}.`,
-    body: (slides: number) => `${slides} quick slides about the gear you picked. Tap to begin.`,
-    bodyWide: (slides: number) => `${slides} quick slides about the gear you picked this year.`,
-    start: 'Start my recap',
-    startShort: 'Start',
-    facts: (orders: number, items: number) =>
-      `${orders} ${orders === 1 ? 'order' : 'orders'}, ${items} ${items === 1 ? 'piece' : 'pieces'} of gear. Tap to see your year.`,
-    factsWide: (orders: number, items: number) =>
-      `${orders} ${orders === 1 ? 'order' : 'orders'}, ${items} ${items === 1 ? 'piece' : 'pieces'} of gear. Press → to see your year.`,
+    title: (year: number) => `Your ${year}`,
+    at: (store: string) => `at ${store}`,
+    titleWide: (year: number, store: string) => `Your ${year} at ${store}.`,
+    body: (name: string | null, days: number) =>
+      `${name ? `${name}, every` : 'Every'} mark is a day of your year. The long violet ones are the ${plural(days, 'day', 'days')} you ordered.`,
+    start: 'Start',
+    orders: (n: number): string => (n === 1 ? 'order' : 'orders'),
+    ringLabel: (days: number, year: number) =>
+      `A ring of the days of ${year}, ${plural(days, 'order day', 'order days')} marked in violet`,
   },
   orders: {
-    eyebrow: 'This year you placed',
-    orders: (n: number): string => (n === 1 ? 'order' : 'orders'),
-    items: (n: number) => `with ${n} ${n === 1 ? 'item' : 'items'}`,
-    inside: 'inside them.',
-    wide: (orders: number, items: number) => ({
-      lead: `${orders} orders with ${items} `,
-      gold: items === 1 ? 'item' : 'items',
-      tail: ' inside.',
-    }),
-    busiest: 'Busiest month',
-    month: (m: number) => MONTHS[m] ?? '',
+    heading: (n: number) => `You ordered ${plural(n, 'time', 'times')}.`,
+    body: (items: number, month: number | null) =>
+      `${plural(items, 'piece', 'pieces')} of gear.${month === null ? '' : ` ${MONTHS[month] ?? ''} was your busiest month.`}`,
+    busiest: 'Busiest',
+    monthShort: (m: number) => (MONTHS[m] ?? '').slice(0, 3),
     monthLetter: (m: number) => (MONTHS[m] ?? '').charAt(0),
-    monthOrders: (n: number) => `${n} ${n === 1 ? 'order' : 'orders'}`,
-    eyebrowYear: (year: number) => `Your ${year} in orders`,
-    itemsShort: (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`,
-    busiestTag: (m: number) => `Busiest: ${MONTHS[m] ?? ''}`,
-    keysNote: (m: number) =>
-      `Each column is a month; more lit keys, more orders. ${MONTHS[m] ?? ''} was your big month.`,
+    barsLabel: (m: number) => `Orders per month; ${MONTHS[m] ?? ''} was the busiest`,
+    ordersLabel: (n: number): string => (n === 1 ? 'order' : 'orders'),
+    itemsLabel: (n: number): string => (n === 1 ? 'item' : 'items'),
+    busiestLabel: 'busiest month',
   },
   product: {
-    eyebrow: 'Most-bought gear',
-    bought: (n: number) => `Bought ${n}×`,
-    firstOn: (day: string) => `First on ${day}`,
-    yourTop: 'your most-bought item this year',
-    boughtLabel: 'Bought',
-    firstLabel: 'First one',
-    goTo: (units: number) =>
-      units > 1 ? `Your go-to. ${units} of them this year.` : 'Your top pick this year.',
+    eyebrow: 'Your most-loved gear',
+    body: (units: number) =>
+      units > 1 ? `You came back to it: ${units} of them this year.` : 'Your top pick this year.',
   },
   brand: {
-    eyebrow: 'Your go-to brand',
-    line: (units: number, items: number, brand: string) =>
-      `${units} of your ${items} items came from ${brand}.`,
-    tail: 'You know what you like.',
-    tried: 'brands tried',
-    newToYou: 'new to you',
-    of: (units: number, items: number) => `${units} of ${items}`,
-    fromLabel: (brand: string) => `Items from ${brand}`,
-    newLine: (n: number) =>
-      n === 0
-        ? 'You know what you like.'
-        : `${n} of them ${n === 1 ? 'was' : 'were'} new to you this year.`,
+    heading: (brand: string) => `You were a ${brand} person.`,
+    body: (units: number, items: number, others: string[]) =>
+      `${units} of your ${plural(items, 'item', 'items')} came from one brand.${others.length ? ` ${others.join(' and ')} shared the rest.` : ''}`,
+    count: (n: number) => plural(n, 'item', 'items'),
+    note: 'Each block is one item you bought.',
   },
   saved: {
-    eyebrow: 'You saved',
-    kept: 'kept in your pocket this year.',
-    keptWide: 'Kept in your pocket this year.',
+    heading: (amount: string) => `You saved ${amount}.`,
+    body: 'From the discount codes on your orders this year.',
     codes: 'Discount codes',
     note: 'Saved = discounts on your orders this year.',
   },
   hour: {
-    eyebrow: 'Your shopping hour',
-    lines: HOUR_LINES,
+    types: TYPES,
+    heading: (type: string) => `You are a ${type}.`,
+    earned: 'How you earned it',
+    earnedLine: (n: number, total: number, bucket: HourBucket) =>
+      `${n} of your ${total} orders came ${RANGES[bucket]}. ${TAGS[bucket]}`,
+    mostOrders: 'most orders',
     hourNumber: (h: number) => String(h % 12 === 0 ? 12 : h % 12),
     amPm: (h: number) => (h < 12 ? 'AM' : 'PM'),
-    axis: ['12 am', '6 am', '12 pm', '6 pm', '11 pm'],
-    eyebrowAt: 'You shop at',
-    ringLabel: (hour: string) => `24 hours of the day, ${hour} lit`,
+    ringLabel: (time: string) => `Orders by hour of the day; most came at ${time}`,
   },
   since: {
-    eyebrow: (store: string) => `With ${store} since`,
-    eyebrowNew: (year: number) => `New in ${year}`,
-    months: (n: number) =>
-      `${n} ${n === 1 ? 'month' : 'months'} of good gear. Thanks for sticking with us.`,
-    welcome: 'Welcome aboard. Glad you found us.',
-    dots: 'Each dot is a month. Violet = you ordered.',
-    points: 'Your points',
-    pointsValue: (n: number) => `${n.toLocaleString('en-IN')} points`,
-    pointsLabel: 'Loyalty balance',
-    keysLabel: 'Each key is a month; violet = you ordered.',
+    heading: (month: string) => `With us since ${month}.`,
+    headingNew: (year: number) => `New in ${year}. Welcome.`,
+    body: (months: number) =>
+      `${plural(months, 'month', 'months')}. Each dot is a month; violet ones are months you ordered.`,
+    bodyNew: 'Each dot is a month; violet ones are months you ordered.',
+    month: (m: number, year: string) => `${MONTHS[m] ?? ''} ${year}`,
+    points: (n: number) => `${n.toLocaleString('en-IN')} points`,
+    pointsNote: 'waiting in your account',
+    dotsLabel: (n: number) => `${plural(n, 'month', 'months')} with an order in the last two years`,
   },
   rank: {
-    eyebrow: 'You’re in the',
-    top: (p: number) => `TOP ${p}%`,
-    of: (store: string, year: number) => `of all ${store} shoppers in ${year}`,
-    wide: 'One of our most loyal shoppers this year.',
-    all: 'All shoppers',
-    you: 'You',
+    top: (p: number) => `Top ${p}%`,
+    of: (store: string) => `of ${store} shoppers this year`,
+    body: 'Every bar is a slice of shoppers, ranked by orders. The tall one is you.',
+    you: 'you',
     note: 'Ranked by orders and items, never by money.',
   },
+  pick: {
+    eyebrow: (year: number) => `Your ${year} pick`,
+    body: (day: string) => `Ordered on ${day}. One great buy is all it takes.`,
+  },
+  club: {
+    heading: 'You weren’t alone.',
+    brand: (n: number, brand: string) =>
+      `${n.toLocaleString('en-IN')} shoppers picked ${brand} this year. You’re one of the dots.`,
+    city: (n: number, city: string) =>
+      `${n.toLocaleString('en-IN')} orders went to ${city} this year. Yours is one of the dots.`,
+    store: (n: number, store: string) =>
+      `${n.toLocaleString('en-IN')} new shoppers found ${store} this year. You’re one of them.`,
+    you: 'you',
+    dotsLabel: 'A grid of shoppers with you marked in violet',
+    delivered: (days: number) => `Delivered in ${plural(days, 'day', 'days')}`,
+    ordered: (day: string) => `Ordered ${day}`,
+  },
   thanks: {
-    heading: (name: string | null) => (name ? `Thank you, ${name}.` : 'Thank you.'),
+    heading: 'Thanks for a great year.',
     headingOne: (name: string | null) =>
       name ? `Thanks for trying us, ${name}.` : 'Thanks for trying us.',
-    sub: (next: number) => `Here’s a little something for ${next}.`,
-    subOne: 'Round two is on us.',
-    subNoGift: (next: number) => `See you in ${next}.`,
-    giftLabel: 'Your thank-you gift',
-    giftLabelOne: 'Welcome-back gift',
-    giftEyebrow: (next: number) => `A gift for ${next}`,
-    giftEyebrowOne: 'Round two is on us',
+    gift: (offer: string, until: string) => `Here’s ${offer} your next order, until ${until}.`,
+    giftLabel: (year: number) => `Your ${year} gift`,
     percent: (p: number) => `${p}% off`,
     amount: (a: string) => `${a} off`,
-    terms: (min: string | null, until: string) =>
-      `${min ? `orders over ${min}` : 'your next order'} · till ${until}`,
+    over: (min: string) => `On orders over ${min}`,
     codeSoon: 'Your code arrives with your recap message.',
     copy: 'Copy',
     copied: 'Copied',
     shop: 'Shop now',
-    shareMine: 'Share my recap',
-    eyebrow: 'Thank you',
-  },
-  pick: {
-    eyebrow: (name: string | null, year: number) =>
-      name ? `Hi ${name} · Your ${year}` : `Your ${year}`,
-    one: 'One order.',
-    great: 'One great pick.',
-    ordered: (day: string) => `Ordered ${day}`,
-    door: (days: number) => `At your door in ${days} ${days === 1 ? 'day' : 'days'}`,
-    eyebrowYear: (year: number) => `Your ${year} pick`,
-    heading: (name: string | null) => (name ? `${name}, you chose well.` : 'You chose well.'),
-    body: (day: string) => `Ordered on ${day}. One great buy is all it takes.`,
-    doorValue: (days: number) => `${days} ${days === 1 ? 'day' : 'days'}`,
-    doorLabel: 'At your door in',
-  },
-  club: {
-    eyebrow: 'Welcome to the club',
-    line: (store: string, year: number) =>
-      `new shoppers found ${store} in ${year}. You’re one of them.`,
-    wide: (n: number, store: string) =>
-      `You’re one of ${n} new shoppers who found ${store} this year.`,
-    newJoined: (year: number) => `new shoppers joined in ${year}`,
-    brand: (brand: string) => `shoppers picked ${brand} this year, just like you.`,
-    city: (city: string) => `orders went to ${city} this year. Yours was one.`,
-    eyebrowAlone: 'You were not alone',
-    brandLabel: (brand: string) => `Others also bought ${brand}`,
-    cityLabel: (city: string) => `Orders went to ${city}`,
-    newLabel: (store: string, year: number) => `New ${store} customers in ${year}`,
+    share: 'Share my year',
+    seeYou: (next: number) => `See you in ${next}.`,
   },
   share: {
-    title: 'Share your recap',
+    title: 'Share your year',
+    pick: 'Pick what goes on your card',
+    picked: (n: number, max: number) => `${n} of ${max}`,
     story: 'Story',
     square: 'Square',
     firstName: 'Show my first name',
-    shareNow: 'Share',
-    save: 'Save image',
-    copyLink: 'Copy store link',
+    instagram: 'Instagram',
     whatsapp: 'WhatsApp',
+    download: 'Download',
+    copyLink: (host: string) => `Copy link · ${host}`,
     copied: 'Link copied',
     close: 'Close',
     making: 'Making your card…',
@@ -214,32 +191,19 @@ export const recapContent = {
     fileName: (year: number) => `my-${year}-recap.png`,
     shareText: (store: string) => `My year with ${store}.`,
   },
+  /** The share card picture and the stats a shopper can put on it. */
   card: {
-    eyebrow: (year: number) => `MY ${year} IN GEAR`,
-    eyebrowSquare: (year: number) => `MY ${year}`,
-    headline: (name: string | null) => (name ? `${name}’s year,` : 'My year,'),
-    headline2: 'one great setup.',
-    orders: (n: number) => (n === 1 ? 'order' : 'orders'),
-    items: (n: number) => (n === 1 ? 'item' : 'items'),
-    topLabel: 'of shoppers',
+    title: (name: string | null, year: number) => (name ? `${name}’s ${year}` : `My ${year}`),
+    orders: (n: number): string => (n === 1 ? 'order' : 'orders'),
     top: (p: number) => `Top ${p}%`,
-    squareLine: (orders: number, items: number) => [
-      `${orders} ${orders === 1 ? 'order' : 'orders'}.`,
-      `${items} ${items === 1 ? 'item' : 'items'}.`,
-    ],
-    fan: (brand: string) => `${brand} fan`,
-    getYours: 'Get yours →',
-    seeYours: (site: string) => `See yours at ${site}`,
-    my: (name: string | null, year: number) => (name ? `${name}’s ${year}` : `My ${year}`),
-    storyLines: (orders: number, items: number) => [
-      `${orders === 1 ? 'ORDER' : 'ORDERS'}.`,
-      `${items} ${items === 1 ? 'PIECE' : 'PIECES'}`,
-      'OF GEAR.',
-    ],
-    topShort: (p: number) => `TOP ${p}%`,
-    ofStore: (store: string) => `OF ${store.toUpperCase()}`,
-    squareOf: (store: string, year: number) => `OF ${store.toUpperCase()} SHOPPERS ${year}`,
-    squareOrders: (n: number) => (n === 1 ? 'ORDER' : 'ORDERS'),
+    labels: {
+      rank: 'shoppers',
+      brand: 'top brand',
+      hour: 'peak hour',
+      orders: 'orders',
+      items: 'items',
+      month: 'busiest month',
+    },
   },
   ended: {
     title: 'This recap has ended',

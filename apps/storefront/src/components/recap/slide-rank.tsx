@@ -1,41 +1,33 @@
-import { RECAP_BIG, RECAP_EYEBROW, RECAP_MUTED } from '@/lib/recap-classes'
-import RecapBand from './recap-band'
+import { cn } from '@commerce/ui/lib/utils'
+import { RECAP_BODY, RECAP_MUTED } from '@/lib/recap-classes'
+import RecapRankBars from './recap-rank-bars'
 import RecapSlideFrame from './recap-slide-frame'
 import type { SlideProps } from './slide-types'
 
-/** The rank slide (top quarter only): "TOP 5%" on a violet band, a bar with how far up they are. */
+/** The rank slide (top quarter only): "Top 5%" and a row of shoppers with one tall violet "you". */
 export default function SlideRank({ slide, view, copy }: SlideProps<'rank'>) {
-  const [top, pct] = copy.rank.top(slide.topPercent).split(' ')
-  const of = copy.rank.of(view.storeName, view.story.year)
+  const top = copy.rank.top(slide.topPercent)
   return (
     <RecapSlideFrame
-      head={<p className={RECAP_EYEBROW}>{copy.rank.eyebrow}</p>}
-      hero={
-        <div className="relative flex h-full min-h-[18rem] w-full items-center">
-          <RecapBand className="inset-y-[10%] right-0 left-0 lg:left-[4%]" cut="5rem" />
-          <div className="relative flex w-full flex-col px-6 lg:px-16">
-            <h2 className="flex flex-col">
-              <span className={`${RECAP_BIG} text-[4.5rem] lg:text-[7rem]`}>{top}</span>
-              <span className={`${RECAP_BIG} text-[8.5rem] lg:text-[13rem]`}>{pct}</span>
-            </h2>
-            <p className="mt-4 font-recap-label text-[0.8125rem] font-bold uppercase tracking-[0.1em] text-recap-text">
-              {of}
-            </p>
-          </div>
+      centered
+      head={
+        <>
+          <h2 className="font-recap-body text-[3.5rem] font-semibold leading-none tracking-[-0.04em] text-recap-text lg:text-[6.5rem]">
+            {top}
+          </h2>
+          <p className={cn(RECAP_MUTED, 'text-[0.8125rem] lg:text-[1rem]')}>
+            {copy.rank.of(view.storeName)}
+          </p>
+        </>
+      }
+      picture={
+        <div className="flex w-full flex-col items-center gap-6 pt-6">
+          <RecapRankBars topPercent={slide.topPercent} you={copy.rank.you} label={top} />
+          <p className={cn(RECAP_BODY, 'text-center text-[0.875rem]')}>{copy.rank.body}</p>
         </div>
       }
     >
-      <div
-        className="h-2 overflow-hidden rounded-full bg-recap-key"
-        role="img"
-        aria-label={copy.rank.top(slide.topPercent)}
-      >
-        <div
-          className="h-full rounded-full bg-linear-to-r from-recap-violet to-recap-cyan"
-          style={{ width: `${100 - slide.topPercent}%` }}
-        />
-      </div>
-      <p className={RECAP_MUTED}>{copy.rank.note}</p>
+      <p className={`${RECAP_MUTED} text-center lg:text-left`}>{copy.rank.note}</p>
     </RecapSlideFrame>
   )
 }

@@ -1,6 +1,6 @@
 /*
- * The Year recap page's styles (`app/-r`): the approved Waimers look (Figma "Year recap 2026", section
- * "7 · Redesign samples": ink, violet, one cyan accent), never the store's theme. The store's pages load
+ * The Year recap page's styles (`app/-r`): the calm data look (Figma "Year recap 2026", section
+ * "8 · Calm data style": ink, white Geist, one violet accent), never the store's theme. The store's pages load
  * `app/globals.css` instead; the two are never on one document.
  */
 @import "tailwindcss";
@@ -25,30 +25,23 @@
 }
 
 @theme {
-  --color-recap-ink: #0b0a0f;
+  --color-recap-ink: #0c0b10;
   --color-recap-violet: #7b2cf5;
   --color-recap-lilac: #a26bff;
-  --color-recap-cyan: #3be8d0;
   --color-recap-text: #ffffff;
-  --color-recap-muted: #a7a3b3;
-  /* Keycap tiles: face top and bottom, the violet face, the edge and the dark base below. */
-  --color-recap-key: #2a2734;
-  --color-recap-key-low: #1c1a24;
-  --color-recap-key-violet: #3a1e6b;
-  --color-recap-key-edge: #3a3646;
-  --color-recap-key-base: #050407;
+  --color-recap-body: #c9c6d1;
+  --color-recap-muted: #8e8a99;
+  --color-recap-line: #2a2733;
+  /* Light bars and blocks (months with orders, other brands). */
+  --color-recap-bar: #e6e3ec;
+  /* Raised panels (the gift, the share card, the stat picker). */
+  --color-recap-panel: #16141c;
   /* shadcn's token names, in the recap's colours, for the Switch. */
   --color-primary: #7b2cf5;
-  --color-input: rgba(255, 255, 255, 0.22);
+  --color-input: #2a2733;
   --color-background: #ffffff;
-  --color-ring: #3be8d0;
+  --color-ring: #a26bff;
   --color-destructive: #f87171;
-  --font-recap-display:
-    var(--font-recap-archivo), "Archivo", "Noto Sans Devanagari", ui-sans-serif, system-ui,
-    sans-serif;
-  --font-recap-label:
-    var(--font-recap-chakra), "Chakra Petch", "Noto Sans Devanagari", ui-sans-serif, system-ui,
-    sans-serif;
   --font-recap-body:
     var(--font-recap-geist), "Geist", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
 }

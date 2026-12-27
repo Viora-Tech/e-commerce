@@ -1,42 +1,56 @@
+import type { ReactNode } from 'react'
+
 type RecapHourRingProps = {
   /** Orders per hour of the day, 0 to 23. */
   hours: number[]
-  hour: number
-  /** The bucket's short name ("Night owl"); its last word in light violet. */
-  badge: string
   label: string
+  children?: ReactNode
 }
 
-/** Where hour `h` sits on the ring, midnight at the top, as left/top percentages. */
-function spot(h: number): { left: string; top: string } {
-  const a = (h / 24) * 2 * Math.PI - Math.PI / 2
-  return { left: `${50 + 46 * Math.cos(a)}%`, top: `${50 + 46 * Math.sin(a)}%` }
+/** Layers of each hour's segment, inside out. */
+const LAYERS = 5
+
+/** An arc of one hour on one layer, as an SVG path. */
+function arc(h: number, layer: number): string {
+  const r = 64 + layer * 11
+  const mid = (h / 24) * 2 * Math.PI - Math.PI / 2
+  const half = (Math.PI / 24) * 0.78
+  const p = (a: number) => `${(r * Math.cos(a)).toFixed(2)} ${(r * Math.sin(a)).toFixed(2)}`
+  return `M ${p(mid - half)} A ${r} ${r} 0 0 1 ${p(mid + half)}`
+}
+
+/** How many layers an hour lights: none without orders, then 1 to 5 by its share of the busiest. */
+function lit(n: number, most: number): number {
+  return n > 0 ? Math.max(1, Math.round((n / most) * LAYERS)) : 0
 }
 
 /**
- * The hour slide's clock (Figma 7b "Hour"): 24 keys in a ring, violet where orders came in, cyan
- * for the hour most did, the bucket's name in the middle.
+ * The shopper-type clock (Figma 8 "05 Shopper type"): 24 hour segments round a ring, midnight at
+ * the top; the more orders in an hour, the more of its layers glow violet, from the outside in.
  */
-export default function RecapHourRing({ hours, hour, badge, label }: RecapHourRingProps) {
-  const words = badge.split(' ')
-  const tail = words.length > 1 ? words.pop() : null
+export default function RecapHourRing({ hours, label, children }: RecapHourRingProps) {
+  const most = Math.max(1, ...hours)
   return (
-    <div role="img" aria-label={label} className="relative aspect-square w-[16rem] lg:w-[24rem]">
-      {hours.map((n, h) => {
-        const now = h === hour
-        return (
-          <span
-            // biome-ignore lint/suspicious/noArrayIndexKey: the 24 hours of a day never move.
-            key={h}
-            className={`absolute -translate-x-1/2 -translate-y-1/2 rounded-[0.25rem] ${now ? 'size-[1.25rem] bg-recap-cyan lg:size-[1.75rem]' : n > 0 ? 'size-[1.125rem] bg-recap-violet lg:size-[1.5rem]' : 'size-[0.75rem] bg-recap-key lg:size-[1rem]'}`}
-            style={spot(h)}
-          />
-        )
-      })}
-      <p className="absolute inset-0 flex flex-col items-center justify-center text-center font-recap-display text-[2rem] font-black italic uppercase leading-[1.05] text-recap-text lg:text-[3rem]">
-        <span>{words.join(' ')}</span>
-        {tail ? <span className="text-recap-lilac">{tail}</span> : null}
-      </p>
+    <div className="relative aspect-square w-[16.5rem] lg:w-[24rem]">
+      <svg viewBox="-125 -125 250 250" role="img" aria-label={label} className="size-full">
+        {hours.map((n, h) =>
+          Array.from({ length: LAYERS }, (_, k) => (
+            <path
+              // biome-ignore lint/suspicious/noArrayIndexKey: 24 hours × 5 fixed layers.
+              key={`${h}-${k}`}
+              d={arc(h, k)}
+              fill="none"
+              strokeWidth={8}
+              className={k >= LAYERS - lit(n, most) ? 'stroke-recap-violet' : 'stroke-recap-line'}
+            />
+          )),
+        )}
+      </svg>
+      {children ? (
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+          {children}
+        </div>
+      ) : null}
     </div>
   )
 }

@@ -1,30 +1,14 @@
-import { Archivo, Chakra_Petch, Geist } from 'next/font/google'
+import { Geist } from 'next/font/google'
 
 /*
- * The Year recap's three faces (Figma "Year recap 2026", "7 · Redesign samples"): Archivo Black
- * Italic for the big numbers and headings, Chakra Petch for the spaced caps labels, Geist for the
- * words. Only the recap page loads them.
+ * The Year recap's one face (Figma "Year recap 2026", "8 · Calm data style"): Geist, SemiBold for
+ * the headlines, Regular and Medium for the words. Only the recap page loads it.
  */
-const display = Archivo({
+const geist = Geist({
   subsets: ['latin'],
-  weight: ['900'],
-  style: ['italic'],
-  variable: '--font-recap-archivo',
-  display: 'swap',
-})
-
-const label = Chakra_Petch({
-  subsets: ['latin'],
-  weight: ['600', '700'],
-  variable: '--font-recap-chakra',
-  display: 'swap',
-})
-
-const body = Geist({
-  subsets: ['latin'],
-  weight: ['400', '500'],
+  weight: ['400', '500', '600'],
   variable: '--font-recap-geist',
   display: 'swap',
 })
 
-export const recapFontVariables = `${display.variable} ${label.variable} ${body.variable}`
+export const recapFontVariables = geist.variable

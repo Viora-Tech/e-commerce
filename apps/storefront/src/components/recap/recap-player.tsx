@@ -1,9 +1,11 @@
 'use client'
 
 import { type MouseEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
-import { RECAP_SLANT_KEY_DARK, RECAP_SLANT_KEY_LIGHT } from '@/lib/recap-classes'
 import { recapCopy } from '@/lib/recap-copy'
+import { RECAP_SOUND_KEY, RECAP_SOUND_URL } from '@/lib/recap-sound'
 import type { RecapView } from '@/lib/recap-view'
+import RecapPlayerFooter from './recap-player-footer'
+import RecapPlayerTop from './recap-player-top'
 import RecapShareSheet from './recap-share-sheet'
 import RecapSlide from './recap-slide'
 
@@ -17,7 +19,7 @@ const SWIPE_PX = 40
 /**
  * The recap story player. Phone: tap the right side for next, the left for back, swipe, press
  * and hold to pause; a bar per slide fills while it plays. Computer (1440 layout): ← → move,
- * Space pauses, a click anywhere goes on. Buttons inside a slide marked `data-recap-stay` keep
+ * Space pauses, M turns sound on or off, a click anywhere goes on. Buttons inside a slide marked `data-recap-stay` keep
  * their own click; `data-recap-share` opens the share sheet; `data-recap-next` goes on.
  */
 export default function RecapPlayer({ view, locale }: RecapPlayerProps) {
@@ -26,7 +28,21 @@ export default function RecapPlayer({ view, locale }: RecapPlayerProps) {
   const [paused, setPaused] = useState(false)
   const [held, setHeld] = useState(false)
   const [sharing, setSharing] = useState(false)
+  const [sound, setSound] = useState(false)
   const start = useRef<{ x: number; y: number; at: number } | null>(null)
+
+  useEffect(() => {
+    setSound(window.localStorage.getItem(RECAP_SOUND_KEY) === 'on')
+  }, [])
+
+  useEffect(() => {
+    // No track yet (`RECAP_SOUND_URL` is null): the toggle only remembers the choice.
+    if (!RECAP_SOUND_URL || !sound) return
+    const audio = new Audio(RECAP_SOUND_URL)
+    audio.loop = true
+    audio.play().catch(() => undefined)
+    return () => audio.pause()
+  }, [sound])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -37,16 +53,22 @@ export default function RecapPlayer({ view, locale }: RecapPlayerProps) {
       if (e.key === 'ArrowRight') setIndex((i) => Math.min(view.story.slides.length - 1, i + 1))
       else if (e.key === 'ArrowLeft') setIndex((i) => Math.max(0, i - 1))
       else if (e.key === ' ') setPaused((p) => !p)
+      else if (e.key === 'm' || e.key === 'M') toggleSound()
       else return
       e.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [sharing, view.story.slides.length])
+  })
 
   // Helpers
   const go = (step: number) =>
     setIndex((i) => Math.min(view.story.slides.length - 1, Math.max(0, i + step)))
+  const toggleSound = () =>
+    setSound((on) => {
+      window.localStorage.setItem(RECAP_SOUND_KEY, on ? 'off' : 'on')
+      return !on
+    })
 
   // Event handlers
   const handlePointerDown = (e: PointerEvent) => {
@@ -99,113 +121,29 @@ export default function RecapPlayer({ view, locale }: RecapPlayerProps) {
         </div>
       </div>
 
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 mx-auto max-w-[90rem] px-4 pt-[max(0.875rem,env(safe-area-inset-top))] lg:px-[5rem] lg:pt-6">
-        <div
-          className="flex gap-1"
-          role="progressbar"
-          aria-valuemin={1}
-          aria-valuemax={total}
-          aria-valuenow={index + 1}
-          aria-label={copy.chrome.progress(index + 1, total)}
-        >
-          {slides.map((s, i) => (
-            <div
-              key={s.id}
-              className="h-[0.1875rem] flex-1 overflow-hidden rounded-[0.125rem] bg-white/25"
-            >
-              <div
-                className={`h-full origin-left bg-white ${i < index || (i === index && last) ? '' : i === index ? 'motion-safe:animate-recap-fill' : 'scale-x-0'}`}
-                style={
-                  i === index && !last
-                    ? {
-                        animationDuration: `${SLIDE_MS}ms`,
-                        animationPlayState: stopped ? 'paused' : 'running',
-                      }
-                    : undefined
-                }
-                onAnimationEnd={i === index && !last ? () => go(1) : undefined}
-              />
-            </div>
-          ))}
-        </div>
-        <div className="mt-2 flex items-center justify-between gap-3">
-          <a
-            href="/"
-            className="pointer-events-auto flex min-h-11 items-center no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-recap-cyan"
-            aria-label={view.storeName}
-          >
-            {view.logoUrl ? (
-              // biome-ignore lint/performance/noImgElement: a merchant logo of unknown size from the media library.
-              <img
-                src={view.logoUrl}
-                alt={view.storeName}
-                className="h-6 w-auto max-w-[8rem] object-contain object-left lg:h-7"
-              />
-            ) : (
-              <span className="font-recap-display text-[1.125rem] font-black italic uppercase text-recap-text">
-                {view.storeName}
-              </span>
-            )}
-          </a>
-          <div className="pointer-events-auto flex items-center">
-            <button
-              type="button"
-              onClick={() => setSharing(true)}
-              className="flex min-h-11 items-center px-2 font-recap-label text-[0.75rem] font-bold uppercase tracking-[0.1em] text-recap-text touch-manipulation focus-visible:outline-2 focus-visible:outline-recap-cyan"
-            >
-              {copy.chrome.share}
-            </button>
-            <a
-              href="/"
-              aria-label={copy.chrome.close}
-              className="grid size-11 place-items-center text-[0.875rem] text-recap-text no-underline focus-visible:outline-2 focus-visible:outline-recap-cyan"
-            >
-              ✕
-            </a>
-          </div>
-        </div>
-      </header>
-
-      <footer className="pointer-events-none absolute inset-x-0 bottom-0 z-20 mx-auto hidden max-w-[90rem] items-center gap-5 px-[5rem] pb-10 lg:flex">
-        <span className="pointer-events-auto flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => go(-1)}
-            aria-label={copy.chrome.back}
-            className={RECAP_SLANT_KEY_DARK}
-            disabled={index === 0}
-          >
-            <span aria-hidden>←</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => go(1)}
-            aria-label={copy.chrome.next}
-            className={RECAP_SLANT_KEY_LIGHT}
-            disabled={last}
-          >
-            <span aria-hidden>→</span>
-          </button>
-        </span>
-        <span className="font-recap-label text-[0.75rem] font-semibold tracking-[0.06em] text-recap-muted">
-          {copy.chrome.keysHint}
-        </span>
-        <span className="font-recap-label text-[0.75rem] font-semibold tracking-[0.06em] text-recap-muted">
-          <span className="mr-2 rounded-[0.25rem] border border-recap-key-edge px-2 py-0.5 text-recap-text">
-            Space
-          </span>
-          {paused ? copy.chrome.play : copy.chrome.pause}
-        </span>
-      </footer>
-
-      <RecapShareSheet
-        open={sharing}
-        onClose={() => setSharing(false)}
-        copy={copy}
-        year={view.story.year}
+      <RecapPlayerTop
+        slides={slides}
+        index={index}
+        stopped={stopped}
+        slideMs={SLIDE_MS}
         storeName={view.storeName}
-        nameAllowed={view.shareFirstName}
+        logoUrl={view.logoUrl}
+        sound={sound}
+        copy={copy}
+        onSound={toggleSound}
+        onFilled={() => go(1)}
       />
+
+      <RecapPlayerFooter
+        chapter={slide ? copy.chapters[slide.id] : ''}
+        first={index === 0}
+        last={last}
+        copy={copy}
+        onBack={() => go(-1)}
+        onNext={() => go(1)}
+      />
+
+      <RecapShareSheet open={sharing} onClose={() => setSharing(false)} copy={copy} view={view} />
     </main>
   )
 }

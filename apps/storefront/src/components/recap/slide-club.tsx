@@ -1,41 +1,40 @@
-import { RECAP_EYEBROW } from '@/lib/recap-classes'
-import RecapKeycap from './recap-keycap'
+import { RECAP_BODY, RECAP_HEADING, RECAP_MUTED } from '@/lib/recap-classes'
+import { recapDay } from '@/lib/recap-format'
+import RecapDotGrid from './recap-dot-grid'
 import RecapSlideFrame from './recap-slide-frame'
 import type { SlideProps } from './slide-types'
 
-/** One-order story, slide 2: who else picked their brand or city, and how many new shoppers joined. */
+/**
+ * One-order story, slide 2: "You weren't alone." over a field of dots with one violet "you".
+ * The count is the shoppers of their brand, else the orders to their city, else the store's new
+ * shoppers ("same product" counts are not recorded).
+ */
 export default function SlideClub({ slide, view, copy }: SlideProps<'club'>) {
-  const { year } = view.story
+  const c = copy.club
+  const line = slide.brand
+    ? c.brand(slide.brand.shoppers, slide.brand.name)
+    : slide.city
+      ? c.city(slide.city.orders, slide.city.name)
+      : c.store(slide.newCustomers, view.storeName)
+  const pick = view.story.slides.find((s) => s.id === 'pick')
   return (
     <RecapSlideFrame
       head={
         <>
-          <p className={RECAP_EYEBROW}>{copy.club.eyebrowAlone}</p>
-          <h2 className="sr-only">{copy.club.wide(slide.newCustomers, view.storeName)}</h2>
-          <div className="mt-3 flex w-full flex-col gap-3">
-            {slide.brand ? (
-              <RecapKeycap
-                size="lg"
-                value={slide.brand.shoppers.toLocaleString('en-IN')}
-                label={copy.club.brandLabel(slide.brand.name)}
-              />
-            ) : null}
-            {slide.city ? (
-              <RecapKeycap
-                size="lg"
-                value={slide.city.orders.toLocaleString('en-IN')}
-                label={copy.club.cityLabel(slide.city.name)}
-              />
-            ) : null}
-            <RecapKeycap
-              size="lg"
-              tone="violet"
-              value={slide.newCustomers.toLocaleString('en-IN')}
-              label={copy.club.newLabel(view.storeName, year)}
-            />
-          </div>
+          <h2 className={RECAP_HEADING}>{c.heading}</h2>
+          <p className={RECAP_BODY}>{line}</p>
         </>
       }
-    />
+      picture={<RecapDotGrid you={c.you} label={c.dotsLabel} />}
+    >
+      {pick?.id === 'pick' && pick.deliveredInDays !== null ? (
+        <div>
+          <p className="font-recap-body text-[0.875rem] font-medium text-recap-text">
+            {c.delivered(pick.deliveredInDays)}
+          </p>
+          <p className={RECAP_MUTED}>{c.ordered(recapDay(pick.orderedOn))}</p>
+        </div>
+      ) : null}
+    </RecapSlideFrame>
   )
 }
