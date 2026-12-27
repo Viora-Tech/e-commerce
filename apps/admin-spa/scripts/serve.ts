@@ -6,11 +6,16 @@
  *
  * Usage: `bun run serve` (port 3300, or PORT=...).
  */
+import { appendFile } from 'node:fs/promises'
 import path from 'node:path'
 
 const dist = path.resolve(import.meta.dir, '../dist')
 const api = process.env.ADMIN_API_URL ?? 'http://localhost:3200'
 const port = Number(process.env.PORT ?? 3300)
+/** When the API is api-rs: where its hand-backs (501 + `x-api-rs: fallback`) are replayed (today's TS admin). */
+const fallback = process.env.ADMIN_FALLBACK_URL
+/** One line per hand-back (time, path, Rust's reason), so the frequent ones can be moved next. */
+const fallbackLog = process.env.FALLBACK_LOG
 const index = Bun.file(path.join(dist, 'index.html'))
 
 /** Hashed build files never change: cached for a year. */
@@ -21,14 +26,24 @@ Bun.serve({
   async fetch(req) {
     const url = new URL(req.url)
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/uploads/')) {
-      const target = new URL(url.pathname + url.search, api)
-      // Same-origin to the browser, so the API's own same-origin guard still holds.
-      const res = await fetch(target, {
-        method: req.method,
-        headers: req.headers,
-        body: req.body,
-        redirect: 'manual',
-      })
+      // Buffered once so a hand-back can be replayed with the same body.
+      const body = req.method === 'GET' || req.method === 'HEAD' ? undefined : await req.arrayBuffer()
+      const send = (base: string) =>
+        // Same-origin to the browser, so the API's own same-origin guard still holds.
+        fetch(new URL(url.pathname + url.search, base), { method: req.method, headers: req.headers, body, redirect: 'manual' })
+      if (fallback && url.pathname === '/api/rpc/__batch__' && req.method === 'POST') {
+        return batch(req, url, body as ArrayBuffer)
+      }
+      let res = await send(api)
+      if (fallback && res.status === 501 && res.headers.get('x-api-rs') === 'fallback') {
+        const reason = (await res.text()).slice(0, 300).replace(/\s+/g, ' ')
+        if (fallbackLog) await appendFile(fallbackLog, `${new Date().toISOString()}\t${url.pathname}\t${reason}\n`)
+        res = await send(fallback)
+      } else if (fallback && res.status === 404 && !url.pathname.startsWith('/api/rpc/')) {
+        // A Next route handler api-rs does not serve (e.g. /api/own-editor/*): the TS admin answers.
+        if (fallbackLog) await appendFile(fallbackLog, `${new Date().toISOString()}\t${url.pathname}\tnot served by api-rs (404)\n`)
+        res = await send(fallback)
+      }
       // fetch already unzipped the body: drop the encoding headers so the browser does not try.
       const headers = new Headers(res.headers)
       headers.delete('content-encoding')
@@ -44,3 +59,67 @@ Bun.serve({
   },
 })
 console.log(`admin-spa on http://localhost:${port} (API ${api})`)
+
+type Item = { index: number; status?: number; headers?: Record<string, string>; body?: unknown }
+
+/**
+ * A batch goes to api-rs as one buffered request; each item it hands back (status 501 +
+ * `x-api-rs: fallback`) is replayed on its own against the TS admin, then the batch is answered
+ * in the mode the client asked for (oRPC streaming = server-sent events, or buffered JSON).
+ */
+async function batch(req: Request, url: URL, body: ArrayBuffer): Promise<Response> {
+  const mode = req.headers.get('x-orpc-batch') ?? 'streaming'
+  const headers = new Headers(req.headers)
+  headers.set('x-orpc-batch', 'buffered')
+  headers.delete('content-length')
+  const target = new URL(url.pathname + url.search, api)
+  const res = await fetch(target, { method: 'POST', headers, body, redirect: 'manual' })
+  if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) {
+    // Whole batch refused (bad request or handed back as a whole): replay it on TS as sent.
+    if (res.status === 501 && res.headers.get('x-api-rs') === 'fallback' && fallback) {
+      if (fallbackLog) await appendFile(fallbackLog, `${new Date().toISOString()}\t${url.pathname}\twhole batch\n`)
+      const again = await fetch(new URL(url.pathname + url.search, fallback), { method: 'POST', headers: req.headers, body, redirect: 'manual' })
+      const h = new Headers(again.headers)
+      h.delete('content-encoding')
+      h.delete('content-length')
+      return new Response(again.body, { status: again.status, headers: h })
+    }
+    const h = new Headers(res.headers)
+    h.delete('content-encoding')
+    h.delete('content-length')
+    return new Response(res.body, { status: res.status, headers: h })
+  }
+  const sent = JSON.parse(new TextDecoder().decode(body)) as { url: string; method?: string; headers?: Record<string, string>; body?: unknown }[]
+  const items = (await res.json()) as Item[]
+  await Promise.all(
+    items.map(async (item, i) => {
+      if (item.status !== 501 || item.headers?.['x-api-rs'] !== 'fallback') return
+      const orig = sent[item.index]
+      if (!orig || !fallback) return
+      const path = new URL(orig.url, url.origin)
+      if (fallbackLog) await appendFile(fallbackLog, `${new Date().toISOString()}\t${path.pathname} (batch)\t${JSON.stringify(item.body).slice(0, 300)}\n`)
+      const h = new Headers(req.headers)
+      h.delete('x-orpc-batch')
+      h.delete('content-length')
+      h.set('content-type', 'application/json')
+      for (const [k, v] of Object.entries(orig.headers ?? {})) h.set(k, String(v))
+      const method = (orig.method ?? 'POST').toUpperCase()
+      const r = await fetch(new URL(path.pathname + path.search, fallback), {
+        method,
+        headers: h,
+        body: method === 'GET' ? undefined : JSON.stringify(orig.body ?? null),
+        redirect: 'manual',
+      })
+      const text = await r.text()
+      let parsed: unknown = text
+      try {
+        parsed = text ? JSON.parse(text) : undefined
+      } catch {}
+      items[i] = { index: item.index, status: r.status, body: parsed }
+    }),
+  )
+  if (mode === 'buffered') return Response.json(items)
+  let out = ': \n\n'
+  for (const item of items) out += `event: message\ndata: ${JSON.stringify(item)}\n\n`
+  return new Response(out, { headers: { 'content-type': 'text/event-stream' } })
+}
