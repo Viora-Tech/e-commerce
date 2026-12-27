@@ -29,20 +29,38 @@ export default function RecapPlayer({ view, locale }: RecapPlayerProps) {
   const [held, setHeld] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [sound, setSound] = useState(false)
+  const [touched, setTouched] = useState(false)
   const start = useRef<{ x: number; y: number; at: number } | null>(null)
 
   useEffect(() => {
-    setSound(window.localStorage.getItem(RECAP_SOUND_KEY) === 'on')
+    // Sound is on unless the shopper turned it off before.
+    setSound(window.localStorage.getItem(RECAP_SOUND_KEY) !== 'off')
+    // Browsers only play sound after a tap or key press, so the music waits for the first one
+    // (normally the Start button).
+    const onFirst = () => setTouched(true)
+    window.addEventListener('pointerdown', onFirst, { once: true })
+    window.addEventListener('keydown', onFirst, { once: true })
+    return () => {
+      window.removeEventListener('pointerdown', onFirst)
+      window.removeEventListener('keydown', onFirst)
+    }
   }, [])
 
   useEffect(() => {
-    // No track yet (`RECAP_SOUND_URL` is null): the toggle only remembers the choice.
-    if (!RECAP_SOUND_URL || !sound) return
+    if (!RECAP_SOUND_URL || !sound || !touched) return
     const audio = new Audio(RECAP_SOUND_URL)
     audio.loop = true
-    audio.play().catch(() => undefined)
-    return () => audio.pause()
-  }, [sound])
+    audio.volume = 0.6
+    const play = () => audio.play().catch(() => undefined)
+    // Stop when the page is hidden (another tab, phone locked) and carry on when it is back.
+    const onVisible = () => (document.hidden ? audio.pause() : play())
+    play()
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      audio.pause()
+    }
+  }, [sound, touched])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

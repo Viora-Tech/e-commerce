@@ -91,3 +91,13 @@ Design: Figma `YmMNC5JOimqg61sI0eFI5a`, page "Year recap 2026", section "8 · Ca
 
 Open a recap preview from the admin (Year recap → Open full preview). Look at a phone width and
 at 1440 wide. Open Share my year on the last slide.
+
+## Music
+
+- Track: a 90-second loop of "Driving at night" by Joackkenny (Pixabay Content License: free for
+  commercial use, no credit needed), cut from 0:20 with a 2 s fade in and 4 s fade out, 128 kbps,
+  1.4 MB, at `apps/storefront/public/recap/recap-music.mp3`. Source:
+  https://pixabay.com/music/synthwave-driving-at-night-650951/
+- On by default (owner's choice): it starts on the shopper's first tap or key press (normally
+  Start), since browsers block sound before that. The speaker button or M turns it off, and that
+  choice is remembered. It pauses when the page is hidden.
