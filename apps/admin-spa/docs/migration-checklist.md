@@ -71,16 +71,16 @@ Moved: 219. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/customers/[id]` | `(admin)/customers/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/customers/bulk-edit` | `(admin)/customers/bulk-edit/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/customers/companies/[id]/contracts/[contractId]` | `(admin)/customers/companies/[id]/contracts/[contractId]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/customers/companies/[id]/contracts/new` | `(admin)/customers/companies/[id]/contracts/new/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/customers/companies/[id]` | `(admin)/customers/companies/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/customers/companies` | `(admin)/customers/companies/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/customers` | `(admin)/customers/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/customers/segments/[id]` | `(admin)/customers/segments/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/customers/segments/new` | `(admin)/customers/segments/new/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/customers/segments` | `(admin)/customers/segments/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/customers/[id]` | `(admin)/customers/[id]/page.tsx` | server reads → loader | Moved |
+| `/customers/bulk-edit` | `(admin)/customers/bulk-edit/page.tsx` | client only | Moved |
+| `/customers/companies/[id]/contracts/[contractId]` | `(admin)/customers/companies/[id]/contracts/[contractId]/page.tsx` | server reads → loader | Moved |
+| `/customers/companies/[id]/contracts/new` | `(admin)/customers/companies/[id]/contracts/new/page.tsx` | server reads → loader | Moved |
+| `/customers/companies/[id]` | `(admin)/customers/companies/[id]/page.tsx` | server reads → loader | Moved |
+| `/customers/companies` | `(admin)/customers/companies/page.tsx` | server reads → loader | Moved |
+| `/customers` | `(admin)/customers/page.tsx` | server reads → loader | Moved |
+| `/customers/segments/[id]` | `(admin)/customers/segments/[id]/page.tsx` | server reads → loader | Moved |
+| `/customers/segments/new` | `(admin)/customers/segments/new/page.tsx` | client only | Moved |
+| `/customers/segments` | `(admin)/customers/segments/page.tsx` | server reads → loader | Moved |
 
 ## dev (3)
 
@@ -94,9 +94,9 @@ Moved: 219. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/discounts/[id]` | `(admin)/discounts/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/discounts/new` | `(admin)/discounts/new/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/discounts` | `(admin)/discounts/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/discounts/[id]` | `(admin)/discounts/[id]/page.tsx` | server reads → loader | Moved |
+| `/discounts/new` | `(admin)/discounts/new/page.tsx` | client only | Moved |
+| `/discounts` | `(admin)/discounts/page.tsx` | server reads → loader | Moved |
 
 ## growth (9)
 
@@ -229,81 +229,81 @@ Moved: 219. Generated 25 Dec 2026; update the Status column as pages move.
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/settings/activity` | `(admin)/settings/activity/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/ai` | `(admin)/settings/ai/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/appearance` | `(admin)/settings/appearance/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/approvals` | `(admin)/settings/approvals/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/billing` | `(admin)/settings/billing/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/billing/plans` | `(admin)/settings/billing/plans/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/billing/profile` | `(admin)/settings/billing/profile/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/billing/upcoming` | `(admin)/settings/billing/upcoming/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/checkout` | `(admin)/settings/checkout/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/costs` | `(admin)/settings/costs/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/custom-data/[owner]` | `(admin)/settings/custom-data/[owner]/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/custom-data` | `(admin)/settings/custom-data/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/customer-accounts` | `(admin)/settings/customer-accounts/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/domains/[id]` | `(admin)/settings/domains/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/domains` | `(admin)/settings/domains/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/expenses` | `(admin)/settings/expenses/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/locations/[id]` | `(admin)/settings/locations/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/locations` | `(admin)/settings/locations/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/mcp/activity` | `(admin)/settings/mcp/activity/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/mcp` | `(admin)/settings/mcp/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/notifications/[messageId]/edit` | `(admin)/settings/notifications/[messageId]/edit/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/notifications/[messageId]` | `(admin)/settings/notifications/[messageId]/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/notifications/branding` | `(admin)/settings/notifications/branding/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/notifications` | `(admin)/settings/notifications/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings` | `(admin)/settings/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/payments/advanced` | `(admin)/settings/payments/advanced/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/payments` | `(admin)/settings/payments/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/payments/providers/[id]` | `(admin)/settings/payments/providers/[id]/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/payments/providers` | `(admin)/settings/payments/providers/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/plan/change` | `(admin)/settings/plan/change/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/plan` | `(admin)/settings/plan/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/policies/[type]` | `(admin)/settings/policies/[type]/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/policies` | `(admin)/settings/policies/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/privacy` | `(admin)/settings/privacy/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/privacy/requests/[id]` | `(admin)/settings/privacy/requests/[id]/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/privacy/requests` | `(admin)/settings/privacy/requests/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/returns` | `(admin)/settings/returns/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/returns/warranty` | `(admin)/settings/returns/warranty/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/shipping/packages` | `(admin)/settings/shipping/packages/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/shipping` | `(admin)/settings/shipping/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/shipping/profiles/[id]` | `(admin)/settings/shipping/profiles/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/shipping/profiles/new` | `(admin)/settings/shipping/profiles/new/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/shipping/zones/[id]` | `(admin)/settings/shipping/zones/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/shipping/zones/new` | `(admin)/settings/shipping/zones/new/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/staff` | `(admin)/settings/staff/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/staff/roles/[id]` | `(admin)/settings/staff/roles/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/staff/roles/new` | `(admin)/settings/staff/roles/new/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/staff/roles` | `(admin)/settings/staff/roles/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/store-health` | `(admin)/settings/store-health/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/store` | `(admin)/settings/store/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/settings/taxes` | `(admin)/settings/taxes/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/templates/[kind]` | `(admin)/settings/templates/[kind]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/settings/templates` | `(admin)/settings/templates/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/settings/activity` | `(admin)/settings/activity/page.tsx` | client only | Moved |
+| `/settings/ai` | `(admin)/settings/ai/page.tsx` | client only | Moved |
+| `/settings/appearance` | `(admin)/settings/appearance/page.tsx` | client only | Moved |
+| `/settings/approvals` | `(admin)/settings/approvals/page.tsx` | client only | Moved |
+| `/settings/billing` | `(admin)/settings/billing/page.tsx` | client only | Moved |
+| `/settings/billing/plans` | `(admin)/settings/billing/plans/page.tsx` | client only | Moved |
+| `/settings/billing/profile` | `(admin)/settings/billing/profile/page.tsx` | server reads → loader | Moved |
+| `/settings/billing/upcoming` | `(admin)/settings/billing/upcoming/page.tsx` | client only | Moved |
+| `/settings/checkout` | `(admin)/settings/checkout/page.tsx` | client only | Moved |
+| `/settings/costs` | `(admin)/settings/costs/page.tsx` | client only | Moved |
+| `/settings/custom-data/[owner]` | `(admin)/settings/custom-data/[owner]/page.tsx` | client only | Moved |
+| `/settings/custom-data` | `(admin)/settings/custom-data/page.tsx` | client only | Moved |
+| `/settings/customer-accounts` | `(admin)/settings/customer-accounts/page.tsx` | client only | Moved |
+| `/settings/domains/[id]` | `(admin)/settings/domains/[id]/page.tsx` | server reads → loader | Moved |
+| `/settings/domains` | `(admin)/settings/domains/page.tsx` | server reads → loader | Moved |
+| `/settings/expenses` | `(admin)/settings/expenses/page.tsx` | client only | Moved |
+| `/settings/locations/[id]` | `(admin)/settings/locations/[id]/page.tsx` | server reads → loader | Moved |
+| `/settings/locations` | `(admin)/settings/locations/page.tsx` | server reads → loader | Moved |
+| `/settings/mcp/activity` | `(admin)/settings/mcp/activity/page.tsx` | server reads → loader | Moved |
+| `/settings/mcp` | `(admin)/settings/mcp/page.tsx` | server reads → loader | Moved |
+| `/settings/notifications/[messageId]/edit` | `(admin)/settings/notifications/[messageId]/edit/page.tsx` | client only | Moved |
+| `/settings/notifications/[messageId]` | `(admin)/settings/notifications/[messageId]/page.tsx` | client only | Moved |
+| `/settings/notifications/branding` | `(admin)/settings/notifications/branding/page.tsx` | client only | Moved |
+| `/settings/notifications` | `(admin)/settings/notifications/page.tsx` | client only | Moved |
+| `/settings` | `(admin)/settings/page.tsx` | client only | Moved |
+| `/settings/payments/advanced` | `(admin)/settings/payments/advanced/page.tsx` | client only | Moved |
+| `/settings/payments` | `(admin)/settings/payments/page.tsx` | client only | Moved |
+| `/settings/payments/providers/[id]` | `(admin)/settings/payments/providers/[id]/page.tsx` | client only | Moved |
+| `/settings/payments/providers` | `(admin)/settings/payments/providers/page.tsx` | client only | Moved |
+| `/settings/plan/change` | `(admin)/settings/plan/change/page.tsx` | server reads → loader | Moved |
+| `/settings/plan` | `(admin)/settings/plan/page.tsx` | server reads → loader | Moved |
+| `/settings/policies/[type]` | `(admin)/settings/policies/[type]/page.tsx` | client only | Moved |
+| `/settings/policies` | `(admin)/settings/policies/page.tsx` | client only | Moved |
+| `/settings/privacy` | `(admin)/settings/privacy/page.tsx` | client only | Moved |
+| `/settings/privacy/requests/[id]` | `(admin)/settings/privacy/requests/[id]/page.tsx` | client only | Moved |
+| `/settings/privacy/requests` | `(admin)/settings/privacy/requests/page.tsx` | client only | Moved |
+| `/settings/returns` | `(admin)/settings/returns/page.tsx` | client only | Moved |
+| `/settings/returns/warranty` | `(admin)/settings/returns/warranty/page.tsx` | client only | Moved |
+| `/settings/shipping/packages` | `(admin)/settings/shipping/packages/page.tsx` | client only | Moved |
+| `/settings/shipping` | `(admin)/settings/shipping/page.tsx` | client only | Moved |
+| `/settings/shipping/profiles/[id]` | `(admin)/settings/shipping/profiles/[id]/page.tsx` | server reads → loader | Moved |
+| `/settings/shipping/profiles/new` | `(admin)/settings/shipping/profiles/new/page.tsx` | client only | Moved |
+| `/settings/shipping/zones/[id]` | `(admin)/settings/shipping/zones/[id]/page.tsx` | server reads → loader | Moved |
+| `/settings/shipping/zones/new` | `(admin)/settings/shipping/zones/new/page.tsx` | client only | Moved |
+| `/settings/staff` | `(admin)/settings/staff/page.tsx` | client only | Moved |
+| `/settings/staff/roles/[id]` | `(admin)/settings/staff/roles/[id]/page.tsx` | server reads → loader | Moved |
+| `/settings/staff/roles/new` | `(admin)/settings/staff/roles/new/page.tsx` | client only | Moved |
+| `/settings/staff/roles` | `(admin)/settings/staff/roles/page.tsx` | client only | Moved |
+| `/settings/store-health` | `(admin)/settings/store-health/page.tsx` | server reads → loader | Moved |
+| `/settings/store` | `(admin)/settings/store/page.tsx` | client only | Moved |
+| `/settings/taxes` | `(admin)/settings/taxes/page.tsx` | server reads → loader | Moved |
+| `/settings/templates/[kind]` | `(admin)/settings/templates/[kind]/page.tsx` | server reads → loader | Moved |
+| `/settings/templates` | `(admin)/settings/templates/page.tsx` | server reads → loader | Moved |
 | `/settings/checkout/editor` | `(editor)/settings/checkout/editor/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
 
 ## stock (16)
 
 | Address | Next file | Data | Status |
 | --- | --- | --- | --- |
-| `/stock/inbound-shipments/[id]` | `(admin)/stock/inbound-shipments/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/stock/inbound-shipments/new` | `(admin)/stock/inbound-shipments/new/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/stock/inbound-shipments` | `(admin)/stock/inbound-shipments/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/stock/inbound-shipments/[id]` | `(admin)/stock/inbound-shipments/[id]/page.tsx` | server reads → loader | Moved |
+| `/stock/inbound-shipments/new` | `(admin)/stock/inbound-shipments/new/page.tsx` | client only | Moved |
+| `/stock/inbound-shipments` | `(admin)/stock/inbound-shipments/page.tsx` | server reads → loader | Moved |
 | `/stock/inventory` | `(admin)/stock/inventory/page.tsx` | server reads → loader | Moved |
-| `/stock` | `(admin)/stock/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/stock/purchase-orders/[id]` | `(admin)/stock/purchase-orders/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/stock/purchase-orders/new` | `(admin)/stock/purchase-orders/new/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/stock/purchase-orders` | `(admin)/stock/purchase-orders/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/stock/serial-numbers/[id]` | `(admin)/stock/serial-numbers/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/stock/serial-numbers` | `(admin)/stock/serial-numbers/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/stock/suppliers/[id]` | `(admin)/stock/suppliers/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/stock/suppliers/new` | `(admin)/stock/suppliers/new/page.tsx` | client only | Moved (Next server page run in the loader) |
-| `/stock/suppliers` | `(admin)/stock/suppliers/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/stock/transfers/[id]` | `(admin)/stock/transfers/[id]/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/stock/transfers/new` | `(admin)/stock/transfers/new/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
-| `/stock/transfers` | `(admin)/stock/transfers/page.tsx` | server reads → loader | Moved (Next server page run in the loader) |
+| `/stock` | `(admin)/stock/page.tsx` | client only | Moved |
+| `/stock/purchase-orders/[id]` | `(admin)/stock/purchase-orders/[id]/page.tsx` | server reads → loader | Moved |
+| `/stock/purchase-orders/new` | `(admin)/stock/purchase-orders/new/page.tsx` | server reads → loader | Moved |
+| `/stock/purchase-orders` | `(admin)/stock/purchase-orders/page.tsx` | server reads → loader | Moved |
+| `/stock/serial-numbers/[id]` | `(admin)/stock/serial-numbers/[id]/page.tsx` | server reads → loader | Moved |
+| `/stock/serial-numbers` | `(admin)/stock/serial-numbers/page.tsx` | server reads → loader | Moved |
+| `/stock/suppliers/[id]` | `(admin)/stock/suppliers/[id]/page.tsx` | server reads → loader | Moved |
+| `/stock/suppliers/new` | `(admin)/stock/suppliers/new/page.tsx` | client only | Moved |
+| `/stock/suppliers` | `(admin)/stock/suppliers/page.tsx` | server reads → loader | Moved |
+| `/stock/transfers/[id]` | `(admin)/stock/transfers/[id]/page.tsx` | server reads → loader | Moved |
+| `/stock/transfers/new` | `(admin)/stock/transfers/new/page.tsx` | server reads → loader | Moved |
+| `/stock/transfers` | `(admin)/stock/transfers/page.tsx` | server reads → loader | Moved |
 
 ## login (1)
 
