@@ -8,7 +8,12 @@ import type { RustVerdict } from './route'
 
 const DEFAULT_TIMEOUT_MS = 3000
 
-type Env = { url: string | null; timeoutMs: number; pages: ReadonlySet<string> }
+type Env = {
+  url: string | null
+  timeoutMs: number
+  pages: ReadonlySet<string>
+  actions: ReadonlySet<string>
+}
 let env: Env | null = null
 
 /** A usable `http(s)://` base URL without a trailing slash, else null (Rust off). */
@@ -46,6 +51,8 @@ export function rustEnv(): Env {
     url: rustServiceUrl(process.env.STOREFRONT_RS_URL),
     timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS,
     pages: rustPageKinds(process.env.STOREFRONT_RS_PAGES),
+    // `STOREFRONT_RS_ACTIONS`: shopper action groups Rust does (`cart`), same reading.
+    actions: rustPageKinds(process.env.STOREFRONT_RS_ACTIONS),
   }
   return env
 }
