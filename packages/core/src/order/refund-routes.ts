@@ -5,7 +5,7 @@ import { and, eq, inArray } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { insertOutboxEvent } from '../outbox/write'
 import { isSplitTender, STORE_CREDIT_PROVIDER } from '../payments/split-tender'
-import { RefundNotAllowed, refundedPaise, refundPayment } from './refund'
+import { type RefundMethod, RefundNotAllowed, refundedPaise, refundPayment } from './refund'
 import { assertOrderPaymentInStore } from './store-scope'
 
 /**
@@ -125,6 +125,12 @@ export async function refundOrderAmount(
      * Left out, it keeps the expiry of the credit it was spent from.
      */
     returnedCreditExpiresOn?: string | null | undefined
+    /**
+     * For `manual`: how the merchant already sent it back (UPI, bank transfer, cash, ...),
+     * stored on each refund row like the payment card's "Refunded another way". Never store
+     * credit: that is its own route.
+     */
+    manualMethod?: Exclude<RefundMethod, 'store_credit'> | undefined
   },
 ): Promise<string[]> {
   if (input.route === 'none' || input.amountPaise <= 0) return []
@@ -162,6 +168,7 @@ export async function refundOrderAmount(
       amountPaise,
       reason: input.reason,
       manual: input.route === 'manual',
+      ...(input.route === 'manual' && input.manualMethod ? { method: input.manualMethod } : {}),
       ...(input.route === 'store_credit'
         ? {
             method: 'store_credit' as const,

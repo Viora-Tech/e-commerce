@@ -8,7 +8,7 @@ import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
 import { insertOutboxEvent } from '../outbox/write'
 import { cancelsWithoutRefund, canStaffCancel } from './edit-rules'
-import { RefundNotAllowed } from './refund'
+import { type RefundMethod, RefundNotAllowed } from './refund'
 import { type RefundRoute, refundOptions, refundOrderAmount } from './refund-routes'
 import { cancelOrder } from './status'
 import { assertOrderPaymentInStore } from './store-scope'
@@ -117,11 +117,45 @@ export type StaffCancelInput = {
    */
   returnedCreditExpiresOn?: string | null | undefined
   /**
+   * With `manual` ("Already refunded another way", owner 27 Dec 2026): how the merchant sent
+   * the money back. Stored on the refund rows, as the payment card's Refund dialog does.
+   */
+  refundMethod?: ManualRefundMethod | undefined
+  /** With `manual`: the UPI / bank reference, kept with the refund's reason and on the timeline. */
+  refundReference?: string | undefined
+  /**
    * The Orders list's bulk "Cancel orders" (#1408): refuse (`OrderNeedsRefundDecision`), changing
    * nothing, unless the order is worked here and has no money to give back. Checked inside the
    * same locked transaction, so a payment that lands after the list loaded is never lost.
    */
   onlyWithoutRefund?: boolean | undefined
+}
+
+/** How money already sent back by hand went: the refund methods without store credit. */
+export type ManualRefundMethod = Exclude<RefundMethod, 'store_credit'>
+
+/** The timeline's words for a manual refund's method. */
+const METHOD_WORDS: Record<ManualRefundMethod, string> = {
+  upi: 'UPI',
+  bank_transfer: 'bank transfer',
+  cash: 'cash',
+  cheque: 'cheque',
+  other: 'another way',
+}
+
+/** "(UPI, ref 4321)" after a manual refund; empty when neither was given or the route is not manual. */
+const manualDetail = (input: {
+  refund: RefundRoute
+  refundMethod?: ManualRefundMethod | undefined
+  refundReference?: string | undefined
+}): string => {
+  if (input.refund !== 'manual') return ''
+  const ref = input.refundReference?.trim()
+  const parts = [
+    input.refundMethod ? METHOD_WORDS[input.refundMethod] : '',
+    ref ? `ref ${ref}` : '',
+  ].filter(Boolean)
+  return parts.length > 0 ? ` (${parts.join(', ')})` : ''
 }
 
 const ROUTE_WORDS: Record<RefundRoute, string> = {
@@ -138,6 +172,8 @@ const CANCEL_NOTE = (input: {
   restock: boolean
   notifyCustomer: boolean
   refund: RefundRoute
+  refundMethod?: ManualRefundMethod | undefined
+  refundReference?: string | undefined
   refundedPaise: number
   /** Kept on purpose as the cancellation charge. */
   chargePaise: number
@@ -150,9 +186,9 @@ const CANCEL_NOTE = (input: {
     input.reason?.trim() ? `${input.reasonCode ? 'Note' : 'Reason'}: ${input.reason.trim()}.` : '',
     input.restock ? 'Items restocked.' : 'Items not restocked.',
     input.chargePaise > 0
-      ? `Cancellation charge ${formatMoney(input.chargePaise, 'INR', { showZeroDecimals: true })} kept, ${formatMoney(input.refundedPaise, 'INR', { showZeroDecimals: true })} ${ROUTE_WORDS[input.refund]}.`
+      ? `Cancellation charge ${formatMoney(input.chargePaise, 'INR', { showZeroDecimals: true })} kept, ${formatMoney(input.refundedPaise, 'INR', { showZeroDecimals: true })} ${ROUTE_WORDS[input.refund]}${manualDetail(input)}.`
       : input.refundedPaise > 0
-        ? `${formatMoney(input.refundedPaise, 'INR', { showZeroDecimals: true })} ${ROUTE_WORDS[input.refund]}.`
+        ? `${formatMoney(input.refundedPaise, 'INR', { showZeroDecimals: true })} ${ROUTE_WORDS[input.refund]}${manualDetail(input)}.`
         : input.keptPaise > 0
           ? `Not refunded: ${formatMoney(input.keptPaise, 'INR', { showZeroDecimals: true })} left to refund.`
           : 'Nothing to refund.',
@@ -230,14 +266,18 @@ export async function cancelOrderByStaff(
       ? cancellationChargePaise(input.cancellationCharge, left.refundablePaise, ctx.storeId)
       : 0
   const refundedPaise = input.refund === 'none' ? 0 : left.refundablePaise - chargePaise
+  const reference = input.refund === 'manual' ? input.refundReference?.trim() : undefined
+  const baseReason =
+    input.reason?.trim() ||
+    (input.reasonCode ? REASON_WORDS[input.reasonCode] : null) ||
+    'Order cancelled'
   await refundOrderAmount(ctx, {
     orderId: input.orderId,
     amountPaise: refundedPaise,
     route: input.refund,
-    reason:
-      input.reason?.trim() ||
-      (input.reasonCode ? REASON_WORDS[input.reasonCode] : null) ||
-      'Order cancelled',
+    // The refund row has no reference column: the payment card shows it with the reason.
+    reason: reference ? `${baseReason} (ref ${reference})` : baseReason,
+    manualMethod: input.refund === 'manual' ? input.refundMethod : undefined,
     providers,
     returnedCreditExpiresOn: input.returnedCreditExpiresOn,
     storeCredit:

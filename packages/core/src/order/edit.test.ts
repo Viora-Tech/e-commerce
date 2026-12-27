@@ -254,6 +254,67 @@ describe('cancelOrderByStaff', () => {
     expect(types).not.toContain('order.cancel_notice')
   })
 
+  it('records a refund already sent by UPI with its reference, never asking the gateway (27 Dec 2026)', async () => {
+    const { storeId, black } = await seed()
+    const id = await placed(storeId, black)
+    const g = gateway()
+    await withStore(app, storeId, (tx) =>
+      cancelOrderByStaff(
+        { storeId, tx },
+        {
+          orderId: id,
+          reasonCode: 'customer',
+          restock: true,
+          notifyCustomer: false,
+          refund: 'manual',
+          refundMethod: 'upi',
+          refundReference: ' 4321UTR ',
+          author: STAFF,
+        },
+        [g],
+      ),
+    )
+    expect(g.calls).toEqual([])
+    const o = await orderRow(id)
+    expect(o.status).toBe('cancelled')
+    expect(o.paymentStatus).toBe('refunded')
+    const rows = await owner.select().from(refund).where(eq(refund.orderId, id))
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({
+      status: 'manual',
+      method: 'upi',
+      amountPaise: 200000,
+      reason: 'Customer changed their mind (ref 4321UTR)',
+    })
+    expect(await events(id)).toContain('refund.created')
+    const notes = await owner.select().from(orderNote).where(eq(orderNote.orderId, id))
+    expect(notes.at(-1)?.body).toContain('marked as refunded by hand (UPI, ref 4321UTR).')
+  })
+
+  it('keeps the method and reference off a refund that went another route', async () => {
+    const { storeId, black } = await seed()
+    const id = await placed(storeId, black)
+    await withStore(app, storeId, (tx) =>
+      cancelOrderByStaff(
+        { storeId, tx },
+        {
+          orderId: id,
+          restock: true,
+          notifyCustomer: false,
+          refund: 'original',
+          refundMethod: 'cash',
+          refundReference: 'X1',
+          author: STAFF,
+        },
+        [gateway()],
+      ),
+    )
+    const [r] = await owner.select().from(refund).where(eq(refund.orderId, id))
+    expect(r).toMatchObject({ status: 'processed', method: null, reason: 'Order cancelled' })
+    const notes = await owner.select().from(orderNote).where(eq(orderNote.orderId, id))
+    expect(notes.at(-1)?.body).not.toContain('X1')
+  })
+
   it('takes an open imported order over first, and refuses a gateway refund of its Shopify payment', async () => {
     const { storeId, black } = await seed()
     const id = await imported(storeId, black)
