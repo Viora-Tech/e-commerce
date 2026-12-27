@@ -5,9 +5,9 @@
 //! Rust only for stores whose couriers are all ported.
 
 mod apply;
-mod couriers;
+pub(crate) mod couriers;
 mod dates;
-mod recompute;
+pub(crate) mod recompute;
 mod settings;
 
 use super::apps::parse_installed;
@@ -22,7 +22,7 @@ use uuid::Uuid;
 /// `parseShippingSettings` for the two fields the tracker reads: a value the TS schema would
 /// refuse falls back to the defaults (no courier enabled). Only the shapes of `enabled`,
 /// `inactive` and `providers` are checked here; the other fields have their own defaults.
-fn parse_settings(raw: Option<&Json>) -> (Vec<String>, Map<String, Json>) {
+pub(crate) fn parse_settings(raw: Option<&Json>) -> (Vec<String>, Map<String, Json>) {
     let none = (vec![], Map::new());
     let Some(raw) = raw else { return none };
     // Any part failing `ShippingSettingsSchema` (a bad policy, box or rule too) means defaults.
@@ -62,7 +62,7 @@ fn parse_settings(raw: Option<&Json>) -> (Vec<String>, Map<String, Json>) {
 }
 
 /// `decryptProviderSettings`: every encrypted value opened; one that will not open fails the run.
-fn decrypt_providers(providers: &Map<String, Json>, keyring: &[String]) -> anyhow::Result<Map<String, Json>> {
+pub(crate) fn decrypt_providers(providers: &Map<String, Json>, keyring: &[String]) -> anyhow::Result<Map<String, Json>> {
     let mut out = Map::new();
     for (id, cfg) in providers {
         let mut c = Map::new();

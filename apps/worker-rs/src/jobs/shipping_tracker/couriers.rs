@@ -384,6 +384,27 @@ pub const DELHIVERY_TRACK_BATCH: usize = 50;
 pub const SHIPWAY_TRACK_BATCH: usize = 100;
 
 impl Provider {
+    /// Shiprocket's `getJson(path)` (courier-charges: `billedCharges`): logs in once per
+    /// provider, then a GET on the API base. Err for any other courier.
+    pub async fn shiprocket_get(&mut self, http: &reqwest::Client, path: &str) -> R<Json> {
+        let base = self.base.clone();
+        let Kind::Shiprocket { email, password, token } = &mut self.kind else { return Err(err("not Shiprocket")) };
+        if token.is_none() {
+            let headers = [("Content-Type", "application/json".to_string()), ("Accept", "application/json".to_string())];
+            let body = json!({ "email": email, "password": password }).to_string();
+            let out = call(http, "shiprocket", "POST", &format!("{base}/auth/login"), &headers, Some(body)).await?;
+            match s(&out, "token").filter(|t| !t.is_empty()) {
+                Some(t) => *token = Some(t.to_string()),
+                None => {
+                    let words = s(&out, "message").filter(|m| !m.is_empty()).unwrap_or("Shiprocket did not return a token.").to_string();
+                    return Err(CourierErr { no_record: false, auth: true, message: words });
+                }
+            }
+        }
+        let headers = [("Authorization", format!("Bearer {}", token.as_deref().unwrap_or(""))), ("Accept", "application/json".to_string())];
+        call(http, "shiprocket", "GET", &format!("{base}{path}"), &headers, None).await
+    }
+
     /// `trackMany` and its batch size, for the couriers that have it.
     pub fn track_batch(&self) -> Option<usize> {
         match self.kind {

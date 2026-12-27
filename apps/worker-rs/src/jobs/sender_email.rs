@@ -6,9 +6,10 @@
 //! a verified one without its MAIL FROM gets it set.
 //!
 //! The SES v2 calls are the SDK's REST JSON requests (same paths and bodies), signed with SigV4.
-//! `SES_ENDPOINT` points them elsewhere (tests: a fake server). Not ported: the development
-//! provider (`SENDER_EMAIL_PROVIDER=dev`), which makes the sweep fail so it stays on TS. Error
-//! texts in the log are worded by Rust, not by the SDK; the counts and rows are the same.
+//! `SES_ENDPOINT` points them elsewhere (tests: a fake server). The development provider
+//! (`SENDER_EMAIL_PROVIDER=dev`, the default; `createDevSenderIdentityProvider`) decides offline
+//! from the domain alone. Error texts in the log are worded by Rust, not by the SDK; the counts
+//! and rows are the same.
 
 use crate::db::Cached;
 use super::Ctx;
@@ -96,6 +97,8 @@ impl std::error::Error for SesError {}
 /// The platform account's identities: SES with keys, or none (`sesOnlyIdentities`: nothing exists
 /// and nothing can be made).
 pub enum Identities {
+    /// `createDevSenderIdentityProvider`: never touches the network.
+    Dev,
     Ses { region: String, key: String, secret: String, configuration_set: Option<String>, base: String },
     None,
 }
@@ -105,16 +108,66 @@ impl Identities {
     pub fn from_env() -> anyhow::Result<Identities> {
         let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
         let provider = env("SENDER_EMAIL_PROVIDER").unwrap_or_else(|| "dev".into());
-        if provider == "dev" {
-            anyhow::bail!("worker-rs has no development sender identities (SENDER_EMAIL_PROVIDER=dev)");
+        let fallback = env("SENDER_EMAIL_FALLBACK").unwrap_or_else(|| "none".into());
+        // The env schema's enums (packages/config/src/env.ts).
+        if !["dev", "ses", "resend"].contains(&provider.as_str()) || !["none", "ses", "resend"].contains(&fallback.as_str()) {
+            anyhow::bail!("Invalid platform email environment: SENDER_EMAIL_PROVIDER={provider} SENDER_EMAIL_FALLBACK={fallback}");
         }
-        Ok(match (env("SES_REGION"), env("SES_ACCESS_KEY_ID"), env("SES_SECRET_ACCESS_KEY")) {
-            (Some(region), Some(key), Some(secret)) => {
+        if provider == "dev" {
+            return Ok(Identities::Dev);
+        }
+        let ses = match (env("SES_REGION"), env("SES_ACCESS_KEY_ID"), env("SES_SECRET_ACCESS_KEY")) {
+            (Some(region), Some(key), Some(secret)) => Some((region, key, secret)),
+            _ => None,
+        };
+        // `requireKeys` for the provider and the fallback, then the platform address.
+        let resend = env("RESEND_API_KEY").is_some();
+        let require = |p: &str, role: &str| -> anyhow::Result<()> {
+            if p == "ses" && ses.is_none() {
+                anyhow::bail!("{role}=ses needs SES_REGION, SES_ACCESS_KEY_ID and SES_SECRET_ACCESS_KEY");
+            }
+            if p == "resend" && !resend {
+                anyhow::bail!("{role}=resend needs RESEND_API_KEY");
+            }
+            Ok(())
+        };
+        require(&provider, "SENDER_EMAIL_PROVIDER")?;
+        if fallback != "none" && fallback != provider {
+            require(&fallback, "SENDER_EMAIL_FALLBACK")?;
+        }
+        if env("PLATFORM_EMAIL_FROM").is_none() {
+            anyhow::bail!("SENDER_EMAIL_PROVIDER={provider} needs PLATFORM_EMAIL_FROM");
+        }
+        Ok(match ses {
+            Some((region, key, secret)) => {
                 let base = env("SES_ENDPOINT").unwrap_or_else(|| format!("https://email.{region}.amazonaws.com"));
                 Identities::Ses { base: base.trim_end_matches('/').to_string(), region, key, secret, configuration_set: env("SES_CONFIGURATION_SET") }
             }
-            _ => Identities::None,
+            None => Identities::None,
         })
+    }
+
+    /// The dev provider's state for a domain it has checked at least once: `*.test`, `*.example`
+    /// and `*.localhost` verify, `fail.*` fails, the rest stays pending; tokens hash the domain.
+    fn dev_state(domain: &str, mail_from: Option<String>, checked: bool) -> IdentityState {
+        use sha2::{Digest, Sha256};
+        let status = if !checked {
+            "pending"
+        } else if domain.starts_with("fail.") {
+            "failed"
+        } else if [".test", ".example", ".localhost"].iter().any(|t| domain.ends_with(t)) {
+            "verified"
+        } else {
+            "pending"
+        };
+        let tokens = (0..3).map(|i| hex::encode(Sha256::digest(format!("{domain}:{i}").as_bytes()))[..32].to_string()).collect();
+        IdentityState {
+            status,
+            dkim_tokens: tokens,
+            dkim_hosted_zone: DEFAULT_DKIM_ZONE.into(),
+            mail_from: mail_from.map(|d| (d, status)),
+            error: if status == "failed" { Some("records_not_found") } else { None },
+        }
     }
 
     async fn call(&self, http: &reqwest::Client, method: &str, path: &str, body: Option<Json>) -> anyhow::Result<Json> {
@@ -167,19 +220,29 @@ impl Identities {
     }
 
     pub async fn get(&self, http: &reqwest::Client, domain: &str) -> anyhow::Result<Option<IdentityState>> {
+        if matches!(self, Identities::Dev) {
+            // A worker process never made the identity (the admin did), so the dev provider takes
+            // it as known with its default MAIL FROM, now checked once.
+            return Ok(Some(Self::dev_state(domain, Some(format!("{MAIL_FROM_SUBDOMAIN}.{domain}")), true)));
+        }
         Ok(self.get_raw(http, domain).await?.map(|r| identity_state(&r)))
     }
 
     /// Never fails: false when SES refused.
     pub async fn set_mail_from(&self, http: &reqwest::Client, domain: &str, mail_from: &str) -> bool {
-        if matches!(self, Identities::None) {
-            return false;
+        match self {
+            Identities::None => return false,
+            Identities::Dev => return true,
+            Identities::Ses { .. } => {}
         }
         let body = json!({ "MailFromDomain": mail_from, "BehaviorOnMxFailure": "USE_DEFAULT_VALUE" });
         self.call(http, "PUT", &format!("/v2/email/identities/{domain}/mail-from"), Some(body)).await.is_ok()
     }
 
     pub async fn create(&self, http: &reqwest::Client, domain: &str, mail_from: Option<&str>, store: Option<&str>) -> anyhow::Result<IdentityState> {
+        if matches!(self, Identities::Dev) {
+            return Ok(Self::dev_state(domain, mail_from.map(String::from), false));
+        }
         let Identities::Ses { configuration_set, .. } = self else {
             anyhow::bail!("store sender domains need the Amazon SES keys (SES_*); Resend sends the platform address only");
         };

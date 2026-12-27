@@ -98,6 +98,12 @@ impl Renderer {
         Ok(out)
     }
 
+    /// A money sweep step run in TS (render/money.ts, `money:*` ops): one store or order through
+    /// the TS core function. Gateways and couriers may be asked, so it gets minutes, not seconds.
+    pub async fn money(&self, req: Json) -> anyhow::Result<Json> {
+        self.call_for(req, 600).await
+    }
+
     /// The email as the store's channel would send it (brand + saved design + React Email).
     pub async fn email(&self, store: &str, template: &str, data: &Json) -> anyhow::Result<EmailBody> {
         let out = self.call(json!({ "op": "email", "storeId": store, "template": template, "data": data })).await?;
@@ -220,6 +226,13 @@ impl Renderer {
     pub async fn compose_report(&self, period: &Json, figures: &Json, admin_url: &str) -> anyhow::Result<Json> {
         let out = self.call(json!({ "op": "composeReport", "period": period, "figures": figures, "adminUrl": admin_url })).await?;
         Ok(out.get("report").cloned().unwrap_or(Json::Null))
+    }
+
+    /// One of the queue workers' TS parts (`notificationJob`, `giftCards`, `notificationDeliver`,
+    /// `pushMessage`, `webPushRequest`, `inboxTemplate`, `pixelSend`, `channelSync`; see
+    /// render/render.ts): the request as given, the whole answer back, `secs` to wait.
+    pub async fn queue_op(&self, req: Json, secs: u64) -> anyhow::Result<Json> {
+        self.call_for(req, secs).await
     }
 
     /// Messages a merchant can switch off (`messageSwitchable`).

@@ -204,7 +204,24 @@ async fn main() -> anyhow::Result<()> {
                 let opts = WorkerOpts { concurrency, fair: Some(bull::fair::FairOpts::per_store(per_store)), ..Default::default() };
                 workers.push(Worker::new(&client, &prefix, jobs::marketing::SEND_QUEUE, opts, jobs::marketing::send::queue_processor(ctx.clone(), render)).await?);
             }
+            // The queue workers of jobs/queue_workers (notifications, push, Inbox WhatsApp, Pixels,
+            // sales channels, back in stock), each only when named.
+            if jobs::queue_workers::NAMES.iter().any(|n| allow.contains(*n)) {
+                let render = Arc::new(render::Renderer::default());
+                for (queue, opts, processor) in jobs::queue_workers::allowed(ctx.clone(), render, &allow) {
+                    workers.push(Worker::new(&client, &prefix, queue, opts, processor).await?);
+                }
+            }
             serve_all(workers).await
+        }
+        "queue-jobs" => {
+            // The parity harness: worker-rs queue-jobs <queue>, WRS_CASE = [{ data, attemptsMade?,
+            // attempts?, id? }, ...], each run in turn as that queue's worker would; prints the results.
+            let queue = args.get(2).ok_or_else(|| anyhow::anyhow!("usage: worker-rs queue-jobs <queue>"))?;
+            let cases: Vec<Json> = serde_json::from_str(&env("WRS_CASE").unwrap_or_else(|| "[]".into()))?;
+            let ctx = jobs::Ctx::from_env().await?;
+            println!("{}", serde_json::to_string(&jobs::queue_workers::harness(&ctx, queue, &cases).await)?);
+            Ok(())
         }
         "marketing-send-jobs" => {
             // The parity harness: worker-rs marketing-send-jobs, WRS_CASE = [job data, ...], each

@@ -595,6 +595,8 @@ CASE_SQL = {
     "automations-tick": lambda: automation_fixtures(),
     "automations-trigger": lambda: aq_fixtures(),
     "automations-step": lambda: aq_fixtures(),
+    # Dev provider outcomes: `fail.*` fails, a domain outside .test/.example/.localhost stays pending.
+    "sender-email-verify:dev": "update sender_email set domain = 'fail.boom.wrs-sender.test' where domain = 'boom.wrs-sender.test'; update sender_email set domain = 'gone.wrs-sender.in' where domain = 'gone.wrs-sender.test'; update sender_email set domain = 'mfok.wrs.example' where domain = 'mfok.wrs-sender.test';",
     # The day already kept (a second run or a holiday): nothing changes.
     "fx-rates:again": "insert into exchange_rate (id, base, quote, rate, as_of, source) values ('01940000-0000-7000-8000-000000000001', 'INR', 'USD', 0.01170000, '2026-12-24', 'ecb'), ('01940000-0000-7000-8000-000000000002', 'INR', 'JPY', 1.80000000, '2026-12-23', 'ecb');",
 }
@@ -1746,10 +1748,53 @@ def shipping_fixtures():
         unit("c", "sh-line-d3b", "sh-ord-d3b", "snb2"),
         unit("z", "sh-line-d3b", "sh-ord-d3b", "snb3", status="in_stock"),
     ]))
+    sql.append(replacement_fixtures())
     # Fresh statistics on both copies: `stores_with_open_shipments()` has no ORDER BY, so the
     # store order (and with it the order of courier calls) follows the plan. Without this an
     # autovacuum analyze on one copy only can change it.
     sql.append("analyze shipment;")
+    return "\n".join(sql)
+
+
+def replacement_fixtures():
+    """Replacements paid with store credit (`refreshCarriedOver` after a recompute): w1 and w2 are
+    replacements of old orders (store credit at checkout less a store credit refund of the old
+    order; a manual "Store credit" collection, partly refunded, of a cancelled old order that took
+    less than its total); w3 replaces an imported, fully refunded order; r1 is itself the old order
+    of an untracked replacement. Each replacement starts at carried_over_paise 1 so a write shows."""
+    old = lambda key, k, n, total, **kw: {"id": u("sh-old-" + key), "store_id": SHIP[k], "number": n, "subtotal_paise": total, "total_paise": total, "placed_at": ago(30),
+                                          "status": "completed", "payment_method": "razorpay", "payment_status": "paid", "fulfillment_status": "delivered", **kw}
+    sql = [insert("order", [
+        old("w1", "w", 7901, 100000),
+        old("w2", "w", 7902, 90000, status="cancelled", payment_status="partially_refunded"),
+        old("w3", "w", 7903, 50000, payment_status="refunded", import_meta={"refundedPaise": "20000"}),
+        {"id": u("sh-new-r1"), "store_id": SHIP["r"], "number": 7904, "subtotal_paise": 100000, "total_paise": 100000, "placed_at": ago(2), "status": "open",
+         "payment_method": "store_credit", "payment_status": "paid", "fulfillment_status": "unfulfilled", "carried_over_paise": 1},
+    ])]
+    sql.append("update \"order\" set carried_over_paise = 1 where id in ('%s', '%s', '%s');" % (u("sh-ord-w1"), u("sh-ord-w2"), u("sh-ord-w3")))
+    pay = lambda key, k, order, amount, provider="store_credit", **kw: {"id": u("sh-rpay-" + key), "store_id": SHIP[k], "order_id": order, "provider": provider,
+                                                                        "provider_ref": "rp_" + key, "status": "captured", "amount_paise": amount, **kw}
+    sql.append(insert("payment", [
+        pay("old-w1", "w", u("sh-old-w1"), 100000, "razorpay"),
+        pay("old-w2", "w", u("sh-old-w2"), 30000, "razorpay"),
+        pay("w3-failed", "w", u("sh-ord-w3"), 7000, status="failed"),
+        pay("new-r1", "r", u("sh-new-r1"), 40000),
+    ]))
+    # The parcels' own captured payments become the store credit ones (one capture per order).
+    sql.append("update payment set provider = 'store_credit' where id in ('%s', '%s');" % (u("sh-pay-w1"), u("sh-pay-w3")))
+    sql.append("update payment set provider = 'manual', checkout_session = '{\"collected\": {\"method\": \"store_credit\"}}' where id = '%s';" % u("sh-pay-w2"))
+    sql.append(insert("refund", [
+        {"id": u("sh-ref-old-w1"), "store_id": SHIP["w"], "order_id": u("sh-old-w1"), "payment_id": u("sh-rpay-old-w1"), "amount_paise": 10000, "status": "processed", "method": "store_credit"},
+        {"id": u("sh-ref-old-w1-failed"), "store_id": SHIP["w"], "order_id": u("sh-old-w1"), "payment_id": u("sh-rpay-old-w1"), "amount_paise": 5000, "status": "failed", "method": "store_credit"},
+        {"id": u("sh-ref-w2"), "store_id": SHIP["w"], "order_id": u("sh-ord-w2"), "payment_id": u("sh-pay-w2"), "amount_paise": 5000, "status": "processed", "method": "store_credit"},
+    ]))
+    link = lambda key, k, made, replaces: {"id": u("sh-link-" + key), "store_id": SHIP[k], "order_id": made, "replaces_order_id": replaces}
+    sql.append(insert("order_replacement", [
+        link("w1", "w", u("sh-ord-w1"), u("sh-old-w1")),
+        link("w2", "w", u("sh-ord-w2"), u("sh-old-w2")),
+        link("w3", "w", u("sh-ord-w3"), u("sh-old-w3")),
+        link("r1", "r", u("sh-new-r1"), u("sh-ord-r1")),
+    ]))
     return "\n".join(sql)
 
 
@@ -1909,6 +1954,9 @@ def courier_answer(fake, method, path, body, headers):
             return 200, {"token": "sr-token"}
         if auth != "Bearer sr-token":
             return 401, {}
+        bill = money_bill_answer(rest)
+        if bill:
+            return bill
         return pick("shiprocket", urllib.parse.unquote(rest.rsplit("/", 1)[1]))
     if host == "app.shipway.com":
         q = urllib.parse.parse_qs(urllib.parse.urlsplit(rest).query)
@@ -2087,9 +2135,13 @@ class Fake:
 
         class H(http.server.BaseHTTPRequestHandler):
             def do_POST(self):
-                body = self.rfile.read(int(self.headers.get("content-length") or 0)).decode()
+                raw = self.rfile.read(int(self.headers.get("content-length") or 0))
+                # Web Push bodies are aes128gcm bytes under a fresh key each time: kept as their length.
+                body = f"<{len(raw)} bytes>" if self.path.startswith("/push/") else raw.decode()
                 headers = {k.lower(): v for k, v in self.headers.items()}
                 fake.seen.append({"method": "POST", "path": self.path, "type": self.headers.get("content-type"), "body": body, "headers": headers})
+                if self.path.startswith("/rzpauth/"):
+                    return fake.reply(self, *gateway_answer("POST", self.path, body, headers))
                 if self.path.startswith("/courier/"):
                     return fake.reply(self, *courier_answer(fake, "POST", self.path, body, headers))
                 if self.path.startswith("/v2/email/outbound-emails"):
@@ -2126,6 +2178,26 @@ class Fake:
                     if label != "norefresh":
                         out["refresh_token"] = "refresh_" + label
                     return fake.reply(self, 200, out)
+                if self.path.startswith("/push/"):
+                    # Fake Web Push service, by the endpoint's name: gone-* 410, down-* 500, else 201.
+                    name = self.path.split("/")[2]
+                    code = 410 if name.startswith("gone") else 500 if name.startswith("down") else 201
+                    self.send_response(code)
+                    self.send_header("content-length", "0")
+                    self.end_headers()
+                    return
+                if self.path == "/expo":
+                    # Fake Expo push API: tokens with Gone are not registered, Bad are refused, else a ticket.
+                    out = []
+                    for m in json.loads(body):
+                        t = m.get("to", "")
+                        if "Gone" in t:
+                            out.append({"status": "error", "message": f"{t} is not a registered push notification recipient", "details": {"error": "DeviceNotRegistered"}})
+                        elif "Bad" in t:
+                            out.append({"status": "error", "message": "The Expo token is refused", "details": {"error": "InvalidCredentials"}})
+                        else:
+                            out.append({"status": "ok", "id": "ticket-" + t[-8:-1]})
+                    return fake.reply(self, 200, {"data": out})
                 if self.path.startswith("/graph/") and "/smb_app_data" in self.path:
                     # Fake smb_app_data, by the number: refused (400 with a code), down (500, not
                     # JSON), histfail (history refused), else a request id per sync type.
@@ -2170,6 +2242,8 @@ class Fake:
             def do_GET(self):
                 headers = {k.lower(): v for k, v in self.headers.items()}
                 fake.seen.append({"method": "GET", "path": self.path, "type": None, "body": "", "headers": headers})
+                if self.path.startswith(("/rzp/", "/cf/", "/dc/", "/v1/merchants/")):
+                    return fake.reply(self, *gateway_answer("GET", self.path, "", headers))
                 if self.path.startswith("/courier/"):
                     return fake.reply(self, *courier_answer(fake, "GET", self.path, "", headers))
                 if self.path.startswith("/v2/email/identities/"):
@@ -3153,7 +3227,7 @@ RESTOCK = {
     "restock:r5": (S8, u("bis-v-8")),
 }
 OUTGOING |= set(RESTOCK)
-OUTGOING |= {"marketing-tick", "marketing-send", "bug-report-sync", "shopify-token-sweep", "sender-email-verify", "fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down"}
+OUTGOING |= {"marketing-tick", "marketing-send", "bug-report-sync", "shopify-token-sweep", "sender-email-verify", "sender-email-verify:dev", "fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down", "fx-rates:refused"}
 RESTOCK_TABLES = [
     ("back_in_stock_signup", "select id, status, notified_at, updated_at from back_in_stock_signup order by id"),
     ("back_in_stock_usage", "select store_id, period, channel, sent, updated_at from back_in_stock_usage order by store_id, period, channel"),
@@ -3177,10 +3251,11 @@ TABLES = {
     ],
     "outbox-routes": [],
     "queue-limits": [],
-    **{c: [("exchange_rate", "select base, quote, rate, as_of, source from exchange_rate order by quote, as_of")] for c in ("fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down")},
+    **{c: [("exchange_rate", "select base, quote, rate, as_of, source from exchange_rate order by quote, as_of")] for c in ("fx-rates", "fx-rates:again", "fx-rates:noinr", "fx-rates:html", "fx-rates:down", "fx-rates:refused")},
     "import-snapshot-cleanup": [("shopify_import_run", "select store_id, status, snapshot, snapshot_taken_at from shopify_import_run order by store_id"), ("app_installation", "select store_id, plugin_id, last_activity, last_activity_at, last_error from app_installation order by store_id, plugin_id")],
     "shopify-token-sweep": [("shopify_import_connection", "select store_id, shop_domain, created_at from shopify_import_connection order by shop_domain")],
     "sender-email-verify": [("sender_email", "select store_id, email, domain, status, error, provider, dkim_tokens, dkim_hosted_zone, mail_from_domain, mail_from_status, last_checked_at, verified_at, created_at, updated_at from sender_email order by domain")],
+    "sender-email-verify:dev": [("sender_email", "select store_id, email, domain, status, error, provider, dkim_tokens, dkim_hosted_zone, mail_from_domain, mail_from_status, last_checked_at, verified_at, created_at, updated_at from sender_email order by domain")],
     "outbox-relay": [("outbox_event", "select id, store_id, type, dispatched_at, attempts, last_error from outbox_event order by id")],
     "cart-suggestions": CART_TABLES,
     "cart-suggestions:off": CART_TABLES,
@@ -3256,6 +3331,454 @@ TABLES = {
 }
 
 
+# ---- Queue workers (src/jobs/queue_workers): one case per queue, `worker-rs queue-jobs <queue>` ----
+
+QW = {k: u("store-qw-" + k) for k in ("push", "mob", "inbox", "inbox2", "px", "ch", "ch2")}
+# Test-only key pairs (made for this harness, never used anywhere else): the VAPID pair and three
+# browsers' subscription keys, so `web-push` builds real requests to the fake push service.
+QW_VAPID = {"publicKey": "BNl0OJMeAeyRgUEg4SVOpLwzrlP2j_-YD8BV5NpVcjayDkqoylDeJ-NfHNTNsfrmt5AsdsvPX23Sg5NJwdIzhc8", "privateKey": "0lJa9SAJEZJBg_X2i5DjLtFynmPka4cs2oVSHtCFTmQ"}
+QW_SUBS = [
+    {"p256dh": "BLf28Vd5xckW_3ppb-B_1ia3vykcaSQTUe2ak_ntXsEpqkGzhboIRny5W23iaAU-nW3ICZ6cJEzrF9dmIeyCLJU", "auth": "Ak6-84dslZPbWmomoEvaAg"},
+    {"p256dh": "BP01A5g216sXD-a5vlf6Q24T2sWWduIdfaFqzM9yTvWvW-l2X4fWtxrtVit0PV6Q9obZUABS_Qwpblhs-DYwNRE", "auth": "woYwHJRRLC1EZigxsSyIYg"},
+    {"p256dh": "BJOC75kv5CyGGfi2mexDgMdf63Rz0cQc_sCF7j1aDaiqSI4UuQp8gXo5y8KnHdF3LDWkOxP5VHrB9A7o_St2f3o", "auth": "To_UlSmJUtCSSPaoum5lAQ"},
+]
+# The fake server's base address, set by main() (push subscriptions point at it).
+FAKE_REF = {}
+
+
+def qw_fixtures():
+    """Rows for every queue-worker case (each case runs on a fresh copy, so one set serves all).
+    S8 (orders n1, n2) gets an owner who wants new-order alerts and a member who may not read
+    orders. QW push: an owner, an inventory member with stock pushes off, an approver, an asker;
+    devices that answer ok / gone / 500 and one under a key that no longer opens. QW mob: phones
+    (sound on, silent, gone, refused, under the minimum, revoked, expired). QW inbox: replies of
+    every load outcome and Graph answer; QW inbox2 has no WhatsApp. QW px: Meta pixels of each
+    trigger and status, orders of each skip reason, the owner alert. QW ch / ch2: a channel
+    connection and an ad account for the two sweeps."""
+    fake = FAKE_REF.get("base", "http://127.0.0.1:9")
+    sql = []
+    # notifications: S8 members
+    sql += member_rows(S8, [
+        ("qwn-owner", "owner", [], full_prefs(newOrder={"email": True, "whatsapp": True}), "active", "owner8@wrs.test", "+919811100008"),
+        ("qwn-help", "helpdesk", ["inbox.read"], full_prefs(newOrder={"email": True, "whatsapp": False}), "active", "help8@wrs.test", None),
+    ])
+    # push
+    P = QW["push"]
+    (wa_inbox,) = encrypt(["wa-token-inbox"])
+    keys = encrypt([QW_SUBS[0]["p256dh"], QW_SUBS[0]["auth"], QW_SUBS[1]["p256dh"], QW_SUBS[1]["auth"], QW_SUBS[2]["p256dh"], QW_SUBS[2]["auth"]])
+    (old_key,) = encrypt_with([QW_SUBS[0]["p256dh"]], "y" * 32)
+    sql.append(insert("store", [
+        {"id": P, "slug": "wrs-qw-push", "name": "WRS Push"},
+        {"id": QW["mob"], "slug": "wrs-qw-mob", "name": "WRS Mob", "organization_id": "org-qw-mob"},
+        {"id": QW["inbox"], "slug": "wrs-qw-inbox", "name": "WRS Inbox", "notifications": {"enabled": ["whatsapp"], "providers": {"whatsapp": {"phoneNumberId": "5550101", "accessToken": wa_inbox}}}},
+        {"id": QW["inbox2"], "slug": "wrs-qw-inbox2", "name": "WRS Inbox Two"},
+        {"id": QW["px"], "slug": "wrs-qw-px", "name": "WRS Pixels"},
+        {"id": QW["ch"], "slug": "wrs-qw-ch", "name": "WRS Channels"},
+        {"id": QW["ch2"], "slug": "wrs-qw-ch2", "name": "WRS Ads"},
+    ]))
+    sql += member_rows(P, [
+        ("qwp-owner", "owner", [], full_prefs(), "active", "owner@wrs-qwp.test", None),
+        ("qwp-inv", "stock", ["inventory.read"], full_prefs(lowStock={"email": False, "whatsapp": False, "push": False}), "active", "inv@wrs-qwp.test", None),
+        ("qwp-appr", "approver", ["approvals.manage", "products.write", "inbox.read"], full_prefs(), "active", "appr@wrs-qwp.test", None),
+        ("qwp-ask", "asker", ["products.read"], full_prefs(), "active", "ask@wrs-qwp.test", None),
+    ])
+    sub = lambda k, user, path, i, bad=False: {"id": u("qwp-sub-" + k), "store_id": P, "user_id": user, "endpoint": f"{fake}/push/{path}", "p256dh": old_key if bad else keys[2 * i], "auth": keys[2 * i + 1]}
+    sql.append(insert("member_push_subscription", [
+        sub("o1", "user-qwp-owner", "ok-owner", 0), sub("o2", "user-qwp-owner", "gone-owner", 1), sub("o3", "user-qwp-owner", "ok-oldkey", 2, bad=True),
+        sub("a1", "user-qwp-appr", "ok-appr", 2), sub("i1", "user-qwp-inv", "down-inv", 1),
+    ]))
+    sql.append(insert("order", [
+        {"id": u("qwp-o1"), "store_id": P, "number": 7101, "subtotal_paise": 249900, "total_paise": 249900, "placed_at": ago(0, 1), "status": "open"},
+        {"id": u("qwm-o1"), "store_id": QW["mob"], "number": 7201, "subtotal_paise": 249900, "total_paise": 249900, "placed_at": ago(0, 1), "status": "open", "shipping_address_id": u("qwm-a1")},
+        {"id": u("qwm-o2"), "store_id": QW["mob"], "number": 7202, "subtotal_paise": 100, "total_paise": 100, "placed_at": ago(0, 1), "status": "open", "is_test": True},
+    ]))
+    sql.append(insert("product", [{"id": u("qwp-prod"), "store_id": P, "handle": "glass-pad", "title": "Glass pad", "status": "active"}]))
+    sql.append(insert("variant", [{"id": u("qwp-var"), "store_id": P, "product_id": u("qwp-prod"), "title": "Black / L", "price_paise": 100}]))
+    sql.append(insert("ai_action", [{"id": u("qwp-act"), "store_id": P, "user_id": "user-qwp-ask", "tool": "updateProduct", "summary": "Change the price of Glass pad to \u20b9999 " + "x" * 150,
+                                     "input": {}, "preview": {}, "expires_at": ago(-2), "needs_approver": True, "permission": "products.write"}]))
+    ob = lambda k, store, kind, payload: {"id": u("qw-ob-" + k), "store_id": store, "type": kind, "payload": payload}
+    sql.append(insert("outbox_event", [
+        ob("p-order", P, "order.placed", {"orderId": u("qwp-o1")}),
+        ob("p-stock", P, "inventory.out", {"productId": u("qwp-prod"), "variantId": u("qwp-var")}),
+        ob("p-appr", P, "approval.requested", {"actionId": u("qwp-act")}),
+        ob("p-sync", P, "channel.sync_failed", {"platform": "google", "message": "  Feed refused:   price missing  "}),
+        ob("p-gw", P, "payments.gateway_keys_refused", {"gatewayAlert": {"gateway": "razorpay_upi"}}),
+        ob("p-other", P, "order.paid", {"orderId": u("qwp-o1")}),
+        ob("m-order", QW["mob"], "order.placed", {"orderId": u("qwm-o1")}),
+        ob("m-test", QW["mob"], "order.placed", {"orderId": u("qwm-o2")}),
+        ob("m-paid", QW["mob"], "order.paid", {"orderId": u("qwm-o1")}),
+    ]))
+    # mobile push
+    M = QW["mob"]
+    sql.append(insert("address", [{"id": u("qwm-a1"), "store_id": M, "name": "  Asha   Rao ", "line1": "1 Road", "city": "Pune", "state_code": "MH", "pincode": "411001", "phone": "9876500040"}]))
+    sql += member_rows(M, [
+        ("qwm-owner", "owner", [], {}, "active", "owner@wrs-qwm.test", None),
+        ("qwm-ops", "ops", ["orders.read"], {}, "active", "ops@wrs-qwm.test", None),
+        ("qwm-mkt", "marketing", ["marketing.read"], {}, "active", "mkt@wrs-qwm.test", None),
+    ])
+    sess = lambda k, user, **kw: {"id": "qwm-s-" + k, "user_id": user, "expires_at": ago(-30), **kw}
+    sql.append(insert("mobile_session", [
+        sess("o1", "user-qwm-owner"), sess("o2", "user-qwm-owner"), sess("o3", "user-qwm-owner", revoked_at=ago(1)), sess("o4", "user-qwm-owner", expires_at=ago(1)),
+        sess("p1", "user-qwm-ops"), sess("p2", "user-qwm-ops"), sess("k1", "user-qwm-mkt"),
+    ]))
+    mp = lambda k, token, **kw: {"session_id": "qwm-s-" + k, "expo_push_token": token, "updated_at": ago(1), **kw}
+    sql.append(insert("mobile_push", [
+        mp("o1", "ExponentPushToken[ownerOne]"), mp("o2", "ExponentPushToken[ownerGone]", sound_on=False), mp("o3", "ExponentPushToken[revoked]"), mp("o4", "ExponentPushToken[expired]"),
+        mp("p1", "ExponentPushToken[opsBad]"), mp("p2", "ExponentPushToken[opsBig]", min_total_paise=500000), mp("k1", "ExponentPushToken[mkt]"),
+    ]))
+    # Inbox WhatsApp
+    I, I2 = QW["inbox"], QW["inbox2"]
+    conv = lambda k, store, channel, thread: {"id": u("qwi-c-" + k), "store_id": store, "channel": channel, "external_thread_id": thread, "contact_name": "Asha"}
+    sql.append(insert("inbox_conversation", [conv("wa", I, "whatsapp", "919876500031"), conv("bad", I, "whatsapp", "919876500000"), conv("rate", I, "whatsapp", "919876501429"),
+                                             conv("web", I, "web", None), conv("wa2", I2, "whatsapp", "919876500032")]))
+    tpl = {"name": "order_update", "language": "en", "variables": ["Asha", " #7101 "]}
+    msg = lambda k, c, store=I, sender="staff", kind="text", body="Hi Asha, your parcel ships today: https://shop.wrs.test/t/1", status="sending", **kw: {
+        "id": u("qwi-m-" + k), "store_id": store, "conversation_id": u("qwi-c-" + c), "sender": sender, "kind": kind, "body": body, "delivery_status": status, "member_user_id": "user-x", "client_id": "cl-" + k, "created_at": mins(5), **kw}
+    sql.append(insert("inbox_message", [
+        msg("text", "wa"), msg("tpl", "wa", kind="template", body="Hi Asha", payload={"template": tpl, "keep": 1}), msg("ai", "wa", sender="ai", body="Our AI reply"),
+        msg("badtpl", "wa", kind="template", payload={"template": {"name": ""}}), msg("sent", "wa", external_id="wamid.old"), msg("notpending", "wa", status=None),
+        msg("shopper", "wa", sender="shopper"), msg("web", "web"), msg("refused", "bad"), msg("rate", "rate"), msg("rate2", "rate"), msg("nowa", "wa2", store=I2),
+    ]))
+    # Pixels
+    X = QW["px"]
+    sql += member_rows(X, [("qwx-owner", "owner", [], {}, "active", "owner@wrs-qwx.test", None)])
+    (tok,) = encrypt(["px-token-not-real"])
+    pix = lambda k, pid, trigger="placed", status="active", token=True, events=None: {"id": u("qwx-p-" + k), "store_id": X, "pixel_id": pid, "name": "Main " + k if k != "noname" else "", "token_enc": tok if token else None,
+                                                                                  "purchase_trigger": trigger, "status": status, **({"events": pg_arr(events)} if events else {})}
+    sql.append(insert("pixel_connection", [
+        pix("placed", "1000000000001"), pix("paid", "1000000000002", trigger="paid"), pix("cod", "1000000000003", trigger="paid_or_delivered"),
+        pix("paused", "1000000000004", status="paused"), pix("errored", "1000000000005", status="errored"), pix("notoken", "1000000000006", token=False),
+        pix("nopurchase", "1000000000007", events=["PageView", "AddToCart"]),
+    ]))
+    yes = {"consent": {"marketing": True, "version": 1}}
+    po = lambda k, n, **kw: {"id": u("qwx-o-" + k), "store_id": X, "number": n, "subtotal_paise": 199900, "total_paise": 199900, "placed_at": ago(0, 2), "status": "open", "payment_method": "razorpay", **kw}
+    sql.append(insert("address", [{"id": u("qwx-a-in"), "store_id": X, "name": "A", "line1": "x", "city": "Delhi", "state_code": "DL", "pincode": "110001", "country": "IN", "phone": "9876500050"},
+                                  {"id": u("qwx-a-de"), "store_id": X, "name": "B", "line1": "x", "city": "Berlin", "state_code": "", "pincode": "10115", "country": "de ", "phone": "9876500051"}]))
+    sql.append(insert("customer", [{"id": u("qwx-cu-no"), "store_id": X, "name": "Said No"}]))
+    sql.append(insert("order", [
+        po("ok", 7301, tracking=yes), po("test", 7302, tracking=yes, is_test=True), po("imp", 7303, tracking=yes, imported_from="shopify"),
+        po("old", 7304, tracking=yes, placed_at=ago(10)), po("nocon", 7305, tracking={"consent": {"marketing": False}}), po("share", 7306, tracking={"orderSharing": {"source": "checkout"}}),
+        po("in", 7307, shipping_address_id=u("qwx-a-in")), po("de", 7308, billing_address_id=u("qwx-a-de")), po("staff", 7309, tracking=yes, email=" Owner@WRS-qwx.test "),
+        po("repl", 7310, tracking=yes), po("credit", 7311, tracking=yes), po("cod", 7312, tracking=yes, payment_method="cod"), po("sent", 7313, tracking=yes),
+        po("saidno", 7314, shipping_address_id=u("qwx-a-in"), customer_id=u("qwx-cu-no")),
+        po("saidno-old", 7315, customer_id=u("qwx-cu-no"), tracking={"consent": {"marketing": False, "version": 2}}, placed_at=ago(20)),
+    ]))
+    sql.append(insert("order_replacement", [{"id": u("qwx-repl"), "store_id": X, "order_id": u("qwx-o-repl"), "replaces_order_id": u("qwx-o-ok")}]))
+    sql.append(insert("payment", [{"id": u("qwx-pay"), "store_id": X, "order_id": u("qwx-o-credit"), "provider": "manual", "provider_ref": "WRS-7311", "status": "captured", "amount_paise": 199900,
+                                   "checkout_session": {"collected": {"method": "store_credit"}}}]))
+    log = lambda k, conn, order, status, **kw: {"id": u("qwx-log-" + k), "store_id": X, "connection_id": u("qwx-p-" + conn), "event_id": "ord_" + u("qwx-o-" + order), "event_name": "Purchase", "origin": "order", "status": status, **kw}
+    sql.append(insert("pixel_event_log", [log("sent", "placed", "sent", "sent"), log("test", "placed", "test", "skipped", skip_reason="test_order"), log("repl", "placed", "repl", "skipped", error="staff_order")]))
+    sql.append(insert("outbox_event", [ob("x-" + k, X, kind, {"orderId": u("qwx-o-" + k)}) for k, kind in [
+        ("ok", "order.placed"), ("test", "order.placed"), ("imp", "order.placed"), ("old", "order.placed"), ("nocon", "order.placed"), ("share", "order.placed"),
+        ("in", "order.placed"), ("de", "order.placed"), ("staff", "order.placed"), ("repl", "order.placed"), ("credit", "order.placed"), ("sent", "order.placed"),
+        ("saidno", "order.placed")]] + [
+        ob("x-paid", X, "order.paid", {"orderId": u("qwx-o-ok")}), ob("x-cod", X, "order.delivered", {"orderId": u("qwx-o-cod")}), ob("x-codpaid", X, "order.paid", {"orderId": u("qwx-o-cod")}),
+        ob("x-alert", X, "pixel.connection_failed", {"externalId": "1000000000001"}), ob("x-alert2", X, "pixel.connection_failed", {"externalId": "9999999999"}),
+        ob("x-other", X, "order.cancelled", {"orderId": u("qwx-o-ok")}), ob("x-noorder", X, "order.placed", {}),
+    ]))
+    # Sales channels
+    sql.append(insert("channel_connection", [{"id": u("qwc-conn"), "store_id": QW["ch"], "provider": "meta", "access_token": "not-a-token"}]))
+    sql.append(insert("meta_ads_account", [{"id": u("qwc-ads"), "store_id": QW["ch2"], "access_token": "not-a-token", "status": "connected"}]))
+    return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
+
+
+QW_JOB = lambda store, **kw: {"data": {"storeId": store, **kw}}
+QW_CASES = {
+    "queue:notifications": ("{notifications}-send", [
+        QW_JOB(S8, orderId=u("n1"), template="order_placed"),
+        QW_JOB(S8, orderId=u("n1"), template="payment_received"),
+        QW_JOB(S8, orderId=u("n1"), template="order_shipped", resend=True),
+        {**QW_JOB(S8, orderId=u("n2"), template="order_placed"), "attemptsMade": 1},
+        QW_JOB(S5, orderId=u("n3"), template="order_cancelled", requires="phone"),
+        QW_JOB(S6, orderId=u("n4"), template="order_shipped"),
+        QW_JOB(S8, orderId="", template="contact_message"),
+        QW_JOB(S8, orderId="", template="review_reply", reviewId=u("qwn-no-review")),
+        QW_JOB(S8, orderId="", template="newsletter_confirm"),
+    ]),
+    "queue:push": ("{push}-send", [QW_JOB(QW["push"], outboxId=u("qw-ob-" + k)) for k in ("p-order", "p-stock", "p-appr", "p-sync", "p-gw", "p-other", "p-order")]
+                   + [QW_JOB(QW["push"], testUserId="user-qwp-inv"), QW_JOB(QW["push"], outboxId=u("qw-ob-missing"))]),
+    "queue:mobile-push": ("{push}-mobile", [QW_JOB(QW["mob"], outboxId=u("qw-ob-" + k)) for k in ("m-order", "m-test", "m-paid", "missing")]),
+    "queue:inbox-whatsapp-send": ("{inbox}-whatsapp-send", [
+        {**QW_JOB(QW["inbox"] if k != "nowa" else QW["inbox2"], messageId=u("qwi-m-" + k)), "attempts": 4, "attemptsMade": 3 if k == "rate2" else 0}
+        for k in ("text", "tpl", "ai", "badtpl", "sent", "notpending", "shopper", "web", "refused", "rate", "rate2", "nowa", "missing")] + [
+        {**QW_JOB(QW["inbox"], messageId=u("qwi-m-text")), "attempts": 4}]),
+    "queue:pixels-order": ("{pixels}-order", [QW_JOB(QW["px"], outboxId=u("qw-ob-x-" + k)) for k in (
+        "ok", "test", "imp", "old", "nocon", "share", "in", "de", "staff", "repl", "credit", "sent", "saidno", "paid", "cod", "codpaid", "alert", "alert2", "other", "noorder", "ok")]),
+    "queue:pixels-send": ("{pixels}-send", [
+        QW_JOB(QW["px"], connectionId=u("qwx-p-gone"), origin="order", eventName="Purchase", eventId="ord_" + u("qwx-o-ok"), orderId=u("qwx-o-ok")),
+        {**QW_JOB(QW["px"], connectionId=u("qwx-p-paused"), origin="order", eventName="Purchase", eventId="ord_" + u("qwx-o-ok"), orderId=u("qwx-o-ok")), "attemptsMade": 2, "attempts": 6},
+        QW_JOB(QW["px"], connectionId=u("qwx-p-notoken"), origin="order", eventName="Purchase", eventId="ord_" + u("qwx-o-ok"), orderId=u("qwx-o-ok")),
+    ]),
+    "queue:channel-sync": ("{channels}-sync", [{"data": {"sweep": True}}, {"data": {"metaAdsSweep": True}}, QW_JOB(QW["ch2"], provider="google"), QW_JOB(QW["ch"], metaAds=True)]),
+    "queue:back-in-stock": ("{back-in-stock}-restock", [QW_JOB(S1, variantId=u("bis-v-1")), QW_JOB(S6, variantId=u("bis-v-6")), QW_JOB(S1, variantId=u("bis-v-1x"))]),
+}
+QW_PUSH_TABLES = [("member_push_subscription", "select id, user_id, endpoint, last_ok_at from member_push_subscription order by id")]
+TABLES_QW = {
+    "queue:notifications": [NOTIFICATION_ROWS, ("gift_card", "select id from gift_card order by id")],
+    "queue:push": QW_PUSH_TABLES,
+    "queue:mobile-push": [("mobile_push", "select session_id, expo_push_token, updated_at from mobile_push order by session_id")],
+    "queue:inbox-whatsapp-send": [("inbox_message", "select id, external_id, delivery_status, payload from inbox_message order by id")],
+    "queue:pixels-order": [
+        ("pixel_event_log", "select store_id, connection_id, event_name, event_id, origin, status, skip_reason, error, attempts, matched, value_paise, order_id, sent_at from pixel_event_log order by connection_id, event_id"),
+        ("pixel_event_day", "select store_id, connection_id, day, event_name, origin, sent, failed, skipped from pixel_event_day order by connection_id, day"),
+        NOTIFICATION_ROWS,
+    ],
+    "queue:pixels-send": [
+        ("pixel_event_log", "select store_id, connection_id, event_name, event_id, origin, status, skip_reason, error, attempts, matched, value_paise, order_id, sent_at from pixel_event_log order by connection_id, event_id"),
+        ("pixel_connection", "select id, status, last_error, last_error_at, last_sent_at from pixel_connection order by id"),
+    ],
+    "queue:channel-sync": [("channel_connection", "select id, store_id, provider from channel_connection order by id")],
+    "queue:back-in-stock": RESTOCK_TABLES,
+}
+CASE_SQL.update({k: (lambda: qw_fixtures()) for k in QW_CASES})
+QUEUES.update({"queue:notifications": "{apps}-events", "queue:pixels-order": "{pixels}-send", "queue:channel-sync": "{channels}-sync"})
+OUTGOING |= set(QW_CASES)
+TABLES.update(TABLES_QW)
+
+
+# ---- Money sweeps (payment-fees, refund-sync, courier-charges, unpaid-order-expiry, preorder-balance,
+# billing-sweep, order-push): gateways on the fake server through their *_BASE_URL seams ----
+
+MF = {k: u("store-mf-" + k) for k in ("rzp", "oauth", "cf", "dc", "sm", "ship", "ue", "pb", "pk")}
+
+
+def mf_store(key, **extra):
+    return {"id": MF[key], "slug": f"wrs-mf-{key}", "name": f"WRS MF {key}", **extra}
+
+
+def money_fixtures():
+    """Stores, orders, payments, refunds and parcels for the money sweeps (see GATEWAY_ANSWERS)."""
+    rzp_sec, wh, at, rt, cf_sec, dc_sec, smk, smt, sr_pw = encrypt(["rzp-secret", "wh-secret", "old-at", "old-rt", "cf-secret", "dc-secret", "sm-key", "sm-token", "sr-pass"])
+    soon = (NOW + dt.timedelta(days=2)).isoformat().replace("+00:00", "Z")
+    pay = lambda providers, enabled: {"enabled": enabled, "providers": providers}
+    stores = [
+        mf_store("rzp", apps={"installed": ["razorpay"]}, payments=pay({"razorpay": {"keyId": "rzp_test_mf", "keySecret": rzp_sec, "webhookSecret": wh}}, ["razorpay", "cod"])),
+        mf_store("oauth", apps={"installed": ["razorpay"]}, payments=pay({"razorpay": {"keyId": "rzp_live_old", "accessToken": at, "refreshToken": rt, "accessExpiresAt": soon, "webhookSecret": wh, "accountId": "acc_old"}}, ["razorpay"])),
+        mf_store("cf", apps={"installed": ["cashfree"]}, payments=pay({"cashfree": {"appId": "cf-app", "secretKey": cf_sec, "mode": "test"}}, ["cashfree"])),
+        mf_store("dc", apps={"installed": ["decentro"]}, payments=pay({"decentro": {"clientId": "dc-id", "clientSecret": dc_sec, "consumerUrn": "urn-mf", "mode": "test"}}, ["decentro"])),
+        mf_store("sm", apps={"installed": ["snapmint"]}, payments=pay({"snapmint": {"merchantId": "sm-mf", "merchantKey": smk, "merchantToken": smt, "mode": "test"}}, ["snapmint"])),
+        mf_store("ship", apps={"installed": ["shiprocket"]}, shipping={"enabled": ["shiprocket"], "providers": {"shiprocket": {"originPincode": "110001", "email": "ops@wrs.test", "password": sr_pw, "pickupLocationName": "Home"}}}),
+        mf_store("ue", apps={"installed": ["razorpay"]}, payments=pay({"razorpay": {"keyId": "rzp_test_mf", "keySecret": rzp_sec, "webhookSecret": wh}}, ["razorpay", "cod"])),
+        mf_store("pb", preorder={"autoRequestDaysBeforeShip": 10, "reminderDays": [3, 6], "unpaidAction": "none", "payWithinDays": 10}),
+        mf_store("pk", preorder={"reminderDays": [3], "unpaidAction": "cancel_keep", "payWithinDays": 5}),
+    ]
+    sql = [insert("store", stores)]
+    sql.append(insert("product", [{"id": u("mf-prod-" + k), "store_id": MF[k], "handle": "mouse", "title": "Mouse"} for k in MF]))
+    sql.append(insert("variant", [{"id": u("mf-var-" + k), "store_id": MF[k], "product_id": u("mf-prod-" + k), "title": "Default"} for k in MF]))
+    sql.append(insert("location", [{"id": u("mf-loc-" + k), "store_id": MF[k], "name": "Main"} for k in ("ue", "pb", "pk")]))
+    sql.append(insert("inventory_level", [{"id": u("mf-lvl-" + k), "store_id": MF[k], "variant_id": u("mf-var-" + k), "location_id": u("mf-loc-" + k), "on_hand": 10, "reserved": 5} for k in ("ue", "pb", "pk")]))
+    orders, lines, pays, refunds, ships = [], [], [], [], []
+
+    def order(key, store, n, **extra):
+        ship = extra.pop("_ship", None)
+        o = {"id": u("mf-ord-" + key), "store_id": MF[store], "number": 9100 + n, "subtotal_paise": 100000, "total_paise": 100000, "placed_at": ago(3), "status": "open",
+             "payment_method": "razorpay", "payment_status": "paid", "checkout_paid_at": ago(3), "fulfillment_status": "unfulfilled"}
+        o.update(extra)
+        orders.append(o)
+        lines.append({"id": u("mf-line-" + key), "store_id": MF[store], "order_id": o["id"], "variant_id": u("mf-var-" + store), "title": "Mouse", "quantity": 1, "unit_price_paise": 100000,
+                      **({"preorder": True, "preorder_ship_date": ship} if ship else {})})
+        return o["id"]
+
+    def payment(key, store, provider, payment_id, **extra):
+        p = {"id": u("mf-pay-" + key), "store_id": MF[store], "order_id": u("mf-ord-" + key), "provider": provider, "provider_ref": "order_" + key, "status": "captured",
+             "amount_paise": 100000, "provider_payment_id": payment_id, "created_at": ago(1)}
+        p.update(extra)
+        pays.append(p)
+
+    # payment-fees: Razorpay (keys), Razorpay Connect (token refreshed first), Cashfree.
+    for n, (key, pid, extra) in enumerate([
+        ("r-ok", "pay_ok1", {}),                                  # fee and card; the shopper paid 1000 on top
+        ("r-auth", "pay_auth", {}),                               # not captured at Razorpay: only checked
+        ("r-err", "pay_err", {}),                                 # Razorpay answers 500: failed, checked
+        ("r-usd", "pay_usd", {"currency": "USD", "amount_paise": 1200}),  # settled in rupees
+        ("r-old", "pay_old", {"created_at": ago(100)}),           # too old: not asked
+        ("r-recent", "pay_recent", {"fee_checked_at": ago(0, 1)}),  # checked an hour ago: not asked
+        ("r-known", "pay_known", {"fee_paise": 10}),               # fee known: not asked
+    ], start=1):
+        order(key, "rzp", n)
+        payment(key, "rzp", "razorpay", pid, **extra)
+    order("o-ok", "oauth", 20)
+    payment("o-ok", "oauth", "razorpay", "pay_oauth")
+    order("c-ok", "cf", 30)
+    payment("c-ok", "cf", "cashfree", "42")
+    order("c-noset", "cf", 31)
+    payment("c-noset", "cf", "cashfree", "43")
+    # refund-sync: Decentro (refunded, failed after the reference lookup, still pending) and Snapmint.
+    for n, (key, store, provider, rid, amount) in enumerate([
+        ("d-ok", "dc", "decentro", "dtx_ok", 100000), ("d-ref", "dc", "decentro", "dtx_ref", 40000), ("d-pend", "dc", "decentro", "dtx_pend", 100000),
+        ("s-ok", "sm", "snapmint", "smr1", 30000), ("s-err", "sm", "snapmint", "smr2", 100000),
+    ], start=40):
+        order(key, store, n, payment_method=provider)
+        payment(key, store, provider, "ptx_" + key, fee_paise=0)
+        refunds.append({"id": u("mf-ref-" + key), "store_id": MF[store], "order_id": u("mf-ord-" + key), "payment_id": u("mf-pay-" + key), "amount_paise": amount,
+                        "status": "pending", "provider_refund_id": rid, "created_at": ago(0, 2), "updated_at": ago(0, 2)})
+    # A refund too fresh to ask (under an hour).
+    refunds.append({"id": u("mf-ref-d-fresh"), "store_id": MF["dc"], "order_id": u("mf-ord-d-ok"), "payment_id": u("mf-pay-d-ok"), "amount_paise": 1,
+                    "status": "pending", "provider_refund_id": "dtx_fresh", "created_at": ago(0, 0.2), "updated_at": ago(0, 0.2)})
+    # courier-charges: Shiprocket bills (due 3 h after booking, again a day later).
+    for n, (key, hours, ref, extra) in enumerate([
+        ("sh-first", 3.2, "1001", {"courier_charge_paise": 9000}),
+        ("sh-again", 27.2, "1002", {"courier_charge_paise": 15000, "billed_charge_paise": 15000, "booked_charge_paise": 9000, "charged_weight_grams": 750, "billed_zone": "z_b",
+                                     "billed_at": ago(0, 26), "billed_source": "api", "charge_history": [{"at": "2026-12-01T00:00:00.000Z", "paise": 9000, "kind": "booked"}]}),
+        ("sh-notdue", 5.2, "1003", {}),
+        ("sh-noref", 3.3, None, {}),
+        ("sh-cancel", 3.4, "1004", {"status": "cancelled"}),
+        ("sh-nobill", 3.5, "1005", {}),
+    ], start=60):
+        order(key, "ship", n, fulfillment_status="shipped")
+        ships.append({"id": u("mf-" + key), "store_id": MF["ship"], "order_id": u("mf-ord-" + key), "provider": "shiprocket", "waybill": "SR" + str(n), "status": extra.pop("status", "created"),
+                      "provider_ref": ref, "created_at": ago(0, hours), "updated_at": ago(1), **extra})
+    # unpaid-order-expiry: a nudge, an expired unpaid order, a draft hold past its date that is
+    # also a quiet checkout draft, a quiet draft with an open attempt, an exchange hold.
+    held = lambda q: [{"variantId": u("mf-var-ue"), "locationId": u("mf-loc-ue"), "quantity": q}]
+    order("u-nudge", "ue", 80, payment_status="unpaid", checkout_paid_at=None, cart_id=u("mf-cart-1"), placed_at=ago(0, 0.34))
+    order("u-expire", "ue", 81, payment_status="unpaid", checkout_paid_at=None, cart_id=u("mf-cart-2"), placed_at=ago(0, 2))
+    order("u-hold", "ue", 82, status="draft", draft_source="checkout", payment_status="unpaid", checkout_paid_at=None, placed_at=ago(9),
+          draft_reserved=held(2), reserved_until=ago(0, 1), last_activity_at=ago(8))
+    order("u-quiet", "ue", 83, status="draft", draft_source="checkout", payment_status="unpaid", checkout_paid_at=None, placed_at=ago(9), last_activity_at=ago(9))
+    pays.append({"id": u("mf-pay-u-quiet"), "store_id": MF["ue"], "order_id": u("mf-ord-u-quiet"), "provider": "razorpay", "provider_ref": "order_q", "status": "pending", "amount_paise": 100000})
+    pays.append({"id": u("mf-pay-u-expire"), "store_id": MF["ue"], "order_id": u("mf-ord-u-expire"), "provider": "razorpay", "provider_ref": "order_x", "status": "created", "amount_paise": 100000, "idempotency_key": "idem-x"})
+    order("u-exch", "ue", 84, payment_method="cod", payment_status="unpaid", checkout_paid_at=None)
+    # preorder-balance: a request (ship date near), a reminder, a cancel (cancel_keep).
+    soon_ship = (NOW + dt.timedelta(days=5)).isoformat()
+    order("p-req", "pb", 90, payment_status="partially_paid", deposit_paise=20000, balance_due_paise=80000, _ship=soon_ship)
+    order("p-rem", "pb", 91, payment_status="partially_paid", deposit_paise=20000, balance_due_paise=80000, balance_requested_at=ago(4), _ship=soon_ship)
+    order("p-rem2", "pb", 92, payment_status="partially_paid", deposit_paise=20000, balance_due_paise=80000, balance_requested_at=ago(4), balance_reminders_sent=1, _ship=soon_ship)
+    order("p-cancel", "pk", 93, payment_status="partially_paid", deposit_paise=20000, balance_due_paise=80000, balance_requested_at=ago(6), balance_reminders_sent=1, _ship=soon_ship)
+    sql.append(insert("order", orders))
+    sql.append(insert("order_line", lines))
+    sql.append(insert("payment", pays))
+    sql.append(insert("refund", refunds))
+    sql.append(insert("shipment", ships))
+    sql.append(insert("return_request", [{"id": u("mf-rr-1"), "store_id": MF["ue"], "order_id": u("mf-ord-u-exch"), "number": 1, "kind": "exchange", "status": "approved",
+                                          "held_stock": held(1), "held_until": ago(0, 1)}]))
+    sql.append("analyze payment; analyze refund; analyze shipment;")
+    return "\n".join(sql)
+
+
+# The fake gateways: Razorpay (/rzp, OAuth /rzpauth), Cashfree (/cf), Decentro (/dc), Snapmint
+# (its absolute paths drop the base path: /v1/merchants/...).
+RZP_PAYMENTS = {
+    "pay_ok1": {"id": "pay_ok1", "status": "captured", "amount": 101000, "currency": "INR", "fee": 2360, "tax": 360, "method": "card",
+                "card": {"type": "credit", "network": "Visa", "international": False, "sub_type": "consumer"}},
+    "pay_auth": {"id": "pay_auth", "status": "authorized", "amount": 100000, "currency": "INR"},
+    "pay_usd": {"id": "pay_usd", "status": "captured", "amount": 1200, "currency": "USD", "base_amount": 100500, "base_currency": "INR", "fee": 3000, "tax": 458, "method": "upi", "bank": None, "wallet": None},
+    "pay_oauth": {"id": "pay_oauth", "status": "captured", "amount": 100000, "currency": "INR", "fee": 1180, "tax": 180, "method": "netbanking", "bank": "HDFC"},
+}
+
+
+def gateway_answer(method, path, body, headers):
+    auth = headers.get("authorization", "")
+    plain = path.split("?", 1)[0]
+    q = urllib.parse.parse_qs(urllib.parse.urlsplit(path).query)
+    if plain.startswith("/rzpauth/token"):
+        b = json.loads(body or "{}")
+        if b.get("refresh_token") != "old-rt" or b.get("client_id") != "wrs-rzp-client":
+            return 400, {"error": "invalid_grant", "error_description": "refresh token refused"}
+        return 200, {"access_token": "new-at", "refresh_token": "new-rt", "public_token": "rzp_live_new", "expires_in": 7776000, "razorpay_account_id": "acc_new"}
+    if re.match(r"^/rzp/v1/orders/[^/]+/payments$", plain):
+        # The unpaid order's Razorpay order: no payment at all (expiry cancels it).
+        return 200, {"entity": "collection", "count": 0, "items": []}
+    if plain.startswith("/rzp/v1/payments/"):
+        pid = plain.rsplit("/", 1)[1]
+        if pid == "pay_oauth" and auth != "Bearer new-at":
+            return 401, {"error": {"code": "BAD_REQUEST_ERROR", "description": "token expired"}}
+        if pid != "pay_oauth" and auth != "Basic " + __import__("base64").b64encode(b"rzp_test_mf:rzp-secret").decode():
+            return 401, {"error": {"code": "BAD_REQUEST_ERROR", "description": "bad keys"}}
+        if pid in RZP_PAYMENTS:
+            return 200, RZP_PAYMENTS[pid]
+        return 500, {"error": {"code": "SERVER_ERROR", "description": "busy"}}
+    if plain.startswith("/cf/"):
+        if headers.get("x-client-secret") != "cf-secret" or headers.get("x-api-version") != "2026-01-01":
+            return 401, {"message": "authentication failed"}
+        if plain == "/cf/orders/order_c-ok/payments/42":
+            return 200, {"cf_payment_id": 42, "payment_status": "SUCCESS", "payment_amount": 1000, "payment_group": "credit_card",
+                         "payment_method": {"card": {"card_network": "visa", "card_sub_type": "R", "card_country": "IN"}}}
+        if plain == "/cf/orders/order_c-ok/settlements":
+            return 200, {"payment_details": {"cf_payment_id": 42, "pg_service_charge": 20, "pg_service_tax": 3.6}}
+        if plain == "/cf/orders/order_c-noset/payments/43":
+            return 200, {"cf_payment_id": 43, "payment_status": "SUCCESS", "payment_amount": 1000, "payment_group": "upi", "payment_method": {"upi": {"upi_id": "a@b"}}}
+        return 404, {"message": "settlement not found"}
+    if plain.startswith("/dc/"):
+        if headers.get("client_secret") != "dc-secret":
+            return 401, {"api_status": "FAILURE", "message": "unauthorised"}
+        txn, ref = (q.get("decentro_txn_id") or [None])[0], (q.get("reference_id") or [None])[0]
+        if txn == "dtx_ok":
+            return 200, {"api_status": "SUCCESS", "data": {"transaction_status": "REFUNDED"}}
+        if txn == "dtx_pend":
+            return 200, {"api_status": "SUCCESS", "data": {"transaction_status": "PENDING"}}
+        if ref == "dtx_ref":
+            return 200, {"api_status": "SUCCESS", "data": {"transaction_status": "REFUND_FAILED"}}
+        return 404, {"api_status": "FAILURE", "message": "Invalid reference id", "response_key": "error_no_transaction_found"}
+    if plain.startswith("/v1/merchants/orders/refund_status"):
+        if auth != "Bearer sm-token":
+            return 401, {"status": "error", "message": "unauthorised"}
+        rid = (q.get("refund_id") or [""])[0]
+        if rid == "smr1":
+            return 200, {"status": "success", "refund_array": [{"refund_id": "smr1", "status": "completed"}]}
+        return 500, {"status": "error", "message": "busy", "code": "E500"}
+    return 404, {"message": "unknown gateway path"}
+
+
+# Shiprocket's bills (courier-charges): shipment id -> its order -> the order's charges.
+SR_BILL_SHIPMENTS = {"1001": 5001, "1002": 5002, "1005": 5005}
+SR_BILL_ORDERS = {
+    5001: {"data": {"awb_data": {"charged_weight": "0.5", "charges": {"zone": " z_c ", "cod_charges": "30", "freight_charges": "", "applied_weight_amount": "80.5", "charged_weight_amount": 120, "charged_weight": "0.75"}}}},
+    5002: {"data": {"awb_data": {"charges": {"zone": "z_b", "freight_charges": "90", "charged_weight_amount": "150", "charged_weight": 0.75}}}},
+    5005: {"data": {"awb_data": {"charges": {"freight_charges": "", "charged_weight_amount": 0}}}},
+}
+
+
+def money_bill_answer(rest):
+    """Shiprocket /shipments/<id> and /orders/show/<id> (None: not a bill path)."""
+    m = re.match(r"^/v1/external/shipments/(\d+)$", rest)
+    if m:
+        oid = SR_BILL_SHIPMENTS.get(m.group(1))
+        return (200, {"data": {"order_id": oid}}) if oid else (404, {"message": "not found"})
+    m = re.match(r"^/v1/external/orders/show/(\d+)$", rest)
+    if m:
+        return 200, SR_BILL_ORDERS.get(int(m.group(1)), {})
+    return None
+
+
+MONEY_TABLES = {
+    "payment": ("payment", "select id, status, fee_paise, fee_tax_paise, method_detail, settled_base_paise, fee_checked_at, error from payment order by id"),
+    # Secret fields are encrypted afresh (a new IV) on each side: compared by name and shape.
+    "store_payments": ("store", "select id, payments - 'providers', (select jsonb_object_agg(p.key, (select jsonb_object_agg(f.key, case when f.value #>> '{}' like 'v_.%' then to_jsonb('sealed'::text) when f.key = 'accessExpiresAt' then to_jsonb(left(f.value #>> '{}', 10)) else f.value end) from jsonb_each(p.value) f)) from jsonb_each(payments->'providers') p) from store where slug like 'wrs-mf-%' order by id"),
+    "refund": ("refund", "select id, status, updated_at from refund order by id"),
+    "order": ("order", "select id, status, payment_status, fulfillment_status, cancel_reason, balance_requested_at, balance_reminders_sent, draft_reserved, reserved_until, draft_expired_at from \"order\" order by id"),
+    "order_note": ("order_note", "select store_id, order_id, body, author from order_note order by store_id, order_id, body"),
+    "outbox_event": ("outbox_event", "select store_id, type, payload, dispatched_at from outbox_event order by store_id, type, payload::text"),
+    "shipment": ("shipment", "select id, status, courier_charge_paise, booked_charge_paise, billed_charge_paise, charged_weight_grams, billed_zone, billed_mode, billed_at, billed_source, charge_history, updated_at from shipment order by id"),
+    "inventory_level": ("inventory_level", "select variant_id, location_id, on_hand, reserved from inventory_level order by variant_id, location_id"),
+    "return_request": ("return_request", "select id, held_stock, held_until from return_request order by id"),
+}
+MONEY_CASES = {
+    "payment-fees": ["payment", "store_payments"],
+    "refund-sync": ["refund", "payment", "order", "outbox_event"],
+    "courier-charges": ["shipment"],
+    "unpaid-order-expiry": ["order", "payment", "order_note", "outbox_event", "inventory_level", "return_request"],
+    "preorder-balance": ["order", "payment", "order_note", "outbox_event", "inventory_level"],
+    "billing-sweep": ["order", "outbox_event"],
+    "billing-sweep:off": ["order"],
+    "order-push": ["shipment", "order", "outbox_event"],
+}
+CASE_SQL.update({k: (lambda: money_fixtures()) for k in MONEY_CASES})
+TABLES.update({k: [MONEY_TABLES[t] for t in v] for k, v in MONEY_CASES.items()})
+OUTGOING |= set(MONEY_CASES)
+
+
+def qw_mask(sent):
+    """Web Push: the VAPID JWT is signed afresh each time (ES256), so only its scheme is compared
+    (the body is already its byte length, see the fake server)."""
+    out = []
+    for r in sent:
+        if r.get("path", "").startswith("/push/") and r.get("auth"):
+            r = {**r, "auth": r["auth"].split(" ")[0] + " <jwt>"}
+        out.append(r)
+    return out
+
+
 def fresh(db, template=TEMPLATE):
     psql("postgres", f"drop database if exists {db} with (force);")
     psql("postgres", f"create database {db} template {template};")
@@ -3290,6 +3813,7 @@ def main():
     fresh(BASE)
     psql(BASE, fixtures())
     fake = Fake()
+    FAKE_REF["base"] = fake.base
     picked = [s for s in sweeps if s in DELIVER]
     sample = samples({s.split(":")[2] for s in picked}) if picked else {}
     for sweep in sweeps:
@@ -3362,8 +3886,15 @@ def main():
                 variant = "ok"
             # Both sides fetch the fake file; the real address rides in the query.
             env["FX_ECB_URL"] = f"{fake.base}/ecb/{variant}?u={ECB_REAL}"
+            if variant == "refused":
+                # Nothing listens on loopback port 1: both sides fail to connect (no outside call).
+                env["FX_ECB_URL"] = f"http://127.0.0.1:1/ecb?u={ECB_REAL}"
             ts_name = "fx-rates"
             rs_cmd = [exe, "once", "fx-rates"]
+        if sweep == "sender-email-verify:dev":
+            # The development provider: decided offline from the domain, no request at all.
+            env["SENDER_EMAIL_PROVIDER"] = "dev"
+            rs_cmd = [exe, "once", "sender-email-verify"]
         if sweep == "shopify-token-sweep":
             env["SHOPIFY_OAUTH_BASE"] = f"{fake.base}/shopify"
             env["SHOPIFY_APP_CLIENT_ID"] = " wrs-client "
@@ -3455,6 +3986,42 @@ def main():
             if not sweep.endswith(":nosecret"):
                 env["META_APP_SECRET"] = "wrs-meta-app-secret"
             rs_cmd = [exe, "once", "whatsapp-app-sync"]
+        for k in ("EXPO_PUSH_URL", "WRS_OUTSIDE_FAKE", "AWS_ENDPOINT_URL"):
+            env.pop(k, None)
+        if sweep in QW_CASES:
+            # Queue workers (jobs/queue_workers): the jobs run in turn as each queue's worker would;
+            # push services, Expo, Graph and outside APIs are the fake server.
+            env["WRS_NOW"] = LIVE_NOW_ISO
+            env["WRS_FREEZE_DATE"] = "1"
+            env["STOREFRONT_URL"] = "https://shop.wrs.test/"
+            env["VAPID_PUBLIC_KEY"] = QW_VAPID["publicKey"]
+            env["VAPID_PRIVATE_KEY"] = QW_VAPID["privateKey"]
+            env["VAPID_SUBJECT"] = "mailto:push@wrs.test"
+            env["EXPO_PUSH_URL"] = f"{fake.base}/expo"
+            env["WRS_OUTSIDE_FAKE"] = fake.base
+            # A safety net: any AWS SDK client the TS side builds from env talks to the fake server.
+            env["AWS_ENDPOINT_URL"] = fake.base
+            env["BACK_IN_STOCK_FREE_EMAIL_QUOTA"] = "3"
+            env["WRS_BATCH_PAUSE_MS"] = "10"
+            env.pop("BACK_IN_STOCK_FREE_WHATSAPP_QUOTA", None)
+            queue, jobs = QW_CASES[sweep]
+            env["WRS_CASE"] = json.dumps(jobs)
+            ts_name = sweep
+            rs_cmd = [exe, "queue-jobs", queue]
+        for k in ("RAZORPAY_BASE_URL", "RAZORPAY_AUTH_BASE_URL", "CASHFREE_BASE_URL", "DECENTRO_BASE_URL", "SNAPMINT_BASE_URL", "RAZORPAY_OAUTH_CLIENT_ID", "RAZORPAY_OAUTH_CLIENT_SECRET"):
+            env.pop(k, None)
+        if sweep in MONEY_CASES:
+            # Gateways on the fake server through the adapters' test seams (both sides, and the render
+            # step Rust hands money moves to); couriers through /courier/<host> (WRS_COURIER_FAKE).
+            env.pop("NODE_ENV", None)
+            env.update({"RAZORPAY_BASE_URL": f"{fake.base}/rzp", "RAZORPAY_AUTH_BASE_URL": f"{fake.base}/rzpauth", "CASHFREE_BASE_URL": f"{fake.base}/cf",
+                        "DECENTRO_BASE_URL": f"{fake.base}/dc", "SNAPMINT_BASE_URL": f"{fake.base}/sm", "RAZORPAY_OAUTH_CLIENT_ID": " wrs-rzp-client ",
+                        "RAZORPAY_OAUTH_CLIENT_SECRET": "wrs-rzp-secret", "STOREFRONT_URL": "https://shop.wrs.test/"})
+            env.pop("PLATFORM_SALES_STORE_ID", None)
+            if sweep == "billing-sweep":
+                env["PLATFORM_SALES_STORE_ID"] = MF["ue"]
+            ts_name = sweep.split(":")[0]
+            rs_cmd = [exe, "once", ts_name]
         hooks = REDIS_STATE.get(sweep)
         if hooks:
             hooks[0]()
@@ -3539,6 +4106,8 @@ def main():
             # Headers are not compared (the SDK adds its own), except the bearer token of unsigned calls.
             strip = lambda rs: [{**{k: (mask_tokens(v) if k == "body" else v) for k, v in r.items() if k != "headers"}, **({} if "x-amz-date" in r["headers"] else {"auth": r["headers"].get("authorization")})} for r in rs]
             ts_sent, rs_sent = strip(ts_sent), strip(rs_sent)
+            if sweep in QW_CASES:
+                ts_sent, rs_sent = qw_mask(ts_sent), qw_mask(rs_sent)
             if sweep == "marketing-tick":
                 ts_sent, rs_sent = mask_run_messages(ts_sent, DBS["ts"]), mask_run_messages(rs_sent, DBS["rs"])
             same_sent = ts_sent == rs_sent

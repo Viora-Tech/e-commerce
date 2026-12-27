@@ -19,6 +19,7 @@ import {
   Queue,
   Worker,
 } from '@commerce/queue'
+import { rustWorkerJobs } from './sweeps'
 
 export { PIXELS_PRUNE_EVERY_MS } from '@commerce/core/pixels/server'
 
@@ -40,6 +41,7 @@ type Opts = {
 export function createPixelsWorker(connection: IORedis, db: Db, opts: Opts) {
   const orderQueue = new Queue<PixelOrderJob>(PIXELS_ORDER_QUEUE, { connection })
   const sendQueue = new Queue<PixelSendJob>(PIXELS_SEND_QUEUE, { connection })
+  const rust = rustWorkerJobs(process.env.RUST_WORKER_JOBS)
 
   const order = new Worker<PixelOrderJob>(
     PIXELS_ORDER_QUEUE,
@@ -48,7 +50,13 @@ export function createPixelsWorker(connection: IORedis, db: Db, opts: Opts) {
         ? { alert: true }
         : runPixelOrderJob(db, job.data, sendQueue),
     ),
-    { connection, concurrency: QUEUE_LIMITS.pixelsOrder.concurrency, ...KEEP_FINISHED },
+    {
+      connection,
+      concurrency: QUEUE_LIMITS.pixelsOrder.concurrency,
+      // worker-rs takes the queue over when RUST_WORKER_JOBS names `pixels-order`.
+      autorun: !rust.has('pixels-order'),
+      ...KEEP_FINISHED,
+    },
   )
 
   const send = new Worker<PixelSendJob>(
@@ -65,7 +73,13 @@ export function createPixelsWorker(connection: IORedis, db: Db, opts: Opts) {
       )
       return { outcome }
     }),
-    { connection, concurrency: QUEUE_LIMITS.pixelsSend.concurrency, ...KEEP_FINISHED },
+    {
+      connection,
+      concurrency: QUEUE_LIMITS.pixelsSend.concurrency,
+      // worker-rs takes the queue over when RUST_WORKER_JOBS names `pixels-send`.
+      autorun: !rust.has('pixels-send'),
+      ...KEEP_FINISHED,
+    },
   )
 
   const prune = async () => {

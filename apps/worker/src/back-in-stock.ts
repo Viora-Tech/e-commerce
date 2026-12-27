@@ -20,6 +20,7 @@ import {
   Worker,
 } from '@commerce/queue'
 import { eq } from 'drizzle-orm'
+import { rustWorkerJobs } from './sweeps'
 
 type BackInStockOpts = {
   settingsSecret: string
@@ -110,7 +111,13 @@ export function createBackInStockWorker(connection: IORedis, db: Db, opts: BackI
         variantId,
       )
     }),
-    { connection, concurrency: QUEUE_LIMITS.backInStock.concurrency, ...KEEP_FINISHED },
+    {
+      connection,
+      concurrency: QUEUE_LIMITS.backInStock.concurrency,
+      // worker-rs takes the queue over when RUST_WORKER_JOBS names `back-in-stock`.
+      autorun: !rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('back-in-stock'),
+      ...KEEP_FINISHED,
+    },
   )
   return { queue, worker }
 }

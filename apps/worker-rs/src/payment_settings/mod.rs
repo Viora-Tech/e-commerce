@@ -135,6 +135,23 @@ fn parsed(raw: Option<&Value>) -> Option<J> {
     Some(out)
 }
 
+/// `parsePaymentSettings(raw)` as JSON: the parsed blob with zod's defaults filled in, or
+/// `defaultPaymentSettings` when it fails the schema (or is missing).
+pub fn parse_or_default(raw: Option<&Value>) -> Value {
+    match parsed(raw) {
+        Some(s) => s.to_value(),
+        None => serde_json::json!({
+            "enabled": ["cod"],
+            "providers": {},
+            "adjustments": {},
+            "expireUnpaidAfterMinutes": 30,
+            "manualCancelAfterHours": 0,
+            "duplicateCheckoutHours": 24,
+            "unpaidCheckoutsPerHour": 5,
+        }),
+    }
+}
+
 /// `manualCancelHoursOf(parsePaymentSettings(raw))`: hours before an unpaid UPI / bank transfer
 /// order is cancelled; 0 when off. Defaults (blob missing or failing the schema): off.
 pub fn manual_cancel_hours(raw: Option<&Value>) -> f64 {
