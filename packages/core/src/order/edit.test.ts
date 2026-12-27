@@ -766,6 +766,31 @@ describe('editOrder', () => {
     expect((await orderRow(id)).totalPaise).toBe(200000)
   })
 
+  it('adds a pre-order size past its stock and marks the line pre-order (size swap)', async () => {
+    const { storeId, black, white } = await seed()
+    const [w] = await owner
+      .select({ productId: variant.productId })
+      .from(variant)
+      .where(eq(variant.id, white))
+    await owner
+      .update(product)
+      .set({ preorderEnabled: true })
+      .where(eq(product.id, w?.productId as string))
+    const id = await placed(storeId, black)
+    await withStore(app, storeId, (tx) =>
+      editOrder(
+        { storeId, tx },
+        edit({ orderId: id, add: [{ variantId: white, quantity: 9 }] }),
+        { refund: 'none', requestPayment: false, author: STAFF },
+        [],
+      ),
+    )
+    const lines = await owner.select().from(orderLine).where(eq(orderLine.orderId, id))
+    expect(lines.find((l) => l.variantId === white)?.preorder).toBe(true)
+    const lv = await level(white)
+    expect(lv.reserved - lv.onHand).toBe(5)
+  })
+
   it('on an unpaid cash on delivery order moves the amount to collect instead of settling', async () => {
     const { storeId, black, white } = await seed()
     const id = await placed(storeId, black, { paid: false })

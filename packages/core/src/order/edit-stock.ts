@@ -14,6 +14,7 @@ import type { OrderGst } from '../tax/gst'
 import { mergeOrderGst } from '../tax/parcel-gst'
 import { chargedGstRate, parseStoreTax } from '../tax/settings'
 import { releaseCommittedStock, writeOffCommittedStock } from './committed-stock'
+import { draftPreorders, markPreorderLines, routingPreorder } from './draft-preorder'
 import { createFulfillmentOrders } from './fulfillment-orders'
 import { taxParcels } from './parcel-tax'
 import type { RoutedParcel } from './routing'
@@ -111,16 +112,27 @@ export async function holdAddedUnits(
         .from(address)
         .where(eq(address.id, o.shippingAddressId))
     : []
+  // A pre-order variant sells past stock here too, as at checkout (a size swap on a pre-order).
+  const preorders = await draftPreorders(
+    ctx,
+    input.units.map((u) => u.variantId),
+  )
   const { parcels } = await routeAndReserve(ctx, {
     lines: input.units.map((u) => ({
       key: u.orderLineId,
       variantId: u.variantId,
       quantity: u.quantity,
       giftCard: false,
-      preorder: null,
+      preorder: routingPreorder(preorders.get(u.variantId)),
     })),
     buyerState: shipTo?.stateCode ?? null,
   })
+  await markPreorderLines(
+    ctx,
+    input.units.map((u) => ({ id: u.orderLineId, variantId: u.variantId })),
+    parcels,
+    preorders,
+  )
   const open = await ctx.tx
     .select({ id: fulfillmentOrder.id, locationId: fulfillmentOrder.locationId })
     .from(fulfillmentOrder)
