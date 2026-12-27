@@ -82,7 +82,11 @@ export async function askRust(ask: RustAsk): Promise<RustResult> {
       redirect: 'manual',
       signal: abort.signal,
     })
-    answer = { status: res.status, render: res.headers.get('x-storefront-render') }
+    answer = {
+      status: res.status,
+      render: res.headers.get('x-storefront-render'),
+      skip: res.headers.get('x-plain-skip-reason'),
+    }
   } catch (err) {
     const name = err instanceof Error || err instanceof DOMException ? err.name : ''
     answer = { error: name === 'TimeoutError' || name === 'AbortError' ? 'timeout' : 'unreachable' }
