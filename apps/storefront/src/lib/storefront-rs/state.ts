@@ -8,7 +8,7 @@ import type { RustVerdict } from './route'
 
 const DEFAULT_TIMEOUT_MS = 3000
 
-type Env = { url: string | null; timeoutMs: number }
+type Env = { url: string | null; timeoutMs: number; pages: ReadonlySet<string> }
 let env: Env | null = null
 
 /** A usable `http(s)://` base URL without a trailing slash, else null (Rust off). */
@@ -25,13 +25,27 @@ export function rustServiceUrl(raw: string | undefined): string | null {
   }
 }
 
-/** `STOREFRONT_RS_URL` and `STOREFRONT_RS_TIMEOUT_MS`, read once per process. */
+/**
+ * `STOREFRONT_RS_PAGES`: the page kinds Rust draws for shoppers (`plainKind` names, comma
+ * separated, e.g. `collection,product`); unset or empty keeps every page on Next.
+ */
+export function rustPageKinds(raw: string | undefined): ReadonlySet<string> {
+  return new Set(
+    (raw ?? '')
+      .split(',')
+      .map((k) => k.trim().toLowerCase())
+      .filter(Boolean),
+  )
+}
+
+/** `STOREFRONT_RS_URL`, `STOREFRONT_RS_TIMEOUT_MS` and `STOREFRONT_RS_PAGES`, read once per process. */
 export function rustEnv(): Env {
   if (env) return env
   const timeout = Number(process.env.STOREFRONT_RS_TIMEOUT_MS)
   env = {
     url: rustServiceUrl(process.env.STOREFRONT_RS_URL),
     timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS,
+    pages: rustPageKinds(process.env.STOREFRONT_RS_PAGES),
   }
   return env
 }
