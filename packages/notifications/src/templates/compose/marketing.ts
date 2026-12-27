@@ -214,8 +214,23 @@ const affiliate: Composer = (d, action) => ({
   blocks: present([affiliateBlock(d), button(action)]),
 })
 
+/** The year in review: what is inside (kept a surprise), the gift note, then the one button. */
+const yearRecap: Composer = (d, action) => ({
+  eyebrow: c().recapKicker(d.recap?.year ?? new Date().getFullYear()),
+  blocks: present([
+    { kind: 'divider', label: c().recapInside },
+    {
+      kind: 'stats',
+      items: c().recapStats.map((label) => ({ label, value: '?', tone: 'accent' })),
+    },
+    d.recap?.hasGift ? { kind: 'notice', tone: 'accent', title: c().recapGift } : null,
+    button(action),
+  ]),
+})
+
 export const marketingComposers: Partial<Record<TemplateId, Composer>> = {
   welcome_coupon: welcome,
+  year_recap: yearRecap,
   checkout_recovery: basket,
   back_in_stock_confirm: stockConfirm,
   back_in_stock_alert: stockAlert,

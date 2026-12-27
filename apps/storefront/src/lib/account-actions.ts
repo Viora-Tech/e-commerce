@@ -164,6 +164,15 @@ export async function signOutAction(): Promise<void> {
   redirect('/')
 }
 
+/** The Year recap's "Use another account": sign out, then sign in again and come back to `/recap`. */
+export async function recapOtherAccountAction(): Promise<void> {
+  const sid = await storeId()
+  const token = await readCustomerToken()
+  if (token) await inStore(sid, (tx) => revokeCustomerSession({ storeId: sid, tx }, token))
+  await clearCustomerToken()
+  redirect('/account/login?return_to=%2Frecap')
+}
+
 type FormResult = { ok: true } | { ok: false; errors: Record<string, string> }
 
 export async function saveAddressAction(

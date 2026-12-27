@@ -48,6 +48,12 @@ export type TemplateId =
    * Automations app's welcome flow still sends its own email until it switches to this one.
    */
   | 'welcome_coupon'
+  /**
+   * A customer's year in review (Year recap app): the private link to their recap and a word on
+   * the thank-you gift inside. Sent as marketing (consent, unsubscribe) by the app's sender, in
+   * batches the merchant confirmed; email, and WhatsApp with an approved MARKETING template.
+   */
+  | 'year_recap'
   /** A gift card was issued (bought or sent by the merchant); carries the code. Email only. */
   | 'gift_card_issued'
   /** A deposit pre-order's balance is due; carries the pay-balance link. */

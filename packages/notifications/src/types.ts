@@ -359,6 +359,8 @@ export type TemplateData = {
         message?: string | undefined
       }
     | undefined
+  /** For year_recap: the year, the customer's private recap link, when it stops, and whether a gift waits inside. */
+  recap?: { year: number; url: string; endsLabel: string; hasGift: boolean } | undefined
   /** For welcome_coupon: the code, what it takes off ("10%") and its terms, one line. */
   welcome?: { code: string; valueLabel: string; terms?: string | undefined } | undefined
   /** A few products to show under the message ("Popular right now"): welcome and gift card emails. */

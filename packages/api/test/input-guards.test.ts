@@ -64,3 +64,17 @@ describe('orders.collectPayment method', () => {
     expect(collect.safeParse({ ...base, method: 'razorpay' }).success).toBe(false)
   })
 })
+
+describe('shipments.resolveOrderNumbers (#1916)', () => {
+  const resolve = inputOf(appRouter.shipments.resolveOrderNumbers)
+
+  it('takes order numbers the int4 column can hold', () => {
+    expect(resolve.safeParse({ numbers: [1, 1042, 2_147_483_647] }).success).toBe(true)
+  })
+
+  it('refuses numbers past int4, zero and negatives before any query runs', () => {
+    for (const n of [2_147_483_648, 3_000_000_000, 0, -5]) {
+      expect(resolve.safeParse({ numbers: [n] }).success, String(n)).toBe(false)
+    }
+  })
+})

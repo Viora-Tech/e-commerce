@@ -6,6 +6,7 @@ import { inboxPlugin } from '@commerce/core/inbox-app'
 import { loyaltyPlugin } from '@commerce/core/loyalty-app'
 import { pixelsPlugin } from '@commerce/core/pixels-app'
 import { quantityBreaksPlugin } from '@commerce/core/quantity-breaks-app'
+import { yearRecapPlugin } from '@commerce/core/recap-app'
 import { sesPlugin } from '@commerce/notifications-ses'
 import { whatsappPlugin } from '@commerce/notifications-whatsapp'
 import { cashfreePlugin } from '@commerce/payments-cashfree'
@@ -96,5 +97,6 @@ export default defineConfig({
     socialPlugin,
     cartUpsellPlugin,
     quantityBreaksPlugin,
+    yearRecapPlugin,
   ],
 })

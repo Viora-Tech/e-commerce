@@ -30,7 +30,22 @@ import {
   store,
   variant,
 } from '@commerce/db'
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, or, sql } from 'drizzle-orm'
+import { ORPCError } from '@orpc/server'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm'
 
 // Services are the only code that runs queries. They receive a store-scoped tx.
 
@@ -344,6 +359,20 @@ export async function updateProduct(tx: StoreTx, storeId: string, id: string, pa
     .select({ handle: product.handle, status: product.status })
     .from(product)
     .where(eq(product.id, id))
+  // The quick edit takes the handle as typed (the full save picks a free one): a taken handle
+  // is a clear answer, not the unique index's 500 with the failed SQL (#1913).
+  if (patch.handle !== undefined && patch.handle !== before?.handle) {
+    const [taken] = await tx
+      .select({ id: product.id })
+      .from(product)
+      .where(
+        and(eq(product.storeId, storeId), eq(product.handle, patch.handle), ne(product.id, id)),
+      )
+      .limit(1)
+    if (taken) {
+      throw new ORPCError('CONFLICT', { message: 'Another product already uses this handle.' })
+    }
+  }
   const [row] = await tx
     .update(product)
     .set({ ...set, updatedAt: new Date() })

@@ -192,6 +192,7 @@ const READ_PATHS = new Set([
   'catalogs.productPrices',
   'products.bulkEditSheet',
   'navigation.themePlacements',
+  'affiliates.payouts.tdsReport',
   'notifications.branding',
   'notifications.emailSuppressions',
   'purchaseOrders.soldLines',
@@ -212,6 +213,25 @@ const READ_PATHS = new Set([
   // Home's to-do settings and smart cards (#1909): read on every Home load, never a change.
   'dashboard.todos',
   'dashboard.cards',
+  // The Analytics checkout funnel (#1912) and the product page's re-charged parcels warning
+  // (#1914): read on every view, so neither may log an activity row or wait in Approvals.
+  'analytics.checkoutDropOff',
+  'shipments.productRecharges',
+  // A variant's custom fields panel (#1918): read on every open, never a change.
+  'metaobjects.variantMetafields',
+  // Pages that read on every view and were logged as changes (#1921, #1922).
+  'customerPrivacy.request',
+  'themes.lastSaved',
+  'orders.sessions',
+  'orders.sameBoxChoices',
+  'orders.replacementCandidates',
+  'orders.checkoutDropOff',
+  'shipments.courierOverview',
+  'shipments.courierPickupPlaces',
+  'shipments.weightDisputes',
+  'orders.draftMarket',
+  'analytics.checkoutDropOff',
+  'analytics.targets.suggestions',
   'payments.setup',
   'rollouts.holds',
   'rollouts.results',
@@ -351,6 +371,8 @@ const SENSITIVE_PATHS: Record<string, string> = {
   'cartUpsell.setDiscountLive': 'turns a cart drawer discount on or off (money)',
   'quantityBreaks.save': 'creates or changes a quantity deal, which changes prices (money)',
   'quantityBreaks.setLive': 'turns a quantity deal on or off (money)',
+  'yearRecap.send': 'sends every chosen customer their year recap with a discount code (money)',
+  'yearRecap.sendTest': 'emails a test year recap to the signed-in staff member',
   'returns.storeCredit': "adds a return's value to the customer's store credit balance (money)",
   'giftCards.issue': 'issues a gift card (money)',
   'giftCards.adjust': 'changes a gift card balance (money)',

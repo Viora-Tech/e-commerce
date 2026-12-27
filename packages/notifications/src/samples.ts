@@ -181,6 +181,20 @@ export const sampleTemplateDataByTemplate: Record<TemplateId, TemplateData> = {
     },
     products: figmaProducts,
   },
+  year_recap: {
+    ...base,
+    orderNumber: undefined,
+    lines: [],
+    taxBreakdown: undefined,
+    totalLabel: '',
+    customerName: 'Arjun',
+    recap: {
+      year: 2026,
+      url: 'https://shop.example/recap/sample',
+      endsLabel: '31 Jan 2027',
+      hasGift: true,
+    },
+  },
   balance_request: {
     ...base,
     actionUrl: 'https://waimers.example/pay-balance/42',

@@ -1,0 +1,72 @@
+/*
+ * The Year recap page's styles (`app/-r`): the calm data look (Figma "Year recap 2026", section
+ * "8 · Calm data style": ink, white Geist, one violet accent), never the store's theme. The store's pages load
+ * `app/globals.css` instead; the two are never on one document.
+ */
+@import "tailwindcss";
+
+/* The one shadcn part the share sheet uses ("Show my first name"). */
+@source "../../../../../packages/ui/src/components/shadcn/switch.tsx";
+
+@custom-variant data-checked {
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-unchecked {
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+@custom-variant data-disabled {
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+
+@theme {
+  --color-recap-ink: #0c0b10;
+  --color-recap-violet: #7b2cf5;
+  --color-recap-lilac: #a26bff;
+  --color-recap-text: #ffffff;
+  --color-recap-body: #c9c6d1;
+  --color-recap-muted: #8e8a99;
+  --color-recap-line: #2a2733;
+  /* Light bars and blocks (months with orders, other brands). */
+  --color-recap-bar: #e6e3ec;
+  /* Raised panels (the gift, the share card, the stat picker). */
+  --color-recap-panel: #16141c;
+  /* shadcn's token names, in the recap's colours, for the Switch. */
+  --color-primary: #7b2cf5;
+  --color-input: #2a2733;
+  --color-background: #ffffff;
+  --color-ring: #a26bff;
+  --color-destructive: #f87171;
+  --font-recap-body:
+    var(--font-recap-geist), "Geist", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme {
+  --animate-recap-fill: recap-fill var(--recap-slide-ms, 6s) linear forwards;
+  --animate-recap-in: recap-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes recap-fill {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes recap-in {
+    from {
+      opacity: 0;
+      transform: translateY(0.75rem);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

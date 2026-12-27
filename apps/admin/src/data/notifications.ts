@@ -199,6 +199,10 @@ export const notificationsSettingsContent = {
       name: 'Welcome coupon',
       when: 'When someone joins your newsletter, with their welcome code (Automations app).',
     },
+    year_recap: {
+      name: 'Year recap',
+      when: 'When you send the Year recap: each customer’s private link to their year (Year recap app).',
+    },
     gift_card_issued: {
       name: 'Gift card',
       when: 'When a gift card is bought or you send one. Carries the code.',

@@ -1468,4 +1468,17 @@ export const ACTION_DOCS: Record<string, string> = {
   'umami.settings.createWebsite': 'Creates a website for this store in Umami and saves its id.',
   'umami.settings.test':
     'Reads the website with the saved key: address, key and website id all work.',
+  'yearRecap.cancel': 'Stops the messages that have not gone out yet.',
+  'yearRecap.preview':
+    "One customer's story (or a sample's) and a two-hour preview link to the real page.",
+  'yearRecap.sampleCustomers':
+    'Up to 30 customers with orders in the year, most orders first, for the preview picker.',
+  'yearRecap.send':
+    'Queues the confirmed send; expected is the count the merchant saw and confirmed.',
+  'yearRecap.sendCount':
+    "How many customers Send would reach right now (the confirm dialog's number).",
+  'yearRecap.sendTest':
+    '"Send me a test": to the signed-in staff member\'s own email only, never anyone else.',
+  'yearRecap.state':
+    'Settings, what stops Send, the counts per group and channel, and the send so far.',
 }

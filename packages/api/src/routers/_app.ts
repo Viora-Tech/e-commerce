@@ -93,6 +93,7 @@ import { storeDataRouter } from './store-data'
 import { taxesRouter } from './taxes'
 import { themesRouter } from './themes'
 import { umamiRouter } from './umami'
+import { yearRecapRouter } from './year-recap'
 
 export const appRouter = {
   activity: activityRouter,
@@ -163,6 +164,7 @@ export const appRouter = {
   loyalty: loyaltyRouter,
   cartUpsell: cartUpsellRouter,
   quantityBreaks: quantityBreaksRouter,
+  yearRecap: yearRecapRouter,
   deliveryOptions: deliveryOptionsRouter,
   platformApps: platformAppsRouter,
   backInStock: backInStockRouter,

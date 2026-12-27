@@ -271,6 +271,7 @@ import whatsappChat from './whatsapp-chat'
 import whatsappHome from './whatsapp-home'
 import whatsappSignup from './whatsapp-signup'
 import xpressbees from './xpressbees'
+import yearRecap from './year-recap'
 
 /**
  * Every Hindi translation, as [English export, Hindi overlay] pairs. A `data/<feature>.ts`
@@ -541,6 +542,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...emi,
   ...quantityBreaks,
   ...quantityBreaksExtras,
+  ...yearRecap,
   ...growthbook,
   ...whatsappSignup,
   ...whatsappChat,

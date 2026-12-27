@@ -360,4 +360,36 @@ describe('storeNotificationChannels', () => {
     )
     expect(channels).toEqual([])
   })
+
+  it('loads the store look in a fresh transaction when sending after the first one closed (#1910)', async () => {
+    const storeId = await seedStore('a', { contactEmail: 'help@waimers.in' })
+    // Built inside one store transaction, sent after it has closed (as restock alerts do).
+    const [channel] = await inStore(storeId, (tx) =>
+      storeNotificationChannels(tx, storeId, {
+        registry,
+        settingsSecret: 'test-secret-1234567890',
+        platform: platform(),
+        inStore: (fn) => inStore(storeId, fn),
+      }),
+    )
+    if (!channel) throw new Error('no channel')
+    const sent = channel.send({
+      to: { email: 'shopper@example.com' },
+      template: 'order_placed',
+      data: {
+        storeName: 'Shop a',
+        customerName: 'Asha',
+        totalLabel: '₹1',
+        lines: [],
+        paymentMethodLabel: 'COD',
+      },
+    })
+    // Before the fix this never settled: the brand loader ran on the finished transaction.
+    const timeout = new Promise<'hung'>((r) => setTimeout(() => r('hung'), 10_000))
+    expect(await Promise.race([sent, timeout])).toMatchObject({ ok: true })
+    const recorded = (channel as unknown as { sent?: Message[] }).sent
+    // The proxy forwards to the recording channel; the brand was read with the store set.
+    const target = recorded ?? []
+    expect(target.at(-1)?.data.brand).toMatchObject({ supportEmail: 'help@waimers.in' })
+  }, 30_000)
 })

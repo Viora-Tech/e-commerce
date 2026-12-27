@@ -13,6 +13,7 @@ import type { FieldValues } from '@/components/apps/shared/provider-settings'
 import GatewayFeeCard from '@/components/payments/gateway-fee-card'
 import { snapmintAppContent } from '@/data/snapmint'
 import { useCopy } from '@/hooks/use-copy'
+import { useStoreId, webhookStoreId } from '@/hooks/use-store-id'
 import { useWorkerUrl } from '@/hooks/use-worker-url'
 import { api } from '@/lib/api-client'
 import { useStorageScope } from '@/lib/storage-scope'
@@ -47,13 +48,9 @@ export default function ConnectPage() {
   const workerUrl = useWorkerUrl()
   const { connect: copy } = useCopy(snapmintAppContent)
   const storageScope = useStorageScope()
-  const [storeId, setStoreId] = useState<string | null>(null)
+  const storeId = useStoreId()
   /** Both things were emailed to Snapmint: only the merchant knows, so they say so. */
   const [sent, setSent] = useState(false)
-
-  useEffect(() => {
-    api.store.current().then((s) => setStoreId(s?.id ?? null))
-  }, [])
 
   useEffect(() => setSent(readDetailsSent(storageScope)), [storageScope])
 
@@ -116,7 +113,7 @@ export default function ConnectPage() {
       below={
         <>
           <ConnectSetupCard
-            webhookUrl={`${workerUrl}/webhooks/payments/${PROVIDER_ID}/${storeId ?? '<store id>'}`}
+            webhookUrl={`${workerUrl}/webhooks/payments/${PROVIDER_ID}/${webhookStoreId(storeId)}`}
           />
           <GatewayFeeCard
             providerId={PROVIDER_ID}

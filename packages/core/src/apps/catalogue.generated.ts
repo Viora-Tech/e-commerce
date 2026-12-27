@@ -470,7 +470,7 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
         },
       ],
     },
-    adminPages: ['Overview', 'Connect'],
+    adminPages: ['Overview', 'Pickup locations', 'Connect'],
     themeBlocks: ['Delivery checker'],
     credits: [],
   },
@@ -2443,6 +2443,68 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
     },
     adminPages: ['Overview', 'Deals', 'Settings'],
     themeBlocks: ['Quantity breaks'],
+    credits: [],
+  },
+  {
+    id: 'year-recap',
+    name: 'Year recap',
+    kind: 'builtin',
+    category: 'marketing',
+    company: null,
+    description:
+      'A personal look back at the year for every customer, with their top gear, favourite brand and a thank-you code. Nothing is sent until you press Send and confirm.',
+    tagline: 'Each customer’s year with your shop, as a short story they can share.',
+    highlights: [
+      'A private story per customer: orders, most-bought product, favourite brand, shopping hour',
+      'A shorter, warmer story for customers who ordered once',
+      'A one-use thank-you code per customer, made when you send',
+      'Share cards for Instagram and WhatsApp status, with no money on them',
+      'Sent by email and WhatsApp only to customers who said yes',
+    ],
+    guide: null,
+    worksWith: ['Discounts', 'Loyalty points', 'The WhatsApp app'],
+    screenshots: [],
+    keywords: ['year in review', 'wrapped', 'recap', 'thank you', 'retention'],
+    faq: [
+      {
+        question: 'Does it show how much a customer spent?',
+        answer:
+          'No. Slides show orders, items, brands and times. Savings from discount codes show only on the customer’s private page, never on share cards.',
+      },
+      {
+        question: 'Who can open a recap?',
+        answer:
+          'Only someone with the customer’s private link. Links open without signing in and stop working on the end date you set.',
+      },
+    ],
+    icon: 'Gift',
+    access: {
+      resources: [
+        {
+          resource: 'orders',
+          level: 'read',
+          why: 'Counts each customer’s orders and items in the year',
+        },
+        {
+          resource: 'products',
+          level: 'read',
+          why: 'Shows the most-bought product, its photo and brand',
+        },
+        {
+          resource: 'customers',
+          level: 'read',
+          why: 'First names and who said yes to emails and WhatsApp',
+        },
+        {
+          resource: 'discounts',
+          level: 'write',
+          why: 'Makes one thank-you code per customer when the recap is sent',
+        },
+      ],
+      shares: [],
+    },
+    adminPages: ['Settings'],
+    themeBlocks: [],
     credits: [],
   },
 ]

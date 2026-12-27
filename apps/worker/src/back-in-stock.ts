@@ -48,6 +48,8 @@ export function createBackInStockWorker(connection: IORedis, db: Db, opts: BackI
           await storeNotificationChannels(tx, storeId, {
             registry: registries.notifications,
             settingsSecret: opts.settingsSecret,
+            // Alerts go out after this transaction closes: the look loads in its own (#1910).
+            inStore: (fn) => withStore(db, storeId, fn),
           }),
           // Alert links open on the store's own domain; the platform URL is the fallback.
           opts.storefrontUrl ? await storefrontOriginFor(tx, storeId, opts.storefrontUrl) : null,

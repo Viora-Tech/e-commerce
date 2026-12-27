@@ -48,6 +48,8 @@ export function primaryActionFor(
       return d.actionUrl ? { label: `Sign in to ${d.storeName}`, url: d.actionUrl } : undefined
     case 'welcome_coupon':
       return d.actionUrl ? { label: 'Start shopping', url: d.actionUrl } : undefined
+    case 'year_recap':
+      return d.recap ? { label: `See my ${d.recap.year} recap`, url: d.recap.url } : undefined
     case 'newsletter_confirm':
       return d.actionUrl ? { label: 'Confirm my email', url: d.actionUrl } : undefined
     case 'staff_invite':

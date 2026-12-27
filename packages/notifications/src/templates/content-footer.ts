@@ -27,6 +27,8 @@ const REASONS: Partial<Record<TemplateId, Reason>> = {
     `You get this email because this address was entered on the ${s} newsletter form.`,
   welcome_coupon: (s) =>
     `You get this email because you joined the ${s} newsletter. Unsubscribe any time.`,
+  year_recap: (s) =>
+    `You get this email because you shopped at ${s} this year and said yes to offers. Unsubscribe any time.`,
   gift_card_issued: (s) => `You get this email because someone sent you a ${s} gift card.`,
   checkout_recovery: (s) =>
     `You get this email because you started a checkout at ${s}. Stop these reminders any time.`,

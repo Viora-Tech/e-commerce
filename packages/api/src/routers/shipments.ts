@@ -152,7 +152,10 @@ export const shipmentsRouter = {
     .handler(({ context, input }) => listReadyToShip(context.tx, input)),
 
   resolveOrderNumbers: can(permissions.ORDERS_READ)
-    .input(z.object({ numbers: z.array(z.number().int()).min(1).max(200) }))
+    // `order.number` is int4: a bigger number can never match and would fail in Postgres (#1916).
+    .input(
+      z.object({ numbers: z.array(z.number().int().min(1).max(2_147_483_647)).min(1).max(200) }),
+    )
     .handler(({ context, input }) => resolveOrderNumbers(context.tx, input.numbers)),
 
   bulkBook: can(permissions.ORDERS_FULFIL)
