@@ -22,7 +22,9 @@ RUN mkdir src && echo 'fn main() {}' > src/main.rs \
 COPY apps/api-rs/lua ./lua
 COPY apps/api-rs/tools/ai_capture.json ./tools/ai_capture.json
 COPY apps/api-rs/src ./src
-RUN cargo build --release --locked && strip target/release/api-rs
+# COPY keeps the checkout's older file times: touch main.rs or cargo keeps the empty placeholder.
+RUN touch src/main.rs && cargo build --release --locked && strip target/release/api-rs \
+  && test "$(stat -c%s target/release/api-rs)" -gt 5000000
 
 # --- Run: glibc + CA certs only, no shell, non-root -----------------------------------------
 FROM gcr.io/distroless/cc-debian12:nonroot
