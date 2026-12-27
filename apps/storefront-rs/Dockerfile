@@ -14,7 +14,9 @@
 
 # --- Build ---------------------------------------------------------------------------------
 FROM rust:1-slim-bookworm AS builder
-WORKDIR /src
+# Keep the repo layout: Cargo.toml points at ../../crates/commerce-rules.
+WORKDIR /src/apps/storefront-rs
+COPY crates/commerce-rules /src/crates/commerce-rules
 # Dependencies first, in their own layer: a source change does not rebuild them.
 COPY apps/storefront-rs/Cargo.toml apps/storefront-rs/Cargo.lock ./
 RUN mkdir src && echo 'fn main() {}' > src/main.rs \
@@ -27,7 +29,7 @@ RUN touch src/main.rs && cargo build --release --locked && strip target/release/
 
 # --- Run: glibc + CA certs only, no shell, non-root -----------------------------------------
 FROM gcr.io/distroless/cc-debian12:nonroot
-COPY --from=builder /src/target/release/storefront-rs /usr/local/bin/storefront-rs
+COPY --from=builder /src/apps/storefront-rs/target/release/storefront-rs /usr/local/bin/storefront-rs
 ENV PORT=4600 BIND=0.0.0.0
 USER nonroot:nonroot
 EXPOSE 4600

@@ -34,7 +34,7 @@ jobs:
             storefront apps/storefront/** packages/** patches/** package.json bun.lock turbo.json
             admin apps/admin/** packages/** patches/** package.json bun.lock turbo.json
             api-rs apps/api-rs/**
-            storefront-rs apps/storefront-rs/**
+            storefront-rs apps/storefront-rs/** crates/**
             admin-spa apps/admin-spa/** apps/admin/** packages/** patches/** package.json bun.lock turbo.json
         run: |
           set -euo pipefail
