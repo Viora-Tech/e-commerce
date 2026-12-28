@@ -23,6 +23,8 @@ pub struct Loaded {
     /// The page title (SEO, without the store name) and canonical path.
     pub title: String,
     pub canonical: String,
+    /// The whole head: title, description, canonical, robots, share pictures, `collectionGraph`.
+    pub seo: own::Seo,
 }
 
 /// `COLLECTION_PER_PAGE`.
@@ -783,7 +785,7 @@ fn pages_html(view: &BrowseView, look: &str) -> String {
 
 /// `loadCollectionView` + `blocksBrowseView` for a collection page on a Blocks theme; `Err` with
 /// the reason Next draws it (`not-found`: Next answers 404).
-pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, _origin: &str, _store_name: &str, money_format: Option<&str>) -> Result<Result<Loaded, &'static str>, AnyErr> {
+pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, origin: &str, store_name: &str, money_format: Option<&str>) -> Result<Result<Loaded, &'static str>, AnyErr> {
     let q: Query = listing::listing_query(query);
     let values = |k: &str| q.iter().find(|(x, _)| x == k).map(|(_, v)| v.clone());
     if values("view").is_some() {
@@ -806,7 +808,7 @@ pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, _origin: &str, _st
     }
     let rows = tx
         .query(
-            "select c.id, c.handle, c.title, c.description, c.seo_title, c.sort_order, c.template_suffix, m.url, m.variants \
+            "select c.id, c.handle, c.title, c.description, c.seo_title, c.sort_order, c.template_suffix, m.url, m.variants, c.seo_description \
              from collection c left join media m on m.id = c.image_media_id \
              where c.handle = any($1) and c.status = 'active' limit 10",
             &[&tries],
@@ -823,6 +825,7 @@ pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, _origin: &str, _st
         suffix: String,
         image: Option<String>,
         variants: Option<Json>,
+        seo_description: String,
     }
     let found = match best {
         Some(r) => Found {
@@ -835,6 +838,7 @@ pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, _origin: &str, _st
             suffix: r.get::<_, Option<String>>(6).unwrap_or_default(),
             image: r.get(7),
             variants: r.get::<_, Option<Json>>(8).filter(|v| !v.is_null()),
+            seo_description: r.get::<_, Option<String>>(9).unwrap_or_default(),
         },
         None if handle == "all" => Found {
             id: None,
@@ -846,6 +850,7 @@ pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, _origin: &str, _st
             suffix: String::new(),
             image: None,
             variants: None,
+            seo_description: String::new(),
         },
         None => return Ok(Err("not-found")),
     };
@@ -862,6 +867,32 @@ pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, _origin: &str, _st
         return Ok(Err("not-found"));
     }
     let handles: Vec<String> = data.products.iter().map(|p| p.handle.clone()).collect();
+    // The page's head (`generateMetadata`) and its `collectionGraph`, before the listing moves on.
+    let plain = {
+        let raw = match &found.description {
+            Json::Null => String::new(),
+            Json::String(t) => t.clone(),
+            other => other.to_string(),
+        };
+        crate::pages::render::document::rich_plain(&raw)
+    };
+    let plain_one_line = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    let own_words = if found.seo_description.is_empty() { plain.trim().to_string() } else { found.seo_description.clone() };
+    let lead: Vec<String> = if own_words.is_empty() { own::lead_titles(tx, found.id, &found.sort_order).await? } else { vec![] };
+    let variant = own::has_active(&filters) || values("sort_by").is_some();
+    let listed: Vec<(&str, &str)> = data.products.iter().map(|p| (p.handle.as_str(), p.title.as_str())).collect();
+    let ld_description = if found.seo_description.is_empty() { plain_one_line.as_str() } else { found.seo_description.as_str() };
+    let seo_path = format!("/collections/{}", found.handle);
+    let json_ld = own::graph(origin, &seo_path, &found.title, ld_description, data.total, (page - 1) * PER_PAGE + 1, &listed);
+    let seo_title = if found.seo_title.is_empty() { found.title.clone() } else { found.seo_title.clone() };
+    let seo = own::Seo {
+        title: crate::pages::render::merchant_ld::paged_title(&seo_title, page),
+        description: own::description(Some(&own_words), &found.title, store_name, &lead),
+        canonical: if page > 1 { format!("{seo_path}?page={page}") } else { seo_path.clone() },
+        json_ld,
+        noindex_follow: variant || (!variant && data.total == 0),
+        images: found.image.clone().map(|u| vec![(u, found.title.clone())]),
+    };
     // The route's own count; a template whose Card image scrubs through more pictures needs the
     // cards again with `card_data::pictures_wanted(<template>)` (Next's second load), see mod.rs.
     let products: Vec<CardProduct> = super::card_data::load(tx, &handles, super::card_data::COLLECTION_PICTURES).await?;
@@ -930,6 +961,7 @@ pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, _origin: &str, _st
         canonical: if page > 1 { format!("{path}?page={page}") } else { path },
         suffix: found.suffix,
         view,
+        seo,
     }))
 }
 
@@ -948,9 +980,14 @@ pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, _origin: &str, _st
 ///   on a click outside, Escape or focus leaving, takes the arrow keys and opens leftwards near
 ///   the right edge.
 pub fn script(view: &BrowseView) -> String {
+    format!("<script>{}</script>", script_body(view))
+}
+
+/// The script's body alone (the document adds the tag with the page's nonce).
+pub fn script_body(view: &BrowseView) -> String {
     let map: serde_json::Map<String, Json> = view.sorts.iter().map(|(v, _)| (v.clone(), Json::String(sort_href(view, v)))).collect();
     let sorts = Json::Object(map).to_string().replace('<', "\\u003c");
-    format!("<script>{}</script>", SCRIPT.replace("__SORTS__", &sorts))
+    SCRIPT.replace("__SORTS__", &sorts)
 }
 
 const SCRIPT: &str = r#"(()=>{const S=__SORTS__,W=()=>document.documentElement.clientWidth;const url=f=>{const p=new URLSearchParams();for(const[k,v]of new FormData(f))if(typeof v==='string'&&v.trim()!=='')p.append(k,v);const q=p.toString(),a=f.getAttribute('action')||'';return q?a+'?'+q:a};const edge=(d,m)=>{d.removeAttribute('data-end');const r=d.lastElementChild?.getBoundingClientRect().right??0;if(d.open&&r>W()-m)d.setAttribute('data-end','')};for(const w of document.querySelectorAll('[data-slot=filters]')){for(const f of w.querySelectorAll('form')){f.addEventListener('change',e=>{const t=e.target;if(t instanceof HTMLInputElement&&t.type==='number')return;location.assign(url(f))});f.addEventListener('submit',e=>{e.preventDefault();location.assign(url(f))});const ms=f.querySelectorAll(':scope>details[name]');if(ms.length){for(const d of ms)d.addEventListener('toggle',()=>edge(d,0));const shut=k=>{for(const d of f.querySelectorAll('details[open]'))if(!k||!d.contains(k))d.removeAttribute('open')};document.addEventListener('pointerdown',e=>shut(e.target));document.addEventListener('keydown',e=>{if(e.key==='Escape')shut(null)})}}const g=w.querySelector(':scope>dialog');if(!g)continue;w.querySelector(':scope>button,:scope>div:first-child>button[type=button]')?.addEventListener('click',()=>g.showModal());g.querySelector(':scope>div>button')?.addEventListener('click',()=>g.close())}for(const s of document.querySelectorAll('label>select'))if(s.options.length&&[...s.options].every(o=>Object.hasOwn(S,o.value)))s.addEventListener('change',()=>location.assign(S[s.value]));for(const m of document.querySelectorAll('details[data-slot=sort-menu]')){document.addEventListener('pointerdown',e=>{if(m.open&&!m.contains(e.target))m.open=false});m.addEventListener('toggle',()=>edge(m,8));m.addEventListener('focusout',e=>{if(e.relatedTarget&&!m.contains(e.relatedTarget))m.open=false});for(const a of m.querySelectorAll('a'))a.addEventListener('click',()=>{m.open=false});m.addEventListener('keydown',e=>{if(e.key==='Escape'&&m.open){m.open=false;m.querySelector('summary')?.focus();return}const st=e.key==='ArrowDown'?1:e.key==='ArrowUp'?-1:0;if(!st)return;e.preventDefault();m.open=true;const l=[...m.querySelectorAll('a')],at=l.indexOf(document.activeElement),s0=l.findIndex(a=>a.getAttribute('aria-current')==='true');l[at<0?Math.max(0,s0):(at+st+l.length)%l.length]?.focus()})}})()"#;
@@ -1007,7 +1044,7 @@ mod tests {
     }
 
     fn render(view: &BrowseView, item: Json) -> (String, Vec<String>) {
-        let page = Page { browse: Some(view), money_format: None, skips: RefCell::new(vec![]) };
+        let page = Page { browse: Some(view), money_format: None, skips: RefCell::new(vec![]), chrome: None };
         let mut out = String::new();
         draw(&item, Cx { page: &page, card: None }, &mut out);
         let skips = page.skips.borrow().clone();
@@ -1113,7 +1150,7 @@ mod tests {
 
     #[test]
     fn no_listing_writes_nothing() {
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]) };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None };
         let mut out = String::new();
         draw(&item("BlocksProductCount", r#""id":"c""#), Cx { page: &page, card: None }, &mut out);
         assert_eq!(out, "");

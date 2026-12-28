@@ -564,6 +564,8 @@ struct StoreRow {
     apps: Vec<String>,
     /// `store.apps` as parsed (`parseAppsSettings`), for the island apps.
     parsed_apps: islands::Apps,
+    /// `store.apps` as saved (the Blocks theme's blocks read app settings from it).
+    raw_apps: Json,
     email: Option<String>,
     phone: Option<String>,
 }
@@ -578,6 +580,7 @@ async fn store_row(tx: &Tx<'_>, store: Uuid) -> Result<Option<StoreRow>, AnyErr>
             prefs: r.get::<_, Option<Json>>(1).unwrap_or(Json::Null),
             apps: parsed_apps.installed.clone(),
             parsed_apps,
+            raw_apps: apps.clone().unwrap_or(Json::Null),
             email: r.get(3),
             phone: r.get(4),
         }
@@ -687,19 +690,30 @@ async fn render_in(
     // The page's own row. A missing one is a 404, which Next draws (its own not-found page, as
     // the plain route hands back `not-found`).
     let Some(own) = own_row(tx, &kind).await? else { return Ok(Err("not-found")) };
-    // Our native Blocks theme (a Puck tree of groups and blocks, `blocks/`). It can carry the
-    // imported theme's files too (a theme converted from one), so it is asked first.
-    if blocks::is_blocks_theme(&theme_settings) {
-        return blocks::page(tx, req, &kind, theme_id, &store.name, &own.suffix, force, ignored, started).await;
+    // Our native Blocks theme (a Puck tree of groups and blocks, `blocks/`), inside the imported
+    // theme's shell it was converted from (`layout/theme.liquid`). Collection pages only for now.
+    let blocks_theme = blocks::is_blocks_theme(&theme_settings);
+    if blocks_theme {
+        if !matches!(kind, Kind::Collection(_)) {
+            return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
+        }
+        if req.market.is_some() {
+            skip!("blocks:market");
+        }
     }
     // An imported theme, else one of our own one-file section themes (`crate::jinja::store`).
     let bundle = match load_theme_bundle(&***client, theme_id).await? {
         Some(b) => b,
+        // A Blocks theme with no imported shell draws our own (`themeToCss`): not ported yet.
+        None if blocks_theme => return Ok(Err("blocks:no-liquid-layout")),
         None => match crate::jinja::store::load_section_bundle(&***client, theme_id).await? {
             Some(b) => b,
             None => return Ok(Err("not-imported")),
         },
     };
+    if blocks_theme && bundle.layout.is_none() {
+        return Ok(Err("blocks:no-liquid-layout"));
+    }
     if bundle.layout.is_none() && !crate::jinja::render::is_section_theme(&bundle) {
         return Ok(Err("not-imported"));
     }
@@ -733,7 +747,16 @@ async fn render_in(
         _ => None,
     };
     // The collection page's data (`loadPlainCollection`), or why it is Next's.
+    // A Blocks theme's listing (`blocks-browse-view.ts`) and head (`generateMetadata`).
+    let mut blocks_listing = match &kind {
+        Kind::Collection(handle) if blocks_theme => match blocks::browse::load(tx, handle, req.query, req.origin, &store.name, money_format.as_deref()).await? {
+            Ok(l) => Some(l),
+            Err(why) => return Ok(Err(why)),
+        },
+        _ => None,
+    };
     let collection_page = match &kind {
+        Kind::Collection(_) if blocks_theme => None,
         Kind::Collection(handle) => match own::collection::load(tx, handle, req.query, req.origin, &store.name, money_format.as_deref(), pricing.is_some()).await? {
             Ok(c) => Some(c),
             Err(why) => return Ok(Err(why)),
@@ -759,6 +782,7 @@ async fn render_in(
             continue;
         }
         let suffix = match (&collection_page, &article_page) {
+            _ if key == template_key && blocks_listing.as_ref().is_some_and(|b| !b.suffix.is_empty()) => blocks_listing.as_ref().map_or("", |b| b.suffix.as_str()),
             (Some(c), _) if key == template_key => c.suffix.as_str(),
             (_, Some(a)) if key == template_key => a.suffix.as_str(),
             _ if key == template_key => own.suffix.as_str(),
@@ -772,6 +796,7 @@ async fn render_in(
                 let main = if kind == Kind::Search { "MainSearch" } else { "MainCart" };
                 serde_json::json!({ "content": [{ "type": main, "props": { "id": "main" } }] })
             }
+            None if blocks_theme => return Ok(Err(blocks::intern(format!("blocks:no-template:{key}")))),
             None => return Ok(Err("own-section")),
         };
         let items = template_items(&row);
@@ -792,7 +817,8 @@ async fn render_in(
         let first_search = if key == "search" { items.iter().position(|i| item_type(i) == "MainSearch") } else { None };
         let first_cart = if key == "cart" { items.iter().position(|i| item_type(i) == "MainCart") } else { None };
         let ours = |i: usize| [first_main, first_blog, first_collection, first_article, first_not_found, first_search, first_cart].contains(&Some(i));
-        if !items.iter().enumerate().all(|(i, item)| is_liquid(item) || ours(i) || OWN_SECTIONS.contains(&item_type(item))) {
+        // On a Blocks theme every block is ours (`blocks/`); it hands back what it cannot draw.
+        if !blocks_theme && !items.iter().enumerate().all(|(i, item)| is_liquid(item) || ours(i) || OWN_SECTIONS.contains(&item_type(item))) {
             skip!("own-section");
         }
         groups.push(Group { key, items });
@@ -830,7 +856,7 @@ async fn render_in(
     }
     // Image settings gain the media library's sizes (`attachImageMedia`), for our own sections.
     let mut urls = Vec::new();
-    for g in &groups {
+    for g in groups.iter().filter(|_| !blocks_theme) {
         for item in g.items.iter().filter(|i| !is_liquid(i)) {
             own::media::collect(item, &mut urls);
         }
@@ -881,6 +907,48 @@ async fn render_in(
             }
         }
     }
+    // The Blocks theme's blocks, each top-level one drawn in its place among the Liquid sections.
+    let mut blocks_parts: Option<document::BlocksParts> = None;
+    if let Some(listing) = blocks_listing.as_mut() {
+        // A Card image that scrubs through more pictures than the route loaded (Next's second load).
+        let want = blocks::card_data::pictures_wanted(&Json::Array(groups[0].items.clone()));
+        if want > blocks::card_data::COLLECTION_PICTURES && !listing.view.products.is_empty() {
+            let handles: Vec<String> = listing.view.products.iter().map(|p| p.handle.clone()).collect();
+            let more = blocks::card_data::load(tx, &handles, want).await?;
+            for p in listing.view.products.iter_mut() {
+                if let Some(m) = more.iter().find(|m| m.id == p.id) {
+                    p.images = m.images.clone();
+                }
+            }
+        }
+        let base = blocks::chrome::Base {
+            store_name: store.name.clone(),
+            origin: req.origin.to_string(),
+            path: req.path.to_string(),
+            query: req.query.to_string(),
+            cart_count: cart_data.item_count,
+            theme: theme_settings.clone(),
+            prefs: prefs.clone(),
+            apps: store.raw_apps.clone(),
+            headers: req.headers.clone(),
+            year: blocks::this_year(),
+        };
+        let chrome = blocks::chrome::Chrome::load(tx, base, &groups[2].items).await?;
+        let bpage = blocks::Page { browse: Some(&listing.view), money_format: money_format.as_deref(), skips: std::cell::RefCell::new(vec![]), chrome: Some(&chrome) };
+        let cx = blocks::Cx { page: &bpage, card: None };
+        for (gi, g) in groups.iter().enumerate() {
+            for (i, item) in g.items.iter().enumerate().filter(|(_, it)| !is_liquid(it)) {
+                let mut html = String::new();
+                blocks::draw(item, cx, &mut html);
+                own_html.insert(gi * 1_000_000 + i, html);
+            }
+        }
+        let skips = bpage.skips.borrow().clone();
+        for why in skips {
+            skip!(blocks::intern(why));
+        }
+        blocks_parts = Some(blocks::document_parts(&theme_settings, &listing.view, &chrome, &groups[1].items, &groups[2].items));
+    }
     // The product page's buy box: its data, or why it is Next's for now.
     let mut buy_box: Option<main_product::load::Loaded> = None;
     if let Kind::Product(handle) = &kind {
@@ -909,6 +977,7 @@ async fn render_in(
             }
         }
     }
+    // A Blocks CookieBanner draws nothing on the server: the page's own consent banner asks.
     let theme_banner = groups[2].items.iter().any(|i| i.pointer("/props/sectionType").and_then(Json::as_str) == Some("cookie-banner"));
 
     // `/collections/all/` is the same page as `/collections/all` to the theme (Next's `request.path` has no slash).
@@ -1244,8 +1313,9 @@ async fn render_in(
         page_no,
         own_css: own::css(own_pieces),
         blog: blog_page.map(|b| b.seo),
-        collection: collection_page.map(|c| c.seo),
+        collection: collection_page.map(|c| c.seo).or(blocks_listing.map(|b| b.seo)),
         own_page,
+        blocks: blocks_parts,
     };
     let body = doc.html();
 
@@ -1316,6 +1386,20 @@ mod tests {
         assert!(!embed_on_for(&installed, Some(&on), "search"));
         // The product page writes it in the buy box either way.
         assert!(!embed_on_for(&installed, Some(&off), "product"));
+    }
+
+    /// Waimers' live Blocks theme: Quantity breaks on by default, EMI on with "On product cards"
+    /// off. Neither draws on a listing, so a collection page is not handed back for them.
+    #[test]
+    fn waimers_embeds_keep_collection_pages() {
+        let installed = vec!["quantity-breaks".to_string(), "emi-pay-later".to_string(), "reviews".to_string()];
+        let live = serde_json::json!({
+            "loyalty/Widget": {"enabled": false},
+            "reviews/FloatingTab": {"enabled": false},
+            "emi-pay-later/Offers": {"enabled": true, "settings": {"onCards": false, "underPrice": true}}
+        });
+        assert!(!embed_on_for(&installed, Some(&live), "collection"));
+        assert!(!embed_on_for(&installed, Some(&live), "product"));
     }
 
     #[test]

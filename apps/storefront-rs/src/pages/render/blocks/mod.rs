@@ -17,21 +17,25 @@
 pub mod browse;
 pub mod card;
 pub mod card_data;
+pub mod chrome;
+pub mod footer;
+pub mod footer_leaves;
+pub mod footer_popup;
+pub mod header;
+pub mod header_icons;
+pub mod header_kit;
+pub mod header_menu;
+pub mod header_script;
 pub mod html;
+pub mod kit_section;
 pub mod layout;
+pub mod scheme;
 
-use crate::pages::data::db::Tx;
-use crate::pages::routes::Kind;
-use crate::AnyErr;
-use axum::body::Body;
-use axum::http::{header, StatusCode};
-use axum::response::Response;
 use html::{esc, leaf_box, Style};
 use serde_json::Value as Json;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::{Mutex, OnceLock};
-use uuid::Uuid;
 
 pub type Props = serde_json::Map<String, Json>;
 
@@ -139,6 +143,8 @@ pub struct Page<'a> {
     pub money_format: Option<&'a str>,
     /// Block types with no writer, in the order met.
     pub skips: RefCell<Vec<String>>,
+    /// The header and footer groups' store data (None in unit tests of the main section).
+    pub chrome: Option<&'a chrome::Chrome>,
 }
 
 /// The render context of one block: the page, and the product card it sits in (if any).
@@ -171,7 +177,7 @@ pub struct Writer {
 }
 
 fn writer(kind: &str) -> Option<Writer> {
-    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind))
+    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind))
 }
 
 /// `isHiddenBlock`.
@@ -275,7 +281,7 @@ pub fn block_defaults(own: Json, colour_keys: &[&str], padding: bool) -> Json {
 }
 
 /// A skip reason as a `&'static str` (each block type's reason is made once).
-fn intern(s: String) -> &'static str {
+pub fn intern(s: String) -> &'static str {
     static SET: OnceLock<Mutex<HashSet<&'static str>>> = OnceLock::new();
     let mut set = SET.get_or_init(Default::default).lock().unwrap();
     if let Some(x) = set.get(s.as_str()) {
@@ -292,115 +298,105 @@ pub fn is_blocks_theme(settings: &Json) -> bool {
 }
 
 /// The drawn page: its main section(s) and groups, and the blocks it could not draw.
-pub struct Drawn {
-    pub header: String,
-    pub main: String,
-    pub footer: String,
-    pub skips: Vec<String>,
+/// This year as the server's clock reads it (`new Date().getFullYear()` on Next's server, UTC).
+pub fn this_year() -> i32 {
+    use chrono::Datelike;
+    chrono::Utc::now().year()
 }
 
-/// One template's visible top-level sections drawn (`renderTemplate`).
-fn draw_template(items: &[Json], cx: Cx<'_>) -> String {
-    let mut out = String::new();
-    for item in items {
-        draw(item, cx, &mut out);
+/// The page-wide stylesheet the blocks are drawn for. Next's page links its own per-page sheet
+/// (`/api/page-styles/<build>/<units>.css`); Rust does not know the build's numbering, so it links
+/// the whole current sheet, which Next serves for any version (`now`). `RS_BLOCKS_STYLESHEETS`
+/// (comma-separated) replaces it, e.g. on localhost where Next serves the sheet as dev chunks.
+fn stylesheets() -> Vec<String> {
+    match std::env::var("RS_BLOCKS_STYLESHEETS") {
+        Ok(v) if !v.trim().is_empty() => v.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
+        _ => vec!["/api/page-styles/now/all.css".to_string()],
     }
-    out
 }
 
-/// A page on a Blocks theme, or why Next draws it. Phase 1 draws collection pages; every other
-/// kind hands back `blocks:page:<kind>`. With `force` (local parity runs) every reason is put in
-/// `ignored` and the page is drawn with the blocks it can draw.
-#[allow(clippy::too_many_arguments)]
-pub async fn page(
-    tx: &Tx<'_>,
-    req: &super::PageRequest<'_>,
-    kind: &Kind,
-    theme_id: Uuid,
-    store_name: &str,
-    own_suffix: &str,
-    force: bool,
-    ignored: &mut Vec<&'static str>,
-    started: std::time::Instant,
-) -> Result<Result<Response, &'static str>, AnyErr> {
-    macro_rules! skip {
-        ($r:expr) => {{
-            let r: &'static str = $r;
-            if force {
-                ignored.push(r);
-            } else {
-                return Ok(Err(r));
-            }
-        }};
+/// The literal `SCHEME_BRIDGE_VARS` (`@commerce/core` blocks-tokens.ts) as declarations.
+const SCHEME_BRIDGE: &str = "--background:var(--color-bg);--foreground:var(--color-ink);--muted-foreground:var(--color-muted);--muted:var(--color-surface);--primary:var(--color-brand);--primary-foreground:var(--color-on-brand);--border:var(--color-line);--input:var(--color-line);--ring:var(--color-accent);--button:var(--color-button,var(--color-brand));--button-foreground:var(--color-on-button,var(--color-on-brand))";
+
+/// `[data-slot=product-card]` titles stay put inside an imported theme (`CARD_TITLE_STILL`).
+const CARD_TITLE_STILL: &str = "[data-slot=product-card] h3,[data-slot=product-card] .heading-rise__inner{translate:none!important}";
+
+/// `rem(px)` of blocks-tokens.ts: `Number((px / 16).toFixed(4))` + `rem`.
+fn token_rem(px: f64) -> String {
+    format!("{}rem", html::fixed4(px / 16.0))
+}
+
+/// `solidButtonVars(scheme)`.
+fn solid_button(s: &Json) -> String {
+    let Some(solid) = s.get("solidButton").and_then(Json::as_str).filter(|v| !v.is_empty()) else { return String::new() };
+    let on = s.get("solidButtonText").and_then(Json::as_str).or_else(|| s.get("buttonText").and_then(Json::as_str)).unwrap_or("");
+    format!("--color-button:{solid};--color-on-button:{on}")
+}
+
+/// `blocksShellCss(theme)`: the Blocks tokens inside the imported theme's shell, or None.
+pub fn shell_css(theme: &Json) -> Option<String> {
+    let b = theme.get("blocks")?;
+    if b.get("useSchemes") != Some(&Json::Bool(true)) {
+        return None;
     }
-    let Kind::Collection(handle) = kind else {
-        return Ok(Err(intern(format!("blocks:page:{}", super::page_kind_name(kind)))));
-    };
-    if req.market.is_some() {
-        skip!("blocks:market");
+    let num = |k: &str| b.get(k).and_then(Json::as_f64);
+    let mut root: Vec<String> = vec![];
+    if let Some(r) = num("radius") {
+        root.push(format!("--radius:{}", token_rem(r)));
     }
-    let money_format = crate::pages::data::source::money_format(tx).await?;
-    let mut loaded = match browse::load(tx, handle, req.query, req.origin, store_name, money_format.as_deref()).await? {
-        Ok(l) => l,
-        Err(why) => return Ok(Err(why)),
-    };
-    let suffix = if loaded.suffix.is_empty() { own_suffix.to_string() } else { loaded.suffix.clone() };
-    let mut groups: Vec<Vec<Json>> = Vec::new();
-    for key in ["collection", "header", "footer"] {
-        let sfx = if key == "collection" { suffix.as_str() } else { "" };
-        match super::template_row(tx, theme_id, key, sfx).await? {
-            Some(row) => groups.push(super::template_items(&row)),
-            // No stored row: Next draws the Blocks theme's code default (`blocksPageTemplate`).
-            None => {
-                skip!(intern(format!("blocks:no-template:{key}")));
-                groups.push(vec![]);
-            }
+    if let Some(w) = num("borderWidth") {
+        root.push(format!("--border-width:{}", token_rem(w)));
+    }
+    if let Some(w) = num("wideWidth").filter(|w| *w != 0.0) {
+        root.push(format!("--bk-wide:{}", token_rem(w)));
+    }
+    if let Some(w) = num("wideSides").filter(|w| *w != 0.0) {
+        root.push(format!("--bk-wide-sides:clamp(1rem,{}vw,{})", html::fixed4(w / 16.0), token_rem(w)));
+    }
+    let schemes: Vec<&Json> = theme.get("schemes").and_then(Json::as_array).map(|a| a.iter().collect()).unwrap_or_default();
+    let light_id = theme.get("lightScheme").and_then(Json::as_str).unwrap_or("");
+    let light = schemes.iter().find(|s| s.get("id").and_then(Json::as_str) == Some(light_id)).or(schemes.first());
+    if let Some(l) = light {
+        let v = solid_button(l);
+        if !v.is_empty() {
+            root.push(v);
         }
     }
-    // `picturesWanted`: a Card image that scrubs through more pictures than the route loaded gets
-    // the cards loaded again with that many, and their pictures swapped in.
-    let want = card_data::pictures_wanted(&Json::Array(groups[0].clone()));
-    if want > card_data::COLLECTION_PICTURES && !loaded.view.products.is_empty() {
-        let handles: Vec<String> = loaded.view.products.iter().map(|p| p.handle.clone()).collect();
-        let more = card_data::load(tx, &handles, want).await?;
-        for p in loaded.view.products.iter_mut() {
-            if let Some(m) = more.iter().find(|m| m.id == p.id) {
-                p.images = m.images.clone();
-            }
+    let ids: Vec<String> = schemes.iter().filter_map(|s| s.get("id").and_then(Json::as_str)).map(|id| format!(".color-{id}")).collect();
+    let mut css = format!(":root{{{SCHEME_BRIDGE};{}}}", root.join(";"));
+    if !ids.is_empty() {
+        css.push_str(&format!("{}{{{SCHEME_BRIDGE}}}", ids.join(",")));
+    }
+    for s in &schemes {
+        let v = solid_button(s);
+        if let (false, Some(id)) = (v.is_empty(), s.get("id").and_then(Json::as_str)) {
+            css.push_str(&format!(".color-{id}{{{v}}}"));
         }
     }
-    let page = Page { browse: Some(&loaded.view), money_format: money_format.as_deref(), skips: RefCell::new(vec![]) };
-    let cx = Cx { page: &page, card: None };
-    let drawn = Drawn {
-        main: draw_template(&groups[0], cx),
-        header: draw_template(&groups[1], cx),
-        footer: draw_template(&groups[2], cx),
-        skips: page.skips.borrow().clone(),
-    };
-    for s in &drawn.skips {
-        skip!(intern(s.clone()));
+    css.push_str(CARD_TITLE_STILL);
+    Some(css)
+}
+
+/// `emiRootAttrs(theme)`.
+fn emi_root_attrs(theme: &Json) -> Vec<(String, String)> {
+    let state = theme.pointer("/appEmbeds/emi-pay-later~1Offers");
+    let on = state.and_then(|s| s.get("enabled")) == Some(&Json::Bool(true));
+    let setting = |k: &str| on && state.and_then(|s| s.pointer(&format!("/settings/{k}"))) != Some(&Json::Bool(false));
+    vec![
+        ("data-card-emi".into(), if setting("onCards") { "on" } else { "off" }.into()),
+        ("data-emi-price".into(), if setting("underPrice") { "on" } else { "off" }.into()),
+    ]
+}
+
+/// The document's Blocks parts: stylesheets + tokens in the head, `<html>` attributes, scripts.
+pub fn document_parts(theme: &Json, view: &BrowseView, chrome: &chrome::Chrome, header_items: &[Json], footer_items: &[Json]) -> super::document::BlocksParts {
+    let mut head: String = stylesheets().iter().map(|h| format!("<link rel=\"stylesheet\" href=\"{}\">", esc(h))).collect();
+    if let Some(css) = shell_css(theme) {
+        head.push_str(&format!("<style>{css}</style>"));
     }
-    // Phase 1: a bare document around the drawn groups (the theme's head, tokens and stylesheet
-    // come with phase 2); only parity runs see it, as every live header still hands back.
-    let body = format!(
-        "<!DOCTYPE html><html lang=\"en\"><head><meta charSet=\"utf-8\"/><title>{}</title><link rel=\"canonical\" href=\"{}\"/></head><body>{}<main id=\"MainContent\" data-section-files=\"\" tabindex=\"-1\" role=\"main\">{}</main>{}{}</body></html>",
-        esc(&loaded.title),
-        esc(&loaded.canonical),
-        drawn.header,
-        drawn.main,
-        drawn.footer,
-        browse::script(&loaded.view),
-    );
-    let mut res = Response::builder()
-        .status(StatusCode::OK)
-        .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
-        .header(header::CACHE_CONTROL, "private, no-cache, no-store, max-age=0")
-        .header("x-rs-render-ms", format!("{:.1}", started.elapsed().as_secs_f64() * 1000.0))
-        .header("x-rs-blocks", "1");
-    if !ignored.is_empty() {
-        res = res.header("x-rs-ignored", ignored.join(","));
-    }
-    Ok(Ok(res.body(Body::from(body)).unwrap()))
+    let client = header::client_data(&[header_items, footer_items], Some(chrome));
+    let scripts = vec![browse::script_body(view), header::script(&client), footer::script_body(&[header_items, footer_items])];
+    super::document::BlocksParts { head, html_attrs: emi_root_attrs(theme), scripts: scripts.into_iter().filter(|s| !s.is_empty()).collect() }
 }
 
 #[cfg(test)]
@@ -409,7 +405,7 @@ mod tests {
     use serde_json::json;
 
     fn render(item: Json) -> (String, Vec<String>) {
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]) };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None };
         let mut out = String::new();
         draw(&item, Cx { page: &page, card: None }, &mut out);
         let skips = page.skips.borrow().clone();

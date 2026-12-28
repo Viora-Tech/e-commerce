@@ -304,3 +304,24 @@ states and paging is **byte-equal** with React's server HTML on 12 local pages
 `blocks:<Type>`; the header and footer (BlocksHeader, BlocksFooter, KitSection, MobileDock,
 SignupPopup, CookieBanner) are not ported yet, so no live page is drawn by Rust. Other page kinds
 hand back `blocks:page:<kind>`. Details: `docs/handoff/changes/2026-12-28-rust-blocks-renderer-phase1.md`.
+
+## Blocks theme pages (28 Dec, phase 2: whole collection page)
+
+Rust now draws the whole collection page on a Blocks theme that sits in an imported shell
+("Waimers native v2"): the Liquid layout (head, before-header, after-footer), the header group
+(KitSection announcement bar, BlocksHeader with menu bar, phone menu, logo, search panel, cart,
+KitDropdown/KitMenuRow/KitMarketPicker), the main section, the footer group (newsletter
+KitSection, BlocksFooter with menus, payment marks, copyright, MobileDock, three SignupPopups;
+CookieBanner writes nothing, as React's server HTML) and React's head (title, description,
+absolute canonical, `noindex, follow` on filtered/sorted views, share tags as React writes them,
+`collectionGraph`). `own_pages.py --blocks --whole --waimers-embeds` (Rust NOT in parity mode, EMI
+installed with cards off and Quantity breaks on, as live): 12/12 pages with every block node,
+the head's SEO tags and the JSON-LD equal; 2/2 hand-backs as expected. Normalised on purpose:
+React's `useId` ids and its server-action newsletter forms (the plain page posts to
+`/theme-actions/newsletter`). Stylesheet: `/api/page-styles/now/all.css` (the whole current
+sheet; `RS_BLOCKS_STYLESHEETS` replaces it) plus `blocksShellCss`. Interactivity is small plain
+scripts bound by `data-slot` (`browse.rs`, `header_script.rs`, `footer.rs`); headless Chrome
+check passed for the filter drawer, a filter tick, the sort menu, the search panel and the dropdown.
+Still Next's: other page kinds (`blocks:page:<kind>`), markets (`blocks:market`), a Blocks theme
+with no imported shell (`blocks:no-liquid-layout`). Details:
+`docs/handoff/changes/2026-12-28-rust-blocks-renderer-phase2.md`.

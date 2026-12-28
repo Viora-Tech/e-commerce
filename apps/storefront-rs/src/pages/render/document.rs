@@ -158,6 +158,19 @@ pub struct Document<'a> {
     /// A page our own writer draws whole or in its main section (an article, the collections
     /// list, the 404): its head.
     pub own_page: Option<super::own::OwnSeo>,
+    /// A page of our native Blocks theme (`blocks/`): its stylesheets and scripts.
+    pub blocks: Option<BlocksParts>,
+}
+
+/// What a Blocks theme page adds to the document. Its blocks are drawn with the real stylesheet,
+/// so the compat rules for imported themes (`THEME_COMPAT_CSS`) are left out.
+pub struct BlocksParts {
+    /// The stylesheet links and the theme's Blocks tokens (`BlocksShellStyle`), in the head.
+    pub head: String,
+    /// `emiRootAttrs(theme)` on `<html>`.
+    pub html_attrs: Vec<(String, String)>,
+    /// The blocks' small scripts (bodies, no tag), after the footer.
+    pub scripts: Vec<String>,
 }
 
 struct Seo {
@@ -168,6 +181,11 @@ struct Seo {
     noindex: bool,
     /// `noindex, follow` when the page is otherwise indexable (a filtered collection view).
     noindex_follow: bool,
+}
+
+/// The alt text of a share picture by its address.
+fn _alt_of<'a>(images: &'a [(String, String)], url: &str) -> &'a str {
+    images.iter().find(|(u, _)| u == url).map_or("", |(_, a)| a.as_str())
 }
 
 /// `consentRegion` / `requestRegion`.
@@ -629,6 +647,11 @@ impl Document<'_> {
         let mut main_attrs = l.main_attrs.clone();
         main_attrs.shift_remove("id");
         main_attrs.shift_remove("tabindex");
+        // `sectionFilesAttr`: a page whose sections use our section files (the error screen reads it).
+        if self.blocks.is_some() {
+            main_attrs.shift_insert(0, "data-section-files".into(), String::new());
+        }
+        let blocks_scripts: String = self.blocks.iter().flat_map(|b| b.scripts.iter()).map(|js| format!("<script{n}>{js}</script>")).collect();
         let body = [
             format!("<body{}>", attrs(&l.body_attrs)),
             l.before_header.clone(),
@@ -650,6 +673,7 @@ impl Document<'_> {
             if self.own_css.contains(".browse__filters") { format!("<script{n}>{}</script>", super::own::collection::ISLAND) } else { String::new() },
             "</main>".into(),
             self.footer.clone(),
+            blocks_scripts,
             l.after_footer.clone(),
             self.apps.embeds.clone(),
             self.apps.launcher.clone(),
@@ -657,7 +681,8 @@ impl Document<'_> {
             "</body></html>".into(),
         ]
         .concat();
-        let our_fonts = our_fonts_href(&format!("{THEME_COMPAT_CSS}{}{body}", l.head), &format!("{} {}", self.fonts_href.unwrap_or(""), l.head));
+        let compat = if self.blocks.is_some() { "" } else { THEME_COMPAT_CSS };
+        let our_fonts = our_fonts_href(&format!("{compat}{}{body}", l.head), &format!("{} {}", self.fonts_href.unwrap_or(""), l.head));
 
         let origin = self.origin;
         let images = self.share_images();
@@ -667,11 +692,17 @@ impl Document<'_> {
             && p.pointer("/indexing/searchEngines").and_then(Json::as_bool).unwrap_or(true)
             && !seo.noindex;
         let desc = seo.description.as_deref();
+        let blocks_title = match (&self.blocks, &self.collection) {
+            (Some(_), Some(c)) => Some(c.title.clone()),
+            _ => None,
+        };
+        let share_title: &str = blocks_title.as_deref().unwrap_or(&seo.title);
         let mut head: Vec<String> = vec![
             "<meta charset=\"utf-8\">".into(),
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">".into(),
-            format!("<style>{THEME_COMPAT_CSS}</style>"),
+            if self.blocks.is_some() { String::new() } else { format!("<style>{THEME_COMPAT_CSS}</style>") },
             self.own_css.clone(),
+            self.blocks.as_ref().map(|b| b.head.clone()).unwrap_or_default(),
             format!("<title>{}</title>", escape_html(&seo.title)),
             meta("description", desc, "name"),
             if seo.canonical.is_empty() { String::new() } else { format!("<link rel=\"canonical\" href=\"{}\">", escape_html(&format!("{origin}{}", seo.canonical))) },
@@ -687,8 +718,10 @@ impl Document<'_> {
             meta("facebook-domain-verification", Some(s(p, "/verification/meta")), "name"),
             meta("p:domain_verify", Some(s(p, "/verification/pinterest")), "name"),
             meta("og:type", Some(if self.product.is_some() { "product" } else { self.own_page.as_ref().map_or("website", |o| o.og_type) }), "property"),
-            meta("og:site_name", Some(self.store_name), "property"),
-            meta("og:title", Some(&seo.title), "property"),
+            // A Blocks page is React's page: its own `openGraph` replaces the layout's (no site name)
+            // and its share title is the page's own, without the store name.
+            if self.blocks.is_some() { String::new() } else { meta("og:site_name", Some(self.store_name), "property") },
+            meta("og:title", Some(share_title), "property"),
             meta("og:description", desc, "property"),
             if seo.canonical.is_empty() { String::new() } else { meta("og:url", Some(&format!("{origin}{}", seo.canonical)), "property") },
         ];
@@ -696,11 +729,19 @@ impl Document<'_> {
             head.push(meta("og:image", Some(&absolute(u, origin)), "property"));
             head.push(meta("og:image:alt", Some(alt), "property"));
         }
-        head.push(meta("twitter:card", Some(if images.is_empty() { "summary" } else { "summary_large_image" }), "name"));
-        head.push(meta("twitter:title", Some(&seo.title), "name"));
+        // A Blocks page is React's: a large card only for the collection's own picture.
+        let large = match (&self.blocks, &self.collection) {
+            (Some(_), Some(c)) => c.images.is_some(),
+            _ => !images.is_empty(),
+        };
+        head.push(meta("twitter:card", Some(if large { "summary_large_image" } else { "summary" }), "name"));
+        head.push(meta("twitter:title", Some(share_title), "name"));
         head.push(meta("twitter:description", desc, "name"));
         for (u, _) in &images {
             head.push(meta("twitter:image", Some(&absolute(u, origin)), "name"));
+            if self.blocks.is_some() {
+                head.push(meta("twitter:image:alt", Some(_alt_of(&images, u)), "name"));
+            }
         }
         if let Some(ps) = &self.product {
             head.push(ps.extra_head.clone());
@@ -739,6 +780,9 @@ impl Document<'_> {
         let own = self.headers.get("x-market-own-countries").and_then(|v| v.to_str().ok());
         let lang = super::merchant_ld::theme_html_lang(l.html_attrs.get("lang").map(String::as_str), self.lang, own);
         html_attrs.insert("lang".into(), lang);
+        for (k, v) in self.blocks.iter().flat_map(|b| b.html_attrs.iter()) {
+            html_attrs.insert(k.clone(), v.clone());
+        }
         let _ = &self.page_title;
         let doc = format!("<!DOCTYPE html><html{}><head>{}</head>{body}", attrs(&html_attrs), head.concat());
         if self.unbundled {

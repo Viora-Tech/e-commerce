@@ -170,9 +170,9 @@ fn scheme_id(v: Option<&str>) -> bool {
 }
 
 fn group(p: &Props, cx: Cx<'_>, out: &mut String) {
-    if scheme_id(s(p, "scheme")) {
-        // `schemeBox` paints with the scheme's class and bridge variables: not ported yet.
-        cx.skip("BlocksGroup:scheme");
+    if scheme_id(s(p, "scheme")) || super::scheme::is_scheme(p.get("scheme")) {
+        // `schemeBox` paints with the scheme's class and bridge variables (scheme.rs).
+        super::scheme::group(p, cx, out);
         return;
     }
     let card = surface(s(p, "surface"));
@@ -650,7 +650,7 @@ mod tests {
     }
 
     fn render(item: Json, v: Option<&BrowseView>) -> (String, Vec<String>) {
-        let page = Page { browse: v, money_format: None, skips: RefCell::new(vec![]) };
+        let page = Page { browse: v, money_format: None, skips: RefCell::new(vec![]), chrome: None };
         let mut out = String::new();
         draw(&item, Cx { page: &page, card: None }, &mut out);
         let skips = page.skips.borrow().clone();

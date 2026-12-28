@@ -160,6 +160,171 @@ def blocks_section(doc):
     return section(doc, doc[start:i])
 
 
+# ---- whole-page comparison of a Blocks page (`--blocks --whole`) ----
+
+TREE_VOID = VOID | {"area", "base", "col", "embed", "param", "track", "wbr", "use", "stop", "ellipse"}
+
+
+class Tree(HTMLParser):
+    """The document as nested `[tag, attrs, children]` lists (text as strings), comments dropped."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.root = ["#root", {}, []]
+        self.stack = [self.root]
+
+    def handle_starttag(self, tag, attrs):
+        node = [tag, dict((k, v or "") for k, v in attrs), []]
+        self.stack[-1][2].append(node)
+        if tag not in TREE_VOID:
+            self.stack.append(node)
+
+    def handle_startendtag(self, tag, attrs):
+        self.stack[-1][2].append([tag, dict((k, v or "") for k, v in attrs), []])
+
+    def handle_endtag(self, tag):
+        for i in range(len(self.stack) - 1, 0, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                return
+
+    def handle_data(self, data):
+        self.stack[-1][2].append(data)
+
+
+def tree(html):
+    t = Tree()
+    t.feed(html)
+    t.close()
+    return t.root
+
+
+def find(node, tag):
+    for c in node[2]:
+        if isinstance(c, list):
+            if c[0] == tag:
+                return c
+            f = find(c, tag)
+            if f:
+                return f
+    return None
+
+
+def flat(node):
+    """A node back as HTML in canonical form (sorted attributes, no hooks/nonce, no scripts)."""
+    if isinstance(node, str):
+        return node
+    tag, attrs, kids = node
+    if tag in ("script", "style", "link", "template", "noscript", "meta"):
+        return ""
+    # React's server-action forms carry hidden `$ACTION_*` fields and `action=""`; the plain page
+    # posts to the newsletter route instead. React's `useId` ids count the whole page tree; the
+    # plain page writes ids from block ids. Both are read as the same here.
+    if tag == "input" and attrs.get("name", "").startswith("$ACTION"):
+        return ""
+    attrs = dict(attrs)
+    if tag == "form":
+        attrs.pop("action", None)
+    for k in ("id", "for", "aria-controls", "aria-describedby", "aria-labelledby", "htmlFor"):
+        if k in attrs and (re.fullmatch(r"_R_\w+_", attrs[k]) or re.match(r"(bk|sp)-", attrs[k]) or "_R_" in attrs[k]):
+            attrs[k] = "ID"
+    a = "".join(f' {k}="{v}"' for k, v in sorted(attrs.items()) if k not in HOOKS and k != "nonce")
+    inner = "".join(flat(k) for k in kids)
+    return f"<{tag}{a}>" if tag in TREE_VOID else f"<{tag}{a}>{inner}</{tag}>"
+
+
+def body_nodes(doc):
+    """The body's top-level nodes, the imported shell's `display: contents` slots opened up, the
+    page's `<main>` replaced by its children, whitespace and dropped tags left out."""
+    body = find(tree(doc), "body") or ["body", {}, []]
+    out = []
+
+    def walk(kids):
+        for k in kids:
+            if isinstance(k, str):
+                if k.strip():
+                    out.append(("text", k.strip()))
+                continue
+            tag, attrs = k[0], k[1]
+            if tag == "div" and "data-liquid-slot" in attrs:
+                walk(k[2])
+            elif tag == "div" and "hidden" in attrs and not any(isinstance(x, list) for x in k[2]):
+                continue
+            elif tag == "main":
+                out.append(("main", "<main>"))
+                walk(k[2])
+                out.append(("main", "</main>"))
+            else:
+                h = flat(k)
+                if h:
+                    blocky = "data-block-id" in h or "mobile-dock" in h or "signup-popup" in h
+                    out.append(("block" if blocky else "shell", h))
+
+    walk(body[2])
+    return out
+
+
+def seo_bits(doc):
+    """The head's SEO tags as a sorted list, and the page's JSON-LD (parsed)."""
+    bits = []
+    for m in re.finditer(r"<(title)>(.*?)</title>|<meta ([^>]*)>|<link ([^>]*rel=\"(?:canonical|icon)\"[^>]*)>", doc, re.S):
+        if m.group(1):
+            bits.append(("title", m.group(2)))
+            continue
+        raw = m.group(3) or m.group(4)
+        attrs = dict(re.findall(r'([\w:.-]+)="([^"]*)"', raw))
+        if m.group(3):
+            key = attrs.get("name") or attrs.get("property")
+            if key and key not in ("viewport", "next-size-adjust", "sentry-trace", "baggage") and not key.startswith("koomerce"):
+                bits.append((key, attrs.get("content", "")))
+        else:
+            bits.append(("link:" + attrs.get("rel", ""), attrs.get("href", "")))
+    lds = []
+    for m in re.finditer(r'<script type="application/ld\+json"[^>]*>(.*?)</script>', doc, re.S):
+        try:
+            lds.append(json.loads(m.group(1)))
+        except ValueError:
+            lds.append(m.group(1))
+    return sorted(set(bits)), lds
+
+
+def compare_whole(rb, nb):
+    """(verdict, notes): Blocks nodes equal, shell nodes counted, head and JSON-LD side by side."""
+    import difflib
+
+    notes = []
+    rn, nn = body_nodes(rb), body_nodes(nb)
+    rblocks = [h for k, h in rn if k in ("block", "main")]
+    nblocks = [h for k, h in nn if k in ("block", "main")]
+    equal_blocks = rblocks == nblocks
+    if not equal_blocks:
+        sm = difflib.SequenceMatcher(None, rblocks, nblocks, autojunk=False)
+        for op, i1, i2, j1, j2 in sm.get_opcodes():
+            if op == "equal":
+                continue
+            x = "".join(rblocks[i1:i2])
+            y = "".join(nblocks[j1:j2])
+            cx, cy = show(canon(x)), show(canon(y))
+            d = first_diff(cx, cy)
+            notes.append(f"blocks {op} rust[{i1}:{i2}] next[{j1}:{j2}] at token {d}: rust {cx[max(0, (d or 0) - 2):(d or 0) + 3]} | next {cy[max(0, (d or 0) - 2):(d or 0) + 3]}")
+            if len(notes) > 4:
+                break
+    rshell = [h for k, h in rn if k == "shell"]
+    nshell = [h for k, h in nn if k == "shell"]
+    shell_same = sum(1 for h in rshell if h in nshell)
+    notes.append(f"shell nodes (imported theme's before-header / after-footer): rust {len(rshell)}, next {len(nshell)}, same {shell_same}")
+    rs, rl = seo_bits(rb)
+    ns, nl = seo_bits(nb)
+    if rs != ns:
+        notes.append("head only rust: " + repr(sorted(set(rs) - set(ns))))
+        notes.append("head only next: " + repr(sorted(set(ns) - set(rs))))
+    ld_same = rl == nl
+    if not ld_same:
+        notes.append(f"json-ld differs: rust {json.dumps(rl)[:300]} | next {json.dumps(nl)[:300]}")
+    verdict = "EQUAL" if equal_blocks and ld_same else "DIFF"
+    return verdict, notes, rs == ns
+
+
 def blocks_cases():
     handles = whole.sql(
         f"""select c.handle from collection c where c.store_id='{whole.STORE}' and c.status='active'
@@ -217,6 +382,8 @@ def main():
     ap.add_argument("--only")
     ap.add_argument("--breaks-off", action="store_true", help="switch the quantity-breaks embed off (default: as the local copy has it)")
     ap.add_argument("--blocks", action="store_true", help="collection pages on the Blocks theme (Rust in parity mode)")
+    ap.add_argument("--whole", action="store_true", help="with --blocks: the whole page (header, main, footer, head, JSON-LD), Rust NOT in parity mode")
+    ap.add_argument("--waimers-embeds", action="store_true", help="with --blocks: the EMI app installed and its embed on with cards off, Quantity breaks on (as live)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     before = whole.snapshot()
@@ -224,7 +391,7 @@ def main():
     # (see pages-progress.md): switched off for the run, put back exactly after.
     markets = whole.sql(f"select json_agg(json_build_object('id', id, 'p', is_primary, 'e', enabled) order by id) from market where store_id = '{whole.STORE}'")[0]
     markets = json.loads(markets) if markets else []
-    blocks_before = whole.sql(f"select row_to_json(t) from (select role, updated_at, published_at from theme where id = '{BLOCKS_THEME}') t")[0]
+    blocks_before = whole.sql(f"select row_to_json(t) from (select role, settings, updated_at, published_at from theme where id = '{BLOCKS_THEME}') t")[0]
     results = []
     try:
         whole.sql(f"update market set is_primary = false, enabled = false where store_id = '{whole.STORE}';")
@@ -238,6 +405,13 @@ update theme set role = 'main', settings = {embed} where id = '{BLOCKS_THEME if 
 update store set preferences = {whole.lit(p)} where id = '{whole.STORE}';
 """
         )
+        if a.blocks and a.waimers_embeds:
+            whole.sql(
+                f"""
+update store set apps = jsonb_set(coalesce(apps, '{{}}'::jsonb), '{{installed}}', (select to_jsonb(array(select distinct x from jsonb_array_elements_text(coalesce(apps->'installed', '[]'::jsonb) || '["emi-pay-later","quantity-breaks"]'::jsonb) x)))) where id = '{whole.STORE}';
+update theme set settings = jsonb_set(jsonb_set(settings, '{{appEmbeds,emi-pay-later/Offers}}', '{{"enabled":true,"settings":{{"onCards":false,"underPrice":true}}}}'::jsonb, true), '{{appEmbeds,quantity-breaks/Offer}}', '{{"enabled":true,"settings":{{}}}}'::jsonb, true) where id = '{BLOCKS_THEME}';
+"""
+            )
         for name, path, cookie, opener, must_draw in blocks_cases() if a.blocks else cases():
             if a.only and a.only not in name:
                 continue
@@ -258,7 +432,15 @@ update store set preferences = {whole.lit(p)} where id = '{whole.STORE}';
                     row["verdict"] = f"RUST DID NOT DRAW ({rs} {skip})"
                 else:
                     x, y = (blocks_section(rb), blocks_section(nb)) if a.blocks else (section(rb, opener), section(nb, opener))
-                    if x is None or y is None:
+                    if a.whole:
+                        verdict, notes, head_same = compare_whole(rb, nb)
+                        row["verdict"] = verdict
+                        row["notes"] = notes
+                        row["head_same"] = head_same
+                        for side, body in (("rust", rb), ("next", nb)):
+                            with open(os.path.join(a.out, f"{safe}.{side}.html"), "w", encoding="utf-8") as f:
+                                f.write(body)
+                    elif x is None or y is None:
                         row["verdict"] = f"SECTION MISSING (rust {x is not None}, next {y is not None})"
                     else:
                         cx, cy = canon(x), canon(y)
@@ -283,6 +465,8 @@ update store set preferences = {whole.lit(p)} where id = '{whole.STORE}';
                 row["ignored"] = row_ignored
             results.append(row)
             print(f"{name:34} next {ns} rust {rs} {skip:24} {row['verdict']}", flush=True)
+            for note in row.get("notes", []):
+                print("   ", note[:900])
             if row.get("at"):
                 print("   rust:", row["at"]["rust"])
                 print("   next:", row["at"]["next"])
@@ -293,7 +477,7 @@ update store set preferences = {whole.lit(p)} where id = '{whole.STORE}';
         if a.blocks and blocks_before:
             b = json.loads(blocks_before)
             whole.sql(
-                f"update theme set role = '{b['role']}', updated_at = '{b['updated_at']}', published_at = {('null' if b['published_at'] is None else repr(b['published_at']))} where id = '{BLOCKS_THEME}';"
+                f"update theme set role = '{b['role']}', settings = {whole.lit(b['settings'])}, updated_at = '{b['updated_at']}', published_at = {('null' if b['published_at'] is None else repr(b['published_at']))} where id = '{BLOCKS_THEME}';"
             )
         for m in markets:
             whole.sql(f"update market set is_primary = {str(m['p']).lower()}, enabled = {str(m['e']).lower()} where id = '{m['id']}';")
