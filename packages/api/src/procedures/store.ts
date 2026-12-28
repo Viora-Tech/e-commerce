@@ -1,5 +1,6 @@
 import { isFresh, stepUpAgeMs } from '@commerce/auth'
 import {
+  CommerceError,
   forgetInvitation,
   invitationRoleForUser,
   listRoles,
@@ -190,8 +191,24 @@ async function scopeFor(
 
 /** ORPCError is a deliberate, client-facing response (unauthorized, validation, not found); only unexpected exceptions are worth an error-tracking event. */
 function report(context: SessionContext, storeId: string, error: unknown): never {
+  const told = refusal(error)
+  if (told) throw told
   if (!(error instanceof ORPCError)) context.reportError?.(error, { storeId })
   throw error
+}
+
+/** Codes a CommerceError uses for a real server fault: these stay a 500. */
+const SERVER_FAULT = /INTERNAL|INSERT_FAILED|NOT_SAVED/i
+
+/**
+ * A CommerceError is core refusing on purpose ("Only an open parcel … can be split."), so staff
+ * see its message, not "Internal server error" (#2650, 28 Dec 2026). Not-found codes answer
+ * 404, the rest 400; `data.code` keeps the core code for screens that branch on it.
+ */
+function refusal(error: unknown): ORPCError<string, { code: string }> | null {
+  if (!(error instanceof CommerceError) || SERVER_FAULT.test(error.code)) return null
+  const status = /not_found/i.test(error.code) ? 'NOT_FOUND' : 'BAD_REQUEST'
+  return new ORPCError(status, { message: error.message, data: { code: error.code }, cause: error })
 }
 
 /**

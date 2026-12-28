@@ -10,4 +10,13 @@ whose status was not `open`. Pre-order parcels are `on_hold` (goods waiting for 
   pre-order parcel in To ship.
 - Tests: two new cases in `fulfillment-orders.test.ts`.
 
-Not changed: the refusal still shows as a 500 (`invalid_state`) in the admin logs.
+
+
+## Clear message instead of "Internal server error"
+
+`packages/api/src/procedures/store.ts`: a `CommerceError` thrown inside any store procedure
+(core refusing on purpose) now reaches the admin as an `ORPCError` with its own message:
+404 for not-found codes, 400 for the rest, `data.code` = the core code. Codes that mean a
+real fault (`INTERNAL`, `*_INSERT_FAILED`, `*_NOT_SAVED`) stay 500 and still go to error
+tracking. Checked: packages/api type check; abandoned-detail, company-contracts, aftercare,
+business-gst tests (16 passed).
