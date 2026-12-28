@@ -237,6 +237,16 @@ async function dispatchRow(deps: OutboxRelayDeps, row: Row): Promise<void> {
       contactMessageId: payload.contactMessageId,
     })
   }
+  if (type === 'forms.submission_received' && payload.formSubmissionId) {
+    // To the merchant, no order: a form they built was sent; same message as a contact form.
+    await enqueueNotification(deps.notifications, {
+      storeId: row.storeId,
+      orderId: '',
+      template: 'contact_message',
+      key: row.id,
+      formSubmissionId: payload.formSubmissionId,
+    })
+  }
   if (type === 'back_in_stock.confirm_requested' && payload.backInStockSignupId) {
     // Back in stock app, no order: the confirm link for an email signup (double opt-in). The
     // worker reads the signup from the app; keyed by this row so each signup is its own job.

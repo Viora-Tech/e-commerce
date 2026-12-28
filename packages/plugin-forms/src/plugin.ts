@@ -5,8 +5,9 @@ import { contactMessage } from './schema'
 export const FORMS_ID = 'forms'
 
 /**
- * Forms: the contact and advice forms of an imported Shopify theme (`{% form 'contact' %}`).
- * Each submission is saved here and emailed to the store's contact address. Without the app
+ * Forms: forms the merchant builds and shares as a link (`/forms/<slug>`, e.g. a manufacturer's
+ * details for a WPC approval), and the contact and advice forms of an imported Shopify theme
+ * (`{% form 'contact' %}`). Each submission is saved here and emailed. Without the app
  * the theme's form shows "unavailable". Own code throughout; no open-source app was a
  * clearly better fit for a message table and one email (see docs/open-source-radar.md).
  */
@@ -17,23 +18,27 @@ export const formsPlugin = definePlugin({
   kind: 'builtin',
   category: 'marketing',
   description:
-    'Make the contact and advice forms of your theme work: every message is saved here and emailed to you.',
+    'Build forms to share as a link, and make the contact forms of your theme work. Every answer is saved here and emailed to you.',
   listing: {
-    tagline: 'Makes the contact forms of an imported theme work, with every message saved.',
-    highlights: ['Saves every message on a Submissions page', 'Emails each one to your store'],
+    tagline: 'Build forms to share as a link, and make your theme’s contact forms work.',
+    highlights: [
+      'Build a form with text, choices and file uploads, and share its link',
+      'Saves every answer, with a CSV export',
+      'Emails each one to you',
+    ],
     guide: '/merchant-guide/apps/forms',
     worksWith: ['Themes imported from Shopify'],
-    keywords: ['contact form', 'messages'],
+    keywords: ['contact form', 'form builder', 'messages', 'file upload'],
     faq: [
       {
         question: 'Do I need this app?',
         answer:
-          'Only if your theme was imported from Shopify and has contact forms. Without it, those forms have nowhere to send.',
+          'If you want to collect details through a form link, or your theme was imported from Shopify and has contact forms. Without it, those forms have nowhere to send.',
       },
       {
         question: 'Where do the messages go?',
         answer:
-          'Each one is saved on the app’s Submissions page and emailed to your store’s address.',
+          'Each one is saved in the app and emailed to your store’s address, or to the address you set on the form. Uploaded files stay private: only your staff can download them.',
       },
     ],
   },
@@ -42,10 +47,10 @@ export const formsPlugin = definePlugin({
       {
         resource: 'customers',
         level: 'write',
-        why: 'Saves the messages shoppers send from your theme’s forms',
+        why: 'Saves the answers people send from your forms and your theme’s contact forms',
       },
     ],
-    summary: 'saves messages',
+    summary: 'saves form answers',
   },
   // The newest contactMessage is the app's last use, for the Installed apps list.
   lastUsed: async (tx, storeId) => {
@@ -60,6 +65,12 @@ export const formsPlugin = definePlugin({
   provides: {},
   admin: {
     icon: 'Inbox',
-    pages: [{ path: '', title: 'Submissions', navLabel: 'Submissions', icon: 'Inbox' }],
+    pages: [
+      { path: '', title: 'Forms', navLabel: 'Forms', icon: 'FileText' },
+      // Before `[id]`: the first matching page wins.
+      { path: 'contact', title: 'Contact messages', navLabel: 'Contact messages', icon: 'Inbox' },
+      { path: '[id]', title: 'Edit form' },
+      { path: '[id]/submissions', title: 'Submissions' },
+    ],
   },
 })

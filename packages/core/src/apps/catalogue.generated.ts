@@ -1499,23 +1499,27 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
     category: 'marketing',
     company: null,
     description:
-      'Make the contact and advice forms of your theme work: every message is saved here and emailed to you.',
-    tagline: 'Makes the contact forms of an imported theme work, with every message saved.',
-    highlights: ['Saves every message on a Submissions page', 'Emails each one to your store'],
+      'Build forms to share as a link, and make the contact forms of your theme work. Every answer is saved here and emailed to you.',
+    tagline: 'Build forms to share as a link, and make your theme’s contact forms work.',
+    highlights: [
+      'Build a form with text, choices and file uploads, and share its link',
+      'Saves every answer, with a CSV export',
+      'Emails each one to you',
+    ],
     guide: '/merchant-guide/apps/forms',
     worksWith: ['Themes imported from Shopify'],
     screenshots: [],
-    keywords: ['contact form', 'messages'],
+    keywords: ['contact form', 'form builder', 'messages', 'file upload'],
     faq: [
       {
         question: 'Do I need this app?',
         answer:
-          'Only if your theme was imported from Shopify and has contact forms. Without it, those forms have nowhere to send.',
+          'If you want to collect details through a form link, or your theme was imported from Shopify and has contact forms. Without it, those forms have nowhere to send.',
       },
       {
         question: 'Where do the messages go?',
         answer:
-          'Each one is saved on the app’s Submissions page and emailed to your store’s address.',
+          'Each one is saved in the app and emailed to your store’s address, or to the address you set on the form. Uploaded files stay private: only your staff can download them.',
       },
     ],
     icon: 'Inbox',
@@ -1524,12 +1528,12 @@ export const APP_CATALOGUE_DATA: CatalogueEntry[] = [
         {
           resource: 'customers',
           level: 'write',
-          why: 'Saves the messages shoppers send from your theme’s forms',
+          why: 'Saves the answers people send from your forms and your theme’s contact forms',
         },
       ],
       shares: [],
     },
-    adminPages: ['Submissions'],
+    adminPages: ['Forms', 'Contact messages'],
     themeBlocks: [],
     credits: [],
   },

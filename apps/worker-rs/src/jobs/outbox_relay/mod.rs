@@ -329,6 +329,11 @@ async fn dispatch_row(ctx: &Ctx, wired: &Wired, row: &Row) -> anyhow::Result<()>
         m.insert("contactMessageId".into(), js_json(&p["contactMessageId"]));
         notify(ctx, m).await?;
     }
+    if t == "forms.submission_received" && truthy(p.get("formSubmissionId")) {
+        let mut m = order_less("contact_message", &rid);
+        m.insert("formSubmissionId".into(), js_json(&p["formSubmissionId"]));
+        notify(ctx, m).await?;
+    }
     if t == "back_in_stock.confirm_requested" && truthy(p.get("backInStockSignupId")) {
         let mut m = order_less("back_in_stock_confirm", &rid);
         m.insert("backInStockSignupId".into(), js_json(&p["backInStockSignupId"]));

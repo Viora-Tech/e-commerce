@@ -71,7 +71,7 @@ const PAGES = {
 }
 
 /** Documents of their own, outside the store layout. */
-const DOCUMENTS = { chat: '-c', contract: '-k', password: '-p' }
+const DOCUMENTS = { chat: '-c', contract: '-k', form: '-o', password: '-p' }
 
 const propertyType = (node) =>
   ts.isPropertyAssignment(node) &&

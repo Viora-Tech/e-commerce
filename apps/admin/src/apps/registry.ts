@@ -68,6 +68,9 @@ import EmiOverviewPage from '@/components/apps/emi/overview-page'
 import EmiPlacementsPage from '@/components/apps/emi/placements-page'
 import FedexConnectPage from '@/components/apps/fedex/connect-page'
 import FedexOverviewPage from '@/components/apps/fedex/overview-page'
+import FormBuilder from '@/components/apps/forms/form-builder'
+import FormSubmissions from '@/components/apps/forms/form-submissions'
+import FormsList from '@/components/apps/forms/forms-list'
 import SubmissionsList from '@/components/apps/forms/submissions-list'
 import GrowthbookExperimentsPage from '@/components/apps/growthbook/experiments-page'
 import GstExportButton from '@/components/apps/gst-invoices/gst-export-button'
@@ -414,7 +417,10 @@ export const ADMIN_APPS: Record<string, AdminApp> = {
   },
   forms: {
     pages: {
-      '': SubmissionsList,
+      '': FormsList,
+      contact: SubmissionsList,
+      '[id]': FormBuilder,
+      '[id]/submissions': FormSubmissions,
     },
   },
   pixels: {

@@ -20,7 +20,13 @@ import { type Db, withStore } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
 import { applicationNotice } from '@commerce/plugin-affiliates/server'
 import { confirmMessageFor } from '@commerce/plugin-back-in-stock/server'
-import { getContactMessage, messageText } from '@commerce/plugin-forms/server'
+import {
+  getContactMessage,
+  getCustomForm,
+  getSubmission,
+  messageText,
+  submissionText,
+} from '@commerce/plugin-forms/server'
 import {
   loadReviewsSettings,
   questionEmailData,
@@ -98,6 +104,7 @@ export function notificationJobRunner(db: Db, opts: NotificationOpts) {
       shipmentId,
       signupId,
       contactMessageId,
+      formSubmissionId,
       backInStockSignupId,
       reviewId,
       questionId,
@@ -133,7 +140,7 @@ export function notificationJobRunner(db: Db, opts: NotificationOpts) {
       return sent
     }
     // To the merchant, no order: a message from a theme's contact or advice form (Forms app).
-    if (template === 'contact_message') {
+    if (template === 'contact_message' && !formSubmissionId) {
       if (!contactMessageId) return []
       const sent = await withStore(db, storeId, async (tx) => {
         const msg = await getContactMessage(tx, contactMessageId)
@@ -155,6 +162,34 @@ export function notificationJobRunner(db: Db, opts: NotificationOpts) {
             settingsSecret: opts.settingsSecret,
           },
         )
+      })
+      const bad = sent.filter((r) => !r.ok && !r.skipped)
+      if (bad.length > 0) throw new Error(bad.map((r) => `${r.channel}: ${r.error}`).join('; '))
+      return sent
+    }
+    // To the merchant, no order: someone sent a form the merchant built (Forms app, `/forms/<slug>`),
+    // to the form's own notify address or else the store's contact address.
+    if (template === 'contact_message' && formSubmissionId) {
+      const sent = await withStore(db, storeId, async (tx) => {
+        const sub = await getSubmission(tx, formSubmissionId)
+        const form = sub ? await getCustomForm(tx, sub.formId) : null
+        if (!sub || !form) return []
+        const data = {
+          contactMessage: {
+            name: sub.submitterName,
+            email: sub.submitterEmail,
+            phone: '',
+            text: `${form.title}\n\n${submissionText(form.fields, sub)}`,
+            path: `/forms/${form.slug}`,
+          },
+        }
+        const deliverOpts = {
+          registry: (await registriesForStore(tx, storeId)).notifications,
+          settingsSecret: opts.settingsSecret,
+        }
+        return form.settings.notifyEmail
+          ? deliverEmailTo({ storeId, tx }, template, form.settings.notifyEmail, data, deliverOpts)
+          : deliverToStoreContact({ storeId, tx }, template, data, deliverOpts)
       })
       const bad = sent.filter((r) => !r.ok && !r.skipped)
       if (bad.length > 0) throw new Error(bad.map((r) => `${r.channel}: ${r.error}`).join('; '))
