@@ -35,7 +35,7 @@ fn chrome_of(c: &Json) -> Chrome {
             countries: m["countries"].as_array().unwrap().iter().map(|x| (x["code"].as_str().unwrap().into(), x["label"].as_str().unwrap().into())).collect(),
         });
     }
-    Chrome { base: Base { cart_count: c["cart"].as_i64().unwrap_or(0), ..Base::default() }, header: data, footer: Default::default() }
+    Chrome { base: Base { cart_count: c["cart"].as_i64().unwrap_or(0), ..Base::default() }, header: data, footer: Default::default(), product: Default::default(), below: Default::default() }
 }
 
 fn norm(s: &str) -> String {
@@ -54,7 +54,7 @@ fn fixtures_match_react() {
         let (head, want) = text.split_once('\n').unwrap();
         let case: Json = serde_json::from_str(head.trim_start_matches("<!--CASE ").trim_end_matches("-->")).unwrap();
         let chrome = chrome_of(&case);
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: Some(&chrome) };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: Some(&chrome), product: None };
         let mut out = String::new();
         draw(&case["item"], Cx { page: &page, card: None }, &mut out);
         let skips = page.skips.borrow().clone();

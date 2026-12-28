@@ -115,7 +115,7 @@ fn ty(n: &Json) -> &str {
     s(n, "type").unwrap_or("")
 }
 
-fn node(n: &Json) -> String {
+pub(crate) fn node(n: &Json) -> String {
     let kids = || children(kids_of(n)).unwrap_or_default();
     match ty(n) {
         "root" => kids(),

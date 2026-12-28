@@ -1,0 +1,139 @@
+//! Exact-HTML tests of the product buy box blocks against React's server render
+//! (`testdata/product_buy_*.html`, each starting with `<!--CASE {...}-->`: the block tree, the
+//! product and the page data). `page_*` render the store's own product template's
+//! `BlocksMainProduct`; `looks*` a made-up tree with the other looks. React's `useId` ids
+//! (`_R_…_`) are compared as one (none appear today).
+use super::super::{draw, Cx, Page};
+use super::*;
+use crate::pages::render::main_product::load::Loaded;
+use crate::pages::render::main_product::{Input, Settings};
+use std::cell::RefCell;
+
+fn fixture(name: &str) -> (Json, String) {
+    let path = format!("{}/src/pages/render/blocks/testdata/product_buy_{name}.html", env!("CARGO_MANIFEST_DIR"));
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|_| panic!("{path}"));
+    let (head, html) = text.split_once("-->\n").unwrap();
+    let case: Json = serde_json::from_str(head.strip_prefix("<!--CASE ").unwrap()).unwrap();
+    (case, html.trim_end().to_string())
+}
+
+fn norm(s: &str) -> String {
+    regex::Regex::new(r"_R_[0-9a-z]+_").unwrap().replace_all(s, "_R_ID_").into_owned()
+}
+
+fn loaded(c: &Json) -> Loaded {
+    let defaults: Json = serde_json::from_str(include_str!("../generated/main-product-defaults.json")).unwrap();
+    let settings: Settings = serde_json::from_value(defaults["defaults"].clone()).unwrap();
+    let product = serde_json::from_value(c["product"].clone()).expect("product");
+    let rating = c["rating"].as_array().map(|r| (r[0].as_f64().unwrap(), r[1].as_i64().unwrap()));
+    Loaded {
+        input: Input {
+            product,
+            settings,
+            upi_discount: serde_json::from_value(c["upi"].clone()).expect("upi"),
+            money_format: None,
+            policy_panels: serde_json::from_value(c["panels"].clone()).expect("panels"),
+            launch: None,
+            preorder: serde_json::from_value(c["preorder"].clone()).expect("preorder"),
+            pricing: None,
+            not_sold_here: c["notSoldHere"] == Json::Bool(true),
+        },
+        rating,
+        reviews: vec![],
+        product_id: uuid::Uuid::default(),
+        description: String::new(),
+        seo_title: None,
+        seo_description: None,
+        ld: vec![],
+        breaks: None,
+        emi: None,
+        preorder_on: false,
+        preorder_ship_iso: None,
+    }
+}
+
+fn render(item: &Json, l: &Loaded) -> (String, Vec<String>) {
+    let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: Some(l) };
+    let mut out = String::new();
+    draw(item, Cx { page: &page, card: None }, &mut out);
+    let skips = page.skips.borrow().clone();
+    (out, skips)
+}
+
+/// Where two strings first differ, with some context.
+fn diff(got: &str, want: &str) -> String {
+    let at = got.bytes().zip(want.bytes()).position(|(a, b)| a != b).unwrap_or(got.len().min(want.len()));
+    let from = at.saturating_sub(160);
+    let cut = |s: &str| {
+        let mut a = from.min(s.len());
+        while !s.is_char_boundary(a) {
+            a -= 1;
+        }
+        let mut b = (at + 160).min(s.len());
+        while !s.is_char_boundary(b) {
+            b += 1;
+        }
+        s[a..b].to_string()
+    };
+    format!("at byte {at}\n got: {}\nwant: {}", cut(got), cut(want))
+}
+
+const CASES: [&str; 7] = ["page_multi", "page_soldout", "page_preorder", "page_unpriced", "page_notsold", "looks", "looks_novariant"];
+
+#[test]
+fn matches_react() {
+    let mut bad = vec![];
+    for name in CASES {
+        let (case, want) = fixture(name);
+        let l = loaded(&case);
+        let (got, skips) = render(&case["item"], &l);
+        if !skips.is_empty() {
+            bad.push(format!("{name}: skips {skips:?}"));
+        }
+        if norm(&got) != norm(&want) {
+            bad.push(format!("{name}: {}", diff(&norm(&got), &norm(&want))));
+        }
+    }
+    assert!(bad.is_empty(), "\n{}", bad.join("\n\n"));
+}
+
+#[test]
+fn hands_back_what_is_not_ported() {
+    let (case, _) = fixture("page_multi");
+    let l = loaded(&case);
+    let leaf = |kind: &str, props: Json| json!({ "type": "BlocksMainProduct", "props": { "id": "m", "content": [{ "type": kind, "props": props }] } });
+    let skips = |item: Json, l: &Loaded| render(&item, l).1;
+    assert_eq!(skips(leaf("BlocksProductGallery", json!({ "id": "g" })), &l), vec!["blocks:BlocksProductGallery:unlit"]);
+    assert_eq!(skips(leaf("BlocksVariantPicker", json!({ "id": "v", "look": "pills" })), &l), vec!["blocks:BlocksVariantPicker:pills"]);
+    assert_eq!(skips(leaf("BlocksBuyButtons", json!({ "id": "b" })), &l), vec!["blocks:BlocksBuyButtons:compact"]);
+    assert_eq!(skips(leaf("KitProductFolds", json!({ "id": "f", "rows": [{ "title": "A", "field": "", "text": "{\"root\":{}}" }] })), &l), vec!["blocks:KitProductFolds:richtext"]);
+    // Off a product page the section draws nothing.
+    let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None };
+    let mut out = String::new();
+    draw(&leaf("BlocksProductTitle", json!({ "id": "t" })), Cx { page: &page, card: None }, &mut out);
+    assert_eq!(out, "");
+}
+
+#[test]
+fn script_carries_each_variant() {
+    let (case, _) = fixture("page_multi");
+    let l = loaded(&case);
+    let items = vec![case["item"].clone()];
+    let body = script_body(&[&items], &l, &Data::default(), None);
+    assert!(body.starts_with("(function () {"));
+    assert!(!body.contains("</"), "no closing tag inside the script");
+    let data: Json = serde_json::from_str(body.split("var D = ").nth(1).unwrap().split(";\n").next().unwrap()).unwrap();
+    let v = data["v"].as_array().unwrap();
+    assert_eq!(v.len(), 3);
+    // The page opens on the first variant that can be bought (Black, the second).
+    assert_eq!(data["f"], 1);
+    assert_eq!(v[1]["id"], "var-black");
+    // Every part on the page is drawn for every variant (the template has no stock note: -1);
+    // the sold-out White has its own buttons.
+    assert!(v.iter().all(|x| x["p"].as_array().unwrap().iter().enumerate().all(|(k, i)| (i.as_i64().unwrap() >= 0) == (k != 3))));
+    assert_ne!(v[0]["p"][4], v[1]["p"][4]);
+    // The black variant's own pictures come first: another gallery.
+    assert_ne!(v[1]["p"][7], v[2]["p"][7]);
+    let none = script_body(&[&[]], &l, &Data::default(), None);
+    assert_eq!(none, "");
+}

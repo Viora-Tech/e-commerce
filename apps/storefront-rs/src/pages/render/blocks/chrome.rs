@@ -34,6 +34,9 @@ pub struct Chrome {
     pub base: Base,
     pub header: super::header::Data,
     pub footer: super::footer::Data,
+    /// A product page's extra data (`product::load`, `product_below::load`).
+    pub product: super::product::Data,
+    pub below: super::product_below::Data,
 }
 
 impl Chrome {
@@ -41,6 +44,15 @@ impl Chrome {
     pub async fn load(tx: &Tx<'_>, base: Base, footer: &[Json]) -> Result<Chrome, AnyErr> {
         let header = super::header::load(tx, &base).await?;
         let footer = super::footer::load_for(tx, &base, footer).await?;
-        Ok(Chrome { base, header, footer })
+        Ok(Chrome { base, header, footer, product: Default::default(), below: Default::default() })
+    }
+}
+
+impl Chrome {
+    /// A product page: what its blocks read beyond the buy box data.
+    pub async fn load_product(&mut self, tx: &Tx<'_>, product: &crate::pages::render::main_product::load::Loaded, template: &[Json]) -> Result<(), AnyErr> {
+        self.product = super::product::load(tx, &self.base, product, template).await?;
+        self.below = super::product_below::load(tx, &self.base, product, template).await?;
+        Ok(())
     }
 }

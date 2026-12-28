@@ -325,3 +325,23 @@ check passed for the filter drawer, a filter tick, the sort menu, the search pan
 Still Next's: other page kinds (`blocks:page:<kind>`), markets (`blocks:market`), a Blocks theme
 with no imported shell (`blocks:no-liquid-layout`). Details:
 `docs/handoff/changes/2026-12-28-rust-blocks-renderer-phase2.md`.
+
+## Blocks theme pages (28 Dec, phase 3: whole product page)
+
+Product pages on a Blocks theme are drawn by Rust end to end: head (title, description, canonical,
+markdown alternate, price tags, share tags with the title without the store name, Product /
+ProductGroup JSON-LD with an offer per variant), header and footer groups, the Liquid sections of
+the template, and the Blocks product template. The buy box (`blocks/product*.rs`: BlocksMainProduct,
+trail, gallery, title, rating, price, KitProductUpi, variant picker, KitProductStock, buy buttons
+with pre-order, specs, trust tiles, folds) reads the same data as the imported-theme buy box
+(`main_product::load`). Below it (`blocks/product_below*.rs`): KitTabs/KitTab, KitAddOns, write-up,
+reviews copy, size guide/table (empty), the related grid (`source: closest`) and StickyAtc.
+`own_pages.py --blocks --whole --product --waimers-embeds`: 8/8 product pages equal (4 variants
+with compare-at, sold out, one variant with/without compare-at, 12 variants one sold out,
+`?variant=`, two pre-order setups), 2/2 hand-backs. Scripts: variant change (price, picture order,
+stock, buttons, `?variant=`), quantity, add to cart through `/theme-actions/cart-add` (then the
+header count from `/cart.js`), buy now, gallery thumbnails/arrows/lightbox, tabs, add-ons, sticky
+bar; checked in headless Chrome. Still Next's: a Quantity breaks deal on the product
+(`blocks:BlocksBuyButtons:quantity-breaks`), EMI cards when the EMI app has providers
+(`blocks:KitProductEmi:emi-cards`), the Reviews app widget, filled size guide/table, and the
+other looks listed in `docs/handoff/changes/2026-12-28-rust-blocks-renderer-phase3.md`.

@@ -29,6 +29,14 @@ pub mod header_script;
 pub mod html;
 pub mod kit_section;
 pub mod layout;
+pub mod product;
+pub mod product_below;
+pub mod product_below_data;
+pub mod product_below_parts;
+pub mod product_below_script;
+pub mod product_below_tabs;
+pub mod product_parts;
+pub mod product_script;
 pub mod scheme;
 
 use html::{esc, leaf_box, Style};
@@ -145,6 +153,8 @@ pub struct Page<'a> {
     pub skips: RefCell<Vec<String>>,
     /// The header and footer groups' store data (None in unit tests of the main section).
     pub chrome: Option<&'a chrome::Chrome>,
+    /// A product page's buy box data (the same load as the imported theme's buy box).
+    pub product: Option<&'a crate::pages::render::main_product::load::Loaded>,
 }
 
 /// The render context of one block: the page, and the product card it sits in (if any).
@@ -177,7 +187,7 @@ pub struct Writer {
 }
 
 fn writer(kind: &str) -> Option<Writer> {
-    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind))
+    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind))
 }
 
 /// `isHiddenBlock`.
@@ -389,13 +399,34 @@ fn emi_root_attrs(theme: &Json) -> Vec<(String, String)> {
 }
 
 /// The document's Blocks parts: stylesheets + tokens in the head, `<html>` attributes, scripts.
-pub fn document_parts(theme: &Json, view: &BrowseView, chrome: &chrome::Chrome, header_items: &[Json], footer_items: &[Json]) -> super::document::BlocksParts {
+pub fn document_parts(
+    theme: &Json,
+    view: Option<&BrowseView>,
+    product: Option<&crate::pages::render::main_product::load::Loaded>,
+    money_format: Option<&str>,
+    chrome: &chrome::Chrome,
+    groups: [&[Json]; 3],
+) -> super::document::BlocksParts {
+    let [template_items, header_items, footer_items] = groups;
     let mut head: String = stylesheets().iter().map(|h| format!("<link rel=\"stylesheet\" href=\"{}\">", esc(h))).collect();
     if let Some(css) = shell_css(theme) {
         head.push_str(&format!("<style>{css}</style>"));
     }
-    let client = header::client_data(&[header_items, footer_items], Some(chrome));
-    let scripts = vec![browse::script_body(view), header::script(&client), footer::script_body(&[header_items, footer_items])];
+    let mut client = header::client_data(&[header_items, footer_items], Some(chrome));
+    // Prices in the header's lists read as the store writes them (`useFormatPaise`).
+    if let (Some(o), Some(f)) = (client.as_object_mut(), money_format) {
+        o.insert("moneyFormat".into(), Json::String(f.to_string()));
+    }
+    let mut scripts = vec![];
+    if let Some(view) = view {
+        scripts.push(browse::script_body(view));
+    }
+    if let Some(p) = product {
+        scripts.push(product::script_body(&[template_items], p, &chrome.product, money_format));
+        scripts.push(product_below::script_body(&[template_items], p, &chrome.below, money_format));
+    }
+    scripts.push(header::script(&client));
+    scripts.push(footer::script_body(&[header_items, footer_items]));
     super::document::BlocksParts { head, html_attrs: emi_root_attrs(theme), scripts: scripts.into_iter().filter(|s| !s.is_empty()).collect() }
 }
 
@@ -405,7 +436,7 @@ mod tests {
     use serde_json::json;
 
     fn render(item: Json) -> (String, Vec<String>) {
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None };
         let mut out = String::new();
         draw(&item, Cx { page: &page, card: None }, &mut out);
         let skips = page.skips.borrow().clone();

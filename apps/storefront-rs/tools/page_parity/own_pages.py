@@ -318,7 +318,8 @@ def compare_whole(rb, nb):
     if rs != ns:
         notes.append("head only rust: " + repr(sorted(set(rs) - set(ns))))
         notes.append("head only next: " + repr(sorted(set(ns) - set(rs))))
-    ld_same = rl == nl
+    # "Ships in N days" is counted from each request's own clock (`whole.norm`).
+    ld_same = whole.norm(json.dumps(rl, ensure_ascii=False, separators=(",", ":"))) == whole.norm(json.dumps(nl, ensure_ascii=False, separators=(",", ":")))
     if not ld_same:
         notes.append(f"json-ld differs: rust {json.dumps(rl)[:300]} | next {json.dumps(nl)[:300]}")
     verdict = "EQUAL" if equal_blocks and ld_same else "DIFF"
@@ -345,6 +346,35 @@ def blocks_cases():
         ("blocks: ?view=", f"/collections/{big}?view=x", "", None, False),
     ]
     return out
+
+
+def product_cases():
+    """Product pages on the Blocks theme: (name, path, cookie, opener, must draw, setup sql)."""
+    def variant(handle, nth):
+        return whole.sql(f"select v.id from variant v join product p on p.id = v.product_id where p.handle = '{handle}' and v.archived_at is null order by v.position offset {nth} limit 1")[0]
+    deal = whole.deal_sql(1, "es2-esports-mousepad-3mm", whole.TIERS, whole.TEXTS, 2)
+    return [
+        ("product: 4 variants, compare-at", "/products/es2-esports-mousepad-3mm", "", None, True, ""),
+        ("product: sold out", "/products/talongames-shibu-series", "", None, True, ""),
+        ("product: one variant, compare-at", "/products/talongmaens-ultrapad-p2-58", "", None, True, ""),
+        ("product: one variant, no compare-at", "/products/1337gear-shion-glasspad", "", None, True, ""),
+        ("product: 12 variants, one sold out", "/products/superglide-glass-mousepad-v2", "", None, True, ""),
+        ("product: ?variant= second", f"/products/es2-esports-mousepad-3mm?variant={variant('es2-esports-mousepad-3mm', 1)}", "", None, True, ""),
+        ("product: pre-order, date + note", "/products/dysphoria-aria-glasspad", "", None, True,
+         whole.preorder_sql("dysphoria-aria-glasspad", ship_date="'2027-02-14 10:00:00+00'", note="'Arrives around the end of {ship_month}. Pre-orders cannot be cancelled.'")),
+        ("product: pre-order, 20 days, own label", "/products/es-saturn-pro-gaming-mousepad", "", None, True,
+         whole.preorder_sql("es-saturn-pro-gaming-mousepad", ships_in_days="20", button_label="'Reserve yours'")),
+        # The tier cards are not ported yet: `blocks:BlocksBuyButtons:quantity-breaks`.
+        ("product: quantity breaks deal", "/products/es2-esports-mousepad-3mm", "", None, False, deal),
+        ("product: not found", "/products/no-such-product-zz", "", None, False, ""),
+    ]
+
+
+PRODUCT_TEARDOWN = f"""
+{whole.PREORDER_RESET}
+delete from quantity_break_deal where id::text like '{whole.DEAL_ID}%';
+delete from discount where id::text like '{whole.DEAL_ID}%';
+"""
 
 
 def cases():
@@ -383,6 +413,7 @@ def main():
     ap.add_argument("--breaks-off", action="store_true", help="switch the quantity-breaks embed off (default: as the local copy has it)")
     ap.add_argument("--blocks", action="store_true", help="collection pages on the Blocks theme (Rust in parity mode)")
     ap.add_argument("--whole", action="store_true", help="with --blocks: the whole page (header, main, footer, head, JSON-LD), Rust NOT in parity mode")
+    ap.add_argument("--product", action="store_true", help="with --blocks: product pages instead of collection pages")
     ap.add_argument("--waimers-embeds", action="store_true", help="with --blocks: the EMI app installed and its embed on with cards off, Quantity breaks on (as live)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -412,9 +443,16 @@ update store set apps = jsonb_set(coalesce(apps, '{{}}'::jsonb), '{{installed}}'
 update theme set settings = jsonb_set(jsonb_set(settings, '{{appEmbeds,emi-pay-later/Offers}}', '{{"enabled":true,"settings":{{"onCards":false,"underPrice":true}}}}'::jsonb, true), '{{appEmbeds,quantity-breaks/Offer}}', '{{"enabled":true,"settings":{{}}}}'::jsonb, true) where id = '{BLOCKS_THEME}';
 """
             )
-        for name, path, cookie, opener, must_draw in blocks_cases() if a.blocks else cases():
+        if a.blocks and a.product:
+            listed = product_cases()
+        else:
+            listed = [c + ("",) for c in (blocks_cases() if a.blocks else cases())]
+        for name, path, cookie, opener, must_draw, setup in listed:
             if a.only and a.only not in name:
                 continue
+            whole.sql(PRODUCT_TEARDOWN if a.product else "select 1")
+            if setup:
+                whole.sql(setup)
             nh = {"Cookie": cookie} if cookie else {}
             ns, nhd, nb = whole.fetch(whole.NEXT, path, nh)
             rh = {"Host": whole.HOST, **nh}
@@ -474,6 +512,8 @@ update theme set settings = jsonb_set(jsonb_set(settings, '{{appEmbeds,emi-pay-l
                 print("   head rust:", row["head"]["rust"])
                 print("   head next:", row["head"]["next"])
     finally:
+        if a.product:
+            whole.sql(PRODUCT_TEARDOWN)
         if a.blocks and blocks_before:
             b = json.loads(blocks_before)
             whole.sql(

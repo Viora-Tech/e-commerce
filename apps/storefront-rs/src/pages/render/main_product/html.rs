@@ -653,7 +653,7 @@ pub fn market_money_known(p: &Pricing) -> bool {
 }
 
 /// `formatPresentment`.
-pub(super) fn format_presentment(paise: i64, p: &Pricing, variant: Option<uuid::Uuid>) -> String {
+pub(crate) fn format_presentment(paise: i64, p: &Pricing, variant: Option<uuid::Uuid>) -> String {
     use crate::pages::data::pricing::{is_currency, presentment_minor};
     if !is_currency(&p.currency) {
         return format_currency(paise, "INR");
@@ -666,13 +666,13 @@ pub(super) fn format_presentment(paise: i64, p: &Pricing, variant: Option<uuid::
 }
 
 /// `formatMarketMinor`.
-fn format_market_minor(minor: i64, p: &Pricing) -> String {
+pub(crate) fn format_market_minor(minor: i64, p: &Pricing) -> String {
     let known = crate::pages::data::pricing::is_currency(&p.currency);
     format_currency(minor, if known { &p.currency } else { "INR" })
 }
 
 /// `presentmentCompareAtMinor`.
-fn compare_at_minor(mrp: Option<i64>, price: i64, p: &Pricing, variant: Option<uuid::Uuid>) -> Option<i64> {
+pub(crate) fn compare_at_minor(mrp: Option<i64>, price: i64, p: &Pricing, variant: Option<uuid::Uuid>) -> Option<i64> {
     use crate::pages::data::pricing::presentment_minor;
     let shown = presentment_minor(price, p, variant);
     let compare = match variant.filter(|v| p.fixed_minor.contains_key(v)) {

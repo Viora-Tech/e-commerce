@@ -650,7 +650,7 @@ mod tests {
     }
 
     fn render(item: Json, v: Option<&BrowseView>) -> (String, Vec<String>) {
-        let page = Page { browse: v, money_format: None, skips: RefCell::new(vec![]), chrome: None };
+        let page = Page { browse: v, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None };
         let mut out = String::new();
         draw(&item, Cx { page: &page, card: None }, &mut out);
         let skips = page.skips.borrow().clone();

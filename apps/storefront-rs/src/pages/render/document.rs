@@ -661,14 +661,15 @@ impl Document<'_> {
             heading,
             graph,
             // The buy box's script (variant picking, gallery, Add to cart), after its markup.
-            if self.product.is_some() { format!("<script{n}>{}</script>", super::main_product::seo::ISLAND) } else { String::new() },
-            if self.product.as_ref().is_some_and(|p| p.breaks) { format!("<script{n}>{}</script>", super::main_product::seo::BREAKS_ISLAND) } else { String::new() },
-            match self.product.as_ref().and_then(|p| p.emi.as_ref()) {
+            // A Blocks product page brings its own scripts (`blocks_scripts`).
+            if self.product.is_some() && self.blocks.is_none() { format!("<script{n}>{}</script>", super::main_product::seo::ISLAND) } else { String::new() },
+            if self.blocks.is_none() && self.product.as_ref().is_some_and(|p| p.breaks) { format!("<script{n}>{}</script>", super::main_product::seo::BREAKS_ISLAND) } else { String::new() },
+            match self.product.as_ref().and_then(|p| p.emi.as_ref()).filter(|_| self.blocks.is_none()) {
                 Some(data) => format!("{data}<script{n}>{}</script>", super::main_product::seo::EMI_ISLAND),
                 None => String::new(),
             },
             // The reviews widget's script, when the page has the widget (`REVIEWS_ISLAND`).
-            if self.product.as_ref().is_some_and(|p| p.reviews) { format!("<script{n}>{}</script>", super::main_product::reviews_widget::ISLAND) } else { String::new() },
+            if self.blocks.is_none() && self.product.as_ref().is_some_and(|p| p.reviews) { format!("<script{n}>{}</script>", super::main_product::reviews_widget::ISLAND) } else { String::new() },
             // The listing's filters, sort menu and drawer (`COLLECTION_ISLAND`).
             if self.own_css.contains(".browse__filters") { format!("<script{n}>{}</script>", super::own::collection::ISLAND) } else { String::new() },
             "</main>".into(),
@@ -692,8 +693,11 @@ impl Document<'_> {
             && p.pointer("/indexing/searchEngines").and_then(Json::as_bool).unwrap_or(true)
             && !seo.noindex;
         let desc = seo.description.as_deref();
-        let blocks_title = match (&self.blocks, &self.collection) {
-            (Some(_), Some(c)) => Some(c.title.clone()),
+        // A Blocks page is React's: its share title is the page's own, without the store name
+        // (the layout's `%s | store` template only touches `<title>`).
+        let blocks_title = match (&self.blocks, &self.collection, &self.product) {
+            (Some(_), Some(c), _) => Some(c.title.clone()),
+            (Some(_), None, Some(ps)) => Some(ps.title.strip_suffix(&format!(" | {}", self.store_name)).unwrap_or(&ps.title).to_string()),
             _ => None,
         };
         let share_title: &str = blocks_title.as_deref().unwrap_or(&seo.title);
