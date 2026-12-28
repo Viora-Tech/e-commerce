@@ -9,7 +9,7 @@ use serde_json::Value as Json;
 use uuid::Uuid;
 
 const PER_PAGE: i64 = 24;
-const SORTS: [&str; 7] = ["manual", "best-selling", "title-ascending", "title-descending", "price-ascending", "price-descending", "created-descending"];
+pub const SORTS: [&str; 7] = ["manual", "best-selling", "title-ascending", "title-descending", "price-ascending", "price-descending", "created-descending"];
 
 /// The listing's script (`COLLECTION_ISLAND`), after the section.
 pub const ISLAND: &str = include_str!("../generated/own-collection-island.js");
@@ -26,6 +26,10 @@ pub struct FilterGroup {
 
 pub struct Collection {
     pub path: String,
+    /// The search words kept in every link and form (`/search`); None on a collection page.
+    pub q: Option<String>,
+    /// The sort menu's choices (`COLLECTION_SORTS`, `SEARCH_SORTS`).
+    pub sorts: &'static [&'static str],
     pub title: String,
     pub total: i64,
     pub page: i64,
@@ -136,8 +140,10 @@ fn query_string(pairs: &[(String, String)]) -> String {
     ser.finish()
 }
 
-fn href_of(path: &str, entries: &[(String, String)], sort: Option<&str>, page: i64) -> String {
-    let mut pairs = entries.to_vec();
+/// `browseHref`: the words first, then the filters, the sort and the page.
+pub(crate) fn href_of(path: &str, q: Option<&str>, entries: &[(String, String)], sort: Option<&str>, page: i64) -> String {
+    let mut pairs: Vec<(String, String)> = q.filter(|q| !q.is_empty()).map(|q| ("q".to_string(), q.to_string())).into_iter().collect();
+    pairs.extend_from_slice(entries);
     if let Some(s) = sort {
         pairs.push(("sort_by".into(), s.to_string()));
     }
@@ -225,7 +231,7 @@ fn active_filters(f: &Filters) -> Vec<(String, String, Filters)> {
     out
 }
 
-fn has_active(f: &Filters) -> bool {
+pub(crate) fn has_active(f: &Filters) -> bool {
     *f != Filters::default()
 }
 
@@ -368,7 +374,73 @@ pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, origin: &str, stor
 
     let sort_param = (sort != default).then(|| sort.clone());
     let path = format!("/collections/{}", found.handle);
+    let (groups, chips) = listing_parts(&data, &filters, &path, None, sort_param.as_deref(), money_format);
+
+    let variant = has_active(&filters) || values("sort_by").is_some();
+    let empty = !variant && data.total == 0;
+    let origin_path = format!("{origin}{path}");
+    let items: Vec<String> = data
+        .products
+        .iter()
+        .enumerate()
+        .map(|(i, p)| {
+            format!(
+                "{{\"@type\":\"ListItem\",\"position\":{},\"url\":{},\"name\":{}}}",
+                (page - 1) * PER_PAGE + 1 + i as i64,
+                js(&format!("{origin}/products/{}", p.handle)),
+                js(&p.title)
+            )
+        })
+        .collect();
+    let desc_ld = if found.seo_description.is_empty() { String::new() } else { format!(",\"description\":{}", js(&found.seo_description)) };
+    let json_ld = format!(
+        "{{\"@context\":\"https://schema.org\",\"@graph\":[{{\"@type\":\"CollectionPage\",\"@id\":{u},\"name\":{t},\"url\":{u}{desc_ld},\"mainEntity\":{{\"@type\":\"ItemList\",\"numberOfItems\":{n},\"itemListElement\":[{items}]}}}},{{\"@type\":\"BreadcrumbList\",\"itemListElement\":[{{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Home\",\"item\":{home}}},{{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Collections\",\"item\":{all}}},{{\"@type\":\"ListItem\",\"position\":3,\"name\":{t},\"item\":{u}}}]}}]}}",
+        u = js(&origin_path),
+        t = js(&found.title),
+        n = data.total,
+        items = items.join(","),
+        home = js(&format!("{origin}/")),
+        all = js(&format!("{origin}/collections")),
+    )
+    .replace('<', "\\u003c");
+    let own_title = if found.seo_title.is_empty() { &found.title } else { &found.seo_title };
+    let seo = Seo {
+        title: super::super::merchant_ld::paged_title(own_title, page),
+        description: description(Some(&found.seo_description), &found.title, store_name, &lead),
+        canonical: if page > 1 { format!("{path}?page={page}") } else { path.clone() },
+        json_ld,
+        noindex_follow: variant || empty,
+        images: found.image.clone().map(|u| vec![(u, found.title.clone())]),
+    };
+    let entries = listing::filter_entries(&filters);
+    let filtered = has_active(&filters);
+    Ok(Ok(Loaded {
+        collection: Collection {
+            path,
+            q: None,
+            sorts: &SORTS,
+            title: found.title,
+            total: data.total,
+            page,
+            pages: ((data.total + PER_PAGE - 1) / PER_PAGE).max(1),
+            handles: data.products.iter().map(|p| p.handle.clone()).collect(),
+            groups,
+            entries,
+            sort_param,
+            sort,
+            chips,
+            filtered,
+        },
+        suffix: found.suffix,
+        seo,
+    }))
+}
+
+/// The filter groups (`FilterForm`, the `theme` surface) and the chips with their links
+/// (`BrowseResults`), for a listing at `path` (with the search words `q`).
+pub(crate) fn listing_parts(data: &crate::pages::data::model::BrowseData, filters: &Filters, path: &str, q: Option<&str>, sort_param: Option<&str>, money_format: Option<&str>) -> (Vec<FilterGroup>, Vec<(String, String)>) {
     let facets = &data.facets;
+    let filters = filters.clone();
     let groups: Vec<FilterGroup> = listing::resolve_groups(facets, data.filter_config.as_ref(), true)
         .into_iter()
         .map(|g| {
@@ -424,66 +496,11 @@ pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, origin: &str, stor
                     _ => value,
                 }
             };
-            (label, href_of(&path, &listing::filter_entries(&without), sort_param.as_deref(), 1))
+            (label, href_of(path, q, &listing::filter_entries(&without), sort_param, 1))
         })
         .collect();
 
-    let variant = has_active(&filters) || values("sort_by").is_some();
-    let empty = !variant && data.total == 0;
-    let origin_path = format!("{origin}{path}");
-    let items: Vec<String> = data
-        .products
-        .iter()
-        .enumerate()
-        .map(|(i, p)| {
-            format!(
-                "{{\"@type\":\"ListItem\",\"position\":{},\"url\":{},\"name\":{}}}",
-                (page - 1) * PER_PAGE + 1 + i as i64,
-                js(&format!("{origin}/products/{}", p.handle)),
-                js(&p.title)
-            )
-        })
-        .collect();
-    let desc_ld = if found.seo_description.is_empty() { String::new() } else { format!(",\"description\":{}", js(&found.seo_description)) };
-    let json_ld = format!(
-        "{{\"@context\":\"https://schema.org\",\"@graph\":[{{\"@type\":\"CollectionPage\",\"@id\":{u},\"name\":{t},\"url\":{u}{desc_ld},\"mainEntity\":{{\"@type\":\"ItemList\",\"numberOfItems\":{n},\"itemListElement\":[{items}]}}}},{{\"@type\":\"BreadcrumbList\",\"itemListElement\":[{{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Home\",\"item\":{home}}},{{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Collections\",\"item\":{all}}},{{\"@type\":\"ListItem\",\"position\":3,\"name\":{t},\"item\":{u}}}]}}]}}",
-        u = js(&origin_path),
-        t = js(&found.title),
-        n = data.total,
-        items = items.join(","),
-        home = js(&format!("{origin}/")),
-        all = js(&format!("{origin}/collections")),
-    )
-    .replace('<', "\\u003c");
-    let own_title = if found.seo_title.is_empty() { &found.title } else { &found.seo_title };
-    let seo = Seo {
-        title: super::super::merchant_ld::paged_title(own_title, page),
-        description: description(Some(&found.seo_description), &found.title, store_name, &lead),
-        canonical: if page > 1 { format!("{path}?page={page}") } else { path.clone() },
-        json_ld,
-        noindex_follow: variant || empty,
-        images: found.image.clone().map(|u| vec![(u, found.title.clone())]),
-    };
-    let entries = listing::filter_entries(&filters);
-    let filtered = has_active(&filters);
-    Ok(Ok(Loaded {
-        collection: Collection {
-            path,
-            title: found.title,
-            total: data.total,
-            page,
-            pages: ((data.total + PER_PAGE - 1) / PER_PAGE).max(1),
-            handles: data.products.iter().map(|p| p.handle.clone()).collect(),
-            groups,
-            entries,
-            sort_param,
-            sort,
-            chips,
-            filtered,
-        },
-        suffix: found.suffix,
-        seo,
-    }))
+    (groups, chips)
 }
 
 // ---- the section ----
@@ -540,20 +557,25 @@ fn filter_form(c: &Collection, prefix: &str) -> String {
             icon("chevron-down", 16)
         ));
     }
+    let q = c.q.as_deref().filter(|q| !q.is_empty()).map(|q| format!("<input type=\"hidden\" name=\"q\" value=\"{}\"/>", esc(q))).unwrap_or_default();
     let sort = c.sort_param.as_ref().map(|s| format!("<input type=\"hidden\" name=\"sort_by\" value=\"{}\"/>", esc(s))).unwrap_or_default();
     format!(
-        "<form class=\"flex flex-col\" action=\"{}\" method=\"get\" data-filter-form=\"\">{sort}{groups}<div class=\"mt-6 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:bg-bg max-md:py-3\"><button type=\"submit\" class=\"btn btn--secondary btn--small w-full\">Apply</button></div></form>",
+        "<form class=\"flex flex-col\" action=\"{}\" method=\"get\" data-filter-form=\"\">{q}{sort}{groups}<div class=\"mt-6 max-md:sticky max-md:bottom-0 max-md:z-10 max-md:bg-bg max-md:py-3\"><button type=\"submit\" class=\"btn btn--secondary btn--small w-full\">Apply</button></div></form>",
         esc(&c.path)
     )
 }
 
 fn sort_menu(c: &Collection) -> String {
-    let keep: String = c.entries.iter().map(|(k, v)| format!("<input type=\"hidden\" name=\"{}\" value=\"{}\"/>", esc(k), esc(v))).collect();
-    let options: String = SORTS
+    // `keep`: the words, then the filters (BrowseResults).
+    let kept: Vec<(String, String)> = c.q.iter().filter(|q| !q.is_empty()).map(|q| ("q".to_string(), q.clone())).chain(c.entries.iter().cloned()).collect();
+    let keep: String = kept.iter().map(|(k, v)| format!("<input type=\"hidden\" name=\"{}\" value=\"{}\"/>", esc(k), esc(v))).collect();
+    let options: String = c
+        .sorts
         .iter()
         .map(|o| format!("<option value=\"{}\"{}>{}</option>", esc(o), if *o == c.sort { " selected=\"\"" } else { "" }, esc(sort_label(o))))
         .collect();
-    let items: String = SORTS
+    let items: String = c
+        .sorts
         .iter()
         .map(|o| {
             let on = *o == c.sort;
@@ -571,7 +593,7 @@ fn sort_menu(c: &Collection) -> String {
         .collect();
     format!(
         "<div class=\"relative ml-auto\" data-sort-menu=\"\" data-action=\"{p}\" data-keep=\"{}\"><noscript><form class=\"flex items-center gap-2\" action=\"{p}\" method=\"get\">{keep}<label for=\"sort-by\" class=\"text-small text-muted whitespace-nowrap\">Sort by</label><select id=\"sort-by\" name=\"sort_by\" class=\"field__input !w-auto py-2\">{options}</select><button type=\"submit\" class=\"btn btn--secondary btn--small\">Apply</button></form></noscript><button type=\"button\" aria-haspopup=\"listbox\" aria-expanded=\"false\" aria-controls=\"sort-by-list\" class=\"{SORT_BUTTON}\"><span class=\"text-muted\">Sort by</span><span class=\"font-medium\">{}</span><svg aria-hidden=\"true\" viewBox=\"0 0 16 16\" class=\"size-3.5 transition-transform duration-150 \"><path d=\"M4 6l4 4 4-4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\"></path></svg></button><div id=\"sort-by-list\" role=\"listbox\" tabindex=\"-1\" aria-label=\"Sort by\" class=\"{SORT_LIST}\">{items}</div></div>",
-        esc(&query_string(&c.entries)),
+        esc(&query_string(&kept)),
         esc(sort_label(&c.sort)),
         p = esc(&c.path),
     )
@@ -595,8 +617,42 @@ pub fn html(c: &Collection, s: &Settings, cards: Option<&(String, Vec<String>)>)
         esc(&c.title),
         product_count(c.total)
     );
-    let clear = esc(&href_of(&c.path, &[], c.sort_param.as_deref(), 1));
-    let aside = if s.show_filters {
+    let grid = |clear: &str| {
+        if c.filtered && empty {
+            no_matches(clear)
+        } else if let (false, Some((head, list))) = (empty, cards) {
+            let desktop = per_row(s.columns, 6.0);
+            let phone = per_row(s.columns_mobile, 2.0);
+            let style: Vec<String> = [desktop.map(|d| format!("--columns-desktop:{d}")), phone.map(|p| format!("--columns-mobile:{p}"))].into_iter().flatten().collect();
+            format!(
+                "<div class=\"collection__grid shopify-section\"{}{}{}>{head}{}</div>",
+                desktop.map(|d| format!(" data-columns=\"{d}\"")).unwrap_or_default(),
+                phone.map(|p| format!(" data-columns-mobile=\"{p}\"")).unwrap_or_default(),
+                if style.is_empty() { String::new() } else { format!(" style=\"{}\"", style.join(";")) },
+                list[..c.handles.len()].concat()
+            )
+        } else {
+            EMPTY_GRID.to_string()
+        }
+    };
+    Some(format!("<section class=\"section-collection page-width\">{crumbs}{header}{}</section>", browse_html(c, s.show_filters, s.show_sort, false, &grid)))
+}
+
+/// `CollectionGrid` with no products: "Nothing in this collection yet." (`collectionsContent.empty`).
+pub const EMPTY_GRID: &str = "<p class=\"text-body collection__empty\">Nothing in this collection yet.</p>";
+
+/// BrowseResults' box when the filters leave nothing.
+pub fn no_matches(clear: &str) -> String {
+    format!("<div class=\"flex flex-col items-start gap-2 rounded-2xl border border-line p-8\"><p class=\"h4\">No products match these filters</p><p class=\"text-body text-muted\">Try removing a filter or two.</p><a href=\"{clear}\" class=\"btn btn--secondary btn--small mt-2\">Clear all</a></div>")
+}
+
+/// `BrowseResults`: the filters (sidebar and the phone's drawer), the count (a search shows it
+/// here; a collection page in its header), chips, the sort menu, `grid` (given the escaped "Clear
+/// all" link) and the pages.
+pub fn browse_html(c: &Collection, show_filters: bool, show_sort: bool, show_count: bool, grid: &dyn Fn(&str) -> String) -> String {
+    let q = c.q.as_deref();
+    let clear = esc(&href_of(&c.path, q, &[], c.sort_param.as_deref(), 1));
+    let aside = if show_filters {
         format!(
             "<aside class=\"browse__filters\" aria-label=\"Filters\"><div class=\"browse__filters-head\"><h2 class=\"browse__filters-title\">Filters</h2>{}</div>{}</aside>",
             if c.filtered { format!("<a class=\"browse__clear\" href=\"{clear}\">Clear all</a>") } else { String::new() },
@@ -605,17 +661,18 @@ pub fn html(c: &Collection, s: &Settings, cards: Option<&(String, Vec<String>)>)
     } else {
         String::new()
     };
-    let drawer = if s.show_filters {
+    let drawer = if show_filters {
         format!(
             "<details class=\"group md:hidden\"><summary class=\"btn btn--secondary btn--small list-none [&amp;::-webkit-details-marker]:hidden\">Filters</summary><div class=\"fixed inset-0 z-50 flex flex-col bg-bg\"><div class=\"flex items-center justify-between border-b border-line px-4 py-4\"><div class=\"flex flex-col\"><span class=\"h4\">Filters</span><span class=\"text-small text-muted\">{}</span></div><a href=\"{}\" aria-label=\"Close\" class=\"header__icon-btn\" data-drawer-close=\"\">{}</a></div><div class=\"flex-1 overflow-y-auto px-4 pb-6\">{}</div></div></details>",
             product_count(c.total),
-            esc(&href_of(&c.path, &c.entries, c.sort_param.as_deref(), c.page)),
+            esc(&href_of(&c.path, q, &c.entries, c.sort_param.as_deref(), c.page)),
             icon("close", 24),
             filter_form(c, "mobile")
         )
     } else {
         String::new()
     };
+    let count = if show_count { format!("<span class=\"text-small text-muted\">{}</span>", product_count(c.total)) } else { String::new() };
     let chips = if c.chips.is_empty() {
         String::new()
     } else {
@@ -633,28 +690,13 @@ pub fn html(c: &Collection, s: &Settings, cards: Option<&(String, Vec<String>)>)
             .collect();
         format!("<ul class=\"browse__chips\">{li}<li><a href=\"{clear}\" class=\"browse__clear\">Clear all</a></li></ul>")
     };
-    let sort = if s.show_sort { sort_menu(c) } else { String::new() };
-    let grid = if c.filtered && empty {
-        format!("<div class=\"flex flex-col items-start gap-2 rounded-2xl border border-line p-8\"><p class=\"h4\">No products match these filters</p><p class=\"text-body text-muted\">Try removing a filter or two.</p><a href=\"{clear}\" class=\"btn btn--secondary btn--small mt-2\">Clear all</a></div>")
-    } else if let (false, Some((head, list))) = (empty, cards) {
-        let desktop = per_row(s.columns, 6.0);
-        let phone = per_row(s.columns_mobile, 2.0);
-        let style: Vec<String> = [desktop.map(|d| format!("--columns-desktop:{d}")), phone.map(|p| format!("--columns-mobile:{p}"))].into_iter().flatten().collect();
-        format!(
-            "<div class=\"collection__grid shopify-section\"{}{}{}>{head}{}</div>",
-            desktop.map(|d| format!(" data-columns=\"{d}\"")).unwrap_or_default(),
-            phone.map(|p| format!(" data-columns-mobile=\"{p}\"")).unwrap_or_default(),
-            if style.is_empty() { String::new() } else { format!(" style=\"{}\"", style.join(";")) },
-            list[..c.handles.len()].concat()
-        )
-    } else {
-        "<p class=\"text-body collection__empty\">Nothing in this collection yet.</p>".to_string()
-    };
-    let pager = pagination(c.page, c.pages, &|n| href_of(&c.path, &c.entries, c.sort_param.as_deref(), n));
-    Some(format!(
-        "<section class=\"section-collection page-width\">{crumbs}{header}<div class=\"{}\">{aside}<div class=\"flex min-w-0 flex-col gap-6\"><div class=\"flex flex-wrap items-center justify-between gap-3\">{drawer}{chips}{sort}</div>{grid}{pager}</div></div></section>",
-        if s.show_filters { "browse browse--filters" } else { "browse" }
-    ))
+    let sort = if show_sort { sort_menu(c) } else { String::new() };
+    let pager = pagination(c.page, c.pages, &|n| href_of(&c.path, q, &c.entries, c.sort_param.as_deref(), n));
+    format!(
+        "<div class=\"{}\">{aside}<div class=\"flex min-w-0 flex-col gap-6\"><div class=\"flex flex-wrap items-center justify-between gap-3\">{drawer}{count}{chips}{sort}</div>{}{pager}</div></div>",
+        if show_filters { "browse browse--filters" } else { "browse" },
+        grid(&clear)
+    )
 }
 
 #[cfg(test)]
@@ -666,7 +708,8 @@ mod tests {
         assert_eq!(slugify("Glass Pads!"), "glass-pads");
         assert_eq!(slugify("--a__b--"), "a-b");
         let e = vec![("filter.p.vendor".to_string(), "A B".to_string())];
-        assert_eq!(href_of("/collections/x", &e, Some("price-ascending"), 2), "/collections/x?filter.p.vendor=A+B&sort_by=price-ascending&page=2");
-        assert_eq!(href_of("/collections/x", &[], None, 1), "/collections/x");
+        assert_eq!(href_of("/collections/x", None, &e, Some("price-ascending"), 2), "/collections/x?filter.p.vendor=A+B&sort_by=price-ascending&page=2");
+        assert_eq!(href_of("/collections/x", None, &[], None, 1), "/collections/x");
+        assert_eq!(href_of("/search", Some("a b"), &e, None, 3), "/search?q=a+b&filter.p.vendor=A+B&page=3");
     }
 }

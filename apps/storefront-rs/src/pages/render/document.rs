@@ -357,7 +357,7 @@ impl Document<'_> {
                 canonical: o.canonical.clone(),
                 json_ld: o.json_ld.clone(),
                 noindex: o.noindex,
-                noindex_follow: false,
+                noindex_follow: o.noindex_follow,
             };
         }
         if let Some(c) = &self.collection {

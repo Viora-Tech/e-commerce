@@ -28,7 +28,7 @@ export default async function RecapPage({ params }: Props) {
   // Hooks
   const { storeId, token } = await params
   const locale = (await headers()).get(MARKET_HEADERS.locale)
-  const loaded = await loadRecap(storeId, token)
+  const loaded = await loadRecap(storeId, token, { issueCode: true })
 
   // Early returns
   if (loaded.kind === 'missing') notFound()

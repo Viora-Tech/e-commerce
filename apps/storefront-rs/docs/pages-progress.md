@@ -226,7 +226,7 @@ Sweep of every page of the local Waimers copy (Next with `STOREFRONT_PLAIN_MORE=
 | `/collections` | own index page | plain on both sides, equal |
 | Articles (`/blogs/<blog>/<post>`) | MainArticle | plain on both sides, equal (rich text, share links, older/newer) |
 | 404 (any missing page) | MainNotFound | plain on both sides, equal, status 404; both write the same broken-link counts |
-| `/search`, `/cart` | Next's own pages | still React (search sends analytics events; cart is per shopper) |
+| `/search`, `/cart` | Next's own pages | Rust only, 28 Dec: search with no words, nothing found, or filters/page leaving no product, and the empty cart (sections equal React's, `own_pages.py`); results and carts with lines hand back |
 | Policies | not published locally | - |
 
 Our own sections now drawn plain (`render/own/`, Next `lib/plain-html/own/`): ImageBanner
@@ -278,6 +278,17 @@ re-check of products, blog and collections):
 4. Reviews carousel in a theme app block slot (`app-block` skip; about 2 days per side).
 5. `/collections` index, search results, wishlist, `/cart` without theme templates: each is our
    own React page with product cards; plain versions need the same card writer as step 2.
+   28 Dec (Rust only, no Next plain version): `/collections` byte-equal with Next's plain page
+   (whole.py, 9 URLs). `/search` (`own/search.rs`): the query box, "No results", and a listing
+   whose filters or page leave no product are drawn (filters, chips, sort, pages from
+   `collection::browse_html`, with the words kept in every link; the Search & discovery count and
+   the Pixels Search event from a small script); a page with products hands back
+   `own:MainSearch:cards`. Empty `/cart` (`own/cart.rs`) is drawn; a cart with lines hands back
+   `own:MainCart:lines`. `/pages/wishlist` hands back `own:wishlist`. Proof: `own_pages.py`
+   compares the main section with React's server HTML (canonical form; 14/14 equal, 5/5
+   hand-backs, embed on and off). Left: our own `ProductCard` writer (picture, price, sale
+   badge, EMI line, wishlist heart and quick add with an island) for search results and the
+   wishlist, and the cart lines with plain actions.
 6. ~~Article and 404 main sections~~ done 25 Dec (byte-equal).
 7. Turn on shadow mode on one server at a low share and read `shadow_report.py` before any page
    goes to Rust for real.

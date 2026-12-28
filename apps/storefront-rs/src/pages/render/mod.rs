@@ -145,6 +145,10 @@ fn embed_on_for(installed: &[String], theme_embeds: Option<&Json>, kind: &str) -
             // The EMI embed draws nothing itself: on a listing only its "on cards" line shows
             // (`emiPlacement(theme).onCards`), which these cards do not write yet.
             && !(kind == "collection" && e.kind == EMI_EMBED_KIND && !emi_on_cards(theme_embeds))
+            // The search page and the cart draw these only on product cards (the EMI line, the
+            // tier cards' nudge) and cart lines: Rust draws a search page with no products and an
+            // empty cart only (`own::search`, `own::cart`), and hands back the rest.
+            && !((kind == "search" || kind == "cart") && MAIN_PRODUCT_EMBEDS.contains(&e.kind.as_str()))
             && embed_enabled(e, installed, theme_embeds)
             && e.draws_on.as_ref().is_none_or(|k| k.iter().any(|k| k == kind))
     })
@@ -206,6 +210,12 @@ pub struct PageRequest<'a> {
 /// The answer for a storefront page path: the page, or a 404 that says why Next must draw it.
 /// None when the path is not a storefront page.
 pub async fn route(st: &AppState, req: &PageRequest<'_>) -> Option<Result<Response, AnyErr>> {
+    // Our wishlist page (`/pages/wishlist`, also `/wishlist`'s target): the server sends only a
+    // "Loading" line and the browser fills the list from the saved handles with our own
+    // `ProductCard` (`WishlistGrid`), which no plain writer or island draws yet.
+    if is_wishlist(req.path) {
+        return Some(Ok(skipped("own:wishlist")));
+    }
     let kind = kind_of(req.path)?;
     Some(match render(st, req, kind).await {
         // A path whose page does not exist gets the theme's 404 page with status 404, counted
@@ -223,6 +233,13 @@ pub async fn route(st: &AppState, req: &PageRequest<'_>) -> Option<Result<Respon
         Ok(Err(reason)) => Ok(skipped(reason)),
         Err(e) => Err(e),
     })
+}
+
+/// `/pages/wishlist` (any case, with or without a trailing slash), and `/wishlist`, which Next
+/// redirects there.
+fn is_wishlist(path: &str) -> bool {
+    let p = path.strip_suffix('/').unwrap_or(path).to_ascii_lowercase();
+    p == "/pages/wishlist" || p == "/wishlist"
 }
 
 fn skipped(reason: &str) -> Response {
@@ -741,7 +758,16 @@ async fn render_in(
             _ if key == template_key => own.suffix.as_str(),
             _ => "",
         };
-        let Some(row) = template_row(tx, theme_id, key, suffix).await? else { return Ok(Err("own-section")) };
+        let row = match template_row(tx, theme_id, key, suffix).await? {
+            Some(r) => r,
+            // No search or cart row on an imported theme: Next draws the code default, our main
+            // section alone (`loadTemplate` → `defaultTemplate`).
+            None if bundle.layout.is_some() && key == template_key && matches!(kind, Kind::Search | Kind::Cart) => {
+                let main = if kind == Kind::Search { "MainSearch" } else { "MainCart" };
+                serde_json::json!({ "content": [{ "type": main, "props": { "id": "main" } }] })
+            }
+            None => return Ok(Err("own-section")),
+        };
         let items = template_items(&row);
         // A product template's first `MainProduct` (our buy box) is drawn plain too.
         let first_main = if key == "product" { items.iter().position(is_main_product) } else { None };
@@ -756,11 +782,45 @@ async fn render_in(
         // An article template's first `MainArticle`, and the 404 template's first `MainNotFound`.
         let first_article = if key == "article" { items.iter().position(|i| item_type(i) == "MainArticle") } else { None };
         let first_not_found = if key == "not_found" { items.iter().position(|i| item_type(i) == "MainNotFound") } else { None };
-        let ours = |i: usize| [first_main, first_blog, first_collection, first_article, first_not_found].contains(&Some(i));
+        // The search and cart templates' main sections (`own::search`, `own::cart`).
+        let first_search = if key == "search" { items.iter().position(|i| item_type(i) == "MainSearch") } else { None };
+        let first_cart = if key == "cart" { items.iter().position(|i| item_type(i) == "MainCart") } else { None };
+        let ours = |i: usize| [first_main, first_blog, first_collection, first_article, first_not_found, first_search, first_cart].contains(&Some(i));
         if !items.iter().enumerate().all(|(i, item)| is_liquid(item) || ours(i) || OWN_SECTIONS.contains(&item_type(item))) {
             skip!("own-section");
         }
         groups.push(Group { key, items });
+    }
+    // The search page's `MainSearch` (Rust only: a port of the React page), or why it is Next's.
+    let search_page = match groups[0].items.iter().position(|i| kind == Kind::Search && item_type(i) == "MainSearch") {
+        Some(i) => {
+            let empty = serde_json::Map::new();
+            let props = groups[0].items[i].get("props").and_then(Json::as_object).unwrap_or(&empty);
+            match own::search::load(tx, req.query, props, money_format.as_deref(), pricing.is_some()).await? {
+                Ok(s) => Some((i, s)),
+                Err(why) => {
+                    skip!(why);
+                    None
+                }
+            }
+        }
+        None => None,
+    };
+    // The cart page's `MainCart`: drawn for an empty cart only (`own::cart`).
+    let cart_main = groups[0].items.iter().position(|i| kind == Kind::Cart && item_type(i) == "MainCart");
+    if cart_main.is_some() {
+        // `?view=` picks an alternate template on Next.
+        if listing_query(req.query).iter().any(|(k, _)| k == "view") {
+            skip!("cart-view");
+        }
+        // React's `cart.status === 'open' ? cart.lines : []`, on the cookie's cart.
+        let open_lines = match cart_id {
+            Some(id) => !tx.query("select 1 from cart c join cart_line l on l.cart_id = c.id where c.id = $1 and c.status = 'open' limit 1", &[&id]).await?.is_empty(),
+            None => false,
+        };
+        if open_lines {
+            skip!("own:MainCart:lines");
+        }
     }
     // Image settings gain the media library's sizes (`attachImageMedia`), for our own sections.
     let mut urls = Vec::new();
@@ -1033,6 +1093,23 @@ async fn render_in(
             }
         }
     }
+    // `/search` and an empty `/cart`: our own main section between the theme's header and footer.
+    if let Some((i, s)) = &search_page {
+        if s.search.listing.is_some() {
+            own_pieces.collection = true;
+        }
+        own_pieces.search = true;
+        let mut h = own::search::html(&s.search);
+        if !s.search.q.is_empty() {
+            let results = s.search.listing.as_ref().map(|l| l.view.total);
+            h.push_str(&format!("<script nonce=\"{}\">{}</script>", document::escape_html(&nonce), own::search::island(&s.search.q, results)));
+        }
+        own_html.insert(*i, h);
+    }
+    if let Some(i) = cart_main {
+        own_pieces.cart = true;
+        own_html.insert(i, own::cart::empty_html("/collections"));
+    }
     let mut main = render_group(&page, &fill, &groups[0], &nonce, cookie_label, box_html.as_deref(), &own_html, 0).await;
     let mut header_html = render_group(&page, &fill, &groups[1], &nonce, cookie_label, None, &own_html, 1_000_000).await;
     let mut footer_html = render_group(&page, &fill, &groups[2], &nonce, cookie_label, None, &own_html, 2_000_000).await;
@@ -1109,9 +1186,14 @@ async fn render_in(
         extra_head: String::new(),
         images: None,
         noindex,
+        noindex_follow: false,
     };
     let own_page = if let Some(a) = article_page {
         Some(a.seo)
+    } else if let Some((_, s)) = search_page {
+        Some(s.seo)
+    } else if cart_main.is_some() {
+        Some(own::cart::seo())
     } else if tiles.is_some() {
         Some(plain_seo("Collections", format!("See every collection at {} and pick the one you want to shop.", store.name), "/collections", false))
     } else if kind == Kind::NotFound {
@@ -1223,8 +1305,9 @@ mod tests {
         let on = serde_json::json!({"emi-pay-later/Offers": {"enabled": true, "settings": {"onCards": true}}});
         assert!(!embed_on_for(&installed, Some(&off), "collection"));
         assert!(embed_on_for(&installed, Some(&on), "collection"));
-        // Search and cart still show the offer (line on cards / the cart's offer).
-        assert!(embed_on_for(&installed, Some(&off), "cart"));
+        // Search and cart: drawn only without cards and lines, where the offer shows nothing.
+        assert!(!embed_on_for(&installed, Some(&off), "cart"));
+        assert!(!embed_on_for(&installed, Some(&on), "search"));
         // The product page writes it in the buy box either way.
         assert!(!embed_on_for(&installed, Some(&off), "product"));
     }
@@ -1246,8 +1329,9 @@ mod tests {
         for k in ["home", "page", "blog", "article"] {
             assert!(!embed_on_for(&qb, None, k), "{k}");
         }
+        // Search and cart: drawn only with no product cards and no cart lines (else handed back).
         for k in ["search", "cart"] {
-            assert!(embed_on_for(&qb, None, k), "{k}");
+            assert!(!embed_on_for(&qb, None, k), "{k}");
         }
         // A listing draws no tier cards (`LISTING_SILENT_EMBEDS`).
         assert!(!embed_on_for(&qb, None, "collection"));

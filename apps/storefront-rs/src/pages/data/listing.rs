@@ -1420,6 +1420,7 @@ pub async fn browse_with(
     };
     let input = Input { collection, filters: &filters, sort: &run_sort, page, per_page, unavailable };
     let terms = search_terms(&q);
+    let mut corrected: Option<String> = None;
     let (handles, total, facets) = if terms.is_empty() {
         run_browse(tx, &input, keys.as_deref(), None, &("null::int".into(), None, None)).await?
     } else {
@@ -1434,6 +1435,7 @@ pub async fn browse_with(
             if fixed.corrected.is_some() {
                 let again = run_browse(tx, &input, keys.as_deref(), search_clauses(&fixed), &boost).await?;
                 if again.1 > 0 {
+                    corrected = fixed.corrected.clone();
                     plan = fixed;
                     result = again;
                 }
@@ -1458,5 +1460,6 @@ pub async fn browse_with(
         filters,
         sort,
         q,
+        corrected,
     })
 }
