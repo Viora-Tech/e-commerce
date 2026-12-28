@@ -515,6 +515,40 @@ describe('splitFulfillmentOrder (partial shipment)', () => {
     expect((await levels(t)).haryana.committed).toBe(3)
   })
 
+  it('splits a pre-order parcel; the part left behind stays a pre-order parcel (#2650)', async () => {
+    const t = await seed()
+    const { orderId, line } = await legacyOrder(t)
+    await inStore(t, (ctx) => ensureFulfillmentOrders(ctx, orderId))
+    const first = (await parcelsOf(orderId)).fos[0]
+    if (!first) throw new Error('no parcel')
+    await owner
+      .update(fulfillmentOrder)
+      .set({ status: 'on_hold' })
+      .where(eq(fulfillmentOrder.id, first.id))
+    const { restId } = await inStore(t, (ctx) =>
+      splitFulfillmentOrder(ctx, orderId, first.id, [{ orderLineId: line.id, quantity: 1 }]),
+    )
+    const [rest] = await owner.select().from(fulfillmentOrder).where(eq(fulfillmentOrder.id, restId))
+    expect(rest?.status).toBe('on_hold')
+  })
+
+  it('refuses a parcel stopped by a fulfilment hold', async () => {
+    const t = await seed()
+    const { orderId, line } = await legacyOrder(t)
+    await inStore(t, (ctx) => ensureFulfillmentOrders(ctx, orderId))
+    const first = (await parcelsOf(orderId)).fos[0]
+    if (!first) throw new Error('no parcel')
+    await owner
+      .update(fulfillmentOrder)
+      .set({ heldAt: new Date() })
+      .where(eq(fulfillmentOrder.id, first.id))
+    await expect(
+      inStore(t, (ctx) =>
+        splitFulfillmentOrder(ctx, orderId, first.id, [{ orderLineId: line.id, quantity: 1 }]),
+      ),
+    ).rejects.toThrow(/not on hold/)
+  })
+
   it('refuses to keep nothing or everything', async () => {
     const t = await seed()
     const { orderId, line } = await legacyOrder(t)
