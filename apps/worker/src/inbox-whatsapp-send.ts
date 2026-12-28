@@ -16,6 +16,7 @@ import {
   Queue,
   Worker,
 } from '@commerce/queue'
+import { rustWorkerJobs } from './sweeps'
 
 /**
  * Inbox replies on WhatsApp: one job per staff reply in a WhatsApp thread (the outbox relay
@@ -49,7 +50,13 @@ export function createInboxWhatsappSendWorker(
       await publishInboxEvents(connection, result.events)
       return result.done
     }),
-    { connection, concurrency: QUEUE_LIMITS.inboxWhatsapp.concurrency, ...KEEP_FINISHED },
+    {
+      connection,
+      concurrency: QUEUE_LIMITS.inboxWhatsapp.concurrency,
+      // worker-rs takes the queue over when RUST_WORKER_JOBS names `inbox-whatsapp-send`.
+      autorun: !rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('inbox-whatsapp-send'),
+      ...KEEP_FINISHED,
+    },
   )
   return { queue, worker }
 }

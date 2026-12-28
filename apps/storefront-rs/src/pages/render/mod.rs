@@ -142,9 +142,21 @@ fn embed_on_for(installed: &[String], theme_embeds: Option<&Json>, kind: &str) -
             && !(kind == "product" && MAIN_PRODUCT_EMBEDS.contains(&e.kind.as_str()))
             // On a listing these draw nothing (`LISTING_SILENT_EMBEDS`, embeds.ts).
             && !(kind == "collection" && LISTING_SILENT_EMBEDS.contains(&e.kind.as_str()))
+            // The EMI embed draws nothing itself: on a listing only its "on cards" line shows
+            // (`emiPlacement(theme).onCards`), which these cards do not write yet.
+            && !(kind == "collection" && e.kind == EMI_EMBED_KIND && !emi_on_cards(theme_embeds))
             && embed_enabled(e, installed, theme_embeds)
             && e.draws_on.as_ref().is_none_or(|k| k.iter().any(|k| k == kind))
     })
+}
+
+/// The EMI & pay later app's embed (`EMI_EMBED`, emi-embed.ts).
+const EMI_EMBED_KIND: &str = "emi-pay-later/Offers";
+
+/// `emiPlacement(theme).onCards`: the embed is on and its "On product cards" is not `false`.
+fn emi_on_cards(theme_embeds: Option<&Json>) -> bool {
+    let state = theme_embeds.and_then(|t| t.get(EMI_EMBED_KIND));
+    state.and_then(|s| s.get("enabled")) == Some(&Json::Bool(true)) && state.and_then(|s| s.pointer("/settings/onCards")) != Some(&Json::Bool(false))
 }
 
 /// App embeds that draw inside the buy box on a product page (`MAIN_PRODUCT_EMBEDS`, page.ts).
@@ -1205,6 +1217,19 @@ mod tests {
     use super::*;
 
     #[test]
+    fn emi_embed_is_silent_on_listings_without_cards() {
+        let installed = vec!["emi-pay-later".to_string()];
+        let off = serde_json::json!({"emi-pay-later/Offers": {"enabled": true, "settings": {"onCards": false, "underPrice": true}}});
+        let on = serde_json::json!({"emi-pay-later/Offers": {"enabled": true, "settings": {"onCards": true}}});
+        assert!(!embed_on_for(&installed, Some(&off), "collection"));
+        assert!(embed_on_for(&installed, Some(&on), "collection"));
+        // Search and cart still show the offer (line on cards / the cart's offer).
+        assert!(embed_on_for(&installed, Some(&off), "cart"));
+        // The product page writes it in the buy box either way.
+        assert!(!embed_on_for(&installed, Some(&off), "product"));
+    }
+
+    #[test]
     fn app_embeds_match_the_manifests() {
         let e = app_embeds();
         let qb = e.iter().find(|e| e.kind == "quantity-breaks/Offer").expect("quantity breaks");
@@ -1221,9 +1246,11 @@ mod tests {
         for k in ["home", "page", "blog", "article"] {
             assert!(!embed_on_for(&qb, None, k), "{k}");
         }
-        for k in ["collection", "search", "cart"] {
+        for k in ["search", "cart"] {
             assert!(embed_on_for(&qb, None, k), "{k}");
         }
+        // A listing draws no tier cards (`LISTING_SILENT_EMBEDS`).
+        assert!(!embed_on_for(&qb, None, "collection"));
         // On a product page the buy box draws it (or hands back): not a page-level skip.
         assert!(!embed_on_for(&qb, None, "product"));
         // Switched off in the theme: nowhere.

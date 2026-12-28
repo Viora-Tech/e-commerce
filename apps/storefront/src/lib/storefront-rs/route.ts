@@ -89,7 +89,7 @@ export function rustPath(storeId: string, pathname: string): string {
 
 /** What came back from Rust, as far as the fallback decision needs it. */
 export type RustAnswer =
-  | { status: number; render: string | null }
+  | { status: number; render: string | null; skip?: string | null }
   | { error: 'timeout' | 'unreachable' }
 
 /** Use Rust's answer, or why Next answers instead (sent as `x-rust-fallback`). */
@@ -103,7 +103,11 @@ export type RustVerdict = { use: true } | { use: false; reason: string; failure:
  */
 export function rustVerdict(answer: RustAnswer): RustVerdict {
   if ('error' in answer) return { use: false, reason: answer.error, failure: true }
-  if (answer.status === 404) return { use: false, reason: 'not-found', failure: false }
+  // Rust's skip reason (`x-plain-skip-reason`: own-section, app-embed...) shows in `x-rust-fallback`.
+  if (answer.status === 404) {
+    const skip = answer.skip?.replace(/[^\w:.-]/g, '').slice(0, 80)
+    return { use: false, reason: skip ? `skip:${skip}` : 'not-found', failure: false }
+  }
   // Rust's own rate limit: the visitor gets its 429; Rust is fine, so this never trips the breaker.
   if (answer.status === 429 && answer.render === RUST_RENDER) return { use: true }
   if (answer.status < 200 || answer.status >= 400) {

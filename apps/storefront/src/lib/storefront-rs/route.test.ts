@@ -180,3 +180,19 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     expect(wantsRust({ ...page, pageKinds: new Set() })).toBe(false)
   })
 })
+
+describe('rustVerdict skip reasons', () => {
+  it("names Rust's skip reason on a 404, cleaned", () => {
+    expect(rustVerdict({ status: 404, render: null, skip: 'own:MainCollection' })).toEqual({
+      use: false,
+      reason: 'skip:own:MainCollection',
+      failure: false,
+    })
+    expect(rustVerdict({ status: 404, render: null, skip: 'a b<c>' })).toMatchObject({
+      reason: 'skip:abc',
+    })
+    expect(rustVerdict({ status: 404, render: null, skip: null })).toMatchObject({
+      reason: 'not-found',
+    })
+  })
+})

@@ -3,9 +3,9 @@
 //! units per rupee, plus the dollar- and rupee-pegged currencies, kept in `exchange_rate` for the
 //! file's day. A day already kept is left as it is (`on conflict do nothing`).
 //!
-//! `FX_ECB_URL` points it elsewhere (tests use a fake server). One difference from TS: when the
-//! ECB cannot be reached, the `problem` text carries reqwest's error words, not fetch's (the
-//! outcome is only logged; nothing is stored either way).
+//! `FX_ECB_URL` points it elsewhere (tests use a fake server). When the ECB cannot be reached the
+//! `problem` text uses Bun fetch's words for a refused connection and a timeout (`fetch_words`);
+//! other network failures keep reqwest's words (the outcome is only logged; nothing is stored).
 
 use crate::db::Cached;
 use super::Ctx;
@@ -101,11 +101,31 @@ pub fn to_fixed_8(x: f64) -> String {
     format!("{x:.8}")
 }
 
+/// The message Bun's `fetch` throws for the same failure: `AbortSignal.timeout` gives a
+/// TimeoutError, a refused connection a TypeError with the errno in front.
+fn fetch_words(e: &reqwest::Error) -> String {
+    if e.is_timeout() {
+        return "The operation timed out.".into();
+    }
+    if e.is_connect() {
+        let mut src: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(e);
+        while let Some(s) = src {
+            if let Some(io) = s.downcast_ref::<std::io::Error>() {
+                if io.kind() == std::io::ErrorKind::ConnectionRefused {
+                    return "ECONNREFUSED: Unable to connect. Is the computer able to access the url?".into();
+                }
+            }
+            src = s.source();
+        }
+    }
+    e.to_string()
+}
+
 pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
     let url = std::env::var("FX_ECB_URL").ok().filter(|u| !u.is_empty()).unwrap_or_else(|| ECB_DAILY_URL.into());
     let res = match ctx.http.get(&url).timeout(Duration::from_secs(15)).send().await {
         Ok(r) => r,
-        Err(e) => return Ok(json!({ "problem": format!("ECB unreachable: {e}") })),
+        Err(e) => return Ok(json!({ "problem": format!("ECB unreachable: {}", fetch_words(&e)) })),
     };
     let status = res.status();
     if !status.is_success() {
@@ -113,7 +133,7 @@ pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
     }
     let xml = match res.text().await {
         Ok(t) => t,
-        Err(e) => return Ok(json!({ "problem": format!("ECB unreachable: {e}") })),
+        Err(e) => return Ok(json!({ "problem": format!("ECB unreachable: {}", fetch_words(&e)) })),
     };
     let Some((as_of, per_euro)) = parse_ecb_daily(&xml) else {
         return Ok(json!({ "problem": "ECB file had no rates" }));

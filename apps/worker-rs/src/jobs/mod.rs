@@ -35,6 +35,15 @@ pub mod seo_weekly;
 pub mod automations;
 pub mod marketing;
 pub mod social_routines;
+pub mod queue_workers;
+pub mod gateways;
+pub mod payment_fees;
+pub mod refund_sync;
+pub mod courier_charges;
+pub mod unpaid_expiry;
+pub mod preorder_balance;
+pub mod billing_sweep;
+pub mod order_push;
 
 /// `siteConfig.brand.name` (packages/config/src/site.ts).
 pub const BRAND_NAME: &str = "Koomerce";
@@ -62,7 +71,7 @@ impl Ctx {
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions", "rollouts-tick", "sender-email-verify", "shopify-token-sweep", "import-snapshot-cleanup", "member-daily-summary", "member-reports", "inbox-chat-emails", "whatsapp-app-sync", "shipping-tracker", "seo-weekly-email", "automations-tick", "bug-report-sync", "marketing-tick", "social-routines"]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions", "rollouts-tick", "sender-email-verify", "shopify-token-sweep", "import-snapshot-cleanup", "member-daily-summary", "member-reports", "inbox-chat-emails", "whatsapp-app-sync", "shipping-tracker", "seo-weekly-email", "automations-tick", "bug-report-sync", "marketing-tick", "social-routines", "payment-fees", "refund-sync", "courier-charges", "unpaid-order-expiry", "preorder-balance", "billing-sweep", "order-push"]
 }
 
 /// Queue workers (not sweeps) this build can take over; listed in `RUST_WORKER_JOBS` like sweeps.
@@ -70,7 +79,11 @@ pub fn names() -> Vec<&'static str> {
 /// `{system}-heartbeat` (the scheduler stays where TS puts it).
 /// `theme-convert`: consumes `{themes}-convert` (`jobs/theme_convert.rs`).
 pub fn queue_jobs() -> Vec<&'static str> {
-    vec!["heartbeat", "theme-convert", "automations-trigger", "automations-step", "marketing-send"]
+    let mut v = vec!["heartbeat", "theme-convert", "automations-trigger", "automations-step", "marketing-send"];
+    // `jobs/queue_workers`: notifications, push, mobile-push, inbox-whatsapp-send, pixels-order,
+    // pixels-send, channel-sync, back-in-stock.
+    v.extend(queue_workers::NAMES);
+    v
 }
 
 pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
@@ -104,6 +117,13 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         "bug-report-sync" => bug_reports::run(ctx).await,
         "marketing-tick" => marketing::run(ctx).await,
         "social-routines" => social_routines::run(ctx).await,
+        "payment-fees" => payment_fees::run(ctx).await,
+        "refund-sync" => refund_sync::run(ctx).await,
+        "courier-charges" => courier_charges::run(ctx).await,
+        "unpaid-order-expiry" => unpaid_expiry::run(ctx).await,
+        "preorder-balance" => preorder_balance::run(ctx).await,
+        "billing-sweep" => billing_sweep::run(ctx).await,
+        "order-push" => order_push::run(ctx).await,
         // Its own queue in TS (`{outbox}-relay`, every 5 s and nudged by the apps), not a sweep:
         // runnable here with `once outbox-relay`, not listed in `names()`.
         "outbox-relay" => outbox_relay::run(ctx).await,

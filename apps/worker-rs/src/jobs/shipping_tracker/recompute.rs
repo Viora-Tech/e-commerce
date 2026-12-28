@@ -3,7 +3,7 @@
 //! statuses from its payments, refunds, lines and shipments, with `order.paid`, `order.placed`
 //! and `order.fulfilled` written on a real transition. Same derivations as the storefront port
 //! (apps/storefront-rs/src/actions/webhooks_pay/apply.rs), plus imported orders and the saved
-//! replacement links (`refreshCarriedOver`) when no store credit paid for the replacement.
+//! replacement links (`refreshCarriedOver`, store credit carried over from the old order included).
 
 use crate::db::Cached;
 use deadpool_postgres::Transaction;
@@ -332,30 +332,79 @@ async fn cod_paid_online(tx: &Transaction<'_>, store: Uuid, order_id: Uuid, ps: 
     note(tx, store, order_id, COD_PAID_ONLINE_NOTE, Some("system")).await
 }
 
-/// `refreshCarriedOver`: each saved link this order is on gets `carried_over_paise` again. Only a
-/// replacement no store credit paid for is ported (it carries over 0); one paid with store credit
-/// needs the old order's profit facts, so it is refused and the shipment is left to the TS worker.
+/// `refreshCarriedOver` (order/replacement-links.ts): each saved link this order is on gets
+/// `carried_over_paise` again (`carriedOver`): the store credit spent on the replacement, less
+/// what went back to it and less store credit refunds of the old order, at most what the old order
+/// kept (`keptPaise` over its `profitFacts`).
 async fn refresh_carried_over(tx: &Transaction<'_>, order_id: Uuid) -> anyhow::Result<()> {
-    let links = tx.q("select order_id from order_replacement where order_id = $1 or replaces_order_id = $1", &[&order_id]).await?;
+    let links = tx.q("select order_id, replaces_order_id from order_replacement where order_id = $1 or replaces_order_id = $1", &[&order_id]).await?;
     // rust-api-ok: a saved replacement chain is one or two links
     for link in links {
-        let replacement: Uuid = link.get(0);
-        // `paymentMethodKey`: the manual collection's method, else the provider.
-        let spent: i64 = tx // rust-api-ok: one or two saved links per order
-            .q_one(
-                "select coalesce(sum(amount_paise), 0)::bigint from payment where order_id = $1 and status in ('pending', 'captured', 'refunded') \
-                 and coalesce(case when checkout_session->'collected'->>'method' in ('upi', 'bank_transfer', 'cash', 'cheque', 'store_credit', 'other') \
-                 then checkout_session->'collected'->>'method' end, provider) = 'store_credit'",
-                &[&replacement],
-            )
-            .await?
-            .get(0);
-        if spent > 0 {
-            anyhow::bail!("replacement order {replacement} was paid with store credit: carried-over money is not ported to worker-rs");
-        }
-        tx.exec("update \"order\" set carried_over_paise = 0 where id = $1 and carried_over_paise is distinct from 0", &[&replacement]).await?;
+        let carried = carried_over(tx, link.get(0), link.get(1)).await?;
+        tx.exec("update \"order\" set carried_over_paise = $2 where id = $1 and carried_over_paise is distinct from $2", &[&link.get::<_, Uuid>(0), &carried])
+            .await?;
     }
     Ok(())
+}
+
+/// `carriedOver` for one saved link.
+async fn carried_over(tx: &Transaction<'_>, made: Uuid, replaces: Uuid) -> anyhow::Result<i32> {
+    // `paymentMethodKey`: the manual collection's method, else the provider.
+    let paid = tx // rust-api-ok: one or two saved links per order
+        .q(
+            "select id, amount_paise from payment where order_id = $1 and status in ('pending', 'captured', 'refunded') \
+             and coalesce(case when checkout_session->'collected'->>'method' in ('upi', 'bank_transfer', 'cash', 'cheque', 'store_credit', 'other') \
+             then checkout_session->'collected'->>'method' end, provider) = 'store_credit'",
+            &[&made],
+        )
+        .await?;
+    let spent: i64 = paid.iter().map(|r| i64::from(r.get::<_, i32>(1))).sum();
+    if spent <= 0 {
+        return Ok(0);
+    }
+    let ids: Vec<Uuid> = paid.iter().map(|r| r.get(0)).collect();
+    let back: i64 = tx // rust-api-ok: one or two saved links per order
+        .q_one("select coalesce(sum(amount_paise), 0)::int8 from refund where payment_id = any($1) and status <> 'failed'", &[&ids])
+        .await?
+        .get(0);
+    let given: i64 = tx // rust-api-ok: one or two saved links per order
+        .q_one("select coalesce(sum(amount_paise), 0)::int8 from refund where order_id = $1 and method = 'store_credit' and status <> 'failed'", &[&replaces])
+        .await?
+        .get(0);
+    // The facts `keptPaise` reads from `profitFacts`: total, refunds on record (rows that did not
+    // fail, the imported refund read with drizzle's `::int`, a fully refunded order at least what
+    // was taken), and what was taken when the order will not complete or took more than its total.
+    let old = tx // rust-api-ok: one or two saved links per order
+        .q_opt(
+            "select o.total_paise, o.status, o.payment_status, (o.import_meta ->> 'refundedPaise')::int, \
+                    coalesce((select sum(r.amount_paise) from refund r where r.order_id = o.id and r.status <> 'failed'), 0)::int8, \
+                    coalesce((select sum(p.amount_paise) from payment p where p.order_id = o.id and p.status in ('captured', 'refunded')), 0)::int8, \
+                    exists (select 1 from return_request rr where rr.order_id = o.id and rr.kind = 'rto') \
+             from \"order\" o where o.id = $1",
+            &[&replaces],
+        )
+        .await?;
+    let from_old = (spent - back - given).max(0);
+    let kept = match old {
+        None => 0,
+        Some(o) => {
+            let total = i64::from(o.get::<_, i32>(0)).max(0);
+            let status: String = o.get(1);
+            let payment_status: String = o.get(2);
+            let imported = i64::from(o.get::<_, Option<i32>>(3).unwrap_or(0)).max(0);
+            let rows: i64 = o.get(4);
+            let taken: i64 = o.get(5);
+            let rto: bool = o.get(6);
+            let recorded = rows.max(0) + imported;
+            let refunded = if payment_status == "refunded" { recorded.max(taken.max(0)) } else { recorded };
+            if status == "cancelled" || rto || taken > total {
+                total.min((taken - refunded).max(0))
+            } else {
+                (total - refunded).max(0)
+            }
+        }
+    };
+    Ok(i32::try_from(from_old.min(kept))?)
 }
 
 #[cfg(test)]

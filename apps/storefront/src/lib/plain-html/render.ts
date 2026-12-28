@@ -10,7 +10,7 @@ import {
 import { CONSENT_COOKIE } from '@commerce/core/consent'
 import { policyTypeOfHandle } from '@commerce/core/policies'
 import { appEmbedSourcesForStore } from '@commerce/core/registries'
-import { embedOnFor, resolveAppEmbeds } from '@commerce/core/theme'
+import { EMI_EMBED, embedOnFor, emiPlacement, resolveAppEmbeds } from '@commerce/core/theme'
 import { APP_BLOCK_SLOT_ATTR } from '@commerce/core/theme-import'
 import { market, page as pageTable, product as productTable, store } from '@commerce/db'
 import { formatStoreMoney } from '@commerce/money'
@@ -288,7 +288,9 @@ async function drawPage(storeId: string, search: string, missing: boolean): Prom
           // On a product page these draw inside the buy box, which the page writes itself.
           !(kind === 'product' && MAIN_PRODUCT_EMBEDS.has(e.embed.type)) &&
           // On a listing these draw nothing (the tier cards are the product page's).
-          !(kind === 'collection' && LISTING_SILENT_EMBEDS.has(e.embed.type)),
+          !(kind === 'collection' && LISTING_SILENT_EMBEDS.has(e.embed.type)) &&
+          // The EMI embed draws nothing itself: on a listing only its "on cards" line shows.
+          !(kind === 'collection' && e.embed.type === EMI_EMBED && !emiPlacement(theme).onCards),
       ),
       // A policy is a content page as far as embeds go.
       kind === 'policy' ? 'page' : kind === 'notFound' ? 'not-found' : kind,

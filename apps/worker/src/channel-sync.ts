@@ -10,6 +10,7 @@ import {
 import { type Db, storesWithChannelConnections, storesWithMetaAds } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
 import { CHANNEL_SYNC_QUEUE, type IORedis, KEEP_FINISHED, Queue, Worker } from '@commerce/queue'
+import { rustWorkerJobs } from './sweeps'
 
 export { CHANNEL_SYNC_EVERY_MS, META_ADS_SYNC_EVERY_MS } from '@commerce/core'
 
@@ -90,7 +91,13 @@ export function createChannelSync(
         })
       return r
     },
-    { connection, concurrency: 2, ...KEEP_FINISHED },
+    {
+      connection,
+      concurrency: 2,
+      // worker-rs takes the queue over when RUST_WORKER_JOBS names `channel-sync` (the schedulers stay here).
+      autorun: !rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('channel-sync'),
+      ...KEEP_FINISHED,
+    },
   )
   return { queue, worker }
 }

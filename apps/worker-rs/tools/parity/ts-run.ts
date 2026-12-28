@@ -607,6 +607,195 @@ async function automationJobs(kind: 'step' | 'trigger') {
   return out
 }
 
+/**
+ * The queue workers jobs/queue_workers takes over (notifications, push, mobile-push,
+ * inbox-whatsapp-send, pixels-order, pixels-send, channel-sync, back-in-stock): each job of
+ * WRS_CASE ([{ data, attemptsMade?, attempts? }]) through the same processor body as apps/worker
+ * builds it, queues under the test prefix, the store's channels on the fake servers, and every
+ * outside address (Expo, Meta, Google, OpenAI) rewritten to the fake server. A thrown job is
+ * `{ error }`, as worker-rs's `queue-jobs` prints it.
+ */
+async function queueCase(queueName: string) {
+  // Restocks and push marks write the real time on both sides (compared as <now>).
+  if (!['{back-in-stock}-restock', '{push}-send', '{push}-mobile'].includes(queueName)) freezeDate()
+  const fake = process.env.FAKE_HTTP_BASE ?? ''
+  if (!fake.startsWith('http://127.0.0.1:')) throw new Error('fake server only')
+  const realFetch = globalThis.fetch
+  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+    if (u.hostname === '127.0.0.1') return realFetch(input as never, init)
+    if (u.host === 'exp.host') return realFetch(`${fake}/expo`, init)
+    return realFetch(`${fake}/outside/${u.host}${u.pathname}${u.search}`, init)
+  }) as typeof fetch
+  const require = createRequire(join(import.meta.dir, '../../../../packages/queue/package.json'))
+  const { Queue } = require('bullmq') as typeof import('bullmq')
+  const IORedis = require('ioredis') as typeof import('ioredis').default
+  const prefix = process.env.BULL_PREFIX ?? ''
+  if (!prefix.startsWith('wrs')) throw new Error('test prefix only')
+  const connection = new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', { maxRetriesPerRequest: null })
+  const { storeNotificationChannels } = await import('../../../../packages/core/src/sender-email/channels.ts')
+  const { builtInNotificationRegistry } = await import('../../../../packages/core/src/notifications/settings.ts')
+  const { withStore } = await import('../../../../packages/db/src/index.ts')
+  const registry = await fakeChannelRegistry(builtInNotificationRegistry())
+  const platform = await fakePlatform()
+  const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+  const storefrontUrl = process.env.STOREFRONT_URL || undefined
+  const adminUrl = process.env.ADMIN_URL || undefined
+  const channelsOf = (tx: never, storeId: string) => storeNotificationChannels(tx, storeId, { registry, settingsSecret, platform } as never)
+  // Channels built in one transaction send in a fresh one (the brand loader reads through it).
+  const sendLater = async (storeId: string) => {
+    const built = await withStore(db, storeId, (tx) => channelsOf(tx as never, storeId))
+    return built.map((ch) =>
+      Object.assign(Object.create(Object.getPrototypeOf(ch)), ch, {
+        send: (m: never) => withStore(db, storeId, async (tx) => (await channelsOf(tx as never, storeId)).find((f) => f.id === ch.id)!.send(m)),
+        sendMarketing: (m: never) =>
+          withStore(db, storeId, async (tx) => {
+            const same = (await channelsOf(tx as never, storeId)).find((f) => f.id === ch.id) as unknown as { sendMarketing(m: never): Promise<unknown> }
+            return same.sendMarketing(m)
+          }),
+      }),
+    )
+  }
+  const queues: Record<string, InstanceType<typeof Queue>> = {}
+  const queue = (n: string) => (queues[n] ??= new Queue(n, { connection, prefix }))
+  type Case = { data: Record<string, unknown> & { storeId: string }; attemptsMade?: number; attempts?: number }
+  let run: (c: Case) => Promise<unknown>
+  if (queueName === '{notifications}-send') {
+    const { notificationJobRunner } = await import('../../../worker/src/notifications.ts')
+    const { notifyMembersOfNewOrder } = await import('../../../../packages/core/src/member-account/alerts.ts')
+    const { appEventForTemplate, enqueueAppEvent } = await import('../../../../packages/core/src/plugins/events.ts')
+    const { deliverNotification } = await import('../../../../packages/core/src/notifications/deliver.ts')
+    const { appEmailExtras } = await import('../../../worker/src/app-events.ts')
+    const opts = { settingsSecret, storefrontUrl, adminUrl, appEvents: queue('{apps}-events') as never }
+    const runner = notificationJobRunner(db as never, opts)
+    const orderTemplates = (t: string) =>
+      !['newsletter_confirm', 'contact_message', 'back_in_stock_confirm', 'review_request', 'review_reminder', 'affiliate_update', 'affiliate_application', 'review_reply', 'question_answered', 'question_asked', 'review_reward'].includes(t)
+    run = async (c) => {
+      const d = c.data as Record<string, never> & { storeId: string; orderId: string; template: string }
+      // Messages without an order: the runner itself (the cases return before any channel is built).
+      if (!orderTemplates(d.template)) return runner({ data: d as never, attemptsMade: c.attemptsMade ?? 0, updateData: async () => {} })
+      // The order path of notificationJobRunner step for step, the channels on the fake servers.
+      if (d.template === 'order_placed' && !d.resend && (c.attemptsMade ?? 0) === 0 && adminUrl) {
+        await withStore(db, d.storeId, async (tx) =>
+          notifyMembersOfNewOrder({ storeId: d.storeId, tx } as never, d.orderId, { registry, settingsSecret, adminUrl, channels: await channelsOf(tx as never, d.storeId) } as never),
+        ).catch((err: unknown) => console.error('new order member alert failed', err))
+      }
+      const event = appEventForTemplate(d.template as never)
+      if (event && !d.resend) await enqueueAppEvent(opts.appEvents, { storeId: d.storeId, event, orderId: d.orderId } as never)
+      const results = await withStore(db, d.storeId, async (tx) =>
+        deliverNotification(
+          { storeId: d.storeId, tx } as never,
+          { orderId: d.orderId, template: d.template as never, returnId: d.returnId, refundId: d.refundId, shipmentId: d.shipmentId },
+          {
+            registry,
+            settingsSecret,
+            channels: await channelsOf(tx as never, d.storeId),
+            storefrontUrl,
+            extras: appEmailExtras(db as never, opts, d.storeId),
+            data: d.custom ? ({ custom: d.custom } as never) : undefined,
+            requires: d.requires,
+            resend: d.key !== undefined,
+          },
+        ),
+      )
+      const failed = results.filter((r) => !r.ok && !r.skipped)
+      if (failed.length > 0) throw new Error(failed.map((r) => `${r.channel}: ${r.error}`).join('; '))
+      return results
+    }
+  } else if (queueName === '{push}-send') {
+    const { deliverPushJob } = await import('../../../../packages/core/src/push/deliver.ts')
+    const webpush = require(Bun.resolveSync('web-push', join(import.meta.dir, '../../../worker'))) as typeof import('web-push')
+    const vapid = { publicKey: process.env.VAPID_PUBLIC_KEY ?? '', privateKey: process.env.VAPID_PRIVATE_KEY ?? '', subject: process.env.VAPID_SUBJECT ?? 'mailto:support@koomerce.app' }
+    // webPushSender (apps/worker/src/push.ts). `sendNotification` always speaks https; the fake push
+    // service is plain http, so the same request (`generateRequestDetails`, what sendNotification
+    // sends) goes out through fetch, with sendNotification's error for a non-2xx answer.
+    const send = async (device: { endpoint: string; keys: { p256dh: string; auth: string } }, payload: string) => {
+      try {
+        const r = webpush.generateRequestDetails({ endpoint: device.endpoint, keys: device.keys }, payload, { vapidDetails: vapid, TTL: 6 * 60 * 60, urgency: 'high', timeout: 15_000 })
+        const res = await fetch(r.endpoint, { method: r.method, headers: r.headers as never, body: r.body as never })
+        await res.arrayBuffer()
+        if (res.status < 200 || res.status > 299) throw Object.assign(new Error('Received unexpected response code'), { statusCode: res.status })
+        return { ok: true }
+      } catch (err) {
+        const status = (err as { statusCode?: number }).statusCode
+        const error = err instanceof Error ? err.message : String(err)
+        return { ok: false, gone: status === 404 || status === 410, error: `${status ?? ''} ${error}`.trim() }
+      }
+    }
+    run = (c) => deliverPushJob(db as never, c.data as never, { send: send as never, settingsSecret, log: (m: string) => console.error(m) } as never)
+  } else if (queueName === '{push}-mobile') {
+    const { deliverMobilePushJob } = await import('../../../../packages/core/src/push/mobile-deliver.ts')
+    run = (c) => deliverMobilePushJob(db as never, c.data as never, { fetch, log: (m: string) => console.error(m) } as never)
+  } else if (queueName === '{inbox}-whatsapp-send') {
+    const inbox = await import('../../../../packages/core/src/inbox/server.ts')
+    const io = inbox.inboxWhatsappDbIo(db as never, (tx: never, storeId: string) => channelsOf(tx, storeId) as never)
+    run = async (c) => {
+      const result = await inbox.sendInboxWhatsappReply(io, c.data as never, { attemptsMade: c.attemptsMade ?? 0, attempts: c.attempts ?? 1 })
+      if (result.done === 'retry') throw new Error(`WhatsApp send will retry: ${result.error}`)
+      if (result.done === 'skipped') return `skipped: ${result.why}`
+      await inbox.publishInboxEvents(connection as never, result.events)
+      return result.done
+    }
+  } else if (queueName === '{pixels}-order') {
+    const { deliverPixelAlertRow } = await import('../../../../packages/core/src/pixels/alerts.ts')
+    const { runPixelOrderJob } = await import('../../../../packages/core/src/pixels/order-trigger.ts')
+    run = async (c) =>
+      (await deliverPixelAlertRow(db as never, c.data as never, { settingsSecret, adminUrl: adminUrl ?? '', registry, channels: await sendLater(c.data.storeId) } as never))
+        ? { alert: true }
+        : runPixelOrderJob(db as never, c.data as never, queue('{pixels}-send') as never)
+  } else if (queueName === '{pixels}-send') {
+    const { runPixelSendJob } = await import('../../../../packages/core/src/pixels/send.ts')
+    run = async (c) => ({
+      outcome: await runPixelSendJob(db as never, c.data as never, { settingsSecret }, { attempt: (c.attemptsMade ?? 0) + 1, maxAttempts: c.attempts ?? 6 }),
+    })
+  } else if (queueName === '{channels}-sync') {
+    const core = {
+      ...(await import('../../../../packages/core/src/sales-channels/sync.ts')),
+      ...(await import('../../../../packages/core/src/sales-channels/connect.ts')),
+      ...(await import('../../../../packages/core/src/meta-ads/sync.ts')),
+      ...(await import('../../../../packages/core/src/meta-ads/connect.ts')),
+    }
+    const { storesWithChannelConnections, storesWithMetaAds } = await import('../../../../packages/db/src/index.ts')
+    const q = queue('{channels}-sync')
+    const deps = { fetch, secret: settingsSecret, ...core.channelApps(process.env), adminUrl, storefrontUrl }
+    const adsDeps = { fetch, secret: settingsSecret, adminUrl, app: core.metaAdsApp(process.env) }
+    run = async (c) => {
+      const d = c.data as Record<string, never> & { storeId: string }
+      if ('sweep' in d) {
+        const stores = await storesWithChannelConnections(db)
+        for (const storeId of stores)
+          for (const provider of ['meta', 'google', 'openai'])
+            await q.add('sync', { storeId, provider }, { jobId: `channel-sweep:${storeId}:${provider}`, removeOnComplete: true, removeOnFail: true })
+        return { stores: stores.length }
+      }
+      if ('metaAdsSweep' in d) {
+        const stores = await storesWithMetaAds(db)
+        for (const storeId of stores)
+          await q.add('meta-ads', { storeId, metaAds: true }, { jobId: `meta-ads-sweep:${storeId}:daily`, removeOnComplete: true, removeOnFail: true })
+        return { stores: stores.length }
+      }
+      if ('metaAds' in d) return core.syncMetaAds(db as never, d.storeId, adsDeps as never)
+      return core.syncChannelProvider(db as never, d.storeId, d.provider, deps as never)
+    }
+  } else if (queueName === '{back-in-stock}-restock') {
+    run = async (c) => {
+      process.env.WRS_CASE = JSON.stringify(c.data)
+      return restockCase()
+    }
+  } else throw new Error(`no queue ${queueName}`)
+  const out: unknown[] = []
+  for (const c of JSON.parse(process.env.WRS_CASE ?? '[]') as Case[]) {
+    try {
+      out.push(await run(c))
+    } catch (err) {
+      out.push({ error: err instanceof Error ? err.message : String(err) })
+    }
+  }
+  for (const q of Object.values(queues)) await q.close()
+  connection.disconnect()
+  return out
+}
+
 const sweeps: Record<string, () => Promise<unknown>> = {
   'member-daily-summary': () => memberCase('daily'),
   'member-daily-summary:pm': () => memberCase('daily'),
@@ -838,6 +1027,15 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     const platform = platformEmailFromEnv(env)
     return pollSenderEmails(db, { identities, reservedDomains: platform.reservedDomains, log: (m) => console.error(m) })
   },
+  // The same poll with the development provider (SENDER_EMAIL_PROVIDER=dev): offline identities.
+  'sender-email-verify:dev': async () => {
+    const { pollSenderEmails } = await import('../../../../packages/core/src/sender-email/service.ts')
+    const { loadPlatformEmailEnv } = await import('../../../../packages/config/src/env.ts')
+    const { platformEmailFromEnv } = await import('../../../../packages/core/src/sender-email/platform.ts')
+    const platform = platformEmailFromEnv(loadPlatformEmailEnv(process.env))
+    if (platform.identities.id !== 'dev') throw new Error('dev identities only')
+    return pollSenderEmails(db, { identities: platform.identities, reservedDomains: platform.reservedDomains, log: (m) => console.error(m) })
+  },
   // The token sweep, as `createShopifyTokenSweep` runs it, with Shopify's token exchange sent to
   // the fake server (`migrateSavedAppToken`'s fetch seam).
   'shopify-token-sweep': async () => {
@@ -921,9 +1119,74 @@ const sweeps: Record<string, () => Promise<unknown>> = {
   },
   'retention-prune': async () =>
     (await import('../../../worker/src/retention.ts')).createRetentionPrune(db).run(),
+  // The money sweeps (Rust hands their money moves to render/money.ts, which guards fetch the same
+  // way): gateways reach the fake through their *_BASE_URL seams, couriers through /courier/<host>.
+  'payment-fees': async () => {
+    guardMoneyFetch()
+    return (await import('../../../worker/src/payment-fees.ts')).createPaymentFeeSync(db, { settingsSecret: process.env.SETTINGS_SECRET ?? '' }).run()
+  },
+  'refund-sync': async () => {
+    guardMoneyFetch()
+    return (await import('../../../worker/src/refund-sync.ts')).createRefundSync(db, { settingsSecret: process.env.SETTINGS_SECRET ?? '' }).run()
+  },
+  'courier-charges': async () => {
+    guardMoneyFetch()
+    return (await import('../../../worker/src/courier-charges.ts')).createCourierChargeSync(db, { settingsSecret: process.env.SETTINGS_SECRET ?? '' }).run()
+  },
+  'order-push': async () => {
+    guardMoneyFetch()
+    return (await import('../../../worker/src/order-push.ts')).createOrderPusher(db, { settingsSecret: process.env.SETTINGS_SECRET ?? '' }).run()
+  },
+  'unpaid-order-expiry': async () => {
+    guardMoneyFetch()
+    return (await import('../../../worker/src/payments-expiry.ts')).createUnpaidOrderExpiry(db, { settingsSecret: process.env.SETTINGS_SECRET ?? '' }).run()
+  },
+  'preorder-balance': async () => {
+    guardMoneyFetch()
+    return (await import('../../../worker/src/preorder-balance.ts')).createPreorderBalanceJob(db, { settingsSecret: process.env.SETTINGS_SECRET ?? '' }).run()
+  },
+  'billing-sweep': async () => {
+    guardMoneyFetch()
+    return (await import('../../../worker/src/billing.ts'))
+      .createBillingSweep(db, {
+        salesStoreId: process.env.PLATFORM_SALES_STORE_ID || undefined,
+        settingsSecret: process.env.SETTINGS_SECRET ?? '',
+        storefrontUrl: process.env.STOREFRONT_URL || 'http://localhost:3100',
+      })
+      .run()
+  },
 }
 
-const run = name?.startsWith('restock:')
+/**
+ * The money sweeps' guard: loopback calls (the gateways' *_BASE_URL fakes) pass, https://host/path
+ * goes to the fake server's /courier/host/path, anything else throws (never a real service).
+ */
+function guardMoneyFetch() {
+  const base = process.env.FAKE_HTTP_BASE
+  if (!base?.startsWith('http://127.0.0.1:')) throw new Error('FAKE_HTTP_BASE is required')
+  const real = globalThis.fetch
+  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (url.startsWith('http://127.0.0.1:')) return real(input as never, init)
+    const m = /^https:\/\/([^/]+)(\/.*)?$/.exec(url)
+    if (!m) throw new Error(`parity: refused a call to ${url}`)
+    return real(`${base}/courier/${m[1]}${m[2] ?? ''}`, init)
+  }) as typeof fetch
+}
+
+const QUEUE_OF: Record<string, string> = {
+  'queue:notifications': '{notifications}-send',
+  'queue:push': '{push}-send',
+  'queue:mobile-push': '{push}-mobile',
+  'queue:inbox-whatsapp-send': '{inbox}-whatsapp-send',
+  'queue:pixels-order': '{pixels}-order',
+  'queue:pixels-send': '{pixels}-send',
+  'queue:channel-sync': '{channels}-sync',
+  'queue:back-in-stock': '{back-in-stock}-restock',
+}
+const run = name?.startsWith('queue:')
+  ? () => queueCase(QUEUE_OF[name] ?? '')
+  : name?.startsWith('restock:')
   ? restockCase
   : name?.startsWith('cart-facts:')
   ? () => cartFacts(name.split(':')[1] ?? '')

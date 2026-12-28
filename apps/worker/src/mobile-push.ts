@@ -3,6 +3,7 @@ import { deliverMobilePushJob, MOBILE_PUSH_QUEUE, type MobilePushJob } from '@co
 import type { Db } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
 import { type IORedis, KEEP_FINISHED, Queue, Worker } from '@commerce/queue'
+import { rustWorkerJobs } from './sweeps'
 
 /** The app push worker and the queue the outbox relay adds to. */
 export function createMobilePushWorker(connection: IORedis, db: Db) {
@@ -19,7 +20,13 @@ export function createMobilePushWorker(connection: IORedis, db: Db) {
       }
       return r
     },
-    { connection, concurrency: 4, ...KEEP_FINISHED },
+    {
+      connection,
+      concurrency: 4,
+      // worker-rs takes the queue over when RUST_WORKER_JOBS names `mobile-push`.
+      autorun: !rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('mobile-push'),
+      ...KEEP_FINISHED,
+    },
   )
   return { queue, worker }
 }

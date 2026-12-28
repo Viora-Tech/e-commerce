@@ -34,6 +34,25 @@
  *   { id, op: 'marketingMessage', storeId, campaignId, messageId, to, customerId, name, storefrontUrl,
  *     phoneTo?, useTextMessages?, templateLanguage? } -> { id, ok, kind: 'email', subject, html, text,
  *     headers } | { kind: 'whatsapp', body } | { kind: 'skipped', error } (one campaign message built)
+ * Queue workers worker-rs consumes but hands parts of to TS (apps/worker-rs/docs/jobs.md, Table 2):
+ *   { id, op: 'notificationJob', data, attemptsMade } -> { id, ok, results, error?, data? } (a
+ *     `{notifications}-send` job without an order, run by apps/worker's `notificationJobRunner`;
+ *     `error` is the throw that makes BullMQ retry, `data` the job data it saved first)
+ *   { id, op: 'giftCards', storeId, orderId }       -> { id, ok, issued, deliveries } (`fulfilGiftCardsForOrder`)
+ *   { id, op: 'notificationDeliver', data }         -> { id, ok, results } (`deliverNotification` as the
+ *     worker calls it, for an order message the Rust path refuses)
+ *   { id, op: 'pushMessage', storeId, outboxId }    -> { id, ok, message } (`pushMessageForRow`: contract rows)
+ *   { id, op: 'webPushRequest', endpoint, keys, payload } -> { id, ok, endpoint, headers, body } (the
+ *     Web Push request `web-push` would send: VAPID JWT + aes128gcm body, base64; Rust sends it)
+ *   { id, op: 'inboxTemplate', template, to?, useTextMessages?, templateLanguage? } -> { id, ok, valid,
+ *     template?, body? } (`InboxTemplateSchema` and, with `to`, the exact `buildTemplatePayload` body)
+ *   { id, op: 'pixelSend', data, attempt, maxAttempts } -> { id, ok, outcome } (`runPixelSendJob`)
+ *   { id, op: 'channelSync', data }                 -> { id, ok, result } (`syncChannelProvider` / `syncMetaAds`)
+ *   Outside calls of the last two go to WRS_OUTSIDE_FAKE (tests: the parity fake server) when set.
+ * Money steps of the money sweeps (render/money.ts: `money:unpaidExpire`, `money:draftRecover`,
+ *   `money:manualFollowUp`, `money:codSweep`, `money:payOnline`, `money:balanceRequest`, `money:balanceExpire`,
+ *   `money:orderPush`, `money:savedOrders`, `money:billing`): the exact TS core call, so stock, money and
+ *   order status are written by the same code as the TS worker.
  * An error answers { id, ok: false, error }. Reads DATABASE_URL (the store's look and designs).
  */
 import { createInterface } from 'node:readline'
@@ -46,6 +65,7 @@ import { renderEmail } from '../../../packages/notifications/src/templates/index
 import { designableTemplate } from '../../../packages/notifications/src/templates/internal.ts'
 import type { TemplateData, TemplateId } from '../../../packages/notifications/src/types.ts'
 import { buildPayload } from '../../../packages/notifications-whatsapp/src/whatsapp.ts'
+import { moneyOp } from './money.ts'
 
 // The parity harness only (tools/parity, the automation cases): the clock stands at WRS_NOW, as
 // worker-rs and the TS side read it, so a run TS walks here writes the same times.
@@ -70,7 +90,7 @@ const db = createDb(url, { max: 2 })
 
 type Request = {
   id: number
-  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert' | 'marketingMessage' | 'automationSteps' | 'automationFacts' | 'marketingEmail' | 'marketingWhatsapp'
+  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert' | 'marketingMessage' | 'automationSteps' | 'automationFacts' | 'marketingEmail' | 'marketingWhatsapp' | 'notificationJob' | 'giftCards' | 'notificationDeliver' | 'pushMessage' | 'webPushRequest' | 'inboxTemplate' | 'pixelSend' | 'channelSync'
   runId?: string
   outboxId?: string
   period?: unknown
@@ -359,12 +379,165 @@ async function marketingMessage(req: Request & Record<string, unknown>) {
   })
 }
 
+// ---- Queue workers' TS parts (worker-rs consumes the queue, these run here) -----------------
+
+/** `fetch`, or the parity fake server when WRS_OUTSIDE_FAKE is set: https://host/path -> <fake>/outside/host/path. */
+const realFetch = globalThis.fetch
+function outsideFetch(): typeof fetch {
+  const fake = process.env.WRS_OUTSIDE_FAKE
+  if (!fake) return fetch
+  if (!fake.startsWith('http://127.0.0.1:')) throw new Error('WRS_OUTSIDE_FAKE must be a local fake server')
+  return ((input: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url)
+    if (u.hostname === '127.0.0.1') return realFetch(input as never, init)
+    return realFetch(`${fake}/outside/${u.host}${u.pathname}${u.search}`, init)
+  }) as typeof fetch
+}
+// Parity runs: every outside address any TS step reaches goes to the fake server, never the internet.
+if (process.env.WRS_OUTSIDE_FAKE) globalThis.fetch = outsideFetch()
+
+const workerOpts = () => ({
+  settingsSecret: process.env.SETTINGS_SECRET ?? '',
+  storefrontUrl: process.env.STOREFRONT_URL || undefined,
+  adminUrl: process.env.ADMIN_URL || undefined,
+})
+
+async function notificationJob(req: Request & Record<string, unknown>) {
+  const { notificationJobRunner } = await import('../../worker/src/notifications.ts')
+  let data = req.data as never
+  let saved: unknown
+  const job = {
+    data,
+    attemptsMade: Number(req.attemptsMade ?? 0),
+    updateData: async (d: never) => {
+      data = d
+      saved = d
+      job.data = d
+    },
+  }
+  try {
+    const results = await notificationJobRunner(db, workerOpts())(job)
+    return { ok: true, results, ...(saved === undefined ? {} : { data: saved }) }
+  } catch (err) {
+    return { ok: true, results: [], error: err instanceof Error ? err.message : String(err), ...(saved === undefined ? {} : { data: saved }) }
+  }
+}
+
+async function giftCards(req: Request) {
+  if (!req.storeId || !req.orderId) throw new Error('storeId and orderId are required')
+  const { fulfilGiftCardsForOrder } = await import('../../../packages/core/src/gift-cards/service.ts')
+  const { registriesForStore } = await import('../../../packages/core/src/plugins/registries.ts')
+  const storeId = req.storeId
+  const orderId = req.orderId
+  const r = await withStore(db, storeId, async (tx) =>
+    fulfilGiftCardsForOrder({ storeId, tx } as never, orderId, {
+      registry: (await registriesForStore(tx as never, storeId)).notifications,
+      secret: process.env.SETTINGS_SECRET ?? '',
+    }),
+  )
+  return { ok: true, issued: r.issued, deliveries: r.deliveries }
+}
+
+async function notificationDeliver(req: Request & Record<string, unknown>) {
+  const d = req.data as Record<string, unknown> & { storeId: string; orderId: string; template: string }
+  const { deliverNotification } = await import('../../../packages/core/src/notifications/deliver.ts')
+  const { registriesForStore } = await import('../../../packages/core/src/plugins/registries.ts')
+  const { appEmailExtras } = await import('../../worker/src/app-events.ts')
+  const opts = workerOpts()
+  const results = await withStore(db, d.storeId, async (tx) =>
+    deliverNotification(
+      { storeId: d.storeId, tx } as never,
+      { orderId: d.orderId, template: d.template as never, returnId: d.returnId as never, refundId: d.refundId as never, shipmentId: d.shipmentId as never },
+      {
+        registry: (await registriesForStore(tx as never, d.storeId)).notifications,
+        settingsSecret: opts.settingsSecret,
+        storefrontUrl: opts.storefrontUrl,
+        extras: appEmailExtras(db as never, opts, d.storeId),
+        data: d.custom ? ({ custom: d.custom } as never) : undefined,
+        requires: d.requires as never,
+        resend: d.key !== undefined,
+      },
+    ),
+  )
+  return { ok: true, results }
+}
+
+async function pushMessage(req: Request) {
+  if (!req.storeId || !req.outboxId) throw new Error('storeId and outboxId are required')
+  const { pushMessageForRow } = await import('../../../packages/core/src/push/messages.ts')
+  const outboxId = req.outboxId
+  const message = await withStore(db, req.storeId, (tx) => pushMessageForRow(tx as never, outboxId))
+  return { ok: true, message: message ?? null }
+}
+
+/** How long a push service keeps an undelivered push (apps/worker/src/push.ts TTL_SECONDS). */
+const PUSH_TTL_SECONDS = 6 * 60 * 60
+
+async function webPushRequest(req: Request & Record<string, unknown>) {
+  // `web-push` is apps/worker's dependency (the TS push worker's sender), resolved from there.
+  const webpush = (await import(Bun.resolveSync('web-push', new URL('../../worker/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')))).default as typeof import('web-push')
+  const publicKey = process.env.VAPID_PUBLIC_KEY
+  const privateKey = process.env.VAPID_PRIVATE_KEY
+  if (!publicKey || !privateKey) throw new Error('VAPID keys are not set')
+  const keys = req.keys as { p256dh: string; auth: string }
+  const r = webpush.generateRequestDetails({ endpoint: req.endpoint as string, keys }, req.payload as string, {
+    vapidDetails: { publicKey, privateKey, subject: process.env.VAPID_SUBJECT ?? 'mailto:support@koomerce.app' },
+    TTL: PUSH_TTL_SECONDS,
+    urgency: 'high',
+  })
+  const body = r.body ? Buffer.from(r.body as Uint8Array).toString('base64') : ''
+  return { ok: true, endpoint: r.endpoint, headers: r.headers, body }
+}
+
+async function inboxTemplate(req: Request & Record<string, unknown>) {
+  const { InboxTemplateSchema } = await import('../../../packages/core/src/inbox/whatsapp-template-fill.ts')
+  const { buildTemplatePayload } = await import('../../../packages/notifications-whatsapp/src/whatsapp.ts')
+  const parsed = InboxTemplateSchema.safeParse(req.template)
+  if (!parsed.success) return { ok: true, valid: false }
+  if (typeof req.to !== 'string') return { ok: true, valid: true, template: parsed.data }
+  const config = { useTextMessages: req.useTextMessages ?? false, templateLanguage: req.templateLanguage ?? 'en' } as never
+  return { ok: true, valid: true, template: parsed.data, body: JSON.stringify(buildTemplatePayload(config, parsed.data as never, req.to)) }
+}
+
+async function pixelSend(req: Request & Record<string, unknown>) {
+  const { runPixelSendJob } = await import('../../../packages/core/src/pixels/send.ts')
+  const outcome = await runPixelSendJob(
+    db as never,
+    req.data as never,
+    { settingsSecret: process.env.SETTINGS_SECRET ?? '', fetch: outsideFetch() as never },
+    { attempt: Number(req.attempt ?? 1), maxAttempts: Number(req.maxAttempts ?? 1) },
+  )
+  return { ok: true, outcome }
+}
+
+async function channelSync(req: Request & Record<string, unknown>) {
+  const d = req.data as { storeId: string; provider?: string; metaAds?: boolean }
+  const core = {
+    ...(await import('../../../packages/core/src/sales-channels/sync.ts')),
+    ...(await import('../../../packages/core/src/sales-channels/connect.ts')),
+    ...(await import('../../../packages/core/src/meta-ads/sync.ts')),
+    ...(await import('../../../packages/core/src/meta-ads/connect.ts')),
+  }
+  const f = outsideFetch()
+  const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+  const adminUrl = process.env.ADMIN_URL ?? ''
+  if (d.metaAds) {
+    const result = await core.syncMetaAds(db as never, d.storeId, { fetch: f, secret: settingsSecret, adminUrl, app: core.metaAdsApp(process.env) } as never)
+    return { ok: true, result }
+  }
+  const deps = { fetch: f, secret: settingsSecret, ...core.channelApps(process.env), adminUrl, storefrontUrl: process.env.STOREFRONT_URL ?? '' }
+  const result = await core.syncChannelProvider(db as never, d.storeId, d.provider as never, deps as never)
+  return { ok: true, result }
+}
+
 async function composeReportOp(req: Request) {
   const { composeReport } = await import('../../../packages/core/src/member-account/report-compose.ts')
   return { ok: true, report: composeReport(req.period as never, req.figures as never, req.adminUrl ?? '') }
 }
 
 async function answer(req: Request): Promise<Record<string, unknown>> {
+  // The money sweeps' TS steps (money.ts): one store or order through the TS core function.
+  if (String(req.op).startsWith('money:')) return moneyOp(db, req as never)
   if (req.op === 'composeReport') return composeReportOp(req)
   if (req.op === 'emailExtras') return emailExtras(req)
   if (req.op === 'appJob') return appJob(req)
@@ -375,6 +548,14 @@ async function answer(req: Request): Promise<Record<string, unknown>> {
   if (req.op === 'marketingEmail') return marketingEmail(req as never)
   if (req.op === 'marketingWhatsapp') return marketingWhatsapp(req as never)
   if (req.op === 'marketingMessage') return marketingMessage(req as never)
+  if (req.op === 'notificationJob') return notificationJob(req as never)
+  if (req.op === 'giftCards') return giftCards(req)
+  if (req.op === 'notificationDeliver') return notificationDeliver(req as never)
+  if (req.op === 'pushMessage') return pushMessage(req)
+  if (req.op === 'webPushRequest') return webPushRequest(req as never)
+  if (req.op === 'inboxTemplate') return inboxTemplate(req as never)
+  if (req.op === 'pixelSend') return pixelSend(req as never)
+  if (req.op === 'channelSync') return channelSync(req as never)
   if (req.op === 'switchable') {
     return { ok: true, templates: MESSAGE_CATALOGUE.map((m) => m.id).filter((id) => messageSwitchable(id)) }
   }
