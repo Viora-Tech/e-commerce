@@ -17,6 +17,15 @@
 //! - Buy it now (`POST /theme-actions/buy-now`, then its `href`);
 //! - the gallery: arrows, thumbnails, dots, zoom into the lightbox, its arrows, close;
 //! - the UPI line's "How?" sheet.
+//! - Quantity breaks (`product_breaks::SCRIPT`, data `D.qb`): picking a tier sets the stepper,
+//!   the button reads "Add N to cart · total" (React's `ProductBuyButtons` with `breakFor`), the
+//!   per-item and gift pickers and add-on ticks redraw the cards; while a tier is picked, Add to
+//!   cart sends `POST /theme-actions/break-add` and Buy it now `POST /theme-actions/break-buy-now`
+//!   (`{dealId, productId, lines, extras}`, as `addBreakAction` / `buyBreakNowAction`), then the
+//!   Accessories add-ons as above; a variant change redraws the cards at its prices;
+//! - the EMI strip (`product_emi::SCRIPT`, data `D.emi`): each variant's strip is swapped in and the
+//!   plain EMI sheet script (`EMI_ISLAND`) runs on it; its Buy with EMI sends the break buy-now
+//!   with `pay` while a tier is picked, else `POST /theme-actions/buy-now {id, quantity, pay}`.
 //!
 //! Not here: the lens's magnifier on hover (the picture zooms in the lightbox instead).
 
@@ -26,7 +35,7 @@ use crate::pages::render::main_product::load::Loaded;
 use serde_json::{json, Value as Json};
 
 /// The parts, in the data's order.
-const KINDS: [&str; 8] = [
+const KINDS: [&str; 9] = [
     "BlocksProductPrice",
     "KitProductUpi",
     "KitProductStock",
@@ -35,6 +44,7 @@ const KINDS: [&str; 8] = [
     "KitProductTrust",
     "BlocksVariantPicker",
     "BlocksProductGallery",
+    "KitProductEmi",
 ];
 
 /// The script body for the page's template (no `<script>` tag), or "" when the page has no
@@ -84,6 +94,8 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
                 4 => Some(parts::buy_inner(p, &pdp)),
                 5 => Some(parts::trust_inner(p, &pdp)),
                 6 => Some(parts::picker_html(product, Some(v))),
+                // The plain strip (with the sheet script's hooks), '' without a price.
+                8 => l.emi.as_ref().map(|e| v.price_paise.map(|p| super::product_emi::plain(e, p)).unwrap_or_default()),
                 _ => {
                     let order = pdp.order();
                     let _ = p;
@@ -101,7 +113,15 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
             "p": ids,
         }));
     }
+    // The Quantity breaks cards (where a full Buy buttons block draws them) and the EMI sheet.
+    let full_buy = found.iter().any(|(k, p)| *k == "BlocksBuyButtons" && super::html::yes(p, "full"));
+    let qb = l.breaks.as_ref().filter(|_| full_buy).map(|b| super::product_breaks::client(b, l));
+    let emi = l.emi.as_ref().filter(|_| first("KitProductEmi").is_some()).map(super::product_emi::data_json);
     let data = json!({
+        "qb": qb,
+        "emi": emi,
+        "ns": l.input.not_sold_here,
+        "launch": l.input.launch.is_some(),
         "s": table,
         "v": variants,
         "f": first_at,
@@ -111,11 +131,17 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
             "stock": parts::stock_class(),
             "note": parts::note_class(),
             "trust": parts::trust_class(),
+            "emi": super::product_emi::WRAP,
         },
     });
     // `</script>` and friends cannot end the script early.
     let data = data.to_string().replace('<', "\\u003c").replace("\u{2028}", "\\u2028").replace("\u{2029}", "\\u2029");
-    SCRIPT.replace("__DATA__", &data)
+    let script = SCRIPT.replace("__DATA__", &data).replace("  // __BREAKS__\n", super::product_breaks::SCRIPT).replace("  // __EMI__\n", super::product_emi::SCRIPT);
+    // The plain page's EMI sheet script, after ours has given it the box and its data.
+    match emi {
+        Some(_) => format!("{script}\n{}", crate::pages::render::main_product::seo::EMI_ISLAND),
+        None => script,
+    }
 }
 
 /// The script; `__DATA__` is the variants' data.
@@ -128,7 +154,8 @@ pub const SCRIPT: &str = r#"(function () {
   function has(a, x) { return a.indexOf(x) >= 0; }
   function exact(sel, cls) { return q(sel).filter(function (e) { return e.className === cls; }); }
   function one(sel) { return root.querySelector(sel); }
-  // Where each part goes: 0 price, 1 UPI, 2 stock, 3 stock note, 4 buttons, 5 trust, 6 picker, 7 gallery.
+  // Where each part goes: 0 price, 1 UPI, 2 stock, 3 stock note, 4 buttons, 5 trust, 6 picker,
+  // 7 gallery, 8 EMI strip.
   function places(k) {
     if (k === 0) return q('.price').map(function (e) { return e.parentElement; }).filter(function (e) { return !e.closest('.payment-signals'); });
     if (k === 1) return exact('div', D.c.upi);
@@ -137,6 +164,7 @@ pub const SCRIPT: &str = r#"(function () {
     if (k === 4) return q('[data-slot="buy-buttons"]');
     if (k === 5) return exact('div', D.c.trust);
     if (k === 6) return q('[data-slot="variant-picker"]');
+    if (k === 8) return exact('div', D.c.emi);
     return q('[data-slot="product-gallery"]');
   }
 
@@ -241,6 +269,7 @@ pub const SCRIPT: &str = r#"(function () {
     go(v.s || 0);
     var input = field();
     if (input && qty > 1) step(input, qty - 1);
+    if (qb) qb.variant(v.id);
     if (focus) { var f = document.getElementById(focus); if (f && f.focus) f.focus(); }
     try { document.dispatchEvent(new CustomEvent('variant:changed', { detail: { productId: D.id, variantId: v.id } })); } catch (e) {}
     try {
@@ -261,6 +290,7 @@ pub const SCRIPT: &str = r#"(function () {
     var wrap = input.parentElement, btns = wrap ? q('.quantity-input__button', wrap) : [];
     if (btns[0]) btns[0].disabled = n <= 1;
     if (btns[1]) btns[1].disabled = !isNaN(max) && n >= max;
+    if (typeof qb !== 'undefined' && qb) qb.buttons();
   }
   function quantity() {
     var input = field(), n = input ? parseInt(input.value, 10) : 1;
@@ -303,7 +333,10 @@ pub const SCRIPT: &str = r#"(function () {
         return res.json().then(function (b) { return (b && (b.description || b.message)) || ''; }, function () { return ''; });
       }, function () { return ''; });
     }
-    one(picked.id, quantity()).then(function (no) {
+    var first = qb && qb.active()
+      ? qb.add().then(function (b) { return b && b.error ? b.error : null; }, function () { return ''; })
+      : one(picked.id, quantity());
+    first.then(function (no) {
       if (no !== null) { refusal(no); return; }
       // The ticked add-ons (Accessories) go in after it, one by one.
       var refused = {};
@@ -320,17 +353,24 @@ pub const SCRIPT: &str = r#"(function () {
     if (!picked) return;
     refusal(null);
     busy(btn, true);
-    post('/theme-actions/buy-now', { id: picked.id, quantity: quantity() }).then(function (res) { return res.json(); }).then(function (b) {
+    (qb && qb.active() ? qb.buy(null) : post('/theme-actions/buy-now', { id: picked.id, quantity: quantity() }).then(function (res) { return res.json(); })).then(function (b) {
       if (b && b.href) { location.href = b.href; return; }
       refusal((b && (b.description || b.error)) || '');
       busy(btn, false);
     }).catch(function () { busy(btn, false); });
   }
 
+  // ---- Quantity breaks and the EMI sheet ----
+  // __BREAKS__
+  // __EMI__
+  // The EMI strip as the plain page draws it (the sheet script's hooks), for the picked variant.
+  if (picked && picked.p[8] >= 0) places(8).forEach(function (el) { el.innerHTML = S[picked.p[8]]; });
+
   // ---- Events ----
   root.addEventListener('change', function (e) {
     var t = e.target;
     if (!t || !t.classList) return;
+    if (qb && t.closest && qb.change(t)) return;
     if (t.classList.contains('variant-picker__radio')) {
       var set = t.closest('.variant-picker__option');
       var ids = q('.variant-picker__radio', set).map(function (r) { return r.value; });

@@ -35,6 +35,8 @@ pub mod product_below_data;
 pub mod product_below_parts;
 pub mod product_below_script;
 pub mod product_below_tabs;
+pub mod product_breaks;
+pub mod product_emi;
 pub mod product_parts;
 pub mod product_script;
 pub mod scheme;

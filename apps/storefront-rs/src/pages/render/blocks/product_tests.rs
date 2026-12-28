@@ -121,16 +121,17 @@ fn script_carries_each_variant() {
     let items = vec![case["item"].clone()];
     let body = script_body(&[&items], &l, &Data::default(), None);
     assert!(body.starts_with("(function () {"));
-    assert!(!body.contains("</"), "no closing tag inside the script");
+    assert!(!body.to_lowercase().contains("</script"), "no closing script tag inside the script");
     let data: Json = serde_json::from_str(body.split("var D = ").nth(1).unwrap().split(";\n").next().unwrap()).unwrap();
     let v = data["v"].as_array().unwrap();
     assert_eq!(v.len(), 3);
     // The page opens on the first variant that can be bought (Black, the second).
     assert_eq!(data["f"], 1);
     assert_eq!(v[1]["id"], "var-black");
-    // Every part on the page is drawn for every variant (the template has no stock note: -1);
+    // Every part on the page is drawn for every variant (the template has no stock note and no
+    // EMI strip without the app: -1);
     // the sold-out White has its own buttons.
-    assert!(v.iter().all(|x| x["p"].as_array().unwrap().iter().enumerate().all(|(k, i)| (i.as_i64().unwrap() >= 0) == (k != 3))));
+    assert!(v.iter().all(|x| x["p"].as_array().unwrap().iter().enumerate().all(|(k, i)| (i.as_i64().unwrap() >= 0) == (k != 3 && k != 8))));
     assert_ne!(v[0]["p"][4], v[1]["p"][4]);
     // The black variant's own pictures come first: another gallery.
     assert_ne!(v[1]["p"][7], v[2]["p"][7]);

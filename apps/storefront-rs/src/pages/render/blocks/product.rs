@@ -10,9 +10,12 @@
 //! - `product_script.rs`: the plain script for picking a variant, the gallery, quantity, Add to
 //!   cart and Buy it now.
 //!
-//! Handed back (`blocks:<Type>:<why>`): the EMI & offers strip (`KitProductEmi:emi-cards`) and the
-//! Quantity breaks cards (`BlocksBuyButtons:quantity-breaks`) where they draw, and the looks not
-//! ported yet (an unlit gallery, a non-soft picker, buy buttons without `full`).
+//! - `product_breaks.rs`: the Quantity breaks tier cards above the buy buttons, and their script.
+//! - `product_emi.rs`: the EMI & offers strip under the price, and what the sheet's script reads.
+//!
+//! Handed back (`blocks:<Type>:<why>`): the looks not ported yet (an unlit gallery, a non-soft
+//! picker, buy buttons without `full`). A deal under a running A/B test hands the whole page back
+//! from the load (`main-product:breaks-ab`).
 
 use super::chrome::Base;
 use super::html::s;
@@ -133,7 +136,7 @@ fn render(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
         "BlocksVariantPicker" => parts::picker_block(p, &pdp, cx, out),
         "BlocksStockNote" => parts::note_block(p, &pdp, cx, out),
         "BlocksBuyButtons" => parts::buy_block(p, &pdp, cx, out),
-        "KitProductEmi" => parts::emi_block(&pdp, cx),
+        "KitProductEmi" => parts::emi_block(&pdp, out),
         "KitProductUpi" => parts::upi_block(p, &pdp, cx, out),
         "KitProductStock" => parts::stock_block(p, &pdp, out),
         "KitProductSpecs" => parts::specs_block(p, &pdp, out),

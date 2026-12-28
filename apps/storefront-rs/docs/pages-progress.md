@@ -345,3 +345,17 @@ bar; checked in headless Chrome. Still Next's: a Quantity breaks deal on the pro
 (`blocks:BlocksBuyButtons:quantity-breaks`), EMI cards when the EMI app has providers
 (`blocks:KitProductEmi:emi-cards`), the Reviews app widget, filled size guide/table, and the
 other looks listed in `docs/handoff/changes/2026-12-28-rust-blocks-renderer-phase3.md`.
+
+## Blocks theme pages (28 Dec, phase 4: Quantity breaks and EMI in the buy box)
+
+The Blocks buy box now draws the Quantity breaks tier cards (`blocks/product_breaks.rs`: tiers by
+percent, price or fixed amount, badges, `{saved}` labels, per-tier gift with the shopper's variant,
+₹0 gift line, up to 3 add-ons never pre-ticked, the embed's look settings, per-item pickers) and
+the EMI cards in KitProductEmi (`blocks/product_emi.rs`, around the plain `emi::cards`). A tier add
+posts `/theme-actions/break-add` (buy now `/theme-actions/break-buy-now`) with the same deal, lines
+and extras as React's server action, so the cart gets the same lines. `own_pages.py --blocks
+--whole --product --emi-net --waimers-embeds` (both servers on the local fake providers): 16/16
+product pages equal (4 deal setups, 3 EMI setups, the phase 3 cases), 1/1 hand-back; collection
+pages still 12/12. Still Next's: a deal with an A/B test running (`main-product:breaks-ab`, React
+picks the arm from the visitor cookie and records the visit). Details:
+`docs/handoff/changes/2026-12-28-rust-blocks-renderer-phase4.md`.

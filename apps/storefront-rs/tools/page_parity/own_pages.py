@@ -228,6 +228,13 @@ def flat(node):
     for k in ("id", "for", "aria-controls", "aria-describedby", "aria-labelledby", "htmlFor"):
         if k in attrs and (re.fullmatch(r"_R_\w+_", attrs[k]) or re.match(r"(bk|sp)-", attrs[k]) or "_R_" in attrs[k]):
             attrs[k] = "ID"
+    # A radio group's `name` and an SVG's `url(#…)` reference from `useId` too (the tier cards,
+    # the EMI logo's gradient).
+    if "name" in attrs and re.fullmatch(r"_R_\w+_", attrs["name"]):
+        attrs["name"] = "ID"
+    for k in ("fill", "stroke", "clip-path", "mask", "filter"):
+        if k in attrs and re.fullmatch(r"url\(#_R_\w+_\)", attrs[k]):
+            attrs[k] = "url(#ID)"
     a = "".join(f' {k}="{v}"' for k, v in sorted(attrs.items()) if k not in HOOKS and k != "nonce")
     inner = "".join(flat(k) for k in kids)
     return f"<{tag}{a}>" if tag in TREE_VOID else f"<{tag}{a}>{inner}</{tag}>"
@@ -364,9 +371,37 @@ def product_cases():
          whole.preorder_sql("dysphoria-aria-glasspad", ship_date="'2027-02-14 10:00:00+00'", note="'Arrives around the end of {ship_month}. Pre-orders cannot be cancelled.'")),
         ("product: pre-order, 20 days, own label", "/products/es-saturn-pro-gaming-mousepad", "", None, True,
          whole.preorder_sql("es-saturn-pro-gaming-mousepad", ships_in_days="20", button_label="'Reserve yours'")),
-        # The tier cards are not ported yet: `blocks:BlocksBuyButtons:quantity-breaks`.
-        ("product: quantity breaks deal", "/products/es2-esports-mousepad-3mm", "", None, False, deal),
+        ("product: quantity breaks deal", "/products/es2-esports-mousepad-3mm", "", None, True, deal),
         ("product: not found", "/products/no-such-product-zz", "", None, False, ""),
+    ]
+
+
+def v2(sql_text):
+    """A setup written for the imported theme (`whole.THEME`), aimed at the Blocks theme."""
+    return sql_text.replace(f"'{whole.THEME}'", f"'{BLOCKS_THEME}'")
+
+
+def deal_cases():
+    """Live-like Quantity breaks deals on the Blocks product page (`--product`)."""
+    return [
+        ("product: deal, tiers + gift + add-ons", "/products/wlmouse-chunhua-gaming-mouse-pad", "", None, True, v2(whole.BREAK_CASES[0][2])),
+        ("product: deal, amount, colours, 12 variants", "/products/superglide-glass-mousepad-v2", "", None, True, v2(whole.BREAK_CASES[1][2])),
+        ("product: deal, all products, picker off", "/products/wlmouse-chunhua-gaming-mouse-pad", "", None, True, v2(whole.BREAK_CASES[3][2])),
+        ("product: deal, embed off", "/products/wlmouse-chunhua-gaming-mouse-pad", "", None, True, v2(whole.BREAK_CASES[2][2])),
+    ]
+
+
+def emi_cases():
+    """EMI providers on (`--emi-net`: both servers must use the fake providers, `whole.fake_emi_env`)."""
+    pay = lambda p: f"update store set payments = {whole.lit(p)} where id = '{whole.STORE}';\n"
+    snap = {"providers": ["snapmint"], "minPricePaise": 50000, "snapmint": {"minOrderPaise": 50000}}
+    return [
+        ("product: emi snapmint plans", "/products/superglide-glass-mousepad-v2", "", None, True,
+         pay(whole.EMI_SNAP) + v2(whole.emi_sql(snap, {"onCards": False, "underPrice": True}))),
+        ("product: emi all four, offers line", "/products/wlmouse-chunhua-gaming-mouse-pad", "", None, True,
+         pay(whole.EMI_ALL) + v2(whole.emi_sql({"providers": ["cashfree", "velocity", "snapmint", "razorpay"], "minPricePaise": 50000, "snapmint": {"minOrderPaise": 50000}, "razorpay": {"minOrderPaise": 50000, "payLater": True}, "offersText": "Bank offers at checkout", "placements": {"offersLine": True}}, {"onCards": False, "underPrice": True}))),
+        ("product: emi snapmint + deal", "/products/wlmouse-chunhua-gaming-mouse-pad", "", None, True,
+         pay(whole.EMI_SNAP) + v2(whole.emi_sql(snap, {"onCards": False, "underPrice": True})) + v2(whole.BREAK_CASES[0][2])),
     ]
 
 
@@ -413,6 +448,7 @@ def main():
     ap.add_argument("--breaks-off", action="store_true", help="switch the quantity-breaks embed off (default: as the local copy has it)")
     ap.add_argument("--blocks", action="store_true", help="collection pages on the Blocks theme (Rust in parity mode)")
     ap.add_argument("--whole", action="store_true", help="with --blocks: the whole page (header, main, footer, head, JSON-LD), Rust NOT in parity mode")
+    ap.add_argument("--emi-net", action="store_true", help="with --product: EMI provider cases against the local fake providers (start both servers with whole.fake_emi_env())")
     ap.add_argument("--product", action="store_true", help="with --blocks: product pages instead of collection pages")
     ap.add_argument("--waimers-embeds", action="store_true", help="with --blocks: the EMI app installed and its embed on with cards off, Quantity breaks on (as live)")
     a = ap.parse_args()
@@ -443,14 +479,24 @@ update store set apps = jsonb_set(coalesce(apps, '{{}}'::jsonb), '{{installed}}'
 update theme set settings = jsonb_set(jsonb_set(settings, '{{appEmbeds,emi-pay-later/Offers}}', '{{"enabled":true,"settings":{{"onCards":false,"underPrice":true}}}}'::jsonb, true), '{{appEmbeds,quantity-breaks/Offer}}', '{{"enabled":true,"settings":{{}}}}'::jsonb, true) where id = '{BLOCKS_THEME}';
 """
             )
+        # The run's own state (apps, payments, the Blocks theme's settings) each product case
+        # goes back to before the next one.
+        base = json.loads(whole.sql(f"select row_to_json(t) from (select s.apps, s.payments, (select settings from theme where id = '{BLOCKS_THEME}') settings from store s where s.id = '{whole.STORE}') t")[0])
+        teardown = PRODUCT_TEARDOWN + f"""
+update store set apps = {whole.lit(base['apps'])}, payments = {('null' if base['payments'] is None else whole.lit(base['payments']))} where id = '{whole.STORE}';
+update theme set settings = {whole.lit(base['settings'])} where id = '{BLOCKS_THEME}';
+"""
+        fake = None
+        if a.emi_net:
+            fake = whole.start_fake_emi()
         if a.blocks and a.product:
-            listed = product_cases()
+            listed = product_cases() + deal_cases() + (emi_cases() if a.emi_net else [])
         else:
             listed = [c + ("",) for c in (blocks_cases() if a.blocks else cases())]
         for name, path, cookie, opener, must_draw, setup in listed:
             if a.only and a.only not in name:
                 continue
-            whole.sql(PRODUCT_TEARDOWN if a.product else "select 1")
+            whole.sql(teardown if a.product else "select 1")
             if setup:
                 whole.sql(setup)
             nh = {"Cookie": cookie} if cookie else {}
@@ -514,6 +560,8 @@ update theme set settings = jsonb_set(jsonb_set(settings, '{{appEmbeds,emi-pay-l
     finally:
         if a.product:
             whole.sql(PRODUCT_TEARDOWN)
+        if a.emi_net and fake is not None:
+            fake.shutdown()
         if a.blocks and blocks_before:
             b = json.loads(blocks_before)
             whole.sql(

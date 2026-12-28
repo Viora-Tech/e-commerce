@@ -494,10 +494,16 @@ pub fn price_block(p: &Props, pdp: &Pdp, cx: Cx<'_>, out: &mut String) {
 
 // ---- EMI and UPI ----
 
-/// `KitProductEmi`: nothing without the EMI strip; the strip itself hands back.
-pub fn emi_block(pdp: &Pdp, cx: Cx<'_>) {
-    if pdp.l.emi.is_some() {
-        cx.skip("KitProductEmi:emi-cards");
+/// `KitProductEmi`: the EMI & offers strip for the picked variant's price (product_emi.rs);
+/// nothing without the app's strip or without a price.
+pub fn emi_inner(pdp: &Pdp) -> Option<String> {
+    let e = pdp.l.emi.as_ref()?;
+    super::product_emi::block(e, pdp.v.and_then(|v| v.price_paise))
+}
+
+pub fn emi_block(pdp: &Pdp, out: &mut String) {
+    if let Some(h) = emi_inner(pdp) {
+        out.push_str(&h);
     }
 }
 
@@ -880,9 +886,19 @@ pub fn buy_buttons(pdp: &Pdp, stock_bar_shown: bool) -> String {
     out
 }
 
-/// The buy part (inside the `LIT_BUY` box): the buttons (the tier cards above them hand back).
+/// The buy part (inside the `LIT_BUY` box): the buttons. The tier cards above them are drawn by
+/// `buy_block` (and by the script for another variant).
 pub fn buy_inner(p: &Props, pdp: &Pdp) -> String {
     buy_buttons(pdp, yes(p, "stockAbove"))
+}
+
+/// The Quantity breaks cards above the buttons (`selling.aboveBuy`), '' where the buy box leaves
+/// them out (`noDispatch`, not sold here) or they draw nothing.
+pub fn breaks_inner(pdp: &Pdp) -> String {
+    match &pdp.l.breaks {
+        Some(b) if !pdp.no_dispatch() && !pdp.input().not_sold_here => super::product_breaks::cards(b, pdp),
+        _ => String::new(),
+    }
 }
 
 /// `BlocksPdpBuy` with `full` (`BlocksPdpBuyFull`); the compact buttons hand back.
@@ -891,12 +907,7 @@ pub fn buy_block(p: &Props, pdp: &Pdp, cx: Cx<'_>, out: &mut String) {
         cx.skip("BlocksBuyButtons:compact");
         return;
     }
-    // The Quantity breaks app's tier cards (`selling.aboveBuy`): not ported.
-    if pdp.l.breaks.is_some() && !pdp.input().not_sold_here {
-        cx.skip("BlocksBuyButtons:quantity-breaks");
-        return;
-    }
-    out.push_str(&format!("<div class=\"{}\" data-slot=\"buy-buttons\">{}</div>", esc(LIT_BUY), buy_inner(p, pdp)));
+    out.push_str(&format!("<div class=\"{}\" data-slot=\"buy-buttons\">{}{}</div>", esc(LIT_BUY), breaks_inner(pdp), buy_inner(p, pdp)));
 }
 
 // ---- Specs, trust, folds ----
