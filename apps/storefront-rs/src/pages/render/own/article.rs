@@ -258,6 +258,7 @@ pub async fn load(tx: &Tx<'_>, blog_handle: &str, handle: &str, query: &str, ori
         extra_head: article_head(&published_at, &author, &tags),
         images,
         noindex: false,
+        noindex_follow: false,
     };
     let article = Article {
         blog_title,

@@ -133,6 +133,8 @@ async function utilities(writer: string): Promise<string> {
     for (const c of text.replace(/\$\{[^}]*\}/g, ' ').split(/\s+/)) if (c) names.add(c.replace(/&amp;/g, '&'))
   }
   for (const m of src.matchAll(/class="([^"]*)"/g)) add(m[1] ?? '')
+  // A Rust writer (`src/pages/render/own/*.rs`): its escaped `class=\"...\"` strings.
+  for (const m of src.matchAll(/class=\\"([^"\\]*)\\"/g)) add(m[1] ?? '')
   for (const m of src.matchAll(/^const [A-Z_]+ =\s*'([^']*)'/gm)) add(m[1] ?? '')
   for (const m of src.matchAll(/^\/\/ tw: (.*)$/gm)) add(m[1] ?? '')
   const req = createRequire(join(process.cwd(), 'package.json'))
@@ -161,6 +163,7 @@ async function utilities(writer: string): Promise<string> {
 
 const ownDir = join(import.meta.dir, '../../../storefront/src/lib/plain-html/own')
 const collectionWriter = join(ownDir, 'collection.ts')
+const rsOwnDir = join(import.meta.dir, '../../src/pages/render/own')
 /** The rich text body's classes (`richtext-figure`, `richtext-table`...) and the `.rte` wrapper. */
 const richtext = (c: string) => c === 'rte' || c.startsWith('richtext-')
 
@@ -178,9 +181,18 @@ const PIECES: Record<string, string> = {
     (await utilities(join(ownDir, 'article.ts'))),
   collections: extract(all, prefixes('section-collection', 'page-width', 'collection', 'collection-list', 'text-body')),
   notFound: extract(all, prefixes('not-found', 'empty-state', 'page-width', 'btn')),
+  // Rust only (Next draws these pages with React): the search page's own parts (its listing
+  // takes the collection piece too) and the empty cart.
+  search:
+    extract(all, prefixes('page-width', 'section-title', 'search-page', 'visually-hidden', 'btn', 'h4', 'text-body', 'text-small')) +
+    (await utilities(join(rsOwnDir, 'search.rs'))),
+  cart: extract(all, prefixes('section-cart', 'page-width', 'cart-page', 'empty-state', 'btn')),
 }
 
-const ts = `// Written by apps/storefront-rs/tools/page_parity/gen_own_sections.ts from packages/blocks/src/styles; do not edit.\nexport const OWN_STYLES = ${JSON.stringify(PIECES, null, 2)} as const\n`
+/** Next draws `/search` and `/cart` with React: its plain writers take only the others. */
+const RUST_ONLY = new Set(['search', 'cart'])
+const NEXT_PIECES = Object.fromEntries(Object.entries(PIECES).filter(([k]) => !RUST_ONLY.has(k)))
+const ts = `// Written by apps/storefront-rs/tools/page_parity/gen_own_sections.ts from packages/blocks/src/styles; do not edit.\nexport const OWN_STYLES = ${JSON.stringify(NEXT_PIECES, null, 2)} as const\n`
 writeFileSync(join(import.meta.dir, '../../../storefront/src/lib/plain-html/own/styles.generated.ts'), ts)
 const rsOut = join(import.meta.dir, '../../src/pages/render/generated')
 for (const [k, v] of Object.entries(PIECES)) writeFileSync(join(rsOut, `own-${k}.css`), v)

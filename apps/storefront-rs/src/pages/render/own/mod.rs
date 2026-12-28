@@ -3,6 +3,7 @@
 //! writer returns `None` where Next's returns null (the page goes to Next).
 pub mod article;
 pub mod blog;
+pub mod cart;
 pub mod collection;
 pub mod frame;
 pub mod image_banner;
@@ -10,6 +11,7 @@ pub mod media;
 pub mod pages;
 pub mod picture;
 pub mod richtext;
+pub mod search;
 
 use serde_json::Value as Json;
 
@@ -27,6 +29,10 @@ pub struct Pieces {
     pub article: bool,
     pub collections: bool,
     pub not_found: bool,
+    /// The search page's own parts (Rust only: Next draws `/search` with React).
+    pub search: bool,
+    /// The empty cart (Rust only: Next draws `/cart` with React).
+    pub cart: bool,
 }
 
 /// The head of a page drawn by our own writer (an article, the collections list, the 404):
@@ -42,6 +48,8 @@ pub struct OwnSeo {
     /// The page's own share pictures, else the store's.
     pub images: Option<Vec<(String, String)>>,
     pub noindex: bool,
+    /// `noindex, follow` (the search page), when `noindex` is not set.
+    pub noindex_follow: bool,
 }
 
 const FRAME_CSS: &str = include_str!("../generated/own-frame.css");
@@ -51,6 +59,8 @@ const COLLECTION_CSS: &str = include_str!("../generated/own-collection.css");
 const ARTICLE_CSS: &str = include_str!("../generated/own-article.css");
 const COLLECTIONS_CSS: &str = include_str!("../generated/own-collections.css");
 const NOT_FOUND_CSS: &str = include_str!("../generated/own-notFound.css");
+const SEARCH_CSS: &str = include_str!("../generated/own-search.css");
+const CART_CSS: &str = include_str!("../generated/own-cart.css");
 
 /// `ownCss`: one `<style>` with the pieces' rules, or nothing.
 pub fn css(p: Pieces) -> String {
@@ -75,6 +85,12 @@ pub fn css(p: Pieces) -> String {
     }
     if p.not_found {
         s.push_str(NOT_FOUND_CSS);
+    }
+    if p.search {
+        s.push_str(SEARCH_CSS);
+    }
+    if p.cart {
+        s.push_str(CART_CSS);
     }
     if s.is_empty() {
         s

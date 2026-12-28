@@ -198,4 +198,6 @@ pub struct BrowseData {
     pub filters: super::listing::Filters,
     pub sort: String,
     pub q: String,
+    /// The search as typo-corrected when the words as typed found nothing (`BrowseResult.corrected`).
+    pub corrected: Option<String>,
 }
