@@ -292,3 +292,15 @@ re-check of products, blog and collections):
 6. ~~Article and 404 main sections~~ done 25 Dec (byte-equal).
 7. Turn on shadow mode on one server at a low share and read `shadow_report.py` before any page
    goes to Rust for real.
+
+## Blocks theme pages (28 Dec, phase 1: collection page)
+
+Our native Blocks theme (a Puck tree of groups and blocks, e.g. "Waimers native v2") is drawn by
+`render/blocks/` (detected by the theme's own packs holding `blocks`, before the imported-theme
+path). Collection pages: the main section `BlocksMainCollection` with the trail, banner, filters
+(sidebar + drawer), active filters, sort menu, results grid with the product card tree, empty
+states and paging is **byte-equal** with React's server HTML on 12 local pages
+(`own_pages.py --blocks`, Rust in parity mode). Every other block type hands back
+`blocks:<Type>`; the header and footer (BlocksHeader, BlocksFooter, KitSection, MobileDock,
+SignupPopup, CookieBanner) are not ported yet, so no live page is drawn by Rust. Other page kinds
+hand back `blocks:page:<kind>`. Details: `docs/handoff/changes/2026-12-28-rust-blocks-renderer-phase1.md`.

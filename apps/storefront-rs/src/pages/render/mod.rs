@@ -20,6 +20,7 @@
 /// Set by Next's proxy on a page `STOREFRONT_RS_PAGES` sends to Rust: the plain HTML switch is not asked.
 pub const RS_PAGE_HEADER: &str = "x-rs-page";
 
+pub mod blocks;
 pub mod document;
 pub mod globals;
 pub mod html;
@@ -686,6 +687,11 @@ async fn render_in(
     // The page's own row. A missing one is a 404, which Next draws (its own not-found page, as
     // the plain route hands back `not-found`).
     let Some(own) = own_row(tx, &kind).await? else { return Ok(Err("not-found")) };
+    // Our native Blocks theme (a Puck tree of groups and blocks, `blocks/`). It can carry the
+    // imported theme's files too (a theme converted from one), so it is asked first.
+    if blocks::is_blocks_theme(&theme_settings) {
+        return blocks::page(tx, req, &kind, theme_id, &store.name, &own.suffix, force, ignored, started).await;
+    }
     // An imported theme, else one of our own one-file section themes (`crate::jinja::store`).
     let bundle = match load_theme_bundle(&***client, theme_id).await? {
         Some(b) => b,

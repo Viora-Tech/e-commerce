@@ -86,7 +86,7 @@ fn js(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_default()
 }
 
-fn sort_label(s: &str) -> &str {
+pub(crate) fn sort_label(s: &str) -> &str {
     match s {
         "manual" => "Featured",
         "relevance" => "Relevance",
@@ -101,7 +101,7 @@ fn sort_label(s: &str) -> &str {
 }
 
 /// The merchant's saved order in the `sort_by` vocabulary (`DEFAULT_SORT`).
-fn default_sort(order: &str) -> Option<&'static str> {
+pub(crate) fn default_sort(order: &str) -> Option<&'static str> {
     Some(match order {
         "manual" => "manual",
         "title_asc" => "title-ascending",
@@ -114,7 +114,7 @@ fn default_sort(order: &str) -> Option<&'static str> {
 }
 
 /// `slugify` for an ASCII handle.
-fn slugify(s: &str) -> String {
+pub(crate) fn slugify(s: &str) -> String {
     let mut out = String::new();
     let mut dash = false;
     for c in s.to_lowercase().chars() {
@@ -158,7 +158,7 @@ pub(crate) fn href_of(path: &str, q: Option<&str>, entries: &[(String, String)],
     }
 }
 
-fn theme_title(source: &str) -> Option<&'static str> {
+pub(crate) fn theme_title(source: &str) -> Option<&'static str> {
     Some(match source {
         "availability" => "Availability",
         "giftCard" => "Type of item",
@@ -170,7 +170,7 @@ fn theme_title(source: &str) -> Option<&'static str> {
     })
 }
 
-fn value_label(source: &str, kind: &str, value: &str) -> Option<&'static str> {
+pub(crate) fn value_label(source: &str, kind: &str, value: &str) -> Option<&'static str> {
     let yes = value == "1";
     Some(match (source, kind) {
         ("availability", _) => if yes { "In stock" } else { "Out of stock" },

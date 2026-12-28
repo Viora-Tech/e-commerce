@@ -14,6 +14,12 @@ Run with Next on :3100 (React pages: no `STOREFRONT_PLAIN_MORE`) and Rust on :46
 
     python apps/storefront-rs/tools/page_parity/own_pages.py --out <dir>
 
+`--blocks`: the collection pages on our native Blocks theme (`BLOCKS_THEME`, "Waimers native v2")
+instead, made the live theme for the run: Rust's `blocks/` writer against React's
+`BlocksMainCollection` section. The header and footer still have blocks Rust hands back, so
+Rust must run in parity mode (`RS_PAGES_FORCE=1 RS_ALLOW_UNSIGNED=1`): the reasons go in
+`x-rs-ignored` (printed) and the main section is compared.
+
 Puts the LOCAL database in the state `whole.py` uses (the imported theme live, Storefront speed
 on) and puts every touched row back exactly. Never point it at anything but the local Docker
 database.
@@ -141,6 +147,41 @@ CART = '<section class="section-cart page-width">'
 COLLECTION = '<section class="section-collection page-width">'
 
 
+BLOCKS_THEME = "01a27cd5-b3a9-7669-9bd1-c0b631c22f43"
+BLOCKS_OPENER = 'data-slot="blocks-main-collection"'
+
+
+def blocks_section(doc):
+    """The Blocks collection section: the `<section` holding `data-slot="blocks-main-collection"`."""
+    i = doc.find(BLOCKS_OPENER)
+    if i < 0:
+        return None
+    start = doc.rfind("<section", 0, i)
+    return section(doc, doc[start:i])
+
+
+def blocks_cases():
+    handles = whole.sql(
+        f"""select c.handle from collection c where c.store_id='{whole.STORE}' and c.status='active'
+            order by (select count(*) from collection_product cp where cp.collection_id = c.id) desc, c.handle limit 4"""
+    )
+    big = handles[0]
+    out = [(f"blocks: {h}", f"/collections/{h}", "", BLOCKS_OPENER, True) for h in handles]
+    out += [
+        ("blocks: all", "/collections/all", "", BLOCKS_OPENER, True),
+        ("blocks: page 2", f"/collections/{big}?page=2", "", BLOCKS_OPENER, True),
+        ("blocks: page 3", f"/collections/{big}?page=3", "", BLOCKS_OPENER, True),
+        ("blocks: sort price up", f"/collections/{big}?sort_by=price-ascending", "", BLOCKS_OPENER, True),
+        ("blocks: in stock", f"/collections/{big}?filter.v.availability=1", "", BLOCKS_OPENER, True),
+        ("blocks: price range", f"/collections/{big}?filter.v.price.gte=1000&filter.v.price.lte=5000", "", BLOCKS_OPENER, True),
+        ("blocks: filters leave nothing", f"/collections/{big}?filter.p.vendor=NoSuchBrand", "", BLOCKS_OPENER, True),
+        ("blocks: filter + sort + page", f"/collections/{big}?filter.v.availability=1&sort_by=title-descending&page=2", "", BLOCKS_OPENER, True),
+        ("blocks: past the last page", f"/collections/{big}?page=99", "", None, False),
+        ("blocks: ?view=", f"/collections/{big}?view=x", "", None, False),
+    ]
+    return out
+
+
 def cases():
     handle = whole.sql(f"select handle from collection where store_id='{whole.STORE}' and status='active' order by handle limit 1")[0]
     open_cart = whole.sql("select c.id from cart c where c.status = 'open' and exists (select 1 from cart_line l where l.cart_id = c.id) order by c.id limit 1")
@@ -175,6 +216,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--only")
     ap.add_argument("--breaks-off", action="store_true", help="switch the quantity-breaks embed off (default: as the local copy has it)")
+    ap.add_argument("--blocks", action="store_true", help="collection pages on the Blocks theme (Rust in parity mode)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     before = whole.snapshot()
@@ -182,6 +224,7 @@ def main():
     # (see pages-progress.md): switched off for the run, put back exactly after.
     markets = whole.sql(f"select json_agg(json_build_object('id', id, 'p', is_primary, 'e', enabled) order by id) from market where store_id = '{whole.STORE}'")[0]
     markets = json.loads(markets) if markets else []
+    blocks_before = whole.sql(f"select row_to_json(t) from (select role, updated_at, published_at from theme where id = '{BLOCKS_THEME}') t")[0]
     results = []
     try:
         whole.sql(f"update market set is_primary = false, enabled = false where store_id = '{whole.STORE}';")
@@ -191,11 +234,11 @@ def main():
         whole.sql(
             f"""
 update theme set role = 'unpublished' where store_id = '{whole.STORE}' and role = 'main';
-update theme set role = 'main', settings = {embed} where id = '{whole.THEME}';
+update theme set role = 'main', settings = {embed} where id = '{BLOCKS_THEME if a.blocks else whole.THEME}';
 update store set preferences = {whole.lit(p)} where id = '{whole.STORE}';
 """
         )
-        for name, path, cookie, opener, must_draw in cases():
+        for name, path, cookie, opener, must_draw in blocks_cases() if a.blocks else cases():
             if a.only and a.only not in name:
                 continue
             nh = {"Cookie": cookie} if cookie else {}
@@ -205,13 +248,16 @@ update store set preferences = {whole.lit(p)} where id = '{whole.STORE}';
                 rh["x-consent-pending"] = "1"
             rs, rhd, rb = whole.fetch(whole.RUST, path, rh)
             skip = rhd.get("x-plain-skip-reason", "")
+            if a.blocks and rs == 200:
+                skip = "ignored:" + str(len(rhd.get("x-rs-ignored", "").split(","))) if rhd.get("x-rs-ignored") else ""
+                row_ignored = rhd.get("x-rs-ignored", "")
             row = {"case": name, "path": path, "next": ns, "rust": rs, "rust_skip": skip}
             safe = re.sub(r"[^\w.-]", "_", name)
             if must_draw:
                 if rs != 200:
                     row["verdict"] = f"RUST DID NOT DRAW ({rs} {skip})"
                 else:
-                    x, y = section(rb, opener), section(nb, opener)
+                    x, y = (blocks_section(rb), blocks_section(nb)) if a.blocks else (section(rb, opener), section(nb, opener))
                     if x is None or y is None:
                         row["verdict"] = f"SECTION MISSING (rust {x is not None}, next {y is not None})"
                     else:
@@ -233,6 +279,8 @@ update store set preferences = {whole.lit(p)} where id = '{whole.STORE}';
                                 f.write(body)
             else:
                 row["verdict"] = "handed back" if rs == 404 and skip else f"RUST DREW IT ({rs})"
+            if a.blocks and rs == 200:
+                row["ignored"] = row_ignored
             results.append(row)
             print(f"{name:34} next {ns} rust {rs} {skip:24} {row['verdict']}", flush=True)
             if row.get("at"):
@@ -242,6 +290,11 @@ update store set preferences = {whole.lit(p)} where id = '{whole.STORE}';
                 print("   head rust:", row["head"]["rust"])
                 print("   head next:", row["head"]["next"])
     finally:
+        if a.blocks and blocks_before:
+            b = json.loads(blocks_before)
+            whole.sql(
+                f"update theme set role = '{b['role']}', updated_at = '{b['updated_at']}', published_at = {('null' if b['published_at'] is None else repr(b['published_at']))} where id = '{BLOCKS_THEME}';"
+            )
         for m in markets:
             whole.sql(f"update market set is_primary = {str(m['p']).lower()}, enabled = {str(m['e']).lower()} where id = '{m['id']}';")
         back = whole.sql(f"select json_agg(json_build_object('id', id, 'p', is_primary, 'e', enabled) order by id) from market where store_id = '{whole.STORE}'")[0]
@@ -250,6 +303,9 @@ update store set preferences = {whole.lit(p)} where id = '{whole.STORE}';
         after = whole.snapshot()
         same = json.dumps(after, sort_keys=True) == json.dumps(before, sort_keys=True)
         print("restored", "exactly" if same else "DIFFERENT", flush=True)
+    if a.blocks:
+        seen = sorted({x for r in results for x in (r.get("ignored") or "").split(",") if x})
+        print("rust parity-mode reasons (header/footer and embeds still Next's):", ", ".join(seen))
     with open(os.path.join(a.out, "own_pages.json"), "w", encoding="utf-8") as f:
         json.dump(results, f, indent=1)
     drawn = [r for r in results if r["verdict"] in ("EQUAL", "DIFF") or r["verdict"].startswith(("RUST DID", "SECTION"))]
