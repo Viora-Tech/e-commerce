@@ -428,3 +428,18 @@ instead of handing back; same URL, so no proxy change. Proof: 166 generated case
 on "Waimers native v2": the home page, because its 7 Product blocks name real products
 (`blocks:KitProduct:product`, product page scope not ported). page.about should be fully Rust
 (no whole-page run). Details: `docs/handoff/changes/2026-12-29-rust-blocks-home2.md`.
+
+## Blocks theme pages (29 Dec: the kit Product block with its product)
+
+A Product block (`KitProduct`) with a found product now draws in Rust: its product loads with the
+product page's own load (`load_chosen`, as `loadProductDetail`) into `Content::chosen`, and the
+product blocks inside read it (`blocks/product_kit.rs`): title, price, rating, stock note (the
+product page's writers), and the looks only a Product block uses: the plain gallery (framed,
+stacked, rail, zoom), button/swatch/dropdown pickers, compact buy buttons, Share, Product picture
+and link. `product_kit_script.js` swaps each variant's parts, runs quantity, Add to cart, Buy it
+now, the gallery and Share, by delegation, so blocks in later pieces work too; the home page
+script now also starts again for later pieces. Proof: 191 generated cases, 190 byte-equal, 1
+handed back (unchanged test grid); `cargo test --bin storefront-rs` 308 passed. "Waimers native
+v2"'s home page should now be fully Rust unless the Back in stock app is on (sold out buttons with
+its form hand back); not checked against a running server. Details:
+`docs/handoff/changes/2026-12-29-rust-blocks-home3.md`.

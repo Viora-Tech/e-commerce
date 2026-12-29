@@ -101,6 +101,10 @@ pub struct Content {
     pub rs_pieces: bool,
     /// The ids of the later places drawn, in page order (for the page script).
     pub later_ids: std::cell::RefCell<Vec<String>>,
+    /// A kit Product block's chosen product (`loadProductDetail`), by block id (`home_data.rs`).
+    pub chosen: HashMap<String, crate::pages::render::main_product::load::Loaded>,
+    /// The Back in stock app is on: a Product block's sold out buttons would hold its form.
+    pub notify_app: bool,
 }
 
 /// `BlocksCartView` of an empty cart: no lines, nothing counted, so nothing else is read.

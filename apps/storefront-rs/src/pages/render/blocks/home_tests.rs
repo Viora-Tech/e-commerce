@@ -13,13 +13,60 @@ fn content_of(meta: &Json) -> Content {
     for (id, props) in meta.get("inject").and_then(Json::as_object).into_iter().flatten() {
         if let Some(p) = props.as_object() {
             c.inject.insert(id.clone(), p.clone());
+            // A kit Product's chosen product (`loadProductDetail`), as the Rust load gives it.
+            if let Some(product) = p.get("resolved").and_then(|r| r.get("product")) {
+                c.chosen.insert(id.clone(), chosen(product));
+            }
         }
     }
+    c.notify_app = meta.get("notifyApp") == Some(&Json::Bool(true));
     c.later = meta.get("later") == Some(&Json::Bool(true));
     for (id, cards) in meta.get("grids").and_then(Json::as_object).into_iter().flatten() {
         c.grids.insert(id.clone(), cards.as_array().map(|a| a.iter().map(card).collect()).unwrap_or_default());
     }
     c
+}
+
+/// The Rust load of a product the generator gives React as a `ProductDetail`.
+pub(super) fn chosen(product: &Json) -> crate::pages::render::main_product::load::Loaded {
+    use crate::pages::render::main_product::{load::Loaded, Input, Preorder, Settings};
+    let defaults: Json = serde_json::from_str(include_str!("../generated/main-product-defaults.json")).unwrap();
+    let settings: Settings = serde_json::from_value(defaults["defaults"].clone()).unwrap();
+    let preorder = product.get("preorder").filter(|p| !p.is_null()).map(|p| Preorder {
+        button_label: p["buttonLabel"].as_str().unwrap_or("").to_string(),
+        ship_date: None,
+        note: None,
+        deposit: None,
+        non_refundable_days: None,
+        badge_text: None,
+        price_paise: None,
+        colours: None,
+    });
+    Loaded {
+        visit: None,
+        input: Input {
+            product: serde_json::from_value(product.clone()).expect("product"),
+            settings,
+            upi_discount: None,
+            money_format: None,
+            policy_panels: vec![],
+            launch: None,
+            preorder,
+            pricing: None,
+            not_sold_here: product.get("notSoldHere") == Some(&Json::Bool(true)),
+        },
+        rating: None,
+        reviews: vec![],
+        product_id: uuid::Uuid::default(),
+        description: String::new(),
+        seo_title: None,
+        seo_description: None,
+        ld: vec![],
+        breaks: None,
+        emi: None,
+        preorder_on: false,
+        preorder_ship_iso: None,
+    }
 }
 
 fn text(v: &Json, k: &str) -> Option<String> {
@@ -104,4 +151,23 @@ fn home_blocks_match_react() {
     }
     println!("home cases: {equal} equal ({pieces} with Rust later pieces), {} handed back:\n{}", handed.len(), handed.join("\n"));
     assert!(failed.is_empty(), "{} of {} cases differ:\n{}", failed.len(), cases.len(), failed.join("\n"));
+}
+
+#[test]
+fn page_scripts_start_in_later_pieces() {
+    let cases: Vec<Json> = serde_json::from_str(include_str!("testdata/home_cases.json")).unwrap();
+    let home: Vec<Json> = cases.iter().filter(|c| c["name"].as_str().is_some_and(|n| n.starts_with("home-") && !n.starts_with("home-piece"))).map(|c| c["item"].clone()).collect();
+    let body = super::home_script::script_body(&[&home]);
+    assert!(body.contains("document.addEventListener('commerce:piece-ready',run)"));
+    assert!(body.contains("box.dataset.bkOn='1'"));
+    // The home page's Product blocks carry their variants for the kit script.
+    let mut content = Content::default();
+    let meta = &cases.iter().find(|c| c["name"] == "home-4").unwrap()["meta"];
+    content.chosen = content_of(meta).chosen;
+    let kit = super::product_kit::script_body(&[&home], &content);
+    assert!(kit.contains("commerce:piece-ready"));
+    if let Ok(dir) = std::env::var("KIT_SCRIPT_OUT") {
+        std::fs::write(format!("{dir}/home.js"), &body).unwrap();
+        std::fs::write(format!("{dir}/kit.js"), &kit).unwrap();
+    }
 }

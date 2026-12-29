@@ -106,6 +106,40 @@ function storeReviews(k: number) {
   }))
 }
 
+/** A product as `getProductByHandle` gives it (`ProductDetail`), in four shapes: colours with
+ * their own pictures and one sold out (0), all sold out (1), one variant without pictures (2), a
+ * pre-order with sizes (3). The Rust test reads the same JSON as its load's product. */
+function detail(shape: number, handle = `chosen-${shape}`) {
+  const pic = (n: number, extra: Record<string, unknown> = {}) => ({
+    url: `/m/${handle}-${n}.jpg`,
+    alt: n === 2 ? `Angle ${n} & "more"` : null,
+    contentType: 'image/jpeg',
+    variants: n % 2 ? { '320': { avif: `/m/${handle}-${n}-w320.avif`, webp: `/m/${handle}-${n}-w320.webp` }, '1200': { avif: `/m/${handle}-${n}-w1200.avif`, webp: `/m/${handle}-${n}-w1200.webp` } } : null,
+    width: n === 3 ? 2400 : null,
+    ...extra,
+  })
+  const variant = (id: string, values: string[], extra: Record<string, unknown> = {}) => ({
+    id, title: values.join(' / '), sku: null, barcode: null, pricePaise: 499900, mrpPaise: null, available: 5, purchasable: true,
+    optionValueIds: values, imageUrl: null, imageUrls: [] as string[], preorder: false, preorderRoom: null, ...extra,
+  })
+  const base = { id: `p-${handle}`, handle, title: `Chosen ${shape} & "co"`, description: null, vendor: 'Brand', productType: 'Pad', launchAt: null, preorder: null, fields: {} }
+  if (shape === 1)
+    return { ...base, images: [pic(1), pic(2)], options: [{ id: 'o-size', name: 'Size', values: [{ id: 's-m', value: 'M' }, { id: 's-l', value: 'L' }] }],
+      variants: [variant('v-m', ['s-m'], { available: 0, purchasable: false }), variant('v-l', ['s-l'], { available: 0, purchasable: false })] }
+  if (shape === 2) return { ...base, images: [], options: [], variants: [variant('v-one', [], { mrpPaise: 599900, available: 3 })] }
+  if (shape === 3)
+    return { ...base, preorder: { enabled: true, buttonLabel: 'Pre-order now', shipDate: null, note: null, depositPreview: null, badgeText: null, preorderPricePaise: null, colours: null },
+      images: [pic(1), pic(2), pic(3)], options: [{ id: 'o-size', name: 'Size', values: [{ id: 's-s', value: 'S' }, { id: 's-xl', value: 'XL' }] }, { id: 'o-col', name: 'Colour', values: [{ id: 'c-navy', value: 'Navy Blue' }, { id: 'c-odd', value: 'Ödd' }] }],
+      variants: [variant('v-s', ['s-s', 'c-navy'], { available: 0, preorder: true, preorderRoom: 4 }), variant('v-xl', ['s-xl', 'c-odd'], { available: 2 }), variant('v-s-odd', ['s-s', 'c-odd'], { available: 0, purchasable: false })] }
+  return { ...base, images: [pic(1), pic(2), pic(3), { ...pic(4), url: `/m/${handle}-4.mp4`, contentType: 'video/mp4' }],
+    options: [{ id: 'o-col', name: 'Colour', values: [{ id: 'c-black', value: 'Black' }, { id: 'c-white', value: 'White' }, { id: 'c-red', value: 'Red' }] }],
+    variants: [
+      variant('v-black', ['c-black'], { available: 0, purchasable: false, imageUrl: `/m/${handle}-2.jpg`, imageUrls: [`/m/${handle}-2.jpg`] }),
+      variant('v-white', ['c-white'], { mrpPaise: 599900, imageUrl: `/m/${handle}-3.jpg`, imageUrls: [`/m/${handle}-3.jpg`, `/m/${handle}-1.jpg`] }),
+      variant('v-red', ['c-red'], { pricePaise: 519900, available: 1200 }),
+    ] }
+}
+
 /** Card products as `listCardProducts` gives them. */
 function cardProducts(k: number, from = 0) {
   return Array.from({ length: k }, (_, j) => {
@@ -159,7 +193,10 @@ function injectFor(items: Item[]): Record<string, Record<string, unknown>> {
       }
     if (b.type === 'KitPosts') inject[id] = { resolved: [shown(1, '01'), shown(2, '02'), shown(3, '10'), shown(4, '')] }
     if (b.type === 'KitStockCount') inject[id] = { total: 40 + n }
-    if (b.type === 'KitProduct') inject[id] = { resolved: null }
+    if (b.type === 'KitProduct')
+      inject[id] = {
+        resolved: typeof b.props.productHandle === 'string' && b.props.productHandle.trim() ? { product: detail(n % 4, String(b.props.productHandle)), notify: null } : null,
+      }
     if (b.type === 'KitOrbitItem') {
       const p = cardProducts(1, n)[0]
       inject[id] = { resolved: n % 7 === 3 ? null : { handle: p.handle, title: p.title, images: n % 2 ? p.images.map((im) => ({ ...im, variants })) : p.images } }
@@ -343,6 +380,22 @@ home.forEach((s, i) => {
 add('card-own', one('BlocksProductCard', { id: 'cown', productHandle: 'x', ratio: 'portrait', radius: 'theme', layout: 'over', gap: 8, even: true }, gridCard.props.content as Item[]), { grids: { cown: cardProducts(1, 7) } })
 add('card-own-none', one('BlocksProductCard', { id: 'cown2', productHandle: 'x', ratio: 'square', radius: 'theme', layout: 'below' }, []), { grids: { cown2: [] } })
 add('grid-collection-empty', one('BlocksProductGrid', { id: 'gcol2', collectionHandle: '' }, [gridCard]), { grids: { gcol2: [] } })
+
+// ---- Product with a chosen product ----
+const chosenOf = (shape: number, id: string) => ({ inject: { [id]: { resolved: { product: detail(shape), notify: null } } } })
+const kp = (id: string, kids: Item[]) => one('KitProduct', { id, productHandle: 'x' }, kids)
+const leaf = (type: string, props: Record<string, unknown> = {}) => one(type, { id: `${type}-${JSON.stringify(props).length}`, ...props })
+const looks: [string, Item[]][] = [
+  ['framed', [leaf('BlocksProductGallery', { framed: true, ratio: 'wide' }), leaf('BlocksProductTitle', { size: 'tight', level: 'h2' }), leaf('BlocksProductPrice', { plain: true, showSaving: false, showTaxNote: false }), leaf('BlocksVariantPicker', { look: 'swatches', fine: true }), leaf('BlocksBuyButtons', { addStyle: 'raised', showBuyNow: false, showNotify: true }), leaf('BlocksProductShare', { plain: true })]],
+  ['plain', [leaf('BlocksProductGallery', {}), leaf('BlocksVariantPicker', {}), leaf('BlocksBuyButtons', {}), leaf('BlocksProductShare', { label: '' }), leaf('BlocksStockNote', {}), leaf('BlocksProductRating', {})]],
+  ['stacked', [leaf('BlocksProductGallery', { layout: 'stacked', ratio: 'natural', zoom: false }), leaf('BlocksVariantPicker', { fine: true }), leaf('BlocksBuyButtons', { addStyle: 'dark', showQuantity: false })]],
+  ['portrait', [leaf('BlocksProductGallery', { ratio: 'portrait', framed: true, zoom: false }), leaf('BlocksVariantPicker', { look: 'swatches' }), leaf('BlocksBuyButtons', { addStyle: 'default' }), leaf('BlocksProductShare', { label: 'Tell <friends>', plain: false, padding: { top: 8, bottom: 0, left: 0, right: 0 } })]],
+  ['dropdown', [leaf('BlocksVariantPicker', { look: 'dropdown' }), leaf('BlocksBuyButtons', { addStyle: 'outline', showBuyNow: true })]],
+  ['pieces', [leaf('KitProductPicture', {}), leaf('KitProductPicture', { ratio: 'wide', ground: false, second: false }), leaf('KitProductLink', { variant: 'raised', phoneFull: true }), leaf('KitProductLink', { label: '' })]],
+]
+for (const [name, kids] of looks)
+  for (const shape of [0, 1, 2, 3]) add(`kp-${name}-${shape}`, kp(`kp-${name}-${shape}`, kids), chosenOf(shape, `kp-${name}-${shape}`))
+add('kp-in-group', kp('kpg', [one('BlocksGroup', { id: 'kpg-g', direction: 'row' }, [leaf('BlocksProductTitle', {}), leaf('BlocksProductPrice', {})])]), chosenOf(0, 'kpg'))
 
 // ---- Reviews ----
 const withReviews = (type: string, props: Record<string, unknown>, k = 5) => one(type, { reviews: storeReviews(k), ...props })

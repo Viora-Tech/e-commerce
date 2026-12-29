@@ -473,7 +473,7 @@ fn text(p: &Props, cx: Cx<'_>, out: &mut String) {
     out.push_str(&format!("<div{} class=\"{}\">{body}</div>", attr("data-block-id", s(p, "id")), esc(&class)));
 }
 
-fn button_block(p: &Props, out: &mut String) {
+pub(super) fn button_block(p: &Props, out: &mut String) {
     let label = match p.get("label") {
         Some(Json::String(t)) if !t.is_empty() => t.as_str(),
         _ => return,

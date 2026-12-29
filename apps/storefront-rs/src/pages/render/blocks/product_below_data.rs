@@ -259,7 +259,7 @@ async fn add_on(tx: &Tx<'_>, handle: &str) -> Result<Result<Option<AddOn>, &'sta
                 Err(_) => return Ok(Err("blocks:KitAddOns:media")),
             },
         };
-        image = Some(PlainImage { url: r.get(0), alt: r.get(1), content_type, variants, width: r.get::<_, Option<i32>>(4).map(i64::from), compact_url: None });
+        image = Some(PlainImage { url: r.get(0), alt: r.get(1), content_type, variants, width: r.get::<_, Option<i32>>(4).map(i64::from), compact_url: None, thumbhash: None });
         break;
     }
     Ok(Ok(Some(AddOn { id: id.to_string(), title: p.get(1), image, variants })))

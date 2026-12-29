@@ -51,6 +51,7 @@ pub mod product_below_script;
 pub mod product_below_tabs;
 pub mod product_breaks;
 pub mod product_emi;
+pub mod product_kit;
 pub mod product_parts;
 pub mod product_script;
 pub mod scheme;
@@ -431,6 +432,7 @@ pub fn document_parts(
     theme: &Json,
     view: Option<&BrowseView>,
     product: Option<&crate::pages::render::main_product::load::Loaded>,
+    content: &content::Content,
     money_format: Option<&str>,
     market: Option<&str>,
     chrome: &chrome::Chrome,
@@ -460,6 +462,7 @@ pub fn document_parts(
     }
     scripts.push(content_kit::script_body(&[template_items]));
     scripts.push(home_script::script_body(&[template_items]));
+    scripts.push(product_kit::script_body(&[template_items], content));
     scripts.push(header::script(&client));
     scripts.push(footer::script_body(&[header_items, footer_items]));
     super::document::BlocksParts { head, html_attrs: emi_root_attrs(theme), scripts: scripts.into_iter().filter(|s| !s.is_empty()).collect() }

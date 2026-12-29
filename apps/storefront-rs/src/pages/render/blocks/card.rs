@@ -233,7 +233,7 @@ fn stock_word(state: &str) -> &'static str {
 }
 
 /// `ProductImagePlaceholder`.
-const IMAGE_PLACEHOLDER: &str = "<svg viewBox=\"0 0 48 48\" fill=\"none\" aria-hidden=\"true\" class=\"product-image-placeholder\"><path d=\"M10 16h28l-2.2 22.4A3 3 0 0 1 32.8 41H15.2a3 3 0 0 1-3-2.6L10 16Z\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"></path><path d=\"M18 20v-6a6 6 0 0 1 12 0v6\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"></path></svg>";
+pub(super) const IMAGE_PLACEHOLDER: &str = "<svg viewBox=\"0 0 48 48\" fill=\"none\" aria-hidden=\"true\" class=\"product-image-placeholder\"><path d=\"M10 16h28l-2.2 22.4A3 3 0 0 1 32.8 41H15.2a3 3 0 0 1-3-2.6L10 16Z\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"></path><path d=\"M18 20v-6a6 6 0 0 1 12 0v6\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"></path></svg>";
 
 // ---- writers ----
 
@@ -786,7 +786,7 @@ fn card_price(_kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
 }
 
 /// `swatchColour`: the CSS colour of a value, or None to draw its letter.
-fn swatch_colour(value: &str) -> Option<String> {
+pub(super) fn swatch_colour(value: &str) -> Option<String> {
     const NAMED: &str = "black white grey gray silver red maroon blue navy skyblue green olive lime teal cyan pink purple violet lavender yellow gold orange coral brown tan beige ivory cream khaki charcoal";
     let lower = value.to_lowercase();
     let words: Vec<&str> = lower.split(|c: char| c.is_whitespace() || c == '/' || c == '-').filter(|w| !w.is_empty()).collect();

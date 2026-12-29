@@ -5,8 +5,9 @@
 //!   first of its first 8 products that has one) and a brand's name (`listCollections`).
 //! - Posts: the newest visible posts (`recentVisibleArticles`), in order (`orderedPosts`).
 //! - Stock count: the collection page's in-stock (or all) number (`collectionProductCount`).
-//! - Product: only "not found" (`resolved: null`); a found product's detail is Next's, so the
-//!   page hands back (`blocks:KitProduct`).
+//! - Product: whether its product is found (`resolved: null` when not); a found one's detail
+//!   (`loadProductDetail`) is loaded by `resolve_products`, with the product page's own load
+//!   (`main_product::load::load_chosen`), into `Content::chosen`.
 use super::content::{ordered_by_number, Content, ShownPost};
 use super::product_below_data::collection_cards_up_to;
 use crate::pages::data::db::Tx;
@@ -227,8 +228,7 @@ pub async fn resolve(tx: &Tx<'_>, content: &mut Content, groups: &[&[Json]]) -> 
                 let all = b.pointer("/props/counts").and_then(Json::as_str) == Some("all");
                 add.insert("total".into(), json!(product_count(tx, &handle, all).await?));
             }
-            // `loadProductDetail`: a found product's detail is drawn by Next (the block hands
-            // back); here only whether there is one.
+            // `loadProductDetail`: here only whether there is one (`resolve_products` loads it).
             "KitProduct" => {
                 let handle = word(b, "productHandle");
                 let found = if handle.is_empty() {
@@ -278,6 +278,50 @@ pub async fn resolve(tx: &Tx<'_>, content: &mut Content, groups: &[&[Json]]) -> 
         }
         if !add.is_empty() {
             content.inject.insert(id.to_string(), add);
+        }
+    }
+    Ok(Ok(()))
+}
+
+/// What a kit Product's product load needs of the request (`resolve_products`).
+pub struct ChosenCx<'a> {
+    pub store: uuid::Uuid,
+    pub pricing: Option<&'a crate::pages::data::pricing::MarketPricing>,
+    pub country: Option<&'a str>,
+    /// The store's installed apps.
+    pub apps: &'a [String],
+    pub theme_id: uuid::Uuid,
+    pub theme_settings: &'a Json,
+}
+
+/// `loadProductDetail` for each found kit Product (after `resolve`): its product as its own page
+/// reads it, by block id. A load this port is unsure of hands the page back
+/// (`blocks:KitProduct:<why>`).
+pub async fn resolve_products(tx: &Tx<'_>, content: &mut Content, groups: &[&[Json]], c: ChosenCx<'_>) -> Result<Result<(), &'static str>, AnyErr> {
+    content.notify_app = c.apps.iter().any(|a| a == "back-in-stock");
+    let mut blocks = vec![];
+    for g in groups {
+        for item in g.iter() {
+            walk(item, &mut blocks);
+        }
+    }
+    for b in blocks {
+        if b.get("type").and_then(Json::as_str) != Some("KitProduct") {
+            continue;
+        }
+        let Some(id) = b.pointer("/props/id").and_then(Json::as_str) else { continue };
+        if content.chosen.contains_key(id) || content.inject.get(id).and_then(|p| p.get("resolved")).is_none_or(Json::is_null) {
+            continue;
+        }
+        let handle = word(b, "productHandle").to_string();
+        match crate::pages::render::main_product::load::load_chosen(tx, c.store, &handle, c.pricing, c.country, c.theme_id, c.theme_settings).await? {
+            Ok(l) => {
+                content.chosen.insert(id.to_string(), l);
+            }
+            Err("not-found") => {
+                content.inject.entry(id.to_string()).or_default().insert("resolved".into(), Json::Null);
+            }
+            Err(why) => return Ok(Err(super::intern(format!("blocks:KitProduct:{why}")))),
         }
     }
     Ok(Ok(()))

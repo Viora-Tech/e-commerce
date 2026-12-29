@@ -32,19 +32,11 @@ fn render(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
         "KitOrbitItem" => orbit_item(p, cx, out),
         "KitUnbox" => unbox(p, cx, out),
         "KitUnboxBox" => unbox_box(p, cx, out),
-        // A chosen product that was found sells itself with the product page's blocks in its own
-        // scope (`KitProductScope`), not ported: the page hands back. One not found draws nothing.
-        "KitProduct" => {
-            if p.get("resolved").is_some_and(|r| !r.is_null()) {
-                cx.skip("KitProduct:product");
-            }
-        }
+        // A chosen product sells itself with the product page's blocks in its own scope
+        // (`product_kit.rs`). One not found draws nothing.
+        "KitProduct" => super::product_kit::kit_product(p, cx, out),
         // Outside a Product (and off a product page) there is no product: nothing.
-        "KitProductPicture" | "KitProductLink" => {
-            if cx.page.product.is_some() {
-                cx.skip(kind);
-            }
-        }
+        "KitProductPicture" | "KitProductLink" => super::product::kit_piece(kind, p, cx, out),
         _ => cx.skip(kind),
     }
 }

@@ -42,6 +42,7 @@ fn image(v: &Json) -> PlainImage {
         variants,
         width: v.get("width").and_then(Json::as_i64),
         compact_url: None,
+        thumbhash: None,
     }
 }
 

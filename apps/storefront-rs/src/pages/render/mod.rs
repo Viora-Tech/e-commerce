@@ -1090,6 +1090,18 @@ async fn render_in(
         if let Err(why) = blocks::home_data::resolve(tx, &mut content, &[&groups[0].items, &groups[1].items, &groups[2].items]).await? {
             return Ok(Err(why));
         }
+        // A kit Product's chosen product, as its own page reads it (`loadProductDetail`).
+        let chosen_cx = blocks::home_data::ChosenCx {
+            store: req.store,
+            pricing: pricing.as_ref(),
+            country: header_str(req.headers, "x-market-country"),
+            apps: &store.apps,
+            theme_id,
+            theme_settings: &theme_settings,
+        };
+        if let Err(why) = blocks::home_data::resolve_products(tx, &mut content, &[&groups[0].items, &groups[1].items, &groups[2].items], chosen_cx).await? {
+            return Ok(Err(why));
+        }
         // `?_later=<ids>`: the page's own tabs and slides, drawn as the page draws them in place
         // but without later loading of their own (`renderLaterBlocks`), answered as JSON.
         if let Some(ids) = crate::pages::later_piece::wanted(req.query).filter(|_| rs_page && content.later) {
@@ -1139,6 +1151,7 @@ async fn render_in(
             &theme_settings,
             view,
             buy_box.as_ref(),
+            &content,
             blocks_money.as_deref(),
             header_market.as_deref(),
             &chrome,
