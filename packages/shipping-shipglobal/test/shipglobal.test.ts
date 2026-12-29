@@ -260,13 +260,15 @@ describe('ShipglobalProvider rates', () => {
         serviceId: 'ShipGlobal Direct',
         serviceLabel: 'ShipGlobal Direct',
         carrier: null,
-        pricePaise: 130000,
+        // 1,300 from ShipGlobal + 18% GST (234).
+        pricePaise: 153400,
         minTransitDays: 7,
         maxTransitDays: 10,
         codAvailable: false,
         charges: [
           { kind: 'freight', pricePaise: 128500 },
           { kind: 'other', pricePaise: 1500 },
+          { kind: 'gst', pricePaise: 23400 },
         ],
         chargeableWeightGrams: 1200,
       },
@@ -274,11 +276,14 @@ describe('ShipglobalProvider rates', () => {
         serviceId: 'UPS',
         serviceLabel: 'UPS',
         carrier: 'UPS',
-        pricePaise: 224700,
+        pricePaise: 265146,
         minTransitDays: 4,
         maxTransitDays: 7,
         codAvailable: false,
-        charges: [{ kind: 'freight', pricePaise: 224700 }],
+        charges: [
+          { kind: 'freight', pricePaise: 224700 },
+          { kind: 'gst', pricePaise: 40446 },
+        ],
         chargeableWeightGrams: 1200,
       },
     ])
@@ -295,7 +300,7 @@ describe('ShipglobalProvider rates', () => {
       paymentMode: 'prepaid' as const,
     }
     expect(await p.quoteRate(query)).toEqual({
-      pricePaise: 130000,
+      pricePaise: 153400,
       minTransitDays: 7,
       maxTransitDays: 10,
     })

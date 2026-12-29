@@ -25,6 +25,8 @@ use serde_json::{json, Map, Value};
 
 const ID: &str = "shipglobal";
 const LABEL: &str = "ShipGlobal";
+/// GST ShipGlobal adds on top of the rates its API returns (`SHIPGLOBAL_GST_PERCENT`).
+const SHIPGLOBAL_GST_PERCENT: f64 = 18.0;
 /// `SHIPGLOBAL_API_URL`.
 const API_URL: &str = "https://app.shipglobal.in";
 /// `SHIPGLOBAL_TRACKING_PAGE`.
@@ -487,15 +489,22 @@ impl Shipglobal {
                 v => v,
             };
             let Some(total) = total_v.and_then(Value::as_f64) else { continue };
-            let price = js_round(total * 100.0);
+            // ShipGlobal's figures leave out GST: 18% is added as its own line (shipglobal.ts).
+            let base = js_round(total * 100.0);
+            let gst = js_round(base * SHIPGLOBAL_GST_PERCENT / 100.0);
+            let price = base + gst;
             let freight = freight_v.and_then(Value::as_f64).map(|f| js_round(f * 100.0));
             let mut charges = Vec::new();
-            if let Some(f) = freight {
-                charges.push(json!({ "kind": "freight", "pricePaise": js_num_value(f)? }));
-                if price > f {
-                    charges.push(json!({ "kind": "other", "pricePaise": js_num_value(price - f)? }));
+            match freight {
+                Some(f) => {
+                    charges.push(json!({ "kind": "freight", "pricePaise": js_num_value(f)? }));
+                    if base > f {
+                        charges.push(json!({ "kind": "other", "pricePaise": js_num_value(base - f)? }));
+                    }
                 }
+                None => charges.push(json!({ "kind": "other", "pricePaise": js_num_value(base)? })),
             }
+            charges.push(json!({ "kind": "gst", "pricePaise": js_num_value(gst)? }));
             let (min, max) = transit_days(js_oprop(Some(s), "transit_time"))?;
             let mut o = Map::new();
             o.insert("serviceId".into(), json!(title));
