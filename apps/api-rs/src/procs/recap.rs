@@ -16,8 +16,11 @@
 //!   worker's `sendRecapBatch` sends them; nothing is sent here.
 //! - `yearRecap.cancel` (`cancelRecapSend`).
 //!
-//! Hands back: `yearRecap.sendTest` always (it renders the React email and sends it inside the
-//! request); a store time zone other than IST or UTC (day maths needs the zone rules); no
+//! - `yearRecap.sendTest` (`sendRecapTest`, `recapTemplateData`): the recap email to the signed-in
+//!   staff member through the store's first email channel (`marketingChannels`), rendered by
+//!   `crate::mail` and sent by `mail_sends::marketing_send` (its hand-backs apply).
+//!
+//! Hands back: a store time zone other than IST or UTC (day maths needs the zone rules); no
 //! `SETTINGS_SECRET` (phones, tokens); a stored settings value the zod runner cannot read.
 //!
 //! Not copied: TS keeps the year totals and facts in a 10-minute in-process cache
@@ -54,7 +57,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "yearRecap.saveSettings" => save_settings(ctx, i).await,
         "yearRecap.sampleCustomers" => sample_customers(ctx, i).await,
         "yearRecap.preview" => preview(ctx, i).await,
-        "yearRecap.sendTest" => Err(back("sendTest renders the recap email and sends it in the request (TS)")),
+        "yearRecap.sendTest" => send_test(ctx, i).await,
         "yearRecap.sendCount" => send_count(ctx, i).await,
         "yearRecap.send" => send(ctx, i).await,
         "yearRecap.cancel" => cancel(ctx, i).await,
@@ -1212,6 +1215,79 @@ async fn preview(ctx: &Ctx<'_>, i: In) -> R<V> {
     let token = sign_token("recap-preview", &store, &who, s.year(), now_ms() + PREVIEW_TTL_MS, &secret);
     let origin = super::drafts::storefront_origin(ctx).await?;
     Ok(V::obj().set("sample", customer.is_none()).set("story", build_story(&facts, &s)).set("url", recap_url(&origin, &token)).build())
+}
+
+// ---- sendTest --------------------------------------------------------------------------------------
+
+/// `dayLabel(day, timeZone)`: "31 Jan 2027" (noon UTC, so the IST and UTC zones read the same day).
+fn day_label(day: &str) -> R<String> {
+    let d = NaiveDate::parse_from_str(day, "%Y-%m-%d").map_err(|_| back(format!("day {day}")))?;
+    const SHORT: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
+    Ok(format!("{} {} {}", d.day(), SHORT[d.month0() as usize], d.year()))
+}
+
+/// `yearRecap.sendTest` (`sendRecapTest`): the recap email to the signed-in staff member only.
+async fn send_test(ctx: &Ctx<'_>, i: In) -> R<V> {
+    i.object(false)?;
+    let customer_in = match i.raw().get("customerId") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(_)) => Some(Uuid::parse_str(&i.uuid("customerId")?).map_err(|_| bad("customerId"))?),
+        Some(_) => return Err(bad("customerId")),
+    };
+    let s = require_app(ctx).await?;
+    let to = ctx.session.email.clone();
+    if to.is_empty() {
+        return Err(Out::Err(RpcError::new("BAD_REQUEST", 400, "Your account has no email")));
+    }
+    let secret = secret(ctx)?;
+    let origin = super::drafts::storefront_origin(ctx).await?;
+    let refused = |m: String| Out::Err(RpcError::new("BAD_REQUEST", 400, m));
+    if !super::mail_sends::marketing_channel_ready(ctx).await? {
+        return Err(refused("no email channel is enabled".into()));
+    }
+    let w = year_window(ctx, s.year()).await?;
+    if w.off != 0 && w.off != 330 * 60_000 {
+        return Err(back("dayLabel in a zone other than IST or UTC"));
+    }
+    let facts = match customer_in {
+        Some(c) => {
+            let totals = year_totals(ctx, s.year()).await?;
+            recap_facts(ctx, c, s.year(), &totals).await?
+        }
+        None => sample_facts("full", s.year()),
+    };
+    let story = crate::rpc::encode(&build_story(&facts, &s), &mut vec![], &mut vec![]);
+    let who = customer_in.map(|c| c.to_string()).unwrap_or_else(|| "sample-full".into());
+    let token = sign_token("recap-preview", &ctx.scope.member.store_id.to_string(), &who, s.year(), now_ms() + PREVIEW_TTL_MS * 12, &secret);
+    let row = query_opt_c(ctx, r#"select "name" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
+    let store_name: String = row.and_then(|r| r.get::<_, Option<String>>(0)).unwrap_or_default();
+    let brand = super::email_preview::store_brand_json(ctx).await?;
+    let data = json!({
+        "storeName": store_name,
+        "brand": brand,
+        "customerName": story.get("firstName").and_then(Value::as_str).unwrap_or("there"),
+        "totalLabel": "",
+        "lines": [],
+        "paymentMethodLabel": "",
+        "recap": {
+            "year": story.get("year").cloned().unwrap_or(json!(s.year())),
+            "url": recap_url(&origin, &token),
+            "endsLabel": day_label(&s.s("linkEndsOn"))?,
+            "hasGift": story.get("gift").is_some_and(|g| !g.is_null()),
+        },
+    });
+    let body = crate::mail::render_email("year_recap", &data).ok_or_else(|| back("year_recap: a layout the Rust renderer does not draw"))?;
+    let subject = super::input::js_trim(&format!("[Test] {}", body.subject)).to_string();
+    let mail = crate::mail::channels::Body { subject, text: body.text, html: body.html };
+    match super::mail_sends::marketing_send(ctx, &to, || Ok(mail)).await? {
+        None => Err(refused("no email channel is enabled".into())),
+        Some(crate::mail::channels::Sent::Err { error, .. }) => Err(refused(error)),
+        Some(crate::mail::channels::Sent::Ok(_)) => {
+            let out = V::obj().set("to", to.as_str()).build();
+            record_change(ctx, "yearRecap.sendTest", &i, &out).await;
+            Ok(out)
+        }
+    }
 }
 
 #[cfg(test)]

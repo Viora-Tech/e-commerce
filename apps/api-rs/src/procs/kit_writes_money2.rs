@@ -954,7 +954,7 @@ pub(super) async fn carried_over(ctx: &Ctx<'_>, made: Uuid, replaces: Uuid) -> R
 // ---- Store credit on a staff draft --------------------------------------------------------------
 
 /// `spendableStoreCredit`: the balance less credit past its date not yet written off.
-async fn spendable_store_credit(ctx: &Ctx<'_>, customer: Uuid) -> R<i64> {
+pub(super) async fn spendable_store_credit(ctx: &Ctx<'_>, customer: Uuid) -> R<i64> {
     let Some(acc) = query_opt_c(ctx, r#"select "balance_paise" from "store_credit_account" where "store_credit_account"."customer_id" = $1"#, &[&customer]).await? else {
         return Ok(0);
     };

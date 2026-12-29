@@ -13,14 +13,17 @@
 //! byte. `render_email` answers None for what it cannot draw the same (callers hand back to TS).
 #![allow(dead_code)]
 
+pub mod channels;
 pub mod compose;
 pub mod copy;
 pub mod design;
 pub mod html;
 pub mod js;
+pub mod marketing;
 pub mod report;
 pub mod samples;
 pub mod view;
+pub mod whatsapp;
 
 use compose::{compose, Action};
 use copy::copy;

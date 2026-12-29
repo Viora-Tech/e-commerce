@@ -16,12 +16,9 @@
 //!
 //! Not here, still TS (see docs/handoff/changes/2026-12-29-api-rs-email-renderer.md):
 //! `marketing.campaigns.testSend` with a visual design and `marketing.emailTemplates.starters`
-//! (MJML: no byte-equal Rust compiler; `mrml` was tried and matched 0 of 20 starters), every real
-//! send (`notifications.sendTest`, `orders.sendRecovery`, `customers.sendEmail`,
-//! `giftCards.resend`, `yearRecap.sendTest`, a block campaign's `testSend`: they send inside the
-//! request through the store's channels, `storeNotificationChannels`, which api-rs does not have),
-//! `orders.previewMessage` / `orders.previewRecovery` (the order and cart → `TemplateData` builders,
-//! `buildTemplateData` / `buildCartTemplateData`, are not in Rust).
+//! (MJML: no byte-equal Rust compiler; `mrml` was tried and matched 0 of 20 starters).
+//! The sends and the order / cart previews are in `mail_sends.rs` (and `recap.rs` for
+//! `yearRecap.sendTest`), see docs/handoff/changes/2026-12-29-api-rs-email-sends.md.
 use super::{In, Spec, R};
 use crate::mail;
 use crate::rpc::{Out, RpcError, V};

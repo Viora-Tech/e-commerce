@@ -1,31 +1,21 @@
-//! Message previews and test sends (unswept, 29 Dec): the parts of these procedures that need no
-//! rendered message. The store emails are React Email in packages/notifications; api-rs has only
-//! the sample-data preview fill-in (`email_preview.rs`, `notifications.preview`), not a renderer
-//! for real order, cart or saved-design data, so every call that would render hands back.
+//! Message lists (unswept, 29 Dec). The previews and test sends that render a message
+//! (`notifications.sendTest`, `orders.previewMessage`, `orders.previewRecovery`) moved to
+//! `mail_sends.rs`, on the Rust renderer (`crate::mail`).
 //!
 //! Ported:
 //! - `devEmails.list` (routers/dev-emails.ts): the template ids and names, "not found" in
 //!   production. (`devEmails.render` is in `mail_actions.rs`, on the Rust renderer.)
 //! - `notifications.emailSuppressions` (`emailSuppressionList`, kit_writes_content10): routed now
 //!   that TS lists it as a read.
-//! - `notifications.sendTest`: the input and "Your account has no email address."; the rest (the
-//!   test-send rate limit, render, send) hands back before the limit counts a hit.
-//! - `orders.previewMessage`: "Order not found" for an order that is not there (`buildTemplateData`
-//!   is null); an order that is there hands back (render).
-//! - `orders.previewRecovery`: "Checkout not found" for a missing cart or one with no lines
-//!   (`buildCartTemplateData` is null); otherwise hands back (render).
 //!
-//! Not routed (stay on TS): `marketing.campaigns.testSend` (MJML compile and send),
-//! `marketing.emailTemplates.starters` (every starter is compiled with MJML), `orders.sendRecovery`
-//! (renders and sends inline through the store's channels).
+//! Not routed (stays on TS): `marketing.emailTemplates.starters` (every starter is compiled with
+//! MJML).
 //!
 //! Known difference: `devEmails.*` is a `protectedProcedure` in TS (no store needed); here it is
 //! reached through the store scope, so a signed-in user with no store gets "Pick a store first".
-use super::{query_opt_c, In, Spec, R};
+use super::{In, Spec, R};
 use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;
-use serde_json::Value;
-use std::sync::OnceLock;
 
 const fn read(p: &'static str) -> Spec {
     Spec { required: Some(p), any: &[], write: false }
@@ -34,9 +24,6 @@ const fn read(p: &'static str) -> Spec {
 pub const ROUTES: &[(&str, Spec)] = &[
     ("devEmails.list", Spec { required: None, any: &[], write: false }),
     ("notifications.emailSuppressions", read("settings.read")),
-    ("notifications.sendTest", Spec { required: Some("settings.manage"), any: &[], write: true }),
-    ("orders.previewMessage", read("orders.read")),
-    ("orders.previewRecovery", read("orders.read")),
 ];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
@@ -44,19 +31,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "devEmails.list" => dev_list(),
         // A read in TS's READ_PATHS: `record_change` writes nothing for it.
         "notifications.emailSuppressions" => super::kit_writes_content10::notifications_email_suppressions(ctx, i).await,
-        "notifications.sendTest" => send_test(ctx, &i),
-        "orders.previewMessage" => preview_message(ctx, &i).await,
-        "orders.previewRecovery" => preview_recovery(ctx, &i).await,
         _ => return None,
     })
-}
-
-fn back(why: impl Into<String>) -> Out {
-    Out::Fallback(why.into())
-}
-
-fn bad(why: &str) -> Out {
-    Out::Fallback(format!("input: {why} (TS gives the Zod error)"))
 }
 
 /// `TEMPLATE_IDS` with `TEMPLATE_NAMES` (packages/notifications/src/templates/index.ts).
@@ -148,77 +124,9 @@ fn dev_list() -> R<V> {
     Ok(V::A(templates().map(|(id, name)| V::obj().set("id", *id).set("name", *name).build()).collect()))
 }
 
-/// `MESSAGE_CATALOGUE.map((m) => m.id)` (consts/message_catalogue.json).
-fn message_ids() -> &'static [String] {
-    static IDS: OnceLock<Vec<String>> = OnceLock::new();
-    IDS.get_or_init(|| {
-        let all: Vec<Value> = serde_json::from_str(include_str!("consts/message_catalogue.json")).unwrap_or_default();
-        all.iter().filter_map(|m| m["id"].as_str().map(str::to_string)).collect()
-    })
-}
-
-fn send_test(ctx: &Ctx<'_>, i: &In) -> R<V> {
-    match i.raw().as_object().map(|o| o.get("id")) {
-        Some(Some(Value::String(s))) if message_ids().iter().any(|m| m == s) => {}
-        _ => return Err(bad("id")),
-    }
-    if ctx.session.email.is_empty() {
-        return Err(Out::Err(RpcError::new("BAD_REQUEST", 400, "Your account has no email address.")));
-    }
-    Err(back("rate limit, render and send stay on TS"))
-}
-
-/// `customMessage`: an optional object of optional trimmed `subject` (200) and `message` (2000).
-fn custom_ok(o: &serde_json::Map<String, Value>) -> bool {
-    match o.get("custom") {
-        None => true,
-        Some(Value::Object(c)) => [("subject", 200usize), ("message", 2000)].iter().all(|(k, max)| match c.get(*k) {
-            None => true,
-            Some(Value::String(s)) => super::input::js_trim(s).encode_utf16().count() <= *max,
-            _ => false,
-        }),
-        _ => false,
-    }
-}
-
-const ORDER_PREVIEW_TEMPLATES: [&str; 6] = ["draft_invoice", "balance_request", "payment_reminder", "order_link", "cod_pay_online", "order_placed"];
-
-fn uuid_of(o: &serde_json::Map<String, Value>, k: &str) -> R<String> {
-    o.get(k).and_then(super::input::uuid_item).ok_or_else(|| bad(k))
-}
-
-async fn preview_message(ctx: &Ctx<'_>, i: &In) -> R<V> {
-    let o = i.raw().as_object().ok_or_else(|| bad("not an object"))?;
-    let order = uuid_of(o, "orderId")?;
-    if !o.get("template").and_then(Value::as_str).is_some_and(|t| ORDER_PREVIEW_TEMPLATES.contains(&t)) {
-        return Err(bad("template"));
-    }
-    if !custom_ok(o) {
-        return Err(bad("custom"));
-    }
-    if query_opt_c(ctx, r#"select 1 from "order" where "order"."id" = $1::text::uuid"#, &[&order]).await?.is_none() {
-        return Err(Out::Err(RpcError::new("NOT_FOUND", 404, "Order not found")));
-    }
-    Err(back("renders the order message (no Rust renderer)"))
-}
-
-async fn preview_recovery(ctx: &Ctx<'_>, i: &In) -> R<V> {
-    let o = i.raw().as_object().ok_or_else(|| bad("not an object"))?;
-    let cart = uuid_of(o, "cartId")?;
-    if !custom_ok(o) {
-        return Err(bad("custom"));
-    }
-    let found = query_opt_c(ctx, r#"select 1 from "cart" where "cart"."id" = $1::text::uuid and exists (select 1 from "cart_line" where "cart_line"."cart_id" = "cart"."id")"#, &[&cart]).await?;
-    if found.is_none() {
-        return Err(Out::Err(RpcError::new("NOT_FOUND", 404, "Checkout not found")));
-    }
-    Err(back("renders the recovery message (no Rust renderer)"))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     #[test]
     fn template_list() {
@@ -230,16 +138,5 @@ mod tests {
         assert_eq!(ids.len(), uniq.len());
         assert_eq!(ids[0], "order_placed");
         assert_eq!(ids[65], "purchase_order");
-    }
-
-    #[test]
-    fn custom_message() {
-        let o = |v: Value| v.as_object().cloned().unwrap();
-        assert!(custom_ok(&o(json!({}))));
-        assert!(custom_ok(&o(json!({ "custom": { "subject": "  Hi  " } }))));
-        assert!(!custom_ok(&o(json!({ "custom": null }))));
-        assert!(!custom_ok(&o(json!({ "custom": { "message": 3 } }))));
-        assert!(!custom_ok(&o(json!({ "custom": { "subject": "x".repeat(201) } }))));
-        assert!(message_ids().iter().any(|m| m == "order_placed"));
     }
 }

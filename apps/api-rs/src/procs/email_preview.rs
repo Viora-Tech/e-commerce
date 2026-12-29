@@ -365,7 +365,7 @@ fn utf16_len(s: &str) -> usize {
 
 /// `emailFooterAddress`: the store address one line long (`StoreAddressSchema`), or None when it
 /// is empty, switched off for emails or does not parse.
-fn email_footer_address(raw: Option<&Value>) -> Option<String> {
+pub(super) fn email_footer_address(raw: Option<&Value>) -> Option<String> {
     let empty = serde_json::Map::new();
     let o = match raw {
         None | Some(Value::Null) => &empty,
