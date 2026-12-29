@@ -43,6 +43,8 @@ lopdf = { version = "0.48", default-features = false }
 rustybuzz = "0.20"
 unicode-normalization = "0.1"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+# The cart's pre-order and buy rules shared with storefront-rs and worker-rs (a path crate in this repo).
+commerce-rules = { path = "../../crates/commerce-rules" }
 
 [profile.release]
 opt-level = 3

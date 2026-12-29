@@ -116,6 +116,7 @@ dependencies = [
  "bytes",
  "chacha20poly1305",
  "chrono",
+ "commerce-rules",
  "deadpool-postgres",
  "flate2",
  "futures-util",
@@ -430,6 +431,17 @@ dependencies = [
  "pin-project-lite",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "commerce-rules"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "icu_collator",
+ "serde_json",
+ "tokio-postgres",
+ "uuid",
 ]
 
 [[package]]
