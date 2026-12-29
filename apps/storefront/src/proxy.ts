@@ -19,6 +19,7 @@ import {
 } from './lib/csp'
 import { isDesignModeRequest } from './lib/design-mode-request'
 import { edgeCacheControl, isSharedPage } from './lib/edge-cache'
+import { FORM_HEADERS, isFormPath } from './lib/form-routing'
 import { honoPath, wantsHono } from './lib/hono-island/route'
 import { honoEnv, honoResting } from './lib/hono-island/state'
 import {
@@ -216,11 +217,13 @@ async function routeRequest(
   const route = routeForStore(storeId, pick.pathname)
   if (route.kind === 'forbidden') return new NextResponse('Not found', { status: 404 })
 
-  // A private contract or Year recap link (`lib/contract-routing.ts`, `lib/recap-routing.ts`):
+  // A private contract, Year recap or built-form link (`lib/contract-routing.ts`,
+  // `lib/recap-routing.ts`, `lib/form-routing.ts`):
   // outside the theme, the password page, the theme's redirects and the render queue, whose log
   // would name the link.
   const recap = route.kind === 'rewrite' && isRecapPath(pick.pathname)
-  if (route.kind === 'rewrite' && (isContractPath(pick.pathname) || recap)) {
+  const form = route.kind === 'rewrite' && isFormPath(pick.pathname)
+  if (route.kind === 'rewrite' && (isContractPath(pick.pathname) || recap || form)) {
     const headers = new Headers(request.headers)
     for (const h of DERIVED_HEADERS) headers.delete(h)
     withNonce(headers)
@@ -229,7 +232,7 @@ async function routeRequest(
     const url = request.nextUrl.clone()
     url.pathname = route.path
     const answer = NextResponse.rewrite(url, { request: { headers } })
-    for (const [name, value] of recap ? RECAP_HEADERS : CONTRACT_HEADERS) {
+    for (const [name, value] of recap ? RECAP_HEADERS : form ? FORM_HEADERS : CONTRACT_HEADERS) {
       answer.headers.set(name, value)
     }
     return answer

@@ -1,6 +1,12 @@
 import 'server-only'
 import type { BreakLook, BreakProduct, QuantityBreakDeal } from '@commerce/blocks/quantity-breaks'
-import { liveDeal, loadProductPageExtras, parseAppsSettings, productDeals } from '@commerce/core'
+import {
+  liveDeal,
+  loadProductPageExtras,
+  parseAppsSettings,
+  productDeals,
+  withLowestPrices,
+} from '@commerce/core'
 import { isAbroad } from '@commerce/core/checkout-address'
 import { depositIsNonRefundable, parsePreorderStoreSettings } from '@commerce/core/preorder'
 import { breaksPlacement } from '@commerce/core/quantity-breaks-blocks'
@@ -220,12 +226,19 @@ export async function loadMainProduct(
   const pricing = await marketPricingFor(storeId, h.get(MARKET_HEADERS.id))
   const base = await storeRead(storeId, `plain-product|${handle}`, async (tx) => {
     const [s] = await tx
-      .select({ preorder: store.preorder, apps: store.apps, moneyFormat: store.moneyFormat })
+      .select({
+        preorder: store.preorder,
+        apps: store.apps,
+        moneyFormat: store.moneyFormat,
+        preferences: store.preferences,
+      })
       .from(store)
       .where(eq(store.id, storeId))
     const policy = parsePreorderStoreSettings(s?.preorder)
-    const product = await getProductByHandle(tx, handle, policy.note)
-    if (!product) return null
+    const found = await getProductByHandle(tx, handle, policy.note)
+    if (!found) return null
+    // Preferences > Sale prices: each variant's lowest price in the last 30 days, when on.
+    const product = await withLowestPrices(tx, found, s?.preferences)
     const extras = await loadProductPageExtras(tx, product.id, product.vendor)
     return {
       product,
@@ -361,6 +374,7 @@ export async function loadMainProduct(
           imageUrls: v.imageUrls ?? [],
           preorder: v.preorder !== false,
           preorderRoom: v.preorderRoom ?? null,
+          ...(v.lowest30dPaise != null ? { lowest30dPaise: v.lowest30dPaise } : {}),
         })),
         fields,
       },

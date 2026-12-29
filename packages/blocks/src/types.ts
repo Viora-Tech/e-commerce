@@ -87,6 +87,11 @@ export type ProductDetail = {
     /** Null: listed before the price is confirmed; shown as "Price coming soon", never purchasable. */
     pricePaise: number | null
     mrpPaise: number | null
+    /**
+     * Lowest price in the 30 days before the current price began (EU Omnibus prior price), set
+     * only while the store's Preferences > Sale prices switch is on and the history knows one.
+     */
+    lowest30dPaise?: number | null | undefined
     available: number
     /** Can be added to cart right now: normal stock, or pre-order room beyond it. `available` alone undercounts a pre-order. */
     purchasable: boolean

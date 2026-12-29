@@ -1,0 +1,126 @@
+'use client'
+
+import { type FieldType, FORM_FIELD_TYPES } from '@commerce/plugin-forms/types'
+import { Trash2 } from '@commerce/ui/icons'
+import { Button } from '@commerce/ui/shadcn/button'
+import { Input } from '@commerce/ui/shadcn/input'
+import { Label } from '@commerce/ui/shadcn/label'
+import { Switch } from '@commerce/ui/shadcn/switch'
+import type { ReactNode } from 'react'
+import ChoiceSelect from '@/components/apps/shared/choice-select'
+import { formsContent } from '@/data/forms'
+import { useCopy } from '@/hooks/use-copy'
+import { type DraftField, withLabel } from './form-draft'
+
+type FormFieldRowProps = {
+  field: DraftField
+  handle: ReactNode
+  onChange: (field: DraftField) => void
+  onRemove: () => void
+}
+
+const splitOptions = (text: string) =>
+  text
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)
+    .slice(0, 30)
+
+/** One field of the builder: label, type, required, key, and placeholder, help or choices. */
+export default function FormFieldRow({ field, handle, onChange, onRemove }: FormFieldRowProps) {
+  // Hooks
+  const copy = useCopy(formsContent.builder.fields)
+
+  // Render logic
+  const id = `form-field-${field.id}`
+  const typed = field.type !== 'file' && field.type !== 'select'
+
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-hairline bg-card p-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        {handle}
+        <Input
+          aria-label={copy.label}
+          placeholder={copy.labelPlaceholder}
+          value={field.label}
+          maxLength={120}
+          onChange={(e) => onChange(withLabel(field, e.target.value))}
+          className="flex-1"
+        />
+        <ChoiceSelect
+          aria-label={copy.type}
+          value={field.type}
+          options={FORM_FIELD_TYPES.map((t) => ({ value: t, label: copy.types[t] }))}
+          onChange={(type: FieldType) => onChange({ ...field, type })}
+          className="sm:w-40"
+        />
+        <div className="flex items-center gap-2">
+          <Switch
+            id={`${id}-required`}
+            checked={field.required === true}
+            onCheckedChange={(required) => onChange({ ...field, required })}
+          />
+          <Label htmlFor={`${id}-required`} className="text-body font-normal">
+            {copy.required}
+          </Label>
+        </div>
+        <Button variant="ghost" size="icon" aria-label={copy.remove} onClick={onRemove}>
+          <Trash2 className="size-4" aria-hidden="true" />
+        </Button>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`${id}-key`} className="text-caption text-muted-foreground">
+            {copy.key}
+          </Label>
+          <Input
+            id={`${id}-key`}
+            className="font-mono"
+            value={field.key}
+            maxLength={50}
+            disabled={field.saved}
+            onChange={(e) => onChange({ ...field, key: e.target.value, keyEdited: true })}
+          />
+        </div>
+        {typed ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-placeholder`} className="text-caption text-muted-foreground">
+              {copy.placeholder}
+            </Label>
+            <Input
+              id={`${id}-placeholder`}
+              value={field.placeholder ?? ''}
+              maxLength={200}
+              onChange={(e) => onChange({ ...field, placeholder: e.target.value })}
+            />
+          </div>
+        ) : null}
+        {field.type === 'select' ? (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${id}-options`} className="text-caption text-muted-foreground">
+              {copy.options}
+            </Label>
+            <Input
+              id={`${id}-options`}
+              placeholder={copy.optionsPlaceholder}
+              defaultValue={(field.options ?? []).join(', ')}
+              onBlur={(e) => onChange({ ...field, options: splitOptions(e.target.value) })}
+            />
+          </div>
+        ) : null}
+        <div className="flex flex-col gap-1.5 sm:col-span-2">
+          <Label htmlFor={`${id}-help`} className="text-caption text-muted-foreground">
+            {copy.help}
+          </Label>
+          <Input
+            id={`${id}-help`}
+            placeholder={field.type === 'file' ? copy.fileNote : copy.helpPlaceholder}
+            value={field.help ?? ''}
+            maxLength={300}
+            onChange={(e) => onChange({ ...field, help: e.target.value })}
+          />
+        </div>
+      </div>
+    </div>
+  )
+}

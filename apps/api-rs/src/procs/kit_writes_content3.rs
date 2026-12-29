@@ -56,18 +56,103 @@ fn opt(v: Option<&Value>) -> Value {
     v.cloned().unwrap_or(Value::Null)
 }
 
+/// `RESERVED` in theme-import/fields.ts: prop keys a setting id is stored under `setting_<id>`.
+const RESERVED_PROPS: [&str; 10] = ["id", "puck", "editMode", "sectionType", "sectionKey", "_name", "blocks", "resolved", "_hidden", "_aboveFold"];
+
+/// `urlOf` in theme-import/logo.ts: `{ url }` or a string, never `shopify://`, only a URL or a path.
+fn liquid_url_of(v: Option<&Value>) -> Option<String> {
+    let raw = match v {
+        Some(Value::String(s)) => s.as_str(),
+        Some(Value::Object(o)) => o.get("url").and_then(Value::as_str).unwrap_or(""),
+        _ => "",
+    };
+    let u = super::input::js_trim(raw);
+    if u.is_empty() || u.starts_with("shopify://") {
+        return None;
+    }
+    let low = u.to_ascii_lowercase();
+    (low.starts_with("http://") || low.starts_with("https://") || u.starts_with("//") || u.starts_with('/')).then(|| u.to_string())
+}
+
+/// The image_picker settings named like "logo" in a settings list.
+fn logo_settings(list: Option<&Value>) -> Vec<String> {
+    let re = regex::Regex::new(r"(?i)logo").expect("re");
+    list.and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|s| s.get("type").and_then(Value::as_str) == Some("image_picker"))
+        .filter_map(|s| s.get("id").and_then(Value::as_str))
+        .filter(|id| re.is_match(id))
+        .map(str::to_string)
+        .collect()
+}
+
+/// `{% schema %}…{% endschema %}` JSON of a section (`extractSchema`: the last close, the last open before it).
+fn section_schema(text: &str) -> Option<Value> {
+    let close_re = regex::Regex::new(r"\{%-?\s*endschema\s*-?%\}").expect("re");
+    let open_re = regex::Regex::new(r"\{%-?\s*schema\s*-?%\}").expect("re");
+    let close = close_re.find_iter(text).last()?;
+    let open = open_re.find_iter(&text[..close.start()]).last()?;
+    super::kit_writes_liquid::parse_theme_json(&text[open.end()..close.start()]).filter(Value::is_object)
+}
+
+/// `liquidLogo(tx)`: the live imported theme's header logo (`liquidThemeLogoUrl`), or None when the
+/// theme is one of ours. Odd cases (no saved header, a non-text section file) hand back.
+async fn liquid_logo_url(ctx: &Ctx<'_>, tid: &Uuid) -> R<Option<String>> {
+    let Some(rec) = query_opt_c(ctx, r#"select "settings" from "theme_import" where "theme_import"."theme_id" = $1 limit 1"#, &[tid]).await? else {
+        return Ok(None);
+    };
+    let settings: Value = rec.get::<_, Option<Value>>(0).unwrap_or(Value::Null);
+    let header = query_opt_c(
+        ctx,
+        r#"select "sections" from "theme_template" where ("theme_template"."theme_id" = $1 and "theme_template"."template" = 'header' and "theme_template"."suffix" = '')"#,
+        &[tid],
+    )
+    .await?;
+    let Some(header) = header else { return Err(back("imported theme without a saved header")) };
+    let header: Value = header.get::<_, Option<Value>>(0).unwrap_or(Value::Null);
+    let Some(items) = header.get("content").and_then(Value::as_array) else { return Err(back("imported theme header not a template")) };
+    let mut found: Vec<(String, String)> = Vec::new();
+    for item in items {
+        let props = item.get("props");
+        let Some(kind) = props.and_then(|p| p.get("sectionType")).and_then(Value::as_str) else { continue };
+        let path = format!("sections/{kind}.liquid");
+        let file = query_opt_c(ctx, r#"select "body", "encoding" from "theme_file" where ("theme_file"."theme_id" = $1 and "theme_file"."path" = $2)"#, &[tid, &path]).await?;
+        let Some(file) = file else { continue };
+        if file.get::<_, String>(1) != "utf8" {
+            continue;
+        }
+        let schema = section_schema(&file.get::<_, String>(0));
+        for id in logo_settings(schema.as_ref().and_then(|s| s.get("settings"))) {
+            let key = if RESERVED_PROPS.contains(&id.as_str()) { format!("setting_{id}") } else { id.clone() };
+            if let Some(url) = liquid_url_of(props.and_then(|p| p.get(&key))) {
+                found.push((id, url));
+            }
+        }
+    }
+    let schema_file = query_opt_c(ctx, r#"select "body" from "theme_file" where ("theme_file"."theme_id" = $1 and "theme_file"."path" = 'config/settings_schema.json' and "theme_file"."encoding" = 'utf8')"#, &[tid]).await?;
+    let groups = schema_file.and_then(|f| super::kit_writes_liquid::parse_theme_json(&f.get::<_, String>(0))).unwrap_or(Value::Null);
+    for g in groups.as_array().into_iter().flatten() {
+        for id in logo_settings(g.get("settings")) {
+            if let Some(url) = liquid_url_of(settings.get(&id)) {
+                found.push((id, url));
+            }
+        }
+    }
+    let variant = regex::Regex::new(r"(?i)transparent|inverse|invert|mobile|sticky|footer|white|light|dark|alt|secondary").expect("re");
+    Ok(found.iter().find(|(id, _)| !variant.is_match(id)).or(found.first()).map(|(_, u)| u.clone()))
+}
+
 /// The `theme` half of `emailBrandingOverview` (`themeEmailBrand`'s logo, width and colours).
 pub(super) async fn theme_email_look(ctx: &Ctx<'_>) -> R<V> {
     let sid = ctx.scope.member.store_id;
     let live = query_opt_c(ctx, r#"select "id", "settings" from "theme" where "theme"."role" = 'main'"#, &[]).await?;
     let store = query_opt_c(ctx, r#"select "theme", "preferences" from "store" where "store"."id" = $1"#, &[&sid]).await?;
+    let mut liquid: Option<String> = None;
     let theme = match &live {
         Some(r) => {
             let tid: Uuid = r.get(0);
-            let imported = query_opt_c(ctx, r#"select 1 from "theme_import" where "theme_import"."theme_id" = $1"#, &[&tid]).await?;
-            if imported.is_some() {
-                return Err(back("live theme is imported (Liquid): its logo comes from its own files"));
-            }
+            liquid = liquid_logo_url(ctx, &tid).await?;
             parse_theme(&r.get::<_, Option<Value>>(1).unwrap_or(Value::Null))?
         }
         None => parse_theme(&store.as_ref().and_then(|s| s.get::<_, Option<Value>>(0)).unwrap_or(Value::Null))?,
@@ -80,7 +165,11 @@ pub(super) async fn theme_email_look(ctx: &Ctx<'_>) -> R<V> {
     .await?;
     let shop = host.map(|h| format!("https://{}", h.get::<_, String>(0)));
     let brand = theme.get("brand");
-    let mut logo = email_image_url(brand.and_then(|b| b.get("logo")).and_then(|l| l.get("url")).and_then(Value::as_str), shop.as_deref());
+    // An imported theme's own header logo first (`storeEmailLogo`).
+    let mut logo = email_image_url(liquid.as_deref(), shop.as_deref());
+    if logo.is_none() {
+        logo = email_image_url(brand.and_then(|b| b.get("logo")).and_then(|l| l.get("url")).and_then(Value::as_str), shop.as_deref());
+    }
     if logo.is_none() {
         let prefs: Value = store.as_ref().and_then(|s| s.get::<_, Option<Value>>(1)).unwrap_or(Value::Null);
         let raw = match &prefs {

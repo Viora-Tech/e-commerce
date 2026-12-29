@@ -1,5 +1,6 @@
 import { indexNowKeyFromPath } from '@commerce/core/indexnow'
 import { CONTRACT_PREFIX, contractInternalPath } from './contract-routing'
+import { FORM_PREFIX, formInternalPath } from './form-routing'
 import { CHAT_FRAME_PATH } from './inbox-frame'
 import {
   PORTAL_BASE_HEADER,
@@ -125,7 +126,8 @@ export function routeForStore(storeId: string, pathname: string): Route {
     internal(pathname, HONO_PREFIX) ||
     internal(pathname, PORTAL_PREFIX) ||
     internal(pathname, CONTRACT_PREFIX) ||
-    internal(pathname, RECAP_PREFIX)
+    internal(pathname, RECAP_PREFIX) ||
+    internal(pathname, FORM_PREFIX)
   ) {
     return { kind: 'forbidden' }
   }
@@ -143,6 +145,9 @@ export function routeForStore(storeId: string, pathname: string): Route {
   // A customer's private Year recap link (`lib/recap-routing.ts`): outside the theme too.
   const recap = recapInternalPath(storeId, pathname)
   if (recap !== null) return { kind: 'rewrite', path: recap }
+  // A form the merchant built (`lib/form-routing.ts`): outside the theme too.
+  const form = formInternalPath(storeId, pathname)
+  if (form !== null) return { kind: 'rewrite', path: form }
   if (pathname === CHAT_FRAME_PATH)
     return { kind: 'rewrite', path: `${CHAT_FRAME_PREFIX}/${storeId}` }
   // IndexNow's key file, `/<key>.txt` at the site root (`app/-s/[storeId]/indexnow/[key]`).

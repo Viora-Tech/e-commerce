@@ -84,11 +84,21 @@ and again in the island; `breaks.ts`: colours, CSS, island; adds go through
 `/theme-actions/break-add` and `/break-buy-now`, the same actions React calls). Rust:
 `main_product/breaks.rs` (loader, colours from the imported theme, first state, island JSON),
 prices from `actions::discounts::tier_amount`. Hand-backs: `main-product:breaks-ab` (A/B test
-running, both sides), `main-product:rust-breaks-colours` / `-drawer-colours` / `-tiers` (Rust only).
+running: Next's plain page only since 29 Dec), `main-product:rust-breaks-colours` /
+`-drawer-colours` / `-tiers` / `-ab` (Rust only; `-ab`: a stored test TS would not read).
 Parity: `whole.py --products` **10/10** (the 6 above + 4 deal cases: tiers + gift + add-ons;
 amount savings + colours + 12 variants; all products with the embed off; picker off), content
 pages still **38/38**. Card prices = cart charges, checked through `break-add` on the local
 cart: ₹3,999 / ₹7,198 / ₹10,000 + gift ₹0 + add-on ₹1,599.
+
+**Quantity breaks A/B test (29 Dec, Rust only).** Rust draws a deal under a running A/B test the
+way React's `productBreaks` picks it: the visitor id with a yes to analytics (`discoveryVisitor`),
+no arm for a crawler (`isBotUserAgent`), `dealArm` 50/50, version B's tiers in A's words, A's
+gift / add-on only where B keeps them, no cards for "no deal". The visit is noted after the page
+goes out (`recordDealVisit`, behind Next's `qb-visit` limits on the same Redis keys). The cards are
+the same plain writer as a deal without a test; checked by `ab_cases` (cases from the TS code,
+`tools/page_parity/gen_deal_ab.ts`). Next's plain page still hands A/B deals to React, so there is
+no whole.py case for it.
 
 **EMI & offers widget + Buy with EMI sheet (25 Dec), both sides.** Next:
 `plain-html/main-product/emi-draw.ts` (one JS renderer for the banner, card line, offers line and
@@ -212,6 +222,16 @@ breaks work, not the SEO change. In cmd, set the flag as `set "STOREFRONT_PLAIN_
 `set X=1 && …`, the value keeps a trailing space and the policy and product pages fall back to
 React.
 
+## Lowest price in the last 30 days (29 Dec)
+
+Preferences > Sale prices (`pricing.lowestPrice30Days`, off by default) adds "Lowest price in the
+last 30 days: Rs X" under a sale price on the product page (Next: React `Price` and the plain
+box `lib/plain-html/main-product/html.ts`; history from migration 0330). Rust does not draw the
+line yet: while the switch is on, a product page hands back with `lowest-price-30d` and Next
+draws it (plain or React). With the switch off nothing changes on either side. To port: read
+`variant_lowest_prior_price(id)` per variant and add the `price__lowest` span in
+`main_product/html.rs` and the Blocks `product_parts.rs` price.
+
 ## Waimers hand-backs and own sections (25 Dec)
 
 Sweep of every page of the local Waimers copy (Next with `STOREFRONT_PLAIN_MORE=1`):
@@ -292,3 +312,70 @@ re-check of products, blog and collections):
 6. ~~Article and 404 main sections~~ done 25 Dec (byte-equal).
 7. Turn on shadow mode on one server at a low share and read `shadow_report.py` before any page
    goes to Rust for real.
+
+## Blocks theme pages (28 Dec, phase 1: collection page)
+
+Our native Blocks theme (a Puck tree of groups and blocks, e.g. "Waimers native v2") is drawn by
+`render/blocks/` (detected by the theme's own packs holding `blocks`, before the imported-theme
+path). Collection pages: the main section `BlocksMainCollection` with the trail, banner, filters
+(sidebar + drawer), active filters, sort menu, results grid with the product card tree, empty
+states and paging is **byte-equal** with React's server HTML on 12 local pages
+(`own_pages.py --blocks`, Rust in parity mode). Every other block type hands back
+`blocks:<Type>`; the header and footer (BlocksHeader, BlocksFooter, KitSection, MobileDock,
+SignupPopup, CookieBanner) are not ported yet, so no live page is drawn by Rust. Other page kinds
+hand back `blocks:page:<kind>`. Details: `docs/handoff/changes/2026-12-28-rust-blocks-renderer-phase1.md`.
+
+## Blocks theme pages (28 Dec, phase 2: whole collection page)
+
+Rust now draws the whole collection page on a Blocks theme that sits in an imported shell
+("Waimers native v2"): the Liquid layout (head, before-header, after-footer), the header group
+(KitSection announcement bar, BlocksHeader with menu bar, phone menu, logo, search panel, cart,
+KitDropdown/KitMenuRow/KitMarketPicker), the main section, the footer group (newsletter
+KitSection, BlocksFooter with menus, payment marks, copyright, MobileDock, three SignupPopups;
+CookieBanner writes nothing, as React's server HTML) and React's head (title, description,
+absolute canonical, `noindex, follow` on filtered/sorted views, share tags as React writes them,
+`collectionGraph`). `own_pages.py --blocks --whole --waimers-embeds` (Rust NOT in parity mode, EMI
+installed with cards off and Quantity breaks on, as live): 12/12 pages with every block node,
+the head's SEO tags and the JSON-LD equal; 2/2 hand-backs as expected. Normalised on purpose:
+React's `useId` ids and its server-action newsletter forms (the plain page posts to
+`/theme-actions/newsletter`). Stylesheet: `/api/page-styles/now/all.css` (the whole current
+sheet; `RS_BLOCKS_STYLESHEETS` replaces it) plus `blocksShellCss`. Interactivity is small plain
+scripts bound by `data-slot` (`browse.rs`, `header_script.rs`, `footer.rs`); headless Chrome
+check passed for the filter drawer, a filter tick, the sort menu, the search panel and the dropdown.
+Still Next's: other page kinds (`blocks:page:<kind>`), markets (`blocks:market`), a Blocks theme
+with no imported shell (`blocks:no-liquid-layout`). Details:
+`docs/handoff/changes/2026-12-28-rust-blocks-renderer-phase2.md`.
+
+## Blocks theme pages (28 Dec, phase 3: whole product page)
+
+Product pages on a Blocks theme are drawn by Rust end to end: head (title, description, canonical,
+markdown alternate, price tags, share tags with the title without the store name, Product /
+ProductGroup JSON-LD with an offer per variant), header and footer groups, the Liquid sections of
+the template, and the Blocks product template. The buy box (`blocks/product*.rs`: BlocksMainProduct,
+trail, gallery, title, rating, price, KitProductUpi, variant picker, KitProductStock, buy buttons
+with pre-order, specs, trust tiles, folds) reads the same data as the imported-theme buy box
+(`main_product::load`). Below it (`blocks/product_below*.rs`): KitTabs/KitTab, KitAddOns, write-up,
+reviews copy, size guide/table (empty), the related grid (`source: closest`) and StickyAtc.
+`own_pages.py --blocks --whole --product --waimers-embeds`: 8/8 product pages equal (4 variants
+with compare-at, sold out, one variant with/without compare-at, 12 variants one sold out,
+`?variant=`, two pre-order setups), 2/2 hand-backs. Scripts: variant change (price, picture order,
+stock, buttons, `?variant=`), quantity, add to cart through `/theme-actions/cart-add` (then the
+header count from `/cart.js`), buy now, gallery thumbnails/arrows/lightbox, tabs, add-ons, sticky
+bar; checked in headless Chrome. Still Next's: a Quantity breaks deal on the product
+(`blocks:BlocksBuyButtons:quantity-breaks`), EMI cards when the EMI app has providers
+(`blocks:KitProductEmi:emi-cards`), the Reviews app widget, filled size guide/table, and the
+other looks listed in `docs/handoff/changes/2026-12-28-rust-blocks-renderer-phase3.md`.
+
+## Blocks theme pages (28 Dec, phase 4: Quantity breaks and EMI in the buy box)
+
+The Blocks buy box now draws the Quantity breaks tier cards (`blocks/product_breaks.rs`: tiers by
+percent, price or fixed amount, badges, `{saved}` labels, per-tier gift with the shopper's variant,
+₹0 gift line, up to 3 add-ons never pre-ticked, the embed's look settings, per-item pickers) and
+the EMI cards in KitProductEmi (`blocks/product_emi.rs`, around the plain `emi::cards`). A tier add
+posts `/theme-actions/break-add` (buy now `/theme-actions/break-buy-now`) with the same deal, lines
+and extras as React's server action, so the cart gets the same lines. `own_pages.py --blocks
+--whole --product --emi-net --waimers-embeds` (both servers on the local fake providers): 16/16
+product pages equal (4 deal setups, 3 EMI setups, the phase 3 cases), 1/1 hand-back; collection
+pages still 12/12. Still Next's: a deal with an A/B test running (`main-product:breaks-ab`, React
+picks the arm from the visitor cookie and records the visit). Details:
+`docs/handoff/changes/2026-12-28-rust-blocks-renderer-phase4.md`.

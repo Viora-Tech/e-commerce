@@ -16,6 +16,11 @@ const ALLOWLIST: AllowEntry[] = [
     reason:
       'customers and orders bulk-edit grids (same keyboard/paste wiring, own model and columns) — fold into one BulkGrid with model + columns props',
   },
+  {
+    pair: 'apps/storefront/src/app/-k/[storeId]/layout.tsx <-> apps/storefront/src/app/-o/[storeId]/layout.tsx',
+    reason:
+      'contract and built-form documents (same checkout look and logo, own copy and styles unit) — fold into one checkout-look document layout',
+  },
 ]
 
 describe('sweep: near-duplicate-files', () => {

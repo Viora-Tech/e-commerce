@@ -43,6 +43,8 @@ pub struct Loaded {
     pub ld: Vec<LdVariant>,
     /// The Quantity breaks cards above the buttons (`breaks.rs`); None without a deal shown here.
     pub breaks: Option<super::breaks::Breaks>,
+    /// The deal's A/B test visit to note once the page goes out (`recordDealVisit`).
+    pub visit: Option<super::breaks::Visit>,
     /// The EMI & offers widget under the price (`emi.rs`); None where it does not show.
     pub emi: Option<super::emi::Emi>,
     /// Pre-order on (`product.preorder`), for the offers' `PreOrder` availability.
@@ -486,6 +488,7 @@ pub async fn load(
     installed: &[String],
     theme_id: Uuid,
     theme_settings: &Json,
+    who: super::breaks::Who<'_>,
 ) -> Result<Result<Loaded, &'static str>, AnyErr> {
     // A shopper abroad sees no EMI or UPI (Indian ways to pay); a market's prices convert.
     let is_abroad = abroad(Some(country.unwrap_or("IN")));
@@ -876,12 +879,15 @@ pub async fn load(
                 variants,
                 fields,
             };
-    // `productBreaks` (a deal under an A/B test hands back) and the theme's embed look.
+    // `productBreaks` (under an A/B test the visitor's version) and the theme's embed look.
+    let mut visit = None;
     let breaks = match super::breaks::load(
         tx,
         installed,
         super::breaks::ProductFacts { id, gift_card, product: &product },
         super::breaks::ThemeFacts { theme_id, settings: theme_settings },
+        who,
+        &mut visit,
     )
     .await?
     {
@@ -919,6 +925,7 @@ pub async fn load(
         seo_description,
         ld,
         breaks,
+        visit,
         emi,
         preorder_on: preorder,
         preorder_ship_iso: ship_iso,

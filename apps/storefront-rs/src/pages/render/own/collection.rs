@@ -86,7 +86,7 @@ fn js(s: &str) -> String {
     serde_json::to_string(s).unwrap_or_default()
 }
 
-fn sort_label(s: &str) -> &str {
+pub(crate) fn sort_label(s: &str) -> &str {
     match s {
         "manual" => "Featured",
         "relevance" => "Relevance",
@@ -101,7 +101,7 @@ fn sort_label(s: &str) -> &str {
 }
 
 /// The merchant's saved order in the `sort_by` vocabulary (`DEFAULT_SORT`).
-fn default_sort(order: &str) -> Option<&'static str> {
+pub(crate) fn default_sort(order: &str) -> Option<&'static str> {
     Some(match order {
         "manual" => "manual",
         "title_asc" => "title-ascending",
@@ -114,7 +114,7 @@ fn default_sort(order: &str) -> Option<&'static str> {
 }
 
 /// `slugify` for an ASCII handle.
-fn slugify(s: &str) -> String {
+pub(crate) fn slugify(s: &str) -> String {
     let mut out = String::new();
     let mut dash = false;
     for c in s.to_lowercase().chars() {
@@ -158,7 +158,7 @@ pub(crate) fn href_of(path: &str, q: Option<&str>, entries: &[(String, String)],
     }
 }
 
-fn theme_title(source: &str) -> Option<&'static str> {
+pub(crate) fn theme_title(source: &str) -> Option<&'static str> {
     Some(match source {
         "availability" => "Availability",
         "giftCard" => "Type of item",
@@ -170,7 +170,7 @@ fn theme_title(source: &str) -> Option<&'static str> {
     })
 }
 
-fn value_label(source: &str, kind: &str, value: &str) -> Option<&'static str> {
+pub(crate) fn value_label(source: &str, kind: &str, value: &str) -> Option<&'static str> {
     let yes = value == "1";
     Some(match (source, kind) {
         ("availability", _) => if yes { "In stock" } else { "Out of stock" },
@@ -236,13 +236,84 @@ pub(crate) fn has_active(f: &Filters) -> bool {
 }
 
 /// `metaDescription` over `collectionDescription`.
-fn description(seo: Option<&str>, title: &str, store: &str, lead: &[String]) -> Option<String> {
+pub(crate) fn description(seo: Option<&str>, title: &str, store: &str, lead: &[String]) -> Option<String> {
     let text = match seo.filter(|s| !s.is_empty()) {
         Some(s) => s.to_string(),
         None if lead.is_empty() => format!("Shop {title} at {store}."),
         None => format!("Shop {title} at {store}: {} and more.", lead.join(", ")),
     };
     super::super::document::meta_description(&text)
+}
+
+/// `collectionGraph`: the CollectionPage with its listed products, and the breadcrumb.
+pub(crate) fn graph(origin: &str, path: &str, title: &str, description: &str, total: i64, first: i64, items: &[(&str, &str)]) -> String {
+    let origin_path = format!("{origin}{path}");
+    let items: Vec<String> = items
+        .iter()
+        .enumerate()
+        .map(|(i, (handle, name))| {
+            format!(
+                "{{\"@type\":\"ListItem\",\"position\":{},\"url\":{},\"name\":{}}}",
+                first + i as i64,
+                js(&format!("{origin}/products/{handle}")),
+                js(name)
+            )
+        })
+        .collect();
+    let desc_ld = if description.is_empty() { String::new() } else { format!(",\"description\":{}", js(description)) };
+    format!(
+        "{{\"@context\":\"https://schema.org\",\"@graph\":[{{\"@type\":\"CollectionPage\",\"@id\":{u},\"name\":{t},\"url\":{u}{desc_ld},\"mainEntity\":{{\"@type\":\"ItemList\",\"numberOfItems\":{n},\"itemListElement\":[{items}]}}}},{{\"@type\":\"BreadcrumbList\",\"itemListElement\":[{{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Home\",\"item\":{home}}},{{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Collections\",\"item\":{all}}},{{\"@type\":\"ListItem\",\"position\":3,\"name\":{t},\"item\":{u}}}]}}]}}",
+        u = js(&origin_path),
+        t = js(title),
+        n = total,
+        items = items.join(","),
+        home = js(&format!("{origin}/")),
+        all = js(&format!("{origin}/collections")),
+    )
+    .replace('<', "\\u003c")
+}
+
+/// `collectionLeadTitles`: the first three product titles in the collection's own order (the
+/// description written for a collection with none of its own).
+pub(crate) async fn lead_titles(tx: &Tx<'_>, id: Option<Uuid>, sort_order: &str) -> Result<Vec<String>, AnyErr> {
+    Ok(if let Some(id) = id {
+        let order = match sort_order {
+            "title_asc" => "t",
+            "title_desc" => "td",
+            "created_desc" => "c",
+            _ => "m",
+        };
+        tx.query(
+            "select p.title from collection_product cp join product p on p.id = cp.product_id \
+             where cp.collection_id = $1 and p.status = 'active' \
+             and (nullif(current_setting('app.catalog_id', true), '') is null or p.id in ( \
+             select x.product_id from catalog_product x where x.catalog_id = nullif(current_setting('app.catalog_id', true), '')::uuid \
+             union select col.product_id from catalog_collection cc join collection_product col on col.collection_id = cc.collection_id \
+             where cc.catalog_id = nullif(current_setting('app.catalog_id', true), '')::uuid)) \
+             order by case when $2 = 't' then p.title end asc, case when $2 = 'td' then p.title end desc, \
+             case when $2 = 'c' then p.created_at end desc, case when $2 = 'm' then cp.position end asc, \
+             case when $2 = 'm' then p.title end asc, case when $2 = 'm' then p.id end asc limit 3",
+            &[&id, &order],
+        )
+        .await?
+        .iter()
+        .map(|r| r.get(0))
+        .collect()
+    } else {
+        tx.query(
+            "select p.title from product p where p.status = 'active' and p.is_system_test = false \
+             and (nullif(current_setting('app.catalog_id', true), '') is null or p.id in ( \
+             select x.product_id from catalog_product x where x.catalog_id = nullif(current_setting('app.catalog_id', true), '')::uuid \
+             union select col.product_id from catalog_collection cc join collection_product col on col.collection_id = cc.collection_id \
+             where cc.catalog_id = nullif(current_setting('app.catalog_id', true), '')::uuid)) \
+             order by p.title asc limit 3",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|r| r.get(0))
+        .collect()
+    })
 }
 
 /// `loadPlainCollection`; `Err` with Next's skip reason.
@@ -331,46 +402,7 @@ pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, origin: &str, stor
         return Ok(Err("not-found"));
     }
     // `collectionLeadTitles`, only when the merchant wrote no description.
-    let lead: Vec<String> = if !found.seo_description.is_empty() {
-        vec![]
-    } else if let Some(id) = found.id {
-        let order = match found.sort_order.as_str() {
-            "title_asc" => "t",
-            "title_desc" => "td",
-            "created_desc" => "c",
-            _ => "m",
-        };
-        tx.query(
-            "select p.title from collection_product cp join product p on p.id = cp.product_id \
-             where cp.collection_id = $1 and p.status = 'active' \
-             and (nullif(current_setting('app.catalog_id', true), '') is null or p.id in ( \
-             select x.product_id from catalog_product x where x.catalog_id = nullif(current_setting('app.catalog_id', true), '')::uuid \
-             union select col.product_id from catalog_collection cc join collection_product col on col.collection_id = cc.collection_id \
-             where cc.catalog_id = nullif(current_setting('app.catalog_id', true), '')::uuid)) \
-             order by case when $2 = 't' then p.title end asc, case when $2 = 'td' then p.title end desc, \
-             case when $2 = 'c' then p.created_at end desc, case when $2 = 'm' then cp.position end asc, \
-             case when $2 = 'm' then p.title end asc, case when $2 = 'm' then p.id end asc limit 3",
-            &[&id, &order],
-        )
-        .await?
-        .iter()
-        .map(|r| r.get(0))
-        .collect()
-    } else {
-        tx.query(
-            "select p.title from product p where p.status = 'active' and p.is_system_test = false \
-             and (nullif(current_setting('app.catalog_id', true), '') is null or p.id in ( \
-             select x.product_id from catalog_product x where x.catalog_id = nullif(current_setting('app.catalog_id', true), '')::uuid \
-             union select col.product_id from catalog_collection cc join collection_product col on col.collection_id = cc.collection_id \
-             where cc.catalog_id = nullif(current_setting('app.catalog_id', true), '')::uuid)) \
-             order by p.title asc limit 3",
-            &[],
-        )
-        .await?
-        .iter()
-        .map(|r| r.get(0))
-        .collect()
-    };
+    let lead: Vec<String> = if !found.seo_description.is_empty() { vec![] } else { lead_titles(tx, found.id, &found.sort_order).await? };
 
     let sort_param = (sort != default).then(|| sort.clone());
     let path = format!("/collections/{}", found.handle);
@@ -378,31 +410,8 @@ pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, origin: &str, stor
 
     let variant = has_active(&filters) || values("sort_by").is_some();
     let empty = !variant && data.total == 0;
-    let origin_path = format!("{origin}{path}");
-    let items: Vec<String> = data
-        .products
-        .iter()
-        .enumerate()
-        .map(|(i, p)| {
-            format!(
-                "{{\"@type\":\"ListItem\",\"position\":{},\"url\":{},\"name\":{}}}",
-                (page - 1) * PER_PAGE + 1 + i as i64,
-                js(&format!("{origin}/products/{}", p.handle)),
-                js(&p.title)
-            )
-        })
-        .collect();
-    let desc_ld = if found.seo_description.is_empty() { String::new() } else { format!(",\"description\":{}", js(&found.seo_description)) };
-    let json_ld = format!(
-        "{{\"@context\":\"https://schema.org\",\"@graph\":[{{\"@type\":\"CollectionPage\",\"@id\":{u},\"name\":{t},\"url\":{u}{desc_ld},\"mainEntity\":{{\"@type\":\"ItemList\",\"numberOfItems\":{n},\"itemListElement\":[{items}]}}}},{{\"@type\":\"BreadcrumbList\",\"itemListElement\":[{{\"@type\":\"ListItem\",\"position\":1,\"name\":\"Home\",\"item\":{home}}},{{\"@type\":\"ListItem\",\"position\":2,\"name\":\"Collections\",\"item\":{all}}},{{\"@type\":\"ListItem\",\"position\":3,\"name\":{t},\"item\":{u}}}]}}]}}",
-        u = js(&origin_path),
-        t = js(&found.title),
-        n = data.total,
-        items = items.join(","),
-        home = js(&format!("{origin}/")),
-        all = js(&format!("{origin}/collections")),
-    )
-    .replace('<', "\\u003c");
+    let listed: Vec<(&str, &str)> = data.products.iter().map(|p| (p.handle.as_str(), p.title.as_str())).collect();
+    let json_ld = graph(origin, &path, &found.title, &found.seo_description, data.total, (page - 1) * PER_PAGE + 1, &listed);
     let own_title = if found.seo_title.is_empty() { &found.title } else { &found.seo_title };
     let seo = Seo {
         title: super::super::merchant_ld::paged_title(own_title, page),

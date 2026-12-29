@@ -29,7 +29,7 @@ export type AdClickTouch = {
 export const AD_CLICK_WINDOW_MS = AD_CLICK_MAX_AGE_MS
 
 /** `utm_source` values of Meta's own placements. */
-const META_SOURCES = [
+export const META_SOURCES = [
   'fb',
   'ig',
   'an',

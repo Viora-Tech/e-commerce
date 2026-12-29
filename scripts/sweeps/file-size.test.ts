@@ -27,6 +27,7 @@ const ALLOWLIST: Record<string, { lines: number; reason: string }> = {
   'packages/api/src/services/customer.service.ts': { lines: 595, reason: SPLIT },
   'packages/core/src/theme-import/drops.ts': { lines: 544, reason: SPLIT },
   'apps/admin/src/data/automations.ts': { lines: 675, reason: COPY },
+  'packages/core/src/outbox/types.ts': { lines: 583, reason: SPLIT },
   'apps/admin/src/data/hi/automations.ts': { lines: 655, reason: COPY },
   'packages/api/src/services/marketing-overview.service.ts': { lines: 503, reason: SPLIT },
   'apps/admin/src/data/customize.ts': { lines: 556, reason: COPY },

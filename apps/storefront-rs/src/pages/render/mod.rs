@@ -20,6 +20,7 @@
 /// Set by Next's proxy on a page `STOREFRONT_RS_PAGES` sends to Rust: the plain HTML switch is not asked.
 pub const RS_PAGE_HEADER: &str = "x-rs-page";
 
+pub mod blocks;
 pub mod document;
 pub mod globals;
 pub mod html;
@@ -563,6 +564,8 @@ struct StoreRow {
     apps: Vec<String>,
     /// `store.apps` as parsed (`parseAppsSettings`), for the island apps.
     parsed_apps: islands::Apps,
+    /// `store.apps` as saved (the Blocks theme's blocks read app settings from it).
+    raw_apps: Json,
     email: Option<String>,
     phone: Option<String>,
 }
@@ -577,6 +580,7 @@ async fn store_row(tx: &Tx<'_>, store: Uuid) -> Result<Option<StoreRow>, AnyErr>
             prefs: r.get::<_, Option<Json>>(1).unwrap_or(Json::Null),
             apps: parsed_apps.installed.clone(),
             parsed_apps,
+            raw_apps: apps.clone().unwrap_or(Json::Null),
             email: r.get(3),
             phone: r.get(4),
         }
@@ -609,9 +613,54 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     };
     let client = st.pool.get().await?;
     let tx = Tx::begin(&client, req.store, req.catalog).await?;
-    let out = render_in(&tx, &client, req, kind, template_key, market, force, &mut ignored, started).await;
+    let mut visit = None;
+    let out = render_in(&tx, &client, req, kind, template_key, market, force, &mut ignored, started, &mut visit).await;
     tx.end().await;
+    // A deal's A/B test visit, noted only when this page goes out (Next's `after()`).
+    if let (Ok(Ok(_)), Some(v)) = (&out, visit) {
+        let ip = crate::feeds::ratelimit::client_ip(Some(req.headers));
+        tokio::spawn(note_deal_visit(st.pool.clone(), req.store, v, ip));
+    }
     out
+}
+
+/// `productBreaks`' visit note: one row per visitor per deal a day at most, and at most 30 new
+/// visitors a day per deal from one address (`visitAllowed`, the same Redis keys as Next's; a
+/// limiter that cannot be reached lets the visit through), then `recordDealVisit`.
+async fn note_deal_visit(pool: deadpool_postgres::Pool, store: Uuid, v: main_product::breaks::Visit, ip: String) {
+    const DAY_MS: i64 = 24 * 60 * 60 * 1000;
+    let deal = format!("{store}:{}", v.deal_id);
+    let allowed = async {
+        use crate::feeds::ratelimit::hit;
+        if !hit(format!("ratelimit:qb-visit:{deal}:{}", v.visitor), 1, DAY_MS).await?.ok {
+            return Ok::<bool, AnyErr>(false);
+        }
+        Ok(hit(format!("ratelimit:qb-visit:ip:{deal}:{ip}"), 30, DAY_MS).await?.ok)
+    }
+    .await
+    .unwrap_or(true);
+    if !allowed {
+        return;
+    }
+    let r: Result<(), AnyErr> = async {
+        let c = pool.get().await?;
+        crate::actions::db::write_tx!(&c, store, None, |tx| async {
+            tx.execute(
+                &format!(
+                    "insert into quantity_break_ab_visit (id, store_id, deal_id, test_id, visitor_id, arm) \
+                     values ({}, $1, $2, $3::text::uuid, $4, $5) on conflict (store_id, test_id, visitor_id) do nothing",
+                    crate::actions::NEW_ID
+                ),
+                &[&store, &v.deal_id, &v.test_id, &v.visitor, &v.arm],
+            )
+            .await?;
+            Ok::<(), AnyErr>(())
+        })
+    }
+    .await;
+    if let Err(e) = r {
+        eprintln!("could not note a deal test visit: {e}");
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -625,6 +674,7 @@ async fn render_in(
     force: bool,
     ignored: &mut Vec<&'static str>,
     started: Instant,
+    visit_out: &mut Option<main_product::breaks::Visit>,
 ) -> Result<Result<Response, &'static str>, AnyErr> {
     macro_rules! skip {
         ($r:expr) => {
@@ -642,6 +692,11 @@ async fn render_in(
     let rs_page = header_str(req.headers, RS_PAGE_HEADER) == Some("1");
     if !rs_page && prefs.pointer("/delivery/plainHtml") != Some(&Json::Bool(true)) {
         skip!("switch-off");
+    }
+    // Preferences > Sale prices: "Lowest price in the last 30 days" under a sale price is not
+    // drawn here yet; Next draws such a store's product pages (`withLowestPrices`).
+    if matches!(kind, Kind::Product(_)) && prefs.pointer("/pricing/lowestPrice30Days") == Some(&Json::Bool(true)) {
+        skip!("lowest-price-30d");
     }
     // Our widgets, drawn by the island's modules (`parseMarketSettings`: a broken value is the default).
     let suggest_market = match prefs.pointer("/markets") {
@@ -686,14 +741,30 @@ async fn render_in(
     // The page's own row. A missing one is a 404, which Next draws (its own not-found page, as
     // the plain route hands back `not-found`).
     let Some(own) = own_row(tx, &kind).await? else { return Ok(Err("not-found")) };
+    // Our native Blocks theme (a Puck tree of groups and blocks, `blocks/`), inside the imported
+    // theme's shell it was converted from (`layout/theme.liquid`). Collection pages only for now.
+    let blocks_theme = blocks::is_blocks_theme(&theme_settings);
+    if blocks_theme {
+        if !matches!(kind, Kind::Collection(_) | Kind::Product(_)) {
+            return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
+        }
+        if req.market.is_some() {
+            skip!("blocks:market");
+        }
+    }
     // An imported theme, else one of our own one-file section themes (`crate::jinja::store`).
     let bundle = match load_theme_bundle(&***client, theme_id).await? {
         Some(b) => b,
+        // A Blocks theme with no imported shell draws our own (`themeToCss`): not ported yet.
+        None if blocks_theme => return Ok(Err("blocks:no-liquid-layout")),
         None => match crate::jinja::store::load_section_bundle(&***client, theme_id).await? {
             Some(b) => b,
             None => return Ok(Err("not-imported")),
         },
     };
+    if blocks_theme && bundle.layout.is_none() {
+        return Ok(Err("blocks:no-liquid-layout"));
+    }
     if bundle.layout.is_none() && !crate::jinja::render::is_section_theme(&bundle) {
         return Ok(Err("not-imported"));
     }
@@ -727,7 +798,16 @@ async fn render_in(
         _ => None,
     };
     // The collection page's data (`loadPlainCollection`), or why it is Next's.
+    // A Blocks theme's listing (`blocks-browse-view.ts`) and head (`generateMetadata`).
+    let mut blocks_listing = match &kind {
+        Kind::Collection(handle) if blocks_theme => match blocks::browse::load(tx, handle, req.query, req.origin, &store.name, money_format.as_deref()).await? {
+            Ok(l) => Some(l),
+            Err(why) => return Ok(Err(why)),
+        },
+        _ => None,
+    };
     let collection_page = match &kind {
+        Kind::Collection(_) if blocks_theme => None,
         Kind::Collection(handle) => match own::collection::load(tx, handle, req.query, req.origin, &store.name, money_format.as_deref(), pricing.is_some()).await? {
             Ok(c) => Some(c),
             Err(why) => return Ok(Err(why)),
@@ -753,6 +833,7 @@ async fn render_in(
             continue;
         }
         let suffix = match (&collection_page, &article_page) {
+            _ if key == template_key && blocks_listing.as_ref().is_some_and(|b| !b.suffix.is_empty()) => blocks_listing.as_ref().map_or("", |b| b.suffix.as_str()),
             (Some(c), _) if key == template_key => c.suffix.as_str(),
             (_, Some(a)) if key == template_key => a.suffix.as_str(),
             _ if key == template_key => own.suffix.as_str(),
@@ -766,6 +847,7 @@ async fn render_in(
                 let main = if kind == Kind::Search { "MainSearch" } else { "MainCart" };
                 serde_json::json!({ "content": [{ "type": main, "props": { "id": "main" } }] })
             }
+            None if blocks_theme => return Ok(Err(blocks::intern(format!("blocks:no-template:{key}")))),
             None => return Ok(Err("own-section")),
         };
         let items = template_items(&row);
@@ -786,7 +868,8 @@ async fn render_in(
         let first_search = if key == "search" { items.iter().position(|i| item_type(i) == "MainSearch") } else { None };
         let first_cart = if key == "cart" { items.iter().position(|i| item_type(i) == "MainCart") } else { None };
         let ours = |i: usize| [first_main, first_blog, first_collection, first_article, first_not_found, first_search, first_cart].contains(&Some(i));
-        if !items.iter().enumerate().all(|(i, item)| is_liquid(item) || ours(i) || OWN_SECTIONS.contains(&item_type(item))) {
+        // On a Blocks theme every block is ours (`blocks/`); it hands back what it cannot draw.
+        if !blocks_theme && !items.iter().enumerate().all(|(i, item)| is_liquid(item) || ours(i) || OWN_SECTIONS.contains(&item_type(item))) {
             skip!("own-section");
         }
         groups.push(Group { key, items });
@@ -824,7 +907,7 @@ async fn render_in(
     }
     // Image settings gain the media library's sizes (`attachImageMedia`), for our own sections.
     let mut urls = Vec::new();
-    for g in &groups {
+    for g in groups.iter().filter(|_| !blocks_theme) {
         for item in g.items.iter().filter(|i| !is_liquid(i)) {
             own::media::collect(item, &mut urls);
         }
@@ -878,8 +961,13 @@ async fn render_in(
     // The product page's buy box: its data, or why it is Next's for now.
     let mut buy_box: Option<main_product::load::Loaded> = None;
     if let Kind::Product(handle) = &kind {
-        if let Some(item) = groups[0].items.iter().find(|i| is_main_product(i)) {
-            let props = item.get("props").cloned().unwrap_or(Json::Null);
+        // The Blocks theme's product blocks read the same buy box data (Next's page loads it the
+        // same way for either theme); the box's own settings are not read there, so the ones the
+        // plain writer refuses (`unsupported`) are off.
+        let blocks_props = blocks_theme.then(|| serde_json::json!({ "showDescription": false, "galleryLayout": "rail" }));
+        if let Some(props) = blocks_props.or_else(|| groups[0].items.iter().find(|i| is_main_product(i)).map(|item| item.get("props").cloned().unwrap_or(Json::Null))) {
+            // `dealVisitor`: the visitor id with a yes to analytics (`discoveryVisitor`).
+            let deal_visitor = crate::actions::visitor::discovery_visitor_by(Some(prefs), req.headers);
             match main_product::load::load(
                 tx,
                 req.store,
@@ -890,10 +978,17 @@ async fn render_in(
                 &store.apps,
                 theme_id,
                 &theme_settings,
+                main_product::breaks::Who {
+                    visitor: deal_visitor.as_deref(),
+                    bot: crate::actions::visitor::is_bot_user_agent(header_str(req.headers, "user-agent")),
+                },
             )
             .await?
             {
-                Ok(l) => buy_box = Some(l),
+                Ok(l) => {
+                    visit_out.clone_from(&l.visit);
+                    buy_box = Some(l);
+                }
                 Err(why) => {
                     if !force {
                         return Ok(Err(why));
@@ -903,6 +998,62 @@ async fn render_in(
             }
         }
     }
+    // The Blocks theme's blocks, each top-level one drawn in its place among the Liquid sections.
+    let mut blocks_parts: Option<document::BlocksParts> = None;
+    if blocks_theme {
+        if let Some(listing) = blocks_listing.as_mut() {
+        // A Card image that scrubs through more pictures than the route loaded (Next's second load).
+        let want = blocks::card_data::pictures_wanted(&Json::Array(groups[0].items.clone()));
+        if want > blocks::card_data::COLLECTION_PICTURES && !listing.view.products.is_empty() {
+            let handles: Vec<String> = listing.view.products.iter().map(|p| p.handle.clone()).collect();
+            let more = blocks::card_data::load(tx, &handles, want).await?;
+            for p in listing.view.products.iter_mut() {
+                if let Some(m) = more.iter().find(|m| m.id == p.id) {
+                    p.images = m.images.clone();
+                }
+            }
+        }
+        }
+        let base = blocks::chrome::Base {
+            store_name: store.name.clone(),
+            origin: req.origin.to_string(),
+            path: req.path.to_string(),
+            query: req.query.to_string(),
+            cart_count: cart_data.item_count,
+            theme: theme_settings.clone(),
+            prefs: prefs.clone(),
+            apps: store.raw_apps.clone(),
+            headers: req.headers.clone(),
+            year: blocks::this_year(),
+        };
+        let mut chrome = blocks::chrome::Chrome::load(tx, base, &groups[2].items).await?;
+        if let Some(p) = buy_box.as_ref() {
+            chrome.load_product(tx, p, &groups[0].items).await?;
+        }
+        let view = blocks_listing.as_ref().map(|l| &l.view);
+        let bpage = blocks::Page { browse: view, money_format: money_format.as_deref(), skips: std::cell::RefCell::new(vec![]), chrome: Some(&chrome), product: buy_box.as_ref() };
+        let cx = blocks::Cx { page: &bpage, card: None };
+        for (gi, g) in groups.iter().enumerate() {
+            for (i, item) in g.items.iter().enumerate().filter(|(_, it)| !is_liquid(it)) {
+                let mut html = String::new();
+                blocks::draw(item, cx, &mut html);
+                own_html.insert(gi * 1_000_000 + i, html);
+            }
+        }
+        let skips = bpage.skips.borrow().clone();
+        for why in skips {
+            skip!(blocks::intern(why));
+        }
+        blocks_parts = Some(blocks::document_parts(
+            &theme_settings,
+            view,
+            buy_box.as_ref(),
+            money_format.as_deref(),
+            &chrome,
+            [&groups[0].items, &groups[1].items, &groups[2].items],
+        ));
+    }
+    // A Blocks CookieBanner draws nothing on the server: the page's own consent banner asks.
     let theme_banner = groups[2].items.iter().any(|i| i.pointer("/props/sectionType").and_then(Json::as_str) == Some("cookie-banner"));
 
     // `/collections/all/` is the same page as `/collections/all` to the theme (Next's `request.path` has no slash).
@@ -1053,7 +1204,7 @@ async fn render_in(
 
     let cookie_label = "Cookie settings";
     // The buy box, after the theme's own product stylesheets (as the React page links them).
-    let box_html = buy_box.as_ref().map(|b| {
+    let box_html = buy_box.as_ref().filter(|_| !blocks_theme).map(|b| {
         let sheets: String = crate::liquid::theme::theme_cards::main_product_stylesheets(&bundle)
             .iter()
             .map(|f| format!("<link rel=\"stylesheet\" href=\"{}\">", document::escape_html(&format!("/theme-assets/{theme_id}/{f}?v={}", bundle.assets.get(f).cloned().unwrap_or_default()))))
@@ -1238,8 +1389,9 @@ async fn render_in(
         page_no,
         own_css: own::css(own_pieces),
         blog: blog_page.map(|b| b.seo),
-        collection: collection_page.map(|c| c.seo),
+        collection: collection_page.map(|c| c.seo).or(blocks_listing.map(|b| b.seo)),
         own_page,
+        blocks: blocks_parts,
     };
     let body = doc.html();
 
@@ -1310,6 +1462,20 @@ mod tests {
         assert!(!embed_on_for(&installed, Some(&on), "search"));
         // The product page writes it in the buy box either way.
         assert!(!embed_on_for(&installed, Some(&off), "product"));
+    }
+
+    /// Waimers' live Blocks theme: Quantity breaks on by default, EMI on with "On product cards"
+    /// off. Neither draws on a listing, so a collection page is not handed back for them.
+    #[test]
+    fn waimers_embeds_keep_collection_pages() {
+        let installed = vec!["quantity-breaks".to_string(), "emi-pay-later".to_string(), "reviews".to_string()];
+        let live = serde_json::json!({
+            "loyalty/Widget": {"enabled": false},
+            "reviews/FloatingTab": {"enabled": false},
+            "emi-pay-later/Offers": {"enabled": true, "settings": {"onCards": false, "underPrice": true}}
+        });
+        assert!(!embed_on_for(&installed, Some(&live), "collection"));
+        assert!(!embed_on_for(&installed, Some(&live), "product"));
     }
 
     #[test]

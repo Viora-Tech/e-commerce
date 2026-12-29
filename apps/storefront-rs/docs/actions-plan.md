@@ -9,11 +9,15 @@ delivery quote itself (zone rates, cart parcels, cached courier answers, the Red
 for one-parcel carts whose couriers have a fresh cached answer. Live courier calls inside the
 quote, split carts, the stored payment methods and placing orders are NOT ported. Payment gateway webhooks (Razorpay incl. UPI QR, Velocity, Cashfree,
 Decentro; Snapmint checked then handed over) and courier tracking webhooks are ported with their
-database effects (see "Webhooks" below). Everything here is **off**:
-nothing forwards to `/rs/actions/*`, and Next keeps answering every shopper action.
+database effects (see "Webhooks" below). Everything here is **off** unless
+`STOREFRONT_RS_ACTIONS=cart` is set: then Next asks Rust first for the theme cart actions
+(`cart-add`, `break-add`, `buy-now`, `break-buy-now`, `/cart.js`) and, since 29 Dec, for the
+cart's server actions `addLineAction` and `setQuantityAction` (`lib/storefront-rs/cart.ts`
+`cartLineFromRust`), keeping its own code as the fallback. Inbox cart lines (`wc_chat`) are done
+by Rust (`chat.rs`, 29 Dec).
 
 Code: `src/actions/` (`mod.rs` routes, `cart.rs`, `deals.rs`, `preorder.rs`, `tier.rs`,
-`discounts.rs`, `visitor.rs`, `checkout/` (`mod.rs`, `gst.rs`, `summary.rs`, `store_credit.rs`),
+`discounts.rs`, `visitor.rs`, `chat.rs` (Inbox cart lines), `checkout/` (`mod.rs`, `gst.rs`, `summary.rs`, `store_credit.rs`),
 `delivery/` (the Delivery options engine), `webhooks.rs`, `db.rs` write
 transaction). Harness: `tools/actions_parity/`.
 
@@ -21,8 +25,8 @@ transaction). Harness: `tools/actions_parity/`.
 
 | Rust route | Next counterpart | Notes |
 | --- | --- | --- |
-| `POST /rs/actions/cart/add-line` `{variantId, quantity}` | `addLineAction` (`lib/cart-actions.ts`) + `addToOwnCart` | `{}` or `{error}` in the shopper's words (English and Hindi via `x-market-locale`), 500 where Next throws |
-| `POST /rs/actions/cart/set-quantity` `{lineId, quantity}` | `setQuantityAction` | Deal gifts and add-ons: fixed quantity, removed gift remembered (`forgetDealGift`) |
+| `POST /rs/actions/cart/add-line` `{variantId, quantity}` | `addLineAction` (`lib/cart-actions.ts`) + `addToOwnCart` | `{}` or `{error}` in the shopper's words (English and Hindi via `x-market-locale`), 500 where Next throws; with `wc_chat` the Inbox cart line after it (`chat.rs`) |
+| `POST /rs/actions/cart/set-quantity` `{lineId, quantity}` | `setQuantityAction` | Deal gifts and add-ons: fixed quantity, removed gift remembered (`forgetDealGift`); with `wc_chat` the line is read first (its own `getCart`) and Inbox gets a `quantity` / `remove` line |
 | `POST /rs/actions/discount/apply` `{code}` | `applyDiscountAction` (`lib/discount-actions.ts`) → `checkDiscountCode` + `setCartDiscountCode` | `{ok:true}` / `{ok:false, reason}`; 20 tries per IP and per cart in 10 minutes (in memory per process; Next counts in Dragonfly); theme editor (`x-theme-design-mode`) falls back |
 | `POST /rs/actions/discount/remove` | `removeDiscountAction` | On the checkout's cart (`checkoutCartId`: `wc_buy_now`, signed `wc_checkout`, `wc_cart`) |
 | `POST /rs/actions/checkout/contact` `{email?, phone?, name?}` | `captureContactAction` → `captureCartContact` | Trimmed, email lower-cased, blanks to null, open carts only; 500 for a field that is not text |
@@ -36,6 +40,9 @@ transaction). Harness: `tools/actions_parity/`.
 | `POST /rs/actions/quantity-breaks/add` | `addBreakAction` (`lib/quantity-break-actions.ts`) | `tierLines`, `addTierToCart` (all lines or none, `assertTierInStock`), `addDealExtras`, the Quantity breaks refusal words |
 | `POST /rs/actions/theme/cart-add` | `theme-actions/cart-add` (imported theme's `/cart/add(.js)`) | JSON or form, numeric theme ids (`resolveThemeVariantId`), Shopify's 422 shape, 303 + `wc_cart_refused` cookie for forms |
 | `GET /rs/actions/theme/cart` | `theme-actions/cart` (`/cart.js`) | Count and total in the market's hundredths |
+| `POST /rs/actions/theme/break-add` | `theme-actions/break-add` (plain product page's tier cards) | Same as `quantity-breaks/add` |
+| `POST /rs/actions/theme/buy-now` `{id, quantity, pay?}` | `theme-actions/buy-now` → `openBuyNow` (`lib/buy-now.ts`) | `buy_now.rs`: `createBuyNowCart` (the open cart lends tracking, attribution, visitor, customer, country), A/B + Search & discovery notes, then `{href}`: `/checkout/now` + `wc_buy_now` cookie (and the market folder's copy), or the branded origin's signed hand-off (`CHECKOUT_SUBDOMAIN`, `STOREFRONT_URL`); 422 `{status, description}` on a refusal (29 Dec) |
+| `POST /rs/actions/theme/break-buy-now` | `theme-actions/break-buy-now` → `buyBreakNowAction` | `tierLines`, the new cart with the tier (`assertTierInStock`) and its gift / add-ons; `{href}` or `{error}` in the Quantity breaks words (29 Dec) |
 | `POST /rs/actions/webhooks/payments/<provider>/<store>` | worker `POST /webhooks/payments/:provider/:storeId` → `handlePaymentWebhook` | See "Webhooks" below (`src/actions/webhooks_pay/`) |
 | `POST /rs/actions/webhooks/shipments/<courier>/<store>`, `.../shipments/c/<code>/<store>` | worker `POST /webhooks/shipments/...` → `handleShipmentWebhook` | See "Webhooks" below (`webhooks_pay/courier.rs`) |
 
@@ -120,7 +127,18 @@ pre-order, campaign, sale-ended price, deal mark) must be equal.
 - **Webhooks** (details in the Webhooks section): 90 payment parse cases, 6 secret blobs, 311
   courier cases (configs, calls, stored settings) equal; DB parity 27 payment scenarios (48 posts,
   875 rows) and 10 courier scenarios (21 posts, 34 rows), 0 different.
-- Rust unit tests: `cargo test actions` (16, incl. the discount and webhook case files).
+- **Inbox cart lines: 24 steps, 168 rows, 266 messages, 94 published events, 0 mismatches,
+  0 fallbacks** (`chat.parity.test.ts`, 29 Dec): each side its own chat token, customer, session
+  and conversations; answers, cart lines, conversations (seeded times exact to the microsecond,
+  so the merge's millisecond `greatest` is checked) and messages, plus the exact text each side
+  PUBLISHed on the local Dragonfly (key order included). Guest adds / repeats / quantity 0 /
+  quantity / removal / negative / a vanished line / sold out, theme `/cart/add.js` with two lines
+  and with a refusal, a tier add with the cookie (no line), never chatted, only closed and
+  blocked threads, short and empty cookies, signed in with a guest open + closed + blocked thread
+  and an open customer thread (merge: messages moved, client ids dropped, unread summed, the
+  guest thread deleted, the rest joined), signed in with only a guest thread, the latest thread
+  closed (events name it) or blocked (no shopper event), an erased shopper.
+- Rust unit tests: `cargo test` 262 (incl. the discount and webhook case files).
 
 Run:
 
@@ -169,8 +187,11 @@ message where TS keeps drizzle's wrapped text; JSON with lone surrogates.
 
 A request whose effects reach beyond what is ported answers 501 so the caller lets Next do it:
 
-- `wc_ab=1` on an add (rollout A/B add-to-cart: running tests, measured visitor, bot check) and
-  `wc_chat` on adds and quantity changes (Inbox's cart line messages).
+- A `wc_chat` cookie Rust cannot read exactly like Next's cookie jar (sent twice, a bare name,
+  `%` escapes, odd bytes). A normal chat cookie is done here since 29 Dec (`chat.rs`: the chat
+  identity, `mergeGuestConversation`, `postCartEvent`, the realtime events). Since 29 Dec `wc_ab=1` is
+  done here: the add counts for the rollouts the visitor is in (`noteAbAddToCart`: running tests,
+  `measuredVisitor` with the bot check, `recordAbAddToCart`, after the commit, failures logged).
 - A discount limited to customer segments for a known customer (segment rules not ported).
 - A cookie value Rust cannot read exactly like Next (JSON with `\u` escapes or exponents in
   `wc_attr`, a date `new Date()` reads but RFC 3339 does not, a slice through a surrogate pair).
@@ -192,9 +213,8 @@ deal keeps.
 
 ## Not ported (in order of what to do next)
 
-1. **Leftovers of the cookie work**: rollout A/B add-to-cart (`noteAbAddToCart`), Inbox chat
-   cart lines (`postChatCartLine`), opening a Buy it now cart (`openBuyNow` /
-   `createBuyNowCart` and the checkout hand-off), discount segments. 2-3 days.
+1. **Leftovers of the cookie work**: discount segments. Rollout A/B add-to-cart, Buy it now
+   (plain and tier) and Inbox chat cart lines are done (29 Dec). 1 day.
 2. **Checkout steps left** (contact, GST, gift card, store credit, summary with payment fees,
    the Delivery options engine, the delivery quote's database side and the whole quote from
    cached courier answers are done): live courier calls inside the quote (the 10 domestic

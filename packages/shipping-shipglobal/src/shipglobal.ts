@@ -92,6 +92,8 @@ export type ShipglobalConfig = {
   now?: (() => Date) | undefined
 }
 
+/** GST ShipGlobal adds on top of the rates its API returns (the API figures exclude it). */
+export const SHIPGLOBAL_GST_PERCENT = 18
 const QUICK_TIMEOUT_MS = 10_000
 const DEFAULT_BOX_CM = { length: 10, width: 10, height: 10 }
 const AUTH_ERROR_CODE = 'EA_401'
@@ -241,22 +243,27 @@ export class ShipglobalProvider implements ShippingProvider {
     const chargeable = billedGrams(data.billed_weight, data.billed_weight_unit)
     return (data.services ?? []).flatMap((s): RateOption[] => {
       const title = s.title?.trim()
-      // VERIFY: whether subtotal_fee includes GST; it is the total the docs show per service.
+      // ShipGlobal's figures leave out GST (owner, 2 Dec): 18% is added as its own line, so the
+      // price is what the wallet pays and compares fairly with couriers that quote incl. GST.
       const total = s.subtotal_fee ?? s.price?.logistic_fee
       if (!title || typeof total !== 'number' || !Number.isFinite(total)) return []
-      const pricePaise = Math.round(total * 100)
+      const basePaise = Math.round(total * 100)
+      const gstPaise = Math.round((basePaise * SHIPGLOBAL_GST_PERCENT) / 100)
+      const pricePaise = basePaise + gstPaise
       const freight = s.price?.logistic_fee
       const freightPaise =
         typeof freight === 'number' && Number.isFinite(freight) ? Math.round(freight * 100) : null
-      const charges: RateOption['charges'] =
-        freightPaise === null
-          ? []
+      const charges: RateOption['charges'] = [
+        ...(freightPaise === null
+          ? [{ kind: 'other' as const, pricePaise: basePaise }]
           : [
-              { kind: 'freight', pricePaise: freightPaise },
-              ...(pricePaise > freightPaise
-                ? [{ kind: 'other' as const, pricePaise: pricePaise - freightPaise }]
+              { kind: 'freight' as const, pricePaise: freightPaise },
+              ...(basePaise > freightPaise
+                ? [{ kind: 'other' as const, pricePaise: basePaise - freightPaise }]
                 : []),
-            ]
+            ]),
+        { kind: 'gst', pricePaise: gstPaise },
+      ]
       const days = transitDays(s.transit_time)
       return [
         {

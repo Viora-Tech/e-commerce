@@ -70,6 +70,7 @@ import { clientIp, rateLimited } from './rate-limit'
 import { requestStoreId } from './request-store'
 import { checkoutParcels, estimateForPincode, storeCourierQuoter } from './shipping'
 import { storeSignIn } from './sign-in-methods'
+import { cartLineFromRust } from './storefront-rs/cart'
 import { inStore } from './store-context'
 
 const CHECKOUT_CART_RULE = { limit: 10, windowMs: 60_000 }
@@ -88,6 +89,14 @@ export async function addLineAction(
   quantity: number,
 ): Promise<{ error: string } | undefined> {
   const storeId = await requestStoreId()
+  // `STOREFRONT_RS_ACTIONS=cart`: the Rust server adds it (and Inbox's cart line); null means
+  // Next does it here.
+  const rust = await cartLineFromRust('cart/add-line', { variantId, quantity })
+  if (rust) {
+    if (rust.error) return { error: rust.error }
+    revalidatePath('/', 'layout')
+    return undefined
+  }
   const count = Math.max(1, quantity)
   let cartId: string
   let added = 0
@@ -148,6 +157,12 @@ export async function cartDrawerAction() {
 export async function setQuantityAction(lineId: string, quantity: number) {
   // The editor's sample lines are a picture: no cart holds them.
   if (isSampleLine(lineId)) return
+  // `STOREFRONT_RS_ACTIONS=cart`: the Rust server changes it (and posts Inbox's cart line).
+  if (await cartLineFromRust('cart/set-quantity', { lineId, quantity })) {
+    revalidatePath('/cart')
+    revalidatePath('/', 'layout')
+    return
+  }
   const storeId = await requestStoreId()
   const cartId = await readCartId()
   if (!cartId) return

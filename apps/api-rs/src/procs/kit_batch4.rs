@@ -89,6 +89,58 @@ pub async fn documents_get(ctx: &Ctx<'_>, i: In) -> R<V> {
     })
 }
 
+/// `documents.templates`: every kind (the merchant's HTML or the default), the store header
+/// they print (`documentStore`) and whether the GST invoices app owns invoices.
+pub async fn documents_templates(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    let rows = query_c(ctx, r#"select "kind", "html", "updated_at" from "document_template""#, &[]).await?;
+    let mut templates = Vec::new();
+    for kind in DOCUMENT_KINDS {
+        let default = konst!("document_templates").get(kind).cloned().unwrap_or(Value::Null);
+        let row = rows.iter().find(|r| r.get::<_, String>(0) == kind);
+        templates.push(match row {
+            None => V::obj().set("kind", kind).set("html", V::J(default)).set("custom", false).set("updatedAt", V::Null).build(),
+            Some(r) => V::obj()
+                .set("kind", kind)
+                .set("html", r.get::<_, Option<String>>(1).map(V::S).unwrap_or(V::J(default)))
+                .set("custom", true)
+                .set("updatedAt", super::cell(r, 2))
+                .build(),
+        });
+    }
+    let s = query_opt_c(ctx, r#"select "name", "contact_email", "contact_phone", "address", "gstin" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
+    let (name, email, phone, addr, gstin) = match &s {
+        Some(r) => (r.get::<_, Option<String>>(0), r.get::<_, Option<String>>(1), r.get::<_, Option<String>>(2), r.get::<_, Option<Value>>(3), r.get::<_, Option<String>>(4)),
+        None => (None, None, None, None, None),
+    };
+    // StoreAddressSchema.safeParse(s.address ?? {}), then line1, line2, city, "State PIN".
+    let a = addr.filter(|v| !v.is_null()).unwrap_or_else(|| json!({}));
+    let parsed = super::pdf_po::addr_fields(&a, &[("line1", 200), ("line2", 200), ("city", 100), ("state", 100), ("pincode", usize::MAX), ("country", 2)])
+        .filter(|_| !matches!(a.get("showInEmails"), Some(v) if !v.is_boolean()));
+    let address = parsed
+        .map(|p| {
+            let st = &p[3];
+            let state = konst!("indian_state_names").get(st.to_uppercase()).and_then(Value::as_str).map(str::to_string).unwrap_or_else(|| st.clone());
+            let tail = [state, p[4].clone()].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" ");
+            [p[0].clone(), p[1].clone(), p[2].clone(), tail].into_iter().filter(|x| !x.trim().is_empty()).collect::<Vec<_>>().join(", ")
+        })
+        .filter(|x| !x.is_empty());
+    let gst_app = super::kit::installed(ctx).await?.iter().any(|a| a == "gst-invoices");
+    Ok(V::obj()
+        .set("templates", V::A(templates))
+        .set(
+            "store",
+            V::obj()
+                .set("name", name.unwrap_or_default())
+                .set("email", email.map(V::S).unwrap_or(V::Null))
+                .set("phone", phone.map(V::S).unwrap_or(V::Null))
+                .set("address", address.map(V::S).unwrap_or(V::Null))
+                .set("gstin", gstin.map(V::S).unwrap_or(V::Null))
+                .build(),
+        )
+        .set("gstApp", gst_app)
+        .build())
+}
+
 // ---- Connector apps (Chatwoot, GrowthBook, Umami) ----------------------------------------
 // Their views derive flags from a normalised address; with no address saved every derived
 // flag is off, which is all Rust answers. A saved address hands back to TS.

@@ -76,7 +76,8 @@ export async function storefrontLock(storeId: string): Promise<Lock> {
     search,
     ai: search && prefs.indexing.aiCrawlers,
     plainHtml: prefs.delivery.plainHtml,
-    honoProduct: prefs.delivery.honoProduct,
+    // The Hono pilot's page does not draw "Lowest price in the last 30 days" yet: Next draws it.
+    honoProduct: prefs.delivery.honoProduct && !prefs.pricing.lowestPrice30Days,
     productFeed: prefs.feeds.products,
     bannerRegions: privacy.bannerRegions,
     bannerVersion: privacy.bannerVersion,

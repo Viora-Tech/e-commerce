@@ -3,7 +3,7 @@ import { unitSheetHref } from '@/lib/page-styles/serve'
 
 type DocumentStylesProps = {
   /** The document's name in `scripts/page-styles/units.mjs`. */
-  page: 'chat' | 'contract' | 'password'
+  page: 'chat' | 'contract' | 'form' | 'password'
 }
 
 /** The stylesheet of a document outside the store layout: the chat frame, a contract, the lock. */

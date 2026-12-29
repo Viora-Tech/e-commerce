@@ -145,6 +145,7 @@ import labelSheet from './label-sheet'
 import layout from './layout'
 import localDelivery from './local-delivery'
 import login from './login'
+import lowestPrice from './lowest-price'
 import loyalty from './loyalty'
 import loyaltyCustomer from './loyalty-customer'
 import loyaltyInsights from './loyalty-insights'
@@ -416,6 +417,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...homeSections,
   ...honoProduct,
   ...productFeed,
+  ...lowestPrice,
   ...imageEditor,
   ...indiaPost,
   ...installedApps,

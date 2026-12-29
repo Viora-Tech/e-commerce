@@ -68,7 +68,10 @@ export async function splitFulfillmentOrder(
     .where(and(eq(fulfillmentOrder.id, fulfillmentOrderId), eq(fulfillmentOrder.orderId, orderId)))
     .for('update')
   if (!fo) throw new CommerceError('not_found', 'This parcel no longer exists.')
-  if (fo.status !== 'open' || fo.heldAt) {
+  // A pre-order parcel (`on_hold`: goods waiting for stock) splits too: staff ship what has
+  // arrived and the rest stays a pre-order parcel (#2650, 28 Dec). A parcel stopped by a hold
+  // (`held_at`, e.g. fraud review) does not.
+  if ((fo.status !== 'open' && fo.status !== 'on_hold') || fo.heldAt) {
     throw new CommerceError(
       'invalid_state',
       'Only an open parcel that is not on hold can be split.',
@@ -110,7 +113,7 @@ export async function splitFulfillmentOrder(
       locationId: fo.locationId,
       gstRegistrationId: fo.gstRegistrationId,
       position: (last?.position ?? fo.position) + 1,
-      status: 'open',
+      status: fo.status === 'on_hold' ? 'on_hold' : 'open',
       needsTransfer: fo.needsTransfer,
       taxOrigin: fo.taxOrigin,
       deliveryEstimate: fo.deliveryEstimate,

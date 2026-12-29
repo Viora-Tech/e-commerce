@@ -255,6 +255,7 @@ fn preferences(raw: Option<&Value>) -> V {
         Ok(V::obj().set("plainHtml", boolean(o, "plainHtml", false)?).set("honoProduct", boolean(o, "honoProduct", false)?).build())
     };
     let feeds = |o: &Map<String, Value>| -> Result<V, ()> { Ok(V::obj().set("products", boolean(o, "products", false)?).build()) };
+    let pricing = |o: &Map<String, Value>| -> Result<V, ()> { Ok(V::obj().set("lowestPrice30Days", boolean(o, "lowestPrice30Days", false)?).build()) };
     let editor = |o: &Map<String, Value>| -> Result<V, ()> {
         let engine = match key(o, "engine") {
             None => "puck".to_string(),
@@ -273,6 +274,7 @@ fn preferences(raw: Option<&Value>) -> V {
         .set("delivery", pick("delivery", &delivery))
         .set("feeds", pick("feeds", &feeds))
         .set("editor", pick("editor", &editor))
+        .set("pricing", pick("pricing", &pricing))
         .build()
 }
 
@@ -307,6 +309,7 @@ pub(super) fn preferences_input(raw: &Value) -> Option<V> {
         Ok(V::obj().set("plainHtml", boolean(o, "plainHtml", false)?).set("honoProduct", boolean(o, "honoProduct", false)?).build())
     };
     let feeds = |o: &Map<String, Value>| -> Result<V, ()> { Ok(V::obj().set("products", boolean(o, "products", false)?).build()) };
+    let pricing = |o: &Map<String, Value>| -> Result<V, ()> { Ok(V::obj().set("lowestPrice30Days", boolean(o, "lowestPrice30Days", false)?).build()) };
     let editor = |o: &Map<String, Value>| -> Result<V, ()> {
         let engine = match key(o, "engine") {
             None => "puck".to_string(),
@@ -325,6 +328,7 @@ pub(super) fn preferences_input(raw: &Value) -> Option<V> {
             .set("delivery", part(get("delivery"), delivery).ok()?)
             .set("feeds", part(get("feeds"), feeds).ok()?)
             .set("editor", part(get("editor"), editor).ok()?)
+            .set("pricing", part(get("pricing"), pricing).ok()?)
             .build(),
     )
 }
