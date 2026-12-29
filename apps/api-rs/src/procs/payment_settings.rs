@@ -132,6 +132,11 @@ fn parsed(raw: Option<&Value>) -> Option<J> {
     Some(out)
 }
 
+/// `PaymentSettingsSchema.parse(input)` for a save (`store.updatePayments`): None where Zod refuses it.
+pub fn parse_input(raw: &Value) -> Option<J> {
+    parsed(Some(raw))
+}
+
 /// `parsePaymentSettings`: the parsed settings, or `defaultPaymentSettings` when the stored blob
 /// fails the schema (or is missing).
 pub fn parse_payment_settings(raw: Option<&Value>) -> J {

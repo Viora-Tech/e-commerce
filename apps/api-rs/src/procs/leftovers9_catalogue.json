@@ -1,0 +1,174 @@
+[
+ {
+  "id": "razorpay",
+  "name": "Razorpay"
+ },
+ {
+  "id": "cashfree",
+  "name": "Cashfree"
+ },
+ {
+  "id": "decentro",
+  "name": "Decentro"
+ },
+ {
+  "id": "snapmint",
+  "name": "Snapmint"
+ },
+ {
+  "id": "velocity",
+  "name": "Velocity"
+ },
+ {
+  "id": "delhivery",
+  "name": "Delhivery"
+ },
+ {
+  "id": "shiprocket",
+  "name": "Shiprocket"
+ },
+ {
+  "id": "rapidshyp",
+  "name": "RapidShyp"
+ },
+ {
+  "id": "shipway",
+  "name": "Shipway"
+ },
+ {
+  "id": "bluedart",
+  "name": "Blue Dart"
+ },
+ {
+  "id": "dtdc",
+  "name": "DTDC"
+ },
+ {
+  "id": "india-post",
+  "name": "India Post"
+ },
+ {
+  "id": "xpressbees",
+  "name": "Xpressbees"
+ },
+ {
+  "id": "ekart",
+  "name": "Ekart"
+ },
+ {
+  "id": "shadowfax",
+  "name": "Shadowfax"
+ },
+ {
+  "id": "dhl-express",
+  "name": "DHL Express"
+ },
+ {
+  "id": "fedex",
+  "name": "FedEx"
+ },
+ {
+  "id": "shipglobal",
+  "name": "ShipGlobal"
+ },
+ {
+  "id": "ses",
+  "name": "Amazon SES email"
+ },
+ {
+  "id": "whatsapp",
+  "name": "WhatsApp"
+ },
+ {
+  "id": "r2",
+  "name": "Cloudflare R2"
+ },
+ {
+  "id": "s3",
+  "name": "Amazon S3"
+ },
+ {
+  "id": "gst-invoices",
+  "name": "GST invoices"
+ },
+ {
+  "id": "shopify-import",
+  "name": "Shopify importer"
+ },
+ {
+  "id": "back-in-stock",
+  "name": "Back in stock"
+ },
+ {
+  "id": "emi-pay-later",
+  "name": "EMI & offers"
+ },
+ {
+  "id": "forms",
+  "name": "Forms"
+ },
+ {
+  "id": "reviews",
+  "name": "Reviews"
+ },
+ {
+  "id": "umami",
+  "name": "Umami"
+ },
+ {
+  "id": "google-search-console",
+  "name": "Google Search Console"
+ },
+ {
+  "id": "meilisearch",
+  "name": "Meilisearch"
+ },
+ {
+  "id": "chatwoot",
+  "name": "Chatwoot"
+ },
+ {
+  "id": "growthbook",
+  "name": "GrowthBook"
+ },
+ {
+  "id": "search",
+  "name": "Search & discovery"
+ },
+ {
+  "id": "affiliates",
+  "name": "Affiliates"
+ },
+ {
+  "id": "automations",
+  "name": "Automations"
+ },
+ {
+  "id": "inbox",
+  "name": "Inbox"
+ },
+ {
+  "id": "cod-rto",
+  "name": "COD & RTO"
+ },
+ {
+  "id": "delivery-options",
+  "name": "Delivery options"
+ },
+ {
+  "id": "loyalty",
+  "name": "Loyalty points"
+ },
+ {
+  "id": "cart-upsell",
+  "name": "Cart drawer & upsells"
+ },
+ {
+  "id": "quantity-breaks",
+  "name": "Quantity breaks"
+ },
+ {
+  "id": "year-recap",
+  "name": "Year recap"
+ }
+]
