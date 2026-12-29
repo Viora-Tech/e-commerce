@@ -7,7 +7,8 @@
  * receiving, so editing that order's charges later moves them again). Lines costed by another
  * purchase order, fixed by hand (SQL refills: estimated, no purchase order) or snapshotted at
  * sale never change; nor do cancelled, fully refunded, test and draft orders, gift cards and
- * stock. WHY: sold orders keep the cost they had when sold; when the merchant ticks the box,
+ * stock. Unshipped pre-order lines still on the cost estimated at sale (no purchase order) take
+ * it too: they wait for this stock (29 Dec 2026). WHY: sold orders keep the cost they had when sold; when the merchant ticks the box,
  * profit follows the real landed cost (before 4 Dec 2026 this was done by hand with guarded
  * SQL refills). 5 Dec: the first version moved every estimated line, so shipment B's cost
  * overwrote mice already costed from shipment A.
@@ -15,6 +16,7 @@
 import { order, orderLine, purchaseOrder, purchaseOrderLine, type StoreTx } from '@commerce/db'
 import { and, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
 import { lockCostingGroup } from './costing'
+import { unshippedPreorderEstimate } from '../order/sale-cost-backfill'
 import { divRound } from './landed-cost'
 
 /** Purchase orders whose landed cost is real enough to give to sold orders. */
@@ -132,6 +134,8 @@ export async function updatePastOrderCosts(
               eq(orderLine.costEstimated, true),
               inArray(orderLine.costPurchaseOrderId, group.orderIds),
             ),
+            // An unshipped pre-order still on the estimate copied at sale waits for this stock.
+            unshippedPreorderEstimate(),
           ),
           sql`${orderLine.costAtSalePaise} is distinct from ${cost}`,
           inArray(orderLine.orderId, soldOrders),

@@ -98,6 +98,10 @@ async fn next_number(ctx: &Ctx<'_>, kind: &str, table: &str) -> R<i32> {
     Ok(query_one_c(ctx, sql, &[]).await?.get(0))
 }
 
+/// `unshippedPreorderEstimate` (sale-cost-backfill.ts): a pre-order line still on the cost
+/// estimated at sale, not costed by a purchase order, not all shipped.
+pub(super) const PREORDER_ESTIMATE: &str = r#""order_line"."preorder" = true and "order_line"."cost_estimated" = true and "order_line"."cost_purchase_order_id" is null and "order_line"."fulfilled_quantity" < "order_line"."quantity""#;
+
 /// `fillMissingSaleCost`: orders that sold these variants without a cost take the one now known.
 pub(super) async fn fill_missing_sale_cost(ctx: &Ctx<'_>, variants: &[Uuid], po: Option<&Uuid>) -> R<()> {
     let using: Vec<Uuid> = query_c(
@@ -126,11 +130,19 @@ pub(super) async fn fill_missing_sale_cost(ctx: &Ctx<'_>, variants: &[Uuid], po:
      where bc.variant_id = {col}))"#
         )
     };
+    // No cost yet; or (only when a purchase order costs it) an unshipped pre-order still on the
+    // estimate copied at sale: `unshippedPreorderEstimate` in sale-cost-backfill.ts.
+    let which = if po.is_some() {
+        format!(r#"("order_line"."cost_at_sale_paise" is null or ({PREORDER_ESTIMATE}))"#)
+    } else {
+        r#""order_line"."cost_at_sale_paise" is null"#.to_string()
+    };
     let sql = format!(
         // rust-api-ok: unitCostSql is a fixed fragment; values are bound
-        r#"update "order_line" set "cost_at_sale_paise" = {}, "cost_estimated" = true, "cost_purchase_order_id" = $1 where ("order_line"."store_id" = $2 and "order_line"."cost_at_sale_paise" is null and "order_line"."gift_card" = false and "order_line"."variant_id" = any($3) and "order_line"."variant_id" in (select "id" from "variant" where ("variant"."store_id" = $2 and {} is not null)))"#,
+        r#"update "order_line" set "cost_at_sale_paise" = {0}, "cost_estimated" = true, "cost_purchase_order_id" = $1 where ("order_line"."store_id" = $2 and {2} and "order_line"."cost_at_sale_paise" is distinct from {0} and "order_line"."gift_card" = false and "order_line"."variant_id" = any($3) and "order_line"."variant_id" in (select "id" from "variant" where ("variant"."store_id" = $2 and {1} is not null)))"#,
         unit(r#""order_line"."variant_id""#),
-        unit(r#""variant"."id""#)
+        unit(r#""variant"."id""#),
+        which
     );
     for chunk in ids.chunks(500) {
         let chunk = chunk.to_vec();

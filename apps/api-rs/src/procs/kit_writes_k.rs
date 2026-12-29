@@ -896,6 +896,8 @@ pub async fn po_update_past_costs(ctx: &Ctx<'_>, i: In) -> R<V> {
     if !group.is_empty() {
         let lines = landed_lines(ctx, &group).await?;
         let store = ctx.scope.member.store_id;
+        // An unshipped pre-order still on the estimate copied at sale waits for this stock.
+        let pre = super::kit_writes_d::PREORDER_ESTIMATE;
         for (variant, cost) in landed_cost_by_variant(&lines) {
             let source = cost_source(&lines, &variant, po.as_ref());
             let cost32 = i32::try_from(cost).map_err(|_| back("cost out of int range"))?;
@@ -903,7 +905,7 @@ pub async fn po_update_past_costs(ctx: &Ctx<'_>, i: In) -> R<V> {
                 ctx,
                 &format!(
                     // rust-api-ok: SOLD_ORDER is a fixed fragment
-                    r#"update "order_line" set "cost_at_sale_paise" = $2, "cost_estimated" = true, "cost_purchase_order_id" = $3 where ("order_line"."store_id" = $1 and "order_line"."variant_id" = $4 and "order_line"."gift_card" = false and ("order_line"."cost_at_sale_paise" is null or ("order_line"."cost_estimated" = true and "order_line"."cost_purchase_order_id" = any($5))) and "order_line"."cost_at_sale_paise" is distinct from $2 and "order_line"."order_id" in ({SOLD_ORDER})) returning "id""#
+                    r#"update "order_line" set "cost_at_sale_paise" = $2, "cost_estimated" = true, "cost_purchase_order_id" = $3 where ("order_line"."store_id" = $1 and "order_line"."variant_id" = $4 and "order_line"."gift_card" = false and ("order_line"."cost_at_sale_paise" is null or ("order_line"."cost_estimated" = true and "order_line"."cost_purchase_order_id" = any($5)) or ({pre})) and "order_line"."cost_at_sale_paise" is distinct from $2 and "order_line"."order_id" in ({SOLD_ORDER})) returning "id""#
                 ),
                 &[&store, &cost32, &source, &variant, &group],
             )

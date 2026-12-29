@@ -438,6 +438,8 @@ export async function convertDraft(
       costAtSalePaise: unitCostSql(orderLine.variantId),
       // A snapshot, not a purchase order's cost: "update orders already sold" leaves it alone.
       costPurchaseOrderId: null,
+      // ...except a pre-order's (marked just above): an estimate until its stock is costed.
+      costEstimated: sql`${orderLine.preorder} and ${unitCostSql(orderLine.variantId)} is not null`,
     })
     .where(and(eq(orderLine.orderId, id), eq(orderLine.giftCard, false)))
 

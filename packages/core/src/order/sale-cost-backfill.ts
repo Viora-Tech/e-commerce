@@ -5,17 +5,34 @@
  * WHY:   Live order #2532 (Hitscan Hyperlight X White) sold before the variant had a cost, so
  *        its line saved null and Profit showed a 97% margin even after the cost was entered
  *        (PROFIT_FORMULA counts a missing cost as free goods).
+ *        Also refreshes unshipped pre-order lines whose cost is still the estimate copied at
+ *        sale (preorder, estimated, no purchase order): the stock they wait for is the one
+ *        being costed now, so the old batch's cost must not stay on them (29 Dec 2026: Lofree
+ *        Hyzen pre-orders #2646/#2639/#2610 kept the sold-out batch's ₹16,596).
  * WHERE: every write that can give a variant its first cost calls fillMissingSaleCost in the
  *        same transaction (inventory/receiving.ts, inventory/costing.ts, catalog/products.ts,
  *        catalog/bulk-edit.ts); scripts/backfill-sale-costs.ts runs backfillMissingSaleCosts
  *        once per store for orders placed before this existed.
  */
 import { orderLine, type StoreTx, variant } from '@commerce/db'
-import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm'
 import { unitCostSql } from '../inventory/bundle-cost'
 import { bundlesUsing } from '../inventory/shared-stock'
 
 const CHUNK = 500
+
+/**
+ * A pre-order line still on the cost estimated at sale: no purchase order has costed it and
+ * part of it has not shipped. Receiving or costing its stock gives it the real cost.
+ */
+export function unshippedPreorderEstimate(): SQL {
+  return and(
+    eq(orderLine.preorder, true),
+    eq(orderLine.costEstimated, true),
+    isNull(orderLine.costPurchaseOrderId),
+    sql`${orderLine.fulfilledQuantity} < ${orderLine.quantity}`,
+  ) as SQL
+}
 
 /** Lines without a cost whose variant has one now (RLS and `storeId`: this store only). */
 async function fill(
@@ -34,7 +51,11 @@ async function fill(
     .where(
       and(
         eq(orderLine.storeId, storeId),
-        isNull(orderLine.costAtSalePaise),
+        // No cost yet; or a pre-order's estimate, refreshed only when a purchase order costs it.
+        purchaseOrderId
+          ? or(isNull(orderLine.costAtSalePaise), unshippedPreorderEstimate())
+          : isNull(orderLine.costAtSalePaise),
+        sql`${orderLine.costAtSalePaise} is distinct from ${unitCostSql(orderLine.variantId)}`,
         eq(orderLine.giftCard, false),
         variantIds ? inArray(orderLine.variantId, [...variantIds]) : undefined,
         inArray(

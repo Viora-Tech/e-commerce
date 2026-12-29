@@ -745,7 +745,7 @@ pub(super) async fn place_draft_as(ctx: &Ctx<'_>, input: &Value, id: Uuid, annou
         ctx,
         // rust-api-ok: unitCostSql is a fixed fragment; values are bound
         &format!(
-            r#"update "order_line" set "cost_at_sale_paise" = {}, "cost_purchase_order_id" = null where ("order_line"."order_id" = $1 and "order_line"."gift_card" = false)"#,
+            r#"update "order_line" set "cost_at_sale_paise" = {0}, "cost_purchase_order_id" = null, "cost_estimated" = ("order_line"."preorder" and {0} is not null) where ("order_line"."order_id" = $1 and "order_line"."gift_card" = false)"#,
             super::kit_writes_money20::unit_cost_sql(r#""order_line"."variant_id""#)
         ),
         &[&id],
