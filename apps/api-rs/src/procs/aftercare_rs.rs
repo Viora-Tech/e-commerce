@@ -24,9 +24,7 @@
 //! warehouse may ship to the customer's state (`CannotShipToState`), and whatever the reused
 //! ports hand back (a store time zone the cover math cannot do, an unparsable saved policy).
 //! Every hand-back happens inside the request's transaction, which rolls back.
-//! Still on TS: `aftercare.get` (the claim page's whole read: swap choices with stock routing
-//! previews, brand claim, risk counts, replacement GST) and `aftercare.sendNewItem` (makes and
-//! places a ₹0 draft order, links it as a replacement and moves serial units).
+//! `aftercare.get` and `aftercare.sendNewItem` are in aftercare_rs2.rs.
 use super::kit_writes_a::{back, now};
 use super::kit_writes_c::outbox;
 use super::kit_writes_orders1::{bad, lock_return, return_row, ReturnRow};
@@ -60,7 +58,7 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
 
 // ---- input (the routers' Zod schemas) ------------------------------------------------------------
 
-fn zod(why: &str) -> crate::rpc::Out {
+pub(super) fn zod(why: &str) -> crate::rpc::Out {
     back(format!("input: {why} (TS gives the Zod error)"))
 }
 
@@ -75,7 +73,7 @@ fn u16len(s: &str) -> usize {
 }
 
 /// `z.uuid()` (required).
-fn uuid_of(o: &Map<String, Value>, k: &str) -> R<Uuid> {
+pub(super) fn uuid_of(o: &Map<String, Value>, k: &str) -> R<Uuid> {
     match o.get(k) {
         Some(Value::String(s)) if is_uuid(s) => Uuid::parse_str(s).map_err(|_| zod(k)),
         _ => Err(zod(k)),
@@ -148,7 +146,7 @@ fn video_of(o: &Map<String, Value>) -> R<Option<String>> {
     }
 }
 
-fn object(i: &In) -> R<&Map<String, Value>> {
+pub(super) fn object(i: &In) -> R<&Map<String, Value>> {
     i.raw().as_object().ok_or_else(|| zod("not an object"))
 }
 
@@ -348,7 +346,7 @@ async fn create_claims(ctx: &Ctx<'_>, i: In) -> R<V> {
 // ---- offer (offerStoreReturn → offerInstead) ----------------------------------------------------------
 
 /// `releaseExchangeHold`: units held go back on sale; `heldUntil` stays.
-async fn release_hold(ctx: &Ctx<'_>, id: Uuid) -> R<()> {
+pub(super) async fn release_hold(ctx: &Ctx<'_>, id: Uuid) -> R<()> {
     let held: Option<Value> = query_opt_c(ctx, r#"select "held_stock" from "return_request" where "return_request"."id" = $1"#, &[&id]).await?.and_then(|r| r.get(0));
     let list = match held {
         None | Some(Value::Null) => return Ok(()),
@@ -363,7 +361,7 @@ async fn release_hold(ctx: &Ctx<'_>, id: Uuid) -> R<()> {
 }
 
 /// `shipToState`: the state the new item ships to (the picked address, else the order's), in India.
-async fn ship_to_state(ctx: &Ctx<'_>, id: Uuid) -> R<Option<String>> {
+pub(super) async fn ship_to_state(ctx: &Ctx<'_>, id: Uuid) -> R<Option<String>> {
     let row = query_opt_c(
         ctx,
         r#"select "address"."state_code", "address"."country" from "return_request" inner join "order" on "order"."id" = "return_request"."order_id" inner join "address" on "address"."id" = coalesce("return_request"."address_id", "order"."shipping_address_id") where "return_request"."id" = $1"#,
@@ -386,7 +384,7 @@ async fn offerable(ctx: &Ctx<'_>, order_line: Uuid, wanted: Uuid) -> R<bool> {
 }
 
 /// `expectedOn`: the soonest day more of the variant is due from purchase orders on their way.
-async fn expected_on(ctx: &Ctx<'_>, variant: Uuid) -> R<Option<String>> {
+pub(super) async fn expected_on(ctx: &Ctx<'_>, variant: Uuid) -> R<Option<String>> {
     Ok(query_opt_c(
         ctx,
         r#"select to_char(min("purchase_order"."expected_at"), 'YYYY-MM-DD') from "purchase_order_line" inner join "purchase_order" on "purchase_order"."id" = "purchase_order_line"."purchase_order_id" where ("purchase_order"."store_id" = $1 and "purchase_order_line"."variant_id" = $2 and "purchase_order"."status" in ('ordered', 'partially_received') and "purchase_order"."expected_at" is not null and "purchase_order_line"."quantity" > "purchase_order_line"."received")"#,

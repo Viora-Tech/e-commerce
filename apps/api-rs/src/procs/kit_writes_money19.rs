@@ -181,16 +181,22 @@ async fn issued_doc(ctx: &Ctx<'_>, order_id: Uuid, kind: &str) -> R<Option<(Opti
 
 /// `replacementGst(tx, storeId, link)`: null without the GST invoices app or the old order.
 async fn replacement_gst(ctx: &Ctx<'_>, link: &Link) -> R<V> {
+    replacement_gst_pair(ctx, Some(link.order_id), link.replaces).await
+}
+
+/// `replacementGst(tx, storeId, { orderId, replacesOrderId })`; `made` None: an exchange or claim
+/// whose new item has not gone out (aftercare's claim page).
+pub(super) async fn replacement_gst_pair(ctx: &Ctx<'_>, made: Option<Uuid>, replaces: Uuid) -> R<V> {
     if !super::kit_batch4::app_entry(ctx, "gst-invoices").await?.0 {
         return Ok(V::Null);
     }
-    let Some(old) = query_opt_c(ctx, r#"select "placed_at", "imported_from" from "order" where "order"."id" = $1"#, &[&link.replaces]).await? else {
+    let Some(old) = query_opt_c(ctx, r#"select "placed_at", "imported_from" from "order" where "order"."id" = $1"#, &[&replaces]).await? else {
         return Ok(V::Null);
     };
     let placed: Option<DateTime<Utc>> = old.get(0);
     let imported: Option<String> = old.get(1);
-    let old_invoice = issued_doc(ctx, link.replaces, "tax_invoice").await?;
-    let credit_note = issued_doc(ctx, link.replaces, "credit_note").await?;
+    let old_invoice = issued_doc(ctx, replaces, "tax_invoice").await?;
+    let credit_note = issued_doc(ctx, replaces, "credit_note").await?;
     let settings = super::gst_document::invoice_settings_or_default(ctx).await?;
     let gstr9 = match settings.get("gstr9FiledOn") {
         None | Some(Value::Null) => None,
@@ -199,18 +205,22 @@ async fn replacement_gst(ctx: &Ctx<'_>, link: &Link) -> R<V> {
     };
     let from = old_invoice.as_ref().and_then(|d| d.1.or(d.2)).or(placed).ok_or_else(|| back("replacement gst: old order without a sale date"))?;
     let until = credit_note_cutoff(from, gstr9.as_deref())?;
-    // `pair.orderId` is never null on this card.
-    let new_invoice = issued_doc(ctx, link.order_id, "tax_invoice").await?;
+    let new_invoice = match made {
+        Some(m) => issued_doc(ctx, m, "tax_invoice").await?,
+        None => None,
+    };
     let queued = if new_invoice.is_some() {
         false
-    } else {
+    } else if let Some(made) = made {
         !query_c(
             ctx,
             r#"select "id" from "invoice" where ("invoice"."order_id" = $1 and ("invoice"."kind" = 'tax_invoice' and "invoice"."status" = 'draft' and not exists (select 1 from "order" where "order"."id" = "invoice"."order_id" and "order"."status" = 'cancelled') and not exists (select 1 from "invoice" as done where done.order_id = "invoice"."order_id" and done.kind = 'tax_invoice' and done.status = 'issued' and (done.fulfillment_order_id is null or "invoice"."fulfillment_order_id" is null or done.fulfillment_order_id = "invoice"."fulfillment_order_id")))) limit 1"#,
-            &[&link.order_id],
+            &[&made],
         )
         .await?
         .is_empty()
+    } else {
+        false
     };
     let num_v = |d: &Option<(Option<String>, Option<DateTime<Utc>>, Option<DateTime<Utc>>)>| d.as_ref().map_or(V::Null, |d| V::obj().set("number", d.0.clone().map_or(V::Null, V::S)).build());
     Ok(V::obj()

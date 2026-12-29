@@ -12,10 +12,14 @@
 //! Differences from TS: the database is read for every parcel first (one after another), then
 //! the couriers are asked four parcels at a time, as `quoteInTurns` does.
 //!
-//! Hands back, before any courier is asked: an order with a Delivery options route saved at
-//! checkout while the app is on (`bookingContext` + `bookingPlan`, the rule pool, are not
-//! ported); whatever `shipFromFor` hands back. After: any courier adapter method api-rs has not
-//! ported (`CourierErr::Port`).
+//! An order with a Delivery options route saved at checkout while the app is on (29 Dec): booking.ts
+//! `bookingContext` (the parcel's own route, its option, the product route rules its items win)
+//! and `bookingPlan` (`rowRoute`, the rule pool, forced routes, `savedRouteRow`, the fallback by
+//! the option's strategy) mark the row "Chosen at checkout" and fill `checkout`.
+//!
+//! Hands back, before any courier is asked: a saved Delivery options config the engine types do
+//! not read, a `fulfillmentOrderId` that is not a uuid, whatever `shipFromFor` hands back. After:
+//! any courier adapter method api-rs has not ported (`CourierErr::Port`).
 use super::cc::{self, CourierErr};
 use super::sf_delivery::{self as engine, routes::routes_from_answers, CartItem, ProtectCard, ProviderAnswer, QuotedService, RouteSetting};
 use super::sf_delivery_db as db;
@@ -756,6 +760,10 @@ struct Prepared {
     query: Value,
     facts: Facts,
     pick: Option<Value>,
+    /// The app on and a route saved at checkout for this parcel.
+    booking: Option<Booking>,
+    /// `order.shippingPaise`: what the shopper was charged.
+    shipping_paise: f64,
 }
 
 /// `shipments.quote` `{ parcels: [...] }`.
@@ -778,12 +786,13 @@ pub async fn quote(ctx: &Ctx<'_>, i: In) -> R<V> {
     let now = chrono::Utc::now();
     let now_ms = now.timestamp_millis();
 
-    // A route saved at checkout while the app is on: `bookingPlan` decides, and it is not ported.
-    let saved_delivery = orders.iter().any(|o| o.get::<_, Option<Value>>(8).as_ref().and_then(|s| s.get("delivery")).is_some_and(|d| !d.is_null()));
+    // The Delivery options app on (`activeDeliveryConfig`): a route saved at checkout is booked
+    // through `bookingPlan` below.
     let tx = db::WTx::of(ctx);
-    if saved_delivery && db::active_delivery_config(&tx).await.map_err(dbe)?.is_some() {
-        return Err(Out::Fallback("delivery options: an order has a route saved at checkout (bookingPlan is not ported)".into()));
-    }
+    let active: Option<engine::DeliveryConfig> = match db::active_delivery_config(&tx).await.map_err(dbe)? {
+        Some(c) => Some(serde_json::from_value(c.to_value()).map_err(|e| Out::Fallback(format!("delivery config: {e}")))?),
+        None => None,
+    };
     let config = db::load_delivery_config(&tx).await.map_err(dbe)?.to_value();
 
     // `recentRefusals`.
@@ -864,7 +873,13 @@ pub async fn quote(ctx: &Ctx<'_>, i: In) -> R<V> {
         let facts = insurance_facts(ctx, &config, r.order_id, fo).await?;
         let shipping: Option<Value> = o.get(8);
         let pick = shipping.as_ref().and_then(|s| s.get("courier")).filter(|c| truthy(Some(c))).cloned();
-        prepared.push(Some(Prepared { req: r.clone(), order_id: r.order_id.to_string(), pincode, charged, origin, value, query: Value::Object(q), facts, pick }));
+        // `bookingContext`: only an order whose (parcel's) saved delivery names a route uses it.
+        let booking = match &active {
+            Some(cfg) => booking_context(ctx, cfg, r.order_id, fo, shipping.as_ref()).await?.filter(|b| truthy(b.delivery.get("route"))),
+            None => None,
+        };
+        let shipping_paise = n_of(cell(o, 7));
+        prepared.push(Some(Prepared { req: r.clone(), order_id: r.order_id.to_string(), pincode, charged, origin, value, query: Value::Object(q), facts, pick, booking, shipping_paise }));
     }
 
     // `quoteInTurns`: four parcels at a time, then once more alone for one that lost a list.
@@ -899,6 +914,25 @@ pub async fn quote(ctx: &Ctx<'_>, i: In) -> R<V> {
                 row.insert("insurance".into(), ins);
                 let cover = row_cover(&row, &p.facts, p.value);
                 row.insert("cover".into(), cover);
+                row
+            })
+            .collect();
+        // A route saved at checkout: the plan marks its row and names a fallback.
+        let mut checkout = V::Null;
+        let rows: Vec<Row> = if let Some(b) = &p.booking {
+            let plan = booking_plan(&rows, b, truthy(b.delivery.get("insured")));
+            checkout = V::J(checkout_of(b, p.shipping_paise, &plan));
+            rows.into_iter()
+                .map(|mut row| {
+                    if plan.chosen_key.is_some() && row.get("optionKey").map(js_text) == plan.chosen_key {
+                        row.insert("chosenAtCheckout".into(), Value::Bool(true));
+                    }
+                    row
+                })
+                .collect()
+        } else {
+            rows.into_iter()
+            .map(|mut row| {
                 if let Some(pick) = &p.pick {
                     let same_app = row.get("providerId").is_some_and(|v| Some(v) == pick.get("appId"));
                     let same_service = pick.get("serviceId").is_some_and(|s| row.get("serviceId") == Some(s));
@@ -908,7 +942,8 @@ pub async fn quote(ctx: &Ctx<'_>, i: In) -> R<V> {
                 }
                 row
             })
-            .collect();
+            .collect()
+        };
         results.push(
             V::obj()
                 .set("orderId", V::S(p.order_id))
@@ -916,11 +951,213 @@ pub async fn quote(ctx: &Ctx<'_>, i: In) -> R<V> {
                 .set("chargedWeightGrams", V::J(num(p.charged)))
                 .set("originPincode", V::S(p.origin))
                 .set("options", V::J(Value::Array(rows.into_iter().map(Value::Object).collect())))
-                .set("checkout", V::Null)
+                .set("checkout", checkout)
                 .build(),
         );
     }
     Ok(V::A(results))
+}
+
+// ---- a route saved at checkout (core shipping/delivery-options/booking.ts) ---------------------
+
+/// `BookingContext`: the saved route (the parcel's own merged in), its option, the product route
+/// rules the order's items win, and the route settings.
+struct Booking {
+    delivery: Map<String, Value>,
+    option: Option<engine::DeliveryOption>,
+    rules: Vec<engine::RouteRule>,
+    settings: Vec<RouteSetting>,
+}
+
+/// `parcelRouteOf`: the parcel entry stamped with its id, else by location (on hold with on hold).
+fn parcel_route_of<'a>(delivery: &'a Map<String, Value>, parcel: &(String, String, String)) -> Option<&'a Map<String, Value>> {
+    let routes: Vec<&Map<String, Value>> = delivery.get("parcels").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_object).collect()).unwrap_or_default();
+    let (id, location, status) = parcel;
+    let by_id = routes.iter().copied().find(|p| p.get("fulfillmentOrderId").and_then(Value::as_str) == Some(id.as_str()));
+    let here: Vec<&Map<String, Value>> = routes.iter().copied().filter(|p| p.get("locationId").and_then(Value::as_str) == Some(location.as_str())).collect();
+    let on_hold = Value::Bool(status == "on_hold");
+    by_id.or_else(|| here.iter().copied().find(|p| p.get("onHold") == Some(&on_hold))).or_else(|| here.first().copied())
+}
+
+/// `deliveryForParcel`: the order's route with the parcel's own entry spread over it.
+fn delivery_for_parcel(delivery: Map<String, Value>, parcel: Option<&(String, String, String)>) -> Map<String, Value> {
+    let has_parcels = delivery.get("parcels").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
+    let Some(parcel) = parcel.filter(|_| has_parcels) else { return delivery };
+    let Some(own) = parcel_route_of(&delivery, parcel).cloned() else { return delivery };
+    let mut out = delivery;
+    for (k, v) in own {
+        if !matches!(k.as_str(), "locationId" | "onHold" | "fulfillmentOrderId") {
+            out.insert(k, v);
+        }
+    }
+    out
+}
+
+/// `bookingContext(tx, storeId, orderId, fulfillmentOrderId)` with the app on (`config` is
+/// `activeDeliveryConfig`). None when the order saved no delivery route object.
+async fn booking_context(ctx: &Ctx<'_>, config: &engine::DeliveryConfig, order: Uuid, parcel: Option<&str>, shipping: Option<&Value>) -> R<Option<Booking>> {
+    let found = match parcel {
+        Some(p) => {
+            let p = Uuid::parse_str(p).map_err(|_| Out::Fallback("fulfillmentOrderId is not a uuid".into()))?;
+            query_c(ctx, r#"select "id", "location_id", "status" from "fulfillment_order" where ("fulfillment_order"."id" = $1 and "fulfillment_order"."order_id" = $2)"#, &[&p, &order])
+                .await?
+                .first()
+                .map(|r| (r.get::<_, Uuid>(0).to_string(), r.get::<_, Uuid>(1).to_string(), r.get::<_, String>(2)))
+        }
+        None => None,
+    };
+    // `orderDeliveryRoute`: `shipping?.delivery ?? null`.
+    let Some(delivery) = shipping.and_then(|s| s.get("delivery")).and_then(Value::as_object).cloned() else { return Ok(None) };
+    let delivery = delivery_for_parcel(delivery, found.as_ref());
+    let lines = query_c(ctx, r#"select "variant"."id" from "order_line" inner join "variant" on "variant"."id" = "order_line"."variant_id" where "order_line"."order_id" = $1"#, &[&order]).await?;
+    let ids: Vec<Uuid> = lines.iter().map(|r| r.get(0)).collect();
+    let tx = db::WTx::of(ctx);
+    let items: Vec<CartItem> = db::cart_item_facts(&tx, &ids).await.map_err(dbe)?.iter().map(|j| serde_json::from_value(j.to_value())).collect::<Result<_, _>>().map_err(|e| Out::Fallback(format!("cart item facts: {e}")))?;
+    let option_id = delivery.get("optionId").and_then(Value::as_str);
+    let option = option_id.and_then(|id| config.options.iter().find(|o| o.id == id)).cloned();
+    // An order from before the app (or on zone rates) still follows rules meant for every option.
+    let rules: Vec<engine::RouteRule> = match &option {
+        Some(o) => engine::rules::match_rules(&config.rules, &o.id, &items).winners.into_iter().cloned().collect(),
+        None => {
+            let all: Vec<engine::RouteRule> = config.rules.iter().filter(|r| r.option_ids.as_str() == Some("all")).cloned().collect();
+            engine::rules::match_rules(&all, "", &items).winners.into_iter().cloned().collect()
+        }
+    };
+    Ok(Some(Booking { delivery, option, rules, settings: config.route_settings.clone() }))
+}
+
+/// JS `x === null` on a row field (a missing field is `undefined`).
+fn is_null(v: Option<&Value>) -> bool {
+    matches!(v, Some(Value::Null))
+}
+
+/// JS `x ?? fallback` on a row field.
+fn or_else<'a>(v: Option<&'a Value>, fallback: Option<&'a Value>) -> Option<&'a Value> {
+    v.filter(|x| !x.is_null()).or(fallback)
+}
+
+/// `rowRoute`: a Create shipment rate row as a route.
+fn row_route(row: &Row, settings: &[RouteSetting]) -> Option<engine::routes::Route> {
+    let text = |v: Option<&Value>| v.map(js_text);
+    let provider_name = text(row.get("providerName")).unwrap_or_default();
+    let answer = ProviderAnswer {
+        provider_id: text(row.get("providerId")).unwrap_or_default(),
+        provider_label: provider_name.clone(),
+        status: "ok".into(),
+        source: "live".into(),
+        ms: None,
+        error: None,
+        serviceable: Some(row.get("problem").and_then(Value::as_str) != Some("not_serviceable")),
+        not_served: None,
+        services: vec![QuotedService {
+            service_id: or_else(row.get("serviceId"), None).map(js_text).unwrap_or_default(),
+            service_label: or_else(row.get("serviceLabel"), None).map(js_text).unwrap_or(provider_name),
+            carrier: or_else(row.get("carrier"), None).map(js_text),
+            price_paise: f(row.get("pricePaise")),
+            cod_price_paise: None,
+            insurance_paise: None,
+            min_transit_days: f(row.get("minTransitDays")),
+            max_transit_days: f(row.get("maxTransitDays")),
+            cod_available: row.get("codAvailable").and_then(Value::as_bool),
+        }],
+    };
+    routes_from_answers(&[answer], settings, 500.0).into_iter().next()
+}
+
+/// `BookingPlan` (without `allowedKeys`, which quoting does not show).
+#[derive(Debug, PartialEq)]
+struct Plan {
+    chosen_key: Option<String>,
+    /// None: `undefined` (left out of the JSON).
+    chosen_problem: Option<Value>,
+    fallback_key: Option<String>,
+}
+
+/// `savedRouteRow`: the saved route's exact service row, else that courier's plain row.
+fn saved_route_row(rows: &[Row], key: Option<&str>, provider: Option<&str>) -> Option<usize> {
+    rows.iter()
+        .position(|r| {
+            let sid = or_else(r.get("serviceId"), None).map(js_text).unwrap_or_default();
+            key.is_some_and(|k| format!("{}:{sid}", r.get("providerId").map(js_text).unwrap_or_default()) == k)
+        })
+        .or_else(|| rows.iter().position(|r| is_null(r.get("serviceId")) && r.get("providerId").and_then(Value::as_str).is_some_and(|p| Some(p) == provider)))
+}
+
+/// `bookingPlan(rows, ctx, { insured })`.
+fn booking_plan(rows: &[Row], b: &Booking, insured: bool) -> Plan {
+    let candidates: Vec<(usize, engine::routes::Route)> = rows.iter().enumerate().filter_map(|(k, row)| row_route(row, &b.settings).map(|r| (k, r))).collect();
+    let routes: Vec<engine::routes::Route> = candidates.iter().map(|c| c.1.clone()).collect();
+    let matching: Vec<&engine::RouteRule> = b.rules.iter().collect();
+    let pool = engine::rules::rule_pool(&matching, &routes, &[]);
+    let speed = b.option.as_ref().map(|o| o.speed.as_str());
+    let forced = pool.default_route.as_ref().filter(|d| d.2).map(|d| d.0.clone());
+    let is_forced = |r: &engine::routes::Route| forced.as_ref().is_some_and(|s| engine::routes::selector_matches(r, s));
+    let allowed: Vec<&(usize, engine::routes::Route)> = candidates
+        .iter()
+        .filter(|(k, route)| {
+            let row = &rows[*k];
+            is_null(row.get("problem"))
+                && !truthy(row.get("ownAccount"))
+                && engine::rules::pool_allows(&pool, route)
+                && (!insured || route.insures)
+                && (speed != Some("express") || route.speed == "express" || is_forced(route))
+        })
+        .collect();
+    let forced_keys: Vec<usize> = allowed.iter().filter(|(_, r)| is_forced(r)).map(|(k, _)| *k).collect();
+    let saved = b.delivery.get("route").filter(|r| !r.is_null());
+    let key_of = |k: usize| rows[k].get("optionKey").map(js_text);
+    let chosen = saved.and_then(|s| saved_route_row(rows, s.get("key").and_then(Value::as_str), s.get("providerId").and_then(Value::as_str)));
+    let chosen_ok = chosen.filter(|&k| is_null(rows[k].get("problem")));
+    let strategy = b.option.as_ref().map_or("cheapest", |o| o.strategy.as_str());
+    let price = |k: usize| f(rows[k].get("pricePaise")).unwrap_or(9_007_199_254_740_991.0);
+    let by = |k: usize| or_else(rows[k].get("deliveryBy"), None).map(js_text).unwrap_or_else(|| "9999".into());
+    // Rows the rules allow, the saved one aside, forced first, then by the option's strategy.
+    let mut ranked: Vec<usize> = allowed.iter().map(|(k, _)| *k).filter(|k| Some(*k) != chosen).collect();
+    ranked.sort_by(|&a, &b| {
+        let fa = !forced_keys.contains(&a);
+        let fb = !forced_keys.contains(&b);
+        fa.cmp(&fb).then_with(|| {
+            let p = || price(a).partial_cmp(&price(b)).unwrap_or(std::cmp::Ordering::Equal);
+            if strategy == "fastest" { by(a).cmp(&by(b)).then_with(p) } else { p() }
+        })
+    });
+    let forced_pick = if saved.is_none() { ranked.iter().copied().find(|k| forced_keys.contains(k)) } else { None };
+    let chosen_problem = if saved.is_none() || chosen_ok.is_some() {
+        Some(Value::Null)
+    } else {
+        match chosen {
+            Some(k) => or_else(rows[k].get("problemDetail"), rows[k].get("problem")).cloned(),
+            None => Some(json!("not_offered")),
+        }
+    };
+    Plan {
+        chosen_key: chosen_ok.or(forced_pick).and_then(key_of),
+        chosen_problem,
+        fallback_key: if saved.is_some() && chosen_ok.is_none() { ranked.first().copied().and_then(key_of) } else { None },
+    }
+}
+
+/// The result's `checkout`: the saved route, what the shopper paid and the plan.
+fn checkout_of(b: &Booking, charged: f64, plan: &Plan) -> Value {
+    let mut m = Map::new();
+    let route = b.delivery.get("route");
+    let mut put = |k: &str, v: Option<&Value>| {
+        if let Some(v) = v {
+            m.insert(k.into(), v.clone());
+        }
+    };
+    put("optionName", b.delivery.get("optionName"));
+    put("carrier", route.and_then(|r| r.get("carrier")));
+    put("serviceLabel", route.and_then(|r| r.get("serviceLabel")));
+    put("providerId", route.and_then(|r| r.get("providerId")));
+    put("insured", b.delivery.get("insured"));
+    m.insert("chargedPaise".into(), num(charged));
+    m.insert("chosenKey".into(), plan.chosen_key.clone().map_or(Value::Null, Value::String));
+    if let Some(p) = &plan.chosen_problem {
+        m.insert("problem".into(), p.clone());
+    }
+    m.insert("fallbackKey".into(), plan.fallback_key.clone().map_or(Value::Null, Value::String));
+    Value::Object(m)
 }
 
 fn cell_json(v: V) -> Value {
@@ -944,6 +1181,57 @@ mod tests {
         m.insert("problem".into(), problem.map_or(Value::Null, |p| json!(p)));
         m.insert("badges".into(), json!([]));
         m
+    }
+
+    fn booking(delivery: Value) -> Booking {
+        Booking { delivery: delivery.as_object().unwrap().clone(), option: None, rules: vec![], settings: vec![] }
+    }
+
+    fn svc(provider: &str, service: Option<&str>, label: &str, price: f64, problem: Option<&str>) -> Row {
+        let mut m = row(provider, Some(price), None, problem);
+        m.insert("optionKey".into(), json!(service.map_or(provider.to_string(), |s| format!("{provider}:{s}"))));
+        m.insert("providerName".into(), json!(provider));
+        m.insert("serviceId".into(), service.map_or(Value::Null, |s| json!(s)));
+        m.insert("serviceLabel".into(), json!(label));
+        m.insert("carrier".into(), Value::Null);
+        m
+    }
+
+    #[test]
+    fn booking_plan_follows_ts() {
+        let rows = vec![svc("delhivery", Some("S"), "Surface", 9000.0, Some("not_serviceable")), svc("delhivery", Some("E"), "Express", 12000.0, None), svc("dtdc", Some("X"), "Express", 8000.0, None)];
+        // The saved route cannot be booked: its reason, and the cheapest allowed row as the fallback.
+        let b = booking(json!({ "optionId": "o1", "optionName": "Standard", "insured": false, "route": { "key": "delhivery:S", "providerId": "delhivery", "carrier": "Delhivery", "serviceLabel": "Surface" } }));
+        let p = booking_plan(&rows, &b, false);
+        assert_eq!(p, Plan { chosen_key: None, chosen_problem: Some(json!("not_serviceable")), fallback_key: Some("dtdc:X".into()) });
+        // Bookable: chosen, no fallback.
+        let b = booking(json!({ "route": { "key": "delhivery:E", "providerId": "delhivery" } }));
+        assert_eq!(booking_plan(&rows, &b, false), Plan { chosen_key: Some("delhivery:E".into()), chosen_problem: Some(Value::Null), fallback_key: None });
+        // Not among the rows: not offered. A plain row of the same courier stands in for its service.
+        let b = booking(json!({ "route": { "key": "bluedart:A", "providerId": "bluedart" } }));
+        assert_eq!(booking_plan(&rows, &b, false).chosen_problem, Some(json!("not_offered")));
+        let plain = vec![svc("delhivery", None, "Delhivery", 7000.0, None)];
+        let b = booking(json!({ "route": { "key": "delhivery:S", "providerId": "delhivery" } }));
+        assert_eq!(booking_plan(&plain, &b, false).chosen_key.as_deref(), Some("delhivery"));
+        // The checkout block keeps the saved route's words and what the shopper paid.
+        let b = booking(json!({ "optionName": "Standard", "insured": true, "route": { "key": "delhivery:E", "providerId": "delhivery", "carrier": "Delhivery", "serviceLabel": "Express" } }));
+        let plan = booking_plan(&rows, &b, true);
+        let c = checkout_of(&b, 9900.0, &plan);
+        assert_eq!(c["chargedPaise"], json!(9900));
+        assert_eq!(c["serviceLabel"], json!("Express"));
+        assert_eq!(c["chosenKey"], json!("delhivery:E"));
+    }
+
+    #[test]
+    fn parcel_route_wins_over_the_order() {
+        let d = json!({ "optionId": "o1", "route": { "key": "a:1" }, "parcels": [{ "locationId": "L1", "onHold": false, "route": { "key": "b:2" } }, { "locationId": "L2", "onHold": true, "fulfillmentOrderId": "F2", "route": { "key": "c:3" } }] });
+        let d = d.as_object().unwrap().clone();
+        let merged = delivery_for_parcel(d.clone(), Some(&("F9".into(), "L1".into(), "open".into())));
+        assert_eq!(merged["route"]["key"], json!("b:2"));
+        assert!(merged.get("locationId").is_none());
+        let merged = delivery_for_parcel(d.clone(), Some(&("F2".into(), "L1".into(), "open".into())));
+        assert_eq!(merged["route"]["key"], json!("c:3"));
+        assert_eq!(delivery_for_parcel(d, None)["route"]["key"], json!("a:1"));
     }
 
     #[test]
