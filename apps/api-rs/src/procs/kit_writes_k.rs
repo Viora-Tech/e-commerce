@@ -1504,7 +1504,7 @@ const MAX_VARIANTS: usize = 100;
 
 /// `parseCsv`: RFC 4180 split (quoted fields hold commas, newlines and doubled quotes); rows of
 /// blank cells only are dropped.
-fn parse_csv(text: &str) -> Vec<Vec<String>> {
+pub(super) fn parse_csv(text: &str) -> Vec<Vec<String>> {
     let source = text.strip_prefix('\u{feff}').unwrap_or(text);
     let chars: Vec<char> = source.chars().collect();
     let (mut rows, mut row, mut field, mut quoted) = (Vec::new(), Vec::new(), String::new(), false);
