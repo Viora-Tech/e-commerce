@@ -552,7 +552,7 @@ pub(super) async fn ai_settings(ctx: &Ctx<'_>) -> R<(String, Value, String, f64)
 }
 
 /// `parseFeatureToggles(features)[feature]`.
-fn feature_on(features: &Value, feature: &str) -> bool {
+pub(super) fn feature_on(features: &Value, feature: &str) -> bool {
     let empty = Map::new();
     let src = features.as_object().unwrap_or(&empty);
     if feature == "assistant" && src.get("assistant").is_none() && src.get("askStore") == Some(&Value::Bool(false)) {
@@ -626,7 +626,7 @@ fn rint(r: &Reply) -> Option<i64> {
 }
 
 /// `checkAiAvailable`'s burst limit: one hit on `ratelimit:ai:<store>` (20 per 5 minutes).
-async fn burst(ctx: &Ctx<'_>) -> R<(String, String)> {
+pub(super) async fn burst(ctx: &Ctx<'_>) -> R<(String, String)> {
     let rd = ctx.redis.ok_or_else(|| back("no REDIS_URL (AI burst limit)"))?;
     let (limit, window) = (20i64, 5 * 60_000i64);
     let now = chrono::Utc::now().timestamp_millis();
