@@ -264,10 +264,10 @@ pub fn stream_body(p: &Provider, model: &str, instructions: &str, messages: &[Ms
             "model": model,
             "max_tokens": max_tokens,
             "temperature": js_num(temperature),
+            "messages": or_messages(instructions, messages)?,
             "tools": tools.iter().map(|t| json!({ "type": "function", "function": { "name": t.name, "description": t.description, "parameters": t.schema } })).collect::<Vec<_>>(),
             "tool_choice": "auto",
             "stream": true,
-            "messages": or_messages(instructions, messages)?,
         }),
     })
 }
