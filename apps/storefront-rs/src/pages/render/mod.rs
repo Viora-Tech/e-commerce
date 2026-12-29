@@ -693,6 +693,11 @@ async fn render_in(
     if !rs_page && prefs.pointer("/delivery/plainHtml") != Some(&Json::Bool(true)) {
         skip!("switch-off");
     }
+    // Preferences > Sale prices: "Lowest price in the last 30 days" under a sale price is not
+    // drawn here yet; Next draws such a store's product pages (`withLowestPrices`).
+    if matches!(kind, Kind::Product(_)) && prefs.pointer("/pricing/lowestPrice30Days") == Some(&Json::Bool(true)) {
+        skip!("lowest-price-30d");
+    }
     // Our widgets, drawn by the island's modules (`parseMarketSettings`: a broken value is the default).
     let suggest_market = match prefs.pointer("/markets") {
         Some(Json::Object(m)) => match m.get("suggestMarket") {

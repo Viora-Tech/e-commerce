@@ -35,6 +35,12 @@ export type PlainVariant = {
   preorder: boolean
   /** Pre-order units left under the limit, beyond stock (`preorderRoom`); null when unlimited. */
   preorderRoom: number | null
+  /**
+   * Lowest price in the 30 days before the current price began, only while the store's
+   * Preferences > Sale prices switch is on (`withLowestPrices`); absent otherwise. The Rust
+   * storefront hands such a product page back to Next, so it never fills this.
+   */
+  lowest30dPaise?: number | undefined
 }
 
 export type PlainProduct = {

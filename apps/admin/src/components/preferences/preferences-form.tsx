@@ -22,6 +22,7 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { routes } from '@/lib/routes'
 import HonoProductCard from './hono-product-card'
+import LowestPriceCard from './lowest-price-card'
 import PreferencesRelated from './preferences-related'
 import PreferencesSection from './preferences-section'
 import PreferencesTracking from './preferences-tracking'
@@ -61,7 +62,7 @@ function validate(form: StorePreferences): Errors {
  * Online Store › Preferences, as Shopify's: the slim "‹ Online Store / Preferences" bar, one
  * centred column with Store access, Social sharing image and SEO (with our search engine
  * switches in Shopify's inner box), Spam protection and the Save button; then our own settings
- * below the rule (storefront speed, product feeds, site verification, consent, tags, links).
+ * below the rule (storefront speed, product feeds, sale prices, site verification, consent, tags, links).
  */
 export default function PreferencesForm({
   initial,
@@ -275,6 +276,11 @@ export default function PreferencesForm({
           saved={saved.feeds.products}
           onChange={(products) => patch('feeds', { products })}
           storefrontOrigin={storefrontOrigin}
+        />
+
+        <LowestPriceCard
+          checked={form.pricing.lowestPrice30Days}
+          onChange={(lowestPrice30Days) => patch('pricing', { lowestPrice30Days })}
         />
 
         <PreferencesSection

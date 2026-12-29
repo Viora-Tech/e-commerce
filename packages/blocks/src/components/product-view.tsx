@@ -242,6 +242,7 @@ function ProductViewBody({
                 variantId={variant.id}
                 percentBadge
                 showSaving={s.showSaving}
+                lowest30dPaise={variant.lowest30dPaise}
               />
               {/* Indian GST is inside rupee prices; an export price abroad carries none (#210). */}
               {s.showTaxNote && !abroadPrices ? (

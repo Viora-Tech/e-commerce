@@ -127,6 +127,15 @@ const EditorChoiceSchema = z.object({
   engine: z.enum(['puck', 'own']).default('puck'),
 })
 
+/**
+ * Sale prices. `lowestPrice30Days` (off by default, per store): beside a sale price (a compare at
+ * price above the price), the product page adds "Lowest price in the last 30 days: Rs X", the
+ * EU Omnibus rule's prior price, from the variant's price history (`catalog/lowest-price.ts`).
+ */
+const PricingSchema = z.object({
+  lowestPrice30Days: z.boolean().default(false),
+})
+
 export const StorePreferencesSchema = z.object({
   seo: SeoSchema.prefault({}),
   password: PasswordSchema.prefault({}),
@@ -136,6 +145,7 @@ export const StorePreferencesSchema = z.object({
   delivery: DeliverySchema.prefault({}),
   feeds: FeedsSchema.prefault({}),
   editor: EditorChoiceSchema.prefault({}),
+  pricing: PricingSchema.prefault({}),
 })
 export type StorePreferences = z.infer<typeof StorePreferencesSchema>
 

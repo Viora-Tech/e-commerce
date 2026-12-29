@@ -2,7 +2,7 @@ import { mainProductSettings, variantOnPreorder } from '@commerce/blocks'
 import { ProductOffers, QuantityBreakCards } from '@commerce/blocks/app-parts'
 import { ProductView, ReviewsWidget } from '@commerce/blocks/parts'
 import { mainProductRichtext, productFieldsRichtext } from '@commerce/blocks/richtext-node'
-import { loadProductPageExtras } from '@commerce/core'
+import { loadProductPageExtras, withLowestPrices } from '@commerce/core'
 import { seoProse, seoSnippet } from '@commerce/core/catalog'
 import { isAbroad } from '@commerce/core/checkout-address'
 import { productOfferPolicies } from '@commerce/core/offer-policies'
@@ -113,12 +113,19 @@ function withDepositPolicy(product: ProductDetail, policy: PreorderStoreSettings
 const loadProduct = cache((storeId: string, handle: string) =>
   storeRead(storeId, `product-page|${handle}`, async (tx) => {
     const [s] = await tx
-      .select({ name: store.name, currency: store.currency, preorder: store.preorder })
+      .select({
+        name: store.name,
+        currency: store.currency,
+        preorder: store.preorder,
+        preferences: store.preferences,
+      })
       .from(store)
       .where(eq(store.id, storeId))
     const policy = parsePreorderStoreSettings(s?.preorder)
-    const found = await getProductByHandle(tx, handle, policy.note)
-    if (!found) return null
+    const loaded = await getProductByHandle(tx, handle, policy.note)
+    if (!loaded) return null
+    // Preferences > Sale prices: each variant's lowest price in the last 30 days, when on.
+    const found = await withLowestPrices(tx, loaded, s?.preferences)
     const seo = await getProductSeo(tx, found.id)
     const product = withDepositPolicy(found, policy)
     const text = richTextToPlainText(parseRichText(product.description))

@@ -2199,6 +2199,13 @@
       "when": 1800000000000,
       "tag": "0329_custom_forms",
       "breakpoints": true
+    },
+    {
+      "idx": 314,
+      "version": "7",
+      "when": 1800100000000,
+      "tag": "0330_variant_price_history",
+      "breakpoints": true
     }
   ]
 }
