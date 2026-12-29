@@ -70,8 +70,9 @@ import { clientIp, rateLimited } from './rate-limit'
 import { requestStoreId } from './request-store'
 import { checkoutParcels, estimateForPincode, storeCourierQuoter } from './shipping'
 import { storeSignIn } from './sign-in-methods'
-import { cartLineFromRust } from './storefront-rs/cart'
 import { inStore } from './store-context'
+import { cartLineFromRust } from './storefront-rs/cart'
+import { finishPlaceShadow, startPlaceShadow } from './storefront-rs/place-shadow'
 
 const CHECKOUT_CART_RULE = { limit: 10, windowMs: 60_000 }
 const CHECKOUT_IP_RULE = { limit: 30, windowMs: 60_000 }
@@ -399,7 +400,7 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
         return refused
       }
       const { provider, fallbacks, giftCardIds } = ready
-      return placeOrderAndPay(db(), storeId, {
+      const input: Parameters<typeof placeOrderAndPay>[2] = {
         cartId,
         marketId,
         paymentProvider: provider,
@@ -441,7 +442,15 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
             countryCode,
           },
         },
-      })
+      }
+      // Shadow (off unless STOREFRONT_RS_PLACE_SHADOW=1): Rust's plan for the same input, asked
+      // now and compared after the response; it never waits on, slows or fails the order.
+      const shadow = startPlaceShadow(input)
+      const order = await placeOrderAndPay(db(), storeId, input)
+      if (shadow && !order.replayed) {
+        after(() => finishPlaceShadow(shadow, storeId, order.orderId))
+      }
+      return order
     })
     .catch(async (err: unknown): Promise<NonNullable<CheckoutResult>> => {
       const repeat = repeatCheckoutResult(err, me?.id ?? null, locale)
