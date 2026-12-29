@@ -980,7 +980,7 @@ mod tests {
     /// One grid cell drawn with the live card tree (as the Results grid draws it: 3 columns, 2 on
     /// a phone), and the blocks it handed back.
     fn cell(p: CardProduct) -> (String, Vec<String>) {
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: None };
         let cx = Cx { page: &page, card: None };
         let mut out = String::new();
         let tree = card_tree();
@@ -1005,7 +1005,7 @@ mod tests {
 
     #[test]
     fn grid_wrapper_matches_next() {
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: None };
         let mut out = String::new();
         product_grid(Some(&json!([])), &[CardProduct::default()], 3.0, "2", 16.0, Some(8.0), Some(4.0), Cx { page: &page, card: None }, &mut out);
         assert_eq!(
@@ -1106,7 +1106,7 @@ mod tests {
     #[test]
     fn rating_and_swatches_markup() {
         let product = CardProduct { title: "X".into(), handle: "x".into(), rating: Some((4.666666666666667, 3)), swatches: Some(vec!["Navy Blue".into(), "Zinc".into()]), ..Default::default() };
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: None };
         let scope = Scope { product: &product, in_card: true, ratio: "square".into(), radius: "theme".into(), boxed: false, sizes: SIZES_DEFAULT.into() };
         let cx = Cx { page: &page, card: Some(&scope) };
         let mut out = String::new();

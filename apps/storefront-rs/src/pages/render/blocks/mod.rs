@@ -16,8 +16,12 @@
 //! the box `leafBox` gives it, and `_showOn` wraps it in `onItsScreens`' div.
 pub mod browse;
 pub mod card;
+pub mod cart;
 pub mod card_data;
 pub mod chrome;
+pub mod content;
+pub mod content_kit;
+pub mod content_data;
 pub mod footer;
 pub mod footer_leaves;
 pub mod footer_popup;
@@ -41,6 +45,7 @@ pub mod product_emi;
 pub mod product_parts;
 pub mod product_script;
 pub mod scheme;
+pub mod search;
 
 use html::{esc, leaf_box, Style};
 use serde_json::Value as Json;
@@ -160,6 +165,8 @@ pub struct Page<'a> {
     pub product: Option<&'a crate::pages::render::main_product::load::Loaded>,
     /// The page's market when it shows another currency or adjusts rupees (`useMarketPricing`).
     pub pricing: Option<&'a crate::pages::data::pricing::MarketPricing>,
+    /// A content page's, blog's or blog post's data, and what its blocks load (`content.rs`).
+    pub content: Option<&'a content::Content>,
 }
 
 /// The render context of one block: the page, and the product card it sits in (if any).
@@ -192,7 +199,7 @@ pub struct Writer {
 }
 
 fn writer(kind: &str) -> Option<Writer> {
-    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind))
+    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind)).or_else(|| content_kit::writer(kind)).or_else(|| cart::writer(kind)).or_else(|| search::writer(kind))
 }
 
 /// `isHiddenBlock`.
@@ -435,6 +442,7 @@ pub fn document_parts(
         scripts.push(product::script_body(&[template_items], p, &chrome.product, money_format));
         scripts.push(product_below::script_body(&[template_items], p, &chrome.below, money_format));
     }
+    scripts.push(content_kit::script_body(&[template_items]));
     scripts.push(header::script(&client));
     scripts.push(footer::script_body(&[header_items, footer_items]));
     super::document::BlocksParts { head, html_attrs: emi_root_attrs(theme), scripts: scripts.into_iter().filter(|s| !s.is_empty()).collect() }
@@ -446,7 +454,7 @@ mod tests {
     use serde_json::json;
 
     fn render(item: Json) -> (String, Vec<String>) {
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: None };
         let mut out = String::new();
         draw(&item, Cx { page: &page, card: None }, &mut out);
         let skips = page.skips.borrow().clone();
