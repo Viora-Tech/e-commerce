@@ -20,6 +20,7 @@ export default function Price({
   variantId,
   variants,
   showFrom = true,
+  lowest30dPaise,
 }: {
   /** Null: the merchant listed the item before setting a price (#913). */
   pricePaise: number | null
@@ -37,6 +38,12 @@ export default function Price({
   variants?: readonly { id: string; pricePaise: number }[] | undefined
   /** Off: the lowest price alone, without the word. */
   showFrom?: boolean | undefined
+  /**
+   * The variant's lowest price in the 30 days before its sale price began, set only while the
+   * store shows it (Preferences > Sale prices): a line under a rupee sale price. A market price
+   * (converted or a catalog's) has no such history, so it never shows there.
+   */
+  lowest30dPaise?: number | null | undefined
 }) {
   // Hooks
   const formatPaise = useFormatPaise()
@@ -100,6 +107,9 @@ export default function Price({
                   : Math.round((1 - pricePaise / (mrpPaise ?? pricePaise)) * 100)
               }%`}
             </span>
+          ) : null}
+          {lowest30dPaise != null && !pricing ? (
+            <span className="price__lowest">{copy.lowest30Days(formatPaise(lowest30dPaise))}</span>
           ) : null}
         </>
       ) : null}

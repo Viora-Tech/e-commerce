@@ -6,4 +6,9 @@ export const priceContent = {
   from: (price: string) => `From ${price}`,
   /** The saving beside the struck-through MRP. */
   save: (amount: string) => `Save ${amount}`,
+  /**
+   * Under a sale price while the store's "Lowest price in the last 30 days" is on (Preferences >
+   * Sale prices): the variant's lowest price in the 30 days before the sale price began.
+   */
+  lowest30Days: (price: string) => `Lowest price in the last 30 days: ${price}`,
 } as const

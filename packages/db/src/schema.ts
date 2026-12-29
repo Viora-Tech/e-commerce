@@ -698,6 +698,27 @@ export const variant = pgTable(
 )
 
 /**
+ * A variant's price over time (0330), for "Lowest price in the last 30 days" beside a sale price
+ * (Preferences > Sale prices, `pricing.lowestPrice30Days`). One row per price it had, written by
+ * the `variant_price_history_note` trigger on `variant`, so no write path records it itself.
+ * Read through the SQL function `variant_lowest_prior_price(variant_id)`
+ * (`@commerce/core` catalog/lowest-price.ts).
+ */
+export const variantPriceHistory = pgTable(
+  'variant_price_history',
+  {
+    id: id(),
+    storeId: storeId(),
+    variantId: uuid('variant_id')
+      .notNull()
+      .references(() => variant.id, { onDelete: 'cascade' }),
+    pricePaise: integer('price_paise').notNull(),
+    changedAt: timestamp('changed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('variant_price_history_variant_changed').on(t.variantId, t.changedAt)],
+)
+
+/**
  * Made from other items (0290): a bundle or kit variant is made from these component variants
  * (any product of the store), `quantity` of each per unit sold. Its own `inventory_level` rows
  * are a read-only mirror of min over components of floor(component available / quantity),

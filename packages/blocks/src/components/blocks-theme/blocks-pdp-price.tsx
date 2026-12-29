@@ -57,6 +57,7 @@ export default function BlocksPdpPrice({
           variantId={variant.id}
           percentBadge={showCompare}
           showSaving={showSaving}
+          lowest30dPaise={showCompare ? variant.lowest30dPaise : null}
         />
       </div>
       {showTaxNote ? <p className={`m-0 ${PDP_PRICE.tax}`}>{copy.ui.taxNote}</p> : null}

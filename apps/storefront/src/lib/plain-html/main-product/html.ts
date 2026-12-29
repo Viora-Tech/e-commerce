@@ -279,7 +279,12 @@ function price(c: Ctx, v: PlainVariant): string {
     ? `<span class="price__save">${esc(priceContent.save(c.money(mrp - p)))}</span>`
     : ''
   const pct = Math.round((1 - p / (mrp ?? p)) * 100)
-  return `<div class="price price--on-sale">${current}<span class="price__compare"><s>${esc(c.money(mrp))}</s></span>${save}<span class="badge badge--sale price__badge">${esc(`−${pct}%`)}</span></div>`
+  // Preferences > Sale prices: the lowest price in the last 30 days, rupee prices only.
+  const lowest =
+    v.lowest30dPaise != null
+      ? `<span class="price__lowest">${esc(priceContent.lowest30Days(c.money(v.lowest30dPaise)))}</span>`
+      : ''
+  return `<div class="price price--on-sale">${current}<span class="price__compare"><s>${esc(c.money(mrp))}</s></span>${save}<span class="badge badge--sale price__badge">${esc(`−${pct}%`)}</span>${lowest}</div>`
 }
 
 // ---- UPI offer (`ProductPaymentSignals`) ----

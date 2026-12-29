@@ -222,6 +222,16 @@ breaks work, not the SEO change. In cmd, set the flag as `set "STOREFRONT_PLAIN_
 `set X=1 && …`, the value keeps a trailing space and the policy and product pages fall back to
 React.
 
+## Lowest price in the last 30 days (29 Dec)
+
+Preferences > Sale prices (`pricing.lowestPrice30Days`, off by default) adds "Lowest price in the
+last 30 days: Rs X" under a sale price on the product page (Next: React `Price` and the plain
+box `lib/plain-html/main-product/html.ts`; history from migration 0330). Rust does not draw the
+line yet: while the switch is on, a product page hands back with `lowest-price-30d` and Next
+draws it (plain or React). With the switch off nothing changes on either side. To port: read
+`variant_lowest_prior_price(id)` per variant and add the `price__lowest` span in
+`main_product/html.rs` and the Blocks `product_parts.rs` price.
+
 ## Waimers hand-backs and own sections (25 Dec)
 
 Sweep of every page of the local Waimers copy (Next with `STOREFRONT_PLAIN_MORE=1`):
