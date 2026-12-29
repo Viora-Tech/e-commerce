@@ -189,7 +189,7 @@ const TILE: &str = "grid size-[2.125rem] shrink-0 place-items-center rounded-[ca
 const DOT: &str = "absolute right-px bottom-px size-3 rounded-full bg-[#1f9254] shadow-[0_0_0_0.1875rem_var(--background)] motion-safe:animate-pulse";
 
 /// `BlocksIcon` on the live store (no design-mode block id).
-fn blocks_icon(p: &Props) -> String {
+pub(super) fn blocks_icon(p: &Props) -> String {
     let name = s(p, "icon").unwrap_or("");
     let Some(body) = glyphs().get("icons").and_then(|i| i.get(name)).and_then(Json::as_str) else { return String::new() };
     let (plate, dot, disc, tile, square, accent, muted) = (yes(p, "plate"), yes(p, "dot"), yes(p, "disc"), yes(p, "tile"), yes(p, "square"), yes(p, "accent"), yes(p, "muted"));
