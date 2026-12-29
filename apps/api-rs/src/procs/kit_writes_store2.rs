@@ -766,7 +766,17 @@ pub(super) async fn courier_test(ctx: &Ctx<'_>, raw: &Map<String, Value>, provid
                 return Ok(no(msg));
             }
         }
-        Ok(V::obj().set("ok", true).set("message", format!("Connected - {label} serves {pincode}.")).build())
+        // RapidShyp and Shipway also list their pickup places; a failure there never fails the
+        // test (`.catch(() => undefined)`), and an empty list is left out.
+        let mut answer = V::obj().set("ok", true).set("message", format!("Connected - {label} serves {pincode}."));
+        if provider.has("listPickupLocations") {
+            if let Ok(list) = provider.list_pickup_locations().await {
+                if !list.is_empty() {
+                    answer = answer.set("pickupLocations", V::J(Value::Array(list)));
+                }
+            }
+        }
+        Ok(answer.build())
     })
     .await;
     match answer {

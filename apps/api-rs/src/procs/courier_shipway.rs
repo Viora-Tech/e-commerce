@@ -5,7 +5,7 @@
 //! `createReturnPickup` and `verifyCredentials`. Auth is HTTP Basic (email : License Key).
 //!
 //! Not ported (the trait default hands back): the webhook (`parseWebhook` is not on the trait),
-//! `listPickupLocations` (not on the trait) and anything about money. Shipway has no NDR action,
+//! and anything about money (`listPickupLocations` is ported for the Connect page test). Shipway has no NDR action,
 //! label download, push-order step or saved-order cancel in TS either.
 //!
 //! Every value TS coerces (`String(x)`, `Number(x)`, `Math.round`, `toFixed(2)`, truthiness,
@@ -1037,7 +1037,58 @@ impl Courier for Shipway {
         }
     }
     fn has(&self, method: &str) -> bool {
-        matches!(method, "quoteRate" | "quoteOptions" | "ownAccounts" | "openConnections" | "trackMany" | "schedulePickup" | "createReturnPickup" | "parseWebhook")
+        matches!(method, "quoteRate" | "quoteOptions" | "ownAccounts" | "openConnections" | "trackMany" | "schedulePickup" | "createReturnPickup" | "parseWebhook" | "listPickupLocations")
+    }
+    /// `listPickupLocations` (`/getwarehouses`): the warehouses by id, for the Connect page.
+    fn list_pickup_locations(&self) -> Fut<'_, Vec<Value>> {
+        Box::pin(async move {
+            let data = self.get("/getwarehouses").await?;
+            if data.is_null() {
+                return Err(CourierErr::Plain("Cannot read properties of null (reading 'message')".into()));
+            }
+            let rows: Vec<Value> = match data.get("message") {
+                Some(Value::Object(m)) => m.values().cloned().collect(),
+                Some(Value::Array(a)) => a.clone(),
+                _ => vec![],
+            };
+            let mut out = Vec::new();
+            for w in &rows {
+                if w.is_null() {
+                    return Err(CourierErr::Plain("Cannot read properties of null (reading 'warehouse_id')".into()));
+                }
+                if !super::courier_js::truthy(w.get("warehouse_id")) {
+                    continue;
+                }
+                let name = match &w["warehouse_id"] {
+                    Value::String(s) => s.clone(),
+                    Value::Number(n) => super::courier_js::js_num_str(n.as_f64().unwrap_or(0.0))?,
+                    Value::Bool(b) => b.to_string(),
+                    _ => return Err(port("warehouse_id is an object (String() of it)")),
+                };
+                let mut parts = Vec::new();
+                for k in ["title", "city"] {
+                    let v = w.get(k);
+                    if super::courier_js::truthy(v) {
+                        parts.push(match v {
+                            Some(Value::String(s)) => s.clone(),
+                            Some(Value::Number(n)) => super::courier_js::js_num_str(n.as_f64().unwrap_or(0.0))?,
+                            Some(Value::Bool(b)) => b.to_string(),
+                            _ => return Err(port("warehouse title/city is an object (String() of it)")),
+                        });
+                    }
+                }
+                let mut o = Map::new();
+                o.insert("name".into(), Value::String(name));
+                if !parts.is_empty() {
+                    o.insert("city".into(), Value::String(parts.join(", ")));
+                }
+                if super::courier_js::truthy(w.get("pincode")) {
+                    o.insert("pincode".into(), w["pincode"].clone());
+                }
+                out.push(Value::Object(o));
+            }
+            Ok(out)
+        })
     }
 
     fn quote_options<'a>(&'a self, q: &'a Value) -> Fut<'a, Vec<Value>> {

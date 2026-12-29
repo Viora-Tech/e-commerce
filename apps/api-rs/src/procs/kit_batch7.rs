@@ -98,7 +98,7 @@ pub async fn loyalty_rules(ctx: &Ctx<'_>, _i: In) -> R<V> {
 // ---- Shipping profiles ---------------------------------------------------------------------
 
 /// `listShippingProfiles` once General exists (TS makes it first, a write: hands back).
-async fn shipping_profiles(ctx: &Ctx<'_>) -> R<Vec<V>> {
+pub(super) async fn shipping_profiles(ctx: &Ctx<'_>) -> R<Vec<V>> {
     let general = query_opt_c(ctx, r#"select "id"::text from "shipping_profile" where "shipping_profile"."is_default" = true"#, &[]).await?;
     let Some(general) = general.map(|r| r.get::<_, String>(0)) else {
         return Err(hand_back("no General profile yet (TS makes it)"));
