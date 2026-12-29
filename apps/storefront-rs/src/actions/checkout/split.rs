@@ -33,7 +33,7 @@ const GST_CODES: &[(&str, &str)] = &[
 ];
 
 /// `gstinState`.
-fn gstin_state(gstin: &str) -> Option<String> {
+pub(crate) fn gstin_state(gstin: &str) -> Option<String> {
     let two: String = gstin.encode_utf16().take(2).map(|u| char::from_u32(u as u32).unwrap_or('\u{fffd}')).collect();
     GST_CODES.iter().find(|(d, _)| *d == two).map(|(_, s)| s.to_string())
 }
@@ -422,6 +422,17 @@ async fn preview_route(tx: &WTx<'_>, settings: &J, lines: &[PLine], buyer_state:
         .map(|(i, l)| RLine { key: i.to_string(), variant: l.variant, quantity: l.quantity, tracked: tracked(l.variant), preorder: l.preorder.is_some_and(|p| p.0) })
         .collect();
     Ok(Some(route_order(&rlines, &places, buyer, max_parcels)))
+}
+
+/// One order line as placeOrder's `reserveStock` routes it: (variant, quantity, gift card,
+/// pre-order (enabled, limit)). Keys are the lines' indexes, as TS's `String(i)`.
+pub type OrderRouteLine = (Uuid, i64, bool, Option<(bool, Option<i64>)>);
+
+/// `planRoute` as `routeAndReserve` runs it, without the locks or the holds (place_plan.rs).
+/// None: hand back (TS would create the default location).
+pub async fn route_for_order(tx: &WTx<'_>, settings: &J, lines: &[OrderRouteLine], buyer_state: Option<&str>) -> Result<Option<Routed>, AnyErr> {
+    let lines: Vec<PLine> = lines.iter().map(|l| PLine { variant: l.0, quantity: l.1, gift_card: l.2, preorder: l.3 }).collect();
+    preview_route(tx, settings, &lines, buyer_state).await
 }
 
 /// `ParcelPreview` as cart-parcels.ts needs it.

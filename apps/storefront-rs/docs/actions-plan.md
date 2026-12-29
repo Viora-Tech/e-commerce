@@ -43,6 +43,7 @@ transaction). Harness: `tools/actions_parity/`.
 | `POST /rs/actions/checkout/delivery-quote` `{pincode, stateCode, insure?, quoteId?}` | `checkoutDelivery` (storefront `lib/delivery-options.ts`) | `checkout/quote.rs`: active domestic couriers (installed app or demo courier, secrets opened, `validateConfig`), fresh cached answers (`deliveryQuoteKey`, under 6 h), the engine, the snapshot `{shipping}:delivery-snapshot:<store>:<quote>` (30 min, `shown` kept on a repeat ask), hourly quote / backup counters, the answer `{zone, delivery}`. Redis client: `actions/redis.rs`. Since 29 Dec: couriers asked live (`checkout/live.rs`, `gatherProviderAnswers`: 800 ms / 3,000 ms cold deadline, the breaker, health list and hourly counters, `{at, answer}` written back for 7 days) through api-rs's adapter ports copied to `src/couriers/` (real HTTP only outside tests; `STOREFRONT_RS_COURIER_FAKE` points them at the fake), carts split by location (`checkout/split.rs`: `previewCartParcels` routing, `cartDeliveryParcels`, `quoteParcelDeliveries`) and by product rules (`ruleSplitter`), parcel dates and `parcels` in the answer and snapshot (see "Falls back") |
 | `POST /rs/actions/checkout/methods` `{currency?}` | `storeCheckoutMethods` (storefront `lib/payments.ts`) | `checkout/methods.rs` + `checkout/pay_settings.rs` (the full `parsePaymentSettings` schema, copied from api-rs): installed gateways, secrets opened, each factory's `validateConfig`, switched-off gateways, the manual rows (`manualConfigForCheckout`, `manualRowReady`), `providersForBuyer`, `hiddenGateways` in the cool-down, `methodsForGateway` routing, adjustments, test mode, Velocity's order limits, `methodsAbroad` (cards + PayPal, the bank account in the market's currency) |
 | `POST /rs/actions/checkout/discount` `{contact?: {email, phone}}` | `cartDiscountView` (storefront `lib/discount-view.ts`) | `checkout/discount_view.rs`: signed-in shopper (`customerForSession`), contact-aware resolve then the signed-in-only resolve, `codeRejected`, label (code + the deals it adds up with) / code / amount / free shipping, and the Quantity breaks parts: `cartGiftNeeds` (`deals.rs`), `tierNudges` (`discounts.rs`, now in `Resolved.nudges`), `breaksSettings` (`cartChip`, `cartNudge`), `cartNudge` and `cartLineBreaks` on the cart's lines as `getCart` shows them (`tier::cart_lines_view`, read without re-pricing: the page read the cart first) |
+| `POST /rs/actions/checkout/place-plan` `{...placeOrder input}` | `placeOrder` (core `order/place-order*.ts`), shadow only | `checkout/place_plan.rs`: writes nothing (one `repeatable read read only` snapshot, rolled back). Answers the order, lines, parcels, draft decision, payment attempt, outbox event types and system notes TS would write, or `{refused: {code, detail}}` with TS's error code. Next asks it only with `STOREFRONT_RS_PLACE_SHADOW=1`, just before placing, and logs differences to `rust_handback` (`place-plan:<field>`). Steps covered: see docs/handoff/changes/2026-12-29-rust-place-order-shadow.md |
 | `POST /rs/actions/checkout/gst` `{totalPaise, reductionPaise, stateCode}` | `checkoutGstAction` → `previewCartGst` | Per-line rates (variant, product, store), untaxed and gift card lines at 0, composition scheme, CGST/SGST vs IGST from the store address state; 60 a minute per IP |
 | `POST /rs/actions/quantity-breaks/add` | `addBreakAction` (`lib/quantity-break-actions.ts`) | `tierLines`, `addTierToCart` (all lines or none, `assertTierInStock`), `addDealExtras`, the Quantity breaks refusal words |
 | `POST /rs/actions/theme/cart-add` | `theme-actions/cart-add` (imported theme's `/cart/add(.js)`) | JSON or form, numeric theme ids (`resolveThemeVariantId`), Shopify's 422 shape, 303 + `wc_cart_refused` cookie for forms |
@@ -148,6 +149,17 @@ pre-order, campaign, sale-ended price, deal mark) must be equal.
   + Bundle") / are unknown, a customers-only code for a guest, the customer, another contact,
   signed in, signed in with another contact, a product code beside the deal (no nudge), chips
   off, nudge off, a broken switch, the app uninstalled. 21 answers carry a nudge.
+- **placeOrder plan: 40 steps, 23 orders compared field by field, 0 mismatches**
+  (`place.parity.test.ts`, 29 Dec): Rust's `checkout/place-plan` first, then core `placeOrder`
+  with fake gateways on the same cart, then the storefront's own `comparePlacePlan`
+  (`lib/storefront-rs/place-compare.ts`) on what TS wrote. COD, online and transfer drafts, the
+  same items again (draft written again), COD closing the shopper's draft, two locations (23
+  parcels), inter-state and composition GST, untaxed lines, courier request, COD fee and prepaid
+  discount, zone rates with a picked rate, codes (typed, on the cart, unknown), duplicates with and
+  without "order again", the hourly unpaid cap; 14 refusals with the same error code
+  (OUT_OF_STOCK, CHECKOUT_RULE x6, DUPLICATE_CHECKOUT, TOTAL_WENT_UP, SHIPPING_RATE_UNAVAILABLE,
+  SHIPPING_UNAVAILABLE, DISCOUNT_CODE_REFUSED, PAYMENT_METHOD_HIDDEN, TOO_MANY_UNPAID_CHECKOUTS);
+  3 expected hand-backs (gift card spent, address abroad, pre-order line).
 - **Checkout summary: 20,000 generated cases, 0 mismatches** (`cargo test checkout_totals`,
   cases from `gen_summary.ts` run from `apps/storefront`): all 8 COD note branches, 2,700 with a
   payment fee / discount, 2,700 with store credit, 5,000 fully covered, 11,500 switched method.
@@ -242,6 +254,11 @@ A request whose effects reach beyond what is ported answers 501 so the caller le
 - Discount line (`checkout/discount`): a rule limited to customer segments for a known shopper
   (the engine's segment rules, as everywhere). Quantity breaks carts are answered (29 Dec).
 - Discount apply from the theme editor (`x-theme-design-mode: 1`, the editor's sample cart).
+- Place plan (`checkout/place-plan`): gift cards or store credit spent, an address abroad, gift
+  card or pre-order lines, the delivery options app with a delivery choice, a buyer GSTIN, the
+  cod-rto app installed (risk check), a market in another currency, no shipping location, a
+  discount limited to segments, and a cart already converted ("replay or rewrite": TS placed
+  first).
 
 Also not done by Rust after an add (Next does it with `after()` / `revalidatePath`): page cache
 revalidation is not needed for Rust, but Next's cached cart pages would need the same
@@ -259,14 +276,18 @@ deal keeps.
    (plain and tier) and Inbox chat cart lines are done (29 Dec). 1 day.
 2. **Checkout steps left**: live courier calls, split carts, the ways to pay and the discount line
    (with its Quantity breaks parts) are ported and pass TS-vs-Rust parity (29 Dec, branches
-   `rs-checkout` + `rs-parity`; docs/handoff/changes/2026-12-29-rust-checkout-parity.md). Left:
-   have Next call `checkout/methods` and `checkout/discount` behind `STOREFRONT_RS_ACTIONS`.
-   Half a day.
+   `rs-checkout` + `rs-parity`; docs/handoff/changes/2026-12-29-rust-checkout-parity.md). Next
+   now asks `checkout/methods` and `checkout/discount` first when `STOREFRONT_RS_ACTIONS` names
+   `checkout` (branch `rs-place`, 29 Dec). Done.
 3. **placeOrder end to end** (`order/place-order*.ts` and its workflow steps: cart lock and
    replay, market enforcement, duplicate checks, COD risk, routing and stock reservation across
    locations, order and line rows, parcels, tenders, payment attempt, outbox events,
    `recomputeOrderStatuses`). Money and stock: do it last, shadowed (Rust computes, TS writes,
-   compare) before Rust writes. 3-5 weeks.
+   compare) before Rust writes. **Shadow started 29 Dec** (branch `rs-place`,
+   docs/handoff/changes/2026-12-29-rust-place-order-shadow.md): the plan covers the steps listed
+   there and hands back the rest. Left: the hand-back cases above, re-pricing stale cart lines,
+   keepAdClick, the customer row, order number, discount uses, stock events and order.paid for
+   zero totals, a few weeks of shadow logs on live, then the writes. 2-4 weeks.
 4. **Webhook leftovers** (routes, effects, all gateways' and couriers' parsing are done):
    checkout draft conversion on capture (`convertCheckoutDraft`, needs most of placeOrder's
    order rows, so after item 3), imported-order and replacement-link recompute, the Snapmint
