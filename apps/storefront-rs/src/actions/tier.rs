@@ -94,32 +94,46 @@ pub async fn tier_lines(
     Ok(wanted)
 }
 
-/// A cart line as `getCart` shows it to `assertTierInStock`.
-struct LineView {
-    variant: Uuid,
-    extra: bool,
-    quantity: i64,
-    preorder: bool,
-    title: String,
-    available: i64,
+/// A cart line as `getCart` shows it (`CartLineView`, the fields read here and by the checkout
+/// discount line).
+pub struct LineView {
+    pub id: Uuid,
+    pub variant: Uuid,
+    pub product: Uuid,
+    pub extra: bool,
+    pub quantity: i64,
+    /// `linePaise`: quantity x unit price.
+    pub line_paise: i64,
+    pub preorder: bool,
+    /// The variant's title (what `assertTierInStock` names).
+    pub title: String,
+    /// `productTitle`.
+    pub product_title: String,
+    pub available: i64,
 }
 
 /// `getCart` (re-price written first) → each line's quantity, title and `available`
 /// (`lineAvailable` under the line's own campaign, capped by the cart limit's room).
 async fn cart_view(tx: &WTx<'_>, cart_id: Uuid) -> Result<Vec<LineView>, AnyErr> {
     let Some(_) = cart::get_cart(tx, cart_id).await? else { return Ok(vec![]) };
+    cart_lines_view(tx, cart_id).await
+}
+
+/// `getCart`'s lines as they stand (no re-price: the caller read the cart already), in the
+/// order they were added (line ids are uuid v7).
+pub async fn cart_lines_view(tx: &WTx<'_>, cart_id: Uuid) -> Result<Vec<LineView>, AnyErr> {
     let rows = tx
         .query(
             "select l.id, l.variant_id, l.deal_extra is not null, l.quantity, l.preorder, l.preorder_campaign_id, \
                p.id, v.title, v.track_inventory, p.is_gift_card, ss.on_hand, ss.reserved, hs.on_hand, hs.reserved, \
-               v.preorder_override, p.preorder_enabled, p.preorder_limit, p.preorder_own \
+               v.preorder_override, p.preorder_enabled, p.preorder_limit, p.preorder_own, l.unit_price_paise, p.title \
              from cart_line l inner join variant v on v.id = l.variant_id inner join product p on p.id = v.product_id \
              left join (select variant_id, sum(on_hand)::int as on_hand, sum(reserved)::int as reserved \
                         from inventory_level where fulfils_online = true group by variant_id) ss on ss.variant_id = v.id \
              left join inventory_level hs on hs.variant_id = v.id and hs.id = ( \
                 select il.id from inventory_level il join location lo on lo.id = il.location_id \
                 where il.variant_id = v.id and il.fulfils_online order by lo.is_default desc, lo.priority, lo.id limit 1) \
-             where l.cart_id = $1",
+             where l.cart_id = $1 order by l.id",
             &[&cart_id],
         )
         .await?;
@@ -158,11 +172,15 @@ async fn cart_view(tx: &WTx<'_>, cart_id: Uuid) -> Result<Vec<LineView>, AnyErr>
         };
         let avail = preorder::line_available(&a, campaign.as_ref());
         out.push(LineView {
+            id,
             variant: r.get(1),
+            product,
             extra: r.get(2),
             quantity: r.get::<_, i32>(3) as i64,
+            line_paise: r.get::<_, i32>(3) as i64 * r.get::<_, i32>(18) as i64,
             preorder: r.get(4),
             title: r.get(7),
+            product_title: r.get(19),
             available: room.map_or(avail, |m| avail.min(m)),
         });
     }

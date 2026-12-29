@@ -315,8 +315,10 @@ async fn discount_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
         let me = store_credit::session_shopper(tx, token.as_deref(), &secret).await?.map(|(_, email)| email);
         discount_view::cart_discount_view(tx, cart, contact.as_ref(), me).await
     });
-    Ok(match r? {
-        discount_view::View::Answer(j) => text(StatusCode::OK, "application/json", j.stringify()),
-        discount_view::View::Fallback(why) => super::fallback(why),
+    Ok(match r {
+        Ok(discount_view::View::Answer(j)) => text(StatusCode::OK, "application/json", j.stringify()),
+        Ok(discount_view::View::Fallback(why)) => super::fallback(why),
+        Err(e) if e.to_string() == super::deals::NOT_PORTED_DISPLACED => super::fallback("discount segments"),
+        Err(e) => return Err(e),
     })
 }

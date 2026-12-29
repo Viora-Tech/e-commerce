@@ -210,10 +210,13 @@ async function both(storeId: string, asks: Ask[], prime?: (side: 'ts' | 'rs', ca
       tally.requests++
     } catch (e) {
       tally.mismatches++
-      throw e
+      failed.push(`${a.label}: ${(e as Error).message.split('\n')[0]}`)
     }
   })
 }
+
+/** Steps that differed; every step runs, the test fails at the end when any did. */
+const failed: string[] = []
 
 const ORIGIN = '131028'
 const SHIPPING = {
@@ -347,5 +350,6 @@ describe('checkout delivery quote, live couriers and split carts', () => {
       { label: 'split by rule', cart: ruleCart, to: KA },
       { label: 'split by rule: tick (snapshot parcels)', cart: ruleCart, to: KA, insure: true, again: 0 },
     ])
+    expect(failed, failed.join('\n')).toEqual([])
   })
 })
