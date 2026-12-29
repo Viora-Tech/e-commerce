@@ -30,6 +30,11 @@ pub mod header_icons;
 pub mod header_kit;
 pub mod header_menu;
 pub mod header_script;
+pub mod home;
+pub mod home_data;
+pub mod home_script;
+#[cfg(test)]
+mod home_tests;
 pub mod html;
 pub mod kit_section;
 pub mod layout;
@@ -199,7 +204,7 @@ pub struct Writer {
 }
 
 fn writer(kind: &str) -> Option<Writer> {
-    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind)).or_else(|| content_kit::writer(kind)).or_else(|| cart::writer(kind)).or_else(|| search::writer(kind))
+    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind)).or_else(|| content_kit::writer(kind)).or_else(|| cart::writer(kind)).or_else(|| search::writer(kind)).or_else(|| home::writer(kind))
 }
 
 /// `isHiddenBlock`.
@@ -223,6 +228,13 @@ pub fn draw(item: &Json, cx: Cx<'_>, out: &mut String) {
     };
     if let Some(saved) = item.get("props").and_then(Json::as_object) {
         for (k, v) in saved {
+            props.insert(k.clone(), v.clone());
+        }
+    }
+    // What the block's `resolveData` loaded (`resolveAllData` puts it in the props).
+    let extra = props.get("id").and_then(Json::as_str).and_then(|id| cx.page.content.and_then(|c| c.inject.get(id)));
+    if let Some(extra) = extra {
+        for (k, v) in extra {
             props.insert(k.clone(), v.clone());
         }
     }
@@ -443,6 +455,7 @@ pub fn document_parts(
         scripts.push(product_below::script_body(&[template_items], p, &chrome.below, money_format));
     }
     scripts.push(content_kit::script_body(&[template_items]));
+    scripts.push(home_script::script_body(&[template_items]));
     scripts.push(header::script(&client));
     scripts.push(footer::script_body(&[header_items, footer_items]));
     super::document::BlocksParts { head, html_attrs: emi_root_attrs(theme), scripts: scripts.into_iter().filter(|s| !s.is_empty()).collect() }

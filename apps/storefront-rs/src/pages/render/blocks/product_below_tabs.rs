@@ -132,8 +132,14 @@ pub(super) fn kit_tabs(p: &Props, cx: Cx<'_>, out: &mut String) {
     // The panels.
     let panels = join(&["flex flex-col", if rows { "" } else if open_first { "[&>*:not(:first-child)]:hidden" } else { "[&>*]:hidden" }]);
     out.push_str(&format!("<div class=\"{}\">", esc(&panels)));
+    // The home and plain pages load the other tabs that hold products later (`laterFrom(1)`).
+    let later = super::home::loads_later(cx);
     for (i, tab) in tabs.iter().enumerate() {
         if hidden(tab) {
+            continue;
+        }
+        if later && i >= 1 && tab.pointer("/props/id").and_then(Json::as_str).is_some() && super::home::holds_products(tab, cx) {
+            super::home::later_place(cx, out);
             continue;
         }
         let mut tab = tab.clone();
@@ -145,7 +151,11 @@ pub(super) fn kit_tabs(p: &Props, cx: Cx<'_>, out: &mut String) {
         }
         draw(&tab, cx, out);
     }
-    out.push_str("</div></div>");
+    out.push_str("</div>");
+    if later {
+        out.push_str("<span hidden=\"\"></span>");
+    }
+    out.push_str("</div>");
 }
 
 const TAB_ROW: &str = "group/tab max-[46.8125rem]:not-first:border-t max-[46.8125rem]:not-first:border-solid max-[46.8125rem]:not-first:border-(--border) has-[>div>div:empty]:hidden! min-[46.875rem]:not-data-active:hidden";

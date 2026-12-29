@@ -87,6 +87,13 @@ pub struct Content {
     pub photo_word: HashMap<String, Vec<CardProduct>>,
     /// The cart page's `cartView`, for an empty cart only (a cart with lines is Next's).
     pub cart: Option<CartView>,
+    /// Props `resolveData` adds, by block id, merged over the saved ones before a block is drawn
+    /// (`resolveAllData`): the home page's blocks (`home_data.rs`).
+    pub inject: HashMap<String, super::Props>,
+    /// `metadata.loadLater` is set: slides and tabs that hold products load later (home, plain pages).
+    pub later: bool,
+    /// The post a `KitPosts` cell is drawing (`KitPostProvider`), for its Post text blocks.
+    pub post: std::cell::RefCell<Option<Json>>,
 }
 
 /// `BlocksCartView` of an empty cart: no lines, nothing counted, so nothing else is read.
