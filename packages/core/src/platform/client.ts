@@ -7,3 +7,11 @@ export type PlatformStoreState = (typeof PLATFORM_STORE_STATES)[number]
 /** `console`: what staff read in the platform console. `store`: store exports and deletions. */
 export const PLATFORM_AUDIT_SOURCES = ['console', 'store'] as const
 export type PlatformAuditSource = (typeof PLATFORM_AUDIT_SOURCES)[number]
+
+/** The Rust servers that write the hand-back log (`rust_handback.service`). */
+export const RUST_HANDBACK_SERVICES = ['api-rs', 'storefront-rs'] as const
+export type RustHandbackService = (typeof RUST_HANDBACK_SERVICES)[number]
+
+/** How far back the hand-back list adds up, in days (today, a week, a month, the 90 kept). */
+export const RUST_HANDBACK_PERIODS = ['1', '7', '30', '90'] as const
+export type RustHandbackPeriod = (typeof RUST_HANDBACK_PERIODS)[number]

@@ -39,6 +39,7 @@ import { Route as AdminStockIndexRouteImport } from './routes/_admin/stock/index
 import { Route as AdminStockInventoryRouteImport } from './routes/_admin/stock/inventory'
 import { Route as AcceptInvitationIdIndexRouteImport } from './routes/accept-invitation/$id/index'
 import { Route as PlatformAuditIndexRouteImport } from './routes/platform/audit/index'
+import { Route as PlatformRustHandbacksIndexRouteImport } from './routes/platform/rust-handbacks/index'
 import { Route as PlatformStoresIndexRouteImport } from './routes/platform/stores/index'
 import { Route as PlatformUsersIndexRouteImport } from './routes/platform/users/index'
 import { Route as AdminAccountAppearanceIndexRouteImport } from './routes/_admin/account/appearance/index'
@@ -379,6 +380,11 @@ const AcceptInvitationIdIndexRoute = AcceptInvitationIdIndexRouteImport.update({
 const PlatformAuditIndexRoute = PlatformAuditIndexRouteImport.update({
   id: '/audit/',
   path: '/audit/',
+  getParentRoute: () => PlatformRoute,
+} as any)
+const PlatformRustHandbacksIndexRoute = PlatformRustHandbacksIndexRouteImport.update({
+  id: '/rust-handbacks/',
+  path: '/rust-handbacks/',
   getParentRoute: () => PlatformRoute,
 } as any)
 const PlatformStoresIndexRoute = PlatformStoresIndexRouteImport.update({
@@ -1532,6 +1538,7 @@ export interface FileRoutesByFullPath {
   '/stock/': typeof AdminStockIndexRoute
   '/accept-invitation/$id/': typeof AcceptInvitationIdIndexRoute
   '/platform/audit/': typeof PlatformAuditIndexRoute
+  '/platform/rust-handbacks/': typeof PlatformRustHandbacksIndexRoute
   '/platform/stores/': typeof PlatformStoresIndexRoute
   '/platform/users/': typeof PlatformUsersIndexRoute
   '/apps/$pluginId/$': typeof AdminAppsPluginIdSplatRoute
@@ -1754,6 +1761,7 @@ export interface FileRoutesByTo {
   '/stock': typeof AdminStockIndexRoute
   '/accept-invitation/$id': typeof AcceptInvitationIdIndexRoute
   '/platform/audit': typeof PlatformAuditIndexRoute
+  '/platform/rust-handbacks': typeof PlatformRustHandbacksIndexRoute
   '/platform/stores': typeof PlatformStoresIndexRoute
   '/platform/users': typeof PlatformUsersIndexRoute
   '/apps/$pluginId/$': typeof AdminAppsPluginIdSplatRoute
@@ -1980,6 +1988,7 @@ export interface FileRoutesById {
   '/_admin/stock/': typeof AdminStockIndexRoute
   '/accept-invitation/$id/': typeof AcceptInvitationIdIndexRoute
   '/platform/audit/': typeof PlatformAuditIndexRoute
+  '/platform/rust-handbacks/': typeof PlatformRustHandbacksIndexRoute
   '/platform/stores/': typeof PlatformStoresIndexRoute
   '/platform/users/': typeof PlatformUsersIndexRoute
   '/_admin/apps/$pluginId/$': typeof AdminAppsPluginIdSplatRoute
@@ -2205,6 +2214,7 @@ export interface FileRouteTypes {
     | '/stock/'
     | '/accept-invitation/$id/'
     | '/platform/audit/'
+    | '/platform/rust-handbacks/'
     | '/platform/stores/'
     | '/platform/users/'
     | '/apps/$pluginId/$'
@@ -2427,6 +2437,7 @@ export interface FileRouteTypes {
     | '/stock'
     | '/accept-invitation/$id'
     | '/platform/audit'
+    | '/platform/rust-handbacks'
     | '/platform/stores'
     | '/platform/users'
     | '/apps/$pluginId/$'
@@ -2652,6 +2663,7 @@ export interface FileRouteTypes {
     | '/_admin/stock/'
     | '/accept-invitation/$id/'
     | '/platform/audit/'
+    | '/platform/rust-handbacks/'
     | '/platform/stores/'
     | '/platform/users/'
     | '/_admin/apps/$pluginId/$'
@@ -3067,6 +3079,13 @@ declare module '@tanstack/react-router' {
       path: '/audit'
       fullPath: '/platform/audit/'
       preLoaderRoute: typeof PlatformAuditIndexRouteImport
+      parentRoute: typeof PlatformRoute
+    }
+    '/platform/rust-handbacks/': {
+      id: '/platform/rust-handbacks/'
+      path: '/rust-handbacks'
+      fullPath: '/platform/rust-handbacks/'
+      preLoaderRoute: typeof PlatformRustHandbacksIndexRouteImport
       parentRoute: typeof PlatformRoute
     }
     '/platform/stores/': {
@@ -4916,6 +4935,7 @@ const EditorRouteWithChildren =
 interface PlatformRouteChildren {
   PlatformIndexRoute: typeof PlatformIndexRoute
   PlatformAuditIndexRoute: typeof PlatformAuditIndexRoute
+  PlatformRustHandbacksIndexRoute: typeof PlatformRustHandbacksIndexRoute
   PlatformStoresIndexRoute: typeof PlatformStoresIndexRoute
   PlatformUsersIndexRoute: typeof PlatformUsersIndexRoute
   PlatformStoresIdIndexRoute: typeof PlatformStoresIdIndexRoute
@@ -4924,6 +4944,7 @@ interface PlatformRouteChildren {
 const PlatformRouteChildren: PlatformRouteChildren = {
   PlatformIndexRoute: PlatformIndexRoute,
   PlatformAuditIndexRoute: PlatformAuditIndexRoute,
+  PlatformRustHandbacksIndexRoute: PlatformRustHandbacksIndexRoute,
   PlatformStoresIndexRoute: PlatformStoresIndexRoute,
   PlatformUsersIndexRoute: PlatformUsersIndexRoute,
   PlatformStoresIdIndexRoute: PlatformStoresIdIndexRoute,

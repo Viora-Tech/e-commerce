@@ -1,4 +1,4 @@
-/** The platform staff console (`/platform`): navigation, Overview, Stores, Users and Audit log. Hindi: `data/hi/platform.ts`. */
+/** The platform staff console (`/platform`): navigation, Overview, Stores, Users, Audit log and Rust hand-backs. Hindi: `data/hi/platform.ts`. */
 export const platformContent = {
   brand: 'Platform console',
   tagline: 'Staff console',
@@ -9,6 +9,7 @@ export const platformContent = {
     stores: 'Stores',
     users: 'Users',
     audit: 'Audit log',
+    rustHandbacks: 'Rust hand-backs',
   },
   notice: 'Every page you open here is written to the audit log.',
   dash: '—',
@@ -161,5 +162,23 @@ export const platformContent = {
       detail: 'Detail',
     },
     empty: 'Nothing logged for these filters.',
+  },
+  rustHandbacks: {
+    title: 'Rust hand-backs',
+    summary:
+      'What the Rust servers could not answer and handed to Next. Port these, busiest first, before Next is switched off.',
+    periods: { '1': 'Today', '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 90 days' },
+    services: { all: 'Both', 'api-rs': 'Admin API', 'storefront-rs': 'Shop' },
+    totals: (hits: number, kinds: number) =>
+      `${hits.toLocaleString('en-IN')} hand-backs · ${kinds.toLocaleString('en-IN')} kinds`,
+    columns: {
+      path: 'What',
+      reason: 'Why',
+      server: 'Server',
+      hits: 'Times',
+      days: 'Days seen',
+      last: 'Last',
+    },
+    empty: 'Nothing was handed back in this period.',
   },
 }

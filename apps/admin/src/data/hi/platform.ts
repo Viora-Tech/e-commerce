@@ -12,6 +12,7 @@ export default [
       stores: 'स्टोर',
       users: 'यूज़र',
       audit: 'ऑडिट लॉग',
+      rustHandbacks: 'Rust हैंड-बैक',
     },
     notice: 'यहां खोला गया हर पेज ऑडिट लॉग में दर्ज होता है।',
     dash: '—',
@@ -164,6 +165,24 @@ export default [
         detail: 'जानकारी',
       },
       empty: 'इन फ़िल्टर के लिए कुछ दर्ज नहीं है।',
+    },
+    rustHandbacks: {
+      title: 'Rust हैंड-बैक',
+      summary:
+        'जो Rust सर्वर जवाब नहीं दे पाए और Next को भेजा। Next बंद करने से पहले इन्हें, सबसे ज़्यादा वाले पहले, Rust में लाएं।',
+      periods: { '1': 'आज', '7': 'पिछले 7 दिन', '30': 'पिछले 30 दिन', '90': 'पिछले 90 दिन' },
+      services: { all: 'दोनों', 'api-rs': 'Admin API', 'storefront-rs': 'शॉप' },
+      totals: (hits, kinds) =>
+        `${hits.toLocaleString('en-IN')} हैंड-बैक · ${kinds.toLocaleString('en-IN')} तरह के`,
+      columns: {
+        path: 'क्या',
+        reason: 'क्यों',
+        server: 'सर्वर',
+        hits: 'कितनी बार',
+        days: 'कितने दिन',
+        last: 'आखिरी',
+      },
+      empty: 'इस समय में कुछ भी Next को नहीं भेजा गया।',
     },
   }),
 ]
