@@ -2724,7 +2724,36 @@ impl Courier for Rapidshyp {
         }
     }
     fn has(&self, method: &str) -> bool {
-        matches!(method, "quoteRate" | "quoteOptions" | "openConnections" | "schedulePickup" | "getLabel" | "cancelPushedOrder" | "ndrAction" | "createReturnPickup")
+        matches!(method, "quoteRate" | "quoteOptions" | "openConnections" | "schedulePickup" | "getLabel" | "cancelPushedOrder" | "ndrAction" | "createReturnPickup" | "listPickupLocations")
+    }
+    /// `listPickupLocations` (Fetch Pickup Location API): one object or a list; rows with a
+    /// truthy `pickup_name`. A row TS would throw on (null) fails the whole list, as in TS.
+    fn list_pickup_locations(&self) -> Fut<'_, Vec<Value>> {
+        Box::pin(async move {
+            let data = self.get("/rapidshyp/apis/v1/fetch_pickup_location").await?;
+            let list = match data {
+                Value::Array(a) => a,
+                other => vec![other],
+            };
+            let mut out = Vec::new();
+            for l in &list {
+                if l.is_null() {
+                    return Err(CourierErr::Plain("Cannot read properties of null (reading 'pickup_name')".into()));
+                }
+                if !super::courier_js::truthy(l.get("pickup_name")) {
+                    continue;
+                }
+                let mut o = Map::new();
+                o.insert("name".into(), l["pickup_name"].clone());
+                for (to, from) in [("city", "city"), ("pincode", "pin_code"), ("status", "status")] {
+                    if let Some(v) = l.get(from) {
+                        o.insert(to.into(), v.clone());
+                    }
+                }
+                out.push(Value::Object(o));
+            }
+            Ok(out)
+        })
     }
     fn check_serviceability<'a>(&'a self, q: &'a Value) -> Fut<'a, Value> {
         Box::pin(async move {

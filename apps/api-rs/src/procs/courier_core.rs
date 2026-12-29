@@ -139,6 +139,11 @@ pub trait Courier: Send + Sync {
     fn create_return_pickup<'a>(&'a self, _input: &'a Value) -> Fut<'a, Value> {
         unsupported("createReturnPickup")
     }
+    /// `listPickupLocations` (RapidShyp, Shipway): the Connect page's pickup dropdown, each
+    /// `{ name, city?, pincode?, status? }` as TS builds it (absent keys left out).
+    fn list_pickup_locations(&self) -> Fut<'_, Vec<Value>> {
+        unsupported("listPickupLocations")
+    }
     /// `getWalletBalance`: the courier account's balance in paise (money helper, round 15).
     fn get_wallet_balance(&self) -> Fut<'_, i64> {
         unsupported("getWalletBalance")
