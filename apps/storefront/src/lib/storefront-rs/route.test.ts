@@ -168,10 +168,10 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     expect(isRustPage('/products/claw-aquila-speed', undefined)).toBe(false)
   })
 
-  it('sends listed pages to Rust, never in a subfolder market, a preview or a client navigation', () => {
+  it('sends listed pages to Rust, in a subfolder market too, never a preview or a client navigation', () => {
     const page = { ...base, pathname: '/collections/glasspads', pageKinds: kinds }
     expect(wantsRust(page)).toBe(true)
-    expect(wantsRust({ ...page, marketPrefix: '/en-us' })).toBe(false)
+    expect(wantsRust({ ...page, marketPrefix: '/en-us' })).toBe(true)
     expect(wantsRust({ ...page, personal: true })).toBe(false)
     expect(wantsRust({ ...page, rsc: true })).toBe(false)
     expect(wantsRust({ ...page, handedBack: true })).toBe(false)

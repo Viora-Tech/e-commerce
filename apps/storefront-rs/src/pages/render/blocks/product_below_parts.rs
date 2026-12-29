@@ -105,6 +105,14 @@ pub(super) fn price(price: Option<i64>, mrp: Option<i64>, money: Option<&str>, s
     out
 }
 
+/// `Price` for one variant: in the market's money with a pricing (`market_price`), else `price`.
+pub(super) fn variant_price(pricing: Option<&crate::pages::data::pricing::MarketPricing>, id: &str, price_paise: Option<i64>, mrp: Option<i64>, money: Option<&str>, saving: bool, badge: bool) -> String {
+    match pricing {
+        Some(pr) => super::market_price::price(&super::market_price::PriceArgs { price: price_paise, mrp, variant: Some(id), variants: None, saving, badge, show_from: true }, pr),
+        None => price(price_paise, mrp, money, saving, badge),
+    }
+}
+
 /// The product's field text (`fieldsOf(meta)?.[key]?.text`).
 fn field_text<'a>(product: Option<&'a Loaded>, key: &str) -> Option<&'a str> {
     product?.input.product.fields.get(key).map(|f| f.text.as_str())
@@ -420,7 +428,7 @@ pub(super) fn add_on_input_id(block: &str, item: &AddOn) -> String {
     use_id(&[block, &item.id])
 }
 
-pub(super) fn add_ons_html(block: &str, heading: &str, items: &[AddOn], money: Option<&str>, out: &mut String) {
+pub(super) fn add_ons_html(block: &str, heading: &str, items: &[AddOn], money: Option<&str>, pricing: Option<&crate::pages::data::pricing::MarketPricing>, out: &mut String) {
     if items.is_empty() {
         return;
     }
@@ -456,17 +464,13 @@ pub(super) fn add_ons_html(block: &str, heading: &str, items: &[AddOn], money: O
             }
             out.push_str("</select>");
         }
-        out.push_str(&format!("<span class=\"{}\">{}</span></li>", esc(add_ons::PRICE), price(variant.price_paise, variant.mrp_paise, money, false, true)));
+        out.push_str(&format!("<span class=\"{}\">{}</span></li>", esc(add_ons::PRICE), variant_price(pricing, &variant.id, variant.price_paise, variant.mrp_paise, money, false, true)));
     }
     out.push_str("</ul></div>");
 }
 
 pub(super) fn kit_add_ons(p: &Props, cx: Cx<'_>, out: &mut String) {
     let Some(product) = cx.page.product else { return };
-    if product.input.pricing.is_some() {
-        cx.skip("KitAddOns:market");
-        return;
-    }
     let id = s(p, "id").unwrap_or("");
     match cx.page.chrome.and_then(|c| c.below.add_ons.get(id)) {
         None => cx.skip("KitAddOns:not-loaded"),
@@ -476,7 +480,7 @@ pub(super) fn kit_add_ons(p: &Props, cx: Cx<'_>, out: &mut String) {
                 Some(Json::String(t)) => t.as_str(),
                 _ => "",
             };
-            add_ons_html(id, heading, items, cx.page.money_format, out);
+            add_ons_html(id, heading, items, cx.page.money_format, product.input.pricing.as_ref(), out);
         }
     }
 }
@@ -496,10 +500,6 @@ pub(super) fn label_of<'a>(p: &'a Props, k: &str, fallback: &'a str) -> Option<&
 
 pub(super) fn sticky_atc(p: &Props, cx: Cx<'_>, out: &mut String) {
     let Some(product) = cx.page.product else { return };
-    if product.input.pricing.is_some() {
-        cx.skip("StickyAtc:market");
-        return;
-    }
     let (Some(add), Some(sold)) = (label_of(p, "addLabel", "Add to cart"), label_of(p, "soldOutLabel", "Sold out")) else {
         cx.skip("StickyAtc:label");
         return;
@@ -523,7 +523,7 @@ pub(super) fn sticky_atc(p: &Props, cx: Cx<'_>, out: &mut String) {
     let shown_title = if pr.variants.len() > 1 { variant.map(|v| v.title.as_str()).unwrap_or("") } else { "" };
     out.push_str(&format!("<span class=\"sticky-atc__variant text-caption\">{}</span>", esc(shown_title)));
     if let Some(v) = variant {
-        out.push_str(&format!("<span class=\"sticky-atc__price\">{}</span>", price(v.price_paise, v.mrp_paise, cx.page.money_format, true, false)));
+        out.push_str(&format!("<span class=\"sticky-atc__price\">{}</span>", variant_price(product.input.pricing.as_ref(), &v.id, v.price_paise, v.mrp_paise, cx.page.money_format, true, false)));
     }
     let buyable = variant.is_some_and(|v| v.purchasable);
     out.push_str(&format!(
@@ -551,12 +551,8 @@ pub(super) fn product_grid(p: &Props, cx: Cx<'_>, out: &mut String) {
         cx.skip(&format!("BlocksProductGrid:{}", s(p, "source").unwrap_or("collection")));
         return;
     }
-    let Some(product) = cx.page.product else {
+    if cx.page.product.is_none() {
         cx.skip("BlocksProductGrid:no-product");
-        return;
-    };
-    if product.input.pricing.is_some() {
-        cx.skip("BlocksProductGrid:market");
         return;
     }
     if s(p, "layout").is_some_and(|l| l != "grid") || p.get("evenRows") == Some(&Json::Bool(true)) || p.get("numbered") == Some(&Json::Bool(true)) || n(p, "rowGap").is_some_and(|g| g != 0.0) || p.get("wideColumns").is_some_and(|w| !w.is_null()) {

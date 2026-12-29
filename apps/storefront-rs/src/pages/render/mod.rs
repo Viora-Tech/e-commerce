@@ -26,6 +26,7 @@ pub mod globals;
 pub mod html;
 pub mod islands;
 pub mod main_product;
+pub mod market_links;
 pub mod own;
 pub mod merchant_ld;
 pub mod broken_links;
@@ -596,19 +597,16 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     // A policy and the collections list have no template of their own (`template_key` none).
     let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections);
     let Some(template_key) = kind.template_key().or(no_template.then_some("page")) else { return Ok(Err("own-section")) };
-    // A subfolder market is not drawn plain yet; a domain market needs Next's market headers. One
-    // with a single country and language has no Liquid market (`liquidMarketFor`'s NO_MARKET) but
-    // still prices in its currency.
+    // A market needs Next's market headers. One with a single country and language has no Liquid
+    // market (`liquidMarketFor`'s NO_MARKET) but still prices in its currency. A subfolder market
+    // (`/ae`, `x-market-prefix`) is drawn on the Blocks theme only (`render_in` hands an imported
+    // theme's page back).
     let market: Option<LiquidMarket> = match req.market {
         None => None,
         Some(_) => match market_from_headers(|k| header_str(req.headers, k).map(str::to_string)) {
-            Some(m) if m.prefix.is_empty() => Some(m),
-            None if header_str(req.headers, "x-market-id").is_some_and(|v| !v.is_empty())
-                && header_str(req.headers, "x-market-prefix").unwrap_or("").is_empty() =>
-            {
-                None
-            }
-            _ => return Ok(Err("market")),
+            Some(m) => Some(m),
+            None if header_str(req.headers, "x-market-id").is_some_and(|v| !v.is_empty()) => None,
+            None => return Ok(Err("market")),
         },
     };
     let client = st.pool.get().await?;
@@ -748,9 +746,10 @@ async fn render_in(
         if !matches!(kind, Kind::Collection(_) | Kind::Product(_)) {
             return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
         }
-        if req.market.is_some() {
-            skip!("blocks:market");
-        }
+    } else if !market_prefix(req).is_empty() {
+        // An imported theme's page in a subfolder market: Next's (its HTML links are not moved
+        // under the prefix here yet).
+        return Ok(Err("market"));
     }
     // An imported theme, else one of our own one-file section themes (`crate::jinja::store`).
     let bundle = match load_theme_bundle(&***client, theme_id).await? {
@@ -773,7 +772,10 @@ async fn render_in(
     let pricing = market_pricing_for(tx, req.market).await?;
     let currency = pricing.as_ref().map(|p| p.currency.clone()).filter(|c| is_currency(c)).unwrap_or_else(|| "INR".into());
     let store_money = source::money_format(tx).await?;
-    let money_format = if currency == "INR" { store_money } else { money_format_of(&currency) };
+    let money_format = if currency == "INR" { store_money.clone() } else { money_format_of(&currency) };
+    // The Blocks theme's prices read the store's own format and convert in a market with its
+    // pricing (`MoneyFormatProvider format={store.moneyFormat} pricing={…}`), not the currency's.
+    let blocks_money = if blocks_theme { store_money.clone() } else { money_format.clone() };
     let shop_currency = pricing.as_ref().map(|p| p.currency.clone()).unwrap_or_else(|| "INR".into());
     let host = header_str(req.headers, "host").unwrap_or("");
     let cart_id = cookie(req.headers, CART_COOKIE).and_then(|v| Uuid::parse_str(v).ok());
@@ -800,7 +802,7 @@ async fn render_in(
     // The collection page's data (`loadPlainCollection`), or why it is Next's.
     // A Blocks theme's listing (`blocks-browse-view.ts`) and head (`generateMetadata`).
     let mut blocks_listing = match &kind {
-        Kind::Collection(handle) if blocks_theme => match blocks::browse::load(tx, handle, req.query, req.origin, &store.name, money_format.as_deref()).await? {
+        Kind::Collection(handle) if blocks_theme => match blocks::browse::load(tx, handle, req.query, req.origin, &store.name, blocks_money.as_deref()).await? {
             Ok(l) => Some(l),
             Err(why) => return Ok(Err(why)),
         },
@@ -1031,7 +1033,7 @@ async fn render_in(
             chrome.load_product(tx, p, &groups[0].items).await?;
         }
         let view = blocks_listing.as_ref().map(|l| &l.view);
-        let bpage = blocks::Page { browse: view, money_format: money_format.as_deref(), skips: std::cell::RefCell::new(vec![]), chrome: Some(&chrome), product: buy_box.as_ref() };
+        let bpage = blocks::Page { browse: view, money_format: blocks_money.as_deref(), skips: std::cell::RefCell::new(vec![]), chrome: Some(&chrome), product: buy_box.as_ref(), pricing: pricing.as_ref() };
         let cx = blocks::Cx { page: &bpage, card: None };
         for (gi, g) in groups.iter().enumerate() {
             for (i, item) in g.items.iter().enumerate().filter(|(_, it)| !is_liquid(it)) {
@@ -1044,14 +1046,31 @@ async fn render_in(
         for why in skips {
             skip!(blocks::intern(why));
         }
+        // The header's search and menu rows price on the client: in a market with the rate and
+        // locale React's `formatPresentment` uses; a currency whose locale is unknown is Next's.
+        let header_market = match pricing.as_ref() {
+            Some(p) => match main_product::breaks::market_json(p, &[]) {
+                Some(m) => Some(m),
+                None => {
+                    skip!("blocks:market-currency");
+                    None
+                }
+            },
+            None => None,
+        };
         blocks_parts = Some(blocks::document_parts(
             &theme_settings,
             view,
             buy_box.as_ref(),
-            money_format.as_deref(),
+            blocks_money.as_deref(),
+            header_market.as_deref(),
             &chrome,
             [&groups[0].items, &groups[1].items, &groups[2].items],
         ));
+        // `MarketLinks`: our blocks' store paths move under the subfolder after load.
+        if let Some(parts) = blocks_parts.as_mut().filter(|_| !market_prefix(req).is_empty()) {
+            parts.scripts.push(market_links::script(market_prefix(req)));
+        }
     }
     // A Blocks CookieBanner draws nothing on the server: the page's own consent banner asks.
     let theme_banner = groups[2].items.iter().any(|i| i.pointer("/props/sectionType").and_then(Json::as_str) == Some("cookie-banner"));
@@ -1198,6 +1217,12 @@ async fn render_in(
     layout.head = html::bundle_theme_stylesheets(&html::compact_theme_html(&html::defer_theme_scripts(&head)));
     layout.before_header = html::compact_theme_html(&html::defer_theme_scripts(&layout.before_header));
     layout.after_footer = html::compact_theme_html(&html::defer_theme_scripts(&layout.after_footer));
+    // In a subfolder market the theme's own links stay in it (`finish` → `withMarketPrefix`).
+    if let Some(prefix) = market.as_ref().map(|m| m.prefix.as_str()).filter(|p| !p.is_empty()) {
+        layout.head = market_links::with_market_prefix(&layout.head, prefix);
+        layout.before_header = market_links::with_market_prefix(&layout.before_header, prefix);
+        layout.after_footer = market_links::with_market_prefix(&layout.after_footer, prefix);
+    }
     // One-file sections: our theme's theme.css and each used section's scoped CSS, once.
     let items: Vec<&Json> = groups.iter().flat_map(|g| g.items.iter()).collect();
     layout.head.push_str(&crate::jinja::render::page_head_for(&bundle, &items));
@@ -1268,6 +1293,18 @@ async fn render_in(
         Some(b) => Some(main_product::seo::product_seo(tx, req.store, req.origin, &store.name, b).await?),
         None => None,
     };
+    // A subfolder market's copy of the page is its own page (`marketCanonical`): `/ae/products/x`,
+    // and its Markdown twin `/ae/products/x.md`.
+    let prefix = market_prefix(req);
+    if let Some(seo) = product_seo.as_mut().filter(|_| !prefix.is_empty()) {
+        let md = |c: &str| document::escape_html(&format!("{}{c}.md", req.origin));
+        let moved = market_path(prefix, &seo.canonical);
+        seo.extra_head = seo.extra_head.replace(&md(&seo.canonical), &md(&moved));
+        seo.canonical = moved;
+    }
+    if let Some(l) = blocks_listing.as_mut().filter(|_| !prefix.is_empty()) {
+        l.seo.canonical = market_path(prefix, &l.seo.canonical);
+    }
     // The Reviews app's widget in a theme's reviews slot on a product page (Judge.me's block),
     // written into the first one in document order (`reviewsWidgetHtml` / `fillReviewsSlot`).
     let slot_attr = crate::liquid::theme::app_blocks::APP_BLOCK_SLOT_ATTR;
@@ -1423,6 +1460,27 @@ async fn render_in(
     Ok(Ok(res.body(Body::from(body)).unwrap()))
 }
 
+/// The subfolder market's prefix Next's proxy sends (`/ae`; '' on the primary market's own URL
+/// and on a market's own domain), for a request in a market.
+pub fn market_prefix<'a>(req: &PageRequest<'a>) -> &'a str {
+    if req.market.is_none() {
+        return "";
+    }
+    header_str(req.headers, "x-market-prefix").filter(|p| p.starts_with('/') && *p != "/").unwrap_or("")
+}
+
+/// `marketPath`: an own-site path inside the subfolder market (`/products/x` → `/ae/products/x`).
+pub fn market_path(prefix: &str, path: &str) -> String {
+    if prefix.is_empty() || !path.starts_with('/') || path.starts_with("//") {
+        return path.to_string();
+    }
+    if path == "/" {
+        prefix.to_string()
+    } else {
+        format!("{prefix}{path}")
+    }
+}
+
 /// The page's `page_title` global as the globals set it.
 fn g_title(page: &PageRender) -> String {
     match page.globals.get("page_title") {
@@ -1519,6 +1577,21 @@ mod tests {
         assert!(embed_on_for(&loyalty, Some(&lon), "page"));
         assert!(embed_on_for(&loyalty, Some(&lon), "home"));
         assert!(!embed_on_for(&loyalty, None, "page"));
+    }
+
+    #[test]
+    fn market_paths_and_prefix() {
+        assert_eq!(market_path("/ae", "/products/x"), "/ae/products/x");
+        assert_eq!(market_path("/ae", "/"), "/ae");
+        assert_eq!(market_path("", "/products/x"), "/products/x");
+        assert_eq!(market_path("/ae", "//cdn.example.com/x"), "//cdn.example.com/x");
+        let mut h = HeaderMap::new();
+        h.insert("x-market-prefix", "/en-us".parse().unwrap());
+        let req = |market: Option<Uuid>, headers: &HeaderMap| market_prefix(&PageRequest { store: Uuid::nil(), origin: "", path: "/", query: "", headers, market, catalog: None }).to_string();
+        assert_eq!(req(Some(Uuid::nil()), &h), "/en-us");
+        // No market (the store has no market rows): never a prefix.
+        assert_eq!(req(None, &h), "");
+        assert_eq!(req(Some(Uuid::nil()), &HeaderMap::new()), "");
     }
 
     #[test]

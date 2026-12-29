@@ -402,11 +402,9 @@ async function routeRequest(
   // The plain opt-out cookie (`wc_plain=off`) keeps this visitor on React pages here too.
   const rustKinds =
     request.cookies.get(PLAIN_OPT_OUT_COOKIE)?.value === 'off' ? NO_KINDS : rustEnv().pages
-  const rustPage =
-    rustUrl !== null &&
-    !handedBack &&
-    !(headers.get(MARKET_HEADERS.prefix) ?? '') &&
-    isRustPage(pick.pathname, rustKinds)
+  // In a subfolder market too (`/ae/products/x`): Rust reads the market from the `x-market-*`
+  // headers and hands back what it cannot draw there yet.
+  const rustPage = rustUrl !== null && !handedBack && isRustPage(pick.pathname, rustKinds)
   // Tells Rust this page was sent by `STOREFRONT_RS_PAGES` (it then skips the plain HTML switch).
   if (rustPage) headers.set(RUST_PAGE_HEADER, '1')
   else headers.delete(RUST_PAGE_HEADER)

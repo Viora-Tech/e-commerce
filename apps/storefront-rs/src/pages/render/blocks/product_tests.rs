@@ -54,7 +54,7 @@ fn loaded(c: &Json) -> Loaded {
 }
 
 fn render(item: &Json, l: &Loaded) -> (String, Vec<String>) {
-    let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: Some(l) };
+    let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: Some(l), pricing: None };
     let mut out = String::new();
     draw(item, Cx { page: &page, card: None }, &mut out);
     let skips = page.skips.borrow().clone();
@@ -109,7 +109,7 @@ fn hands_back_what_is_not_ported() {
     assert_eq!(skips(leaf("BlocksBuyButtons", json!({ "id": "b" })), &l), vec!["blocks:BlocksBuyButtons:compact"]);
     assert_eq!(skips(leaf("KitProductFolds", json!({ "id": "f", "rows": [{ "title": "A", "field": "", "text": "{\"root\":{}}" }] })), &l), vec!["blocks:KitProductFolds:richtext"]);
     // Off a product page the section draws nothing.
-    let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None };
+    let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
     let mut out = String::new();
     draw(&leaf("BlocksProductTitle", json!({ "id": "t" })), Cx { page: &page, card: None }, &mut out);
     assert_eq!(out, "");

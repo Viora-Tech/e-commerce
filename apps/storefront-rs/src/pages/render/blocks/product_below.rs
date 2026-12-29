@@ -214,7 +214,7 @@ pub fn script_body(items: &[&[Json]], product: &Loaded, data: &Data, money_forma
                 add_ons.push(json!({
                     "input": parts::add_on_input_id(id, a),
                     "item": a.id,
-                    "variants": a.variants.iter().map(|v| json!({ "id": v.id, "ok": v.purchasable, "price": parts::price(v.price_paise, v.mrp_paise, money_format, false, true) })).collect::<Vec<_>>(),
+                    "variants": a.variants.iter().map(|v| json!({ "id": v.id, "ok": v.purchasable, "price": parts::variant_price(product.input.pricing.as_ref(), &v.id, v.price_paise, v.mrp_paise, money_format, false, true) })).collect::<Vec<_>>(),
                 }));
             }
         }
@@ -226,7 +226,7 @@ pub fn script_body(items: &[&[Json]], product: &Loaded, data: &Data, money_forma
             "add": parts::label_of(&p, "addLabel", "Add to cart").unwrap_or("Add to cart"),
             "sold": parts::label_of(&p, "soldOutLabel", "Sold out").unwrap_or("Sold out"),
             "many": pr.variants.len() > 1,
-            "variants": pr.variants.iter().map(|v| json!({ "id": v.id, "title": v.title, "ok": v.purchasable, "price": parts::price(v.price_paise, v.mrp_paise, money_format, true, false) })).collect::<Vec<_>>(),
+            "variants": pr.variants.iter().map(|v| json!({ "id": v.id, "title": v.title, "ok": v.purchasable, "price": parts::variant_price(product.input.pricing.as_ref(), &v.id, v.price_paise, v.mrp_paise, money_format, true, false) })).collect::<Vec<_>>(),
         })
     });
     if !tabs_on && add_ons.is_empty() && sticky.is_none() {

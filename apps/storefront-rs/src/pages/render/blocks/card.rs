@@ -571,7 +571,10 @@ fn card_badge(_kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
         _ => None,
     };
     match shown {
-        None => out.push_str(&format!("<div class=\"{}\">{}</div>", esc(&format!("{boxc} {SALE_AS_BADGE}")), sale_badge(product))),
+        None => out.push_str(&format!("<div class=\"{}\">{}</div>", esc(&format!("{boxc} {SALE_AS_BADGE}")), match cx.page.pricing {
+            Some(pr) => super::market_price::sale_badge(product.price_paise, product.mrp_paise, product.quick_add_variant_id.as_deref(), product.variant_prices.as_deref(), pr),
+            None => sale_badge(product),
+        })),
         Some((text, soft)) => {
             let variant = if soft {
                 "secondary"
@@ -753,7 +756,22 @@ fn card_price(_kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
         out.push_str(&format!("<span class=\"{}\">{PREORDER}<!-- --> ·</span>", price::STATUS));
     }
     let percent = saving && (product.available > 0 || product.preorder.is_some());
-    out.push_str(&price_line(product, if show_compare { product.mrp_paise } else { None }, show_from, percent, cx.page.money_format));
+    let mrp = if show_compare { product.mrp_paise } else { None };
+    out.push_str(&match cx.page.pricing {
+        Some(pr) => super::market_price::price(
+            &super::market_price::PriceArgs {
+                price: product.price_paise,
+                mrp,
+                variant: product.quick_add_variant_id.as_deref(),
+                variants: product.variant_prices.as_deref(),
+                saving: false,
+                badge: percent,
+                show_from,
+            },
+            pr,
+        ),
+        None => price_line(product, mrp, show_from, percent, cx.page.money_format),
+    });
     out.push_str("</div>");
 }
 
@@ -962,7 +980,7 @@ mod tests {
     /// One grid cell drawn with the live card tree (as the Results grid draws it: 3 columns, 2 on
     /// a phone), and the blocks it handed back.
     fn cell(p: CardProduct) -> (String, Vec<String>) {
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
         let cx = Cx { page: &page, card: None };
         let mut out = String::new();
         let tree = card_tree();
@@ -987,7 +1005,7 @@ mod tests {
 
     #[test]
     fn grid_wrapper_matches_next() {
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
         let mut out = String::new();
         product_grid(Some(&json!([])), &[CardProduct::default()], 3.0, "2", 16.0, Some(8.0), Some(4.0), Cx { page: &page, card: None }, &mut out);
         assert_eq!(
@@ -1088,7 +1106,7 @@ mod tests {
     #[test]
     fn rating_and_swatches_markup() {
         let product = CardProduct { title: "X".into(), handle: "x".into(), rating: Some((4.666666666666667, 3)), swatches: Some(vec!["Navy Blue".into(), "Zinc".into()]), ..Default::default() };
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
         let scope = Scope { product: &product, in_card: true, ratio: "square".into(), radius: "theme".into(), boxed: false, sizes: SIZES_DEFAULT.into() };
         let cx = Cx { page: &page, card: Some(&scope) };
         let mut out = String::new();
