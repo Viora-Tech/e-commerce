@@ -6,11 +6,22 @@
 //! - `POST /rs/actions/checkout/gst` `{totalPaise, reductionPaise, stateCode}`:
 //!   `checkoutGstAction` → `previewCartGst` (60 a minute per IP), `null` or the four figures.
 //!
-//! Not here yet (in order): the delivery quote (Delivery options engine and zone rates, with the
-//! courier rate APIs faked as the TS tests fake them), payment fees, gift cards and store credit,
-//! then placing the order. See docs/actions-plan.md.
+//! - `POST /rs/actions/checkout/delivery-quote` `{pincode, stateCode, insure?, quoteId?}`:
+//!   `checkoutDelivery`, with live courier rate calls (live.rs) and carts split by location or by
+//!   product rules (split.rs); see quote.rs for what hands back.
+//! - `POST /rs/actions/checkout/methods` `{currency?}`: `storeCheckoutMethods` (methods.rs), the
+//!   ways to pay the summary offers.
+//! - `POST /rs/actions/checkout/discount` `{contact?: {email, phone}}`: `cartDiscountView`
+//!   (discount_view.rs), the summary's discount line.
+//!
+//! Not here yet: placing the order. See docs/actions-plan.md.
 pub mod delivery_db;
+pub mod discount_view;
 pub mod gst;
+pub mod live;
+pub mod methods;
+pub mod pay_settings;
+pub mod split;
 pub mod quote;
 pub mod store_credit;
 pub mod summary;
@@ -32,6 +43,8 @@ pub(super) async fn route(ctx: &Ctx, method: &str, action: &str, body: &[u8]) ->
         ("POST", "checkout/store-credit") => store_credit_route(ctx).await,
         ("POST", "checkout/delivery-facts") => delivery_facts(ctx, body).await,
         ("POST", "checkout/delivery-quote") => delivery_quote(ctx, body).await,
+        ("POST", "checkout/methods") => methods_route(ctx, body).await,
+        ("POST", "checkout/discount") => discount_route(ctx, body).await,
         _ => return None,
     })
 }
@@ -266,5 +279,44 @@ async fn delivery_quote(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
             res.headers_mut().insert("x-rs-fallback", axum::http::HeaderValue::from_static(why));
             res
         }
+    })
+}
+
+/// `POST checkout/methods` `{currency?}`: `storeCheckoutMethods` for the checkout page (who is
+/// paying as `isStaffShopper` reads it: the `wc_staff_as` marker), or 501 + `x-rs-fallback`.
+async fn methods_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let b = parse_json(body).unwrap_or(Value::Null);
+    let currency = match b.get("currency") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => Some(s.clone()),
+        Some(_) => return Ok(super::fallback("currency not a string")),
+    };
+    let marker = super::cookie(&ctx.headers, "wc_staff_as") == Some("1");
+    let secret = ctx.st.secret.clone();
+    let c = ctx.st.pool.get().await?;
+    let r: Result<methods::Inputs, AnyErr> = write_tx!(&c, ctx.store, ctx.catalog, |tx| async { methods::read_inputs(tx, ctx.store, marker).await });
+    Ok(match methods::checkout_methods(&r?, currency.as_deref(), &secret) {
+        methods::Methods::Answer(j) => text(StatusCode::OK, "application/json", j.stringify()),
+        methods::Methods::Fallback(why) => super::fallback(why),
+    })
+}
+
+/// `POST checkout/discount` `{contact?}`: `cartDiscountView(cart, contact)` on the checkout's
+/// cart (null without one), or 501 + `x-rs-fallback`.
+async fn discount_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let b = parse_json(body).unwrap_or(Value::Null);
+    let Some(cart) = visitor::checkout_cart_id(&ctx.headers, &ctx.st.secret)? else { return Ok(json_res(StatusCode::OK, &Value::Null)) };
+    let s = |v: Option<&Value>| v.and_then(Value::as_str).map(String::from);
+    let contact = b.get("contact").filter(|c| c.is_object()).map(|c| discount_view::Contact { email: s(c.get("email")), phone: s(c.get("phone")) });
+    let token = super::cookie(&ctx.headers, "wc_customer").map(str::to_string);
+    let secret = ctx.st.secret.clone();
+    let c = ctx.st.pool.get().await?;
+    let r: Result<discount_view::View, AnyErr> = write_tx!(&c, ctx.store, ctx.catalog, |tx| async {
+        let me = store_credit::session_shopper(tx, token.as_deref(), &secret).await?.map(|(_, email)| email);
+        discount_view::cart_discount_view(tx, cart, contact.as_ref(), me).await
+    });
+    Ok(match r? {
+        discount_view::View::Answer(j) => text(StatusCode::OK, "application/json", j.stringify()),
+        discount_view::View::Fallback(why) => super::fallback(why),
     })
 }
