@@ -396,3 +396,21 @@ database has almost no content). Still Next's: home (31 block types), page.about
 page.reviews (review blocks, photos), Liquid sections, a cart with lines
 (`blocks:cart-lines`), a search with words (`blocks:search-results`). Details:
 `docs/handoff/changes/2026-12-29-rust-blocks-more-blocks.md`.
+
+## Blocks theme pages (29 Dec: home and About page blocks)
+
+The Home kind now goes to the Blocks renderer too. New writers in `blocks/home.rs`: Badge,
+Image, Slide (panel and film looks, with video), Headline, Mosaic and Tile, Brand tile, Expanding
+panels, Carousel (over, below and film controls) and Slide number, Tabs heading, Countdown, Social
+post, Posts with Post card and Post text, Stock count and Photos; KitSection's backdrop picture,
+stage look and star canvas; KitMarquee's follow-scroll. What their `resolveData` loads goes into
+their props first (`home_data.rs`: collection pictures, brand names, newest posts, in-stock counts),
+as `resolveAllData` does. On home and plain pages, tabs and slides that hold products load later
+(`metadata.loadLater`): Rust writes the same kept places and hands back while a page has one (the
+piece comes from Next's server action). The page script (`home_script.rs`) runs the carousel
+controls, slide number, rolling word, countdown, photo viewer, marquee follow and stars. Proof:
+108 generated cases (`tools/page_parity/gen_blocks_home.tsx`, every home and About section plus
+single blocks): 99 byte-equal, 9 handed back; `cargo test pages::` 132 passed. Still Next's on
+"Waimers native v2": the home page (Product blocks `blocks:KitProduct`, the hero's own-product
+card, a collection product grid in the tabs, reviews, Orbit, Unbox) and page.about (Rating, Review
+cards). Details: `docs/handoff/changes/2026-12-29-rust-blocks-home.md`.

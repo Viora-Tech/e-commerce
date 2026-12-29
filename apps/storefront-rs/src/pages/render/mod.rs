@@ -743,7 +743,7 @@ async fn render_in(
     // theme's shell it was converted from (`layout/theme.liquid`). Collection pages only for now.
     let blocks_theme = blocks::is_blocks_theme(&theme_settings);
     if blocks_theme {
-        if !matches!(kind, Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search) {
+        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search) {
             return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
         }
     } else if !market_prefix(req).is_empty() {
@@ -938,8 +938,16 @@ async fn render_in(
         None
     };
     // Image settings gain the media library's sizes (`attachImageMedia`), for our own sections.
+    // On a Blocks theme, the home and plain pages' template too (their kit blocks read the sizes;
+    // `attachImageMedia` runs before `resolveAllData`), and its videos' small copies.
+    let blocks_media = blocks_theme && matches!(kind, Kind::Home | Kind::Page(_));
+    if blocks_media {
+        if let Err(why) = blocks::home_data::small_videos(tx, &mut groups[0].items).await? {
+            return Ok(Err(why));
+        }
+    }
     let mut urls = Vec::new();
-    for g in groups.iter().filter(|_| !blocks_theme) {
+    for g in groups.iter().enumerate().filter(|(gi, _)| !blocks_theme || (blocks_media && *gi == 0)).map(|(_, g)| g) {
         for item in g.items.iter().filter(|i| !is_liquid(i)) {
             own::media::collect(item, &mut urls);
         }
@@ -1075,6 +1083,12 @@ async fn render_in(
             _ => {}
         }
         blocks::content_data::resolve(tx, &mut content, &[&groups[0].items, &groups[1].items, &groups[2].items]).await?;
+        // The home and plain pages load tabs and slides that hold products later (`loadLater`),
+        // and the kit blocks' own data (`resolveData`).
+        content.later = matches!(kind, Kind::Home | Kind::Page(_));
+        if let Err(why) = blocks::home_data::resolve(tx, &mut content, &[&groups[0].items, &groups[1].items, &groups[2].items]).await? {
+            return Ok(Err(why));
+        }
         let bpage = blocks::Page { browse: view, money_format: blocks_money.as_deref(), skips: std::cell::RefCell::new(vec![]), chrome: Some(&chrome), product: buy_box.as_ref(), pricing: pricing.as_ref(), content: Some(&content) };
         let cx = blocks::Cx { page: &bpage, card: None };
         for (gi, g) in groups.iter().enumerate() {
