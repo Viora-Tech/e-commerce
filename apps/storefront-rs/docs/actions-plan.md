@@ -36,6 +36,9 @@ transaction). Harness: `tools/actions_parity/`.
 | `POST /rs/actions/quantity-breaks/add` | `addBreakAction` (`lib/quantity-break-actions.ts`) | `tierLines`, `addTierToCart` (all lines or none, `assertTierInStock`), `addDealExtras`, the Quantity breaks refusal words |
 | `POST /rs/actions/theme/cart-add` | `theme-actions/cart-add` (imported theme's `/cart/add(.js)`) | JSON or form, numeric theme ids (`resolveThemeVariantId`), Shopify's 422 shape, 303 + `wc_cart_refused` cookie for forms |
 | `GET /rs/actions/theme/cart` | `theme-actions/cart` (`/cart.js`) | Count and total in the market's hundredths |
+| `POST /rs/actions/theme/break-add` | `theme-actions/break-add` (plain product page's tier cards) | Same as `quantity-breaks/add` |
+| `POST /rs/actions/theme/buy-now` `{id, quantity, pay?}` | `theme-actions/buy-now` → `openBuyNow` (`lib/buy-now.ts`) | `buy_now.rs`: `createBuyNowCart` (the open cart lends tracking, attribution, visitor, customer, country), A/B + Search & discovery notes, then `{href}`: `/checkout/now` + `wc_buy_now` cookie (and the market folder's copy), or the branded origin's signed hand-off (`CHECKOUT_SUBDOMAIN`, `STOREFRONT_URL`); 422 `{status, description}` on a refusal (29 Dec) |
+| `POST /rs/actions/theme/break-buy-now` | `theme-actions/break-buy-now` → `buyBreakNowAction` | `tierLines`, the new cart with the tier (`assertTierInStock`) and its gift / add-ons; `{href}` or `{error}` in the Quantity breaks words (29 Dec) |
 | `POST /rs/actions/webhooks/payments/<provider>/<store>` | worker `POST /webhooks/payments/:provider/:storeId` → `handlePaymentWebhook` | See "Webhooks" below (`src/actions/webhooks_pay/`) |
 | `POST /rs/actions/webhooks/shipments/<courier>/<store>`, `.../shipments/c/<code>/<store>` | worker `POST /webhooks/shipments/...` → `handleShipmentWebhook` | See "Webhooks" below (`webhooks_pay/courier.rs`) |
 
@@ -169,8 +172,9 @@ message where TS keeps drizzle's wrapped text; JSON with lone surrogates.
 
 A request whose effects reach beyond what is ported answers 501 so the caller lets Next do it:
 
-- `wc_ab=1` on an add (rollout A/B add-to-cart: running tests, measured visitor, bot check) and
-  `wc_chat` on adds and quantity changes (Inbox's cart line messages).
+- `wc_chat` on adds and quantity changes (Inbox's cart line messages). Since 29 Dec `wc_ab=1` is
+  done here: the add counts for the rollouts the visitor is in (`noteAbAddToCart`: running tests,
+  `measuredVisitor` with the bot check, `recordAbAddToCart`, after the commit, failures logged).
 - A discount limited to customer segments for a known customer (segment rules not ported).
 - A cookie value Rust cannot read exactly like Next (JSON with `\u` escapes or exponents in
   `wc_attr`, a date `new Date()` reads but RFC 3339 does not, a slice through a surrogate pair).
@@ -192,9 +196,9 @@ deal keeps.
 
 ## Not ported (in order of what to do next)
 
-1. **Leftovers of the cookie work**: rollout A/B add-to-cart (`noteAbAddToCart`), Inbox chat
-   cart lines (`postChatCartLine`), opening a Buy it now cart (`openBuyNow` /
-   `createBuyNowCart` and the checkout hand-off), discount segments. 2-3 days.
+1. **Leftovers of the cookie work**: Inbox chat cart lines (`postChatCartLine`: the signed chat
+   identity, `appendMessage`, the realtime publish), discount segments. Rollout A/B add-to-cart
+   and Buy it now (plain and tier) are done (29 Dec). 1-2 days.
 2. **Checkout steps left** (contact, GST, gift card, store credit, summary with payment fees,
    the Delivery options engine, the delivery quote's database side and the whole quote from
    cached courier answers are done): live courier calls inside the quote (the 10 domestic

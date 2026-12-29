@@ -17,7 +17,7 @@ import { recommendationsResponse } from '@/lib/recommendations-route'
 import { withEvlog } from '@/lib/request-log'
 import { requestedSections, sectionPagePath, validSectionId } from '@/lib/section-rendering'
 import { inStore } from '@/lib/store-context'
-import { cartAddFromRust } from '@/lib/storefront-rs/cart'
+import { cartActionFromRust, cartAddFromRust } from '@/lib/storefront-rs/cart'
 
 type Params = { params: Promise<{ storeId: string; action: string }> }
 
@@ -120,6 +120,9 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
   // Buy it now on a plain product page (`lib/plain-html/main-product/island.ts`): a cart of its
   // own holding this line, and where its checkout opens, as the React button's action does.
   if (action === 'buy-now') {
+    // `STOREFRONT_RS_ACTIONS=cart`: the Rust server opens it; null means Next does it here.
+    const rust = await cartActionFromRust(req, 'theme/buy-now')
+    if (rust) return rust
     const body = (await req.json().catch(() => null)) as {
       id?: unknown
       quantity?: unknown
@@ -143,6 +146,11 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
   // A Quantity breaks tier on a plain product page (`plain-html/main-product/breaks.ts`): the
   // same server actions as React's tier cards, which check the deal and price it again.
   if (action === 'break-add' || action === 'break-buy-now') {
+    const rust = await cartActionFromRust(
+      req,
+      action === 'break-add' ? 'theme/break-add' : 'theme/break-buy-now',
+    )
+    if (rust) return rust
     const body = (await req.json().catch(() => null)) as {
       dealId?: unknown
       productId?: unknown
@@ -203,6 +211,8 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
 export const GET = withEvlog(async (req: Request, { params }: Params) => {
   const { storeId, action } = await params
   if (action === 'cart') {
+    const rust = await cartActionFromRust(req, 'theme/cart')
+    if (rust) return rust
     // The total as the theme's Liquid prices are: the market's currency, in hundredths.
     const cart = await cartCountAction()
     return Response.json({

@@ -19,6 +19,7 @@
 //! `x-rs-fallback: <why>` so a caller hands the request to Next: the `wc_chat` cookie on an add,
 //! a discount limited to customer segments, the theme editor. With `wc_ab=1` an add also counts
 //! for the A/B rollouts the visitor is in (`noteAbAddToCart`, visitor.rs).
+pub mod buy_now;
 pub mod cart;
 pub mod checkout;
 pub mod db;
@@ -242,6 +243,11 @@ async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<
         ("POST", "cart/set-quantity") => set_quantity(ctx, body).await,
         ("POST", "discount/remove") => remove_discount(ctx).await,
         ("POST", "quantity-breaks/add") => add_break(ctx, body).await,
+        // The plain product page's Quantity breaks add and its Buy it now buttons (Next's
+        // `theme-actions/break-add`, `break-buy-now`, `buy-now`).
+        ("POST", "theme/break-add") => add_break(ctx, body).await,
+        ("POST", "theme/break-buy-now") => buy_now::break_buy_now(ctx, body).await,
+        ("POST", "theme/buy-now") => buy_now::buy_now(ctx, body).await,
         _ => Ok(text(StatusCode::NOT_FOUND, "text/plain", "Not found".into())),
     }
 }
@@ -364,24 +370,24 @@ const QB_FAILED: &str = "Could not add these to your cart. Please try again.";
 const QB_SOLD_OUT_NOW: &str = "One of these has just sold out. Pick another one.";
 const QB_CHANGED: &str = "This offer has just changed. Reload the page to see the new price.";
 
-/// `addBreakAction`: `{}` when the tier went in, else `{error}` in words.
-async fn add_break(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
-    let failed = || Ok(json_res(StatusCode::OK, &json!({ "error": QB_FAILED })));
-    if let Some(why) = add_fallback(&ctx.headers) {
-        return Ok(fallback(&why));
-    }
-    let attribution = match visitor::read_attribution(&ctx.headers) {
-        Ok(a) => a,
-        Err(visitor::Unsure(why)) => return Ok(fallback(why)),
-    };
+/// `addBreakAction`'s request (`RequestSchema` + `ExtrasSchema`), None where zod refuses it.
+struct BreakReq {
+    deal: Uuid,
+    product: Uuid,
+    lines: Vec<(Uuid, i64)>,
+    /// The picked gift and the ticked add-ons.
+    extras: Option<(Option<Uuid>, Vec<Uuid>)>,
+}
+
+fn break_request(body: &[u8]) -> Option<BreakReq> {
     let b = parse_json(body).unwrap_or(Value::Null);
     // RequestSchema
-    let (Some(deal), Some(product)) = (zod_uuid(b.get("dealId")), zod_uuid(b.get("productId"))) else { return failed() };
-    let Some(raw) = b.get("lines").and_then(Value::as_array).filter(|a| (1..=100).contains(&a.len())) else { return failed() };
+    let (Some(deal), Some(product)) = (zod_uuid(b.get("dealId")), zod_uuid(b.get("productId"))) else { return None };
+    let Some(raw) = b.get("lines").and_then(Value::as_array).filter(|a| (1..=100).contains(&a.len())) else { return None };
     let mut lines = vec![];
     for l in raw {
         let q = l.get("quantity").and_then(Value::as_f64).filter(|q| q.fract() == 0.0 && (1.0..=100.0).contains(q));
-        let (Some(v), Some(q)) = (zod_uuid(l.get("variantId")), q) else { return failed() };
+        let (Some(v), Some(q)) = (zod_uuid(l.get("variantId")), q) else { return None };
         lines.push((v, q as i64));
     }
     // ExtrasSchema: null / absent, or both keys.
@@ -392,21 +398,35 @@ async fn add_break(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
                 Some(Value::Null) => None,
                 g @ Some(_) => match zod_uuid(g) {
                     Some(u) => Some(u),
-                    None => return failed(),
+                    None => return None,
                 },
-                None => return failed(),
+                None => return None,
             };
-            let Some(list) = e.get("addonVariantIds").and_then(Value::as_array).filter(|a| a.len() <= 3) else { return failed() };
+            let Some(list) = e.get("addonVariantIds").and_then(Value::as_array).filter(|a| a.len() <= 3) else { return None };
             let mut addons = vec![];
             for a in list {
                 match zod_uuid(Some(a)) {
                     Some(u) => addons.push(u),
-                    None => return failed(),
+                    None => return None,
                 }
             }
             Some((gift, addons))
         }
     };
+    Some(BreakReq { deal, product, lines, extras })
+}
+
+/// `addBreakAction`: `{}` when the tier went in, else `{error}` in words.
+async fn add_break(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let failed = || Ok(json_res(StatusCode::OK, &json!({ "error": QB_FAILED })));
+    if let Some(why) = add_fallback(&ctx.headers) {
+        return Ok(fallback(&why));
+    }
+    let attribution = match visitor::read_attribution(&ctx.headers) {
+        Ok(a) => a,
+        Err(visitor::Unsure(why)) => return Ok(fallback(why)),
+    };
+    let Some(BreakReq { deal, product, lines, extras }) = break_request(body) else { return failed() };
     let before = cart_cookie(&ctx.headers);
     let existing = before;
     let market = ctx.market;
