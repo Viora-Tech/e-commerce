@@ -537,3 +537,106 @@ pub async fn forget_deal_gift(tx: &WTx<'_>, cart: Uuid, deal: &str) -> Result<()
         .and_then(|p| p.get("variantId").and_then(Value::as_str).map(String::from));
     save_pick(tx, cart, deal, was.as_deref(), true).await
 }
+
+/// `nextGift`: the nearest gift tier above `reached`, and how many more items reach it.
+fn next_gift_needed(gift: Option<&Value>, reached: i64, items: i64) -> Option<i64> {
+    let g = gift?;
+    if !g.get("enabled").and_then(Value::as_bool).unwrap_or(false) {
+        return None;
+    }
+    let mut up: Vec<i64> =
+        g.get("tiers")?.as_array()?.iter().filter_map(|t| t.get("quantity").and_then(Value::as_i64)).filter(|&q| q > reached).collect();
+    up.sort();
+    up.first().map(|q| (q - items).max(1))
+}
+
+/// `cartGiftNeeds` (quantity-breaks/extras-cart.ts): for each deal whose gift left the cart
+/// because it dropped below the tier (and the shopper did not remove it), how many more items
+/// bring it back. Read only. Order is the deals' (TS takes the smallest).
+pub async fn cart_gift_needs(tx: &WTx<'_>, cart: Uuid) -> Result<Vec<i64>, AnyErr> {
+    let head = tx.query("select deal_gifts, visitor_id from cart where id = $1", &[&cart]).await?;
+    let Some(head) = head.first() else { return Ok(vec![]) };
+    let open: Vec<String> = picks_of(head.get::<_, Option<Value>>(0)).into_iter().filter(|p| !p.removed).map(|p| p.deal).collect();
+    if open.is_empty() {
+        return Ok(vec![]);
+    }
+    let visitor: Option<String> = head.get(1);
+    let rows = tx
+        .query(
+            "select v.product_id, l.quantity, l.deal_extra from cart_line l inner join variant v on v.id = l.variant_id \
+             where l.cart_id = $1",
+            &[&cart],
+        )
+        .await?;
+    let mut given: HashSet<String> = HashSet::new();
+    let mut own: Vec<(Uuid, i64)> = vec![];
+    for r in &rows {
+        let extra: Option<Value> = r.get(2);
+        match extra.filter(|v| !v.is_null()) {
+            Some(x) => {
+                if x.get("kind").and_then(Value::as_str) == Some("gift") {
+                    if let Some(d) = x.get("dealId").and_then(Value::as_str) {
+                        given.insert(d.to_string());
+                    }
+                }
+            }
+            None => own.push((r.get(0), r.get::<_, i32>(1) as i64)),
+        }
+    }
+    let deals = cart_deals(tx, &open, visitor.as_deref()).await?;
+    let products: Vec<Uuid> = own.iter().map(|l| l.0).collect::<HashSet<_>>().into_iter().collect();
+    let mut cols: HashMap<Uuid, Vec<String>> = HashMap::new();
+    if !products.is_empty() {
+        for r in tx.query("select product_id, collection_id from collection_product where product_id = any($1)", &[&products]).await? {
+            cols.entry(r.get(0)).or_default().push(r.get::<_, Uuid>(1).to_string());
+        }
+    }
+    let lines: Vec<PlanLine> = own
+        .iter()
+        .map(|(p, q)| PlanLine {
+            id: Uuid::nil(),
+            product: p.to_string(),
+            quantity: *q,
+            collections: cols.get(p).cloned().unwrap_or_default(),
+            extra: None,
+            list_price: 0,
+            free_stock: None,
+        })
+        .collect();
+    let own_refs: Vec<&PlanLine> = lines.iter().collect();
+    let mut out = vec![];
+    for (id, d) in &deals {
+        if !d.live || given.contains(id) {
+            continue;
+        }
+        let ids: HashSet<&str> = d.applies_to_ids.iter().map(String::as_str).collect();
+        let scoped: Vec<&PlanLine> = lines
+            .iter()
+            .filter(|l| match d.applies_to.as_str() {
+                "all" => true,
+                "products" => ids.contains(l.product.as_str()),
+                _ => l.collections.iter().any(|c| ids.contains(c.as_str())),
+            })
+            .collect();
+        if scoped.is_empty() {
+            continue;
+        }
+        let reached = reached_tier(&own_refs, d);
+        // `max(0, ...tierGroupsOf(scoped, tiers, mode).map(g => g.items))`
+        let items = if d.tiers.is_empty() {
+            0
+        } else if d.together {
+            scoped.iter().map(|l| l.quantity).sum::<i64>().max(0)
+        } else {
+            let mut by: HashMap<&str, i64> = HashMap::new();
+            for l in &scoped {
+                *by.entry(l.product.as_str()).or_default() += l.quantity;
+            }
+            by.values().copied().max().unwrap_or(0).max(0)
+        };
+        if let Some(n) = next_gift_needed(d.gift.as_ref(), reached, items) {
+            out.push(n);
+        }
+    }
+    Ok(out)
+}

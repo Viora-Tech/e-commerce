@@ -10,8 +10,9 @@
 //! one API call (core `registry.create` per call), so here it lives on the provider too, with
 //! the same rules: reused while `now < expiresAt - 5 min`, and after an `auth` failure on a call
 //! made with a token, dropped, fetched again and the call sent once more (as `withToken` does).
-//! TS shares one login between concurrent calls on the same instance; flows here call one at a
-//! time, so that never comes up.
+//! TS shares one login between concurrent calls on the same instance (`pending`): checkout asks
+//! serviceability for several services at once, so here too a call that finds a login under way
+//! waits for it (`gate`) and takes its token, or its failure, instead of logging in again.
 //!
 //! Every value TS coerces (`String(x)`, `Number(x)`, `Math.round`, truthiness, `JSON.stringify`)
 //! is mirrored with courier_js; where TS would throw a TypeError, parse a date api-rs does not,
@@ -62,6 +63,9 @@ pub fn factory() -> Option<Factory> {
 struct Tokens {
     token: Option<String>,
     expires_at: f64,
+    /// Logins finished so far, and the last one's failure (shared with the calls that waited).
+    logins: u64,
+    failed: Option<CourierErr>,
 }
 
 struct Ekart {
@@ -76,6 +80,8 @@ struct Ekart {
     /// A setting TS's `validateConfig` would throw on (a TypeError): every call hands back.
     broken: Option<String>,
     tokens: Mutex<Tokens>,
+    /// Held while a login is under way (TS's `pending` promise).
+    gate: tokio::sync::Mutex<()>,
 }
 
 fn port(why: impl Into<String>) -> CourierErr {
@@ -120,6 +126,7 @@ fn make(raw: &Value) -> Result<Box<dyn Courier>, Vec<String>> {
             base: BASE_URL.into(),
             broken: Some(why),
             tokens: Mutex::new(Tokens::default()),
+            gate: tokio::sync::Mutex::new(()),
         }));
     }
     let t = |k: &str| s(k).map(|v| js_trim(&v).to_string());
@@ -174,6 +181,7 @@ fn make(raw: &Value) -> Result<Box<dyn Courier>, Vec<String>> {
         base: base.trim_end_matches('/').to_string(),
         broken: None,
         tokens: Mutex::new(Tokens::default()),
+        gate: tokio::sync::Mutex::new(()),
     }))
 }
 
@@ -491,19 +499,41 @@ impl Ekart {
 
     /// `tokens.get()`.
     async fn token(&self) -> CResult<String> {
+        let fresh = |g: &Tokens| g.token.as_ref().filter(|t| !t.is_empty() && now_ms() < g.expires_at - MARGIN_MS).cloned();
+        let seen = match self.tokens.lock() {
+            Ok(g) => {
+                if let Some(t) = fresh(&g) {
+                    return Ok(t);
+                }
+                g.logins
+            }
+            Err(_) => 0,
+        };
+        let _login = self.gate.lock().await;
         if let Ok(g) = self.tokens.lock() {
-            if let Some(t) = g.token.as_ref().filter(|t| !t.is_empty()) {
-                if now_ms() < g.expires_at - MARGIN_MS {
-                    return Ok(t.clone());
+            if g.logins != seen {
+                // A login finished while this call waited: its token, or its failure.
+                if let Some(t) = fresh(&g) {
+                    return Ok(t);
+                }
+                if let Some(e) = g.failed.clone() {
+                    return Err(e);
                 }
             }
         }
-        let (token, lifetime) = self.login().await?;
+        let got = self.login().await;
         if let Ok(mut g) = self.tokens.lock() {
-            g.token = Some(token.clone());
-            g.expires_at = now_ms() + lifetime;
+            g.logins += 1;
+            match &got {
+                Ok((token, lifetime)) => {
+                    g.token = Some(token.clone());
+                    g.expires_at = now_ms() + lifetime;
+                    g.failed = None;
+                }
+                Err(e) => g.failed = Some(e.clone()),
+            }
         }
-        Ok(token)
+        got.map(|(t, _)| t)
     }
 
     fn has_token(&self) -> bool {
