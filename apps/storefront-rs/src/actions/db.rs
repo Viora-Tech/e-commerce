@@ -29,6 +29,19 @@ impl<'a> WTx<'a> {
         Ok(tx)
     }
 
+    /// A READ ONLY, REPEATABLE READ transaction (one snapshot for every read; any write errors),
+    /// for the place-order plan (checkout/place_plan.rs). End it with `rollback`.
+    pub async fn begin_snapshot(c: &'a ClientWrapper, store: Uuid, catalog: Option<Uuid>) -> Result<WTx<'a>, AnyErr> {
+        c.batch_execute("begin isolation level repeatable read read only").await?;
+        let tx = WTx { c, store };
+        let cat = catalog.map(|c| c.to_string()).unwrap_or_default();
+        if let Err(e) = tx.query(SET, &[&store.to_string(), &cat]).await {
+            let _ = c.batch_execute("rollback").await;
+            return Err(e);
+        }
+        Ok(tx)
+    }
+
     pub async fn query(&self, sql: &str, p: &Params<'_>) -> Result<Vec<Row>, AnyErr> {
         let st = self.c.prepare_cached(sql).await?;
         Ok(self.c.query(&st, p).await?)

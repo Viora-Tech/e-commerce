@@ -34,7 +34,7 @@ jobs:
             worker apps/worker/** packages/** patches/** package.json bun.lock turbo.json
             storefront apps/storefront/** packages/** patches/** package.json bun.lock turbo.json
             admin apps/admin/** packages/** patches/** package.json bun.lock turbo.json
-            api-rs apps/api-rs/**
+            api-rs apps/api-rs/** crates/**
             storefront-rs apps/storefront-rs/** crates/**
             worker-rs apps/worker-rs/** crates/**
             admin-spa apps/admin-spa/** apps/admin/** packages/** patches/** package.json bun.lock turbo.json

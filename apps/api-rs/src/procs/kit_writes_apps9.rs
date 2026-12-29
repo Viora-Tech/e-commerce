@@ -1412,8 +1412,9 @@ mod tests {
 
     #[test]
     fn ab_maths() {
-        let a = Arm { visitors: 200, orders: 10, revenue: 100_000, squares: 2_000.0 };
-        let b = Arm { visitors: 200, orders: 20, revenue: 200_000, squares: 8_000.0 };
+        // 10 and 30 orders of Rs 100 among 200 visitors each: squares = orders * 100^2.
+        let a = Arm { visitors: 200, orders: 10, revenue: 100_000, squares: 100_000.0 };
+        let b = Arm { visitors: 200, orders: 30, revenue: 300_000, squares: 300_000.0 };
         assert!(two_sided_p(revenue_z(&a, &b)) < 0.05);
         assert_eq!(per_visitor(&a), 500);
     }

@@ -54,7 +54,7 @@ fn fixtures_match_react() {
         let (head, want) = text.split_once('\n').unwrap();
         let case: Json = serde_json::from_str(head.trim_start_matches("<!--CASE ").trim_end_matches("-->")).unwrap();
         let chrome = chrome_of(&case);
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: Some(&chrome), product: None, pricing: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: Some(&chrome), product: None, pricing: None, content: None };
         let mut out = String::new();
         draw(&case["item"], Cx { page: &page, card: None }, &mut out);
         let skips = page.skips.borrow().clone();

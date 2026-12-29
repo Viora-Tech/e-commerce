@@ -365,7 +365,7 @@ fn utf16_len(s: &str) -> usize {
 
 /// `emailFooterAddress`: the store address one line long (`StoreAddressSchema`), or None when it
 /// is empty, switched off for emails or does not parse.
-fn email_footer_address(raw: Option<&Value>) -> Option<String> {
+pub(super) fn email_footer_address(raw: Option<&Value>) -> Option<String> {
     let empty = serde_json::Map::new();
     let o = match raw {
         None | Some(Value::Null) => &empty,
@@ -501,7 +501,7 @@ fn branding_has_logo(branding: Option<&Value>) -> bool {
 
 // ---- shared steps ----
 
-async fn store_name(ctx: &Ctx<'_>) -> R<String> {
+pub(crate) async fn store_name(ctx: &Ctx<'_>) -> R<String> {
     Ok(query_opt_c(ctx, r#"select "name" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id])
         .await?
         .and_then(|r| r.get::<_, Option<String>>(0))
@@ -552,7 +552,7 @@ fn hit_member(now: i64) -> String {
 
 /// `limitOrThrow(context, 'notifications-design-preview', { limit: 120, windowMs: 60_000 })`:
 /// `checkRateLimit` with the Redis store, the same sorted set TS writes. No Redis hands back.
-async fn design_preview_limit(ctx: &Ctx<'_>) -> R<()> {
+pub(crate) async fn design_preview_limit(ctx: &Ctx<'_>) -> R<()> {
     let rd = ctx.redis.ok_or_else(|| fb("no REDIS_URL (design preview budget)"))?;
     let (limit, window) = (120i64, 60_000i64);
     let now = Utc::now().timestamp_millis();
@@ -589,6 +589,36 @@ async fn design_preview_limit(ctx: &Ctx<'_>) -> R<()> {
     let secs = ((retry_ms + 999) / 1000).max(1);
     let minutes = (secs + 59) / 60;
     Err(Out::Err(RpcError::new("TOO_MANY_REQUESTS", 429, format!("Too many tries. Try again in about {minutes} minute(s)."))))
+}
+
+/// `storeEmailBrand(tx, storeId)` as the `EmailBrandInfo` JSON the Rust renderer reads
+/// (`mail_actions`): the saved Email branding over the theme's look, the store's contact email.
+/// Hands back where `notifications.preview` does. `logoDarkUrl` and `onColour` are left out: only
+/// the team reports draw them, and those have no design to preview.
+pub(crate) async fn store_brand_json(ctx: &Ctx<'_>) -> R<Value> {
+    let saved = saved_branding(ctx).await?;
+    let theme = theme_email_brand(ctx, !branding_has_logo(saved.as_ref())).await?;
+    let b = match &saved {
+        Some(s) => apply_branding(theme, s),
+        None => theme,
+    };
+    let email: Option<String> = query_opt_c(ctx, r#"select "contact_email" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id])
+        .await?
+        .and_then(|r| r.get::<_, Option<String>>(0));
+    let mut o = serde_json::Map::new();
+    o.insert("logoUrl".into(), b.logo.map(Value::String).unwrap_or(Value::Null));
+    if let Some(w) = b.logo_width {
+        o.insert("logoWidth".into(), serde_json::json!(w));
+    }
+    if let Some(c) = b.colour {
+        o.insert("colour".into(), Value::String(c));
+    }
+    o.insert("shopUrl".into(), b.shop.map(Value::String).unwrap_or(Value::Null));
+    o.insert("supportEmail".into(), email.map(Value::String).unwrap_or(Value::Null));
+    o.insert("supportPhone".into(), b.phone.map(Value::String).unwrap_or(Value::Null));
+    o.insert("address".into(), b.address.map(Value::String).unwrap_or(Value::Null));
+    o.insert("social".into(), Value::Array(b.social.into_iter().map(|(p, u)| serde_json::json!({"platform": p, "url": u})).collect()));
+    Ok(Value::Object(o))
 }
 
 // ---- procedures ----

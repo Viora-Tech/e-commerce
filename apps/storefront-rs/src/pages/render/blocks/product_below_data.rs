@@ -165,6 +165,11 @@ fn candidates(cards: &[CardProduct]) -> Vec<Candidate> {
 /// cards; none for a collection that is not there. Err for the built-in `all` (the store's
 /// newest, not ported) and an order this port does not know.
 async fn collection_cards(tx: &Tx<'_>, handle: &str) -> Result<Result<Vec<CardProduct>, &'static str>, AnyErr> {
+    collection_cards_up_to(tx, handle, LOOK_AT).await
+}
+
+/// `collectionCards(tx, handle, limit)`, as `collection_cards` reads it.
+pub(super) async fn collection_cards_up_to(tx: &Tx<'_>, handle: &str, limit: i64) -> Result<Result<Vec<CardProduct>, &'static str>, AnyErr> {
     // `getCollectionByHandle`: the handle, its lower case, its slug; the earliest wins.
     let mut tries: Vec<String> = vec![];
     for t in [handle.to_string(), handle.to_lowercase(), own::slugify(handle)] {
@@ -180,7 +185,7 @@ async fn collection_cards(tx: &Tx<'_>, handle: &str) -> Result<Result<Vec<CardPr
     let id: Uuid = found.get(0);
     let Some(sort) = own::default_sort(&found.get::<_, String>(2)) else { return Ok(Err("blocks:KitAddOns:collection-sort")) };
     let id_s = id.to_string();
-    let data = listing::browse_with(tx, Some(&id_s), &vec![], LOOK_AT, None, Some((sort, 1))).await?;
+    let data = listing::browse_with(tx, Some(&id_s), &vec![], limit, None, Some((sort, 1))).await?;
     let handles: Vec<String> = data.products.iter().map(|p| p.handle.clone()).collect();
     Ok(Ok(card_data::load(tx, &handles, card_data::COLLECTION_PICTURES).await?))
 }
@@ -254,7 +259,7 @@ async fn add_on(tx: &Tx<'_>, handle: &str) -> Result<Result<Option<AddOn>, &'sta
                 Err(_) => return Ok(Err("blocks:KitAddOns:media")),
             },
         };
-        image = Some(PlainImage { url: r.get(0), alt: r.get(1), content_type, variants, width: r.get::<_, Option<i32>>(4).map(i64::from), compact_url: None });
+        image = Some(PlainImage { url: r.get(0), alt: r.get(1), content_type, variants, width: r.get::<_, Option<i32>>(4).map(i64::from), compact_url: None, thumbhash: None });
         break;
     }
     Ok(Ok(Some(AddOn { id: id.to_string(), title: p.get(1), image, variants })))

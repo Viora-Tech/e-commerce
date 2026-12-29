@@ -743,7 +743,7 @@ async fn render_in(
     // theme's shell it was converted from (`layout/theme.liquid`). Collection pages only for now.
     let blocks_theme = blocks::is_blocks_theme(&theme_settings);
     if blocks_theme {
-        if !matches!(kind, Kind::Collection(_) | Kind::Product(_)) {
+        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search) {
             return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
         }
     } else if !market_prefix(req).is_empty() {
@@ -907,9 +907,47 @@ async fn render_in(
             skip!("own:MainCart:lines");
         }
     }
+    // A Blocks theme's cart page: drawn for an empty cart only, as the older one.
+    let blocks_cart = blocks_theme && kind == Kind::Cart;
+    if blocks_cart {
+        // `?view=` picks an alternate template on Next.
+        if listing_query(req.query).iter().any(|(k, _)| k == "view") {
+            skip!("blocks:cart-view");
+        }
+        let open_lines = match cart_id {
+            Some(id) => !tx.query("select 1 from cart c join cart_line l on l.cart_id = c.id where c.id = $1 and c.status = 'open' limit 1", &[&id]).await?.is_empty(),
+            None => false,
+        };
+        if open_lines {
+            skip!("blocks:cart-lines");
+        }
+    }
+    // A Blocks theme's search page: drawn before a search only (no words yet, so no listing).
+    let blocks_search = if blocks_theme && kind == Kind::Search {
+        let query = listing_query(req.query);
+        if query.iter().any(|(k, _)| k == "view") {
+            skip!("blocks:search-view");
+        }
+        // Next's `text(query.q).trim()`: the first value of a repeated key.
+        let words = query.iter().find(|(k, _)| k == "q").and_then(|(_, v)| v.first()).is_some_and(|q| !main_product::html::js_trim(q).is_empty());
+        if words {
+            skip!("blocks:search-results");
+        }
+        Some(blocks::search::start_view())
+    } else {
+        None
+    };
     // Image settings gain the media library's sizes (`attachImageMedia`), for our own sections.
+    // On a Blocks theme, the home and plain pages' template too (their kit blocks read the sizes;
+    // `attachImageMedia` runs before `resolveAllData`), and its videos' small copies.
+    let blocks_media = blocks_theme && matches!(kind, Kind::Home | Kind::Page(_));
+    if blocks_media {
+        if let Err(why) = blocks::home_data::small_videos(tx, &mut groups[0].items).await? {
+            return Ok(Err(why));
+        }
+    }
     let mut urls = Vec::new();
-    for g in groups.iter().filter(|_| !blocks_theme) {
+    for g in groups.iter().enumerate().filter(|(gi, _)| !blocks_theme || (blocks_media && *gi == 0)).map(|(_, g)| g) {
         for item in g.items.iter().filter(|i| !is_liquid(i)) {
             own::media::collect(item, &mut urls);
         }
@@ -1032,8 +1070,59 @@ async fn render_in(
         if let Some(p) = buy_box.as_ref() {
             chrome.load_product(tx, p, &groups[0].items).await?;
         }
-        let view = blocks_listing.as_ref().map(|l| &l.view);
-        let bpage = blocks::Page { browse: view, money_format: blocks_money.as_deref(), skips: std::cell::RefCell::new(vec![]), chrome: Some(&chrome), product: buy_box.as_ref(), pricing: pricing.as_ref() };
+        let view = blocks_listing.as_ref().map(|l| &l.view).or(blocks_search.as_ref());
+        // The content page blocks' data: the route's page, blog or blog post (`pageView`,
+        // `blogView`, `articleView`, with their JSON-LD drawn by the blocks), and what the
+        // blocks load for themselves (`resolveData`).
+        let mut content = blocks::content::Content::default();
+        match &kind {
+            Kind::Page(_) => content.page = Some(blocks::content_data::page_view(&own.title, &own.body)),
+            Kind::Blog(_) => content.blog = blog_page.as_ref().map(|b| blocks::content_data::blog_view(&b.blog, Some(b.seo.json_ld.clone()))),
+            Kind::Article(..) => content.article = article_page.as_ref().map(|a| blocks::content_data::article_view(&a.article, a.seo.json_ld.clone())),
+            Kind::Cart => content.cart = Some(blocks::content::CartView {}),
+            _ => {}
+        }
+        blocks::content_data::resolve(tx, &mut content, &[&groups[0].items, &groups[1].items, &groups[2].items]).await?;
+        // The home and plain pages load tabs and slides that hold products later (`loadLater`),
+        // and the kit blocks' own data (`resolveData`).
+        content.later = matches!(kind, Kind::Home | Kind::Page(_));
+        content.rs_pieces = rs_page;
+        if let Err(why) = blocks::home_data::resolve(tx, &mut content, &[&groups[0].items, &groups[1].items, &groups[2].items]).await? {
+            return Ok(Err(why));
+        }
+        // A kit Product's chosen product, as its own page reads it (`loadProductDetail`).
+        let chosen_cx = blocks::home_data::ChosenCx {
+            store: req.store,
+            pricing: pricing.as_ref(),
+            country: header_str(req.headers, "x-market-country"),
+            apps: &store.apps,
+            theme_id,
+            theme_settings: &theme_settings,
+        };
+        if let Err(why) = blocks::home_data::resolve_products(tx, &mut content, &[&groups[0].items, &groups[1].items, &groups[2].items], chosen_cx).await? {
+            return Ok(Err(why));
+        }
+        // `?_later=<ids>`: the page's own tabs and slides, drawn as the page draws them in place
+        // but without later loading of their own (`renderLaterBlocks`), answered as JSON.
+        if let Some(ids) = crate::pages::later_piece::wanted(req.query).filter(|_| rs_page && content.later) {
+            content.later = false;
+            let want: std::collections::HashSet<String> = ids.into_iter().collect();
+            let mut found = Vec::new();
+            crate::pages::later_piece::find(&groups[0].items, &want, &mut found);
+            let bpage = blocks::Page { browse: view, money_format: blocks_money.as_deref(), skips: std::cell::RefCell::new(vec![]), chrome: Some(&chrome), product: buy_box.as_ref(), pricing: pricing.as_ref(), content: Some(&content) };
+            let cx = blocks::Cx { page: &bpage, card: None };
+            let mut pieces = Vec::new();
+            for block in found {
+                let mut html = String::new();
+                blocks::draw(block, cx, &mut html);
+                pieces.push((block.pointer("/props/id").and_then(Json::as_str).unwrap_or("").to_string(), html));
+            }
+            if let Some(why) = bpage.skips.borrow().first() {
+                return Ok(Err(blocks::intern(why.clone())));
+            }
+            return Ok(Ok(crate::pages::later_piece::answer(pieces)));
+        }
+        let bpage = blocks::Page { browse: view, money_format: blocks_money.as_deref(), skips: std::cell::RefCell::new(vec![]), chrome: Some(&chrome), product: buy_box.as_ref(), pricing: pricing.as_ref(), content: Some(&content) };
         let cx = blocks::Cx { page: &bpage, card: None };
         for (gi, g) in groups.iter().enumerate() {
             for (i, item) in g.items.iter().enumerate().filter(|(_, it)| !is_liquid(it)) {
@@ -1062,6 +1151,7 @@ async fn render_in(
             &theme_settings,
             view,
             buy_box.as_ref(),
+            &content,
             blocks_money.as_deref(),
             header_market.as_deref(),
             &chrome,
@@ -1070,6 +1160,11 @@ async fn render_in(
         // `MarketLinks`: our blocks' store paths move under the subfolder after load.
         if let Some(parts) = blocks_parts.as_mut().filter(|_| !market_prefix(req).is_empty()) {
             parts.scripts.push(market_links::script(market_prefix(req)));
+        }
+        // The kept places of tabs and slides, filled from `?_later=` (`pages/later_piece.rs`).
+        let later_ids = content.later_ids.borrow().clone();
+        if let Some(parts) = blocks_parts.as_mut().filter(|_| !later_ids.is_empty()) {
+            parts.scripts.push(crate::pages::later_piece::script(&later_ids));
         }
     }
     // A Blocks CookieBanner draws nothing on the server: the page's own consent banner asks.
@@ -1376,11 +1471,25 @@ async fn render_in(
         noindex,
         noindex_follow: false,
     };
+    // On a Blocks theme the blog's and the post's JSON-LD sit in their blocks, not after `main`.
+    let mut blog_page = blog_page;
+    let mut article_page = article_page;
+    if blocks_theme {
+        if let Some(b) = blog_page.as_mut() {
+            b.seo.json_ld.clear();
+        }
+        if let Some(a) = article_page.as_mut() {
+            a.seo.json_ld = None;
+        }
+    }
     let own_page = if let Some(a) = article_page {
         Some(a.seo)
     } else if let Some((_, s)) = search_page {
         Some(s.seo)
-    } else if cart_main.is_some() {
+    } else if blocks_search.is_some() {
+        // `generateMetadata` with no words: "Search", kept out of the index, links followed.
+        Some(own::OwnSeo { title: "Search".into(), description: None, canonical: String::new(), json_ld: None, og_type: "website", extra_head: String::new(), images: None, noindex: false, noindex_follow: true })
+    } else if cart_main.is_some() || blocks_cart {
         Some(own::cart::seo())
     } else if tiles.is_some() {
         Some(plain_seo("Collections", format!("See every collection at {} and pick the one you want to shop.", store.name), "/collections", false))

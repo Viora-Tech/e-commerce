@@ -89,7 +89,7 @@ fn method_rank(m: &Value) -> i32 {
 }
 
 /// `hiddenPaymentMethods`.
-fn hidden_methods(rules: Option<&Value>, value: f64, pincode: &str, products: &[&str]) -> Vec<String> {
+pub(crate) fn hidden_methods(rules: Option<&Value>, value: f64, pincode: &str, products: &[&str]) -> Vec<String> {
     let mut hidden = Vec::new();
     for r in rules.and_then(Value::as_array).into_iter().flatten() {
         if r.get("enabled").and_then(Value::as_bool) != Some(true) {

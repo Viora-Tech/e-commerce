@@ -77,8 +77,8 @@ struct RetLine {
     came_back: i64,
 }
 
-struct Unit {
-    id: Uuid,
+pub(super) struct Unit {
+    pub(super) id: Uuid,
     key: String,
     order_line: Option<Uuid>,
     return_id: Option<Uuid>,
@@ -150,7 +150,7 @@ fn unique_serials(serials: &[String]) -> Vec<(String, String)> {
 }
 
 /// `identify`: scanned, the return's own units, the claim's serial, or every unit of a line that came back.
-async fn identify(ctx: &Ctx<'_>, r: &ReturnRow, statuses: &[&str], serials: &[String]) -> R<Vec<Unit>> {
+pub(super) async fn identify(ctx: &Ctx<'_>, r: &ReturnRow, statuses: &[&str], serials: &[String]) -> R<Vec<Unit>> {
     ascii_only(serials)?;
     let lines = return_lines(ctx, r.id).await?;
     let units = candidates(ctx, r.id, &lines, statuses).await?;
@@ -209,7 +209,7 @@ pub(super) async fn unit_event(ctx: &Ctx<'_>, unit: Uuid, kind: &str, order: Opt
 }
 
 /// `noteReturnedUnits`: the units are back with the shop, not in stock.
-async fn note_returned_units(ctx: &Ctx<'_>, r: &ReturnRow, serials: &[String], author: Option<&str>) -> R<()> {
+pub(super) async fn note_returned_units(ctx: &Ctx<'_>, r: &ReturnRow, serials: &[String], author: Option<&str>) -> R<()> {
     let units = identify(ctx, r, &["sold", "replaced"], serials).await?;
     if units.is_empty() {
         return Ok(());

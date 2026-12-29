@@ -490,6 +490,41 @@ pub async fn load(
     theme_settings: &Json,
     who: super::breaks::Who<'_>,
 ) -> Result<Result<Loaded, &'static str>, AnyErr> {
+    load_as(tx, store, handle, props, pricing, country, installed, theme_id, theme_settings, who, false).await
+}
+
+/// A Blocks kit Product's chosen product (`loadProductDetail`: `getProductByHandle` without the
+/// store's pre-order note, inside `KitProductScope`): the same product data, with none of what
+/// only the product page sells with (`selling`: UPI line, EMI strip, Quantity breaks; its rating
+/// and fields; the apps the product page waits on). `not-found` when there is no such product.
+pub async fn load_chosen(
+    tx: &Tx<'_>,
+    store: Uuid,
+    handle: &str,
+    pricing: Option<&crate::pages::data::pricing::MarketPricing>,
+    country: Option<&str>,
+    theme_id: Uuid,
+    theme_settings: &Json,
+) -> Result<Result<Loaded, &'static str>, AnyErr> {
+    let props = serde_json::json!({ "showDescription": false, "galleryLayout": "rail" });
+    let who = super::breaks::Who { visitor: None, bot: true };
+    load_as(tx, store, handle, &props, pricing, country, &[], theme_id, theme_settings, who, true).await
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn load_as(
+    tx: &Tx<'_>,
+    store: Uuid,
+    handle: &str,
+    props: &Json,
+    pricing: Option<&crate::pages::data::pricing::MarketPricing>,
+    country: Option<&str>,
+    installed: &[String],
+    theme_id: Uuid,
+    theme_settings: &Json,
+    who: super::breaks::Who<'_>,
+    chosen: bool,
+) -> Result<Result<Loaded, &'static str>, AnyErr> {
     // A shopper abroad sees no EMI or UPI (Indian ways to pay); a market's prices convert.
     let is_abroad = abroad(Some(country.unwrap_or("IN")));
     if pricing.is_some_and(|p| !super::html::market_money_known(p)) {
@@ -499,6 +534,8 @@ pub async fn load(
     let money_format: Option<String> = srow.first().and_then(|r| r.get(0));
     let pay = payments(srow.first().and_then(|r| r.get::<_, Option<Json>>(1)).as_ref());
     let (store_note, keep_days) = store_preorder(srow.first().and_then(|r| r.get::<_, Option<Json>>(2)).as_ref());
+    // `loadProductDetail` asks `getProductByHandle` without the store's note.
+    let store_note = if chosen { None } else { store_note };
 
     let sql = format!(
         "select p.id, p.handle, p.title, p.vendor, p.product_type, p.description::text, p.launch_at, p.preorder_enabled, p.preorder_limit, \
@@ -587,7 +624,7 @@ pub async fn load(
 
     let images = tx
         .query(
-            "select m.url, m.alt, m.content_type, m.variants, m.width, m.compact_url from product_media pm inner join media m on m.id = pm.media_id \
+            "select m.url, m.alt, m.content_type, m.variants, m.width, m.compact_url, m.thumbhash from product_media pm inner join media m on m.id = pm.media_id \
              where pm.product_id = $1 order by pm.position asc",
             &[&id],
         )
@@ -602,7 +639,7 @@ pub async fn load(
                 Err(_) => return Ok(Err("main-product:rust-media")),
             },
         };
-        plain_images.push(PlainImage { url: r.get(0), alt: r.get(1), content_type: r.get(2), variants, width: r.get::<_, Option<i32>>(4).map(i64::from), compact_url: r.get(5) });
+        plain_images.push(PlainImage { url: r.get(0), alt: r.get(1), content_type: r.get(2), variants, width: r.get::<_, Option<i32>>(4).map(i64::from), compact_url: r.get(5), thumbhash: r.get(6) });
     }
 
     let options = tx.query("select id, name from product_option where product_id = $1 order by position asc", &[&id]).await?;
@@ -734,6 +771,8 @@ pub async fn load(
     // `loadProductPageExtras`.
     let data = source::metafields(tx, "product", &[id]).await?;
     let (fields_raw, rating) = display_fields(data.metafields.get(&id).map(Vec::as_slice).unwrap_or(&[]));
+    // A Product block sends neither the fields nor a rating (`rating={null}`, `fields: undefined`).
+    let (fields_raw, rating) = if chosen { (Default::default(), None) } else { (fields_raw, rating) };
     let collections = tx
         .query(
             "select c.handle, c.title from collection_product cp inner join collection c on c.id = cp.collection_id \
@@ -779,7 +818,7 @@ pub async fn load(
     // app's widget.
     let emi_app = installed.iter().any(|a| a == super::emi::APP_ID);
     let emi_under = super::emi::under_price(tx, theme_id, theme_settings).await?;
-    if !is_abroad && !emi_app && offers_emi(&pay) && emi_under {
+    if !chosen && !is_abroad && !emi_app && offers_emi(&pay) && emi_under {
         return Ok(Err("main-product:emi-hint"));
     }
     let emi = if emi_app && emi_under && !is_abroad {
@@ -909,9 +948,9 @@ pub async fn load(
         input: Input {
             product,
             settings,
-            upi_discount: if is_abroad || upi_in_offers { None } else { upi_discount(&pay) },
+            upi_discount: if chosen || is_abroad || upi_in_offers { None } else { upi_discount(&pay) },
             money_format,
-            policy_panels: panels,
+            policy_panels: if chosen { vec![] } else { panels },
             launch: super::Launch::of(launch_at, Utc::now()),
             preorder: plain_preorder,
             pricing: pricing.cloned(),

@@ -47,6 +47,7 @@ import { priceChangedNote } from '@/lib/price-changed'
 import { isPrefetch } from '@/lib/referral-click'
 import { storeSignIn } from '@/lib/sign-in-methods'
 import { inStore } from '@/lib/store-context'
+import { checkoutMethodsFromRust, discountViewFromRust } from '@/lib/storefront-rs/checkout'
 
 type Params = {
   params: Promise<{ storeId: string }>
@@ -112,14 +113,18 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
   ] = await Promise.all([
     storeSignIn(storeId),
     // A gateway's staff-only sandbox (Velocity on test keys) shows to the store's staff alone.
-    isStaffShopper(storeId).then((staff) =>
-      inStore(storeId, (tx) =>
-        storeCheckoutMethods(tx, storeId, { currency: chargeCurrency, staff }),
-      ),
+    // Rust first while `STOREFRONT_RS_ACTIONS` names `checkout`; Next reads them when it hands back.
+    isStaffShopper(storeId).then(
+      async (staff) =>
+        (await checkoutMethodsFromRust(chargeCurrency)) ??
+        inStore(storeId, (tx) =>
+          storeCheckoutMethods(tx, storeId, { currency: chargeCurrency, staff }),
+        ),
     ),
-    inStore(storeId, (tx) => cartContact({ storeId, tx }, cart.id)).then((contact) =>
-      cartDiscountView(cart, contact),
-    ),
+    inStore(storeId, (tx) => cartContact({ storeId, tx }, cart.id)).then(async (contact) => {
+      const fromRust = await discountViewFromRust(contact)
+      return fromRust !== undefined ? fromRust : cartDiscountView(cart, contact)
+    }),
     currentCustomer(storeId),
     inStore(storeId, (tx) => cartDepositTerms(tx, storeId, cart.id)),
     inStore(storeId, (tx) => storeCheckoutSettings({ tx, storeId })),

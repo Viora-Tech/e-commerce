@@ -460,8 +460,23 @@ async fn out_of_stock_message(ctx: &Ctx<'_>, order: Uuid, variant: Uuid) -> R<St
     })
 }
 
-/// Routing's refusal as `convertStoreDraft` answers it.
-async fn route_refusal(ctx: &Ctx<'_>, order: Uuid, e: RouteErr) -> R<Out> {
+/// Who converts the draft, for routing's refusal: the router (`convertStoreDraft`'s words) or
+/// aftercare's `sendNewItem` (core `convertDraft` straight, its `OutOfStock` reworded).
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Caller {
+    Router,
+    SendNewItem,
+}
+
+/// Routing's refusal as the caller answers it.
+async fn route_refusal(ctx: &Ctx<'_>, order: Uuid, e: RouteErr, caller: Caller) -> R<Out> {
+    if caller == Caller::SendNewItem {
+        return Ok(match e {
+            // `PreorderLimitReached` is an `OutOfStock` too.
+            RouteErr::OutOfStock(_) | RouteErr::PreorderLimit(_) => bad("The new item is sold out, so it cannot be sent."),
+            RouteErr::NoLocation(_) => back("sendNewItem: no location ships to the state (TS words CannotShipToState)"),
+        });
+    }
     Ok(match e {
         RouteErr::NoLocation(_) => bad("None of your locations ships to this address's state"),
         RouteErr::OutOfStock(v) | RouteErr::PreorderLimit(v) => bad(out_of_stock_message(ctx, order, v).await?),
@@ -477,7 +492,7 @@ pub(super) struct Billed {
 
 /// `routeAndBillDraft(ctx, o, lines)`: route and hold (stock guard), bill each parcel from its
 /// GSTIN (abroad: no state, zero-rated under a LUT), write the parcels and stamp split routes.
-async fn route_and_bill_draft(ctx: &Ctx<'_>, order: Uuid, lines: &[DLine], preorders: &[(Uuid, PreSet)], money: (i32, i32, i32)) -> R<Billed> {
+async fn route_and_bill_draft(ctx: &Ctx<'_>, order: Uuid, lines: &[DLine], preorders: &[(Uuid, PreSet)], money: (i32, i32, i32), caller: Caller) -> R<Billed> {
     let store = ctx.scope.member.store_id;
     let o = query_opt_c(ctx, r#"select "shipping_address_id" from "order" where "order"."id" = $1"#, &[&order]).await?;
     let ship_id: Option<Uuid> = o.and_then(|r| r.get(0));
@@ -501,7 +516,7 @@ async fn route_and_bill_draft(ctx: &Ctx<'_>, order: Uuid, lines: &[DLine], preor
         .collect();
     let routed = match super::kit_writes_money18::route_reserve(ctx, &route, &pre, ship_state.as_deref()).await? {
         Ok((_, p)) => p,
-        Err(e) => return Err(route_refusal(ctx, order, e).await?),
+        Err(e) => return Err(route_refusal(ctx, order, e, caller).await?),
     };
     let s = query_opt_c(ctx, r#"select "address", "gst_rate_percent", "apps" from "store" where "store"."id" = $1"#, &[&store]).await?;
     let store_rate: Option<i32> = s.as_ref().map(|r| r.get(1));
@@ -672,6 +687,11 @@ pub(super) async fn place_draft(ctx: &Ctx<'_>, i: &In, input: &Value, id: Uuid) 
 /// `placeSalesOrder` (procs/billing2/billing3.rs) converts a sales-store draft with no router
 /// `order.placed` (`announce` false) and no activity row.
 pub(super) async fn place_draft_core(ctx: &Ctx<'_>, input: &Value, id: Uuid, announce: bool) -> R<V> {
+    place_draft_as(ctx, input, id, announce, Caller::Router).await
+}
+
+/// `convertDraft` with routing's refusal worded for `caller`.
+pub(super) async fn place_draft_as(ctx: &Ctx<'_>, input: &Value, id: Uuid, announce: bool, caller: Caller) -> R<V> {
     let o = query_opt_c(
         ctx,
         r#"select "customer_id", "email", "phone", "discount_id", "discount_paise", "payment_adjustment_paise", "shipping_paise", "shipping_address_id", "payment_method", "total_paise", "number", "payment_terms", "payment_due_at", "draft_reserved" from "order" where "order"."id" = $1"#,
@@ -719,13 +739,13 @@ pub(super) async fn place_draft_core(ctx: &Ctx<'_>, input: &Value, id: Uuid, ann
         super::kit_writes_orders5::release_reserved(ctx, list).await?;
         exec_c(ctx, r#"update "order" set "draft_reserved" = null, "reserved_until" = null where "order"."id" = $1"#, &[&id]).await?;
     }
-    let billed = route_and_bill_draft(ctx, id, &lines, &preorders, (discount_paise, adjustment_paise, shipping_paise)).await?;
+    let billed = route_and_bill_draft(ctx, id, &lines, &preorders, (discount_paise, adjustment_paise, shipping_paise), caller).await?;
     mark_preorder_lines(ctx, &lines, &billed.parcels, &preorders).await?;
     exec_c(
         ctx,
         // rust-api-ok: unitCostSql is a fixed fragment; values are bound
         &format!(
-            r#"update "order_line" set "cost_at_sale_paise" = {}, "cost_purchase_order_id" = null where ("order_line"."order_id" = $1 and "order_line"."gift_card" = false)"#,
+            r#"update "order_line" set "cost_at_sale_paise" = {0}, "cost_purchase_order_id" = null, "cost_estimated" = ("order_line"."preorder" and {0} is not null) where ("order_line"."order_id" = $1 and "order_line"."gift_card" = false)"#,
             super::kit_writes_money20::unit_cost_sql(r#""order_line"."variant_id""#)
         ),
         &[&id],
@@ -882,7 +902,7 @@ pub(super) async fn convert_checkout_draft(ctx: &Ctx<'_>, i: &In, id: Uuid) -> R
         super::kit_writes_orders5::release_reserved(ctx, list).await?;
         exec_c(ctx, r#"update "order" set "draft_reserved" = null, "reserved_until" = null where "order"."id" = $1"#, &[&id]).await?;
     }
-    route_and_bill_draft(ctx, id, &lines, &preorders, money).await?;
+    route_and_bill_draft(ctx, id, &lines, &preorders, money, Caller::Router).await?;
     count_draft_discount_uses(ctx, id).await?;
     let number = super::kit_writes_money20::take_order_number(ctx).await?;
     exec_c(ctx, r#"update "order" set "number" = $1, "status" = 'open', "placed_at" = $2, "draft_expired_at" = null where "order"."id" = $3"#, &[&number, &now(), &id]).await?;

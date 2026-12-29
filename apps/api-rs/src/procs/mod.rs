@@ -208,6 +208,21 @@ pub mod leftovers2;
 pub mod leftovers3;
 pub mod leftovers4;
 pub mod leftovers5;
+pub mod courier_bill;
+pub mod leftovers6;
+pub mod ship_settings;
+pub mod leftovers7;
+pub mod message_previews;
+pub mod mail_actions;
+pub mod mail_data;
+pub mod mail_sends;
+pub mod recap;
+pub mod forms_rs;
+pub mod aftercare_rs;
+pub mod aftercare_rs2;
+pub mod leftovers8;
+pub mod leftovers9;
+pub mod ship_quotes;
 pub mod billing2;
 pub mod whatsapp2;
 pub mod agent_search;
@@ -382,7 +397,7 @@ pub const PORTED: &[(&str, Spec)] = &[
 ];
 
 pub fn spec(path: &str) -> Option<Spec> {
-    PORTED.iter().chain(kit_routes::ROUTES).chain(kit_routes_b::ROUTES).chain(kit_routes_writes::ROUTES).chain(kit_routes_wave_orders::ROUTES).chain(people_writes::ROUTES).chain(inbox_writes::ROUTES).chain(account_writes::ROUTES).chain(kit_routes_store::ROUTES).chain(kit_routes_store2::ROUTES).chain(kit_routes_email::ROUTES).chain(kit_routes_money16::ROUTES).chain(kit_routes_files::ROUTES).chain(leftovers2::ROUTES).chain(leftovers3::ROUTES).chain(leftovers4::ROUTES).chain(leftovers5::ROUTES).chain(whatsapp2::ROUTES).chain(agent_search::ROUTES).chain(inbox_ai::ROUTES).chain(seo_ai::ROUTES).find(|(p, _)| *p == path).map(|(_, s)| *s)
+    PORTED.iter().chain(kit_routes::ROUTES).chain(kit_routes_b::ROUTES).chain(kit_routes_writes::ROUTES).chain(kit_routes_wave_orders::ROUTES).chain(people_writes::ROUTES).chain(inbox_writes::ROUTES).chain(account_writes::ROUTES).chain(kit_routes_store::ROUTES).chain(kit_routes_store2::ROUTES).chain(kit_routes_email::ROUTES).chain(kit_routes_money16::ROUTES).chain(kit_routes_files::ROUTES).chain(leftovers2::ROUTES).chain(leftovers3::ROUTES).chain(leftovers4::ROUTES).chain(leftovers5::ROUTES).chain(courier_bill::ROUTES).chain(leftovers6::ROUTES).chain(ship_settings::ROUTES).chain(leftovers7::ROUTES).chain(message_previews::ROUTES).chain(recap::ROUTES).chain(forms_rs::ROUTES).chain(aftercare_rs::ROUTES).chain(aftercare_rs2::ROUTES).chain(leftovers8::ROUTES).chain(ship_quotes::ROUTES).chain(leftovers9::ROUTES).chain(mail_actions::ROUTES).chain(mail_sends::ROUTES).chain(whatsapp2::ROUTES).chain(agent_search::ROUTES).chain(inbox_ai::ROUTES).chain(seo_ai::ROUTES).find(|(p, _)| *p == path).map(|(_, s)| *s)
 }
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
@@ -533,6 +548,62 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
             None => return Out::Fallback("not ported".into()),
         },
         _ if leftovers5::ROUTES.iter().any(|(p, _)| *p == path) => match leftovers5::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if courier_bill::ROUTES.iter().any(|(p, _)| *p == path) => match courier_bill::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if leftovers6::ROUTES.iter().any(|(p, _)| *p == path) => match leftovers6::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if ship_settings::ROUTES.iter().any(|(p, _)| *p == path) => match ship_settings::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if leftovers7::ROUTES.iter().any(|(p, _)| *p == path) => match leftovers7::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if mail_sends::ROUTES.iter().any(|(p, _)| *p == path) => match mail_sends::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if mail_actions::ROUTES.iter().any(|(p, _)| *p == path) => match mail_actions::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if message_previews::ROUTES.iter().any(|(p, _)| *p == path) => match message_previews::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if recap::ROUTES.iter().any(|(p, _)| *p == path) => match recap::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if forms_rs::ROUTES.iter().any(|(p, _)| *p == path) => match forms_rs::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if aftercare_rs::ROUTES.iter().any(|(p, _)| *p == path) => match aftercare_rs::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if aftercare_rs2::ROUTES.iter().any(|(p, _)| *p == path) => match aftercare_rs2::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if leftovers8::ROUTES.iter().any(|(p, _)| *p == path) => match leftovers8::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if leftovers9::ROUTES.iter().any(|(p, _)| *p == path) => match leftovers9::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if ship_quotes::ROUTES.iter().any(|(p, _)| *p == path) => match ship_quotes::call(ctx, path, In::new(input)).await {
             Some(r) => r,
             None => return Out::Fallback("not ported".into()),
         },

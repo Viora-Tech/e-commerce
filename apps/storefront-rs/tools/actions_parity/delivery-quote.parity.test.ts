@@ -2,8 +2,9 @@
  * The whole delivery quote at checkout, the storefront's own `checkoutDelivery` vs Rust
  * (`POST /rs/actions/checkout/delivery-quote`), on fresh fixtures in the TEST database and the
  * local Dragonfly. Courier answers are faked by writing the same cache entries both sides read
- * (`deliveryQuoteKey`, `{at, answer}`); no courier is ever called: every scenario where TS
- * would ask one live is run against Rust only, which must hand it back (501).
+ * (`deliveryQuoteKey`, `{at, answer}`). Since 29 Dec Rust asks couriers live too: those
+ * scenarios are in delivery-live.parity.test.ts. Here every courier request (none is expected)
+ * goes to the local courier fakes on both sides, never to a real courier.
  *
  * Per step: the answer (quote id aside), the snapshot each side wrote (`quoteId` and
  * `createdAt` aside) and the hourly counters. Keys are under the test stores' ids and are
@@ -17,6 +18,8 @@ import { sharedRedis } from '../../../../packages/queue/src/index'
 import { asc, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { checkoutDelivery } from '../../../storefront/src/lib/delivery-options'
+import { installCourierFetchShim } from '../../../api-rs/tools/courier_fetch_shim'
+import { startNodeCourierFake } from './courier-fake-node'
 import { addToCart, createCart } from '../../../../packages/core/src/cart/cart'
 import { createProduct } from '../../../../packages/core/src/catalog/products'
 import type { StoreContext } from '../../../../packages/core/src/context'
@@ -34,12 +37,16 @@ const SECRET = process.env.SETTINGS_SECRET ?? 'rs-parity-secret-not-real'
 const redis = sharedRedis(process.env.REDIS_URL as string)
 
 let rust: ChildProcess | null = null
+let fake: Awaited<ReturnType<typeof startNodeCourierFake>> | null = null
+let unshim: (() => void) | null = null
 const tally = { steps: 0, answers: 0, snapshots: 0, counters: 0, fallbacks: 0, mismatches: 0 }
 const stores: string[] = []
 
 beforeAll(async () => {
   const bin = process.env.RS_BIN
   if (!bin) throw new Error('RS_BIN: path to the built storefront-rs binary')
+  fake = await startNodeCourierFake()
+  unshim = installCourierFetchShim(fake.url, fake.hosts)
   rust = spawn(bin, [], {
     env: {
       ...process.env,
@@ -51,6 +58,7 @@ beforeAll(async () => {
       PORT: String(PORT),
       CACHE_SECS: '0',
       POOL: '4',
+      STOREFRONT_RS_COURIER_FAKE: fake.url,
     },
     stdio: ['ignore', 'ignore', 'inherit'],
   })
@@ -68,6 +76,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   rust?.kill()
+  unshim?.()
+  await fake?.stop()
   let deleted = 0
   for (const id of stores) {
     const keys = await redis.keys(`*${id}*`)
@@ -295,10 +305,7 @@ describe('checkout delivery quote', () => {
     c = await twins([[pad.variantId, 1]])
     await seedBoth(c, MH, { delhivery: { serviceable: false, notServed: 'embargo', services: [] }, shipway: SHIPWAY, rapidshyp: RAPIDSHYP })
     await compare('delhivery not serving', storeId, c, MH)
-    await seedBoth(c, MH, { rapidshyp: null })
-    await handsBack('rapidshyp not cached', storeId, c.rs, MH, 'courier answer not cached')
-    await seedBoth(c, MH, { rapidshyp: RAPIDSHYP }, 7 * 3600 * 1000)
-    await handsBack('rapidshyp stale', storeId, c.rs, MH, 'courier answer not cached')
+    // A courier with nothing cached, or a stale answer, is asked live: delivery-live.parity.test.ts.
 
     // Courier list layout, a Fixed-price rule for mice, a rule pinning Delhivery Express.
     await owner
@@ -321,18 +328,17 @@ describe('checkout delivery quote', () => {
       await compare(`${label} tick`, storeId, c, MH, { insure: true, again: first })
     }
 
-    // Products whose rules share no courier: Rust hands the rule split back.
-    await owner.insert(deliveryRouteRule).values({ storeId, name: 'Pads by Xpressbees', position: 1, config: { target: { kind: 'products', values: [pad.productId] }, routes: [{ carrier: 'xpressbees' }] } })
-    c = await twins([[mouse.variantId, 1], [pad.variantId, 1]])
-    await seedBoth(c, MH, all)
-    await handsBack('rules share no courier', storeId, c.rs, MH, 'split by product rules')
+    // Products whose rules share no courier (a split by rule asks the new parcels live):
+    // delivery-live.parity.test.ts.
     await owner.delete(deliveryRouteRule).where(eq(deliveryRouteRule.storeId, storeId))
 
-    // Two active locations: the cart may be two parcels.
+    // Two more active locations without stock: the default one still sends it all, one parcel.
     await owner.insert(location).values([
       { storeId, name: 'A' },
       { storeId, name: 'B' },
     ])
-    await handsBack('two locations', storeId, c.rs, MH, 'cart may ship as several parcels')
+    c = await twins([[mouse.variantId, 1], [pad.variantId, 1]])
+    await seedBoth(c, MH, all)
+    await compare('two locations, stock at one', storeId, c, MH)
   })
 })

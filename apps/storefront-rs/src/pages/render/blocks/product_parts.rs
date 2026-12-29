@@ -77,7 +77,7 @@ fn title_size(size: &str) -> &'static str {
 
 const STOCK_ROOT: &str = "flex items-center gap-2 text-sm";
 const STOCK_DOT: &str = "size-2 shrink-0 rounded-full";
-const STEPPER_UNDER_BREAKS: &str = "[body:has([data-hide-stepper])_&]:hidden!";
+pub const STEPPER_UNDER_BREAKS: &str = "[body:has([data-hide-stepper])_&]:hidden!";
 
 /// The stock wrapper's class (`w-full empty:hidden ${LIT_STOCK}`), which the script finds.
 pub fn stock_class() -> String {

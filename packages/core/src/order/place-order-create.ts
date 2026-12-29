@@ -389,6 +389,10 @@ export const createOrder: WorkflowStep<State> = {
           l.preorder.enabled && !l.giftCard ? (l.preorderCampaign?.id ?? null) : null,
         // What the unit cost the store as it sold: profit never reads today's cost.
         costAtSalePaise: l.giftCard ? null : l.costPaise,
+        // A pre-order waits for stock not bought yet: today's cost is the old batch's, so it is
+        // only an estimate until the purchase order that brings the stock is received or costed
+        // (sale-cost-backfill.ts, past-order-costs.ts then give it that cost).
+        costEstimated: l.preorder.enabled && !l.giftCard && l.costPaise !== null,
         preorderShipDate:
           l.preorder.enabled && !l.giftCard ? resolveShipDate(l.preorder, new Date()) : null,
         // The note the shopper agreed to, kept as it read at the sale for the email and order pages.

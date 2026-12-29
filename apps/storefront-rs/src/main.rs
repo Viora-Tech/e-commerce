@@ -6,6 +6,7 @@ mod actions;
 mod gaps;
 #[path = "actions/webhooks_pay/mod.rs"]
 mod webhooks_pay;
+mod couriers;
 mod feeds;
 mod jinja;
 mod liquid;

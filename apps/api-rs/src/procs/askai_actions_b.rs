@@ -238,7 +238,7 @@ pub(super) async fn price_undo(ctx: &Ctx<'_>, undo: &Value) -> AR<String> {
 // ---- product fields (core/src/ai/product-fields.ts) --------------------------------------------
 
 /// `ProductFieldsSnapshot` as JSON, one per product found (RLS: the store's own only).
-async fn snapshots(ctx: &Ctx<'_>, ids: &[Uuid]) -> AR<Vec<Value>> {
+pub(super) async fn snapshots(ctx: &Ctx<'_>, ids: &[Uuid]) -> AR<Vec<Value>> {
     if ids.is_empty() {
         return Ok(vec![]);
     }
@@ -304,7 +304,7 @@ fn opt_list(v: &Value) -> AR<Option<Vec<String>>> {
 
 /// `patchProductFields`: each product's fields written (`writeFields`), then the catalogue
 /// outbox rows, then the automatic collections when tags were sent. How many were found.
-async fn patch_fields(ctx: &Ctx<'_>, patches: &[(Uuid, Map<String, Value>)]) -> AR<usize> {
+pub(super) async fn patch_fields(ctx: &Ctx<'_>, patches: &[(Uuid, Map<String, Value>)]) -> AR<usize> {
     let mut changed: Vec<String> = Vec::new();
     for (pid, patch) in patches {
         let mut sets: Vec<String> = Vec::new();

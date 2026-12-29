@@ -96,6 +96,8 @@ pub fn tiers_of(v: Option<&Value>) -> Vec<Tier> {
 pub struct Rule {
     pub id: String,
     pub title: String,
+    /// The code a shopper types (`discount.code`); None for an automatic discount.
+    pub code: Option<String>,
     pub typ: String,
     pub method: String,
     pub value: f64,
@@ -134,7 +136,8 @@ impl Rule {
         Rule {
             id: r.get::<_, Uuid>(0).to_string(),
             title: r.get(1),
-            // Columns 2 and 3 (kind, code) pick the rows in SQL; evaluation never reads them.
+            // Column 2 (kind) picks the rows in SQL; the code is shown by the discount view.
+            code: r.get(3),
             typ: r.get(4),
             method: r.get(5),
             value: r.get::<_, i32>(6) as f64,
@@ -170,6 +173,7 @@ impl Rule {
         Rule {
             id: s("id"),
             title: s("title"),
+            code: v.get("code").and_then(Value::as_str).map(String::from),
             typ: s("type"),
             method: s("method"),
             value: num(v.get("value")),
@@ -1064,13 +1068,57 @@ pub async fn check_code(tx: &WTx<'_>, cart: Uuid, code: &str, s: &Shopper) -> Re
     Ok(evaluate(&dc, &rules[0], &ctx).map_err(code_rejection))
 }
 
-/// What `resolveCartDiscount` answers (nudges left out).
+/// What `resolveCartDiscount` answers.
 pub struct Resolved {
     pub outcome: Option<Applied>,
-    /// Why a typed code does not apply; read by the checkout discount view (`cartDiscountView`),
-    /// which is not ported yet (docs/actions-plan.md).
-    #[allow(dead_code)]
+    /// Why a typed code does not apply; read by the checkout discount view (`cartDiscountView`).
     pub code_rejected: Option<&'static str>,
+    /// The quantity deals this cart could still reach a (higher) tier of (`tierNudges`).
+    pub nudges: Vec<TierNudge>,
+}
+
+/// `TierNudge`: "Add 1 more and save ₹1,125".
+#[derive(Clone, Debug, PartialEq)]
+pub struct TierNudge {
+    pub discount_id: String,
+    pub title: String,
+    pub product_ids: Vec<String>,
+    pub needed: f64,
+    pub tier: Tier,
+    pub amount: f64,
+}
+
+/// `tierNudges` (discounts/tiers.ts): the next tiers within reach, nearest first. Only when no
+/// other product discount prices the cart (checkout gives one product discount). `evaluated`:
+/// each tiered automatic rule with its outcome (Err = its refusal).
+pub fn tier_nudges(cart: &DCart, outcome: Option<&Applied>, evaluated: &[(&Rule, Result<(), &'static str>)]) -> Vec<TierNudge> {
+    let parts: Vec<&Applied> = match outcome {
+        Some(o) => match &o.parts {
+            Some(p) => p.iter().collect(),
+            None => vec![o],
+        },
+        None => vec![],
+    };
+    if parts.iter().any(|p| p.rule.class() == "products" && p.tier_groups.is_none()) {
+        return vec![];
+    }
+    let mut out: Vec<TierNudge> = vec![];
+    for (d, o) in evaluated {
+        if let Err(reason) = o {
+            if *reason != "min_quantity" {
+                continue;
+            }
+        }
+        let groups = tier_groups_of(&lines_in(&cart.lines, &d.applies_to, &d.applies_to_ids), d.tiers.as_deref().unwrap_or(&[]), d.together);
+        for g in groups {
+            if let Some(n) = g.next {
+                out.push(TierNudge { discount_id: d.id.clone(), title: d.title.clone(), product_ids: g.product_ids.clone(), needed: n.needed, tier: n.tier, amount: n.amount });
+            }
+        }
+    }
+    // Stable, as `Array.prototype.sort`: needed up, then the bigger saving first.
+    out.sort_by(|a, b| a.needed.partial_cmp(&b.needed).unwrap_or(std::cmp::Ordering::Equal).then(b.amount.partial_cmp(&a.amount).unwrap_or(std::cmp::Ordering::Equal)));
+    out
 }
 
 /// `resolveCartDiscount`.
@@ -1083,7 +1131,7 @@ pub async fn resolve_cart_discount(tx: &WTx<'_>, cart: Uuid, code: Option<&str>,
     let listed = list_automatic(tx).await?;
     let automatic = deal_arm_rules(tx, cart, listed).await?;
     if code_rule.is_none() && automatic.is_empty() {
-        return Ok(Resolved { outcome: None, code_rejected: code.map(|_| "invalid") });
+        return Ok(Resolved { outcome: None, code_rejected: code.map(|_| "invalid"), nudges: vec![] });
     }
     let rules: Vec<Rule> = code_rule.iter().cloned().chain(automatic.iter().cloned()).collect();
     let dc = load_cart(tx, cart).await?;
@@ -1105,7 +1153,10 @@ pub async fn resolve_cart_discount(tx: &WTx<'_>, cart: Uuid, code: Option<&str>,
     }
     let autos: Vec<Applied> = automatic.iter().filter_map(|r| eval(r).ok()).collect();
     let outcome = combine(&dc, code_outcome, autos, &contexts);
-    Ok(Resolved { outcome, code_rejected })
+    let tiered: Vec<&Rule> = automatic.iter().filter(|r| r.is_tiered()).collect();
+    let evaluated: Vec<(&Rule, Result<(), &'static str>)> = tiered.iter().map(|r| (*r, eval(r).map(|_| ()))).collect();
+    let nudges = tier_nudges(&dc, outcome.as_ref(), &evaluated);
+    Ok(Resolved { outcome, code_rejected, nudges })
 }
 
 #[cfg(test)]

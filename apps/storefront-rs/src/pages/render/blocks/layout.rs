@@ -83,7 +83,7 @@ fn group_defaults() -> Json {
 }
 
 /// `SECTION_GROUP_DEFAULTS`.
-fn section_group_defaults() -> Json {
+pub(super) fn section_group_defaults() -> Json {
     json!({ "direction": "column", "align": "stretch", "justify": "start", "gap": 40, "wrap": false, "stackOnPhone": true, "contentWidth": "page", "paddingTop": 64, "paddingBottom": 48 })
 }
 
@@ -250,7 +250,7 @@ const FILTERS_WIDE: &str = "[&_:has([data-filters-wide]):has([data-slot=results-
 
 /// `BlocksSectionFrame` with no tone, picture, link or entrance: the section element, the theme's
 /// colours, then the content laid out like a group (`BlocksSectionGroup`).
-fn section_frame(p: &Props, tag: &str, slot_name: &str, class: &str, cx: Cx<'_>, out: &mut String) {
+pub(super) fn section_frame(p: &Props, tag: &str, slot_name: &str, class: &str, cx: Cx<'_>, out: &mut String) {
     if s(p, "customCss").is_some_and(|c| !c.trim().is_empty()) {
         cx.skip("section:customCss");
         return;
@@ -331,11 +331,15 @@ fn columns(p: &Props, cx: Cx<'_>, out: &mut String) {
 
 /// `KitProductTrail` on a collection page (`listing`), as `Breadcrumbs` writes it.
 fn trail(cx: Cx<'_>, out: &mut String) {
-    let Some(view) = cx.page.browse.filter(|v| v.kind == "collection") else {
+    let content = cx.page.content;
+    let page_name = content.and_then(|c| c.page.as_ref().map(|p| p.title.as_str()).or(c.blog.as_ref().map(|b| b.title.as_str())));
+    let steps: Vec<(&str, Option<&str>)> = match (cx.page.browse.filter(|v| v.kind == "collection"), page_name) {
+        (Some(view), _) => vec![("Home", Some("/")), ("Collections", Some("/collections")), (view.title.as_str(), None)],
+        // A content page's or blog's own name, straight after Home (`page ?? …`: '' still counts).
+        (None, Some(name)) => vec![("Home", Some("/")), (name, None)],
         // A page with neither a product, a listing nor a page: the editor's hint only.
-        return;
+        (None, None) => return,
     };
-    let steps: [(&str, Option<&str>); 3] = [("Home", Some("/")), ("Collections", Some("/collections")), (view.title.as_str(), None)];
     out.push_str("<div class=\"w-full [&amp;_.breadcrumbs]:m-0! [&amp;_.breadcrumbs]:p-0! [&amp;_ol]:text-sm! [&amp;_li]:min-w-0 [&amp;_li]:wrap-anywhere\">");
     out.push_str("<nav class=\"breadcrumbs\" aria-label=\"Breadcrumb\"><ol class=\"breadcrumbs__list\">");
     for (i, (label, href)) in steps.iter().enumerate() {
@@ -359,7 +363,7 @@ const TIGHT: &str = "font-bold! tracking-[-0.03em]! normal-case! text-balance";
 const SMALL: &str = "font-semibold! tracking-[-0.015em]! normal-case!";
 
 /// `headingType`.
-fn heading_type(preset: &str, look: Option<&str>) -> String {
+pub(super) fn heading_type(preset: &str, look: Option<&str>) -> String {
     let base = format!("{} {}", bk::HEADING, heading_size(preset));
     let extra = match look {
         Some("cardName") => {
@@ -469,7 +473,7 @@ fn text(p: &Props, cx: Cx<'_>, out: &mut String) {
     out.push_str(&format!("<div{} class=\"{}\">{body}</div>", attr("data-block-id", s(p, "id")), esc(&class)));
 }
 
-fn button_block(p: &Props, out: &mut String) {
+pub(super) fn button_block(p: &Props, out: &mut String) {
     let label = match p.get("label") {
         Some(Json::String(t)) if !t.is_empty() => t.as_str(),
         _ => return,
@@ -578,7 +582,10 @@ fn grid(p: &Props, cx: Cx<'_>, out: &mut String) {
 
 /// `emptyShows` on a listing page (no cart view here): None where there is no listing.
 fn empty_shows(when: Option<&str>, cx: Cx<'_>) -> Option<bool> {
-    let l = cx.page.browse?;
+    // `emptyShows` with no listing: over a cart (always empty here) only the blank "when" shows.
+    let Some(l) = cx.page.browse else {
+        return cx.page.content.and_then(|c| c.cart.as_ref()).map(|_| when.is_none());
+    };
     let none = l.total == 0;
     let picked = !l.active.is_empty();
     let start = l.kind == "search" && l.q.as_deref().is_none_or(str::is_empty);
@@ -650,7 +657,7 @@ mod tests {
     }
 
     fn render(item: Json, v: Option<&BrowseView>) -> (String, Vec<String>) {
-        let page = Page { browse: v, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
+        let page = Page { browse: v, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: None };
         let mut out = String::new();
         draw(&item, Cx { page: &page, card: None }, &mut out);
         let skips = page.skips.borrow().clone();

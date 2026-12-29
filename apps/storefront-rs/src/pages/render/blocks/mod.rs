@@ -16,8 +16,12 @@
 //! the box `leafBox` gives it, and `_showOn` wraps it in `onItsScreens`' div.
 pub mod browse;
 pub mod card;
+pub mod cart;
 pub mod card_data;
 pub mod chrome;
+pub mod content;
+pub mod content_kit;
+pub mod content_data;
 pub mod footer;
 pub mod footer_leaves;
 pub mod footer_popup;
@@ -26,7 +30,16 @@ pub mod header_icons;
 pub mod header_kit;
 pub mod header_menu;
 pub mod header_script;
+pub mod home;
+pub mod home_data;
+pub mod home_script;
+#[cfg(test)]
+mod home_tests;
 pub mod html;
+pub mod kit_orbit;
+pub mod kit_products_data;
+pub mod kit_reviews;
+pub mod kit_reviews_data;
 pub mod kit_section;
 pub mod layout;
 pub mod market_price;
@@ -38,9 +51,11 @@ pub mod product_below_script;
 pub mod product_below_tabs;
 pub mod product_breaks;
 pub mod product_emi;
+pub mod product_kit;
 pub mod product_parts;
 pub mod product_script;
 pub mod scheme;
+pub mod search;
 
 use html::{esc, leaf_box, Style};
 use serde_json::Value as Json;
@@ -160,6 +175,8 @@ pub struct Page<'a> {
     pub product: Option<&'a crate::pages::render::main_product::load::Loaded>,
     /// The page's market when it shows another currency or adjusts rupees (`useMarketPricing`).
     pub pricing: Option<&'a crate::pages::data::pricing::MarketPricing>,
+    /// A content page's, blog's or blog post's data, and what its blocks load (`content.rs`).
+    pub content: Option<&'a content::Content>,
 }
 
 /// The render context of one block: the page, and the product card it sits in (if any).
@@ -192,7 +209,7 @@ pub struct Writer {
 }
 
 fn writer(kind: &str) -> Option<Writer> {
-    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind))
+    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind)).or_else(|| content_kit::writer(kind)).or_else(|| cart::writer(kind)).or_else(|| search::writer(kind)).or_else(|| home::writer(kind)).or_else(|| kit_reviews::writer(kind)).or_else(|| kit_orbit::writer(kind))
 }
 
 /// `isHiddenBlock`.
@@ -216,6 +233,13 @@ pub fn draw(item: &Json, cx: Cx<'_>, out: &mut String) {
     };
     if let Some(saved) = item.get("props").and_then(Json::as_object) {
         for (k, v) in saved {
+            props.insert(k.clone(), v.clone());
+        }
+    }
+    // What the block's `resolveData` loaded (`resolveAllData` puts it in the props).
+    let extra = props.get("id").and_then(Json::as_str).and_then(|id| cx.page.content.and_then(|c| c.inject.get(id)));
+    if let Some(extra) = extra {
+        for (k, v) in extra {
             props.insert(k.clone(), v.clone());
         }
     }
@@ -408,6 +432,7 @@ pub fn document_parts(
     theme: &Json,
     view: Option<&BrowseView>,
     product: Option<&crate::pages::render::main_product::load::Loaded>,
+    content: &content::Content,
     money_format: Option<&str>,
     market: Option<&str>,
     chrome: &chrome::Chrome,
@@ -435,6 +460,9 @@ pub fn document_parts(
         scripts.push(product::script_body(&[template_items], p, &chrome.product, money_format));
         scripts.push(product_below::script_body(&[template_items], p, &chrome.below, money_format));
     }
+    scripts.push(content_kit::script_body(&[template_items]));
+    scripts.push(home_script::script_body(&[template_items]));
+    scripts.push(product_kit::script_body(&[template_items], content));
     scripts.push(header::script(&client));
     scripts.push(footer::script_body(&[header_items, footer_items]));
     super::document::BlocksParts { head, html_attrs: emi_root_attrs(theme), scripts: scripts.into_iter().filter(|s| !s.is_empty()).collect() }
@@ -446,7 +474,7 @@ mod tests {
     use serde_json::json;
 
     fn render(item: Json) -> (String, Vec<String>) {
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: None };
         let mut out = String::new();
         draw(&item, Cx { page: &page, card: None }, &mut out);
         let skips = page.skips.borrow().clone();

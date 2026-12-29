@@ -25,7 +25,7 @@ use crate::pages::render::main_product::load::Loaded;
 use crate::pages::render::main_product::{Input, PlainImage, PlainProduct, PlainVariant};
 use crate::AnyErr;
 use serde_json::{json, Value as Json};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 
 pub use super::product_parts as parts;
 
@@ -45,6 +45,27 @@ const PDP_TRAIL: &str = "BlocksPdpTrail";
 thread_local! {
     /// Inside `BlocksMainProduct` (the product scope): a product block outside it draws nothing.
     static INSIDE: Cell<bool> = const { Cell::new(false) };
+    /// Inside a kit Product block: its id (its product is `Content::chosen[id]`).
+    pub static CHOSEN: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// The product a product block reads: a Product block's chosen one (true), else the product
+/// page's inside its section (false).
+pub fn scope<'a>(cx: Cx<'a>) -> Option<(&'a Loaded, bool)> {
+    if let Some(id) = CHOSEN.with(|c| c.borrow().clone()) {
+        return cx.page.content.and_then(|c| c.chosen.get(&id)).map(|l| (l, true));
+    }
+    cx.page.product.filter(|_| INSIDE.with(Cell::get)).map(|l| (l, false))
+}
+
+/// `KitProductPicture` / `KitProductLink`: inside a Product block its product; nothing outside
+/// one; the product page's own (not ported) hands back.
+pub fn kit_piece(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
+    match scope(cx) {
+        Some((l, true)) => super::product_kit::piece(kind, p, l, out),
+        _ if cx.page.product.is_some() => cx.skip(kind),
+        _ => {}
+    }
 }
 
 pub fn writer(kind: &str) -> Option<Writer> {
@@ -93,6 +114,7 @@ pub fn writer(kind: &str) -> Option<Writer> {
             },
             false,
         ),
+        "BlocksProductShare" => w(|| block_defaults(json!({ "label": "Share", "plain": false, "width": "fit", "alignment": "left" }), &["text", "border"], true), false),
         "KitProductEmi" => w(|| json!({}), true),
         "KitProductUpi" => w(|| json!({ "note": "Pay less with UPI", "heading": "", "body": "", "helpLabel": "", "helpLink": "", "previewPercent": 2 }), true),
         "KitProductStock" => w(|| json!({ "threshold": 25 }), true),
@@ -119,15 +141,19 @@ fn render(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
         return main_product(p, cx, out);
     }
     // Outside the section (or off a product page) a product block has no product: nothing.
-    let Some(l) = cx.page.product.filter(|_| INSIDE.with(Cell::get)) else {
+    let Some((l, chosen)) = scope(cx) else {
         if matches!(kind, "KitProductTrust" | "KitProductFolds") {
             // Kit rows drawn without a product (tiles, written rows): not ported.
             cx.skip(&format!("{kind}:no-product"));
         }
         return;
     };
+    if chosen {
+        return super::product_kit::render_chosen(kind, p, l, cx, out);
+    }
     let pdp = Pdp::first(l);
     match kind {
+        "BlocksProductShare" => cx.skip(kind),
         PDP_TRAIL => parts::trail(&pdp, out),
         "BlocksProductGallery" => parts::gallery_block(p, &pdp, cx, out),
         "BlocksProductTitle" => parts::title_block(p, &pdp, out),

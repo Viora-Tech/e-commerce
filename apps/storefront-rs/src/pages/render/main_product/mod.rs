@@ -40,6 +40,9 @@ pub struct PlainImage {
     /// A video's smaller copy, which the gallery plays (`videoSrc`).
     #[serde(default)]
     pub compact_url: Option<String>,
+    /// `media.thumbhash` (the blur a `Picture` draws under an eager picture).
+    #[serde(default)]
+    pub thumbhash: Option<String>,
 }
 
 impl PlainImage {

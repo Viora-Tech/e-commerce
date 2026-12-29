@@ -550,6 +550,55 @@ fn units_from(available: i64, per: i64) -> i64 {
     }
 }
 
+/// `previewRoute(ctx, { lines: [{ key: 'new', variantId, quantity, giftCard: false, preorder: null }],
+/// buyerState })` `.kind === 'routed'`: the same plan as `reserve_route`, its stock read without
+/// the lock, nothing held (aftercare's `canSendNow`).
+pub(super) async fn preview_routed(ctx: &Ctx<'_>, variant: Uuid, quantity: i64, buyer_state: Option<&str>) -> R<bool> {
+    if quantity <= 0 {
+        return Ok(true);
+    }
+    let track_rows = query_c(ctx, r#"select "id", "track_inventory" from "variant" where "variant"."id" = any($1)"#, &[&vec![variant]]).await?;
+    let tracked = track_rows.first().map_or(true, |r| r.get::<_, bool>(1));
+    let shipping = query_c(ctx, r#"select "shipping" from "store" where "store"."id" = $1"#, &[&ctx.scope.member.store_id]).await?;
+    let settings = super::shipping_settings::parse_shipping_settings(shipping.first().and_then(|r| r.get::<_, Option<Value>>(0)).as_ref()).to_value();
+    let max_parcels = settings["routing"]["maxParcels"].as_f64().unwrap_or(2.0);
+    let mut places = routing_locations(ctx).await?;
+    let tracked_ids: Vec<Uuid> = if tracked { vec![variant] } else { vec![] };
+    let bundles = bundles_of(ctx, &tracked_ids).await?;
+    let mut row_ids: Vec<Uuid> = Vec::new();
+    for id in &tracked_ids {
+        let ids: Vec<Uuid> = match bundles.iter().find(|b| b.0 == *id) {
+            Some(b) => b.1.iter().map(|c| c.0).collect(),
+            None => vec![*id],
+        };
+        for r in ids {
+            if !row_ids.contains(&r) {
+                row_ids.push(r);
+            }
+        }
+    }
+    let loc_ids: Vec<Uuid> = places.iter().map(|p| p.id).collect();
+    let levels: Vec<(Uuid, Uuid, i64, i64)> = if row_ids.is_empty() || loc_ids.is_empty() {
+        vec![]
+    } else {
+        query_c(
+            ctx,
+            r#"select "variant_id", "location_id", "on_hand", "reserved" from "inventory_level" where ("inventory_level"."variant_id" = any($1) and "inventory_level"."location_id" = any($2)) order by "inventory_level"."id" asc"#,
+            &[&row_ids, &loc_ids],
+        )
+        .await?
+        .iter()
+        .filter_map(|r| r.get::<_, Option<Uuid>>(1).map(|loc| (r.get(0), loc, i64::from(r.get::<_, i32>(2)), i64::from(r.get::<_, i32>(3)))))
+        .collect()
+    };
+    for p in &mut places {
+        p.available = tracked_ids.iter().filter_map(|v| level_at(&levels, &bundles, *v, p.id).map(|l| (*v, l.0 - l.1))).collect();
+    }
+    let buyer = state_code(buyer_state);
+    let rlines = vec![RLine { key: "new".into(), variant, quantity, tracked, preorder: false }];
+    Ok(matches!(route_order(&rlines, &places, buyer.as_deref(), max_parcels), Routed::Parcels(_)))
+}
+
 async fn reserve_route(ctx: &Ctx<'_>, lines: &[RouteLine], pre: &[(String, Option<i64>)], buyer_state: Option<&str>) -> R<Result<(Vec<(Uuid, Uuid, i64)>, Vec<Parcel>), RouteErr>> {
     let goods: Vec<&RouteLine> = lines.iter().filter(|l| !l.gift_card && l.quantity > 0).collect();
     if goods.is_empty() {

@@ -213,7 +213,7 @@ pub fn composition(apps: Option<&Value>) -> bool {
 }
 
 /// `StoreAddressSchema.safeParse(address).data.state` (trimmed), or None when it fails.
-fn store_state(address: Option<&Value>) -> Option<String> {
+pub(crate) fn store_state(address: Option<&Value>) -> Option<String> {
     let empty = serde_json::Map::new();
     let a = match address {
         None | Some(Value::Null) => &empty,

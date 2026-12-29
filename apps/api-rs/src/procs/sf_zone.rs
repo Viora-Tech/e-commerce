@@ -592,7 +592,7 @@ async fn selling_countries(tx: &WTx<'_>) -> Result<Option<Vec<String>>, AnyErr> 
 }
 
 /// `listShippingZones` + `zonesForMarkets`.
-async fn load_zones(tx: &WTx<'_>) -> Result<Vec<Zone>, AnyErr> {
+pub(crate) async fn load_zones(tx: &WTx<'_>) -> Result<Vec<Zone>, AnyErr> {
     let zrows = tx
         .query(r#"select "id", "name", "profile_id", "country_codes", "state_codes", "pincode_rules", "position" from "shipping_zone" order by "shipping_zone"."position" asc, "shipping_zone"."id" asc"#, &[])
         .await?;

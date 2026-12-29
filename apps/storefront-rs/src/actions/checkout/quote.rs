@@ -8,25 +8,29 @@
 //! 30 min, `shown` prices added on a repeat ask) and the hourly quote / backup counters
 //! (`recordCheckoutQuote`).
 //!
-//! Courier answers come from the shared quote cache only (`gatherProviderAnswers` with every
-//! app's answer fresh, under 6 h): Rust never calls a courier yet. It hands the request back
-//! to Next (501 + `x-rs-fallback`) when that is not enough:
-//! - a connected domestic courier with no fresh cached answer (Next asks it live);
-//! - a cart that may ship as more than one parcel (several active locations, a
-//!   pre-order line, a snapshot of a split cart) or whose products' rules share no courier
-//!   (`ruleGroups`): the split pricing (`cartDeliveryParcels`, `ruleSplitter`) is not ported.
+//! Courier answers come from `gatherProviderAnswers` (live.rs): a fresh cached answer, else the
+//! courier asked live within checkout's deadline (the adapters are api-rs's ports, faked in
+//! tests), with the breaker, health records and cache writes TS keeps. A cart that ships from
+//! more than one location is priced parcel by parcel (`cartDeliveryParcels`), and a parcel whose
+//! products' rules share no courier is split by rule and asked again (`ruleSplitter`), both
+//! from split.rs. It hands the request back to Next (501 + `x-rs-fallback`) only when:
+//! - an active courier is one Rust does not know, or its saved settings do not make an adapter;
+//! - an adapter answers in a way the port does not read (`CourierErr::Port`) within the deadline;
+//! - no active location ships online orders and none is the default (TS creates one);
+//! - a snapshot it cannot read back (parcel lines that are not variant ids), or a delivery date
+//!   that is not a calendar date.
 use super::super::db::WTx;
 use super::super::delivery::{
     self as engine,
     parcels::{resolve_parcels, shown_prices, ParcelIn},
-    pick::option_candidates,
-    routes::{half_kg_steps, routes_from_answers, selector_matches, Route},
-    rules::match_rules,
-    Base, CartItem, DeliveryConfig, ProviderAnswer, RouteRule,
+    routes::half_kg_steps,
+    Base, CartItem, DeliveryConfig, ProviderAnswer, ResolveResult,
 };
 use super::super::redis;
 use super::super::zodish::J;
 use super::delivery_db as db;
+use super::live::{self, LiveProvider};
+use super::split::{self, QuoteParcel};
 use super::zone;
 use crate::webhooks_pay::{courier, gw::js_num_str, secrets};
 use crate::AnyErr;
@@ -36,7 +40,6 @@ use std::collections::HashMap;
 use uuid::Uuid;
 
 pub const SNAPSHOT_TTL: u64 = 30 * 60;
-const FRESH_MS: i64 = 6 * 3600 * 1000;
 const COUNTER_TTL: u64 = 25 * 3600;
 
 pub enum Quote {
@@ -51,7 +54,7 @@ fn hex16(text: &str) -> String {
 }
 
 /// `courierSettingsFingerprint`.
-fn fingerprint(settings: Option<&J>) -> String {
+pub fn fingerprint(settings: Option<&J>) -> String {
     hex16(&settings.cloned().unwrap_or(J::Null).stringify())
 }
 
@@ -79,13 +82,6 @@ pub fn quote_key(store: &Uuid, provider: &str, fp: &str, origin: &str, dest: &st
 /// `deliverySnapshotKey`.
 pub fn snapshot_key(store: &Uuid, quote: &str) -> String {
     format!("{{shipping}}:delivery-snapshot:{store}:{quote}")
-}
-
-/// A courier the store can give new work: (id, label). Domestic only (the quote asks only
-/// those: `servesDestination(p, 'IN') && !p.requiresTrackingNumber`).
-struct Provider {
-    id: String,
-    label: &'static str,
 }
 
 /// `validateConfig` of the domestic couriers the webhooks port does not check.
@@ -136,10 +132,11 @@ fn label_of(id: &str) -> Option<&'static str> {
 }
 
 /// `activeShippingProviders(...).providers`, the domestic ones: active, in the store's
-/// registry (installed app, or the built-in demo courier), saved config valid. Every stored
-/// secret is opened first, and one that does not open throws, as `decryptShippingSettings`.
-/// None: an active courier Rust does not know (Next decides).
-fn domestic_providers(settings: &J, installed: &[String], secret: &str) -> Result<Option<Vec<Provider>>, AnyErr> {
+/// registry (installed app, or the built-in demo courier), saved config valid, each made into
+/// its adapter. Every stored secret is opened first, and one that does not open throws, as
+/// `decryptShippingSettings`. None: an active courier Rust does not know, or settings TS would
+/// accept that do not make a Rust adapter (Next decides).
+fn domestic_providers(settings: &J, installed: &[String], secret: &str) -> Result<Option<Vec<LiveProvider>>, AnyErr> {
     let mut saved: HashMap<String, HashMap<String, String>> = HashMap::new();
     if let Some(J::Obj(ps)) = settings.get("providers") {
         for (pid, cfg) in ps {
@@ -167,121 +164,24 @@ fn domestic_providers(settings: &J, installed: &[String], secret: &str) -> Resul
         let Some(label) = label_of(&id) else { return Ok(None) };
         let cfg = saved.get(&id).unwrap_or(&empty);
         let ok = courier::validate(&id, cfg).is_some() || valid_other(&id, cfg);
-        if ok {
-            out.push(Provider { id, label });
+        if !ok {
+            continue;
         }
+        let Some(f) = crate::couriers::base::factory(&id) else { return Ok(None) };
+        let raw = Value::Object(cfg.iter().map(|(k, v)| (k.clone(), Value::String(v.clone()))).collect());
+        let Ok(made) = (f.make)(&raw) else { return Ok(None) };
+        out.push(LiveProvider {
+            id: id.clone(),
+            label: label.to_string(),
+            courier: std::sync::Arc::from(made),
+            settings: settings.get("providers").and_then(|ps| ps.get(&id)).cloned(),
+        });
     }
     Ok(Some(out))
 }
 
-/// `gatherProviderAnswers` when every app's cached answer is fresh: the answers as TS makes
-/// them from the cache, or None (some app would be asked live).
-async fn cached_answers(store: &Uuid, providers: &[Provider], settings: &J, origin: &str, dest: &str, parcel: &db::Parcel, value: f64, now_ms: i64) -> Option<Vec<J>> {
-    let mut out = vec![];
-    for p in providers {
-        let fp = fingerprint(settings.get("providers").and_then(|ps| ps.get(&p.id)));
-        let key = quote_key(store, &p.id, &fp, origin, dest, parcel.billed, value, parcel.dims.as_ref());
-        let text = redis::shared()?.get(&key).await?;
-        let entry: Value = serde_json::from_str(&text).ok()?;
-        let at = entry.get("at").and_then(Value::as_f64)?;
-        let answer = entry.get("answer").filter(|a| !a.is_null() && a.as_bool() != Some(false))?;
-        if (now_ms as f64) - at >= FRESH_MS as f64 {
-            return None;
-        }
-        let mut a = J::obj();
-        a.set("providerId", J::Str(p.id.clone()));
-        a.set("providerLabel", J::Str(p.label.into()));
-        if let J::Obj(kv) = J::from_value(answer) {
-            for (k, v) in kv {
-                a.set(&k, v);
-            }
-        }
-        a.set("status", J::Str("ok".into()));
-        a.set("source", J::Str("cache".into()));
-        a.set("ms", J::Null);
-        a.set("error", J::Null);
-        a.set("stale", J::Bool(false));
-        out.push(a);
-    }
-    Some(out)
-}
-
 fn typed<T: serde::de::DeserializeOwned>(j: &J) -> Result<T, AnyErr> {
     Ok(serde_json::from_value(j.to_value())?)
-}
-
-/// rule-split.ts `ruleGroups` is not null: the cart's products' rules share no courier.
-fn rule_groups_split(config: &DeliveryConfig, items: &[CartItem], answers: &[ProviderAnswer], weight: f64) -> bool {
-    let mut sorted: Vec<&engine::DeliveryOption> = config.options.iter().collect();
-    sorted.sort_by(|a, b| a.position.partial_cmp(&b.position).unwrap_or(std::cmp::Ordering::Equal));
-    let list = config.layout.as_deref() == Some("list");
-    let option = if list { sorted.iter().find(|o| o.enabled) } else { sorted.iter().find(|o| o.enabled && o.speed == "standard") };
-    let Some(option) = option else { return false };
-    if items.len() < 2 {
-        return false;
-    }
-    let listed = list || option.couriers.show == "list";
-    let all = match_rules(&config.rules, &option.id, items).winners;
-    let routes = routes_from_answers(answers, &config.route_settings, weight);
-    let candidates = option_candidates(&routes, option, listed, &all);
-    if candidates.is_empty() {
-        return false;
-    }
-    let pool_of = |rules: &[&RouteRule], cands: &[Route]| -> Vec<String> {
-        let mut keys: Vec<String> = vec![];
-        for r in cands.iter().filter(|route| rules.iter().all(|rule| rule.routes.iter().any(|s| selector_matches(route, s)))) {
-            if !keys.contains(&r.key) {
-                keys.push(r.key.clone());
-            }
-        }
-        keys
-    };
-    if all.is_empty() || !pool_of(&all, &candidates).is_empty() {
-        return false;
-    }
-    // Groups by winning rules, merged while their pools overlap; two or more left: a split.
-    let mut by_rules: Vec<(String, usize, Vec<String>)> = vec![];
-    for item in items {
-        let winners = match_rules(&config.rules, &option.id, std::slice::from_ref(item)).winners;
-        if winners.is_empty() {
-            continue;
-        }
-        let mut ids: Vec<&str> = winners.iter().map(|r| r.id.as_str()).collect();
-        ids.sort();
-        let key = ids.join(",");
-        match by_rules.iter_mut().find(|g| g.0 == key) {
-            Some(g) => g.1 += 1,
-            None => by_rules.push((key, 1, pool_of(&winners, &candidates))),
-        }
-    }
-    by_rules.sort_by(|a, b| b.1.cmp(&a.1));
-    let mut merged: Vec<Vec<String>> = vec![];
-    for (_, _, pool) in by_rules {
-        match merged.iter_mut().find(|m| m.iter().any(|k| pool.contains(k))) {
-            Some(into) => into.retain(|k| pool.contains(k)),
-            None => merged.push(pool),
-        }
-    }
-    merged.len() >= 2
-}
-
-/// Whether the cart may ship as more than one parcel by location (`cartDeliveryParcels`):
-/// more than one active location (routing may split stock), or a pre-order line (its own
-/// parcel). Wider than routing on purpose: a false alarm only hands the quote to Next.
-async fn may_split(tx: &WTx<'_>, cart: Uuid) -> Result<bool, AnyErr> {
-    let places: i64 = tx.query("select count(*) from location where active", &[]).await?[0].get(0);
-    if places > 1 {
-        return Ok(true);
-    }
-    let pre: i64 = tx
-        .query(
-            "select count(*) from cart_line join variant on variant.id = cart_line.variant_id join product on product.id = variant.product_id \
-             where cart_line.cart_id = $1 and (product.preorder_enabled or variant.preorder_override is not null)",
-            &[&cart],
-        )
-        .await?[0]
-        .get(0);
-    Ok(pre > 0)
 }
 
 fn engine_cart(value: f64, parcel: &db::Parcel, items: &[J]) -> J {
@@ -290,6 +190,282 @@ fn engine_cart(value: f64, parcel: &db::Parcel, items: &[J]) -> J {
     c.set("weightGrams", J::Num(parcel.billed));
     c.set("items", J::Arr(items.to_vec()));
     c
+}
+
+
+/// Hand back to Next from inside a step.
+type Step<T> = Result<Result<T, &'static str>, AnyErr>;
+
+/// `SnapshotParcel`: one parcel of a split cart, as the snapshot keeps it.
+#[derive(Clone)]
+struct SnapParcel {
+    key: String,
+    lines: Vec<(Uuid, i64)>,
+    value: f64,
+    answers: Vec<J>,
+}
+
+impl SnapParcel {
+    fn to_j(&self) -> J {
+        let mut o = J::obj();
+        o.set("key", J::Str(self.key.clone()));
+        o.set("lines", lines_j(&self.lines));
+        o.set("valuePaise", J::Num(self.value));
+        o.set("answers", J::Arr(self.answers.clone()));
+        o
+    }
+}
+
+fn lines_j(lines: &[(Uuid, i64)]) -> J {
+    J::Arr(
+        lines
+            .iter()
+            .map(|(v, q)| {
+                let mut l = J::obj();
+                l.set("variantId", J::Str(v.to_string()));
+                l.set("quantity", J::Num(*q as f64));
+                l
+            })
+            .collect(),
+    )
+}
+
+/// What a quote priced: the result, the first parcel's answers, and the parcels when split.
+struct Priced {
+    result: ResolveResult,
+    answers: Vec<J>,
+    parcels: Option<Vec<J>>,
+    keys: Option<Vec<(String, Vec<String>)>>,
+}
+
+/// The fixed parts of one quote.
+struct Ctx<'a> {
+    tx: &'a WTx<'a>,
+    cart: Uuid,
+    to: &'a zone::To,
+    config: DeliveryConfig,
+    settings: J,
+    base: Base,
+    providers: Vec<LiveProvider>,
+    value: f64,
+    origin: String,
+    want_cod: bool,
+}
+
+/// `parcelCart`: one parcel's box and engine cart.
+async fn parcel_cart(tx: &WTx<'_>, lines: &[(Uuid, i64)], value: f64, settings: &J) -> Result<(db::Parcel, Vec<J>, Vec<CartItem>), AnyErr> {
+    let parcel = db::cart_parcel_for(tx, lines, settings).await?;
+    let ids: Vec<Uuid> = lines.iter().map(|l| l.0).collect();
+    let items_j = db::cart_item_facts(tx, &ids).await?;
+    let items: Vec<CartItem> = items_j.iter().map(typed).collect::<Result<_, _>>()?;
+    let _ = value;
+    Ok((parcel, items_j, items))
+}
+
+fn answers_typed(a: &[J]) -> Result<Vec<ProviderAnswer>, AnyErr> {
+    a.iter().map(typed).collect()
+}
+
+impl Ctx<'_> {
+    fn query(&self, origin: &str, weight: f64, dims: Option<&db::Dims>, value: f64) -> live::Query {
+        live::Query { origin: origin.to_string(), dest: self.to.pincode.clone(), weight, dims: dims.cloned(), value, want_cod: self.want_cod }
+    }
+
+    async fn ask(&self, p: &QuoteParcel) -> Result<Vec<J>, &'static str> {
+        live::gather(self.tx.store, &self.providers, &self.query(&p.origin, p.weight, p.dims.as_ref(), p.value), false).await
+    }
+
+    /// `splitParcels`: the parcels of a cart shipping from more than one location; None for one.
+    async fn split_parcels(&self) -> Step<Option<Vec<QuoteParcel>>> {
+        let Some(split) = split::cart_delivery_parcels(self.tx, self.cart, self.to.state_code.as_deref(), self.value, &self.origin, &self.settings, false).await? else {
+            return Ok(Err("no shipping location"));
+        };
+        if split.len() <= 1 {
+            return Ok(Ok(None));
+        }
+        let mut out = vec![];
+        for p in split {
+            let (_, items_j, items) = parcel_cart(self.tx, &p.lines, p.value, &self.settings).await?;
+            out.push(QuoteParcel { key: p.key, lines: p.lines, origin: p.origin, value: p.value, weight: p.parcel.billed, dims: p.parcel.dims, items_j, items });
+        }
+        Ok(Ok(Some(out)))
+    }
+
+    /// `quoteParcelDeliveries` with `ruleSplitter`.
+    async fn as_parcels(&self, parcels: Vec<QuoteParcel>, known: Option<Vec<Vec<J>>>) -> Step<Priced> {
+        let asks = futures_util::future::join_all(parcels.iter().enumerate().map(|(i, p)| {
+            let known = known.as_ref().and_then(|k| k.get(i)).cloned();
+            async move {
+                match known {
+                    Some(k) => Ok(k),
+                    None => self.ask(p).await,
+                }
+            }
+        }))
+        .await;
+        let mut answered: Vec<Vec<J>> = vec![];
+        for a in asks {
+            match a {
+                Ok(a) => answered.push(a),
+                Err(why) => return Ok(Err(why)),
+            }
+        }
+        let mut splits = vec![];
+        for (i, p) in parcels.iter().enumerate() {
+            splits.push(split::rule_split(self.tx, self.cart, &self.config, &self.settings, p, &answers_typed(&answered[i])?).await?);
+        }
+        let mut parcels = parcels;
+        if splits.iter().any(|s| s.as_ref().is_some_and(|s| s.len() > 1)) {
+            // (parcel, the answers it already has: the parcels that stayed whole).
+            let mut next: Vec<(QuoteParcel, Option<Vec<J>>)> = vec![];
+            for (i, p) in parcels.into_iter().enumerate() {
+                match splits[i].take() {
+                    Some(own) if own.len() > 1 => next.extend(own.into_iter().map(|q| (q, None))),
+                    _ => next.push((p, Some(answered[i].clone()))),
+                }
+            }
+            let asks = futures_util::future::join_all(next.iter().map(|(p, had)| async move {
+                match had {
+                    Some(a) => Ok(a.clone()),
+                    None => self.ask(p).await,
+                }
+            }))
+            .await;
+            answered = vec![];
+            for a in asks {
+                match a {
+                    Ok(a) => answered.push(a),
+                    Err(why) => return Ok(Err(why)),
+                }
+            }
+            parcels = next.into_iter().map(|(p, _)| p).collect();
+        }
+        let ins: Vec<ParcelIn> =
+            parcels.iter().zip(&answered).map(|(p, a)| Ok(ParcelIn { cart: typed(&p.cart_j())?, answers: answers_typed(a)? })).collect::<Result<_, AnyErr>>()?;
+        let result = resolve_parcels(&self.base, &ins, self.value);
+        let snap: Vec<SnapParcel> = parcels.iter().zip(&answered).map(|(p, a)| SnapParcel { key: p.key.clone(), lines: p.lines.clone(), value: p.value, answers: a.clone() }).collect();
+        let split = snap.len() > 1;
+        Ok(Ok(Priced {
+            result,
+            answers: snap.first().map(|s| s.answers.clone()).unwrap_or_default(),
+            keys: split.then(|| snap.iter().map(|s| (s.key.clone(), s.lines.iter().map(|l| l.0.to_string()).collect())).collect()),
+            parcels: split.then(|| snap.iter().map(SnapParcel::to_j).collect()),
+        }))
+    }
+
+    /// The whole cart from Settings › Shipping's PIN code, split by rule when its products'
+    /// rules share no courier (`wholeCartToSplit`).
+    async fn whole_cart(&self, lines: &[(Uuid, i64)]) -> Step<Priced> {
+        let (parcel, items_j, items) = parcel_cart(self.tx, lines, self.value, &self.settings).await?;
+        let answers = match live::gather(self.tx.store, &self.providers, &self.query(&self.origin, parcel.billed, parcel.dims.as_ref(), self.value), false).await {
+            Ok(a) => a,
+            Err(why) => return Ok(Err(why)),
+        };
+        let typed_answers = answers_typed(&answers)?;
+        let cart_j = engine_cart(self.value, &parcel, &items_j);
+        if split::rule_groups(&self.config, &items, &typed_answers, parcel.billed).is_some() {
+            let Some(found) = split::cart_delivery_parcels(self.tx, self.cart, self.to.state_code.as_deref(), self.value, &self.origin, &self.settings, true).await? else {
+                return Ok(Err("no shipping location"));
+            };
+            if let Some(one) = found.into_iter().next() {
+                let whole = QuoteParcel { key: one.key, lines: one.lines, origin: self.origin.clone(), value: self.value, weight: parcel.billed, dims: parcel.dims.clone(), items_j, items };
+                return self.as_parcels(vec![whole], Some(vec![answers])).await;
+            }
+        }
+        let result = resolve_parcels(&self.base, &[ParcelIn { cart: typed(&cart_j)?, answers: typed_answers }], self.value);
+        Ok(Ok(Priced { result, answers, parcels: None, keys: None }))
+    }
+
+    /// `fromSnapshot`: the snapshot's answers, parcel by parcel when split.
+    async fn from_snapshot(&self, snap: &Value, lines: &[(Uuid, i64)]) -> Step<Priced> {
+        let answers: Vec<J> = snap.get("answers").and_then(Value::as_array).map(|a| a.iter().map(J::from_value).collect()).unwrap_or_default();
+        let split = snap.get("parcels").and_then(Value::as_array).filter(|p| p.len() > 1);
+        let mut parts: Vec<(Vec<(Uuid, i64)>, f64, Vec<J>)> = vec![];
+        let mut keys = vec![];
+        match split {
+            Some(ps) => {
+                for p in ps {
+                    let mut ls = vec![];
+                    for l in p.get("lines").and_then(Value::as_array).into_iter().flatten() {
+                        let v = l.get("variantId").and_then(Value::as_str).and_then(|s| Uuid::parse_str(s).ok());
+                        let q = l.get("quantity").and_then(Value::as_f64);
+                        match (v, q) {
+                            (Some(v), Some(q)) => ls.push((v, q as i64)),
+                            _ => return Ok(Err("snapshot parcel not read")),
+                        }
+                    }
+                    let a = p.get("answers").and_then(Value::as_array).map(|a| a.iter().map(J::from_value).collect()).unwrap_or_default();
+                    keys.push((p.get("key").and_then(Value::as_str).unwrap_or_default().to_string(), ls.iter().map(|l| l.0.to_string()).collect::<Vec<_>>()));
+                    parts.push((ls, p.get("valuePaise").and_then(Value::as_f64).unwrap_or(0.0), a));
+                }
+            }
+            None => parts.push((lines.to_vec(), self.value, answers.clone())),
+        }
+        let mut ins = vec![];
+        for (ls, v, a) in &parts {
+            let (parcel, items_j, _) = parcel_cart(self.tx, ls, *v, &self.settings).await?;
+            ins.push(ParcelIn { cart: typed(&engine_cart(*v, &parcel, &items_j))?, answers: answers_typed(a)? });
+        }
+        let result = resolve_parcels(&self.base, &ins, self.value);
+        Ok(Ok(Priced {
+            result,
+            answers,
+            parcels: split.map(|ps| ps.iter().map(J::from_value).collect()),
+            keys: split.map(|_| keys),
+        }))
+    }
+}
+
+/// `formatDeliveryRange` (en-IN: "Sun, 22 Nov", "Tue, 1 Sept").
+fn format_range(earliest: &str, latest: &str) -> Option<String> {
+    use chrono::Datelike;
+    const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
+    let f = |c: &str| -> Option<String> {
+        let d = chrono::NaiveDate::parse_from_str(c, "%Y-%m-%d").ok()?;
+        Some(format!("{}, {} {}", DAYS[d.weekday().num_days_from_monday() as usize], d.day(), MONTHS[d.month0() as usize]))
+    };
+    Some(if earliest == latest { f(earliest)? } else { format!("{} - {}", f(earliest)?, f(latest)?) })
+}
+
+/// `parcelDatesByCard`. Err: a date JS could not format (hand back).
+fn parcel_dates(result: &ResolveResult, keys: Option<&[String]>) -> Result<J, ()> {
+    let mut out = J::obj();
+    let (Some(parts), Some(keys)) = (result.parcels.as_ref(), keys) else { return Ok(out) };
+    if parts.len() != keys.len() {
+        return Ok(out);
+    }
+    let mut add = |card: String, key: &str, earliest: &Option<String>, latest: &Option<String>| -> Result<(), ()> {
+        let range = match (earliest.as_deref().filter(|s| !s.is_empty()), latest.as_deref().filter(|s| !s.is_empty())) {
+            (Some(e), Some(l)) => J::Str(format_range(e, l).ok_or(())?),
+            _ => J::Null,
+        };
+        let mut d = J::obj();
+        d.set("key", J::Str(key.to_string()));
+        d.set("earliest", earliest.clone().map_or(J::Null, J::Str));
+        d.set("latest", latest.clone().map_or(J::Null, J::Str));
+        d.set("dateRange", range);
+        let mut list = match out.get(&card) {
+            Some(J::Arr(a)) => a.clone(),
+            _ => vec![],
+        };
+        list.push(d);
+        out.set(&card, J::Arr(list));
+        Ok(())
+    };
+    for (i, part) in parts.iter().enumerate() {
+        let key = keys.get(i).map(String::as_str).unwrap_or("");
+        for o in &part.options {
+            match &o.pick {
+                Some(p) => add(format!("{}|", o.option_id), key, &p.earliest, &p.latest)?,
+                None => add(format!("{}|", o.option_id), key, &o.earliest, &o.latest)?,
+            }
+            for c in &o.choices {
+                add(format!("{}|{}", o.option_id, c.route.key), key, &c.earliest, &c.latest)?;
+            }
+        }
+    }
+    Ok(out)
 }
 
 /// `checkoutDelivery(tx, storeId, cartId, to, {insure, quoteId})`.
@@ -331,35 +507,24 @@ pub async fn checkout_delivery(tx: &WTx<'_>, cart: Uuid, to: &zone::To, insure: 
         insure,
         decline_insurance: None,
     };
-    let parcel = db::cart_parcel_for(tx, &lines, &settings).await?;
-    let ids: Vec<Uuid> = lines.iter().map(|l| l.0).collect();
-    let items_j = db::cart_item_facts(tx, &ids).await?;
-    let items: Vec<CartItem> = items_j.iter().map(typed).collect::<Result<_, _>>()?;
-    let cart_j = engine_cart(value, &parcel, &items_j);
-    let answers_j: Vec<J> = match &reuse {
-        Some(snap) => {
-            if snap.get("parcels").and_then(Value::as_array).is_some_and(|p| p.len() > 1) {
-                return Ok(Quote::Fallback("split cart snapshot"));
-            }
-            snap.get("answers").and_then(Value::as_array).map(|a| a.iter().map(J::from_value).collect()).unwrap_or_default()
-        }
-        None => {
-            if may_split(tx, cart).await? {
-                return Ok(Quote::Fallback("cart may ship as several parcels"));
-            }
-            let origin = policy.get("originPincode").and_then(J::as_str).unwrap_or_default().to_string();
-            match cached_answers(&tx.store, &providers, &settings, &origin, &to.pincode, &parcel, value, now_ms).await {
-                Some(a) => a,
-                None => return Ok(Quote::Fallback("courier answer not cached")),
-            }
-        }
+    let want_cod = policy.get("codAllowed") == Some(&J::Bool(true)) && config.options.iter().any(|o| o.speed == "standard" && o.cod.mode == "allowed");
+    let origin = policy.get("originPincode").and_then(J::as_str).unwrap_or_default().to_string();
+    let ctx = Ctx { tx, cart, to, config, settings, base, providers, value, origin, want_cod };
+    let priced = match &reuse {
+        Some(snap) => ctx.from_snapshot(snap, &lines).await?,
+        None => match ctx.split_parcels().await? {
+            Err(why) => Err(why),
+            Ok(Some(parcels)) => ctx.as_parcels(parcels, None).await?,
+            Ok(None) => ctx.whole_cart(&lines).await?,
+        },
     };
-    let answers: Vec<ProviderAnswer> = answers_j.iter().map(typed).collect::<Result<_, _>>()?;
-    if reuse.is_none() && rule_groups_split(&config, &items, &answers, parcel.billed) {
-        return Ok(Quote::Fallback("split by product rules"));
-    }
-    let result = resolve_parcels(&base, &[ParcelIn { cart: typed(&cart_j)?, answers }], value);
+    let Priced { result, answers: answers_j, parcels, keys } = match priced {
+        Ok(p) => p,
+        Err(why) => return Ok(Quote::Fallback(why)),
+    };
     let result_v = engine::js_json(&result);
+    let key_names: Option<Vec<String>> = keys.as_ref().map(|k| k.iter().map(|x| x.0.clone()).collect());
+    let Ok(parcel_dates) = parcel_dates(&result, key_names.as_deref()) else { return Ok(Quote::Fallback("delivery date not read")) };
     if reuse.is_none() {
         // `recordCheckoutQuote`
         let hour = now_ms.div_euclid(3_600_000);
@@ -392,6 +557,9 @@ pub async fn checkout_delivery(tx: &WTx<'_>, cart: Uuid, to: &zone::To, insure: 
     snap.set("pincode", J::Str(to.pincode.clone()));
     snap.set("configVersion", J::Str(version));
     snap.set("answers", J::Arr(answers_j));
+    if let Some(ps) = &parcels {
+        snap.set("parcels", J::Arr(ps.clone()));
+    }
     snap.set("shown", shown);
     snap.set("createdAt", J::Str(created));
     r.set_ex(&snapshot_key(&tx.store, &quote_id), &snap.stringify(), SNAPSHOT_TTL).await;
@@ -408,10 +576,35 @@ pub async fn checkout_delivery(tx: &WTx<'_>, cart: Uuid, to: &zone::To, insure: 
     delivery.set("status", J::Str(result.status.into()));
     delivery.set("options", J::from_value(&Value::Array(options)));
     delivery.set("insurance", insurance);
-    delivery.set("parcelDates", J::obj());
-    delivery.set("parcels", J::Arr(vec![]));
+    delivery.set("parcelDates", parcel_dates);
+    delivery.set(
+        "parcels",
+        J::Arr(
+            keys.unwrap_or_default()
+                .into_iter()
+                .map(|(k, vs)| {
+                    let mut o = J::obj();
+                    o.set("key", J::Str(k));
+                    o.set("variantIds", J::Arr(vs.into_iter().map(J::Str).collect()));
+                    o
+                })
+                .collect(),
+        ),
+    );
     let mut out = J::obj();
     out.set("zone", zq.json);
     out.set("delivery", delivery);
     Ok(Quote::Answer(out))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn delivery_range_like_intl_en_in() {
+        assert_eq!(format_range("2026-09-01", "2026-09-01").as_deref(), Some("Tue, 1 Sept"));
+        assert_eq!(format_range("2026-11-22", "2026-11-24").as_deref(), Some("Sun, 22 Nov - Tue, 24 Nov"));
+        assert_eq!(format_range("2026-13-01", "2026-13-01"), None);
+    }
 }
