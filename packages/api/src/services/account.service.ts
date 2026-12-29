@@ -19,7 +19,7 @@ import {
   withStore,
 } from '@commerce/db'
 import type { StorageProvider } from '@commerce/storage'
-import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm'
 import { storeRegistries } from './apps.service'
 import { storageProviderFor } from './media.service'
 
@@ -386,6 +386,26 @@ export async function describeSessions(
           ? -1
           : 1,
     )
+}
+
+/**
+ * The member's signed-in sessions, read from the session table. Better Auth's `listSessions`
+ * refuses a session older than its `freshAge` (one day), which broke Account → Sessions.
+ */
+export async function memberSessions(
+  db: Db,
+  userId: string,
+  now = new Date(),
+): Promise<AuthSession[]> {
+  return db
+    .select({
+      id: authSchema.session.id,
+      userAgent: authSchema.session.userAgent,
+      createdAt: authSchema.session.createdAt,
+      updatedAt: authSchema.session.updatedAt,
+    })
+    .from(authSchema.session)
+    .where(and(eq(authSchema.session.userId, userId), gt(authSchema.session.expiresAt, now)))
 }
 
 /** The token of one of the member's own sessions, so Better Auth can revoke it; null if not theirs. */
