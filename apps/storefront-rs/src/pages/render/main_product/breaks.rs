@@ -2,7 +2,7 @@
 //! `apps/storefront/src/lib/plain-html/main-product/breaks.ts` and `breaks-draw.ts`.
 //!
 //! - `load`: `productBreaks` (quantity-breaks.ts) for a product the box draws: `productDeals` +
-//!   `liveDeal` (no A/B test running: that hands back), `breakProduct`, `dealExtrasView` and the
+//!   `liveDeal` (under a running A/B test the visitor's version, `visitorTiers`), `breakProduct`, `dealExtrasView` and the
 //!   card colours (`cartDrawerTheme` on an imported theme: `drawerThemeFromLiquid` with the
 //!   merchant's own drawer colours), then the look from the theme's embed (`breaksPlacement`).
 //! - `draw`: `qbDraw` for the page's first state (the default tier on the page's variant), and the
@@ -330,9 +330,78 @@ pub struct ThemeFacts<'a> {
     pub settings: &'a Json,
 }
 
+/// Who asks, for a deal's A/B test (`dealVisitor`): the visitor id with a yes to analytics, and
+/// whether the User-Agent is a crawler.
+pub struct Who<'a> {
+    pub visitor: Option<&'a str>,
+    pub bot: bool,
+}
+
+/// A visit to note for a deal's A/B test (`recordDealVisit`), once the page goes out.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Visit {
+    pub deal_id: Uuid,
+    pub test_id: String,
+    pub visitor: String,
+    /// `a` or `b`.
+    pub arm: &'static str,
+}
+
+/// `dealVersion` + `visitorTiers`'s tiers for version B: None when B is "no deal", Err when the
+/// stored test is not the shape TS reads (Next would throw), else B's tiers in A's words with
+/// whether A's gift and add-on ride along.
+fn version_b(test: &Json, a: &[Tier]) -> Result<Option<(Vec<Tier>, bool, bool)>, &'static str> {
+    let b = test.get("b").ok_or("main-product:rust-breaks-ab")?;
+    if b.get("kind").and_then(Json::as_str) == Some("none") {
+        return Ok(None);
+    }
+    let list = b.get("tiers").and_then(Json::as_array).ok_or("main-product:rust-breaks-ab")?;
+    let mut tiers: Vec<(i64, String, i64)> = Vec::with_capacity(list.len());
+    for t in list {
+        let (Some(q), Some(v)) = (int(t.get("quantity")), int(t.get("value"))) else { return Err("main-product:rust-breaks-ab") };
+        tiers.push((q, s(t.get("method")), v));
+    }
+    // `dealVersion`: by quantity; then `dealTiers(v.tiers, live.tiers)`: in A's order, A's words.
+    tiers.sort_by_key(|t| t.0);
+    let at = |q: i64| a.iter().position(|t| t.quantity == q).map_or(-1, |i| i as i64);
+    tiers.sort_by_key(|t| at(t.0));
+    let tiers = tiers
+        .into_iter()
+        .map(|(quantity, method, value)| {
+            let w = a.iter().find(|t| t.quantity == quantity);
+            Tier {
+                quantity,
+                method,
+                value,
+                name: w.map(|w| w.name.clone()).unwrap_or_default(),
+                label: w.map(|w| w.label.clone()).unwrap_or_default(),
+                badge: w.map(|w| w.badge.clone()).unwrap_or_default(),
+            }
+        })
+        .collect();
+    let truthy = |k: &str| match b.get(k) {
+        None | Some(Json::Null) => false,
+        Some(Json::Bool(v)) => *v,
+        Some(Json::Number(n)) => n.as_f64().is_some_and(|f| f != 0.0),
+        Some(Json::String(v)) => !v.is_empty(),
+        Some(_) => true,
+    };
+    Ok(Some((tiers, truthy("gift"), truthy("addon"))))
+}
+
 /// `productBreaks` + `breaksPlacement`: the cards' data, None without a deal shown here, or the
 /// hand-back reason.
-pub async fn load(tx: &Tx<'_>, installed: &[String], p: ProductFacts<'_>, theme: ThemeFacts<'_>) -> Result<Result<Option<Breaks>, &'static str>, AnyErr> {
+///
+/// Under a running A/B test the visitor gets their version (`visitorTiers`), and `visit` is set to
+/// the visit Next notes (`recordDealVisit`): the caller writes it once the page goes out.
+pub async fn load(
+    tx: &Tx<'_>,
+    installed: &[String],
+    p: ProductFacts<'_>,
+    theme: ThemeFacts<'_>,
+    who: Who<'_>,
+    visit: &mut Option<Visit>,
+) -> Result<Result<Option<Breaks>, &'static str>, AnyErr> {
     // `productDeals`: the app installed, switched-on deals covering the product, oldest first.
     if !installed.iter().any(|a| a == "quantity-breaks") || p.gift_card {
         return Ok(Ok(None));
@@ -363,9 +432,11 @@ pub async fn load(tx: &Tx<'_>, installed: &[String], p: ProductFacts<'_>, theme:
         (applies == "all" || ids.iter().any(|i| mine.contains(i))) && ends.is_none_or(|e| e > now) && starts.is_none_or(|s| s <= now)
     });
     let Some(live) = live else { return Ok(Ok(None)) };
-    let test: Option<Json> = live.get(9);
-    if test.as_ref().and_then(|t| t.get("status")).and_then(Json::as_str) == Some("running") {
-        return Ok(Err("main-product:breaks-ab"));
+    // `visitorTiers`: the visitor's version under a running A/B test; their visit is noted.
+    let test: Option<Json> = live.get::<_, Option<Json>>(9).filter(|t| !t.is_null());
+    let arm = crate::actions::deals::deal_arm(test.as_ref(), who.visitor, who.bot);
+    if let (Some(b), Some(t), Some(v)) = (arm, test.as_ref(), who.visitor) {
+        *visit = Some(Visit { deal_id: live.get(0), test_id: s(t.get("id")), visitor: v.to_string(), arm: if b { "b" } else { "a" } });
     }
     // `dealTiers`: the stored tiers in the order of their words.
     let texts: Json = live.get::<_, Option<Json>>(3).unwrap_or(Json::Null);
@@ -390,6 +461,18 @@ pub async fn load(tx: &Tx<'_>, installed: &[String], p: ProductFacts<'_>, theme:
         })
         .collect();
     tiers.sort_by_key(|t| at(t.quantity));
+    let (mut with_gift, mut with_addon) = (true, true);
+    if arm == Some(true) {
+        match version_b(test.as_ref().expect("an arm has a test"), &tiers) {
+            Err(why) => return Ok(Err(why)),
+            // Version B is "no deal": no cards.
+            Ok(None) => return Ok(Ok(None)),
+            Ok(Some((b, gift, addon))) => {
+                tiers = b;
+                (with_gift, with_addon) = (gift, addon);
+            }
+        }
+    }
     if tiers.iter().any(|t| !["percent", "fixed", "price"].contains(&t.method.as_str())) {
         return Ok(Err("main-product:rust-breaks-tiers"));
     }
@@ -414,8 +497,8 @@ pub async fn load(tx: &Tx<'_>, installed: &[String], p: ProductFacts<'_>, theme:
     let first_variant_id = product.variants.iter().find(|v| v.purchasable).or(product.variants.first()).map(|v| v.id.clone()).unwrap_or_default();
 
     // `dealExtrasView`.
-    let gift: Option<Json> = live.get::<_, Option<Json>>(7).filter(|v| !v.is_null());
-    let addon: Option<Json> = live.get::<_, Option<Json>>(8).filter(|v| !v.is_null());
+    let gift: Option<Json> = live.get::<_, Option<Json>>(7).filter(|v| !v.is_null() && with_gift);
+    let addon: Option<Json> = live.get::<_, Option<Json>>(8).filter(|v| !v.is_null() && with_addon);
     let extras = if gift.is_some() || addon.is_some() { extras_view(tx, gift.as_ref(), addon.as_ref()).await? } else { None };
 
     let default = live.get::<_, Option<i32>>(4).map_or(1, i64::from);
@@ -957,6 +1040,45 @@ fn json(b: &Breaks, money_format: Option<&str>, pricing: Option<&Pricing>) -> St
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// dealArm, isBotUserAgent and visitorTiers' version B from the TS code
+    /// (`tools/page_parity/gen_deal_ab.ts`).
+    #[test]
+    fn ab_cases() {
+        let cases: Json = serde_json::from_str(include_str!("../generated/deal-ab-cases.json")).expect("cases");
+        for c in cases["arms"].as_array().unwrap() {
+            let test = json!({ "id": c[0], "status": c[4] });
+            let got = crate::actions::deals::deal_arm(Some(&test), c[1].as_str(), c[2].as_bool().unwrap());
+            let want = c[3].as_str().map(|a| a == "b");
+            assert_eq!(got, want, "{c}");
+        }
+        for c in cases["bots"].as_array().unwrap() {
+            assert_eq!(crate::actions::visitor::is_bot_user_agent(c[0].as_str()), c[1].as_bool().unwrap(), "{c}");
+        }
+        let tier = |t: &Json| Tier {
+            quantity: t["quantity"].as_i64().unwrap(),
+            method: t["method"].as_str().unwrap().into(),
+            value: t["value"].as_i64().unwrap(),
+            name: t["name"].as_str().unwrap().into(),
+            label: t["label"].as_str().unwrap().into(),
+            badge: t["badge"].as_str().unwrap().into(),
+        };
+        for c in cases["versions"].as_array().unwrap() {
+            let a: Vec<Tier> = c["a"].as_array().unwrap().iter().map(tier).collect();
+            let got = version_b(&json!({ "b": c["b"] }), &a).expect("shape");
+            match (&got, c["out"].is_null()) {
+                (None, true) => {}
+                (Some((tiers, gift, addon)), false) => {
+                    let want: Vec<Tier> = c["out"]["tiers"].as_array().unwrap().iter().map(tier).collect();
+                    assert_eq!(format!("{tiers:?}"), format!("{want:?}"));
+                    assert_eq!(*gift, c["out"]["gift"].as_bool().unwrap());
+                    assert_eq!(*addon, c["out"]["addon"].as_bool().unwrap());
+                }
+                _ => panic!("{c} -> {got:?}"),
+            }
+        }
+        assert_eq!(version_b(&json!({}), &[]).err(), Some("main-product:rust-breaks-ab"));
+    }
 
     #[test]
     fn tier_lines() {

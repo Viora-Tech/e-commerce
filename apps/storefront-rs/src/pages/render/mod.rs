@@ -613,9 +613,54 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     };
     let client = st.pool.get().await?;
     let tx = Tx::begin(&client, req.store, req.catalog).await?;
-    let out = render_in(&tx, &client, req, kind, template_key, market, force, &mut ignored, started).await;
+    let mut visit = None;
+    let out = render_in(&tx, &client, req, kind, template_key, market, force, &mut ignored, started, &mut visit).await;
     tx.end().await;
+    // A deal's A/B test visit, noted only when this page goes out (Next's `after()`).
+    if let (Ok(Ok(_)), Some(v)) = (&out, visit) {
+        let ip = crate::feeds::ratelimit::client_ip(Some(req.headers));
+        tokio::spawn(note_deal_visit(st.pool.clone(), req.store, v, ip));
+    }
     out
+}
+
+/// `productBreaks`' visit note: one row per visitor per deal a day at most, and at most 30 new
+/// visitors a day per deal from one address (`visitAllowed`, the same Redis keys as Next's; a
+/// limiter that cannot be reached lets the visit through), then `recordDealVisit`.
+async fn note_deal_visit(pool: deadpool_postgres::Pool, store: Uuid, v: main_product::breaks::Visit, ip: String) {
+    const DAY_MS: i64 = 24 * 60 * 60 * 1000;
+    let deal = format!("{store}:{}", v.deal_id);
+    let allowed = async {
+        use crate::feeds::ratelimit::hit;
+        if !hit(format!("ratelimit:qb-visit:{deal}:{}", v.visitor), 1, DAY_MS).await?.ok {
+            return Ok::<bool, AnyErr>(false);
+        }
+        Ok(hit(format!("ratelimit:qb-visit:ip:{deal}:{ip}"), 30, DAY_MS).await?.ok)
+    }
+    .await
+    .unwrap_or(true);
+    if !allowed {
+        return;
+    }
+    let r: Result<(), AnyErr> = async {
+        let c = pool.get().await?;
+        crate::actions::db::write_tx!(&c, store, None, |tx| async {
+            tx.execute(
+                &format!(
+                    "insert into quantity_break_ab_visit (id, store_id, deal_id, test_id, visitor_id, arm) \
+                     values ({}, $1, $2, $3::text::uuid, $4, $5) on conflict (store_id, test_id, visitor_id) do nothing",
+                    crate::actions::NEW_ID
+                ),
+                &[&store, &v.deal_id, &v.test_id, &v.visitor, &v.arm],
+            )
+            .await?;
+            Ok::<(), AnyErr>(())
+        })
+    }
+    .await;
+    if let Err(e) = r {
+        eprintln!("could not note a deal test visit: {e}");
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -629,6 +674,7 @@ async fn render_in(
     force: bool,
     ignored: &mut Vec<&'static str>,
     started: Instant,
+    visit_out: &mut Option<main_product::breaks::Visit>,
 ) -> Result<Result<Response, &'static str>, AnyErr> {
     macro_rules! skip {
         ($r:expr) => {
@@ -915,6 +961,8 @@ async fn render_in(
         // plain writer refuses (`unsupported`) are off.
         let blocks_props = blocks_theme.then(|| serde_json::json!({ "showDescription": false, "galleryLayout": "rail" }));
         if let Some(props) = blocks_props.or_else(|| groups[0].items.iter().find(|i| is_main_product(i)).map(|item| item.get("props").cloned().unwrap_or(Json::Null))) {
+            // `dealVisitor`: the visitor id with a yes to analytics (`discoveryVisitor`).
+            let deal_visitor = crate::actions::visitor::discovery_visitor_by(Some(prefs), req.headers);
             match main_product::load::load(
                 tx,
                 req.store,
@@ -925,10 +973,17 @@ async fn render_in(
                 &store.apps,
                 theme_id,
                 &theme_settings,
+                main_product::breaks::Who {
+                    visitor: deal_visitor.as_deref(),
+                    bot: crate::actions::visitor::is_bot_user_agent(header_str(req.headers, "user-agent")),
+                },
             )
             .await?
             {
-                Ok(l) => buy_box = Some(l),
+                Ok(l) => {
+                    visit_out.clone_from(&l.visit);
+                    buy_box = Some(l);
+                }
                 Err(why) => {
                     if !force {
                         return Ok(Err(why));

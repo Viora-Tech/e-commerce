@@ -123,6 +123,7 @@ fn loaded(c: &Json) -> Loaded {
     let settings: Settings = serde_json::from_value(defaults["defaults"].clone()).unwrap();
     let product = serde_json::from_value(c["product"].clone()).expect("product");
     Loaded {
+        visit: None,
         input: Input {
             product,
             settings,

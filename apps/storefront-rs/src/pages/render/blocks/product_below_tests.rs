@@ -83,6 +83,7 @@ fn loaded(p: &Json) -> Loaded {
         fields,
     };
     Loaded {
+        visit: None,
         input: Input { product, settings, upi_discount: None, money_format: None, policy_panels: vec![], launch: None, preorder: None, pricing: None, not_sold_here: false },
         rating: None,
         reviews: vec![],

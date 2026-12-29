@@ -27,6 +27,7 @@ fn loaded(c: &Json) -> Loaded {
     let product = serde_json::from_value(c["product"].clone()).expect("product");
     let rating = c["rating"].as_array().map(|r| (r[0].as_f64().unwrap(), r[1].as_i64().unwrap()));
     Loaded {
+        visit: None,
         input: Input {
             product,
             settings,

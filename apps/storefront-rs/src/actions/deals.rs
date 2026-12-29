@@ -89,18 +89,27 @@ pub fn ab_bucket(rollout: &str, visitor: &str, salt: &str) -> f64 {
     mix32(fnv1a32(&format!("{salt}|{rollout}|{visitor}"))) as f64 / 4294967296.0
 }
 
-/// `dealArm`: true for version B. 100% traffic, 50/50.
-pub fn deal_arm_b(test: Option<&Value>, visitor: Option<&str>) -> bool {
-    let Some(test) = test else { return false };
+/// `dealArm` with its crawler check: Some(true) for version B, Some(false) for A, None outside
+/// the test (no running test, no visitor id, a crawler). 100% traffic, 50/50.
+pub fn deal_arm(test: Option<&Value>, visitor: Option<&str>, bot: bool) -> Option<bool> {
+    let test = test?;
     if test.get("status").and_then(Value::as_str) != Some("running") {
-        return false;
+        return None;
     }
-    let Some(visitor) = visitor.filter(|v| !v.is_empty()) else { return false };
+    let visitor = visitor.filter(|v| !v.is_empty())?;
+    if bot {
+        return None;
+    }
     let id = test.get("id").and_then(Value::as_str).unwrap_or("");
     if ab_bucket(id, visitor, "traffic") >= 1.0 {
-        return false;
+        return None;
     }
-    ab_bucket(id, visitor, "arm") < 0.5
+    Some(ab_bucket(id, visitor, "arm") < 0.5)
+}
+
+/// `dealArm`: true for version B. 100% traffic, 50/50.
+pub fn deal_arm_b(test: Option<&Value>, visitor: Option<&str>) -> bool {
+    deal_arm(test, visitor, false) == Some(true)
 }
 
 pub fn tier_quantities(v: Option<&Value>) -> Vec<i64> {

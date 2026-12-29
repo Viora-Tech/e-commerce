@@ -84,11 +84,21 @@ and again in the island; `breaks.ts`: colours, CSS, island; adds go through
 `/theme-actions/break-add` and `/break-buy-now`, the same actions React calls). Rust:
 `main_product/breaks.rs` (loader, colours from the imported theme, first state, island JSON),
 prices from `actions::discounts::tier_amount`. Hand-backs: `main-product:breaks-ab` (A/B test
-running, both sides), `main-product:rust-breaks-colours` / `-drawer-colours` / `-tiers` (Rust only).
+running: Next's plain page only since 29 Dec), `main-product:rust-breaks-colours` /
+`-drawer-colours` / `-tiers` / `-ab` (Rust only; `-ab`: a stored test TS would not read).
 Parity: `whole.py --products` **10/10** (the 6 above + 4 deal cases: tiers + gift + add-ons;
 amount savings + colours + 12 variants; all products with the embed off; picker off), content
 pages still **38/38**. Card prices = cart charges, checked through `break-add` on the local
 cart: ₹3,999 / ₹7,198 / ₹10,000 + gift ₹0 + add-on ₹1,599.
+
+**Quantity breaks A/B test (29 Dec, Rust only).** Rust draws a deal under a running A/B test the
+way React's `productBreaks` picks it: the visitor id with a yes to analytics (`discoveryVisitor`),
+no arm for a crawler (`isBotUserAgent`), `dealArm` 50/50, version B's tiers in A's words, A's
+gift / add-on only where B keeps them, no cards for "no deal". The visit is noted after the page
+goes out (`recordDealVisit`, behind Next's `qb-visit` limits on the same Redis keys). The cards are
+the same plain writer as a deal without a test; checked by `ab_cases` (cases from the TS code,
+`tools/page_parity/gen_deal_ab.ts`). Next's plain page still hands A/B deals to React, so there is
+no whole.py case for it.
 
 **EMI & offers widget + Buy with EMI sheet (25 Dec), both sides.** Next:
 `plain-html/main-product/emi-draw.ts` (one JS renderer for the banner, card line, offers line and

@@ -178,3 +178,9 @@ pub(crate) async fn product_feed(ip: String) -> Result<Verdict, AnyErr> {
     let key = format!("ratelimit:product-feed:ip:{ip}");
     tokio::task::spawn_blocking(move || hit_blocking(&key, 20, 60_000)).await?
 }
+
+/// `rateLimited(scope, id, rule)` on the key `rateLimitKey(scope, id)` makes: the same sorted set
+/// Next counts in, so both servers share one limit.
+pub(crate) async fn hit(key: String, limit: i64, window_ms: i64) -> Result<Verdict, AnyErr> {
+    tokio::task::spawn_blocking(move || hit_blocking(&key, limit, window_ms)).await?
+}
