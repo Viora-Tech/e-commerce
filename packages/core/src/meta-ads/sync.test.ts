@@ -161,6 +161,50 @@ describe('Ads results connect, sync and report', () => {
         placedAt: new Date('2026-12-21T09:00:00Z'),
         attribution: { channel: 'paid_social', ...click('c1', '2026-12-21T07:00:00Z') },
       },
+      // No kept click (no yes on the consent banner): the order's own last visit was the ad.
+      {
+        storeId,
+        number: 4,
+        subtotalPaise: 3_999_00,
+        totalPaise: 3_999_00,
+        paymentStatus: 'paid',
+        checkoutPaidAt: new Date('2026-12-21T11:00:00Z'),
+        placedAt: new Date('2026-12-21T11:00:00Z'),
+        attribution: {
+          channel: 'paid_social',
+          source: 'ig',
+          campaign: 'c1',
+          at: '2026-12-21T10:30:00Z',
+        },
+      },
+      // A paid social visit that is not Meta's never counts.
+      {
+        storeId,
+        number: 5,
+        subtotalPaise: 2_999_00,
+        totalPaise: 2_999_00,
+        paymentStatus: 'paid',
+        checkoutPaidAt: new Date('2026-12-21T12:00:00Z'),
+        placedAt: new Date('2026-12-21T12:00:00Z'),
+        attribution: { channel: 'paid_social', source: 'linkedin', campaign: 'c1', at: NOW.toISOString() },
+      },
+      // A kept Google ad click wins over a Meta last visit.
+      {
+        storeId,
+        number: 6,
+        subtotalPaise: 1_999_00,
+        totalPaise: 1_999_00,
+        paymentStatus: 'paid',
+        checkoutPaidAt: new Date('2026-12-21T13:00:00Z'),
+        placedAt: new Date('2026-12-21T13:00:00Z'),
+        attribution: {
+          channel: 'paid_social',
+          source: 'ig',
+          campaign: 'c1',
+          at: '2026-12-21T12:30:00Z',
+          adClick: { channel: 'paid_search', source: 'google', at: '2026-12-21T12:00:00Z' },
+        },
+      },
     ])
 
     const ctx = <T>(fn: (tx: StoreTx) => Promise<T>) => withStore(db, storeId, fn)
@@ -170,8 +214,8 @@ describe('Ads results connect, sync and report', () => {
     expect(report.totals).toMatchObject({
       spendPaise: 1_500_00,
       spendWithGstPaise: 1_770_00,
-      orders: 1,
-      salesPaise: 8_999_00,
+      orders: 2,
+      salesPaise: 8_999_00 + 3_999_00,
       pendingOrders: 1,
       metaPurchases: 4,
     })
@@ -188,6 +232,7 @@ describe('Ads results connect, sync and report', () => {
     expect(detail?.adsets.map((s) => s.name)).toEqual(['Visited 30 days'])
     expect(detail?.ads.map((a) => a.id)).toEqual(['a1', 'a2'])
     expect(detail?.orders.map((o) => [o.number, o.state])).toEqual([
+      [4, 'sale'],
       [3, 'excluded'],
       [2, 'pending'],
       [1, 'sale'],
