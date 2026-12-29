@@ -210,6 +210,7 @@ pub mod leftovers4;
 pub mod leftovers5;
 pub mod leftovers6;
 pub mod ship_settings;
+pub mod ship_quotes;
 pub mod billing2;
 pub mod whatsapp2;
 pub mod agent_search;
@@ -384,7 +385,7 @@ pub const PORTED: &[(&str, Spec)] = &[
 ];
 
 pub fn spec(path: &str) -> Option<Spec> {
-    PORTED.iter().chain(kit_routes::ROUTES).chain(kit_routes_b::ROUTES).chain(kit_routes_writes::ROUTES).chain(kit_routes_wave_orders::ROUTES).chain(people_writes::ROUTES).chain(inbox_writes::ROUTES).chain(account_writes::ROUTES).chain(kit_routes_store::ROUTES).chain(kit_routes_store2::ROUTES).chain(kit_routes_email::ROUTES).chain(kit_routes_money16::ROUTES).chain(kit_routes_files::ROUTES).chain(leftovers2::ROUTES).chain(leftovers3::ROUTES).chain(leftovers4::ROUTES).chain(leftovers5::ROUTES).chain(leftovers6::ROUTES).chain(ship_settings::ROUTES).chain(whatsapp2::ROUTES).chain(agent_search::ROUTES).chain(inbox_ai::ROUTES).chain(seo_ai::ROUTES).find(|(p, _)| *p == path).map(|(_, s)| *s)
+    PORTED.iter().chain(kit_routes::ROUTES).chain(kit_routes_b::ROUTES).chain(kit_routes_writes::ROUTES).chain(kit_routes_wave_orders::ROUTES).chain(people_writes::ROUTES).chain(inbox_writes::ROUTES).chain(account_writes::ROUTES).chain(kit_routes_store::ROUTES).chain(kit_routes_store2::ROUTES).chain(kit_routes_email::ROUTES).chain(kit_routes_money16::ROUTES).chain(kit_routes_files::ROUTES).chain(leftovers2::ROUTES).chain(leftovers3::ROUTES).chain(leftovers4::ROUTES).chain(leftovers5::ROUTES).chain(leftovers6::ROUTES).chain(ship_settings::ROUTES).chain(ship_quotes::ROUTES).chain(whatsapp2::ROUTES).chain(agent_search::ROUTES).chain(inbox_ai::ROUTES).chain(seo_ai::ROUTES).find(|(p, _)| *p == path).map(|(_, s)| *s)
 }
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
@@ -543,6 +544,10 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, input: serde_json::Value) -> Out {
             None => return Out::Fallback("not ported".into()),
         },
         _ if ship_settings::ROUTES.iter().any(|(p, _)| *p == path) => match ship_settings::call(ctx, path, In::new(input)).await {
+            Some(r) => r,
+            None => return Out::Fallback("not ported".into()),
+        },
+        _ if ship_quotes::ROUTES.iter().any(|(p, _)| *p == path) => match ship_quotes::call(ctx, path, In::new(input)).await {
             Some(r) => r,
             None => return Out::Fallback("not ported".into()),
         },
