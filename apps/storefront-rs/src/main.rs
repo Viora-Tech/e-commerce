@@ -3,6 +3,7 @@
 //! axum + tokio-postgres (deadpool), every query inside a transaction that first runs
 //! `select set_config('app.store_id', $1, true)` as the `app` role, exactly like withStore.
 mod actions;
+mod gaps;
 #[path = "actions/webhooks_pay/mod.rs"]
 mod webhooks_pay;
 mod feeds;
@@ -260,6 +261,7 @@ async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>) {
     if !st.caching() {
         st.forget_all();
     }
+    let gap_path = path.clone();
     let store_seen = Arc::new(Mutex::new(forwarded));
     let seen = store_seen.clone();
     // Run the work in its own task: a client that hangs up must never leave a pooled
@@ -299,6 +301,11 @@ async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>) {
         Ok(Err(e)) => error_response(e),
         Err(e) => error_response(Box::new(e)),
     };
+    // Hand-back log (`gaps`): a page or action Next has to answer, counted per kind of path.
+    let handed = res.headers().get("x-plain-skip-reason").or_else(|| res.headers().get("x-rs-fallback"));
+    if let Some(why) = handed.and_then(|v| v.to_str().ok()) {
+        gaps::record(&gaps::path_kind(&gap_path), why);
+    }
     res.headers_mut().insert("x-storefront-render", HeaderValue::from_static("rust"));
     if head {
         *res.body_mut() = Body::empty();
@@ -396,6 +403,7 @@ async fn main() {
     let listen_cfg: tokio_postgres::Config = listen_url.parse().expect("DATABASE_URL_DIRECT");
     let mgr = Manager::from_config(cfg, NoTls, ManagerConfig { recycling_method: RecyclingMethod::Fast });
     let pool = Pool::builder(mgr).max_size(size).build().unwrap();
+    gaps::spawn_flusher(pool.clone());
     // CACHE_SECS=0 turns the body cache off; otherwise bodies live until the store changes,
     // at most an hour (or CACHE_SECS).
     let cache_ttl = match env("CACHE_SECS").and_then(|s| s.parse::<u64>().ok()) {

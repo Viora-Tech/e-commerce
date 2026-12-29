@@ -103,6 +103,7 @@ export {
 export * from './returns-schema'
 export { connectionRole } from './rls-role'
 export * from './rollout-schema'
+export * from './rust-handback-schema'
 export * from './schema'
 export * from './search-console-schema'
 export * from './serial-schema'

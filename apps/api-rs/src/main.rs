@@ -9,6 +9,7 @@
 //! Every store procedure runs in one transaction that first does
 //! `set_config('app.store_id', $1, true), set_config('app.actor_name', $2, true)` as the `app`
 //! role, exactly like `withStore` with the actor, so row-level security applies.
+mod gaps;
 mod step_up;
 mod step_up_list;
 mod auth;
@@ -288,7 +289,10 @@ async fn rpc_batch(State(st): State<Arc<AppState>>, headers: HeaderMap, body: By
                             let tag = match &o {
                                 Out::Ok(_) => "ok".to_string(),
                                 Out::Err(e) => e.code.to_string(),
-                                Out::Fallback(r) => format!("fallback ({r})"),
+                                Out::Fallback(r) => {
+                                    gaps::record(&p, r);
+                                    format!("fallback ({r})")
+                                }
                             };
                             println!("rpc {p} {tag} {:.1}ms (batch)", started.elapsed().as_secs_f64() * 1000.0);
                             o
@@ -381,6 +385,17 @@ async fn ported() -> impl IntoResponse {
     axum::Json(list)
 }
 
+/// Counts a single call TS has to answer (`gaps`). Batch items are counted in `rpc_batch`.
+async fn note_fallback(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let path = req.uri().path().to_string();
+    let res = next.run(req).await;
+    if res.headers().get("x-api-rs").is_some_and(|v| v == "fallback") {
+        let reason = res.headers().get("x-api-rs-reason").and_then(|v| v.to_str().ok()).unwrap_or("unknown");
+        gaps::record(&gaps::procedure_of(&path), reason);
+    }
+    res
+}
+
 #[tokio::main]
 async fn main() {
     let url = std::env::var("DATABASE_URL")
@@ -393,6 +408,7 @@ async fn main() {
     let mgr = Manager::from_config(cfg, NoTls, ManagerConfig { recycling_method: RecyclingMethod::Fast });
     let size = std::env::var("POOL").ok().and_then(|s| s.parse().ok()).unwrap_or(10);
     let pool = Pool::builder(mgr).max_size(size).build().expect("pool");
+    gaps::spawn_flusher(pool.clone());
     let state = Arc::new(AppState { pool, secret, keys: crypto::Keyring::from_env(),
         redis: std::env::var("REDIS_URL").ok().and_then(|u| redis::Redis::from_url(&u)),
         owner: std::env::var("DATABASE_URL_OWNER").ok().filter(|u| !u.trim().is_empty()).and_then(|u| {
@@ -413,6 +429,8 @@ async fn main() {
         // axum's 2 MB default would answer 413 to a profile photo near its limit
         // (`AVATAR_DATA_URL_MAX` is 2,796,227 characters); 4 MiB covers it with its JSON.
         .layer(axum::extract::DefaultBodyLimit::max(4 * 1024 * 1024))
+        // Hand-back log (`gaps`): every `x-api-rs: fallback` answer, counted per procedure.
+        .layer(axum::middleware::from_fn(note_fallback))
         .with_state(state);
     let port: u16 = std::env::var("PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(4640);
     let bind = std::env::var("BIND").unwrap_or_else(|_| "127.0.0.1".into());
