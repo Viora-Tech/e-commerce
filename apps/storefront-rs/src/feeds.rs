@@ -2,7 +2,7 @@
 //! app/-s/[storeId]/feeds/*, lib/product-feed/respond.ts (switch, password page, rate limit,
 //! headers) and lib/product-feed/shape.ts (rows, Google Merchant RSS, CSV); data/product-feed.ts.
 mod load;
-mod ratelimit;
+pub(crate) mod ratelimit;
 
 use crate::llms::js::{feeds_products, js_trim, password_enabled};
 use crate::seo::SET_STORE;

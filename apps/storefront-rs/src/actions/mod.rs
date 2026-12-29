@@ -16,8 +16,9 @@
 //!
 //! Adds read `wc_attr` / `wc_ref` / `wc_vid` and Buy it now / checkout-session carts (visitor.rs).
 //! Anything that needs a piece of Next not ported here answers `501` with
-//! `x-rs-fallback: <why>` so a caller hands the request to Next: the `wc_chat` and `wc_ab=1`
-//! cookies on an add, a discount limited to customer segments, the theme editor.
+//! `x-rs-fallback: <why>` so a caller hands the request to Next: the `wc_chat` cookie on an add,
+//! a discount limited to customer segments, the theme editor. With `wc_ab=1` an add also counts
+//! for the A/B rollouts the visitor is in (`noteAbAddToCart`, visitor.rs).
 pub mod cart;
 pub mod checkout;
 pub mod db;
@@ -53,15 +54,12 @@ const CART_COOKIE: &str = "wc_cart";
 const MAX_BODY: usize = 64 * 1024;
 
 /// Cookies whose effects on a cart write are Next's only (for now): Inbox's cart line messages.
-/// `wc_ab` counts only as `1` (the A/B rollouts' test marker, `testVisitorId`).
+/// The A/B rollouts' test marker (`wc_ab=1`) is done here (`note_ab_add`).
 const ADD_FALLBACK_COOKIES: [&str; 1] = ["wc_chat"];
 
-/// Why an add must go to Next: the chat cookie, or the A/B rollout marker.
+/// Why an add must go to Next: the chat cookie.
 fn add_fallback(headers: &HeaderMap) -> Option<String> {
-    if let Some(why) = has_any(headers, &ADD_FALLBACK_COOKIES) {
-        return Some(why);
-    }
-    (cookie(headers, "wc_ab") == Some("1")).then(|| "cookie wc_ab".to_string())
+    has_any(headers, &ADD_FALLBACK_COOKIES)
 }
 
 pub fn is_action(path: &str) -> bool {
@@ -279,6 +277,7 @@ async fn add_to_own_cart(ctx: &Ctx, cart_id: &mut Option<Uuid>, variant: Uuid, q
     match out {
         Ok((id, n, visitor_id)) => {
             *cart_id = Some(id);
+            note_ab_add(ctx).await;
             if let Some(v) = visitor_id {
                 discovery_adds(ctx, &v, &[variant]).await;
             }
@@ -313,6 +312,19 @@ async fn open_own_cart(
             id
         }
     })
+}
+
+/// `noteAbAddToCart` (lib/rollout-ab.ts): an add counts for the A/B rollouts the visitor is in.
+/// Next writes it after the response; a failure is only logged.
+async fn note_ab_add(ctx: &Ctx) {
+    let r: Result<(), AnyErr> = async {
+        let c = ctx.st.pool.get().await?;
+        write_tx!(&c, ctx.store, None, |tx| async { visitor::note_ab_add_to_cart(tx, &ctx.headers).await })
+    }
+    .await;
+    if let Err(e) = r {
+        eprintln!("could not record a rollout add to cart: {e}");
+    }
 }
 
 /// `recordDiscoveryCartAdd` (Next runs it after the response; a failure is only logged).
@@ -412,6 +424,7 @@ async fn add_break(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     });
     let res = match out {
         Ok((id, visitor_id)) => {
+            note_ab_add(ctx).await;
             if let Some(v) = visitor_id {
                 let variants: Vec<Uuid> = lines.iter().map(|l| l.0).collect();
                 discovery_adds(ctx, &v, &variants).await;

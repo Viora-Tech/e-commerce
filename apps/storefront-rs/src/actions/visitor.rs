@@ -314,7 +314,12 @@ fn decode_consent(raw: Option<&str>) -> Option<(bool, bool, u64)> {
 /// `analyticsAllowed` for this request (store preferences' customer privacy settings).
 pub async fn analytics_allowed(tx: &WTx<'_>, headers: &HeaderMap) -> Result<bool, AnyErr> {
     let prefs: Option<Value> = tx.query("select preferences from store where id = $1", &[&tx.store]).await?.first().and_then(|r| r.get(0));
-    let c = prefs.as_ref().and_then(|p| p.get("customerPrivacy"));
+    Ok(analytics_allowed_by(prefs.as_ref(), headers))
+}
+
+/// `analyticsAllowed` from the store's preferences already read.
+pub fn analytics_allowed_by(prefs: Option<&Value>, headers: &HeaderMap) -> bool {
+    let c = prefs.and_then(|p| p.get("customerPrivacy"));
     let version = c.and_then(|c| c.get("bannerVersion")).and_then(Value::as_u64).filter(|v| *v >= 1).unwrap_or(1);
     let regions = c.and_then(|c| c.get("bannerRegions")).and_then(Value::as_str).filter(|r| *r == "everyone").unwrap_or("consent_required");
     let pending = headers.get("x-consent-pending").and_then(|v| v.to_str().ok()) == Some("1");
@@ -322,7 +327,73 @@ pub async fn analytics_allowed(tx: &WTx<'_>, headers: &HeaderMap) -> Result<bool
     let region = region(pending, regions, country);
     let stored = if region == "pending" { None } else { decode_consent(super::cookie(headers, "wc_consent")) };
     let effective = if region == "open" { Some(stored.map(|s| s.0).unwrap_or(true)) } else { stored.filter(|s| s.2 >= version).map(|s| s.0) };
-    Ok(effective == Some(true))
+    effective == Some(true)
+}
+
+/// `discoveryVisitor` from the store's preferences already read (the product page).
+pub fn discovery_visitor_by(prefs: Option<&Value>, headers: &HeaderMap) -> Option<String> {
+    let v = super::cookie(headers, "wc_vid").filter(|v| is_uuid_text(v))?;
+    analytics_allowed_by(prefs, headers).then(|| v.to_string())
+}
+
+/// `isBotUserAgent` (core marketing/short-links.ts): a bot, a link preview or a script, or no
+/// User-Agent at all.
+pub fn is_bot_user_agent(ua: Option<&str>) -> bool {
+    static BOT: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let Some(ua) = ua.map(str::trim).filter(|u| !u.is_empty()) else { return true };
+    BOT.get_or_init(|| {
+        regex::Regex::new(
+            "(?i)(?:^|[^a-z])bot|bot(?:[^a-z]|$)|crawler|spider|crawling|preview|facebookexternalhit|facebookcatalog|whatsapp/|slack-imgproxy|embedly|vkshare|quora link|headlesschrome|lighthouse|curl/|wget/|python-requests|python-urllib|httpclient|okhttp|go-http-client|axios/|node-fetch|java/|libwww|scrapy|feedfetcher|google-read-aloud|apple-pubsub|uptime|pingdom",
+        )
+        .expect("bot pattern")
+    })
+    .is_match(ua)
+}
+
+/// `measuredVisitor` (lib/rollout-ab.ts): the visitor id A/B rollouts count, only with a yes to
+/// analytics, not a crawler, and the test marker `wc_ab=1` (`testVisitorId`).
+pub async fn measured_visitor(tx: &WTx<'_>, headers: &HeaderMap) -> Result<Option<String>, AnyErr> {
+    if !analytics_allowed(tx, headers).await? {
+        return Ok(None);
+    }
+    let ua = headers.get(axum::http::header::USER_AGENT).and_then(|v| v.to_str().ok());
+    if is_bot_user_agent(ua) {
+        return Ok(None);
+    }
+    if super::cookie(headers, "wc_ab") != Some("1") {
+        return Ok(None);
+    }
+    Ok(super::cookie(headers, "wc_vid").filter(|v| is_uuid_text(v)).map(str::to_string))
+}
+
+/// `noteAbAddToCart`'s write (`recordAbAddToCart`): the visitor's first add to cart in every
+/// running A/B rollout they were drawn in. Nothing while no rollout test runs.
+pub async fn note_ab_add_to_cart(tx: &WTx<'_>, headers: &HeaderMap) -> Result<(), AnyErr> {
+    // `activeAbTests`: an active rollout with an audience and a theme change.
+    let running = tx
+        .query(
+            "select 1 from rollout r inner join rollout_change c on c.rollout_id = r.id and c.kind = 'theme' \
+             where r.status = 'active' and r.audience is not null and r.audience <> 'null'::jsonb and c.target_id is not null limit 1",
+            &[],
+        )
+        .await?;
+    if running.is_empty() {
+        return Ok(());
+    }
+    let Some(visitor) = measured_visitor(tx, headers).await? else { return Ok(()) };
+    // A UUID (36 characters): `visitorId.slice(0, 64)` keeps it whole.
+    tx.execute(
+        &format!(
+            "insert into rollout_ab_event (id, store_id, rollout_id, visitor_id, arm, kind) \
+             select {NEW_ID}, $1::uuid, e.rollout_id, e.visitor_id, e.arm, 'add_to_cart' \
+             from rollout_ab_event e join rollout r on r.id = e.rollout_id and r.status = 'active' \
+             where e.visitor_id = $2 and e.kind = 'exposure' \
+             on conflict do nothing"
+        ),
+        &[&tx.store, &visitor],
+    )
+    .await?;
+    Ok(())
 }
 
 /// `discoveryVisitor`: `wc_vid` with a yes to analytics, else None.
