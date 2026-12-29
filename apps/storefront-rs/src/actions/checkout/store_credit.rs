@@ -10,6 +10,11 @@ use uuid::Uuid;
 
 /// The session's customer, as `customerForSession` finds them.
 pub async fn session_customer(tx: &WTx<'_>, token: Option<&str>, secret: &str) -> Result<Option<Uuid>, AnyErr> {
+    Ok(session_shopper(tx, token, secret).await?.map(|(id, _)| id))
+}
+
+/// `customerForSession`: the session's customer id and email.
+pub async fn session_shopper(tx: &WTx<'_>, token: Option<&str>, secret: &str) -> Result<Option<(Uuid, Option<String>)>, AnyErr> {
     let Some(t) = token.filter(|t| (20..=100).contains(&t.len()) && t.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')) else {
         return Ok(None);
     };
@@ -32,7 +37,7 @@ pub async fn session_customer(tx: &WTx<'_>, token: Option<&str>, secret: &str) -
     if email.as_deref().is_none_or(str::is_empty) && phone.as_deref().is_none_or(str::is_empty) {
         return Ok(None);
     }
-    Ok(Some(r.get(0)))
+    Ok(Some((r.get(0), email)))
 }
 
 struct Lot {
