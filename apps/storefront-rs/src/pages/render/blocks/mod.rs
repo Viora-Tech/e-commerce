@@ -36,6 +36,10 @@ pub mod home_script;
 #[cfg(test)]
 mod home_tests;
 pub mod html;
+pub mod kit_orbit;
+pub mod kit_products_data;
+pub mod kit_reviews;
+pub mod kit_reviews_data;
 pub mod kit_section;
 pub mod layout;
 pub mod market_price;
@@ -204,7 +208,7 @@ pub struct Writer {
 }
 
 fn writer(kind: &str) -> Option<Writer> {
-    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind)).or_else(|| content_kit::writer(kind)).or_else(|| cart::writer(kind)).or_else(|| search::writer(kind)).or_else(|| home::writer(kind))
+    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind)).or_else(|| content_kit::writer(kind)).or_else(|| cart::writer(kind)).or_else(|| search::writer(kind)).or_else(|| home::writer(kind)).or_else(|| kit_reviews::writer(kind)).or_else(|| kit_orbit::writer(kind))
 }
 
 /// `isHiddenBlock`.

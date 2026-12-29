@@ -101,7 +101,7 @@ pub async fn resolve(tx: &Tx<'_>, content: &mut Content, groups: &[&[Json]]) -> 
                 content.series.insert(id, posts);
             }
             Some("KitPhotoWord") if prop(b, "collection").is_empty() => {
-                content.photo_word.insert(id, first_products(tx).await?);
+                content.photo_word.insert(id, first_products(tx, MOST_PRODUCTS).await?);
             }
             _ => {}
         }
@@ -142,8 +142,8 @@ async fn series_posts(tx: &Tx<'_>, blog: Option<&str>, tag: &str, number_tag: &s
 }
 
 /// `listCardProducts(tx, 46)`: the first active products by title, with their pictures.
-async fn first_products(tx: &Tx<'_>) -> Result<Vec<super::CardProduct>, AnyErr> {
+pub(super) async fn first_products(tx: &Tx<'_>, limit: i64) -> Result<Vec<super::CardProduct>, AnyErr> {
     let sql = format!("select p.handle from product p where p.status = 'active' and {} order by p.title asc limit $1", sold_in_catalog("p.id"));
-    let handles: Vec<String> = tx.query(&sql, &[&MOST_PRODUCTS]).await?.iter().map(|r| r.get(0)).collect();
+    let handles: Vec<String> = tx.query(&sql, &[&limit]).await?.iter().map(|r| r.get(0)).collect();
     super::card_data::load(tx, &handles, super::card_data::COLLECTION_PICTURES).await
 }

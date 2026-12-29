@@ -165,7 +165,11 @@ pub async fn resolve(tx: &Tx<'_>, content: &mut Content, groups: &[&[Json]]) -> 
             walk(item, &mut blocks);
         }
     }
+    if let Err(why) = super::kit_products_data::orbits(tx, &blocks, &mut content.inject).await? {
+        return Ok(Err(why));
+    }
     let mut known: Option<HashMap<String, (String, Option<String>)>> = None;
+    let mut reviews: Option<super::kit_reviews_data::Store> = None;
     for b in blocks {
         let Some(id) = b.pointer("/props/id").and_then(Json::as_str) else { continue };
         let kind = b.get("type").and_then(Json::as_str).unwrap_or("");
@@ -222,6 +226,53 @@ pub async fn resolve(tx: &Tx<'_>, content: &mut Content, groups: &[&[Json]]) -> 
                 };
                 let all = b.pointer("/props/counts").and_then(Json::as_str) == Some("all");
                 add.insert("total".into(), json!(product_count(tx, &handle, all).await?));
+            }
+            // `loadProductDetail`: a found product's detail is drawn by Next (the block hands
+            // back); here only whether there is one.
+            "KitProduct" => {
+                let handle = word(b, "productHandle");
+                let found = if handle.is_empty() {
+                    false
+                } else {
+                    !tx.query("select 1 from product where handle = $1 and status = 'active' limit 1", &[&handle]).await?.is_empty()
+                };
+                add.insert("resolved".into(), if found { json!({ "handle": handle }) } else { Json::Null });
+            }
+            // `gridProducts` for a collection: its products (the store's first ones without one).
+            "BlocksProductGrid" if matches!(b.pointer("/props/source"), None | Some(Json::String(_))) && b.pointer("/props/source").and_then(Json::as_str).is_none_or(|s| s == "collection") => {
+                let wanted = super::card_data::pictures_wanted(b.pointer("/props/content").unwrap_or(&Json::Null));
+                if wanted > 2 {
+                    return Ok(Err("blocks:BlocksProductGrid:pictures"));
+                }
+                let limit = super::product_below_parts::clamp_limit(b.pointer("/props/limit"));
+                let handle = word(b, "collectionHandle");
+                let cards = if handle.is_empty() {
+                    super::content_data::first_products(tx, limit).await?
+                } else {
+                    match super::kit_products_data::collection_cards(tx, handle, limit).await? {
+                        Ok(c) => c,
+                        Err(why) => return Ok(Err(why)),
+                    }
+                };
+                content.grids.insert(id.to_string(), cards);
+                continue;
+            }
+            // A Product card with a product of its own (`loadProduct`; none found draws nothing).
+            "BlocksProductCard" if !word(b, "productHandle").is_empty() => {
+                if super::card_data::pictures_wanted(b.pointer("/props/content").unwrap_or(&Json::Null)) > 2 {
+                    return Ok(Err("blocks:BlocksProductCard:pictures"));
+                }
+                let found = super::kit_products_data::one_product(tx, word(b, "productHandle")).await?;
+                content.grids.insert(id.to_string(), found.into_iter().collect());
+            }
+            "KitRating" | "KitReviewCards" | "KitReviewers" | "KitReviewPhotos" => {
+                if reviews.is_none() {
+                    reviews = Some(super::kit_reviews_data::store(tx).await?);
+                }
+                match super::kit_reviews_data::resolve_block(tx, kind, b, reviews.as_ref().unwrap()).await? {
+                    Some(a) => add = a,
+                    None => continue,
+                }
             }
             _ => continue,
         }

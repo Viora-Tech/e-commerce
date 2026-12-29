@@ -95,7 +95,7 @@ fn clamp_min(v: f64) -> i32 {
 }
 
 /// `photoSrcSet`: the WebP copies up to the one `photoCopy` gives, as `srcset` text.
-fn photo_src_set(url: &str, variants: Option<&Json>, width: f64) -> Option<String> {
+pub(crate) fn photo_src_set(url: &str, variants: Option<&Json>, width: f64) -> Option<String> {
     let largest = photo_copy(url, variants, width);
     let mut sized: Vec<(f64, String, String)> = variants
         .and_then(Json::as_object)
@@ -121,7 +121,7 @@ fn js_number(n: f64) -> String {
 }
 
 /// `displayName`: first name and last initial.
-fn display_name(raw: &str) -> String {
+pub(crate) fn display_name(raw: &str) -> String {
     let parts: Vec<&str> = raw.split_whitespace().collect();
     let first = parts.first().copied().unwrap_or("");
     match parts.len() {

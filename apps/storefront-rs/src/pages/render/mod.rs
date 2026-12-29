@@ -1086,8 +1086,29 @@ async fn render_in(
         // The home and plain pages load tabs and slides that hold products later (`loadLater`),
         // and the kit blocks' own data (`resolveData`).
         content.later = matches!(kind, Kind::Home | Kind::Page(_));
+        content.rs_pieces = rs_page;
         if let Err(why) = blocks::home_data::resolve(tx, &mut content, &[&groups[0].items, &groups[1].items, &groups[2].items]).await? {
             return Ok(Err(why));
+        }
+        // `?_later=<ids>`: the page's own tabs and slides, drawn as the page draws them in place
+        // but without later loading of their own (`renderLaterBlocks`), answered as JSON.
+        if let Some(ids) = crate::pages::later_piece::wanted(req.query).filter(|_| rs_page && content.later) {
+            content.later = false;
+            let want: std::collections::HashSet<String> = ids.into_iter().collect();
+            let mut found = Vec::new();
+            crate::pages::later_piece::find(&groups[0].items, &want, &mut found);
+            let bpage = blocks::Page { browse: view, money_format: blocks_money.as_deref(), skips: std::cell::RefCell::new(vec![]), chrome: Some(&chrome), product: buy_box.as_ref(), pricing: pricing.as_ref(), content: Some(&content) };
+            let cx = blocks::Cx { page: &bpage, card: None };
+            let mut pieces = Vec::new();
+            for block in found {
+                let mut html = String::new();
+                blocks::draw(block, cx, &mut html);
+                pieces.push((block.pointer("/props/id").and_then(Json::as_str).unwrap_or("").to_string(), html));
+            }
+            if let Some(why) = bpage.skips.borrow().first() {
+                return Ok(Err(blocks::intern(why.clone())));
+            }
+            return Ok(Ok(crate::pages::later_piece::answer(pieces)));
         }
         let bpage = blocks::Page { browse: view, money_format: blocks_money.as_deref(), skips: std::cell::RefCell::new(vec![]), chrome: Some(&chrome), product: buy_box.as_ref(), pricing: pricing.as_ref(), content: Some(&content) };
         let cx = blocks::Cx { page: &bpage, card: None };
@@ -1126,6 +1147,11 @@ async fn render_in(
         // `MarketLinks`: our blocks' store paths move under the subfolder after load.
         if let Some(parts) = blocks_parts.as_mut().filter(|_| !market_prefix(req).is_empty()) {
             parts.scripts.push(market_links::script(market_prefix(req)));
+        }
+        // The kept places of tabs and slides, filled from `?_later=` (`pages/later_piece.rs`).
+        let later_ids = content.later_ids.borrow().clone();
+        if let Some(parts) = blocks_parts.as_mut().filter(|_| !later_ids.is_empty()) {
+            parts.scripts.push(crate::pages::later_piece::script(&later_ids));
         }
     }
     // A Blocks CookieBanner draws nothing on the server: the page's own consent banner asks.
