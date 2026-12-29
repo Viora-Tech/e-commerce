@@ -656,7 +656,7 @@ fn strip_json_comments(text: &str) -> String {
 }
 
 /// `parseThemeJson`, where serde and `JSON.parse` agree; None = TS may read it differently.
-fn parse_theme_json(text: &str) -> Option<Value> {
+pub(super) fn parse_theme_json(text: &str) -> Option<Value> {
     static TRAIL: OnceLock<regex::Regex> = OnceLock::new();
     let clean = strip_json_comments(text);
     if let Ok(v) = serde_json::from_str::<Value>(&clean) {

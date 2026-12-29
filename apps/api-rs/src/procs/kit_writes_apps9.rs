@@ -1192,10 +1192,10 @@ fn collect_menus(v: &Value, handles: &HashSet<String>, into: &mut Vec<String>, k
             }
         }
         Value::Object(o) => {
-            if o.keys().any(|k| index_like(k)) {
-                return Err(back("theme JSON with number-like keys (JS object key order)"));
-            }
-            for (k, x) in o {
+            // JS walks index-like keys first (ascending), then the rest in insertion order.
+            let mut idx: Vec<(&String, &Value)> = o.iter().filter(|(k, _)| index_like(k)).collect();
+            idx.sort_by_key(|(k, _)| k.parse::<u64>().unwrap_or(0));
+            for (k, x) in idx.into_iter().chain(o.iter().filter(|(k, _)| !index_like(k))) {
                 collect_menus(x, handles, into, k, menu_key)?;
             }
         }

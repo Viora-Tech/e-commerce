@@ -346,6 +346,18 @@ pub async fn media_usage(ctx: &Ctx<'_>, _i: In) -> R<V> {
 }
 
 /// `media.backgroundWork`: images still optimising, a time estimate, and a running import.
+/// `media.folders` (`listMediaFolders`): every folder with its usable file count, by lower(name).
+pub async fn media_folders(ctx: &Ctx<'_>, _i: In) -> R<V> {
+    // rust-api-ok: a store's folders (a handful)
+    let rows = query_c(
+        ctx,
+        r#"select "media_folder"."id" as "id", "media_folder"."name" as "name", count("media"."id")::int as "files" from "media_folder" left join "media" on ("media"."folder_id" = "media_folder"."id" and "media"."status" in ('processing', 'ready')) group by "media_folder"."id", "media_folder"."name" order by lower("media_folder"."name") asc"#,
+        &[],
+    )
+    .await?;
+    Ok(V::A(rows.iter().map(kit::obj).collect()))
+}
+
 pub async fn media_background(ctx: &Ctx<'_>, _i: In) -> R<V> {
     let since = chrono::Utc::now() - chrono::Duration::minutes(10);
     let row = query_c(
