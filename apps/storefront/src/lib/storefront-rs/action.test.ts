@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { askRustAction, type RustActionAsk, rustActionGroups } from './action'
+import { askRustAction, type RustActionAsk, rustActionGroups, rustCartIdOf } from './action'
 
 const base: RustActionAsk = {
   url: 'http://storefront-rs:4600',
@@ -78,5 +78,14 @@ describe('askRustAction', () => {
     })
     expect(slow.reason).toBe('timeout')
     expect((await askRustAction({ ...base, url: null })).reason).toBe('not-configured')
+  })
+})
+
+describe('rustCartIdOf', () => {
+  it('reads the cart id from the cookies Rust sets', () => {
+    const id = '0190a8f2-1c2d-7e3f-8a4b-5c6d7e8f9a0b'
+    expect(rustCartIdOf(['wc_x=1; Path=/', `wc_cart=${id}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax`])).toBe(id)
+    expect(rustCartIdOf(['wc_cart=junk; Path=/'])).toBeNull()
+    expect(rustCartIdOf([])).toBeNull()
   })
 })

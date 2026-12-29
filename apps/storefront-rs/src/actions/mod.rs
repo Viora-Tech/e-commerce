@@ -16,11 +16,13 @@
 //!
 //! Adds read `wc_attr` / `wc_ref` / `wc_vid` and Buy it now / checkout-session carts (visitor.rs).
 //! Anything that needs a piece of Next not ported here answers `501` with
-//! `x-rs-fallback: <why>` so a caller hands the request to Next: the `wc_chat` cookie on an add,
-//! a discount limited to customer segments, the theme editor. With `wc_ab=1` an add also counts
-//! for the A/B rollouts the visitor is in (`noteAbAddToCart`, visitor.rs).
+//! `x-rs-fallback: <why>` so a caller hands the request to Next: a `wc_chat` cookie Rust cannot
+//! read like Next, a discount limited to customer segments, the theme editor. With `wc_ab=1` an
+//! add also counts for the A/B rollouts the visitor is in (`noteAbAddToCart`, visitor.rs); with
+//! `wc_chat` adds and quantity changes post Inbox's cart line (`postChatCartLine`, chat.rs).
 pub mod buy_now;
 pub mod cart;
+pub mod chat;
 pub mod checkout;
 pub mod db;
 pub mod deals;
@@ -54,13 +56,14 @@ pub const PREFIX: &str = "/rs/actions/";
 const CART_COOKIE: &str = "wc_cart";
 const MAX_BODY: usize = 64 * 1024;
 
-/// Cookies whose effects on a cart write are Next's only (for now): Inbox's cart line messages.
-/// The A/B rollouts' test marker (`wc_ab=1`) is done here (`note_ab_add`).
-const ADD_FALLBACK_COOKIES: [&str; 1] = ["wc_chat"];
-
-/// Why an add must go to Next: the chat cookie.
-fn add_fallback(headers: &HeaderMap) -> Option<String> {
-    has_any(headers, &ADD_FALLBACK_COOKIES)
+/// The chat cookie for a cart change: `Ok(None)` without one, `Err(why)` when Next must do it
+/// (a `wc_chat` value Rust cannot read exactly like Next's cookie jar).
+fn chat_token(headers: &HeaderMap) -> Result<Option<String>, String> {
+    match chat::chat_cookie(headers) {
+        chat::ChatCookie::None => Ok(None),
+        chat::ChatCookie::Token(t) => Ok(Some(t)),
+        chat::ChatCookie::Unsure => Err("cookie wc_chat".into()),
+    }
 }
 
 pub fn is_action(path: &str) -> bool {
@@ -95,10 +98,6 @@ fn cart_cookie(headers: &HeaderMap) -> Option<Uuid> {
 fn set_cart_cookie(res: &mut Response, id: Uuid) {
     let v = format!("{CART_COOKIE}={id}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Lax");
     res.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&v).unwrap());
-}
-
-fn has_any(headers: &HeaderMap, names: &[&str]) -> Option<String> {
-    names.iter().find(|n| cookie(headers, n).is_some_and(|v| !v.is_empty())).map(|n| format!("cookie {n}"))
 }
 
 /// The refusal words (`cartContent.refused`, `data/cart.ts`; Hindi overlay `data/hi/cart.ts`).
@@ -263,7 +262,7 @@ enum Added {
 /// `addToOwnCart` + `addToCart`: one transaction that re-prices (writes) the cart in the cookie,
 /// opens a new one when there is none open, then adds. A refusal rolls it all back.
 async fn add_to_own_cart(ctx: &Ctx, cart_id: &mut Option<Uuid>, variant: Uuid, quantity: i64) -> Result<Added, AnyErr> {
-    if let Some(why) = add_fallback(&ctx.headers) {
+    if let Err(why) = chat_token(&ctx.headers) {
         return Ok(Added::Fallback(why));
     }
     let attribution = match visitor::read_attribution(&ctx.headers) {
@@ -419,9 +418,7 @@ fn break_request(body: &[u8]) -> Option<BreakReq> {
 /// `addBreakAction`: `{}` when the tier went in, else `{error}` in words.
 async fn add_break(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     let failed = || Ok(json_res(StatusCode::OK, &json!({ "error": QB_FAILED })));
-    if let Some(why) = add_fallback(&ctx.headers) {
-        return Ok(fallback(&why));
-    }
+    // No chat cookie check: `addBreakAction` posts no Inbox cart line.
     let attribution = match visitor::read_attribution(&ctx.headers) {
         Ok(a) => a,
         Err(visitor::Unsure(why)) => return Ok(fallback(why)),
@@ -483,11 +480,24 @@ async fn add_line(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     let res = match add_to_own_cart(ctx, &mut cart_id, variant, quantity).await? {
         Added::Fallback(why) => return Ok(fallback(&why)),
         Added::Units(n) if n < 1 => json_res(StatusCode::OK, &json!({ "error": words(&ctx.headers).at_most })),
-        Added::Units(_) => json_res(StatusCode::OK, &json!({})),
+        Added::Units(_) => {
+            // A title lookup that fails throws in Next too (500).
+            chat_add(ctx, cart_id, variant, quantity).await?;
+            json_res(StatusCode::OK, &json!({}))
+        }
         Added::Refused(w) => json_res(StatusCode::OK, &json!({ "error": w })),
         Added::Failed(e) => return Err(e.to_string().into()),
     };
     Ok(with_cookie(res, before, cart_id))
+}
+
+/// `chatCartLine(storeId, cartId, 'add', variantId, count)` after an add that put something
+/// in: the title from the cart (`getCart`), then `postChatCartLine`. Only with a chat cookie.
+async fn chat_add(ctx: &Ctx, cart_id: Option<Uuid>, variant: Uuid, quantity: i64) -> Result<(), AnyErr> {
+    let (Ok(Some(token)), Some(cart)) = (chat_token(&ctx.headers), cart_id) else { return Ok(()) };
+    let title = chat::line_title(ctx, cart, variant).await?;
+    chat::post_cart_line(ctx, &token, chat::CartEvent { action: "add", variant, title, quantity, cart }).await;
+    Ok(())
 }
 
 fn with_cookie(mut res: Response, before: Option<Uuid>, now: Option<Uuid>) -> Response {
@@ -499,9 +509,10 @@ fn with_cookie(mut res: Response, before: Option<Uuid>, now: Option<Uuid>) -> Re
 
 /// `setQuantityAction`.
 async fn set_quantity(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
-    if let Some(why) = has_any(&ctx.headers, &["wc_chat"]) {
-        return Ok(fallback(&why));
-    }
+    let token = match chat_token(&ctx.headers) {
+        Ok(t) => t,
+        Err(why) => return Ok(fallback(&why)),
+    };
     let b = parse_json(body).unwrap_or(Value::Null);
     let line = b.get("lineId").and_then(Value::as_str).unwrap_or("");
     // The editor's sample lines (`isSampleLine`) are a picture: no cart holds them.
@@ -511,10 +522,21 @@ async fn set_quantity(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
         return Ok(text(StatusCode::BAD_REQUEST, "text/plain", "quantity".into()));
     }
     let Some(cart_id) = cart_cookie(&ctx.headers) else { return Ok(json_res(StatusCode::OK, &json!({}))) };
+    // A browser that chatted: the line as it was (its own `getCart`, written) for Inbox's line.
+    let before = match &token {
+        Some(_) => chat::line_before(ctx, cart_id, line).await?,
+        None => None,
+    };
     let c = ctx.st.pool.get().await?;
     let r: Result<(), AnyErr> =
         write_tx!(&c, ctx.store, ctx.catalog, |tx| async { cart::set_line_quantity(tx, cart_id, line, quantity as i64).await });
     r?;
+    drop(c);
+    if let (Some(token), Some((variant, title))) = (token, before) {
+        let q = quantity as i64;
+        let action = if q <= 0 { "remove" } else { "quantity" };
+        chat::post_cart_line(ctx, &token, chat::CartEvent { action, variant, title, quantity: q, cart: cart_id }).await;
+    }
     Ok(json_res(StatusCode::OK, &json!({})))
 }
 
@@ -765,7 +787,13 @@ async fn theme_cart_add(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
                 reason = Some(w.at_most.into());
                 break;
             }
-            Added::Units(_) => {}
+            Added::Units(_) => {
+                // `addLineAction`'s chat line; a failed title lookup is caught by the route.
+                if chat_add(ctx, cart_id, variant, q as i64).await.is_err() {
+                    reason = Some(w.failed.into());
+                    break;
+                }
+            }
             Added::Refused(r) => {
                 reason = Some(r);
                 break;

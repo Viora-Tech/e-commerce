@@ -106,3 +106,14 @@ export async function askRustAction(ask: RustActionAsk): Promise<RustActionResul
   headers.set('x-storefront-render', 'rust')
   return { response: new Response(res.body, { status: res.status, headers }), reason: null }
 }
+
+const CART_ID = /^wc_cart=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12});/i
+
+/** The cart id Rust's answer sets (`wc_cart=<uuid>; ...`), for a server action to write itself. */
+export function rustCartIdOf(setCookies: readonly string[]): string | null {
+  for (const c of setCookies) {
+    const id = CART_ID.exec(c)?.[1]
+    if (id) return id
+  }
+  return null
+}
