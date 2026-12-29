@@ -5,8 +5,7 @@
 //!
 //! Ported:
 //! - `devEmails.list` (routers/dev-emails.ts): the template ids and names, "not found" in
-//!   production. `devEmails.render`: production and unknown templates answer "not found"; a known
-//!   template hands back (`renderEmail` with the sample data).
+//!   production. (`devEmails.render` is in `mail_actions.rs`, on the Rust renderer.)
 //! - `notifications.emailSuppressions` (`emailSuppressionList`, kit_writes_content10): routed now
 //!   that TS lists it as a read.
 //! - `notifications.sendTest`: the input and "Your account has no email address."; the rest (the
@@ -16,8 +15,7 @@
 //! - `orders.previewRecovery`: "Checkout not found" for a missing cart or one with no lines
 //!   (`buildCartTemplateData` is null); otherwise hands back (render).
 //!
-//! Not routed (stay on TS): `notifications.previewDesign` (its rate limit counts before a render
-//! of a saved design), `marketing.campaigns.testSend` (MJML compile and send),
+//! Not routed (stay on TS): `marketing.campaigns.testSend` (MJML compile and send),
 //! `marketing.emailTemplates.starters` (every starter is compiled with MJML), `orders.sendRecovery`
 //! (renders and sends inline through the store's channels).
 //!
@@ -35,7 +33,6 @@ const fn read(p: &'static str) -> Spec {
 
 pub const ROUTES: &[(&str, Spec)] = &[
     ("devEmails.list", Spec { required: None, any: &[], write: false }),
-    ("devEmails.render", Spec { required: None, any: &[], write: false }),
     ("notifications.emailSuppressions", read("settings.read")),
     ("notifications.sendTest", Spec { required: Some("settings.manage"), any: &[], write: true }),
     ("orders.previewMessage", read("orders.read")),
@@ -45,7 +42,6 @@ pub const ROUTES: &[(&str, Spec)] = &[
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
     Some(match path {
         "devEmails.list" => dev_list(),
-        "devEmails.render" => dev_render(&i),
         // A read in TS's READ_PATHS: `record_change` writes nothing for it.
         "notifications.emailSuppressions" => super::kit_writes_content10::notifications_email_suppressions(ctx, i).await,
         "notifications.sendTest" => send_test(ctx, &i),
@@ -152,20 +148,6 @@ fn dev_list() -> R<V> {
     Ok(V::A(templates().map(|(id, name)| V::obj().set("id", *id).set("name", *name).build()).collect()))
 }
 
-fn dev_render(i: &In) -> R<V> {
-    if production() {
-        return Err(not_found());
-    }
-    let template = match i.raw().as_object().map(|o| o.get("template")) {
-        Some(Some(Value::String(s))) if s.encode_utf16().count() <= 100 => s.clone(),
-        _ => return Err(bad("template")),
-    };
-    if !templates().any(|t| t.0 == template) {
-        return Err(not_found());
-    }
-    Err(back("renders the React email with sample data (no Rust renderer)"))
-}
-
 /// `MESSAGE_CATALOGUE.map((m) => m.id)` (consts/message_catalogue.json).
 fn message_ids() -> &'static [String] {
     static IDS: OnceLock<Vec<String>> = OnceLock::new();
@@ -248,16 +230,6 @@ mod tests {
         assert_eq!(ids.len(), uniq.len());
         assert_eq!(ids[0], "order_placed");
         assert_eq!(ids[65], "purchase_order");
-    }
-
-    #[test]
-    fn render_input() {
-        if production() {
-            return;
-        }
-        assert!(matches!(dev_render(&In::new(json!({ "template": "nope" }))), Err(Out::Err(_))));
-        assert!(matches!(dev_render(&In::new(json!({ "template": "order_placed" }))), Err(Out::Fallback(_))));
-        assert!(matches!(dev_render(&In::new(json!({}))), Err(Out::Fallback(_))));
     }
 
     #[test]

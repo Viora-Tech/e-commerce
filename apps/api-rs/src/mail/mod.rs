@@ -19,6 +19,7 @@ pub mod design;
 pub mod html;
 pub mod js;
 pub mod report;
+pub mod samples;
 pub mod view;
 
 use compose::{compose, Action};

@@ -396,14 +396,35 @@ pub fn design_for(id: &str, dv: &Value) -> Option<Design> {
     }
     compose(id, dv, None)?;
     let parsed = parse(raw.v()?)?;
+    let blocks = composed_blocks(id, dv);
+    Some(Design { subject: parsed.subject.clone(), blocks: resolve(&parsed, &blocks) })
+}
+
+/// `composedBlocks(template, d)`: the composer's blocks plus the links an app adds.
+pub fn composed_blocks(id: &str, dv: &Value) -> Vec<Value> {
+    let d = j(dv);
     let action = super::primary_action(id, d);
-    let composed = compose(id, dv, action.as_ref())?;
+    let Some(composed) = compose(id, dv, action.as_ref()) else { return vec![] };
     let mut blocks = composed.blocks;
     let extra: Vec<Value> = d.k("links").arr().iter().filter(|l| Some(j(l).k("url").t()) != action.as_ref().map(|a| a.url.clone())).cloned().collect();
     if !extra.is_empty() {
         blocks.push(json!({"kind": "links", "items": extra}));
     }
-    Some(Design { subject: parsed.subject.clone(), blocks: resolve(&parsed, &blocks) })
+    blocks
+}
+
+/// `defaultEmailDesign(template)` over this sample: exactly the built-in email as blocks.
+pub fn default_design(id: &str, sample: &Value) -> Value {
+    let internal = super::internal(id);
+    let mut blocks = vec![json!({"id": "logo", "type": "logo", "menu": !internal}), json!({"id": "intro", "type": "intro"})];
+    for (key, _) in key_blocks(&composed_blocks(id, sample)) {
+        blocks.push(json!({"id": key, "type": "slot", "slot": key}));
+    }
+    if !internal {
+        blocks.push(json!({"id": "help", "type": "help"}));
+    }
+    blocks.push(json!({"id": "footer", "type": "footer", "social": !internal}));
+    json!({"version": 1, "blocks": blocks, "removed": []})
 }
 
 /// `introOverride`: (heading, lead).

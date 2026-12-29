@@ -23,6 +23,7 @@ const N = `${ROOT}/packages/notifications`
 const imp = (p: string) => import(`${N}/src/${p}`)
 const { renderEmail, renderWhatsapp, TEMPLATE_IDS } = await imp('templates/index.ts')
 const { sampleTemplateDataFor } = await imp('samples-dated.ts')
+const { sampleTemplateDataByTemplate } = await imp('samples.ts')
 const { defaultEmailDesign } = await imp('design/default-design.ts')
 const { designableTemplate } = await imp('templates/internal.ts')
 
@@ -143,4 +144,15 @@ for (const template of TEMPLATE_IDS as string[]) {
   }
   writeFileSync(join(outDir, `${template}.json`), JSON.stringify({ template, cases }))
 }
+// The fixed samples (`sampleTemplateDataByTemplate`) Rust reads (`mail::samples`), plus the dated
+// samples and default designs for one fixed day, which the Rust test checks against.
+const at = Date.UTC(2026, 11, 29, 20, 30)
+const dated: Record<string, unknown> = {}
+const defaults: Record<string, unknown> = {}
+for (const template of TEMPLATE_IDS as string[]) {
+  dated[template] = sampleTemplateDataFor(template, new Date(at))
+  if (designableTemplate(template)) defaults[template] = defaultEmailDesign(template)
+}
+writeFileSync(join(import.meta.dir, '../src/mail/samples.json'), JSON.stringify(sampleTemplateDataByTemplate))
+writeFileSync(join(outDir, '_samples.json'), JSON.stringify({ at, dated, defaults }))
 console.log(`wrote ${n} cases to ${outDir}`)
