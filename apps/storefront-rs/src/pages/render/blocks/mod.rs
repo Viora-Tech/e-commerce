@@ -19,6 +19,7 @@ pub mod card;
 pub mod card_data;
 pub mod chrome;
 pub mod content;
+pub mod content_kit;
 pub mod content_data;
 pub mod footer;
 pub mod footer_leaves;
@@ -196,7 +197,7 @@ pub struct Writer {
 }
 
 fn writer(kind: &str) -> Option<Writer> {
-    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind))
+    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind)).or_else(|| content_kit::writer(kind))
 }
 
 /// `isHiddenBlock`.
@@ -439,6 +440,7 @@ pub fn document_parts(
         scripts.push(product::script_body(&[template_items], p, &chrome.product, money_format));
         scripts.push(product_below::script_body(&[template_items], p, &chrome.below, money_format));
     }
+    scripts.push(content_kit::script_body(&[template_items]));
     scripts.push(header::script(&client));
     scripts.push(footer::script_body(&[header_items, footer_items]));
     super::document::BlocksParts { head, html_attrs: emi_root_attrs(theme), scripts: scripts.into_iter().filter(|s| !s.is_empty()).collect() }
