@@ -1,0 +1,1143 @@
+[
+ {
+  "name": "delhivery wallet xlsx (5 sheets, AWB Deductions repeats Deductions)",
+  "base64": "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",
+  "ts": {
+   "format": "delhivery_wallet",
+   "bills": [
+    [
+     "9000000001",
+     {
+      "freightPaise": 76939,
+      "insurancePaise": 7551,
+      "initialPaise": 26288,
+      "chargedWeightGrams": 4062,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-12-02T08:55:11.000Z",
+      "entries": [
+       {
+        "at": "2026-11-30T15:46:07.000Z",
+        "paise": 26288,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 1470,
+        "ref": "TX1"
+       },
+       {
+        "at": "2026-12-01T11:18:56.000Z",
+        "paise": 7551,
+        "kind": "insurance",
+        "ref": "TX2"
+       },
+       {
+        "at": "2026-12-02T08:55:11.000Z",
+        "paise": -26288,
+        "kind": "freight",
+        "status": "In Transit",
+        "weightGrams": 1470,
+        "ref": "TX20"
+       },
+       {
+        "at": "2026-12-02T08:55:11.000Z",
+        "paise": 76939,
+        "kind": "freight",
+        "status": "In Transit",
+        "weightGrams": 4062,
+        "ref": "TX3"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000002",
+     {
+      "freightPaise": 0,
+      "insurancePaise": null,
+      "initialPaise": 20660,
+      "chargedWeightGrams": 500,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-11-27T04:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-11-27T04:30:00.000Z",
+        "paise": 20660,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 500,
+        "ref": "TX4"
+       },
+       {
+        "at": "2026-11-28T03:30:00.000Z",
+        "paise": -20660,
+        "kind": "freight",
+        "status": "Not Picked",
+        "weightGrams": 500,
+        "ref": "TX21"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000003",
+     {
+      "freightPaise": 105000,
+      "insurancePaise": null,
+      "initialPaise": 105000,
+      "chargedWeightGrams": 2500,
+      "zone": "C",
+      "mode": null,
+      "at": "2026-12-03T03:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-03T03:30:00.000Z",
+        "paise": 105000,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 2500,
+        "ref": "TX6"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000004",
+     {
+      "freightPaise": 9950,
+      "insurancePaise": null,
+      "initialPaise": 9950,
+      "chargedWeightGrams": null,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-12-04T04:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-04T04:30:00.000Z",
+        "paise": 9950,
+        "kind": "freight",
+        "status": "Manifested"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000006",
+     {
+      "freightPaise": 13000,
+      "insurancePaise": null,
+      "initialPaise": 13000,
+      "chargedWeightGrams": 700,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-03-03T05:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-03-03T05:30:00.000Z",
+        "paise": 13000,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 700,
+        "ref": "TX9"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000007",
+     {
+      "freightPaise": 14000,
+      "insurancePaise": null,
+      "initialPaise": 14000,
+      "chargedWeightGrams": 1,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-12-06T18:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-06T18:30:00.000Z",
+        "paise": 14000,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 1,
+        "ref": "TX10"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000010",
+     {
+      "freightPaise": 0,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 0,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-12-07T04:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-07T04:30:00.000Z",
+        "paise": 0,
+        "kind": "freight",
+        "status": "Manifested",
+        "ref": "TX16"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000012",
+     {
+      "freightPaise": 45000,
+      "insurancePaise": null,
+      "initialPaise": 30000,
+      "chargedWeightGrams": 1900,
+      "zone": "E",
+      "mode": "S",
+      "at": "2026-12-01T02:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-01T02:30:00.000Z",
+        "paise": -30000,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 900,
+        "ref": "TX23"
+       },
+       {
+        "at": "2026-12-01T02:30:00.000Z",
+        "paise": 45000,
+        "kind": "freight",
+        "status": "In Transit",
+        "weightGrams": 1900,
+        "ref": "TX24"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000013",
+     {
+      "freightPaise": null,
+      "insurancePaise": 0,
+      "initialPaise": null,
+      "chargedWeightGrams": null,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-09T02:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-09T02:30:00.000Z",
+        "paise": -4000,
+        "kind": "insurance",
+        "ref": "TX25"
+       }
+      ]
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "delhivery wallet csv (deductions)",
+  "base64": "RGF0ZSAmIFRpbWUsTWlsZXMsQVdCLFR4biBJRCxUeXBlLERlc2NyaXB0aW9uLFN0YXR1cyxDbGllbnQsTW9kZSxab25lLENoYXJnZWFibGUgd2VpZ2h0LFNoaXBtZW50IHN0YXR1cyxDbG9zdXJlIGRhdGUKMjAyNi0xMS0zMCAyMToxNjowNywyNjIuODgsOTAwMDAwMDAwMSxUWDEsZGViaXQsInsiIndibiIiOiIiOTAwMDAwMDAwMSIiLCIiem4iIjoiIkQiIiwiIm1kIiI6IiJFIiIsIiJjZ20iIjoxNDcwLCIic3QiIjoiIk1hbmlmZXN0ZWQiIiwiInB0IiI6IiJQcmUtcGFpZCIifSIsc3VjY2VzcwoyMDI2LTEyLTAxIDE2OjQ4OjU2LDc1LjUxLDkwMDAwMDAwMDEsVFgyLGRlYml0LCJ7IiJkZXNjcmlwdGlvbiIiOnsiInZhc190eXBlIiI6IiJwcm90ZWN0IiIsIiJ2YXNfcGxhbiIiOiIiMSIifSwiIm5vdGVzIiI6IiJQcm90ZWN0IFZBUyBEZWR1Y3Rpb24iIn0iLHN1Y2Nlc3MKMjAyNi0xMi0wMiAxNDoyNToxMSw3NjkuMzksOTAwMDAwMDAwMSxUWDMsZGViaXQsInsiIndibiIiOiIiOTAwMDAwMDAwMSIiLCIiem4iIjoiIkQiIiwiIm1kIiI6IiJFIiIsIiJjZ20iIjo0MDYxLjYsIiJzdCIiOiIiSW4gVHJhbnNpdCIiLCIicHQiIjoiIlByZS1wYWlkIiJ9IixzdWNjZXNzCjIwMjYtMTEtMjcgMTA6MDA6MDAsMjA2LjYwLDkwMDAwMDAwMDIsVFg0LGRlYml0LCJ7IiJ3Ym4iIjoiIjkwMDAwMDAwMDIiIiwiInpuIiI6IiJEIiIsIiJtZCIiOiIiRSIiLCIiY2dtIiI6NTAwLCIic3QiIjoiIk1hbmlmZXN0ZWQiIiwiInB0IiI6IiJQcmUtcGFpZCIifSIsc3VjY2VzcwoyMDI2LTEyLTAxIDE0OjAyOjMwLDMxNS4wNixFUFZBU0sxLW5kcixUWDUsZGViaXQsInsiImRlc2NyaXB0aW9uIiI6eyIicmVtYXJrcyIiOiIiVkFTOiBORFIiIn19IixzdWNjZXNzCjIwMjYtMTItMDNUMDk6MDAsIuKCuTEsMDUwLjAwIiw5MDAwMDAwMDAzLFRYNixERUJJVCwieyIid2JuIiI6IiI5MDAwMDAwMDAzIiIsIiJ6biIiOiIiIEMgIiIsIiJtZCIiOiIiIiIsIiJjZ20iIjoiIjI1MDAiIiwiInN0IiI6IiJNYW5pZmVzdGVkIiIsIiJwdCIiOiIiUHJlLXBhaWQiIn0iLHN1Y2Nlc3MKMjAyNi0xMi0wNCAxMDowMDowMCw5OS41LDkwMDAwMDAwMDQsLGRlYml0LCJ7IiJ3Ym4iIjoiIjkwMDAwMDAwMDQiIiwiInpuIiI6IiJEIiIsIiJtZCIiOiIiRSIiLCIiY2dtIiI6bnVsbCwiInN0IiI6IiJNYW5pZmVzdGVkIiIsIiJwdCIiOiIiUHJlLXBhaWQiIn0iLHN1Y2Nlc3MKMjAyNi0xMi0wNCAxMDowMDowMCw5OS41LDkwMDAwMDAwMDQsLGRlYml0LCJ7IiJ3Ym4iIjoiIjkwMDAwMDAwMDQiIiwiInpuIiI6IiJEIiIsIiJtZCIiOiIiRSIiLCIiY2dtIiI6bnVsbCwiInN0IiI6IiJNYW5pZmVzdGVkIiIsIiJwdCIiOiIiUHJlLXBhaWQiIn0iLHN1Y2Nlc3MKMjAyNi0xMi0wNSAxMTowMDowMCwwLDkwMDAwMDAwMDUsVFg3LGRlYml0LCJ7IiJ3Ym4iIjoiIjkwMDAwMDAwMDUiIiwiInpuIiI6IiJEIiIsIiJtZCIiOiIiRSIiLCIiY2dtIiI6MzAwLCIic3QiIjoiIk1hbmlmZXN0ZWQiIiwiInB0IiI6IiJQcmUtcGFpZCIifSIsc3VjY2VzcwoyMDI2LTEyLTA1IDExOjAwOjAwLDEyMCwxMjM0NSxUWDgsZGViaXQsInsiIndibiIiOiIiMTIzNDUiIiwiInpuIiI6IiJEIiIsIiJtZCIiOiIiRSIiLCIiY2dtIiI6MzAwLCIic3QiIjoiIk1hbmlmZXN0ZWQiIiwiInB0IiI6IiJQcmUtcGFpZCIifSIsc3VjY2VzcwoyMDI2LTAyLTMxIDExOjAwOjAwLDEzMCw5MDAwMDAwMDA2LFRYOSxkZWJpdCwieyIid2JuIiI6IiI5MDAwMDAwMDA2IiIsIiJ6biIiOiIiRCIiLCIibWQiIjoiIkUiIiwiImNnbSIiOls3MDBdLCIic3QiIjoiIk1hbmlmZXN0ZWQiIiwiInB0IiI6IiJQcmUtcGFpZCIifSIsc3VjY2VzcwoyMDI2LTEyLTA2IDI0OjAwOjAwLDE0MCw5MDAwMDAwMDA3LFRYMTAsZGViaXQsInsiIndibiIiOiIiOTAwMDAwMDAwNyIiLCIiem4iIjoiIkQiIiwiIm1kIiI6IiJFIiIsIiJjZ20iIjp0cnVlLCIic3QiIjoiIk1hbmlmZXN0ZWQiIiwiInB0IiI6IiJQcmUtcGFpZCIifSIsc3VjY2VzcwoyMDI2LTEzLTA2IDEwOjAwOjAwLDE1MCw5MDAwMDAwMDA4LFRYMTEsZGViaXQsInsiIndibiIiOiIiOTAwMDAwMDAwOCIiLCIiem4iIjoiIkQiIiwiIm1kIiI6IiJFIiIsIiJjZ20iIjoxMDAsIiJzdCIiOiIiTWFuaWZlc3RlZCIiLCIicHQiIjoiIlByZS1wYWlkIiJ9IixzdWNjZXNzCjA2LTEyLTIwMjYgMTA6MDAsMTUwLDkwMDAwMDAwMDgsVFgxMixkZWJpdCwieyIid2JuIiI6IiI5MDAwMDAwMDA4IiIsIiJ6biIiOiIiRCIiLCIibWQiIjoiIkUiIiwiImNnbSIiOjEwMCwiInN0IiI6IiJNYW5pZmVzdGVkIiIsIiJwdCIiOiIiUHJlLXBhaWQiIn0iLHN1Y2Nlc3MKMjAyNi0xMi0wNyAxMDowMDowMCwxNjAsOTAwMDAwMDAwOSxUWDEzLHJlZnVuZCwieyIid2JuIiI6IiI5MDAwMDAwMDA5IiIsIiJ6biIiOiIiRCIiLCIibWQiIjoiIkUiIiwiImNnbSIiOjEwMCwiInN0IiI6IiJNYW5pZmVzdGVkIiIsIiJwdCIiOiIiUHJlLXBhaWQiIn0iLHN1Y2Nlc3MKMjAyNi0xMi0wNyAxMDowMDowMCwxNzAsOTAwMDAwMDAwOSxUWDE0LGRlYml0LG5vdCBqc29uLHN1Y2Nlc3MKMjAyNi0xMi0wNyAxMDowMDowMCwxNzAsOTAwMDAwMDAwOSxUWDE1LGRlYml0LCJ7IiJzdCIiOiIiICAiIiwiImNnbSIiOjV9IixzdWNjZXNzCjIwMjYtMTItMDcgMTA6MDA6MDAuNSwwLjAwNCw5MDAwMDAwMDEwLFRYMTYsZGViaXQsInsiIndibiIiOiIiOTAwMDAwMDAxMCIiLCIiem4iIjoiIkQiIiwiIm1kIiI6IiJFIiIsIiJjZ20iIjowLjQsIiJzdCIiOiIiTWFuaWZlc3RlZCIiLCIicHQiIjoiIlByZS1wYWlkIiJ9IixzdWNjZXNzCjIwMjYtMTItMDggMTA6MDA6MDAsIDEgMjM0ICw5MDAwMDAwMDExLFRYMTcsZGViaXQsIlsxLDJdIixzdWNjZXNzCg==",
+  "ts": {
+   "format": "delhivery_wallet",
+   "bills": [
+    [
+     "9000000001",
+     {
+      "freightPaise": 103227,
+      "insurancePaise": 7551,
+      "initialPaise": 26288,
+      "chargedWeightGrams": 4062,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-12-02T08:55:11.000Z",
+      "entries": [
+       {
+        "at": "2026-11-30T15:46:07.000Z",
+        "paise": 26288,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 1470,
+        "ref": "TX1"
+       },
+       {
+        "at": "2026-12-01T11:18:56.000Z",
+        "paise": 7551,
+        "kind": "insurance",
+        "ref": "TX2"
+       },
+       {
+        "at": "2026-12-02T08:55:11.000Z",
+        "paise": 76939,
+        "kind": "freight",
+        "status": "In Transit",
+        "weightGrams": 4062,
+        "ref": "TX3"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000002",
+     {
+      "freightPaise": 20660,
+      "insurancePaise": null,
+      "initialPaise": 20660,
+      "chargedWeightGrams": 500,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-11-27T04:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-11-27T04:30:00.000Z",
+        "paise": 20660,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 500,
+        "ref": "TX4"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000003",
+     {
+      "freightPaise": 105000,
+      "insurancePaise": null,
+      "initialPaise": 105000,
+      "chargedWeightGrams": 2500,
+      "zone": "C",
+      "mode": null,
+      "at": "2026-12-03T03:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-03T03:30:00.000Z",
+        "paise": 105000,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 2500,
+        "ref": "TX6"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000004",
+     {
+      "freightPaise": 9950,
+      "insurancePaise": null,
+      "initialPaise": 9950,
+      "chargedWeightGrams": null,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-12-04T04:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-04T04:30:00.000Z",
+        "paise": 9950,
+        "kind": "freight",
+        "status": "Manifested"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000006",
+     {
+      "freightPaise": 13000,
+      "insurancePaise": null,
+      "initialPaise": 13000,
+      "chargedWeightGrams": 700,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-03-03T05:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-03-03T05:30:00.000Z",
+        "paise": 13000,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 700,
+        "ref": "TX9"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000007",
+     {
+      "freightPaise": 14000,
+      "insurancePaise": null,
+      "initialPaise": 14000,
+      "chargedWeightGrams": 1,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-12-06T18:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-06T18:30:00.000Z",
+        "paise": 14000,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 1,
+        "ref": "TX10"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000010",
+     {
+      "freightPaise": 0,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 0,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-12-07T04:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-07T04:30:00.000Z",
+        "paise": 0,
+        "kind": "freight",
+        "status": "Manifested",
+        "ref": "TX16"
+       }
+      ]
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "delhivery wallet csv crlf + bom (refunds)",
+  "base64": "77u/RGF0ZSAmIFRpbWUsTWlsZXMsQVdCLFR4biBJRCxUeXBlLERlc2NyaXB0aW9uLFN0YXR1cyxDbGllbnQsTW9kZSxab25lLENoYXJnZWFibGUgd2VpZ2h0LFNoaXBtZW50IHN0YXR1cyxDbG9zdXJlIGRhdGUNCjIwMjYtMTItMDIgMTQ6MjU6MTEsMjYyLjg4LDkwMDAwMDAwMDEsVFgyMCxjcmVkaXQsInsiIndibiIiOiIiOTAwMDAwMDAwMSIiLCIiem4iIjoiIkQiIiwiIm1kIiI6IiJFIiIsIiJjZ20iIjoxNDcwLCIic3QiIjoiIkluIFRyYW5zaXQiIiwiInB0IiI6IiJQcmUtcGFpZCIifSIsc3VjY2Vzcw0KMjAyNi0xMS0yOCAwOTowMDowMCwyMDYuNjAsOTAwMDAwMDAwMixUWDIxLGNyZWRpdCwieyIid2JuIiI6IiI5MDAwMDAwMDAyIiIsIiJ6biIiOiIiRCIiLCIibWQiIjoiIkUiIiwiImNnbSIiOjUwMCwiInN0IiI6IiJOb3QgUGlja2VkIiIsIiJwdCIiOiIiUHJlLXBhaWQiIn0iLHN1Y2Nlc3MNCjIwMjYtMTItMDMgMTI6MDA6MDAsNTAwLDkwMDAwMDAwMDEsVFgyMixjcmVkaXQsInsiIm5vdGVzIiI6IiJDbGFpbSBzZXR0bGVkIC0gQ01TIiJ9IixzdWNjZXNzDQoyMDI2LTEyLTAxIDA4OjAwOjAwLDMwMCw5MDAwMDAwMDEyLFRYMjMsY3JlZGl0LCJ7IiJ3Ym4iIjoiIjkwMDAwMDAwMTIiIiwiInpuIiI6IiJEIiIsIiJtZCIiOiIiRSIiLCIiY2dtIiI6OTAwLCIic3QiIjoiIk1hbmlmZXN0ZWQiIiwiInB0IiI6IiJQcmUtcGFpZCIifSIsc3VjY2Vzcw0KMjAyNi0xMi0wMSAwODowMDowMCw0NTAsOTAwMDAwMDAxMixUWDI0LGRlYml0LCJ7IiJ3Ym4iIjoiIjkwMDAwMDAwMTIiIiwiInpuIiI6IiJFIiIsIiJtZCIiOiIiUyIiLCIiY2dtIiI6MTkwMCwiInN0IiI6IiJJbiBUcmFuc2l0IiIsIiJwdCIiOiIiUHJlLXBhaWQiIn0iLHN1Y2Nlc3MNCjIwMjYtMTItMDkgMDg6MDA6MDAsNDAsOTAwMDAwMDAxMyxUWDI1LGNyZWRpdCwieyIiZGVzY3JpcHRpb24iIjp7IiJ2YXNfdHlwZSIiOiIicHJvdGVjdCIiLCIidmFzX3BsYW4iIjoiIjEiIn0sIiJub3RlcyIiOiIiUHJvdGVjdCBWQVMgRGVkdWN0aW9uIiJ9IixzdWNjZXNzDQo=",
+  "ts": {
+   "format": "delhivery_wallet",
+   "bills": [
+    [
+     "9000000001",
+     {
+      "freightPaise": 0,
+      "insurancePaise": null,
+      "initialPaise": 26288,
+      "chargedWeightGrams": null,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-02T08:55:11.000Z",
+      "entries": [
+       {
+        "at": "2026-12-02T08:55:11.000Z",
+        "paise": -26288,
+        "kind": "freight",
+        "status": "In Transit",
+        "weightGrams": 1470,
+        "ref": "TX20"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000002",
+     {
+      "freightPaise": 0,
+      "insurancePaise": null,
+      "initialPaise": 20660,
+      "chargedWeightGrams": null,
+      "zone": null,
+      "mode": null,
+      "at": "2026-11-28T03:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-11-28T03:30:00.000Z",
+        "paise": -20660,
+        "kind": "freight",
+        "status": "Not Picked",
+        "weightGrams": 500,
+        "ref": "TX21"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000012",
+     {
+      "freightPaise": 45000,
+      "insurancePaise": null,
+      "initialPaise": 30000,
+      "chargedWeightGrams": 1900,
+      "zone": "E",
+      "mode": "S",
+      "at": "2026-12-01T02:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-01T02:30:00.000Z",
+        "paise": -30000,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 900,
+        "ref": "TX23"
+       },
+       {
+        "at": "2026-12-01T02:30:00.000Z",
+        "paise": 45000,
+        "kind": "freight",
+        "status": "In Transit",
+        "weightGrams": 1900,
+        "ref": "TX24"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000013",
+     {
+      "freightPaise": null,
+      "insurancePaise": 0,
+      "initialPaise": null,
+      "chargedWeightGrams": null,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-09T02:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-09T02:30:00.000Z",
+        "paise": -4000,
+        "kind": "insurance",
+        "ref": "TX25"
+       }
+      ]
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "delhivery wallet csv double bom",
+  "base64": "77u/77u/RGF0ZSAmIFRpbWUsTWlsZXMsQVdCLFR4biBJRCxUeXBlLERlc2NyaXB0aW9uLFN0YXR1cyxDbGllbnQsTW9kZSxab25lLENoYXJnZWFibGUgd2VpZ2h0LFNoaXBtZW50IHN0YXR1cyxDbG9zdXJlIGRhdGUKMjAyNi0xMi0wMiAxNDoyNToxMSwyNjIuODgsOTAwMDAwMDAwMSxUWDIwLGNyZWRpdCwieyIid2JuIiI6IiI5MDAwMDAwMDAxIiIsIiJ6biIiOiIiRCIiLCIibWQiIjoiIkUiIiwiImNnbSIiOjE0NzAsIiJzdCIiOiIiSW4gVHJhbnNpdCIiLCIicHQiIjoiIlByZS1wYWlkIiJ9IixzdWNjZXNzCjIwMjYtMTEtMjggMDk6MDA6MDAsMjA2LjYwLDkwMDAwMDAwMDIsVFgyMSxjcmVkaXQsInsiIndibiIiOiIiOTAwMDAwMDAwMiIiLCIiem4iIjoiIkQiIiwiIm1kIiI6IiJFIiIsIiJjZ20iIjo1MDAsIiJzdCIiOiIiTm90IFBpY2tlZCIiLCIicHQiIjoiIlByZS1wYWlkIiJ9IixzdWNjZXNzCjIwMjYtMTItMDMgMTI6MDA6MDAsNTAwLDkwMDAwMDAwMDEsVFgyMixjcmVkaXQsInsiIm5vdGVzIiI6IiJDbGFpbSBzZXR0bGVkIC0gQ01TIiJ9IixzdWNjZXNzCjIwMjYtMTItMDEgMDg6MDA6MDAsMzAwLDkwMDAwMDAwMTIsVFgyMyxjcmVkaXQsInsiIndibiIiOiIiOTAwMDAwMDAxMiIiLCIiem4iIjoiIkQiIiwiIm1kIiI6IiJFIiIsIiJjZ20iIjo5MDAsIiJzdCIiOiIiTWFuaWZlc3RlZCIiLCIicHQiIjoiIlByZS1wYWlkIiJ9IixzdWNjZXNzCjIwMjYtMTItMDEgMDg6MDA6MDAsNDUwLDkwMDAwMDAwMTIsVFgyNCxkZWJpdCwieyIid2JuIiI6IiI5MDAwMDAwMDEyIiIsIiJ6biIiOiIiRSIiLCIibWQiIjoiIlMiIiwiImNnbSIiOjE5MDAsIiJzdCIiOiIiSW4gVHJhbnNpdCIiLCIicHQiIjoiIlByZS1wYWlkIiJ9IixzdWNjZXNzCjIwMjYtMTItMDkgMDg6MDA6MDAsNDAsOTAwMDAwMDAxMyxUWDI1LGNyZWRpdCwieyIiZGVzY3JpcHRpb24iIjp7IiJ2YXNfdHlwZSIiOiIicHJvdGVjdCIiLCIidmFzX3BsYW4iIjoiIjEiIn0sIiJub3RlcyIiOiIiUHJvdGVjdCBWQVMgRGVkdWN0aW9uIiJ9IixzdWNjZXNzCg==",
+  "ts": {
+   "format": "delhivery_wallet",
+   "bills": [
+    [
+     "9000000001",
+     {
+      "freightPaise": 0,
+      "insurancePaise": null,
+      "initialPaise": 26288,
+      "chargedWeightGrams": null,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-02T08:55:11.000Z",
+      "entries": [
+       {
+        "at": "2026-12-02T08:55:11.000Z",
+        "paise": -26288,
+        "kind": "freight",
+        "status": "In Transit",
+        "weightGrams": 1470,
+        "ref": "TX20"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000002",
+     {
+      "freightPaise": 0,
+      "insurancePaise": null,
+      "initialPaise": 20660,
+      "chargedWeightGrams": null,
+      "zone": null,
+      "mode": null,
+      "at": "2026-11-28T03:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-11-28T03:30:00.000Z",
+        "paise": -20660,
+        "kind": "freight",
+        "status": "Not Picked",
+        "weightGrams": 500,
+        "ref": "TX21"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000012",
+     {
+      "freightPaise": 45000,
+      "insurancePaise": null,
+      "initialPaise": 30000,
+      "chargedWeightGrams": 1900,
+      "zone": "E",
+      "mode": "S",
+      "at": "2026-12-01T02:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-01T02:30:00.000Z",
+        "paise": -30000,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 900,
+        "ref": "TX23"
+       },
+       {
+        "at": "2026-12-01T02:30:00.000Z",
+        "paise": 45000,
+        "kind": "freight",
+        "status": "In Transit",
+        "weightGrams": 1900,
+        "ref": "TX24"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000013",
+     {
+      "freightPaise": null,
+      "insurancePaise": 0,
+      "initialPaise": null,
+      "chargedWeightGrams": null,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-09T02:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-09T02:30:00.000Z",
+        "paise": -4000,
+        "kind": "insurance",
+        "ref": "TX25"
+       }
+      ]
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "delhivery wallet xlsx, columns from D, header row 3, absolute sheet targets",
+  "base64": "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",
+  "ts": {
+   "format": "delhivery_wallet",
+   "bills": [
+    [
+     "9000000001",
+     {
+      "freightPaise": 103227,
+      "insurancePaise": 7551,
+      "initialPaise": 26288,
+      "chargedWeightGrams": 4062,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-12-02T08:55:11.000Z",
+      "entries": [
+       {
+        "at": "2026-11-30T15:46:07.000Z",
+        "paise": 26288,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 1470,
+        "ref": "TX1"
+       },
+       {
+        "at": "2026-12-01T11:18:56.000Z",
+        "paise": 7551,
+        "kind": "insurance",
+        "ref": "TX2"
+       },
+       {
+        "at": "2026-12-02T08:55:11.000Z",
+        "paise": 76939,
+        "kind": "freight",
+        "status": "In Transit",
+        "weightGrams": 4062,
+        "ref": "TX3"
+       }
+      ]
+     }
+    ],
+    [
+     "9000000002",
+     {
+      "freightPaise": 20660,
+      "insurancePaise": null,
+      "initialPaise": 20660,
+      "chargedWeightGrams": 500,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-11-27T04:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-11-27T04:30:00.000Z",
+        "paise": 20660,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 500,
+        "ref": "TX4"
+       }
+      ]
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "delhivery wallet xlsx, cell kinds (inline, rich, bool, error, formula, date style)",
+  "base64": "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",
+  "ts": {
+   "format": "delhivery_wallet",
+   "bills": [
+    [
+     "9000000020",
+     {
+      "freightPaise": 16288,
+      "insurancePaise": null,
+      "initialPaise": 26288,
+      "chargedWeightGrams": 1500,
+      "zone": "D",
+      "mode": "E",
+      "at": "2026-12-10T04:30:00.000Z",
+      "entries": [
+       {
+        "at": "2026-12-10T04:30:00.000Z",
+        "paise": 26288,
+        "kind": "freight",
+        "status": "Manifested",
+        "weightGrams": 1500,
+        "ref": "TX30"
+       },
+       {
+        "at": "2026-12-11T04:30:00.000Z",
+        "paise": -10000,
+        "kind": "freight",
+        "status": "RTO",
+        "weightGrams": 1500,
+        "ref": "31"
+       }
+      ]
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "rapidshyp-like csv (Billed Amount, Billed Weight (g), Billed On)",
+  "base64": "QVdCLENvdXJpZXIsQmlsbGVkIEFtb3VudCxCaWxsZWQgV2VpZ2h0IChnKSxCaWxsZWQgT24KUlMxMDAwMDAxLERlbGhpdmVyeSzigrkgMTEyLjEwLDE1MDAsMjAyNi0xMi0wMiAxNDoyNQpSUzEwMDAwMDIsRWthcnQsIlJzLiAxLDIwMCIsODUwLjYsMjAyNi0xMi0wMgpSUzEwMDAwMDMsRWthcnQsSU5SIDUwLCwyMDI2LTEyLTAyVDEwOjAwOjAwWgpSUzEwMDAwMDQsRWthcnQsLDAsClJTMTAwMDAwNSxFa2FydCwtNSwxMDAsMjAyNi0xMi0wMgosRWthcnQsMTAsMTAwLDIwMjYtMTItMDIKUlMxMDAwMDAxLERlbGhpdmVyeSwxMzAuNTU1LDE2MDAsMjAyNi0xMi0wMyAwOTowMDozMApSUzEwMDAwMDYsRWthcnQsYWJjLDEwMCwyMDI2LTEyLTAyClJTMTAwMDAwNyxFa2FydCwxMiwxMDAsMjAyNi0wMi0zMQpSUzEwMDAwMDgsRWthcnQsMTIsMTAwLDIwMjYtMTItMDIgMjQ6MDAKUlMxMDAwMDA5LEVrYXJ0LDEyLDEwMCwyMDI2LTEzLTAyClJTMTAwMDAxMCxFa2FydCwxMiwxMDAsMjAyNi0xMi0wMlQxMDowMDowMC4xMjM0KzAyOjAwClJTMTAwMDAxMSxFa2FydCwxMiwxMDAsMjAyNi0xMgpSUzEwMDAwMTIsRWthcnQsMTIsMTAwLDIwMjYKUlMxMDAwMDEzLEVrYXJ0LDEyLDEwMCwrMDAyMDI2LTEyLTAyVDAwOjAwWgpSUzEwMDAwMTQsRWthcnQsMWUzLDEwMCwyMDI2LTEyLTAyVDIzOjU5OjU5LTA1OjAwClJTMTAwMDAxNSxFa2FydCxJbmZpbml0eSwxMDAsMjAyNi0xMi0wMgpSUzEwMDAwMTYsRWthcnQsMHgxMCwxMDAsMjAyNi0xMi0wMgo=",
+  "ts": {
+   "format": "simple",
+   "bills": [
+    [
+     "RS1000001",
+     {
+      "freightPaise": 13056,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 1600,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-03T03:30:30.000Z",
+      "entries": []
+     }
+    ],
+    [
+     "RS1000002",
+     {
+      "freightPaise": 120000,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 851,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-01T18:30:00.000Z",
+      "entries": []
+     }
+    ],
+    [
+     "RS1000003",
+     {
+      "freightPaise": 5000,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": null,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-02T10:00:00.000Z",
+      "entries": []
+     }
+    ],
+    [
+     "RS1000004",
+     {
+      "freightPaise": 0,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": null,
+      "zone": null,
+      "mode": null,
+      "at": null,
+      "entries": []
+     }
+    ],
+    [
+     "RS1000007",
+     {
+      "freightPaise": 1200,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 100,
+      "zone": null,
+      "mode": null,
+      "at": "2026-03-02T18:30:00.000Z",
+      "entries": []
+     }
+    ],
+    [
+     "RS1000008",
+     {
+      "freightPaise": 1200,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 100,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-02T18:30:00.000Z",
+      "entries": []
+     }
+    ],
+    [
+     "RS1000009",
+     {
+      "freightPaise": 1200,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 100,
+      "zone": null,
+      "mode": null,
+      "at": null,
+      "entries": []
+     }
+    ],
+    [
+     "RS1000010",
+     {
+      "freightPaise": 1200,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 100,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-02T08:00:00.123Z",
+      "entries": []
+     }
+    ],
+    [
+     "RS1000011",
+     {
+      "freightPaise": 1200,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 100,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-01T00:00:00.000Z",
+      "entries": []
+     }
+    ],
+    [
+     "RS1000012",
+     {
+      "freightPaise": 1200,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 100,
+      "zone": null,
+      "mode": null,
+      "at": "2026-01-01T00:00:00.000Z",
+      "entries": []
+     }
+    ],
+    [
+     "RS1000013",
+     {
+      "freightPaise": 1200,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 100,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-02T00:00:00.000Z",
+      "entries": []
+     }
+    ],
+    [
+     "RS1000014",
+     {
+      "freightPaise": 100000,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 100,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-03T04:59:59.000Z",
+      "entries": []
+     }
+    ],
+    [
+     "RS1000016",
+     {
+      "freightPaise": 1600,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 100,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-01T18:30:00.000Z",
+      "entries": []
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "xpressbees-like xlsx (Tracking Number, Shipping Charges, Chargeable Weight (gm))",
+  "base64": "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",
+  "ts": {
+   "format": "simple",
+   "bills": [
+    [
+     "1424110000001",
+     {
+      "freightPaise": 8496,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 500,
+      "zone": null,
+      "mode": null,
+      "at": "2026-11-01T18:30:00.000Z",
+      "entries": []
+     }
+    ],
+    [
+     "1424110000002",
+     {
+      "freightPaise": 11200,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 1000,
+      "zone": null,
+      "mode": null,
+      "at": null,
+      "entries": []
+     }
+    ],
+    [
+     "1424110000003",
+     {
+      "freightPaise": 9000,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 750,
+      "zone": null,
+      "mode": null,
+      "at": "2026-11-04T02:30:00.000Z",
+      "entries": []
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "shadowfax-like csv (Waybill, Total charge, Charged weight (kg), Charged on)",
+  "base64": "V2F5YmlsbCxUb3RhbCBjaGFyZ2UsQ2hhcmdlZCB3ZWlnaHQgKGtnKSxDaGFyZ2VkIG9uLE5vdGUKU0YxMDAwMDEsIjEsMjM0LjUwIiwwLjUsMjAyNi0xMi0wMSwicXVvdGVkICIiYSwgYiIiCnNlY29uZCBsaW5lIgpTRjEwMDAwMiw0NSwxLjIzNDUsMjAyNi0xMi0wMSAxMDowMCwKICAsLCwsCg==",
+  "ts": {
+   "format": "simple",
+   "bills": [
+    [
+     "SF100001",
+     {
+      "freightPaise": 123450,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 500,
+      "zone": null,
+      "mode": null,
+      "at": "2026-11-30T18:30:00.000Z",
+      "entries": []
+     }
+    ],
+    [
+     "SF100002",
+     {
+      "freightPaise": 4500,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 1235,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-01T04:30:00.000Z",
+      "entries": []
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "ekart-like csv (tracking id, Charges, weight in grams)",
+  "base64": "dHJhY2tpbmcgaWQsQ2hhcmdlcyxCaWxsZWQgd2VpZ2h0IGdyYW1zCkVLMSwxMCwyNTAKRUsyLDIwLDMwMC40Cg==",
+  "ts": {
+   "format": "simple",
+   "bills": [
+    [
+     "EK1",
+     {
+      "freightPaise": 1000,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 250,
+      "zone": null,
+      "mode": null,
+      "at": null,
+      "entries": []
+     }
+    ],
+    [
+     "EK2",
+     {
+      "freightPaise": 2000,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": 300,
+      "zone": null,
+      "mode": null,
+      "at": null,
+      "entries": []
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "shiprocket export headers (AWB Code) are not a simple bill",
+  "base64": "T3JkZXIgSUQsQVdCIENvZGUsRnJlaWdodCBUb3RhbCBBbW91bnQKMSxTUjEsMTAwCg==",
+  "ts": {
+   "error": "This file has no AWB and charge columns. Upload the courier’s wallet export, or a sheet with AWB, Amount and Charged weight columns."
+  }
+ },
+ {
+  "name": "no AWB/charge columns",
+  "base64": "bmFtZSxwcmljZQp4LDEK",
+  "ts": {
+   "error": "This file has no AWB and charge columns. Upload the courier’s wallet export, or a sheet with AWB, Amount and Charged weight columns."
+  }
+ },
+ {
+  "name": "header only",
+  "base64": "QVdCLEFtb3VudAo=",
+  "ts": {
+   "format": "simple",
+   "bills": []
+  }
+ },
+ {
+  "name": "empty csv",
+  "base64": "",
+  "ts": {
+   "error": "This file has no AWB and charge columns. Upload the courier’s wallet export, or a sheet with AWB, Amount and Charged weight columns."
+  }
+ },
+ {
+  "name": "awb + chargesheet column is no amount",
+  "base64": "QVdCLENoYXJnZXNoZWV0CjEsMgo=",
+  "ts": {
+   "error": "This file has no AWB and charge columns. Upload the courier’s wallet export, or a sheet with AWB, Amount and Charged weight columns."
+  }
+ },
+ {
+  "name": "broken zip",
+  "base64": "UEsDBGdhcmJhZ2UgdGhhdCBpcyBub3QgYSB6aXAgYXQgYWxs",
+  "ts": {
+   "error": "invalid zip data"
+  }
+ },
+ {
+  "name": "zip with no workbook",
+  "base64": "UEsDBBQAAAAIAGmqnV2GphA2BwAAAAUAAAAKAAAAcmVhZG1lLnR4dMtIzcnJBwBQSwECFAAUAAAACABpqp1dhqYQNgcAAAAFAAAACgAAAAAAAAAAAAAAAAAAAAAAcmVhZG1lLnR4dFBLBQYAAAAAAQABADgAAAAvAAAAAAA=",
+  "ts": {
+   "error": "No sheets found in the spreadsheet."
+  }
+ },
+ {
+  "name": "dd/mm date hands back",
+  "base64": "QVdCLEFtb3VudCxEYXRlCkExLDEwLDAyLzEyLzIwMjYK",
+  "back": true,
+  "ts": {
+   "format": "simple",
+   "bills": [
+    [
+     "A1",
+     {
+      "freightPaise": 1000,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": null,
+      "zone": null,
+      "mode": null,
+      "at": "2026-02-11T18:30:00.000Z",
+      "entries": []
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "local date-time (with milliseconds) hands back",
+  "base64": "QVdCLEFtb3VudCxEYXRlCkExLDEwLDIwMjYtMTItMDJUMTA6MDA6MDAuNQo=",
+  "back": true,
+  "ts": {
+   "format": "simple",
+   "bills": [
+    [
+     "A1",
+     {
+      "freightPaise": 1000,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": null,
+      "zone": null,
+      "mode": null,
+      "at": "2026-12-02T04:30:00.500Z",
+      "entries": []
+     }
+    ]
+   ]
+  }
+ },
+ {
+  "name": "simple xlsx with a date-styled serial in the date column hands back",
+  "base64": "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",
+  "back": true,
+  "ts": {
+   "format": "simple",
+   "bills": [
+    [
+     "A1",
+     {
+      "freightPaise": 1000,
+      "insurancePaise": null,
+      "initialPaise": null,
+      "chargedWeightGrams": null,
+      "zone": null,
+      "mode": null,
+      "at": "+046357-12-31T18:30:00.000Z",
+      "entries": []
+     }
+    ]
+   ]
+  }
+ }
+]

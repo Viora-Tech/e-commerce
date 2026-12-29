@@ -26,7 +26,7 @@
 //!   catalogue yet.
 //! - `shipments.prepare`, `shipments.quote` (`prepareShipments` / `quoteShipments`: box presets,
 //!   saved courier orders, every courier's quote with Cheapest / Fastest / Recommended).
-//! - `shipments.importCourierBill` (reads .xlsx wallet exports; api-rs has no workbook reader).
+//! - (`shipments.importCourierBill` moved to courier_bill.rs, 29 Dec.)
 //! - `store.estimateDelivery` (`estimateForStore`), `store.verifyStorage` and
 //!   `store.testStorageConnection` (the AWS SDK's error names and the browser CORS check), and
 //!   `store.updatePayments` (`prepareProviderSettings` re-encrypting every gateway's key sets:
