@@ -117,6 +117,24 @@ for (const template of TEMPLATE_IDS as string[]) {
     ['missing', missing(sample)],
   ]
   if (designableTemplate(template)) variants.push(['design', designed(template, sample)])
+  if (sample.report) {
+    const r = clone(sample.report) as Data
+    r.todosFirst = !r.todosFirst
+    r.change = null
+    r.history = (r.history as unknown[]).slice(0, 1)
+    r.bars = (r.bars as Data[]).map((b) => ({ ...b, best: false }))
+    r.barNote = null
+    r.sources = []
+    r.todos = []
+    r.stats = (r.stats as Data[]).slice(0, 4).map((x, i) => (i % 2 ? { ...x, change: null } : x))
+    r.sellers = (r.sellers as Data[]).map((x) => ({ ...x, imageUrl: null, detail: '' }))
+    variants.push(['report_alt', { ...sample, report: r, brand: { ...FULL_BRAND, logoDarkUrl: 'https://cdn.example.com/dark.png', logoWidth: 400 } }])
+    const r2 = clone(sample.report) as Data
+    r2.stats = [...(r2.stats as Data[]), ...(r2.stats as Data[])].slice(0, 6)
+    r2.sources = [{ label: 'Google', percent: 0 }, { label: 'Direct', percent: 33.5 }]
+    r2.bars = (r2.bars as Data[]).map((b, i) => ({ ...b, value: i * 3.3, best: i === 1 }))
+    variants.push(['report_more', { ...sample, report: r2, brand: { logoUrl: '', logoWidth: 50 } }])
+  }
   const cases = []
   for (const [name, data] of variants) {
     const r = await renderEmail(template, data)
