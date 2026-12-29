@@ -743,7 +743,7 @@ async fn render_in(
     // theme's shell it was converted from (`layout/theme.liquid`). Collection pages only for now.
     let blocks_theme = blocks::is_blocks_theme(&theme_settings);
     if blocks_theme {
-        if !matches!(kind, Kind::Collection(_) | Kind::Product(_)) {
+        if !matches!(kind, Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound) {
             return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
         }
     } else if !market_prefix(req).is_empty() {
@@ -1033,7 +1033,18 @@ async fn render_in(
             chrome.load_product(tx, p, &groups[0].items).await?;
         }
         let view = blocks_listing.as_ref().map(|l| &l.view);
-        let bpage = blocks::Page { browse: view, money_format: blocks_money.as_deref(), skips: std::cell::RefCell::new(vec![]), chrome: Some(&chrome), product: buy_box.as_ref(), pricing: pricing.as_ref() };
+        // The content page blocks' data: the route's page, blog or blog post (`pageView`,
+        // `blogView`, `articleView`, with their JSON-LD drawn by the blocks), and what the
+        // blocks load for themselves (`resolveData`).
+        let mut content = blocks::content::Content::default();
+        match &kind {
+            Kind::Page(_) => content.page = Some(blocks::content_data::page_view(&own.title, &own.body)),
+            Kind::Blog(_) => content.blog = blog_page.as_ref().map(|b| blocks::content_data::blog_view(&b.blog, Some(b.seo.json_ld.clone()))),
+            Kind::Article(..) => content.article = article_page.as_ref().map(|a| blocks::content_data::article_view(&a.article, a.seo.json_ld.clone())),
+            _ => {}
+        }
+        blocks::content_data::resolve(tx, &mut content, &[&groups[0].items, &groups[1].items, &groups[2].items]).await?;
+        let bpage = blocks::Page { browse: view, money_format: blocks_money.as_deref(), skips: std::cell::RefCell::new(vec![]), chrome: Some(&chrome), product: buy_box.as_ref(), pricing: pricing.as_ref(), content: Some(&content) };
         let cx = blocks::Cx { page: &bpage, card: None };
         for (gi, g) in groups.iter().enumerate() {
             for (i, item) in g.items.iter().enumerate().filter(|(_, it)| !is_liquid(it)) {
@@ -1376,6 +1387,17 @@ async fn render_in(
         noindex,
         noindex_follow: false,
     };
+    // On a Blocks theme the blog's and the post's JSON-LD sit in their blocks, not after `main`.
+    let mut blog_page = blog_page;
+    let mut article_page = article_page;
+    if blocks_theme {
+        if let Some(b) = blog_page.as_mut() {
+            b.seo.json_ld.clear();
+        }
+        if let Some(a) = article_page.as_mut() {
+            a.seo.json_ld = None;
+        }
+    }
     let own_page = if let Some(a) = article_page {
         Some(a.seo)
     } else if let Some((_, s)) = search_page {

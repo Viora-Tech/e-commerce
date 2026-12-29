@@ -366,7 +366,7 @@ impl Document<'_> {
             return Seo { title: ps.title.clone(), description: ps.description.clone(), canonical: ps.canonical.clone(), json_ld: Some(ps.json_ld.clone()), noindex: false, noindex_follow: false };
         }
         if let Some(b) = &self.blog {
-            return Seo { title: format!("{} | {}", b.title, self.store_name), description: b.description.clone(), canonical: b.canonical.clone(), json_ld: Some(b.json_ld.clone()), noindex: false, noindex_follow: false };
+            return Seo { title: format!("{} | {}", b.title, self.store_name), description: b.description.clone(), canonical: b.canonical.clone(), json_ld: Some(b.json_ld.clone()).filter(|j| !j.is_empty()), noindex: false, noindex_follow: false };
         }
         if let Some(o) = &self.own_page {
             return Seo {
@@ -698,6 +698,8 @@ impl Document<'_> {
         let blocks_title = match (&self.blocks, &self.collection, &self.product) {
             (Some(_), Some(c), _) => Some(c.title.clone()),
             (Some(_), None, Some(ps)) => Some(ps.title.strip_suffix(&format!(" | {}", self.store_name)).unwrap_or(&ps.title).to_string()),
+            // A content page, blog, blog post or 404: the page's own title (`openGraph.title`).
+            (Some(_), None, None) => Some(seo.title.strip_suffix(&format!(" | {}", self.store_name)).unwrap_or(&seo.title).to_string()),
             _ => None,
         };
         let share_title: &str = blocks_title.as_deref().unwrap_or(&seo.title);
@@ -724,7 +726,8 @@ impl Document<'_> {
             meta("og:type", Some(if self.product.is_some() { "product" } else { self.own_page.as_ref().map_or("website", |o| o.og_type) }), "property"),
             // A Blocks page is React's page: its own `openGraph` replaces the layout's (no site name)
             // and its share title is the page's own, without the store name.
-            if self.blocks.is_some() { String::new() } else { meta("og:site_name", Some(self.store_name), "property") },
+            // The 404's `pageShare` names the store again.
+            if self.blocks.is_some() && !matches!(self.kind, Kind::NotFound) { String::new() } else { meta("og:site_name", Some(self.store_name), "property") },
             meta("og:title", Some(share_title), "property"),
             meta("og:description", desc, "property"),
             if seo.canonical.is_empty() { String::new() } else { meta("og:url", Some(&format!("{origin}{}", seo.canonical)), "property") },
@@ -736,6 +739,8 @@ impl Document<'_> {
         // A Blocks page is React's: a large card only for the collection's own picture.
         let large = match (&self.blocks, &self.collection) {
             (Some(_), Some(c)) => c.images.is_some(),
+            // A blog post's own `twitter.card`: large only for its own picture.
+            (Some(_), None) if matches!(self.kind, Kind::Article(..)) => self.own_page.as_ref().is_some_and(|o| o.images.is_some()),
             _ => !images.is_empty(),
         };
         head.push(meta("twitter:card", Some(if large { "summary_large_image" } else { "summary" }), "name"));

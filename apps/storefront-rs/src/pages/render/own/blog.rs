@@ -14,6 +14,7 @@ const PER_PAGE: i64 = 12;
 /// Past this page the list reads nothing (Next shows an empty page there too, as no blog is this long).
 const MAX_PAGE: i64 = 100;
 
+#[derive(Clone, Debug, Default)]
 pub struct Card {
     pub href: String,
     pub title: String,
@@ -118,7 +119,7 @@ fn plain_line(v: &Json) -> String {
 }
 
 /// `articleExcerpt(excerpt, body)`.
-pub(super) fn article_excerpt(excerpt: Option<&str>, body: &Json) -> String {
+pub(crate) fn article_excerpt(excerpt: Option<&str>, body: &Json) -> String {
     if let Some(e) = excerpt.filter(|e| !e.is_empty()) {
         let own = plain_line(&Json::String(e.to_string()));
         if !own.is_empty() {
@@ -154,7 +155,7 @@ pub fn format_article_date(at: DateTime<Utc>, zone: &str) -> String {
     format!("{d} {} {y}", MONTHS[m as usize])
 }
 
-pub(super) fn iso(at: DateTime<Utc>) -> String {
+pub(crate) fn iso(at: DateTime<Utc>) -> String {
     at.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
 }
 
