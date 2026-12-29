@@ -1,6 +1,7 @@
 //! Exact-HTML tests of the kit's page blocks against React's server render
 //! (`testdata/content_kit_cases.json`, from `tools/page_parity/gen_blocks_pages.tsx`: the real
 //! FAQ, Roadmap, Contact and Find your match sections plus single blocks, after `resolveAllData`).
+use super::super::content::{CartView, Content};
 use super::super::{draw, Cx, Page};
 use serde_json::{json, Value as Json};
 use std::cell::RefCell;
@@ -11,7 +12,13 @@ fn page_kit_blocks_match_react() {
     let mut failed = vec![];
     for case in &cases {
         let name = case["name"].as_str().unwrap();
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: None };
+        let mut content = Content::default();
+        if case["meta"]["cart"] == json!(true) {
+            content.cart = Some(CartView {});
+        }
+        let search = super::super::search::start_view();
+        let browse = (case["meta"]["search"] == json!(true)).then_some(&search);
+        let page = Page { browse, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: Some(&content) };
         let mut out = String::new();
         draw(&case["item"], Cx { page: &page, card: None }, &mut out);
         let want = case["html"].as_str().unwrap();

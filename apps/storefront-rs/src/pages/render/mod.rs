@@ -743,7 +743,7 @@ async fn render_in(
     // theme's shell it was converted from (`layout/theme.liquid`). Collection pages only for now.
     let blocks_theme = blocks::is_blocks_theme(&theme_settings);
     if blocks_theme {
-        if !matches!(kind, Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound) {
+        if !matches!(kind, Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search) {
             return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
         }
     } else if !market_prefix(req).is_empty() {
@@ -907,6 +907,36 @@ async fn render_in(
             skip!("own:MainCart:lines");
         }
     }
+    // A Blocks theme's cart page: drawn for an empty cart only, as the older one.
+    let blocks_cart = blocks_theme && kind == Kind::Cart;
+    if blocks_cart {
+        // `?view=` picks an alternate template on Next.
+        if listing_query(req.query).iter().any(|(k, _)| k == "view") {
+            skip!("blocks:cart-view");
+        }
+        let open_lines = match cart_id {
+            Some(id) => !tx.query("select 1 from cart c join cart_line l on l.cart_id = c.id where c.id = $1 and c.status = 'open' limit 1", &[&id]).await?.is_empty(),
+            None => false,
+        };
+        if open_lines {
+            skip!("blocks:cart-lines");
+        }
+    }
+    // A Blocks theme's search page: drawn before a search only (no words yet, so no listing).
+    let blocks_search = if blocks_theme && kind == Kind::Search {
+        let query = listing_query(req.query);
+        if query.iter().any(|(k, _)| k == "view") {
+            skip!("blocks:search-view");
+        }
+        // Next's `text(query.q).trim()`: the first value of a repeated key.
+        let words = query.iter().find(|(k, _)| k == "q").and_then(|(_, v)| v.first()).is_some_and(|q| !main_product::html::js_trim(q).is_empty());
+        if words {
+            skip!("blocks:search-results");
+        }
+        Some(blocks::search::start_view())
+    } else {
+        None
+    };
     // Image settings gain the media library's sizes (`attachImageMedia`), for our own sections.
     let mut urls = Vec::new();
     for g in groups.iter().filter(|_| !blocks_theme) {
@@ -1032,7 +1062,7 @@ async fn render_in(
         if let Some(p) = buy_box.as_ref() {
             chrome.load_product(tx, p, &groups[0].items).await?;
         }
-        let view = blocks_listing.as_ref().map(|l| &l.view);
+        let view = blocks_listing.as_ref().map(|l| &l.view).or(blocks_search.as_ref());
         // The content page blocks' data: the route's page, blog or blog post (`pageView`,
         // `blogView`, `articleView`, with their JSON-LD drawn by the blocks), and what the
         // blocks load for themselves (`resolveData`).
@@ -1041,6 +1071,7 @@ async fn render_in(
             Kind::Page(_) => content.page = Some(blocks::content_data::page_view(&own.title, &own.body)),
             Kind::Blog(_) => content.blog = blog_page.as_ref().map(|b| blocks::content_data::blog_view(&b.blog, Some(b.seo.json_ld.clone()))),
             Kind::Article(..) => content.article = article_page.as_ref().map(|a| blocks::content_data::article_view(&a.article, a.seo.json_ld.clone())),
+            Kind::Cart => content.cart = Some(blocks::content::CartView {}),
             _ => {}
         }
         blocks::content_data::resolve(tx, &mut content, &[&groups[0].items, &groups[1].items, &groups[2].items]).await?;
@@ -1402,7 +1433,10 @@ async fn render_in(
         Some(a.seo)
     } else if let Some((_, s)) = search_page {
         Some(s.seo)
-    } else if cart_main.is_some() {
+    } else if blocks_search.is_some() {
+        // `generateMetadata` with no words: "Search", kept out of the index, links followed.
+        Some(own::OwnSeo { title: "Search".into(), description: None, canonical: String::new(), json_ld: None, og_type: "website", extra_head: String::new(), images: None, noindex: false, noindex_follow: true })
+    } else if cart_main.is_some() || blocks_cart {
         Some(own::cart::seo())
     } else if tiles.is_some() {
         Some(plain_seo("Collections", format!("See every collection at {} and pick the one you want to shop.", store.name), "/collections", false))

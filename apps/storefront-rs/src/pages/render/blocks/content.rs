@@ -85,7 +85,13 @@ pub struct Content {
     pub series: HashMap<String, Vec<ShownPost>>,
     /// `KitPhotoWord`'s products, by block id.
     pub photo_word: HashMap<String, Vec<CardProduct>>,
+    /// The cart page's `cartView`, for an empty cart only (a cart with lines is Next's).
+    pub cart: Option<CartView>,
 }
+
+/// `BlocksCartView` of an empty cart: no lines, nothing counted, so nothing else is read.
+#[derive(Clone, Debug, Default)]
+pub struct CartView {}
 
 pub fn writer(kind: &str) -> Option<Writer> {
     let own = |defaults: fn() -> Json| Some(Writer { defaults, own: true, render });

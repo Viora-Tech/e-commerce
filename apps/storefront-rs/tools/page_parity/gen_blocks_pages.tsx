@@ -11,7 +11,7 @@
  *   cd packages/blocks && bun --no-env-file gen-blocks-pages.tsx <out.json> <templates dir>
  *
  * `<templates dir>` holds `page.faq.json`, `page.roadmap.json`, `page.contact.json` and
- * `page.find-your-match.json` and `collection..json` (the theme's `theme_template.sections`, read-only).
+ * `page.find-your-match.json`, `collection..json`, `cart..json` and `search..json` (the theme's `theme_template.sections`, read-only).
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -25,10 +25,10 @@ if (!out || !dir) throw new Error('usage: gen_blocks_pages.tsx <out.json> <templ
 
 const config = createBlocksConfig(async () => [], {} as never, [], new Set<string>())
 const components = config.components as never
-const puck = { metadata: {}, isEditing: false, renderDropZone: () => null, dragRef: null }
 
-async function draw(item: Record<string, unknown>): Promise<string> {
-  const data = await resolveAllData({ root: { props: {} }, content: [item] } as never, config as never, {})
+async function draw(item: Record<string, unknown>, metadata: Record<string, unknown>): Promise<string> {
+  const puck = { metadata, isEditing: false, renderDropZone: () => null, dragRef: null }
+  const data = await resolveAllData({ root: { props: {} }, content: [item] } as never, config as never, metadata)
   const resolved = (data as { content: Record<string, unknown>[] }).content[0] as never
   return renderToString(renderBlock(resolved, components, puck) as never)
 }
@@ -41,8 +41,23 @@ const one = (type: string, props: Record<string, unknown>) => ({ type, props: { 
 const text = (body: string) => one('BlocksText', { body })
 const row = (title: string, open: boolean, body = 'Answer') => one('KitAccordionItem', { title, open, content: [text(`<p>${body}</p>`)] })
 
-const cases: { name: string; item: Record<string, unknown> }[] = []
-const add = (name: string, item: Record<string, unknown>) => cases.push({ name, item })
+type Meta = { cart?: boolean; search?: boolean }
+const cases: { name: string; item: Record<string, unknown>; meta: Meta }[] = []
+const add = (name: string, item: Record<string, unknown>, meta: Meta = {}) => cases.push({ name, item, meta })
+/** An empty cart's `cartView`, as `blocksCartView` builds it. */
+const emptyCart = {
+  shopHref: '/collections',
+  taxNote: 'Taxes included.',
+  priceChangedNote: 'Price changed',
+  lines: [],
+  itemCount: 0,
+  subtotalPaise: 0,
+  discount: null,
+  totalPaise: 0,
+  shippingLabel: 'Shipping at checkout',
+  freeShippingPaise: null,
+  paymentLabels: [],
+}
 
 for (const page of ['faq', 'roadmap', 'contact', 'find-your-match'])
   tpl(`page.${page}.json`).forEach((s, i) => add(`${page}-${i}`, s))
@@ -90,12 +105,30 @@ for (const s of tpl('collection..json')) {
 add('collection-card-plain', one('BlocksCollectionCard', {}))
 add('collection-card-padded', one('BlocksCollectionCard', { padding: { top: 8, bottom: 0, left: 0, right: 0 } }))
 
+// The cart template over an empty cart, and its blocks with no cart at all.
+tpl('cart..json').forEach((s, i) => add(`cart-${i}`, s, { cart: true }))
+add('cart-title-tight', one('BlocksCartTitle', { heading: 'Bag & co', look: 'tight', showBack: true }), { cart: true })
+add('cart-title-plain', one('BlocksCartTitle', {}), { cart: true })
+add('cart-empty-state-when', one('BlocksEmptyState', { when: 'nothing', content: [text('<p>x</p>')] }), { cart: true })
+add('cart-no-view', tpl('cart..json')[0] as never)
+
+// The search template before any words are searched, and its blocks.
+const searchStart = {
+  kind: 'search', path: '/search', q: '', title: 'Search', description: null, imageUrl: null,
+  products: [], total: 0, page: 1, pages: 1, sort: 'relevance', sorts: [], groups: [], active: [],
+  clearHref: '/search', pageHref: '/search',
+}
+tpl('search..json').forEach((s, i) => add(`search-${i}`, s, { search: true }))
+add('search-box-plain', one('BlocksSearchBox', { placeholder: '', button: '' }), { search: true })
+add('search-box-field', one('BlocksSearchBox', { look: 'field', placeholder: 'Find "it"' }), { search: true })
+add('search-no-view', tpl('search..json')[0] as never)
+
 add('stat-default', one('KitStat', {}))
 add('stat-figure', one('KitStat', { value: '4.9', label: 'Rating', size: 'figure', alignment: 'left', before: '~', after: 'stars' }))
 add('stat-figure-word', one('KitStat', { value: '12k', label: '', size: 'figure', after: '+' }))
 add('stat-medium', one('KitStat', { value: '48', label: 'Hours', size: 'medium', before: '24-', after: 'hrs' }))
 
 const results: { name: string; item: Record<string, unknown>; html: string }[] = []
-for (const c of cases) results.push({ ...c, html: await draw(c.item) })
+for (const c of cases) results.push({ ...c, html: await draw(c.item, c.meta.cart ? { cartView: emptyCart } : c.meta.search ? { browseView: searchStart } : {}) })
 writeFileSync(out, JSON.stringify(results, null, 1))
 console.log(`${results.length} cases`)

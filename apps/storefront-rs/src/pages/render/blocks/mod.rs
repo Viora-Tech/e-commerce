@@ -16,6 +16,7 @@
 //! the box `leafBox` gives it, and `_showOn` wraps it in `onItsScreens`' div.
 pub mod browse;
 pub mod card;
+pub mod cart;
 pub mod card_data;
 pub mod chrome;
 pub mod content;
@@ -44,6 +45,7 @@ pub mod product_emi;
 pub mod product_parts;
 pub mod product_script;
 pub mod scheme;
+pub mod search;
 
 use html::{esc, leaf_box, Style};
 use serde_json::Value as Json;
@@ -197,7 +199,7 @@ pub struct Writer {
 }
 
 fn writer(kind: &str) -> Option<Writer> {
-    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind)).or_else(|| content_kit::writer(kind))
+    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind)).or_else(|| content_kit::writer(kind)).or_else(|| cart::writer(kind)).or_else(|| search::writer(kind))
 }
 
 /// `isHiddenBlock`.
