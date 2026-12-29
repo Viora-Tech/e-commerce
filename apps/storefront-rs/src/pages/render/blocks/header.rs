@@ -574,7 +574,7 @@ fn search_icon(p: &Props, out: &mut String) {
 /// popular searches, brands and products collection; a simple phone menu's links; a bar's preview
 /// collection. `items` are the drawn templates' top-level blocks (header and footer groups).
 pub fn client_data(items: &[&[Json]], chrome: Option<&super::chrome::Chrome>) -> Json {
-    let page = super::Page { browse: None, money_format: None, skips: std::cell::RefCell::new(vec![]), chrome, product: None, pricing: None };
+    let page = super::Page { browse: None, money_format: None, skips: std::cell::RefCell::new(vec![]), chrome, product: None, pricing: None, content: None };
     let cx = Cx { page: &page, card: None };
     let mut data = serde_json::Map::new();
     fn walk(item: &Json, cx: Cx<'_>, data: &mut serde_json::Map<String, Json>) {

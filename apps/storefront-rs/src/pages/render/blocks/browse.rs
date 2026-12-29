@@ -729,7 +729,7 @@ fn pages_around(page: i64, pages: i64) -> Vec<i64> {
     out
 }
 
-fn pages_html(view: &BrowseView, look: &str) -> String {
+pub(super) fn pages_html(view: &BrowseView, look: &str) -> String {
     if view.pages <= 1 {
         return String::new();
     }
@@ -1044,7 +1044,7 @@ mod tests {
     }
 
     fn render(view: &BrowseView, item: Json) -> (String, Vec<String>) {
-        let page = Page { browse: Some(view), money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
+        let page = Page { browse: Some(view), money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: None };
         let mut out = String::new();
         draw(&item, Cx { page: &page, card: None }, &mut out);
         let skips = page.skips.borrow().clone();
@@ -1150,7 +1150,7 @@ mod tests {
 
     #[test]
     fn no_listing_writes_nothing() {
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: None };
         let mut out = String::new();
         draw(&item("BlocksProductCount", r#""id":"c""#), Cx { page: &page, card: None }, &mut out);
         assert_eq!(out, "");

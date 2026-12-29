@@ -196,7 +196,7 @@ mod tests {
     }
 
     fn draw_items(items: &[Json], ch: &Chrome) -> (String, Vec<String>) {
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: Some(ch), product: None, pricing: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: Some(ch), product: None, pricing: None, content: None };
         let mut out = String::new();
         for i in items {
             draw(i, Cx { page: &page, card: None }, &mut out);
