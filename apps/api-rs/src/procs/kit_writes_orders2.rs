@@ -209,7 +209,7 @@ pub(super) async fn unit_event(ctx: &Ctx<'_>, unit: Uuid, kind: &str, order: Opt
 }
 
 /// `noteReturnedUnits`: the units are back with the shop, not in stock.
-async fn note_returned_units(ctx: &Ctx<'_>, r: &ReturnRow, serials: &[String], author: Option<&str>) -> R<()> {
+pub(super) async fn note_returned_units(ctx: &Ctx<'_>, r: &ReturnRow, serials: &[String], author: Option<&str>) -> R<()> {
     let units = identify(ctx, r, &["sold", "replaced"], serials).await?;
     if units.is_empty() {
         return Ok(());
