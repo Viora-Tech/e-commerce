@@ -1,7 +1,15 @@
 'use client'
 
 import { siteConfig } from '@commerce/config/site'
-import { ArrowLeft, ClipboardList, Home, ShieldCheck, Store, Users } from '@commerce/ui/icons'
+import {
+  ArrowLeft,
+  ArrowLeftRight,
+  ClipboardList,
+  Home,
+  ShieldCheck,
+  Store,
+  Users,
+} from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Toaster } from '@commerce/ui/shadcn/sonner'
 import { usePathname } from 'next/navigation'
@@ -22,6 +30,12 @@ const NAV = [
   { href: routes.platform.stores(), key: 'stores', icon: Store, exact: false },
   { href: routes.platform.users(), key: 'users', icon: Users, exact: false },
   { href: routes.platform.audit(), key: 'audit', icon: ClipboardList, exact: false },
+  {
+    href: routes.platform.rustHandbacks(),
+    key: 'rustHandbacks',
+    icon: ArrowLeftRight,
+    exact: false,
+  },
 ] as const
 
 const ROW =

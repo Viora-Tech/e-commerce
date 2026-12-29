@@ -3,7 +3,12 @@
  * pages make, as React-free query options. Every read first asks the API's own guard
  * (`platform.whoami`), as `platformCallOptions` does, so the console and the API never disagree.
  */
-import { PLATFORM_AUDIT_SOURCES, PLATFORM_STORE_STATES } from '@commerce/core/platform'
+import {
+  PLATFORM_AUDIT_SOURCES,
+  PLATFORM_STORE_STATES,
+  RUST_HANDBACK_PERIODS,
+  RUST_HANDBACK_SERVICES,
+} from '@commerce/core/platform'
 import { api } from '@/lib/api-client'
 import { dayParam, oneOf, pageParam, textParam, uuidParam } from '@/lib/platform-params'
 import { queryClient } from './query-client'
@@ -100,6 +105,24 @@ export function platformAuditQuery(f: ReturnType<typeof auditFilters>) {
         to: dayParam(f.to, 1),
         page: f.page,
       })
+    },
+  }
+}
+
+/** Rust hand-backs: the period (days, default a month) and server as the address gives them. */
+export function handbacksFilters(sp: Search) {
+  return {
+    period: oneOf(sp.days, RUST_HANDBACK_PERIODS) ?? '30',
+    service: oneOf(sp.service, RUST_HANDBACK_SERVICES),
+  }
+}
+
+export function platformHandbacksQuery(f: ReturnType<typeof handbacksFilters>) {
+  return {
+    queryKey: queryKeys.platform.rustHandbacks(f),
+    queryFn: async () => {
+      await guard()
+      return api.platform.rustHandbacks({ days: Number(f.period), service: f.service })
     },
   }
 }

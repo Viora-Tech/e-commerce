@@ -33,6 +33,7 @@ import {
   googleLinkedAt,
   LeaveStoreRefused,
   memberProfile,
+  memberSessions,
   memberStores,
   memberStoresWithApp,
   ownedStoreNames,
@@ -290,7 +291,7 @@ export const accountRouter = {
 
   /** Every browser signed in as this member, this one first. No session token leaves the server. */
   sessions: protectedProcedure.handler(async ({ context }) => {
-    const sessions = await context.auth.api.listSessions({ headers: context.headers })
+    const sessions = await memberSessions(context.db, context.session.user.id)
     return describeSessions(
       context.db,
       context.session.user.id,

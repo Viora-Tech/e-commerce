@@ -8,8 +8,7 @@
 //!
 //! Hands back to TS (writes nothing first): an access token (`Authorization` that is not the
 //! mobile app's), Better Auth calls a mobile session cannot make (TS answers its own error),
-//! `account.sessions` on a session older than Better Auth's `freshAge` (TS answers 500), any
-//! rate limit without Redis, and the odd shapes noted at each call.
+//! any rate limit without Redis, and the odd shapes noted at each call.
 use axum::http::HeaderMap;
 use base64::Engine;
 use chrono::{DateTime, Duration, Utc};
@@ -475,16 +474,10 @@ async fn security(tx: &Tx<'_>, s: &Session) -> R<V> {
         .build())
 }
 
-/// Better Auth's `freshAge` (default one day): `listSessions` refuses an older session.
-const FRESH_AGE: Duration = Duration::days(1);
-
-/// `account.sessions`: Better Auth's `listSessions` + `describeSessions`.
+/// `account.sessions`: the member's live sessions + `describeSessions` (TS `memberSessions`
+/// reads the session table too, so a session older than Better Auth's `freshAge` works).
 async fn sessions(tx: &Tx<'_>, s: &Session, now: DateTime<Utc>) -> R<V> {
     cookie_only(s)?;
-    let created: DateTime<Utc> = tx.query_one(r#"select "created_at" from "session" where "session"."id" = $1"#, &[&s.session_id]).await.map_err(dbe)?.get(0);
-    if now - created >= FRESH_AGE {
-        return Err(fb("session older than freshAge: Better Auth refuses listSessions (TS answers 500)"));
-    }
     let rows = tx
         .query(
             r#"select "id", "user_agent", "created_at", "updated_at" from "session" where "session"."user_id" = $1 and "session"."expires_at" > $2"#,

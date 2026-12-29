@@ -3,10 +3,12 @@ import {
   listPlatformAudit,
   listPlatformStores,
   listPlatformUsers,
+  listRustHandbacks,
   PLATFORM_AUDIT_SOURCES,
   PLATFORM_STORE_STATES,
   platformOverview,
   platformStoreDetail,
+  RUST_HANDBACK_SERVICES,
 } from '@commerce/core'
 import { ORPCError } from '@orpc/server'
 import { z } from 'zod'
@@ -100,4 +102,18 @@ export const platformRouter = {
         return result
       }),
   },
+
+  // What the Rust servers handed to Next/TS (the list to port before Next is switched off).
+  rustHandbacks: platformProcedure
+    .input(
+      z.object({
+        days: z.number().int().min(1).max(90),
+        service: z.enum(RUST_HANDBACK_SERVICES).optional(),
+      }),
+    )
+    .handler(async ({ context, input }) => {
+      const result = await listRustHandbacks(context.platform.db, input)
+      await context.platform.audit('rustHandbacks.list', { target: describe(input) })
+      return result
+    }),
 }

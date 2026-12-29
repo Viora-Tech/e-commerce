@@ -178,6 +178,7 @@ export const queryKeys = {
     store: (id: string) => ['platform', 'store', id] as const,
     users: (input: object) => ['platform', 'users', input] as const,
     audit: (input: object) => ['platform', 'audit', input] as const,
+    rustHandbacks: (input: object) => ['platform', 'rustHandbacks', input] as const,
   },
   home: ['home'] as const,
   invitation: (id: string) => ['invitation', id] as const,

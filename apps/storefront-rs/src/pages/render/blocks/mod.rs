@@ -29,6 +29,7 @@ pub mod header_script;
 pub mod html;
 pub mod kit_section;
 pub mod layout;
+pub mod market_price;
 pub mod product;
 pub mod product_below;
 pub mod product_below_data;
@@ -157,6 +158,8 @@ pub struct Page<'a> {
     pub chrome: Option<&'a chrome::Chrome>,
     /// A product page's buy box data (the same load as the imported theme's buy box).
     pub product: Option<&'a crate::pages::render::main_product::load::Loaded>,
+    /// The page's market when it shows another currency or adjusts rupees (`useMarketPricing`).
+    pub pricing: Option<&'a crate::pages::data::pricing::MarketPricing>,
 }
 
 /// The render context of one block: the page, and the product card it sits in (if any).
@@ -406,6 +409,7 @@ pub fn document_parts(
     view: Option<&BrowseView>,
     product: Option<&crate::pages::render::main_product::load::Loaded>,
     money_format: Option<&str>,
+    market: Option<&str>,
     chrome: &chrome::Chrome,
     groups: [&[Json]; 3],
 ) -> super::document::BlocksParts {
@@ -418,6 +422,10 @@ pub fn document_parts(
     // Prices in the header's lists read as the store writes them (`useFormatPaise`).
     if let (Some(o), Some(f)) = (client.as_object_mut(), money_format) {
         o.insert("moneyFormat".into(), Json::String(f.to_string()));
+    }
+    // In a market they convert (`formatPresentment`): `breaksMarket`'s rate, rounding and locale.
+    if let (Some(o), Some(m)) = (client.as_object_mut(), market.and_then(|m| serde_json::from_str::<Json>(m).ok())) {
+        o.insert("market".into(), m);
     }
     let mut scripts = vec![];
     if let Some(view) = view {
@@ -438,7 +446,7 @@ mod tests {
     use serde_json::json;
 
     fn render(item: Json) -> (String, Vec<String>) {
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
         let mut out = String::new();
         draw(&item, Cx { page: &page, card: None }, &mut out);
         let skips = page.skips.borrow().clone();

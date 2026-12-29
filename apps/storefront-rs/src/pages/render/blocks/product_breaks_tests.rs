@@ -150,7 +150,7 @@ fn loaded(c: &Json) -> Loaded {
 }
 
 fn render(item: &Json, l: &Loaded) -> (String, Vec<String>) {
-    let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: Some(l) };
+    let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: Some(l), pricing: None };
     let mut out = String::new();
     draw(item, Cx { page: &page, card: None }, &mut out);
     let skips = page.skips.borrow().clone();
