@@ -204,10 +204,10 @@ pub async fn orders_restore(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---- Replacement link --------------------------------------------------------------------------
 
-struct Link {
+pub(super) struct Link {
     saved: bool,
     order_id: Uuid,
-    replaces: Uuid,
+    pub(super) replaces: Uuid,
 }
 
 const FAMILY_MAX: usize = 20;
@@ -224,7 +224,7 @@ async fn exchange_link(ctx: &Ctx<'_>, new_side: bool, order: Uuid) -> R<Option<L
 }
 
 /// `replacementBefore`: the order this one replaces.
-async fn link_before(ctx: &Ctx<'_>, order: Uuid) -> R<Option<Link>> {
+pub(super) async fn link_before(ctx: &Ctx<'_>, order: Uuid) -> R<Option<Link>> {
     let row = query_opt_c(ctx, r#"select "order_id", "replaces_order_id" from "order_replacement" where "order_replacement"."order_id" = $1"#, &[&order]).await?;
     match row {
         Some(r) => Ok(Some(Link { saved: true, order_id: r.get(0), replaces: r.get(1) })),
@@ -396,7 +396,9 @@ async fn mark(ctx: &Ctx<'_>, made_id: Uuid, old_id: Uuid, d: &Details, by: &str)
     if fam.iter().any(|l| l.saved && (l.order_id == old_id || l.replaces == old_id)) {
         return Ok(Err(format!("#{} is already part of this chain of replacements.", p.old.1)));
     }
-    if has_units(ctx, old_id).await? {
+    // `markUnitsReplaced` runs only without a link already (an exchange made from a return names
+    // its own units), so only then do the old order's units hand back.
+    if before.is_none() && has_units(ctx, old_id).await? {
         return Err(back("replacement: serial units on the old order"));
     }
     let credit = d.credit.map(|c| c as i32);
@@ -414,6 +416,14 @@ async fn mark(ctx: &Ctx<'_>, made_id: Uuid, old_id: Uuid, d: &Details, by: &str)
     order_note(ctx, made_id, &format!("Marked as a replacement for order #{}", p.old.1), Some(by)).await?;
     order_note(ctx, old_id, &format!("Replaced by order #{}", p.made.1), Some(by)).await?;
     Ok(Ok((p.made.1, p.old.1)))
+}
+
+/// `markReplacement(ctx, details, by)` for callers that are not the router (aftercare's
+/// `sendNewItem`): the details already as `MarkReplacementSchema` leaves them.
+pub(super) async fn mark_replacement_core(ctx: &Ctx<'_>, made: Uuid, old: Uuid, reason: Option<String>, credit: Option<i64>, state: &str, received_on: Option<String>, by: &str) -> R<Result<(i64, i64), String>> {
+    let received_on = if state == "received" { received_on } else { None };
+    let d = Details { reason: reason.filter(|r| !r.is_empty()), credit, state: state.to_string(), received_on };
+    mark(ctx, made, old, &d, by).await
 }
 
 fn pair_out(n: i64, m: i64) -> V {
