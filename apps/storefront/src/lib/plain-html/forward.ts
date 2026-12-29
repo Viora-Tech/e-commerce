@@ -4,6 +4,7 @@ import { Readable } from 'node:stream'
 import { settingsSecret } from '@commerce/config'
 import { headers } from 'next/headers'
 import { NONCE_HEADER } from '../csp'
+import { MARKET_HEADERS, marketPath } from '../markets'
 import { DERIVED_HEADERS } from '../routing'
 import { PLAIN_SKIP_HEADER, plainSkipToken } from './route'
 
@@ -59,7 +60,10 @@ export async function forwardToReactPage(req: Request): Promise<Response> {
   const nonce = h.get(NONCE_HEADER) ?? ''
   const secret = settingsSecret()
   if (!nonce || !secret) return new Response('Service unavailable', { status: 503 })
-  const path = `${h.get('x-pathname') ?? '/'}${new URL(req.url).search}`
+  // `x-pathname` has a subfolder market's prefix taken off (`/ae/products/x` → `/products/x`);
+  // put back, the inner request is picked into the same market again.
+  const pathname = marketPath(h.get(MARKET_HEADERS.prefix) ?? '', h.get('x-pathname') ?? '/')
+  const path = `${pathname}${new URL(req.url).search}`
   const out: Record<string, string> = {}
   req.headers.forEach((value, name) => {
     if (!DROP_REQUEST.has(name)) out[name] = value

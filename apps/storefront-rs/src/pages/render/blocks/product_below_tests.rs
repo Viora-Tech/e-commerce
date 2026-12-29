@@ -163,7 +163,7 @@ fn render_case(case: &Json, reviews_app: bool) -> (String, Vec<String>) {
         let cards = case["related"].as_array().map(|a| a.iter().map(card).collect()).unwrap_or_default();
         chrome.below.related.insert(id, cards);
     }
-    let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: Some(&chrome), product: Some(&product) };
+    let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: Some(&chrome), product: Some(&product), pricing: None };
     let mut out = String::new();
     draw(&case["item"], Cx { page: &page, card: None }, &mut out);
     let skips = page.skips.borrow().clone();
@@ -229,7 +229,7 @@ fn hands_back_what_is_not_ported() {
     case["addOns"] = Json::Null;
     let product = loaded(&case["product"]);
     let chrome = Chrome::default();
-    let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: Some(&chrome), product: Some(&product) };
+    let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: Some(&chrome), product: Some(&product), pricing: None };
     draw(&case["item"], Cx { page: &page, card: None }, &mut String::new());
     assert_eq!(page.skips.borrow().clone(), vec!["blocks:KitAddOns:not-loaded"]);
 }

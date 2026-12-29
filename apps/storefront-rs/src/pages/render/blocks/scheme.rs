@@ -212,7 +212,7 @@ mod tests {
 
     #[test]
     fn group_in_a_scheme() {
-        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None };
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None };
         let mut out = String::new();
         draw(&json!({"type":"BlocksGroup","props":{"id":"g","scheme":"scheme-2","gap":8,"content":[]}}), Cx { page: &page, card: None }, &mut out);
         assert!(page.skips.borrow().is_empty());

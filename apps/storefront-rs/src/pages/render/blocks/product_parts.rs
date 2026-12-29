@@ -907,6 +907,12 @@ pub fn buy_block(p: &Props, pdp: &Pdp, cx: Cx<'_>, out: &mut String) {
         cx.skip("BlocksBuyButtons:compact");
         return;
     }
+    // In a market the cards' script would redraw a picked tier in rupees (`formatStoreMoney`);
+    // React's converts (`useFormatCart`). Next draws a deal's page there for now.
+    if pdp.l.breaks.is_some() && pdp.input().pricing.is_some() {
+        cx.skip("BlocksBuyButtons:breaks-market");
+        return;
+    }
     out.push_str(&format!("<div class=\"{}\" data-slot=\"buy-buttons\">{}{}</div>", esc(LIT_BUY), breaks_inner(pdp), buy_inner(p, pdp)));
 }
 
