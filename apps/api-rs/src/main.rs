@@ -148,9 +148,10 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
     let Some(spec) = procs::spec(path) else {
         return Out::Fallback("not ported".into());
     };
-    if let Some(why) = step_up::refuse(path, &input) {
+    if let Some(why) = step_up::refuse(path, &input, headers.contains_key(axum::http::header::AUTHORIZATION)) {
         return Out::Fallback(why);
     }
+    let step_up_check = step_up::needed(path, &input);
     let mut client = match st.pool.get().await {
         Ok(c) => c,
         Err(e) => return Out::Fallback(format!("pool: {e}")),
@@ -192,6 +193,19 @@ async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::
             if scope.must_ask(p) {
                 return Out::Fallback("needs approval (TS queues it)".into());
             }
+        }
+    }
+    // `requireStepUp`: after approval (a role that would queue is never asked to step up).
+    if step_up_check {
+        if session.session_id.starts_with("mobile:") {
+            return Out::Fallback("STEP_UP_ENFORCE is on, sensitive action from an app session: TS checks step-up".into());
+        }
+        let at = match tx.query_opt("select reauthenticated_at from session where id = $1", &[&session.session_id]).await {
+            Ok(r) => r.map(|r| r.get::<_, chrono::DateTime<chrono::Utc>>(0)),
+            Err(e) => return Out::Fallback(format!("db: {e}")),
+        };
+        if !step_up::fresh(at, now) {
+            return Out::Err(step_up::required(path));
         }
     }
     let ctx = Ctx { tx: &tx, scope: &scope, session: &session, headers, keys: &st.keys, redis: st.redis.as_ref() };

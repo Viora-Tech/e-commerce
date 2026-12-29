@@ -177,7 +177,7 @@ async fn set_store(tx: &deadpool_postgres::Transaction<'_>, sid: &str, actor: &s
 async fn answer(st: std::sync::Arc<crate::AppState>, headers: &HeaderMap, raw: Value) -> Result<tokio::sync::mpsc::UnboundedReceiver<String>, Out> {
     let st_arc = st.clone();
     let st: &crate::AppState = &st;
-    if let Some(why) = crate::step_up::refuse("ai.assistant", &raw) {
+    if let Some(why) = crate::step_up::refuse_all("ai.assistant", &raw) {
         return Err(back(why));
     }
     let mut client = st.pool.get().await.map_err(|e| back(format!("pool: {e}")))?;

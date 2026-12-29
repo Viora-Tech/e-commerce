@@ -53,7 +53,7 @@ fn internal(kind: &str, e: impl std::fmt::Display) -> Out {
 }
 
 pub async fn call(st: &AppState, path: &str, headers: &HeaderMap, input: Value) -> Out {
-    if let Some(why) = crate::step_up::refuse(path, &input) {
+    if let Some(why) = crate::step_up::refuse_all(path, &input) {
         return fb(why);
     }
     match run(st, path, headers, &input).await {

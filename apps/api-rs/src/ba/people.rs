@@ -75,7 +75,7 @@ fn bad_input(why: &str) -> Out {
 
 /// `pathOf` → outcome. Only called for [`handles`] paths.
 pub async fn call(st: &AppState, path: &str, headers: &HeaderMap, input: Value) -> Out {
-    if let Some(why) = crate::step_up::refuse(path, &input) {
+    if let Some(why) = crate::step_up::refuse_all(path, &input) {
         return fb(why);
     }
     let r = match path {
