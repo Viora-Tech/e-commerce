@@ -9,7 +9,7 @@
 import { readdirSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import type { CourierFake, FakeRequest } from '../../../api-rs/tools/courier_fake'
 
 const NOISE = new Set(['x-courier-side', 'user-agent', 'accept-encoding', 'connection', 'host', 'content-length', 'x-courier-host', 'accept'])
@@ -18,7 +18,7 @@ export async function startNodeCourierFake() {
   const dir = fileURLToPath(new URL('../../../api-rs/tools/courier_fakes/', import.meta.url))
   const fakes: CourierFake[] = []
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.ts')).sort()) {
-    fakes.push((await import(`../../../api-rs/tools/courier_fakes/${f}`)) as CourierFake)
+    fakes.push((await import(/* @vite-ignore */ pathToFileURL(`${dir}${f}`).href)) as CourierFake)
   }
   const log: FakeRequest[] = []
   const server = createServer(async (req, res) => {
@@ -63,6 +63,13 @@ export async function startNodeCourierFake() {
   }
 }
 
+/** JSON text with every object's keys sorted. */
+const canonical = (v: unknown): string =>
+  JSON.stringify(v, (_k, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : x))
+
+/** Login / token paths of the courier fakes. */
+const LOGIN = /\/(auth\/login|users\/login|token\/v1\/login)$/
+
 /** What one side asked, comparable across sides: no headers (tokens differ), JSON bodies parsed, sorted. */
 export function askedBy(log: FakeRequest[], side: 'ts' | 'rs') {
   const body = (b: string) => {
@@ -72,8 +79,20 @@ export function askedBy(log: FakeRequest[], side: 'ts' | 'rs') {
       return b
     }
   }
+  const seen = new Set<string>()
   return log
     .filter((r) => r.side === side)
     .map((r) => ({ host: r.host, method: r.method, path: r.path, query: [...new URLSearchParams(r.query)].sort(), body: body(r.body) }))
-    .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+    .filter((r) => {
+      // A courier login counts once: how many concurrent calls log in before the first token
+      // lands is timing on both sides (Shiprocket keeps `this.token` with no pending login, so
+      // two parcels asked at once log in 3 or 6 times). Ekart's shared login is exact on both.
+      if (!LOGIN.test(r.path)) return true
+      const k = JSON.stringify(r)
+      if (seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+    // Sorted by a key-order-free text: Rust's JSON bodies list keys A to Z, TS's as written.
+    .sort((a, b) => canonical(a).localeCompare(canonical(b)))
 }
