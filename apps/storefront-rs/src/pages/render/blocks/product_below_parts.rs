@@ -547,15 +547,26 @@ pub(super) fn clamp_limit(v: Option<&Json>) -> i64 {
 }
 
 pub(super) fn product_grid(p: &Props, cx: Cx<'_>, out: &mut String) {
-    if s(p, "source") != Some("closest") {
-        cx.skip(&format!("BlocksProductGrid:{}", s(p, "source").unwrap_or("collection")));
+    // A collection's products are loaded with the page's blocks (`home_data.rs`); the closest
+    // ones with a product page's.
+    let source = match p.get("source") {
+        None => "collection",
+        Some(v) => v.as_str().unwrap_or("?"),
+    };
+    let collection = source == "collection" && cx.page.content.is_some();
+    if source != "closest" && !collection {
+        cx.skip(&format!("BlocksProductGrid:{source}"));
         return;
     }
-    if cx.page.product.is_none() {
+    if !collection && cx.page.product.is_none() {
         cx.skip("BlocksProductGrid:no-product");
         return;
     }
-    if s(p, "layout").is_some_and(|l| l != "grid") || p.get("evenRows") == Some(&Json::Bool(true)) || p.get("numbered") == Some(&Json::Bool(true)) || n(p, "rowGap").is_some_and(|g| g != 0.0) || p.get("wideColumns").is_some_and(|w| !w.is_null()) {
+    let line = match s(p, "layout") {
+        Some(l @ ("row" | "carousel")) => Some(l),
+        _ => None,
+    };
+    if (line.is_none() && s(p, "layout").is_some_and(|l| l != "grid")) || (line.is_none() && (p.get("evenRows") == Some(&Json::Bool(true)) || p.get("numbered") == Some(&Json::Bool(true)) || n(p, "rowGap").is_some_and(|g| g != 0.0) || p.get("wideColumns").is_some_and(|w| !w.is_null()))) {
         cx.skip("BlocksProductGrid:setting");
         return;
     }
@@ -565,7 +576,8 @@ pub(super) fn product_grid(p: &Props, cx: Cx<'_>, out: &mut String) {
         return;
     }
     let id = s(p, "id").unwrap_or("");
-    let Some(products) = cx.page.chrome.and_then(|c| c.below.related.get(id)) else {
+    let found = if collection { cx.page.content.and_then(|c| c.grids.get(id)) } else { cx.page.chrome.and_then(|c| c.below.related.get(id)) };
+    let Some(products) = found else {
         cx.skip("BlocksProductGrid:not-loaded");
         return;
     };
@@ -586,6 +598,9 @@ pub(super) fn product_grid(p: &Props, cx: Cx<'_>, out: &mut String) {
         _ => "2".into(),
     };
     out.push_str("<div class=\"w-full\">");
-    super::card::product_grid(p.get("content"), products, columns, &phone, gap, n(p, "phoneGap"), None, cx, out);
+    match line {
+        Some(layout) => super::card::product_line(layout, p.get("content"), products, columns, &phone, gap, n(p, "phoneGap"), cx, out),
+        None => super::card::product_grid(p.get("content"), products, columns, &phone, gap, n(p, "phoneGap"), None, cx, out),
+    }
     out.push_str("</div>");
 }

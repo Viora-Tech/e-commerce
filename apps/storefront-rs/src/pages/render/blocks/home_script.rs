@@ -54,6 +54,8 @@ fn walk(items: &[Json], f: &mut Found) {
             Some("KitSlideNumber") => f.numbers = true,
             Some("KitMarquee") if !id.is_empty() && get("followScroll").is_some_and(|v| v.as_bool().unwrap_or(!v.is_null() && v != &json!("") && v != &json!(0))) => f.follow.push(id),
             Some("KitPhotos") => f.photos = true,
+            Some("KitReviewCards" | "KitReviewPhotos" | "KitReviewWrite" | "KitRating") => f.reviews = true,
+            Some("KitUnbox") => f.unbox = true,
             Some("KitSection") if get("stars").is_some_and(|v| v.as_bool().unwrap_or(!v.is_null())) => f.stars = true,
             _ => {}
         }
@@ -78,6 +80,9 @@ struct Found {
     photos: bool,
     follow: Vec<String>,
     stars: bool,
+    /// The Reviews app's blocks with client parts (wall, photo browser, score, review pop-up).
+    reviews: bool,
+    unbox: bool,
 }
 
 const ROUND: &str = "flex size-10 cursor-pointer items-center justify-center rounded-full border-(length:--border-width) border-(--border)! bg-(--background)! text-(--foreground)! shadow-sm";
@@ -160,6 +165,13 @@ const t=l[0]>0?l[0]+'d '+l[1]+'h':l[1]>0?l[1]+'h '+l[2]+'m':l[2]+'m '+pad(l[3])+
     }
     if f.photos {
         js.push_str(r#"for(const ul of document.querySelectorAll('ul:has(>li>button[aria-haspopup=dialog])')){const dlg=ul.nextElementSibling;if(!(dlg instanceof HTMLDialogElement))continue;const tiles=[...ul.querySelectorAll(':scope>li>button')],stage=dlg.children[1],count=dlg.querySelector('[aria-live]');let at=0;const show=i=>{at=(i+tiles.length)%tiles.length;const img=tiles[at].querySelector('img');const big=document.createElement('img');big.src=img?.currentSrc||img?.src||'';big.alt=img?.alt||'';big.className='max-h-full max-w-full object-contain';stage.replaceChildren(big);count.textContent=(at+1)+' / '+tiles.length};tiles.forEach((t,i)=>t.addEventListener('click',()=>{show(i);dlg.showModal()}));dlg.querySelector('[aria-label=Close]')?.addEventListener('click',()=>dlg.close());dlg.querySelector('[aria-label="Previous photo"]')?.addEventListener('click',()=>show(at-1));dlg.querySelector('[aria-label="Next photo"]')?.addEventListener('click',()=>show(at+1));dlg.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')show(at-1);if(e.key==='ArrowRight')show(at+1)});dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close()})}"#);
+    }
+    if f.reviews {
+        js.push_str(include_str!("reviews_script.js").trim_end());
+    }
+    if f.unbox {
+        js.push_str(include_str!("unbox_script.js").trim_end());
+        js.push(';');
     }
     if js.is_empty() {
         js

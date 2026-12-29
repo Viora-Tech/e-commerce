@@ -414,3 +414,17 @@ single blocks): 99 byte-equal, 9 handed back; `cargo test pages::` 132 passed. S
 "Waimers native v2": the home page (Product blocks `blocks:KitProduct`, the hero's own-product
 card, a collection product grid in the tabs, reviews, Orbit, Unbox) and page.about (Rating, Review
 cards). Details: `docs/handoff/changes/2026-12-29-rust-blocks-home.md`.
+
+## Blocks theme pages (29 Dec: reviews, Orbit, Unbox, own-product cards, later pieces)
+
+New writers: the Reviews app's Rating, Review cards (grid, row, wall), Reviewers, Review photos
+and Write a review (`blocks/kit_reviews.rs`, data as React's server loader in
+`kit_reviews_data.rs`, browser parts in `reviews_script.js`); Orbit, Orbit item, Unbox and Unbox
+box (`blocks/kit_orbit.rs`, `unbox_script.js`); collection product grids on home and plain pages
+with the row and carousel layouts; a Product card with its own product. Later pieces: a page sent
+by `STOREFRONT_RS_PAGES` asks Rust for its tabs and slides (`?_later=`, `pages/later_piece.rs`)
+instead of handing back; same URL, so no proxy change. Proof: 166 generated cases, 165 byte-equal,
+1 handed back (a test grid with no card); `cargo test --bin storefront-rs` 303 passed. Still Next's
+on "Waimers native v2": the home page, because its 7 Product blocks name real products
+(`blocks:KitProduct:product`, product page scope not ported). page.about should be fully Rust
+(no whole-page run). Details: `docs/handoff/changes/2026-12-29-rust-blocks-home2.md`.

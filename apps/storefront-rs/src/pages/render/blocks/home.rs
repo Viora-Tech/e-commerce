@@ -807,7 +807,7 @@ pub(super) fn later_children(content: Option<&Json>, first: usize, cx: Cx<'_>, o
         }
         let id = item.pointer("/props/id").and_then(Json::as_str);
         if i >= first && id.is_some() && holds_products(item, cx) {
-            later_place(cx, out);
+            later_place(cx, id.unwrap_or(""), out);
             continue;
         }
         super::draw(item, cx, out);
@@ -816,8 +816,13 @@ pub(super) fn later_children(content: Option<&Json>, first: usize, cx: Cx<'_>, o
 
 /// `KitLaterPiece`: the kept place of a block that comes later. Its piece is drawn by Next's
 /// server action (not ported), so the page hands back.
-pub(super) fn later_place(cx: Cx<'_>, out: &mut String) {
-    cx.skip("later-piece");
+pub(super) fn later_place(cx: Cx<'_>, id: &str, out: &mut String) {
+    // A page Rust drew asks Rust for its pieces (`pages/later_piece.rs`); otherwise React's page
+    // asks Next's server action, so the page is Next's.
+    match cx.page.content.filter(|c| c.rs_pieces) {
+        Some(c) => c.later_ids.borrow_mut().push(id.to_string()),
+        None => cx.skip("later-piece"),
+    }
     out.push_str("<div data-kit-later=\"waiting\" aria-busy=\"true\" class=\"min-w-0 grid-cols-[minmax(0,1fr)] [&amp;:not([hidden])]:grid\"><span class=\"block min-h-24 rounded-(--radius) bg-(--muted) motion-safe:animate-pulse\"></span></div>");
 }
 

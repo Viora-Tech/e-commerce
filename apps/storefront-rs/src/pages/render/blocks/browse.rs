@@ -256,7 +256,7 @@ const PAGES_SQUARE: Pages = Pages {
 // ---- small helpers ----
 
 /// `n.toLocaleString('en-IN')` for a whole number: Indian digit groups (`1,23,456`).
-fn en_in(v: f64) -> String {
+pub(super) fn en_in(v: f64) -> String {
     if !v.is_finite() || v.fract() != 0.0 || v.abs() >= 1e15 {
         return num(v);
     }

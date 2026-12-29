@@ -308,30 +308,40 @@ fn product_href(p: &CardProduct) -> String {
 /// `BlocksProductCard` → `BlocksCardRoot`: the grid cell's product (a card with its own product
 /// handle is handed back: it would load its product).
 fn product_card(_kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
-    if s(p, "productHandle").is_some_and(|h| !h.trim().is_empty()) {
-        cx.skip("BlocksProductCard:own-product");
-        return;
-    }
     // A card saved as the fixed card (`migrateCard`) is rebuilt by Next.
     if p.contains_key("showBadge") || p.contains_key("showVendor") {
         cx.skip("BlocksProductCard:legacy");
         return;
     }
+    // A card with a product of its own draws that product (`resolved`, loaded on the home and
+    // plain pages: `home_data`); none found draws nothing. Elsewhere Next loads it.
+    let own = if s(p, "productHandle").is_some_and(|h| !h.trim().is_empty()) {
+        let loaded = cx.page.content.and_then(|c| c.grids.get(s(p, "id").unwrap_or("")));
+        let Some(found) = loaded else {
+            cx.skip("BlocksProductCard:own-product");
+            return;
+        };
+        let Some(product) = found.first() else { return };
+        Some(product)
+    } else {
+        None
+    };
     let (Some(ratio), Some(radius), Some(layout)) = (s(p, "ratio"), s(p, "radius"), s(p, "layout")) else {
         cx.skip("BlocksProductCard:setting");
         return;
     };
-    let Some(parent) = cx.card else { return };
+    let parent_sizes = cx.card.map_or(SIZES_DEFAULT, |c| c.sizes.as_str());
+    let Some(product) = own.or(cx.card.map(|c| c.product)) else { return };
     let even = yes(p, "even");
     let over = layout == "over";
     let boxed = yes(p, "boxed") && !over;
     let scope = Scope {
-        product: parent.product,
+        product,
         in_card: true,
         ratio: ratio.to_string(),
         radius: radius.to_string(),
         boxed,
-        sizes: parent.sizes.clone(),
+        sizes: parent_sizes.to_string(),
     };
     let class = format!(
         "{CARD_ROOT}{}{} {}",
@@ -362,7 +372,7 @@ fn product_card(_kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
 fn picture(img: &Media, alt: &str, sizes: &str, aria_hidden: bool, hover_only: bool) -> String {
     let attr = super::html::attr;
     let tag = |src: &str| format!("<img{}{}{}{}{}/>", attr("src", Some(src)), attr("alt", Some(alt)), " loading=\"lazy\"", attr("sizes", Some(sizes)), if aria_hidden { " aria-hidden=\"true\"" } else { "" });
-    let touch = if hover_only { "<source media=\"(hover: none), (pointer: coarse)\" srcset=\"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7\"/>".to_string() } else { String::new() };
+    let touch = if hover_only { "<source media=\"(hover: none), (pointer: coarse)\" srcSet=\"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7\"/>".to_string() } else { String::new() };
     let variants = img.variants.as_ref().and_then(Json::as_object).filter(|v| !v.is_empty());
     let Some(v) = variants else {
         if hover_only {
@@ -391,7 +401,7 @@ fn picture(img: &Media, alt: &str, sizes: &str, aria_hidden: bool, hover_only: b
     let fallback = ws.last().and_then(|(_, k)| v.get(*k)).and_then(|x| x.get("webp")).and_then(Json::as_str);
     let src = if original.is_some() { img.url.as_str() } else { fallback.unwrap_or(&img.url) };
     format!(
-        "<picture style=\"display:contents\">{touch}<source type=\"image/avif\" srcset=\"{}\"{}/><source type=\"image/webp\" srcset=\"{}\"{}/>{}</picture>",
+        "<picture style=\"display:contents\">{touch}<source type=\"image/avif\" srcSet=\"{}\"{}/><source type=\"image/webp\" srcSet=\"{}\"{}/>{}</picture>",
         esc(&set("avif")),
         attr("sizes", Some(sizes)),
         esc(&set("webp")),
@@ -944,6 +954,49 @@ pub fn product_grid(content: Option<&Json>, products: &[CardProduct], columns: f
             sizes: sizes.clone(),
         };
         out.push_str("<div class=\"flex min-w-0 flex-col\">");
+        slot(content, "div", Some("contents"), None, cx.with_card(&scope), out);
+        out.push_str("</div>");
+    }
+    out.push_str("</div>");
+}
+
+/// `BlocksProductGrid`'s `carousel` and `row` layouts: one sideways row of the same cells (no
+/// row gap, even rows, numbers or wide columns there).
+#[allow(clippy::too_many_arguments)]
+pub fn product_line(layout: &str, content: Option<&Json>, products: &[CardProduct], columns: f64, phone_columns: &str, gap: f64, phone_gap: Option<f64>, cx: Cx<'_>, out: &mut String) {
+    if products.is_empty() {
+        return;
+    }
+    if !columns.is_finite() || !gap.is_finite() {
+        cx.skip("BlocksProductGrid:setting");
+        return;
+    }
+    let cols = js_round(columns).clamp(2.0, 6.0) as i64;
+    let carousel_phone = phone_columns == "carousel";
+    let phone_number = { let t = phone_columns.trim(); if t.is_empty() { 0.0 } else { t.parse::<f64>().unwrap_or(f64::NAN) } };
+    let phone: i64 = if !carousel_phone && phone_number == 1.0 { 1 } else { 2 };
+    let mut style = Style::new();
+    style.put("--grid-gap", &format!("{}rem", num(gap.min(96.0) / 16.0)));
+    if let Some(pg) = phone_gap {
+        style.put("--grid-phone-gap", &format!("{}rem", num(pg.min(96.0).max(0.0) / 16.0)));
+    }
+    let sizes = sizes_for(cols, if carousel_phone { 10.0 / 7.0 } else { phone as f64 });
+    let (slot_name, track, item) = if layout == "carousel" {
+        let basis = match cols {
+            2 => "basis-[80%] md:basis-[calc((100%-var(--grid-gap))/2)]",
+            3 => "basis-[70%] md:basis-[calc((100%-2*var(--grid-gap))/3)]",
+            4 => "basis-[70%] md:basis-[calc((100%-2*var(--grid-gap))/3)] lg:basis-[calc((100%-3*var(--grid-gap))/4)]",
+            5 => "basis-[70%] md:basis-[calc((100%-2*var(--grid-gap))/3)] lg:basis-[calc((100%-4*var(--grid-gap))/5)]",
+            _ => "basis-[60%] md:basis-[calc((100%-3*var(--grid-gap))/4)] lg:basis-[calc((100%-5*var(--grid-gap))/6)]",
+        };
+        ("product-carousel", "flex snap-x snap-mandatory gap-(--grid-gap) overflow-x-auto overscroll-x-contain pb-2 [scrollbar-width:thin]".to_string(), format!("shrink-0 snap-start {basis}"))
+    } else {
+        ("product-row", "flex snap-x snap-mandatory gap-(--grid-gap) overflow-x-auto overscroll-x-contain pb-4! [scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]".to_string(), "max-w-80 min-w-[11.25rem] flex-[1_0_11.25rem] snap-start".to_string())
+    };
+    out.push_str(&format!("<div data-slot=\"{slot_name}\" class=\"{}\"{}>", esc(&track), style.attr()));
+    for product in products {
+        let scope = Scope { product, in_card: false, ratio: "square".into(), radius: "theme".into(), boxed: false, sizes: sizes.clone() };
+        out.push_str(&format!("<div class=\"{}\">", esc(&item)));
         slot(content, "div", Some("contents"), None, cx.with_card(&scope), out);
         out.push_str("</div>");
     }

@@ -92,8 +92,15 @@ pub struct Content {
     pub inject: HashMap<String, super::Props>,
     /// `metadata.loadLater` is set: slides and tabs that hold products load later (home, plain pages).
     pub later: bool,
+    /// A Product grid's collection products, by block id (`gridProducts`, `home_data.rs`).
+    pub grids: HashMap<String, Vec<CardProduct>>,
     /// The post a `KitPosts` cell is drawing (`KitPostProvider`), for its Post text blocks.
     pub post: std::cell::RefCell<Option<Json>>,
+    /// The page came through `STOREFRONT_RS_PAGES` (`x-rs-page`), so its later pieces are asked of
+    /// Rust (`pages/later_piece.rs`) instead of handing the page back.
+    pub rs_pieces: bool,
+    /// The ids of the later places drawn, in page order (for the page script).
+    pub later_ids: std::cell::RefCell<Vec<String>>,
 }
 
 /// `BlocksCartView` of an empty cart: no lines, nothing counted, so nothing else is read.

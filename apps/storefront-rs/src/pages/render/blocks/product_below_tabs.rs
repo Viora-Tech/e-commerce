@@ -138,8 +138,8 @@ pub(super) fn kit_tabs(p: &Props, cx: Cx<'_>, out: &mut String) {
         if hidden(tab) {
             continue;
         }
-        if later && i >= 1 && tab.pointer("/props/id").and_then(Json::as_str).is_some() && super::home::holds_products(tab, cx) {
-            super::home::later_place(cx, out);
+        if let Some(id) = tab.pointer("/props/id").and_then(Json::as_str).filter(|_| later && i >= 1 && super::home::holds_products(tab, cx)) {
+            super::home::later_place(cx, id, out);
             continue;
         }
         let mut tab = tab.clone();

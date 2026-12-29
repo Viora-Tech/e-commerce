@@ -28,13 +28,22 @@ const config = createBlocksConfig(async () => [], {} as never, [], new Set<strin
 const components = config.components as never
 
 type Item = Record<string, unknown> & { type: string; props: Record<string, unknown> }
-type Meta = { inject?: Record<string, Record<string, unknown>>; later?: boolean }
+type Meta = { inject?: Record<string, Record<string, unknown>>; later?: boolean; grids?: Record<string, unknown[]> }
 
 /** Puts each block's resolved props in place, as `resolveAllData` does. */
 function withResolved(item: Item, meta: Meta): Item {
   const props = { ...item.props }
   const extra = meta.inject?.[String(props.id ?? '')]
   if (extra) Object.assign(props, extra)
+  // KitTabs' own resolveData (labels from the Tab blocks, rows on a phone): synchronous.
+  if (item.type === 'KitTabs') {
+    const tabs = (components as unknown as Record<string, { resolveData?: (a: { props: unknown }, b: unknown) => { props: Record<string, unknown> } }>).KitTabs
+    if (tabs?.resolveData) Object.assign(props, tabs.resolveData({ props }, { changed: {}, metadata: {} }).props)
+  }
+  const grid = meta.grids?.[String(props.id ?? '')]
+  if (item.type === 'BlocksProductGrid' && grid)
+    Object.assign(props, { resolved: grid, hasCard: Array.isArray(props.content) && props.content.length > 0 })
+  if (item.type === 'BlocksProductCard' && grid) Object.assign(props, { resolved: grid[0] ?? null })
   for (const [k, v] of Object.entries(props))
     if (Array.isArray(v) && v.every((c) => c && typeof c === 'object' && 'type' in c && 'props' in c))
       props[k] = v.map((c) => withResolved(c as Item, meta))
@@ -81,6 +90,58 @@ const shown = (n: number, num: string) => ({
   number: num,
 })
 
+/** Published reviews as `storeWidgetReviews` gives them (`StoreReviewCard`). */
+function storeReviews(k: number) {
+  return Array.from({ length: k }, (_, i) => ({
+    id: `r${i}`,
+    rating: 5 - (i % 3),
+    title: i % 4 === 3 ? '' : `Review <${i}> & "more"`,
+    body: `Body of review ${i}. It's great & fast.`,
+    name: i === 2 ? 'Customer' : `Ä${i}name S.`,
+    verified: i % 2 === 0,
+    createdAt: '2026-12-01T10:00:00.000Z',
+    product: i % 3 === 1 ? null : { title: `Product ${i} & co`, handle: `product-${i}` },
+    photos: i % 2 === 0 ? [`/m/rv${i}-w1280.webp`, `/m/rv${i}b.webp`] : [],
+    photoSets: i % 2 === 0 ? (i === 0 ? ['/m/rv0-w640.webp 640w, /m/rv0-w1280.webp 1280w', undefined] : [undefined, undefined]) : [],
+  }))
+}
+
+/** Card products as `listCardProducts` gives them. */
+function cardProducts(k: number, from = 0) {
+  return Array.from({ length: k }, (_, j) => {
+    const i = j + from
+    return {
+      id: `p${i}`,
+      handle: `prod-${i}`,
+      title: `Product ${i} & "co"`,
+      vendor: 'Brand',
+      productType: 'Mouse',
+      pricePaise: 499900 + i * 100,
+      mrpPaise: i % 2 ? 599900 : null,
+      available: i % 4 === 3 ? 0 : 5,
+      images: i % 5 === 4 ? [] : [{ url: `/m/p${i}.jpg`, alt: i % 2 ? `Alt ${i}` : null }, { url: `/m/p${i}b.jpg`, alt: null }],
+      quickAddVariantId: `v${i}`,
+      createdAt: '2026-01-01T00:00:00.000Z',
+    }
+  })
+}
+
+/** The collection grids' products (`gridProducts`), by block id. */
+function gridsFor(items: Item[]): Record<string, unknown[]> {
+  const grids: Record<string, unknown[]> = {}
+  let n = 0
+  for (const b of blocksOf(items))
+    if (b.type === 'BlocksProductGrid' && (b.props.source ?? 'collection') === 'collection') {
+      n += 1
+      grids[String(b.props.id)] = cardProducts(n === 2 ? 0 : 3 + n, n)
+    } else if (b.type === 'BlocksProductCard' && typeof b.props.productHandle === 'string' && b.props.productHandle.trim()) {
+      // A card with its own product: the one found (`loadProduct`).
+      n += 1
+      grids[String(b.props.id)] = cardProducts(1, n)
+    }
+  return grids
+}
+
 /** What the loaders hand each block of the real templates. */
 function injectFor(items: Item[]): Record<string, Record<string, unknown>> {
   const inject: Record<string, Record<string, unknown>> = {}
@@ -99,10 +160,15 @@ function injectFor(items: Item[]): Record<string, Record<string, unknown>> {
     if (b.type === 'KitPosts') inject[id] = { resolved: [shown(1, '01'), shown(2, '02'), shown(3, '10'), shown(4, '')] }
     if (b.type === 'KitStockCount') inject[id] = { total: 40 + n }
     if (b.type === 'KitProduct') inject[id] = { resolved: null }
-    // The Reviews app's blocks are not ported (the page hands back): nothing published.
-    if (b.type === 'KitReviewCards' || b.type === 'KitReviewPhotos') inject[id] = { reviews: [] }
-    if (b.type === 'KitReviewers') inject[id] = { reviews: [], total: 0 }
-    if (b.type === 'KitRating' && b.props.source !== 'fixed') inject[id] = { rating: 0, count: 0 }
+    if (b.type === 'KitOrbitItem') {
+      const p = cardProducts(1, n)[0]
+      inject[id] = { resolved: n % 7 === 3 ? null : { handle: p.handle, title: p.title, images: n % 2 ? p.images.map((im) => ({ ...im, variants })) : p.images } }
+    }
+    // The Reviews app's published reviews (`loadReviews`), as the Rust loader hands them.
+    if (b.type === 'KitReviewCards') inject[id] = { reviews: storeReviews(6) }
+    if (b.type === 'KitReviewPhotos') inject[id] = { reviews: storeReviews(4).filter((r) => r.photos.length) }
+    if (b.type === 'KitReviewers') inject[id] = { reviews: storeReviews(6), total: 1234 }
+    if (b.type === 'KitRating' && b.props.source !== 'fixed') inject[id] = { rating: 4.7, count: 1234 }
   }
   return inject
 }
@@ -118,9 +184,10 @@ const cases: { name: string; item: Item; meta: Meta }[] = []
 const add = (name: string, item: Item, meta: Meta = {}) => cases.push({ name, item, meta })
 
 const homeInject = injectFor(home)
-home.forEach((s, i) => add(`home-${i}`, s, { inject: homeInject, later: true }))
+const homeGrids = gridsFor(home)
+home.forEach((s, i) => add(`home-${i}`, s, { inject: homeInject, later: true, grids: homeGrids }))
 const aboutInject = injectFor(about)
-about.forEach((s, i) => add(`about-${i}`, s, { inject: aboutInject, later: true }))
+about.forEach((s, i) => add(`about-${i}`, s, { inject: aboutInject, later: true, grids: gridsFor(about) }))
 
 // ---- Badge ----
 for (const variant of ['default', 'secondary', 'outline', 'pill', 'neutral', 'success', 'accent', 'nope'])
@@ -248,6 +315,68 @@ const photo = (n: number, alt = '') => ({ photo: { url: `/m/ph${n}.jpg`, alt, ..
 add('photos-even', one('KitPhotos', { layout: 'even', photos: [photo(1, 'First'), photo(2), { photo: { url: '', alt: '' } }] }))
 add('photos-one', one('KitPhotos', { photos: [photo(3, ' Alt ')] }))
 add('photos-none', one('KitPhotos', { photos: [] }))
+
+// ---- Orbit, Unboxing, Product pieces ----
+const place = (id: string, resolved: unknown) => one('KitOrbitItem', { id, resolved })
+const pp = cardProducts(3)
+add('orbit', one('KitOrbit', { seconds: 5, phoneGrid: true }, [place('o1', { handle: pp[0]?.handle, title: pp[0]?.title, images: pp[0]?.images }), place('o2', null), text('Middle')]))
+add('orbit-plain', one('KitOrbit', { seconds: 'x' }, [place('o3', { handle: 'h', title: 'T & t', images: [{ url: '/m/o.jpg', alt: '', variants }] })]))
+add('orbit-item-none', place('o4', { handle: 'h', title: 'T', images: [] }))
+add('unbox', one('KitUnbox', { length: 9 }, [text('Before'), one('KitUnboxBox', { id: 'ub1', tag: ' Gift & more ', mark: { url: '/m/mark.png', alt: 'x' }, grey: true }, []), text('After')]))
+add('unbox-plain', one('KitUnbox', { length: 0 }, [one('KitUnboxBox', { id: 'ub2', ribbon: false, tag: '' }, [])]))
+add('product-none', one('KitProduct', { productHandle: '', resolved: null }, [text('x')]))
+add('product-picture-alone', one('KitProductPicture', {}))
+add('product-link-alone', one('KitProductLink', {}))
+const gridCard = one('BlocksProductCard', { id: 'gc', gap: 0, even: true, boxed: true, ratio: 'square', layout: 'below', radius: 'theme', productHandle: '' }, [
+  one('BlocksCardImage', { id: 'gci' }),
+  one('BlocksCardTitle', { id: 'gct' }),
+  one('BlocksCardPrice', { id: 'gcp' }),
+])
+add('grid-collection', one('BlocksProductGrid', { id: 'gcol', source: 'collection', collectionHandle: 'mice', limit: 8, columns: 4, phoneColumns: '2', gap: 16, rowGap: 0, phoneGap: 8, layout: 'grid', evenRows: false }, [gridCard]), { grids: { gcol: cardProducts(5) } })
+for (const layout of ['row', 'carousel'])
+  for (const columns of [2, 4, 6])
+    add(`grid-${layout}-${columns}`, one('BlocksProductGrid', { id: `g${layout}${columns}`, source: 'collection', collectionHandle: 'mice', limit: 8, columns, phoneColumns: columns === 2 ? '1' : 'carousel', gap: 20, rowGap: 12, evenRows: true, numbered: true, layout }, [gridCard]), { grids: { [`g${layout}${columns}`]: cardProducts(4) } })
+// A later piece (`?_later=`) is the block drawn on its own without later loading.
+home.forEach((s, i) => {
+  if (/"Kit(Tabs|Carousel)"/.test(JSON.stringify(s))) add(`home-piece-${i}`, s, { inject: homeInject, grids: homeGrids })
+})
+add('card-own', one('BlocksProductCard', { id: 'cown', productHandle: 'x', ratio: 'portrait', radius: 'theme', layout: 'over', gap: 8, even: true }, gridCard.props.content as Item[]), { grids: { cown: cardProducts(1, 7) } })
+add('card-own-none', one('BlocksProductCard', { id: 'cown2', productHandle: 'x', ratio: 'square', radius: 'theme', layout: 'below' }, []), { grids: { cown2: [] } })
+add('grid-collection-empty', one('BlocksProductGrid', { id: 'gcol2', collectionHandle: '' }, [gridCard]), { grids: { gcol2: [] } })
+
+// ---- Reviews ----
+const withReviews = (type: string, props: Record<string, unknown>, k = 5) => one(type, { reviews: storeReviews(k), ...props })
+for (const size of ['small', 'big', 'huge', 'large'])
+  for (const center of [false, true])
+    add(`rating-${size}-${center ? 'c' : 'l'}`, one('KitRating', { size, alignment: center ? 'center' : 'left', rating: 4.66, count: 123456 }))
+add('rating-one', one('KitRating', { rating: 3.25, count: 1, showNumber: false }))
+add('rating-text', one('KitRating', { rating: 5, count: 42, countText: 'Loved by [count] players & more' }))
+add('rating-nocount', one('KitRating', { rating: 4.8, count: 0 }))
+add('rating-zero', one('KitRating', { rating: 0, count: 9 }))
+add('rating-big-plain', one('KitRating', { size: 'big', rating: 2.74, count: 3, showNumber: false, showCount: false }))
+for (const part of ['number', 'stars', 'all'])
+  add(`rating-huge-${part}`, one('KitRating', { size: 'huge', part, rating: 4.9, count: 77, countText: 'From [count] reviews' }))
+add('rating-huge-nonumber', one('KitRating', { size: 'huge', rating: 4.9, count: 0, showNumber: false }))
+add('cards-grid', withReviews('KitReviewCards', { showPhoto: true }))
+add('cards-grid-2', withReviews('KitReviewCards', { columns: 2, showProduct: false }))
+add('cards-grid-9', withReviews('KitReviewCards', { columns: 9 }))
+add('cards-row', withReviews('KitReviewCards', { layout: 'row', showPhoto: true }))
+add('cards-empty', one('KitReviewCards', { reviews: [] }))
+add('wall', withReviews('KitReviewCards', { layout: 'wall', speed: 70, raised: true, showPhoto: true }, 6))
+add('wall-one', withReviews('KitReviewCards', { layout: 'wall', speed: 500 }, 1))
+add('wall-plain', withReviews('KitReviewCards', { layout: 'wall', showProduct: false }, 3))
+add('reviewers', withReviews('KitReviewers', { total: 40, alignment: 'left' }, 6))
+add('reviewers-center', withReviews('KitReviewers', { total: 2 }, 3))
+add('reviewers-none', one('KitReviewers', { reviews: [], total: 0 }))
+add('photos-browser', withReviews('KitReviewPhotos', { limit: 3, raised: true, seconds: 8 }, 6))
+add('photos-browser-plain', withReviews('KitReviewPhotos', { address: 'waimers.in/reviews' }, 3))
+add('photos-browser-long', withReviews('KitReviewPhotos', { seconds: 99 }, 2))
+add('photos-browser-none', withReviews('KitReviewPhotos', {}, 0))
+add('write', one('KitReviewWrite', {}))
+add('write-raised', one('KitReviewWrite', { variant: 'raised', phoneFull: true, caps: true, title: '', note: '' }))
+add('write-line', one('KitReviewWrite', { variant: 'line', label: 'Review <it>' }))
+add('write-odd', one('KitReviewWrite', { variant: 'nope', placeholder: '' }))
+add('write-blank', one('KitReviewWrite', { label: '  ' }))
 
 writeFileSync(out, JSON.stringify(cases.map((c) => ({ ...c, html: draw(c.item, c.meta) })), null, 1))
 console.log(`${cases.length} cases`)
