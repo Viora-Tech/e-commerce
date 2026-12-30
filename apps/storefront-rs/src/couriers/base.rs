@@ -259,6 +259,7 @@ pub fn route(url: &str) -> (String, Option<String>) {
 /// A request to a courier: method, URL (rerouted to the fake in tests).
 pub fn request(method: reqwest::Method, url: &str) -> reqwest::RequestBuilder {
     let (to, host) = route(url);
+    crate::net_guard::check(&to);
     let b = http().request(method, to);
     match host {
         Some(h) => b.header("x-courier-host", h),

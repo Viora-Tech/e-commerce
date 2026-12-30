@@ -54,7 +54,9 @@ function withResolved(item: Item, meta: Meta): Item {
 
 function draw(item: Item, meta: Meta): string {
   // A product page's product (`metadata.product`, which Product information reads).
-  const metadata = { loadLater: meta.later ? async () => ({}) : undefined, product: meta.pageProduct }
+  // On a product page the storefront hands the delivery checker its PIN code check (`appBlockContext`).
+  const appBlockContext = meta.pageProduct ? { deliveryChecker: { estimate: async () => ({ ok: false, error: '' }) } } : undefined
+  const metadata = { loadLater: meta.later ? async () => ({}) : undefined, product: meta.pageProduct, appBlockContext }
   const puck = { metadata, isEditing: false, renderDropZone: () => null, dragRef: null }
   return renderToString(renderBlock(withResolved(item, meta) as never, components as never, puck) as never)
 }
@@ -289,6 +291,14 @@ described('long-clamp', doc(para(long), para('Tail.')), { clamp: true })
 described('plain-text', 'Just text & more', { clamp: true })
 described('none', null)
 described('empty-root', doc())
+
+// ---- Delivery estimate, on a product page ----
+const delivered = (name: string, props: Record<string, unknown>) =>
+  add(`delivery-${name}`, one('BlocksMainProduct', { ...defaults('BlocksMainProduct'), content: [of('BlocksDeliveryEstimate', props)] }), { pageProduct: detailWith(null) })
+delivered('default', {})
+delivered('own', { heading: 'When does it <arrive> & "how"' })
+delivered('blank', { heading: '' })
+delivered('auto', { width: 'auto', align: 'center' })
 
 writeFileSync(out, JSON.stringify(cases.map((c) => ({ ...c, html: draw(c.item, c.meta) })), null, 1))
 console.log(`${cases.length} cases`)

@@ -214,8 +214,18 @@ pub fn profiles_threshold(profiles: &[(String, Vec<&HintZone>)], general: &str, 
     Some(threshold)
 }
 
-/// `shippingHint`: null under the Delivery options app, else `productShippingHintFor`.
-async fn shipping_hint(tx: &Tx<'_>, installed: &[String], product: Uuid) -> Result<Option<(bool, Option<f64>)>, AnyErr> {
+/// Whose lines the free-shipping hint reads: one product's variants (`productShippingHintFor`)
+/// or a cart's lines (`cartShippingHintFor`).
+#[derive(Clone, Copy, Debug)]
+pub enum HintFor {
+    Product(Uuid),
+    Cart(Uuid),
+}
+
+/// `shippingHint`: null under the Delivery options app (the cart page reads that as
+/// `{ charged: true, freeAbovePaise: null }`), else `productShippingHintFor` /
+/// `cartShippingHintFor`.
+pub async fn shipping_hint(tx: &Tx<'_>, installed: &[String], of: HintFor) -> Result<Option<(bool, Option<f64>)>, AnyErr> {
     if installed.iter().any(|a| a == DELIVERY_OPTIONS_APP_ID) {
         let rows = tx.query(r#"select "config", "name" from "delivery_option" limit 500"#, &[]).await?;
         let on = |r: &tokio_postgres::Row| crate::actions::checkout::delivery_db::option_row_enabled(&r.get::<_, Option<Json>>(0).unwrap_or(Json::Null), &r.get::<_, String>(1));
@@ -273,25 +283,38 @@ async fn shipping_hint(tx: &Tx<'_>, installed: &[String], product: Uuid) -> Resu
     if !by_profile.iter().any(|p| !p.1.is_empty()) {
         return Ok(Some((false, None)));
     }
-    let lines = tx
-        .query(
-            r#"select "variant"."id", "product"."is_gift_card", "variant"."requires_shipping" from "variant" inner join "product" on "product"."id" = "variant"."product_id" where "variant"."product_id" = $1 limit 500"#,
-            &[&product],
-        )
-        .await?;
-    let shipped: Vec<Uuid> = lines.iter().filter(|r| !r.get::<_, bool>(1) && r.get::<_, Option<bool>>(2) != Some(false)).map(|r| r.get(0)).collect();
+    // (variant, product, gift card, requires shipping) of each line.
+    let lines = match of {
+        HintFor::Product(product) => {
+            tx.query(
+                r#"select "variant"."id", "variant"."product_id", "product"."is_gift_card", "variant"."requires_shipping" from "variant" inner join "product" on "product"."id" = "variant"."product_id" where "variant"."product_id" = $1 limit 500"#,
+                &[&product],
+            )
+            .await?
+        }
+        HintFor::Cart(cart) => {
+            tx.query(
+                r#"select "cart_line"."variant_id", "variant"."product_id", "product"."is_gift_card", "variant"."requires_shipping" from "cart_line" inner join "variant" on "variant"."id" = "cart_line"."variant_id" inner join "product" on "product"."id" = "variant"."product_id" where "cart_line"."cart_id" = $1 limit 500"#,
+                &[&cart],
+            )
+            .await?
+        }
+    };
+    let shipped: Vec<(Uuid, Uuid)> = lines.iter().filter(|r| !r.get::<_, bool>(2) && r.get::<_, Option<bool>>(3) != Some(false)).map(|r| (r.get(0), r.get(1))).collect();
     if !lines.is_empty() && shipped.is_empty() {
         return Ok(Some((false, None)));
     }
     // `lineProfiles`: the variant's own placement, then the product's, then General.
     let mut ids: Vec<String> = vec![];
     if !shipped.is_empty() {
-        let by_product = tx.query(r#"select "profile_id" from "shipping_profile_product" where "product_id" = $1 limit 50"#, &[&product]).await?;
-        let by_variant = tx.query(r#"select "variant_id", "profile_id" from "shipping_profile_variant" where "variant_id" = any($1) limit 5000"#, &[&shipped]).await?;
-        let product_profile = by_product.last().map(|r| r.get::<_, Uuid>(0).to_string());
-        for v in &shipped {
+        let products: Vec<Uuid> = shipped.iter().map(|s| s.1).collect();
+        let variants: Vec<Uuid> = shipped.iter().map(|s| s.0).collect();
+        let by_product = tx.query(r#"select "product_id", "profile_id" from "shipping_profile_product" where "product_id" = any($1) limit 5000"#, &[&products]).await?;
+        let by_variant = tx.query(r#"select "variant_id", "profile_id" from "shipping_profile_variant" where "variant_id" = any($1) limit 5000"#, &[&variants]).await?;
+        for (v, p) in &shipped {
             let own = by_variant.iter().rev().find(|r| r.get::<_, Uuid>(0) == *v).map(|r| r.get::<_, Uuid>(1).to_string());
-            let id = own.or_else(|| product_profile.clone()).unwrap_or_else(|| general.clone());
+            let product_profile = by_product.iter().rev().find(|r| r.get::<_, Uuid>(0) == *p).map(|r| r.get::<_, Uuid>(1).to_string());
+            let id = own.or(product_profile).unwrap_or_else(|| general.clone());
             if !ids.contains(&id) {
                 ids.push(id);
             }
@@ -312,7 +335,7 @@ pub async fn product_deals(
         return Ok(None);
     }
     let (rows, collections) = if s.discounts { (candidates(tx, &s.code_ids).await?, product_collections(tx, product).await?) } else { (vec![], vec![]) };
-    let shipping = if s.free_shipping { shipping_hint(tx, installed, product).await? } else { None };
+    let shipping = if s.free_shipping { shipping_hint(tx, installed, HintFor::Product(product)).await? } else { None };
     let deals = Deals {
         upi: upi.filter(|u| s.payment && u.1 < 0.0).map(|(k, v)| (k.to_string(), v)),
         bank_offers: if s.payment { s.bank_offers.clone() } else { vec![] },

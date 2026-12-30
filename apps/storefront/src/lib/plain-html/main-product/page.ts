@@ -18,6 +18,7 @@ import { shareImageUrl } from '../../share-image'
 import { storeRead } from '../../store-cache'
 import { BREAKS_CSS } from './breaks'
 import { MAIN_PRODUCT_CSS } from './css'
+import { DELIVERY_CSS } from './delivery'
 import { EMI_CSS } from './emi'
 import type { MainProductLoad } from './load'
 
@@ -74,7 +75,7 @@ export async function productSeo(
     `<meta name="${esc(name)}" content="${esc(content)}">`
   const extraHead = [
     // The Quantity breaks cards' and the EMI widget's rules only where the box draws them.
-    `<style>${MAIN_PRODUCT_CSS}${loaded.breaks ? BREAKS_CSS : ''}${loaded.emi ? EMI_CSS : ''}</style>`,
+    `<style>${MAIN_PRODUCT_CSS}${loaded.breaks ? BREAKS_CSS : ''}${loaded.emi ? EMI_CSS : ''}${loaded.input.settings.showDeliveryEstimate ? DELIVERY_CSS : ''}</style>`,
     `<link rel="alternate" type="text/markdown" href="${esc(`${origin}${canonical}.md`)}">`,
     ...(price != null
       ? [

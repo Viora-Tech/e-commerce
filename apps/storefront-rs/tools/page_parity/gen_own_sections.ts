@@ -182,11 +182,19 @@ const PIECES: Record<string, string> = {
   collections: extract(all, prefixes('section-collection', 'page-width', 'collection', 'collection-list', 'text-body')),
   notFound: extract(all, prefixes('not-found', 'empty-state', 'page-width', 'btn')),
   // Rust only (Next draws these pages with React): the search page's own parts (its listing
-  // takes the collection piece too) and the empty cart.
+  // takes the collection piece too) and the cart, empty or with its lines, code field and summary.
   search:
     extract(all, prefixes('page-width', 'section-title', 'search-page', 'visually-hidden', 'btn', 'h4', 'text-body', 'text-small')) +
     (await utilities(join(rsOwnDir, 'search.rs'))),
-  cart: extract(all, prefixes('section-cart', 'page-width', 'cart-page', 'empty-state', 'btn')),
+  cart:
+    extract(
+      all,
+      prefixes(
+        'section-cart', 'page-width', 'cart-page', 'empty-state', 'btn', 'cart-layout', 'cart-items', 'cart-line',
+        'cart-summary', 'cart-checkout-bar', 'discount-field', 'field', 'quantity-input', 'free-shipping',
+        'text-small', 'text-caption', 'text-body',
+      ),
+    ) + (await utilities(join(rsOwnDir, 'cart.rs'))),
 }
 
 /** Next draws `/search` and `/cart` with React: its plain writers take only the others. */

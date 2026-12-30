@@ -1068,6 +1068,17 @@ fn buy_buttons(c: &Ctx, p: &PlainProduct, v: Option<&PlainVariant>, stock_bar_sh
 
 // ---- Under the buttons ----
 
+/// `deliveryEstimateContent.heading`.
+pub const DELIVERY_HEADING: &str = "Check delivery";
+
+/// `deliveryEstimateHtml`: the PIN code check before a check (`DeliveryEstimateWidget`'s form).
+pub fn delivery_estimate_html(heading: &str) -> String {
+    format!(
+        "<div class=\"delivery-estimate\"><p class=\"delivery-estimate__heading text-caption\">{}</p><form class=\"delivery-estimate__form\"><input class=\"field__input\" inputMode=\"numeric\" autoComplete=\"postal-code\" placeholder=\"Enter PIN code\" aria-label=\"Enter PIN code\" value=\"\"/><button type=\"submit\" class=\"btn btn--secondary btn--small\" disabled=\"\">Check</button></form></div>",
+        esc(heading)
+    )
+}
+
 fn note_line(icon_name: &str, text: &str, class_name: Option<&str>) -> String {
     if !has_copy(text) {
         return String::new();
@@ -1271,7 +1282,8 @@ fn variant_parts(c: &Ctx, v: Option<&PlainVariant>, slots: &Slots) -> Vec<(&'sta
         ("stock", if stock_shown { v.map(|v| stock_bar(v, s.stock_threshold)).unwrap_or_default() } else { String::new() }),
         ("above", if no_dispatch || c.input.not_sold_here { String::new() } else { slots.above_buy.clone().unwrap_or_default() }),
         ("buy", buy_buttons(c, p, v, stock_shown)),
-        ("after", if no_dispatch || !s.show_dispatch_line { String::new() } else { note_line("delivery", &s.delivery_text, None) }),
+        // The dispatch line, then the PIN code delivery check (`deliveryEstimateHtml`).
+        ("after", if no_dispatch { String::new() } else { format!("{}{}", if s.show_dispatch_line { note_line("delivery", &s.delivery_text, None) } else { String::new() }, if s.show_delivery_estimate { delivery_estimate_html(DELIVERY_HEADING) } else { String::new() }) }),
         ("trust", if s.show_trust_badges { trust_badges(c, no_dispatch, wa.as_deref()) } else { String::new() }),
     ];
     // With pre-order on, the title's badge and the returns line follow the variant too.
