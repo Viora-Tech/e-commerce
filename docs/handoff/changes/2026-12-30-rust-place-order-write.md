@@ -91,8 +91,33 @@
     lost after commit, COD fee + zone, prepaid order, code on cart, typed code, one-use code, used
     up code, quantity breaks, double tap.
   - `real-host-guard.ts` fails the run if any non-loopback host is contacted.
-  - **Not run yet:** the local Postgres (Docker) was down. Run it with:
+  - Run on 30 Dec after rebasing on dev 84892854c: 23 cases, 15 placed by Rust, 4 refused,
+    5 handed back, 3,125 rows compared, 0 differences. Command:
     `RS_BIN=<debug storefront-rs> TEST_WORKERS=1 bunx --no-env-file vitest run --maxWorkers=1 --config apps/storefront-rs/tools/actions_parity/vitest.config.mts place-write`.
+  - What the first run found, fixed:
+    - **Order line order (real bug).** Rust made line ids with `NEW_ID` (random bits below the
+      millisecond), so two lines written in the same millisecond could sort in either order;
+      account orders, the parcel view and replacements list lines by id. Rust now makes the
+      order's line ids in line order (`ordered_new_ids`: one millisecond, the position in
+      `rand_a`), like TS's monotonic `newId()`.
+    - Test only: payment refs from the shared `FakePaymentProvider` counter are blanked; the
+      "out of stock" cart gets its line straight in the table (addToCart refuses a sold-out
+      item); the quantity breaks case installs the app first; "draft written again" and "COD
+      after own draft" are refused as duplicate checkouts by TS on dev now, and by Rust the same
+      way (a refusal still goes to TS on B).
+- Also run: core place-order / checkout draft / store credit / attempts / pre-order tests
+  (12 files, 150 pass), `place-rule.test.ts` (14 pass), Rust unit tests (315 pass), storefront
+  and core type check (only error: `market-currency-payment.test.ts`, not touched here).
+
+## Checked risks
+
+- An "unknown" answer whose order was placed by another request (a double tap where the second
+  call to Rust times out) runs `afterOrderPlaced` and `payPlacedOrder` a second time. Both are
+  safe twice: automation enrolment is `on conflict do nothing`, conversions only move active
+  runs, the referral cookie is taken once, and the attempt's claim lets one caller start the
+  gateway.
+- `checkingOrder` is English only, like every other message in `data/checkout-errors.ts` (that
+  file has no Hindi overlay).
 
 ## Turning it on
 

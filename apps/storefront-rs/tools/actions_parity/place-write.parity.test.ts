@@ -306,6 +306,18 @@ const linesFill =
     if (code) await ctx.tx.execute(sql`update cart set discount_code = ${code} where id = ${id}`)
   }
 
+/** A line put straight in the cart: the stock ran out after the shopper added it (addToCart
+ * itself refuses a sold-out variant). */
+const staleLineFill =
+  (pick: (s: Seed) => [string, number]): Fill =>
+  async (s, ctx, id) => {
+    const [v, q] = pick(s)
+    await ctx.tx.execute(
+      sql`insert into cart_line (id, store_id, cart_id, variant_id, quantity, unit_price_paise)
+          select gen_random_uuid(), store_id, ${id}, id, ${q}, price_paise from variant where id = ${v}`,
+    )
+  }
+
 async function cartIn(s: Seed, fill: Fill) {
   return inStore(s.storeId, async (ctx) => {
     const id = await createCart(ctx)
@@ -468,6 +480,8 @@ function normalize(v: unknown, map: (id: string) => string): unknown {
   if (typeof v === 'string') {
     if (TS.test(v)) return '<ts>'
     if (v.startsWith('v2.')) return '<enc>'
+    // FakePaymentProvider's refs count across both stores (one provider object).
+    if (/^fake_\d+$/.test(v)) return '<fake>'
     return v.replace(UUID, (id) => map(id.toLowerCase()))
   }
   if (Array.isArray(v)) return v.map((x) => normalize(x, map))
@@ -620,7 +634,8 @@ describe('place write parity', () => {
         expect: 'rust placed',
       },
     )
-    // The same shopper and items again: TS writes the open draft again (Rust hands back).
+    // The same shopper and items again while the draft is open: TS refuses it as a duplicate
+    // checkout, and so does Rust (a refusal still goes to TS on B, which refuses too).
     await both(
       'draft written again',
       p,
@@ -628,10 +643,10 @@ describe('place write parity', () => {
       () => ({ paymentProvider: ONLINE, checkout: checkoutFor('b') }),
       linesFill(mouse(1)),
       {
-        expect: 'rust handback',
+        expect: 'rust refused',
       },
     )
-    // The draft's items paid by COD: the draft is closed (Rust hands back).
+    // The draft's items by COD while the draft is open: refused the same way.
     await both(
       'cod after own draft',
       p,
@@ -639,7 +654,7 @@ describe('place write parity', () => {
       () => ({ paymentProvider: COD, checkout: checkoutFor('b') }),
       linesFill(mouse(1)),
       {
-        expect: 'rust handback',
+        expect: 'rust refused',
       },
     )
     // Bank transfer: a draft and the "how to pay" event.
@@ -685,7 +700,7 @@ describe('place write parity', () => {
       p,
       carts,
       () => ({ paymentProvider: COD, checkout: checkoutFor('f') }),
-      linesFill((s) => [[s.keyboard.variantId, 1]]),
+      staleLineFill((s) => [s.keyboard.variantId, 1]),
       {
         expect: 'rust refused',
       },
@@ -848,6 +863,13 @@ describe('place write parity', () => {
       ],
       defaultQuantity: 2,
     })
+    // The app must be installed for its tiers to sell (quantityBreaksState).
+    for (const id of [p.a.storeId, p.b.storeId])
+      await owner.$client.unsafe(
+        `update store set apps = jsonb_set(coalesce(apps, '{}'::jsonb), '{installed}',
+           coalesce(apps->'installed', '[]'::jsonb) || '["quantity-breaks"]'::jsonb) where id = $1`,
+        [id],
+      )
     const dealA = (await inStore(p.a.storeId, (ctx) => saveDeal(ctx, deal))).id
     const dealB = (
       await inStore(p.b.storeId, (ctx) =>

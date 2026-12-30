@@ -127,6 +127,29 @@ async fn random_iv(tx: &WTx<'_>) -> Result<[u8; 12], AnyErr> {
     Ok([b[0], b[1], b[2], b[3], b[4], b[5], b[7], b[9], b[10], b[11], b[12], b[13]])
 }
 
+/// `n` uuid v7 ids that sort in the order asked: one millisecond from Postgres' clock, the
+/// position in the 12 `rand_a` bits, random bits from `gen_random_uuid` (as `NEW_ID`).
+async fn ordered_new_ids(tx: &WTx<'_>, n: usize) -> Result<Vec<Uuid>, AnyErr> {
+    if n == 0 {
+        return Ok(vec![]);
+    }
+    let rows = tx
+        .query(
+            "select encode(set_bit(set_bit(set_bit(overlay(overlay(uuid_send(gen_random_uuid()) \
+               placing substring(int8send(t.ms) from 3) from 1 for 6) \
+               placing int2send(k::int2) from 7 for 2), 52, 1), 53, 1), 54, 1), 'hex')::uuid \
+             from (select floor(extract(epoch from clock_timestamp()) * 1000)::bigint ms) t, \
+               generate_series(0, $1::int8 - 1) k order by k",
+            &[&(n.min(4095) as i64)],
+        )
+        .await?;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.get(0)).collect();
+    if ids.len() != n {
+        return Err("more than 4095 order lines".into());
+    }
+    Ok(ids)
+}
+
 // ---------- the Meta ad click (marketing/order-ad-click.ts, ad-click.ts) ----------
 
 fn ad_name(v: Option<&Value>) -> Option<String> {
@@ -832,17 +855,20 @@ pub async fn place_write(tx: &WTx<'_>, input: &Value, secret: &str) -> Result<Pl
         outbox(tx, "order.placed", json!({ "orderId": order_id.to_string() })).await?;
     }
     let mut line_ids: Vec<Uuid> = vec![];
-    for l in answer.get("lines").and_then(Value::as_array).cloned().unwrap_or_default() {
+    let lines = answer.get("lines").and_then(Value::as_array).cloned().unwrap_or_default();
+    // Line ids in line order, like TS's monotonic `newId()`: readers list an order's lines by id
+    // (account orders, parcel view), and NEW_ID's random bits would shuffle lines made in the
+    // same millisecond.
+    let ordered_ids = ordered_new_ids(tx, lines.len()).await?;
+    for (l, new_id) in lines.iter().zip(ordered_ids) {
         let Some(v) = l.get("variantId").and_then(uuid_of) else { return Ok(fb("line without a variant")) };
         let id: Uuid = tx
             .query(
-                &format!(
-                    "insert into order_line (id, store_id, order_id, variant_id, title, variant_title, quantity, unit_price_paise, \
-                       presentment_unit_price_minor, gst_rate_percent, hs_code, gift_card, requires_shipping, deal_extra, preorder, \
-                       preorder_campaign_id, cost_at_sale_paise, cost_estimated, preorder_ship_date, preorder_note) \
-                     values ({NEW_ID}, $1, $2, $3, $4::text, $5::text, $6::int8, $7::int8, null, $8::float8, $9::text, false, $10, $11::jsonb, false, \
-                       null, $12::int8, false, null, null) returning id"
-                ),
+                "insert into order_line (id, store_id, order_id, variant_id, title, variant_title, quantity, unit_price_paise, \
+                   presentment_unit_price_minor, gst_rate_percent, hs_code, gift_card, requires_shipping, deal_extra, preorder, \
+                   preorder_campaign_id, cost_at_sale_paise, cost_estimated, preorder_ship_date, preorder_note) \
+                 values ($13, $1, $2, $3, $4::text, $5::text, $6::int8, $7::int8, null, $8::float8, $9::text, false, $10, $11::jsonb, false, \
+                   null, $12::int8, false, null, null) returning id",
                 &[
                     &tx.store,
                     &order_id,
@@ -856,6 +882,7 @@ pub async fn place_write(tx: &WTx<'_>, input: &Value, secret: &str) -> Result<Pl
                     &(l.get("requiresShipping").and_then(Value::as_bool) == Some(true)),
                     &l.get("dealExtra").filter(|d| !d.is_null()).cloned(),
                     &l.get("costAtSalePaise").and_then(Value::as_f64).map(|c| c as i64),
+                    &new_id,
                 ],
             )
             .await?[0]
