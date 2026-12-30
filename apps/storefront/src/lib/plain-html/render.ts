@@ -51,6 +51,7 @@ import { LISTING_SILENT_EMBEDS, PLAIN_EMBEDS } from './embeds'
 import { fallbackHomeHeading } from './home-heading'
 import { islandScript } from './islands'
 import { BREAKS_ISLAND, breaksHtml } from './main-product/breaks'
+import { DELIVERY_ISLAND } from './main-product/delivery'
 import { EMI_ISLAND, emiCardsHtml, emiDataScript, type PlainEmi } from './main-product/emi'
 import {
   appBlockSlots,
@@ -704,6 +705,10 @@ async function drawPage(storeId: string, search: string, missing: boolean): Prom
     // The EMI sheet's data and script, after the box's (it buys through the box's \`wcEmi\`).
     buyBox && !('skip' in buyBox) && buyBox.emi
       ? `${emiDataScript(buyBox.emi)}<script${n}>${EMI_ISLAND}</script>`
+      : '',
+    // The PIN code delivery check's script, when the box draws the check.
+    buyBox && !('skip' in buyBox) && buyBox.input.settings.showDeliveryEstimate
+      ? `<script${n}>${DELIVERY_ISLAND}</script>`
       : '',
     // The reviews widget's script (chips, votes, the write form), when the page has the widget.
     reviewsFilled ? `<script${n}>${REVIEWS_ISLAND}</script>` : '',

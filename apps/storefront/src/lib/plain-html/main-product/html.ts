@@ -25,6 +25,7 @@ import {
   presentmentCompareAtMinor,
   presentmentMinor,
 } from '@commerce/money'
+import { deliveryEstimateHtml } from './delivery'
 import type { PlainImage, PlainMainProductInput, PlainProduct, PlainVariant } from './types'
 
 /**
@@ -611,7 +612,10 @@ function variantParts(
     stock: stockShown && v ? stockBar(v, s.stockThreshold) : '',
     above: noDispatch || c.input.notSoldHere ? '' : (slots.aboveBuy ?? ''),
     buy: buyButtons(c, p, v, stockShown),
-    after: noDispatch ? '' : s.showDispatchLine ? noteLine('delivery', s.deliveryText) : '',
+    // The dispatch line, then the PIN code delivery check (`belowBuy`'s `DeliveryEstimateWidget`).
+    after: noDispatch
+      ? ''
+      : `${s.showDispatchLine ? noteLine('delivery', s.deliveryText) : ''}${s.showDeliveryEstimate ? deliveryEstimateHtml() : ''}`,
     trust: s.showTrustBadges ? trustBadges(c, noDispatch, wa) : '',
     // With pre-order on, the title's badge and the returns line follow the variant too.
     ...(c.input.preorder

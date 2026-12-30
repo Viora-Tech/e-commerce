@@ -1,10 +1,12 @@
 import type { NewsletterState } from '@commerce/blocks/puck'
 import { resolveThemeVariantId } from '@commerce/core'
 import { openBuyNow } from '@/lib/buy-now'
-import { addLineAction, cartCountAction } from '@/lib/cart-actions'
+import { addLineAction, cartCountAction, setQuantityAction } from '@/lib/cart-actions'
 import { requestCartWords } from '@/lib/cart-refusal'
 import { submitContact } from '@/lib/contact-actions'
+import { applyDiscountAction, removeDiscountAction } from '@/lib/discount-actions'
 import { islandAction } from '@/lib/hono-island/actions'
+import { sameOrigin } from '@/lib/hono-island/route'
 import { editorSectionsResponse } from '@/lib/liquid-editor-sections'
 import { CART_REFUSED_COOKIE } from '@/lib/liquid-shim'
 import { renderStaticLiquidSection } from '@/lib/liquid-static-section'
@@ -167,6 +169,27 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     if (action === 'break-add') return Response.json((await addBreakAction(...args, extras)) ?? {})
     const pay = typeof body?.pay === 'string' ? body.pay : null
     return Response.json(await buyBreakNowAction(...args, pay, extras))
+  }
+  // The cart page the Rust storefront draws (`storefront-rs` `own/cart.rs`, `blocks/cart.rs`): its
+  // steppers, Remove and the discount code field call the same server actions React's cart page
+  // does (each asks Rust first while `STOREFRONT_RS_ACTIONS` names `cart`). JSON, same origin.
+  if (action === 'cart-quantity' || action === 'discount-apply' || action === 'discount-remove') {
+    if (!sameOrigin(req)) return new Response('Forbidden', { status: 403 })
+    const body = ((await req.json().catch(() => null)) ?? {}) as Record<string, unknown>
+    if (action === 'cart-quantity') {
+      const lineId = typeof body.lineId === 'string' ? body.lineId.slice(0, 64) : ''
+      const quantity = Math.min(999, Math.max(0, Math.floor(Number(body.quantity)) || 0))
+      if (!lineId) return Response.json({ error: 'invalid' }, { status: 422 })
+      await setQuantityAction(lineId, quantity)
+      return Response.json({})
+    }
+    if (action === 'discount-apply') {
+      const code = typeof body.code === 'string' ? body.code.slice(0, 64) : ''
+      if (!code.trim()) return Response.json({ ok: false, reason: 'invalid' })
+      return Response.json(await applyDiscountAction(code))
+    }
+    await removeDiscountAction()
+    return Response.json({ ok: true })
   }
   if (action === 'newsletter') {
     const form = await req.formData().catch(() => null)
