@@ -674,7 +674,7 @@ fn networks(plain: bool) -> &'static [(&'static str, &'static str)] {
 }
 
 /// `BlocksPdpShare`: the links get their addresses in the browser (the page's origin).
-fn share_block(p: &Props, _pdp: &Pdp, out: &mut String) {
+pub(super) fn share_block(p: &Props, _pdp: &Pdp, out: &mut String) {
     let label = s(p, "label").unwrap_or("");
     let plain = p.get("plain") == Some(&Json::Bool(true));
     out.push_str(&format!("<div class=\"{}\" data-slot=\"share\">", share::ROOT));

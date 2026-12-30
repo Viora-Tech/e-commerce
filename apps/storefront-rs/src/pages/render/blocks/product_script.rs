@@ -16,7 +16,8 @@
 //!   and the `commerce:cart-added` event (the cart drawer opens on it);
 //! - Buy it now (`POST /theme-actions/buy-now`, then its `href`);
 //! - the gallery: arrows, thumbnails, dots, zoom into the lightbox, its arrows, close;
-//! - the UPI line's "How?" sheet.
+//! - the UPI line's "How?" sheet;
+//! - Share (`BlocksPdpShare`): the links get the page's address, Copy link copies it.
 //! - Quantity breaks (`product_breaks::SCRIPT`, data `D.qb`): picking a tier sets the stepper,
 //!   the button reads "Add N to cart · total" (React's `ProductBuyButtons` with `breakFor`), the
 //!   per-item and gift pickers and add-on ticks redraw the cards; while a tier is picked, Add to
@@ -51,8 +52,10 @@ const KINDS: [&str; 9] = [
 /// product section.
 pub fn body(items: &[&[Json]], l: &Loaded) -> String {
     let found = blocks_inside(items, &KINDS);
+    // Share blocks (`BlocksPdpShare`): their links get the page's address in the browser.
+    let shares = !blocks_inside(items, &["BlocksProductShare"]).is_empty();
     let product = &l.input.product;
-    if found.is_empty() || product.variants.is_empty() {
+    if (found.is_empty() && !shares) || product.variants.is_empty() {
         return String::new();
     }
     // The first block of each kind decides that part (two price blocks show the same price).
@@ -126,6 +129,7 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
         "v": variants,
         "f": first_at,
         "id": product.id,
+        "share": shares.then(|| json!({ "h": product.handle, "t": product.title })),
         "c": {
             "upi": parts::upi_class(),
             "stock": parts::stock_class(),
@@ -367,6 +371,20 @@ pub const SCRIPT: &str = r#"(function () {
   if (picked && picked.p[8] >= 0) places(8).forEach(function (el) { el.innerHTML = S[picked.p[8]]; });
 
   // ---- Events ----
+  // ---- Share ----
+  if (D.share) {
+    var shareUrl = location.origin + '/products/' + D.share.h;
+    var NETS = {
+      whatsapp: function (u, t) { return 'https://wa.me/?text=' + encodeURIComponent(t + ' ' + u); },
+      facebook: function (u) { return 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(u); },
+      x: function (u, t) { return 'https://x.com/intent/post?url=' + encodeURIComponent(u) + '&text=' + encodeURIComponent(t); },
+      telegram: function (u) { return 'https://t.me/share/url?url=' + encodeURIComponent(u); },
+    };
+    q('[data-slot="share"] a[aria-label]').forEach(function (a) {
+      var key = a.getAttribute('aria-label').split(': ').pop();
+      if (NETS[key]) a.href = NETS[key](shareUrl, D.share.t);
+    });
+  }
   root.addEventListener('change', function (e) {
     var t = e.target;
     if (!t || !t.classList) return;
@@ -384,6 +402,11 @@ pub const SCRIPT: &str = r#"(function () {
     }
     var t = e.target && e.target.closest ? e.target.closest('button') : null;
     if (!t || !root.contains(t) || t.disabled) return;
+    if (D.share && t.closest('[data-slot="share"]')) {
+      if (navigator.clipboard) navigator.clipboard.writeText(shareUrl).catch(function () {});
+      t.textContent = 'Link copied';
+      return;
+    }
     var c = t.classList, g = t.closest('.product-gallery');
     if (c.contains('product-gallery__nav')) go(slideNow() + (c.contains('product-gallery__nav--prev') ? -1 : 1));
     else if (c.contains('product-gallery__thumb') || c.contains('product-gallery__dot')) {

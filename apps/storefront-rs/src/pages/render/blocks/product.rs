@@ -158,7 +158,9 @@ fn render(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
     }
     let pdp = Pdp::first(l);
     match kind {
-        "BlocksProductShare" => cx.skip(kind),
+        // The same links as inside a Product block (`BlocksPdpShare`); the page script gives them
+        // their address.
+        "BlocksProductShare" => super::product_kit::share_block(p, &pdp, out),
         PDP_TRAIL => parts::trail(&pdp, out),
         "BlocksProductGallery" => parts::gallery_block(p, &pdp, cx, out),
         "BlocksProductTitle" => parts::title_block(p, &pdp, out),

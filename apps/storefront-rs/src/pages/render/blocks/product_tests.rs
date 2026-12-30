@@ -139,3 +139,31 @@ fn script_carries_each_variant() {
     let none = script_body(&[&[]], &l, &Data::default(), None);
     assert_eq!(none, "");
 }
+
+#[test]
+fn share_draws_as_inside_a_product_block() {
+    // React draws the same `BlocksPdpShare` in the page's product scope and in a Product block's;
+    // the Product block's is compared with React in `home_tests` (`kp-*`).
+    let (case, _) = fixture("page_multi");
+    let l = loaded(&case);
+    for props in [json!({ "id": "sh" }), json!({ "id": "sh", "label": "Tell <friends>", "plain": true, "padding": { "top": 8, "bottom": 0, "left": 0, "right": 0 } })] {
+        let leaf = json!({ "type": "BlocksProductShare", "props": props });
+        let (page, skips) = render(&json!({ "type": "BlocksMainProduct", "props": { "id": "m", "content": [leaf.clone()] } }), &l);
+        assert!(skips.is_empty(), "{skips:?}");
+        let mut content = super::super::content::Content::default();
+        content.chosen.insert("k".into(), loaded(&case));
+        let kit_page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: Some(&content) };
+        let mut kit = String::new();
+        let item = json!({ "type": "KitProduct", "props": { "id": "k", "productHandle": "x", "resolved": { "handle": "x" }, "content": [leaf] } });
+        draw(&item, Cx { page: &kit_page, card: None }, &mut kit);
+        let open = format!("class=\"{}\">", super::super::html::esc(super::super::product_kit::KIT_SLOT));
+        let inner = kit.split_once(&open).unwrap().1.strip_suffix("</div></div>").unwrap();
+        assert!(inner.contains("data-slot=\"share\""));
+        assert!(page.contains(inner), "page: {page}\nkit: {inner}");
+    }
+    // The page script gives the links their address.
+    let items = vec![json!({ "type": "BlocksMainProduct", "props": { "id": "m", "content": [{ "type": "BlocksProductShare", "props": { "id": "sh" } }] } })];
+    let body = script_body(&[&items], &l, &Data::default(), None);
+    assert!(body.contains("\"share\":{\"h\":"));
+    assert!(body.contains("'Link copied'"));
+}
