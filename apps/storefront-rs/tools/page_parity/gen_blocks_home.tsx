@@ -243,6 +243,14 @@ add('image-panel', one('BlocksImage', { image: img(), ratio: 'panel' }))
 add('image-empty', one('BlocksImage', { image: { url: '', alt: '' } }))
 add('image-bad-link', one('BlocksImage', { image: img(), href: 'javascript:alert(1)' }))
 add('image-sizes', one('BlocksImage', { image: img({ variants }), sizes: '50vw', ratio: 'portrait' }))
+add('image-phone', one('BlocksImage', { image: img({ variants }), phoneImage: { url: '/m/phone.jpg', alt: 'Phone' }, ratio: 'square' }))
+add('image-phone-variants', one('BlocksImage', { image: img(), phoneImage: { url: '/m/phone.jpg', alt: null, variants, width: 4000 }, sizes: '90vw' }))
+add('image-phone-both', one('BlocksImage', { image: img({ variants, width: 2400 }), phoneImage: { url: '/m/phone.jpg', variants }, href: '/x' }))
+add('image-phone-blank', one('BlocksImage', { image: img(), phoneImage: { url: '', alt: '' } }))
+add('image-priority', one('BlocksImage', { image: img({ variants }), priority: true, fit: 'contain' }))
+add('image-priority-plain', one('BlocksImage', { image: img(), priority: true, height: 40 }))
+add('image-priority-phone', one('BlocksImage', { image: img(), priority: true, phoneImage: { url: '/m/p.webp', alt: '' } }))
+add('image-priority-hash', one('BlocksImage', { image: img({ variants, thumbhash: 'YJqGPQw7sFlslqhFafSE+Q6oJ1h2iHB2Rw' }), priority: true }))
 
 // ---- Slide ----
 const slideKids = [heading('Slide title'), text('Slide words')]

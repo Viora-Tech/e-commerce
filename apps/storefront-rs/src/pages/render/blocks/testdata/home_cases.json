@@ -77640,6 +77640,241 @@
   "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline aspect-[4/5] [&amp;_img]:absolute [&amp;_img]:inset-0 [&amp;_img]:size-full [&amp;_img]:object-cover rounded-(--radius)\"><picture><source type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w\" sizes=\"50vw\"/><source type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w\" sizes=\"50vw\"/><img src=\"/m/a-w1920.webp\" alt=\"A &quot;pic&quot;\" loading=\"lazy\" sizes=\"50vw\"/></picture></div></div>"
  },
  {
+  "name": "image-phone",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\"",
+     "variants": {
+      "320": {
+       "avif": "/m/a-w320.avif",
+       "webp": "/m/a-w320.webp"
+      },
+      "640": {
+       "avif": "/m/a-w640.avif",
+       "webp": "/m/a-w640.webp"
+      },
+      "1920": {
+       "avif": "/m/a-w1920.avif",
+       "webp": "/m/a-w1920.webp"
+      }
+     }
+    },
+    "phoneImage": {
+     "url": "/m/phone.jpg",
+     "alt": "Phone"
+    },
+    "ratio": "square"
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline aspect-square [&amp;_img]:absolute [&amp;_img]:inset-0 [&amp;_img]:size-full [&amp;_img]:object-cover rounded-(--radius)\"><picture><source media=\"(max-width: 47.99rem)\" srcSet=\"/m/phone.jpg\"/><source type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><source type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><img src=\"/m/a-w1920.webp\" alt=\"A &quot;pic&quot;\" loading=\"lazy\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></picture></div></div>"
+ },
+ {
+  "name": "image-phone-variants",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\""
+    },
+    "phoneImage": {
+     "url": "/m/phone.jpg",
+     "alt": null,
+     "variants": {
+      "320": {
+       "avif": "/m/a-w320.avif",
+       "webp": "/m/a-w320.webp"
+      },
+      "640": {
+       "avif": "/m/a-w640.avif",
+       "webp": "/m/a-w640.webp"
+      },
+      "1920": {
+       "avif": "/m/a-w1920.avif",
+       "webp": "/m/a-w1920.webp"
+      }
+     },
+     "width": 4000
+    },
+    "sizes": "90vw"
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline [&amp;_img]:block [&amp;_img]:h-auto [&amp;_img]:w-full [&amp;_img]:object-cover rounded-(--radius)\"><picture><source media=\"(max-width: 47.99rem)\" type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w, /m/phone.jpg 4000w\" sizes=\"90vw\"/><source media=\"(max-width: 47.99rem)\" type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w, /m/phone.jpg 4000w\" sizes=\"90vw\"/><img src=\"/m/pic.jpg\" alt=\"A &quot;pic&quot;\" loading=\"lazy\" sizes=\"90vw\"/></picture></div></div>"
+ },
+ {
+  "name": "image-phone-both",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\"",
+     "variants": {
+      "320": {
+       "avif": "/m/a-w320.avif",
+       "webp": "/m/a-w320.webp"
+      },
+      "640": {
+       "avif": "/m/a-w640.avif",
+       "webp": "/m/a-w640.webp"
+      },
+      "1920": {
+       "avif": "/m/a-w1920.avif",
+       "webp": "/m/a-w1920.webp"
+      }
+     },
+     "width": 2400
+    },
+    "phoneImage": {
+     "url": "/m/phone.jpg",
+     "variants": {
+      "320": {
+       "avif": "/m/a-w320.avif",
+       "webp": "/m/a-w320.webp"
+      },
+      "640": {
+       "avif": "/m/a-w640.avif",
+       "webp": "/m/a-w640.webp"
+      },
+      "1920": {
+       "avif": "/m/a-w1920.avif",
+       "webp": "/m/a-w1920.webp"
+      }
+     }
+    },
+    "href": "/x"
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><a href=\"/x\" data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline [&amp;_img]:block [&amp;_img]:h-auto [&amp;_img]:w-full [&amp;_img]:object-cover rounded-(--radius)\"><picture><source media=\"(max-width: 47.99rem)\" type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><source media=\"(max-width: 47.99rem)\" type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><source type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w, /m/pic.jpg 2400w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><source type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w, /m/pic.jpg 2400w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><img src=\"/m/pic.jpg\" alt=\"A &quot;pic&quot;\" loading=\"lazy\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></picture></a></div>"
+ },
+ {
+  "name": "image-phone-blank",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\""
+    },
+    "phoneImage": {
+     "url": "",
+     "alt": ""
+    }
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline [&amp;_img]:block [&amp;_img]:h-auto [&amp;_img]:w-full [&amp;_img]:object-cover rounded-(--radius)\"><img src=\"/m/pic.jpg\" alt=\"A &quot;pic&quot;\" loading=\"lazy\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></div></div>"
+ },
+ {
+  "name": "image-priority",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\"",
+     "variants": {
+      "320": {
+       "avif": "/m/a-w320.avif",
+       "webp": "/m/a-w320.webp"
+      },
+      "640": {
+       "avif": "/m/a-w640.avif",
+       "webp": "/m/a-w640.webp"
+      },
+      "1920": {
+       "avif": "/m/a-w1920.avif",
+       "webp": "/m/a-w1920.webp"
+      }
+     }
+    },
+    "priority": true,
+    "fit": "contain"
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline [&amp;_img]:block [&amp;_img]:h-auto [&amp;_img]:w-full [&amp;_img]:object-contain rounded-(--radius)\"><picture><source type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><source type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><img src=\"/m/a-w1920.webp\" alt=\"A &quot;pic&quot;\" loading=\"eager\" fetchPriority=\"high\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></picture></div></div>"
+ },
+ {
+  "name": "image-priority-plain",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\""
+    },
+    "priority": true,
+    "height": 40
+   }
+  },
+  "meta": {},
+  "html": "<link rel=\"preload\" as=\"image\" href=\"/m/pic.jpg\" imageSizes=\"(min-width: 80rem) 80rem, 100vw\" fetchPriority=\"high\"/><div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"block w-fit max-w-full no-underline [&amp;_img]:block [&amp;_img]:h-(--bk-image-height)! [&amp;_img]:w-auto! [&amp;_img]:max-w-full [&amp;_img]:object-contain\" style=\"--bk-image-height:2.5rem\"><img src=\"/m/pic.jpg\" alt=\"A &quot;pic&quot;\" loading=\"eager\" fetchPriority=\"high\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></div></div>"
+ },
+ {
+  "name": "image-priority-phone",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\""
+    },
+    "priority": true,
+    "phoneImage": {
+     "url": "/m/p.webp",
+     "alt": ""
+    }
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline [&amp;_img]:block [&amp;_img]:h-auto [&amp;_img]:w-full [&amp;_img]:object-cover rounded-(--radius)\"><picture><source media=\"(max-width: 47.99rem)\" srcSet=\"/m/p.webp\"/><img src=\"/m/pic.jpg\" alt=\"A &quot;pic&quot;\" loading=\"eager\" fetchPriority=\"high\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></picture></div></div>"
+ },
+ {
+  "name": "image-priority-hash",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\"",
+     "variants": {
+      "320": {
+       "avif": "/m/a-w320.avif",
+       "webp": "/m/a-w320.webp"
+      },
+      "640": {
+       "avif": "/m/a-w640.avif",
+       "webp": "/m/a-w640.webp"
+      },
+      "1920": {
+       "avif": "/m/a-w1920.avif",
+       "webp": "/m/a-w1920.webp"
+      }
+     },
+     "thumbhash": "YJqGPQw7sFlslqhFafSE+Q6oJ1h2iHB2Rw"
+    },
+    "priority": true
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline [&amp;_img]:block [&amp;_img]:h-auto [&amp;_img]:w-full [&amp;_img]:object-cover rounded-(--radius)\"><picture><source type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><source type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><img src=\"/m/a-w1920.webp\" alt=\"A &quot;pic&quot;\" loading=\"eager\" fetchPriority=\"high\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></picture></div></div>"
+ },
+ {
   "name": "slide-panel",
   "item": {
    "type": "BlocksSlide",
