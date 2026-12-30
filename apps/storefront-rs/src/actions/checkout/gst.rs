@@ -167,6 +167,123 @@ pub fn split_by_rate(lines: &[(f64, f64)], total: f64, reduction: Option<f64>) -
     Split { principal_rate: rates[principal], rates, amounts }
 }
 
+/// A JS number as JSON: whole numbers without a fraction (`12`, not `12.0`), as JSON.stringify.
+pub fn jnum(x: f64) -> Value {
+    if x.fract() == 0.0 && x.abs() < 9_007_199_254_740_992.0 {
+        Value::from(x as i64)
+    } else {
+        serde_json::Number::from_f64(x).map_or(Value::Null, Value::Number)
+    }
+}
+
+/// `GstRateRow`: one rate's share of an order.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GstRow {
+    pub rate: f64,
+    pub amount: f64,
+    pub taxable: f64,
+    pub tax: f64,
+    pub cgst: f64,
+    pub sgst: f64,
+    pub igst: f64,
+}
+
+/// `OrderGst`: the totals and the rows by rate (`byRate`, taxed rates only).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OrderGst {
+    pub g: Gst,
+    pub rows: Vec<GstRow>,
+}
+
+/// `computeOrderGst` with its `byRate` rows.
+pub fn compute_order_gst_full(lines: &[(f64, f64)], total: f64, reduction: Option<f64>, ship_to: Option<&str>, store: Option<&str>) -> OrderGst {
+    let split = split_by_rate(lines, total, reduction);
+    let rows: Vec<GstRow> = split
+        .rates
+        .iter()
+        .enumerate()
+        .map(|(i, r)| {
+            let amount = split.amounts[i];
+            let g = compute_gst(amount, *r, ship_to, store);
+            GstRow { rate: g.rate, amount, taxable: amount - g.tax, tax: g.tax, cgst: g.cgst, sgst: g.sgst, igst: g.igst }
+        })
+        .collect();
+    let sum = |f: fn(&GstRow) -> f64| rows.iter().fold(0.0, |a, r| a + f(r));
+    let g = Gst {
+        tax: sum(|r| r.tax),
+        cgst: sum(|r| r.cgst),
+        sgst: sum(|r| r.sgst),
+        igst: sum(|r| r.igst),
+        rate: split.principal_rate,
+        inter_state: !same_state(ship_to, store),
+    };
+    let taxed = rows.into_iter().filter(|r| r.rate > 0.0 || r.tax > 0.0).collect();
+    OrderGst { g, rows: taxed }
+}
+
+/// `mergeOrderGst` (tax/parcel-gst.ts): the order's GST as the sum of its parcels'.
+pub fn merge_order_gst(parts: &[OrderGst]) -> OrderGst {
+    if parts.len() == 1 {
+        return parts[0].clone();
+    }
+    let mut rows: Vec<GstRow> = Vec::new();
+    for part in parts {
+        for r in &part.rows {
+            match rows.iter_mut().find(|x| x.rate == r.rate) {
+                Some(x) => {
+                    x.amount += r.amount;
+                    x.taxable += r.taxable;
+                    x.tax += r.tax;
+                    x.cgst += r.cgst;
+                    x.sgst += r.sgst;
+                    x.igst += r.igst;
+                }
+                None => rows.push(r.clone()),
+            }
+        }
+    }
+    rows.sort_by(|a, b| a.rate.partial_cmp(&b.rate).unwrap_or(std::cmp::Ordering::Equal));
+    let sum = |f: fn(&Gst) -> f64| parts.iter().fold(0.0, |a, p| a + f(&p.g));
+    // `!best || r.amountPaise >= best.amountPaise ? r : best`: ties go to the later (higher) rate.
+    let principal = rows.iter().fold(None::<&GstRow>, |best, r| match best {
+        Some(b) if r.amount < b.amount => Some(b),
+        _ => Some(r),
+    });
+    let g = Gst {
+        tax: sum(|g| g.tax),
+        cgst: sum(|g| g.cgst),
+        sgst: sum(|g| g.sgst),
+        igst: sum(|g| g.igst),
+        rate: principal.map(|p| p.rate).or(parts.first().map(|p| p.g.rate)).unwrap_or(0.0),
+        inter_state: !parts.is_empty() && parts.iter().all(|p| p.g.inter_state),
+    };
+    OrderGst { g, rows }
+}
+
+/// An `OrderGst` as `order.tax_breakdown` / `fulfillment_order.tax_breakdown` store it.
+pub fn order_gst_json(o: &OrderGst) -> Value {
+    let rows: Vec<Value> = o
+        .rows
+        .iter()
+        .map(|r| {
+            serde_json::json!({
+                "ratePercent": jnum(r.rate), "amountPaise": jnum(r.amount), "taxablePaise": jnum(r.taxable),
+                "taxPaise": jnum(r.tax), "cgstPaise": jnum(r.cgst), "sgstPaise": jnum(r.sgst), "igstPaise": jnum(r.igst),
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "taxPaise": jnum(o.g.tax), "cgstPaise": jnum(o.g.cgst), "sgstPaise": jnum(o.g.sgst), "igstPaise": jnum(o.g.igst),
+        "ratePercent": jnum(o.g.rate), "interState": o.g.inter_state, "byRate": rows,
+    })
+}
+
+/// A two-letter state's name (`INDIAN_STATE_NAMES`), as `tax_origin.stateName` keeps it.
+pub fn state_name(code: Option<&str>) -> Option<&'static str> {
+    let c = code?;
+    STATES.iter().find(|(k, _)| *k == c).map(|(_, n)| *n)
+}
+
 /// `computeOrderGst` (totals; the per-rate rows are left out).
 pub fn compute_order_gst(lines: &[(f64, f64)], total: f64, reduction: Option<f64>, ship_to: Option<&str>, store: Option<&str>) -> Gst {
     let split = split_by_rate(lines, total, reduction);

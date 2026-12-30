@@ -33,6 +33,9 @@ export const checkoutErrorsContent = {
   discountRefused: (code: string, why: string) =>
     `${code} can't be used on this order: ${why} Your order was not placed. Remove the code to pay the full price, or try another code.`,
   rateLimited: 'Too many attempts. Please wait a minute and try again.',
+  /** The Rust storefront may have placed the order but did not say so in time (place-write.ts). */
+  checkingOrder:
+    'We could not confirm your order just now. Please wait a moment and tap Pay again: if it went through, you will see it, never a second order.',
   /** One order declined many times inside an hour (card testing guard, core attempt-cap.ts). */
   tooManyPaymentTries:
     'This order has had too many failed payments. Please wait an hour, or pick cash on delivery if it is offered.',

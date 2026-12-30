@@ -11,7 +11,7 @@ import {
   getCart,
   OutOfStock,
   type PlacedAndPaid,
-  placeOrderAndPay,
+  type placeOrderAndPay,
   rememberCheckoutAddress,
   setCartAttribution,
   setCartVisitor,
@@ -72,7 +72,9 @@ import { checkoutParcels, estimateForPincode, storeCourierQuoter } from './shipp
 import { storeSignIn } from './sign-in-methods'
 import { inStore } from './store-context'
 import { cartLineFromRust } from './storefront-rs/cart'
+import { CheckingOrderError } from './storefront-rs/place-rule'
 import { finishPlaceShadow, startPlaceShadow } from './storefront-rs/place-shadow'
+import { placeOrderMaybeRust, placeWriteOn } from './storefront-rs/place-write'
 
 const CHECKOUT_CART_RULE = { limit: 10, windowMs: 60_000 }
 const CHECKOUT_IP_RULE = { limit: 30, windowMs: 60_000 }
@@ -445,14 +447,21 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
       }
       // Shadow (off unless STOREFRONT_RS_PLACE_SHADOW=1): Rust's plan for the same input, asked
       // now and compared after the response; it never waits on, slows or fails the order.
-      const shadow = startPlaceShadow(input)
-      const order = await placeOrderAndPay(db(), storeId, input)
+      // With STOREFRONT_RS_PLACE=1 Rust writes the order (Next is the backup only while Rust
+      // wrote nothing, storefront-rs/place-rule.ts); the shadow plan is then not asked.
+      const shadow = placeWriteOn() ? null : startPlaceShadow(input)
+      const order = await placeOrderMaybeRust(storeId, input)
       if (shadow && !order.replayed) {
         after(() => finishPlaceShadow(shadow, storeId, order.orderId))
       }
       return order
     })
     .catch(async (err: unknown): Promise<NonNullable<CheckoutResult>> => {
+      // Rust may have placed the order and no order was found yet: never placed twice.
+      if (err instanceof CheckingOrderError) {
+        logger.error('could not confirm the Rust order', { storeId, error: err })
+        return { error: checkoutContent.errors.checkingOrder }
+      }
       const repeat = repeatCheckoutResult(err, me?.id ?? null, locale)
       if (repeat) return repeat
       const changed = totalChangedResult(err, form.payment, locale)

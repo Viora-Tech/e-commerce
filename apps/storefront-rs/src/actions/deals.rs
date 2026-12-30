@@ -358,6 +358,18 @@ pub const NOT_PORTED_DISPLACED: &str = super::discounts::NOT_PORTED_SEGMENTS;
 /// `priceDealExtras`: bring every gift and add-on line to what its deal gives now, and write it.
 /// `markDisplaced` asks the discount engine (`discounts::resolve_cart_discount`).
 pub async fn price_deal_extras(tx: &WTx<'_>, cart: Uuid) -> Result<(), AnyErr> {
+    price_deal_extras_with(tx, cart, None, None).await
+}
+
+/// `priceDealExtras(ctx, cart, { code, shopper })` as placeOrder's `loadCart` calls it: `code`
+/// Some = placeOrder's code (Some(None): none), `shopper` Some = the checkout's contact; None
+/// takes the cart's own code and email, as above.
+pub async fn price_deal_extras_with(
+    tx: &WTx<'_>,
+    cart: Uuid,
+    code_override: Option<Option<String>>,
+    shopper_override: Option<super::discounts::Shopper>,
+) -> Result<(), AnyErr> {
     let head = tx
         .query(
             "select visitor_id, discount_code, deal_gifts, \
@@ -369,7 +381,10 @@ pub async fn price_deal_extras(tx: &WTx<'_>, cart: Uuid) -> Result<(), AnyErr> {
     let Some(head) = head.first() else { return Ok(()) };
     let email: Option<String> = head.get(4);
     let visitor: Option<String> = head.get(0);
-    let code: Option<String> = head.get(1);
+    let code: Option<String> = match code_override {
+        Some(c) => c,
+        None => head.get(1),
+    };
     let picks = picks_of(head.get::<_, Option<Value>>(2));
     let extras: i32 = head.get(3);
     if extras == 0 && picks.iter().all(|p| p.removed) {
@@ -417,7 +432,7 @@ pub async fn price_deal_extras(tx: &WTx<'_>, cart: Uuid) -> Result<(), AnyErr> {
     let live: Vec<String> =
         deals.iter().filter(|(_, d)| d.live && (d.gift.is_some() || d.addon.is_some())).map(|(k, _)| k.clone()).collect();
     if let Some(code) = code.as_deref().filter(|c| !c.is_empty() && !live.is_empty()) {
-        let shopper = super::discounts::Shopper { email: email.clone(), ..Default::default() };
+        let shopper = shopper_override.clone().unwrap_or(super::discounts::Shopper { email: email.clone(), ..Default::default() });
         let r = super::discounts::resolve_cart_discount(tx, cart, Some(code), &shopper).await?;
         let applied: HashSet<String> =
             super::discounts::tiered_parts(r.outcome.as_ref()).iter().map(|p| p.rule.id.clone()).collect();
