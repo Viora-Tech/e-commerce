@@ -12,7 +12,9 @@
 //! `load` reads what `CartContents` reads, or says why Next draws the page:
 //! - `cart:reprice`: `getCart` would re-price the cart (and write it); this page only reads.
 //! - `cart:preorder`: a pre-order line (its badge, note and room are Next's still).
-//! - `cart:emi`: the EMI & pay later line could show (it reads plans Next keeps in memory).
+//! - `cart:emi`: the EMI & pay later line could show on the Liquid page (the Blocks cart draws
+//!   it, `blocks/cart.rs`), or the app's settings are in a shape Rust is unsure of;
+//!   `cart:emi-staff`: Velocity on its Sandbox keys (React shows it to staff only).
 //! - `cart:discount`: the discount view's own fallback (`cartDiscountView` parts not ported).
 //! - `cart:abroad`, `cart:market`: a market (another currency, a country abroad, a subfolder).
 //! - `cart:settings`: Theme settings → Cart in a shape the theme schema would refuse.
@@ -150,6 +152,10 @@ pub struct CartPage {
     pub abroad: bool,
     pub price_note: String,
     pub money_format: Option<String>,
+    /// The EMI & pay later app's data for the line under the total (`storeKeptEmi`), where the
+    /// page shows one; `emi::line` draws it for `total_paise` (nothing below the app's minimum).
+    #[serde(skip)]
+    pub emi: Option<super::super::main_product::emi::Emi>,
 }
 
 /// What `load` reads from the request beside the cart.
@@ -253,9 +259,16 @@ pub async fn load(tx: &Tx<'_>, cart: Uuid, c: &LoadCtx<'_>) -> Result<Result<Car
     }
     let store = tx.query("select apps, payments from store where id = $1", &[&tx.store]).await?;
     let (apps, payments): (Option<Json>, Option<Json>) = store.first().map(|r| (r.get(0), r.get(1))).unwrap_or((None, None));
-    if c.emi_shown && super::super::main_product::emi::cart_line_possible(apps.as_ref(), payments.as_ref(), c.installed) {
-        return Ok(Err("cart:emi"));
-    }
+    let emi = if c.emi_shown {
+        match super::super::main_product::emi::cart_config(apps.as_ref(), payments.as_ref(), c.installed) {
+            Err(why) => return Ok(Err(why)),
+            // The Liquid page's line is not ported yet.
+            Ok(Some(_)) if !c.blocks => return Ok(Err("cart:emi")),
+            Ok(e) => e,
+        }
+    } else {
+        None
+    };
     let rows = tx
         .query(
             "select l.id, l.variant_id, l.quantity, l.unit_price_paise, l.sale_ended_from_paise, l.deal_extra, v.price_paise, \
@@ -392,6 +405,7 @@ pub async fn load(tx: &Tx<'_>, cart: Uuid, c: &LoadCtx<'_>) -> Result<Result<Car
         abroad: false,
         price_note: if c.locale == Some("hi") { PRICE_CHANGED_HI } else { PRICE_CHANGED }.into(),
         money_format: c.money_format.map(String::from),
+        emi,
     }))
 }
 

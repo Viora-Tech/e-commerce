@@ -13,10 +13,16 @@
  * `gen_cart_page.tsx`:
  *
  *   sed -e 's#../../../../packages/blocks/src/#./src/#' -e 's#../../../storefront/src/#./sf/#' \
+ *     -e 's#../../../../packages/plugin-emi/#<repo>/packages/plugin-emi/#' \
  *     <this file> > <dir>/gen-blocks-cart.tsx
  *   cd <dir> && bun --no-env-file gen-blocks-cart.tsx <blocks_cart_cases.json> <cart..json>
  *
  * `<cart..json>` is the Blocks theme's cart template (`theme_template.sections`, read-only).
+ *
+ * EMI cases (`emi-*`) carry the EMI app's data as the plain box's `PlainEmi` (`meta.emi`, what
+ * Rust's `emi::cart_config` gives); the view's `emi` is `emiOfferFor` of the config it stands
+ * for at the cart's total, as `blocksCartView` does with `storeKeptEmi`. Static plans only: no
+ * provider is ever called.
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolveAllData } from '@puckeditor/core'
@@ -25,7 +31,9 @@ import { renderToString } from 'react-dom/server'
 import MoneyFormatProvider from '../../../../packages/blocks/src/components/money-format-provider'
 import { createBlocksConfig } from '../../../../packages/blocks/src/puck-config'
 import { renderBlock } from '../../../../packages/blocks/src/slots'
+import { type EmiOffersConfig, emiOfferFor } from '../../../../packages/plugin-emi/src/offer-for'
 import DiscountCodeField from '../../../storefront/src/components/cart/discount-code-field'
+import type { PlainEmi } from '../../../storefront/src/lib/plain-html/main-product/emi'
 
 const [out, template] = process.argv.slice(2)
 if (!out || !template) throw new Error('usage: gen-blocks-cart.tsx <cases.json> <cart..json>')
@@ -89,8 +97,59 @@ function thumb(l: RsLine): string | null {
   return (w && l.imageVariants?.[String(w)]?.webp) || l.imageUrl
 }
 
+/** The app's config a `PlainEmi` stands for (`plainEmiOf` read backwards). */
+function configOf(e: PlainEmi): EmiOffersConfig {
+  return {
+    minPricePaise: e.min,
+    providers: e.p.map((x) => {
+      if (x.id === 'razorpay') {
+        return {
+          id: 'razorpay' as const,
+          razorpayKeyId: x.key,
+          minPaise: x.min,
+          banks: x.banks
+            ? x.banks.map(([code, minAmountPaise, plans]) => ({
+                code,
+                minAmountPaise,
+                plans: plans.map(([months, ratePct]) => ({ months, ratePct })),
+              }))
+            : null,
+        }
+      }
+      if (x.id === 'snapmint') {
+        return {
+          id: 'snapmint' as const,
+          minPaise: x.min,
+          fee: x.fee,
+          terms: x.terms
+            ? x.terms.map(([months, downPaymentPercent, instalmentPercent, minRupees, maxRupees]) => ({
+                months,
+                downPaymentPercent,
+                instalmentPercent,
+                minRupees,
+                maxRupees,
+              }))
+            : null,
+        }
+      }
+      if (x.id === 'velocity') {
+        return { id: 'velocity' as const, parts: (x.parts ?? 3) as 3 | 4 | 6, minPaise: x.min, maxPaise: x.max, fee: x.fee }
+      }
+      return { id: 'cashfree' as const }
+    }),
+    display: {
+      noCostMonths: e.d.noCostMonths,
+      offersText: e.d.offersText,
+      securedBy: e.d.securedBy,
+      showDownPayment: e.d.showDownPayment,
+      cardKinds: { credit: e.d.credit, debit: e.d.debit },
+      laterAtPayment: e.d.laterAtPayment,
+    },
+  }
+}
+
 /** `blocksCartView`'s view of a cart with lines. */
-function toView(c: RsCart) {
+function toView(c: RsCart, emi: PlainEmi | null) {
   const d = c.discount
   return {
     shopHref: c.collections,
@@ -122,7 +181,7 @@ function toView(c: RsCart) {
     freeShippingPaise: c.freeShippingPaise,
     paymentLabels: c.paymentLabels,
     upi: c.upi,
-    emi: null,
+    emi: emi ? emiOfferFor(configOf(emi), c.totalPaise) : null,
     skipped: c.skipped ?? undefined,
   }
 }
@@ -236,7 +295,7 @@ const CARTS: RsCart[] = [
 let n = 0
 const one = (type: string, props: Record<string, unknown> = {}) => ({ type, props: { id: `${type}-${n++}`, ...props } })
 
-type Case = { name: string; item: Record<string, unknown>; cart: RsCart }
+type Case = { name: string; item: Record<string, unknown>; cart: RsCart; emi?: PlainEmi }
 const cases: Case[] = []
 const tpl = (JSON.parse(readFileSync(template, 'utf8')) as { content: Record<string, unknown>[] }).content
 CARTS.forEach((cart, i) => tpl.forEach((s, j) => cases.push({ name: `template-${i}-${j}`, item: s, cart })))
@@ -268,9 +327,84 @@ const blocks: [string, Record<string, unknown>][] = [
 ]
 for (const [name, item] of blocks) CARTS.forEach((cart, i) => cases.push({ name: `${name}-${i}`, item, cart }))
 
-async function draw(item: Record<string, unknown>, cart: RsCart): Promise<string> {
+// The EMI line under the total: each provider mix at totals around the app's and the providers'
+// minimums and Snapmint's plan ranges, in the store's template and in single summaries.
+const emiD = (o: Partial<PlainEmi['d']> = {}): PlainEmi['d'] => ({
+  offersText: null,
+  securedBy: true,
+  showDownPayment: true,
+  laterAtPayment: false,
+  noCostMonths: [],
+  credit: true,
+  debit: true,
+  ...o,
+})
+const SNAP: PlainEmi['p'][number] = {
+  id: 'snapmint',
+  min: 150000,
+  fee: false,
+  terms: [
+    [3, 25, 25, 1500, 200000],
+    [6, 0, 17.5, 1000, 200000],
+    [9, 10, 10.25, 5000, 150000],
+  ],
+}
+const RZP: PlainEmi['p'][number] = {
+  id: 'razorpay',
+  min: 300000,
+  key: 'rzp_live_ABCDEF123',
+  banks: [
+    ['YESB', 0, [[3, 16], [6, 16], [9, 16]]],
+    ['HDFC', 300000, [[3, 15], [6, 15], [12, 15.5]]],
+    ['HDFC_DC', 500000, [[3, 14], [6, 14]]],
+    ['ICIC', 0, [[3, 13.5], [6, 0]]],
+    ['KKBK', 250000, [[3, 15.99]]],
+  ],
+}
+const VEL: PlainEmi['p'][number] = { id: 'velocity', parts: 3, min: 200000, max: 5000000, fee: false }
+const CF: PlainEmi['p'][number] = { id: 'cashfree', parts: null, min: null, max: null, fee: false }
+const emiOf = (p: PlainEmi['p'], d = emiD(), min = 100000): PlainEmi => ({ t: '', min, p, d })
+const EMIS: [string, PlainEmi][] = [
+  ['snapmint', emiOf([SNAP])],
+  ['snapmint-estimate', emiOf([{ ...SNAP, terms: null }])],
+  ['snapmint-fee', emiOf([{ ...SNAP, fee: true }])],
+  ['razorpay', emiOf([RZP])],
+  ['razorpay-no-cost', emiOf([RZP], emiD({ noCostMonths: [3, 6], debit: false }))],
+  ['razorpay-estimate-no-cost', emiOf([{ ...RZP, banks: null }], emiD({ noCostMonths: [6] }))],
+  ['razorpay-estimate+snapmint-estimate', emiOf([{ ...RZP, banks: null }, { ...SNAP, terms: null }])],
+  ['velocity', emiOf([VEL])],
+  ['velocity-fee+cashfree', emiOf([{ ...VEL, fee: true, parts: 4 }, CF])],
+  ['cashfree', emiOf([CF], emiD(), 0)],
+  ['all', emiOf([RZP, SNAP, VEL, CF])],
+]
+const TOTALS = [99900, 100000, 149999, 150000, 199900, 300000, 349900, 649900, 4999999, 25000000]
+const emiItems: [string, Record<string, unknown>][] = [
+  ['summary', one('BlocksCartSummary', { showEmi: true })],
+  ['summary-large-upi', one('BlocksCartSummary', { look: 'large', showUpi: true, showEmi: true, showCode: true })],
+  ['summary-off', one('BlocksCartSummary', { showUpi: true })],
+]
+for (const [en, emi] of EMIS) {
+  for (const total of TOTALS) {
+    const cart = base({ lines: [line(1, { unitPaise: total, listPaise: total })], upi: { totalPaise: total - 5000, savePaise: 5000 } })
+    for (const [name, item] of emiItems) cases.push({ name: `emi-${en}-${total}-${name}`, item, cart, emi })
+    tpl.forEach((s, j) => cases.push({ name: `emi-${en}-${total}-template-${j}`, item: s, cart, emi }))
+  }
+}
+// A discount lowers the total the line is worked out on.
+cases.push({
+  name: 'emi-snapmint-discounted-summary',
+  item: one('BlocksCartSummary', { showEmi: true }),
+  cart: base({
+    lines: [line(1, { unitPaise: 160000, listPaise: 160000 })],
+    discount: { label: 'TEN', code: 'TEN', amountPaise: 16000, freeShipping: false, codeRejected: null },
+    totalPaise: 144000,
+  }),
+  emi: emiOf([SNAP]),
+})
+
+async function draw(item: Record<string, unknown>, cart: RsCart, emi: PlainEmi | null): Promise<string> {
   const metadata = {
-    cartView: toView(cart),
+    cartView: toView(cart, emi),
     cartActions: {
       setQuantity: async () => {},
       discountField: createElement(DiscountCodeField, { discount: cart.discount as never }),
@@ -283,6 +417,9 @@ async function draw(item: Record<string, unknown>, cart: RsCart): Promise<string
 }
 
 const results = []
-for (const c of cases) results.push({ name: c.name, item: c.item, meta: { cart: c.cart }, html: await draw(c.item, c.cart) })
+for (const c of cases) {
+  const meta = c.emi ? { cart: c.cart, emi: c.emi } : { cart: c.cart }
+  results.push({ name: c.name, item: c.item, meta, html: await draw(c.item, c.cart, c.emi ?? null) })
+}
 writeFileSync(out, `${JSON.stringify(results, null, 1)}\n`)
 console.log(`${results.length} cases`)

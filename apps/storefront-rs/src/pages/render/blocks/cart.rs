@@ -12,6 +12,7 @@
 use super::html::{esc, s, yes};
 use super::{block_defaults, Cx, Props, Writer};
 use crate::blocks_defaults;
+use crate::pages::render::main_product::emi;
 use crate::pages::render::main_product::html::{icon, store_money};
 use crate::pages::render::own::cart::{self as own, CartPage, PageLine};
 use serde_json::{json, Value as Json};
@@ -281,7 +282,7 @@ const SUMMARY_UPI: &str = "flex flex-wrap justify-between gap-2 rounded-(--radiu
 const TAX_NOTE: &str = "Taxes included. Shipping calculated at checkout.";
 
 /// `BlocksCartPageSummary`; the code field is the route's `DiscountCodeField`, the EMI line is
-/// never asked for here (a cart where it could show is handed back, `cart:emi`).
+/// the app's `EmiOffersBlock` line (`emi::line`) for the cart's total.
 fn summary(p: &Props, c: &CartPage, out: &mut String) {
     let large = s(p, "look") == Some("large");
     let (root, value, total, tax) = if large {
@@ -338,6 +339,9 @@ fn summary(p: &Props, c: &CartPage, out: &mut String) {
             esc(&money(u.total_paise)),
             esc(&money(u.save_paise))
         ));
+    }
+    if let (true, Some(e)) = (show_emi, c.emi.as_ref()) {
+        out.push_str(&emi::line(e, c.total_paise));
     }
     out.push_str(&format!("<p class=\"{tax}\">{TAX_NOTE}</p></div>"));
 }
@@ -447,10 +451,13 @@ pub fn shows_emi(items: &[Json]) -> bool {
 /// code field's error words, then the shared body (`SCRIPT`). Empty without lines.
 pub fn script_body(c: Option<&CartPage>) -> String {
     let Some(c) = c.filter(|c| !c.lines.is_empty()) else { return String::new() };
+    // The EMI line's sheet: the plain sheet script over React's line (it finds no line where
+    // no shown summary draws one, and does nothing).
+    let emi_script = c.emi.as_ref().filter(|e| !emi::line(e, c.total_paise).is_empty()).map(|e| format!("\n{}", emi::line_script(e, c.total_paise))).unwrap_or_default();
     let lines: Vec<Json> = c.lines.iter().map(|l| json!([l.id, cap(l)])).collect();
     let data = serde_json::to_string(&lines).unwrap_or_else(|_| "[]".into()).replace('<', "\\u003c");
     let errors = serde_json::to_string(&own::error_words()).unwrap_or_else(|_| "{}".into());
-    format!("{}({data},{errors});", SCRIPT.trim_end().trim_end_matches(';'))
+    format!("{}({data},{errors});{emi_script}", SCRIPT.trim_end().trim_end_matches(';'))
 }
 
 /// `L`: [line id, stepper cap] per line in page order (every Lines block lists the same lines);

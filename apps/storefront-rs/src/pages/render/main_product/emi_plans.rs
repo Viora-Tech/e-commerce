@@ -118,6 +118,26 @@ async fn cached<T: Clone + Send + 'static>(
     cache.lock().unwrap().kept.get(key).and_then(|k| k.value.clone())
 }
 
+/// What this process already holds, never waiting (`keptSnapmintPlanTerms`,
+/// `keptRazorpayEmiBanks`): a fresh copy, else a stale good copy or None while a new read starts
+/// in the background (only inside a Tokio runtime; there is none in plain unit tests).
+fn kept<T: Clone + Send + 'static>(cache: &'static Mutex<Cache<T>>, key: &str, url: String, parse: fn(&str) -> Option<T>) -> Option<T> {
+    let mut c = cache.lock().unwrap();
+    let hit = c.kept.get(key).cloned();
+    if let Some(h) = hit.as_ref().filter(|h| fresh(h)) {
+        return h.value.clone();
+    }
+    if !c.pending.contains_key(key) {
+        if let Ok(rt) = tokio::runtime::Handle::try_current() {
+            crate::net_guard::check(&url);
+            let (tx, rx) = watch::channel(false);
+            c.pending.insert(key.to_string(), rx);
+            rt.spawn(read(cache, key.to_string(), url, parse, tx));
+        }
+    }
+    hit.filter(|h| h.ok).and_then(|h| h.value)
+}
+
 // ---- Snapmint ----
 
 /// `isSnapmintMerchantId`.
@@ -198,17 +218,27 @@ fn snapmint_cache() -> &'static Mutex<Cache<Vec<SnapmintTerms>>> {
     C.get_or_init(|| Mutex::new(Cache::default()))
 }
 
+fn snapmint_url(merchant: &str) -> String {
+    match std::env::var("SNAPMINT_SCRIPT_BASE").ok().filter(|b| !b.is_empty()) {
+        Some(b) => format!("{b}{merchant}"),
+        None => format!("https://checkout-merchant.snapmint.com/js/v1/{merchant}"),
+    }
+}
+
 /// `snapmintPlanTerms`: the merchant's plans, or None (the page estimates).
 pub async fn snapmint_terms(merchant: &str) -> Option<Vec<SnapmintTerms>> {
     if !snapmint_id(merchant) {
         return None;
     }
-    let base = std::env::var("SNAPMINT_SCRIPT_BASE").ok().filter(|b| !b.is_empty());
-    let url = match base {
-        Some(b) => format!("{b}{merchant}"),
-        None => format!("https://checkout-merchant.snapmint.com/js/v1/{merchant}"),
-    };
-    cached(snapmint_cache(), merchant, url, parse_snapmint).await
+    cached(snapmint_cache(), merchant, snapmint_url(merchant), parse_snapmint).await
+}
+
+/// `keptSnapmintPlanTerms`: the plans this process holds, never waiting (the cart's line).
+pub fn kept_snapmint_terms(merchant: &str) -> Option<Vec<SnapmintTerms>> {
+    if !snapmint_id(merchant) {
+        return None;
+    }
+    kept(snapmint_cache(), merchant, snapmint_url(merchant), parse_snapmint)
 }
 
 // ---- Razorpay ----
@@ -351,6 +381,13 @@ pub async fn razorpay_banks(key: Option<&str>) -> Option<Vec<RazorpayBank>> {
     let key = key?;
     let url = methods_url(key)?;
     cached(razorpay_cache(), key, url, parse_razorpay).await
+}
+
+/// `keptRazorpayEmiBanks`: the banks this process holds, never waiting (the cart's line).
+pub fn kept_razorpay_banks(key: Option<&str>) -> Option<Vec<RazorpayBank>> {
+    let key = key?;
+    let url = methods_url(key)?;
+    kept(razorpay_cache(), key, url, parse_razorpay)
 }
 
 #[cfg(test)]
