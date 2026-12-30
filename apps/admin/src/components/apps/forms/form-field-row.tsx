@@ -1,6 +1,11 @@
 'use client'
 
-import { type FieldType, FORM_FIELD_TYPES } from '@commerce/plugin-forms/types'
+import {
+  type FieldType,
+  FORM_FIELD_TYPES,
+  FORM_LIMITS,
+  fileLimits,
+} from '@commerce/plugin-forms/types'
 import { Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
@@ -26,6 +31,12 @@ const splitOptions = (text: string) =>
     .filter(Boolean)
     .slice(0, 30)
 
+/** A typed whole number from 1 to `max`, or unset (the default) when the box is cleared. */
+const wholeOrUnset = (text: string, max: number): number | undefined => {
+  const n = Number.parseInt(text, 10)
+  return Number.isFinite(n) ? Math.min(max, Math.max(1, n)) : undefined
+}
+
 /** One field of the builder: label, type, required, key, and placeholder, help or choices. */
 export default function FormFieldRow({ field, handle, onChange, onRemove }: FormFieldRowProps) {
   // Hooks
@@ -33,6 +44,7 @@ export default function FormFieldRow({ field, handle, onChange, onRemove }: Form
 
   // Render logic
   const id = `form-field-${field.id}`
+  const limit = fileLimits(field)
   const typed = field.type !== 'file' && field.type !== 'select'
 
   return (
@@ -108,13 +120,65 @@ export default function FormFieldRow({ field, handle, onChange, onRemove }: Form
             />
           </div>
         ) : null}
+        {field.type === 'file' ? (
+          <>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${id}-max-files`} className="text-caption text-muted-foreground">
+                {copy.maxFiles}
+              </Label>
+              <Input
+                id={`${id}-max-files`}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={FORM_LIMITS.maxFilesPerField}
+                value={field.maxFiles ?? limit.files}
+                aria-describedby={`${id}-max-files-help`}
+                onChange={(e) =>
+                  onChange({
+                    ...field,
+                    maxFiles: wholeOrUnset(e.target.value, FORM_LIMITS.maxFilesPerField),
+                  })
+                }
+              />
+              <p id={`${id}-max-files-help`} className="text-caption text-muted-foreground">
+                {copy.maxFilesHelp}
+              </p>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={`${id}-max-mb`} className="text-caption text-muted-foreground">
+                {copy.maxFileMb}
+              </Label>
+              <Input
+                id={`${id}-max-mb`}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={FORM_LIMITS.maxFileMb}
+                value={field.maxFileMb ?? limit.mb}
+                aria-describedby={`${id}-max-mb-help`}
+                onChange={(e) =>
+                  onChange({
+                    ...field,
+                    maxFileMb: wholeOrUnset(e.target.value, FORM_LIMITS.maxFileMb),
+                  })
+                }
+              />
+              <p id={`${id}-max-mb-help`} className="text-caption text-muted-foreground">
+                {copy.maxFileMbHelp}
+              </p>
+            </div>
+          </>
+        ) : null}
         <div className="flex flex-col gap-1.5 sm:col-span-2">
           <Label htmlFor={`${id}-help`} className="text-caption text-muted-foreground">
             {copy.help}
           </Label>
           <Input
             id={`${id}-help`}
-            placeholder={field.type === 'file' ? copy.fileNote : copy.helpPlaceholder}
+            placeholder={
+              field.type === 'file' ? copy.fileNote(limit.files, limit.mb) : copy.helpPlaceholder
+            }
             value={field.help ?? ''}
             maxLength={300}
             onChange={(e) => onChange({ ...field, help: e.target.value })}

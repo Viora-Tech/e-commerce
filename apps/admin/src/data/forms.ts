@@ -85,7 +85,12 @@ export const formsContent = {
         url: 'Web address',
         file: 'File upload',
       },
-      fileNote: 'PDF, JPG or PNG, up to 8 MB each and 3 per field.',
+      fileNote: (files: number, mb: number) =>
+        `PDF, JPG or PNG, up to ${mb} MB each, ${files} ${files === 1 ? 'file' : 'files'} a field.`,
+      maxFiles: 'Max files',
+      maxFilesHelp: '1 to 10',
+      maxFileMb: 'Max size per file (MB)',
+      maxFileMbHelp: '1 to 20 MB. All files of one answer together stay under 50 MB.',
     },
     settings: {
       title: 'Settings',

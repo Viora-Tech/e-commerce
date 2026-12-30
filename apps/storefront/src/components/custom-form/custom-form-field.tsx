@@ -1,6 +1,6 @@
 'use client'
 
-import type { CustomFormField as Field } from '@commerce/plugin-forms/types'
+import { type CustomFormField as Field, fileLimits } from '@commerce/plugin-forms/types'
 import { cn } from '@commerce/ui/lib/utils'
 import { NativeSelect, NativeSelectOption } from '@commerce/ui/shadcn/native-select'
 import { customFormContent } from '@/data/custom-form'
@@ -41,7 +41,8 @@ export default function CustomFormField({
   // Render logic
   const copy = customFormContent
   const id = `cf-${field.key}`
-  const hint = field.help ?? (field.type === 'file' ? copy.fileRules : null)
+  const limit = fileLimits(field)
+  const hint = field.help ?? (field.type === 'file' ? copy.fileRules(limit.files, limit.mb) : null)
   const describedBy = [hint ? `${id}-hint` : '', error ? `${id}-error` : ''].join(' ').trim()
   const common = {
     id,
@@ -94,11 +95,11 @@ export default function CustomFormField({
             {...common}
             required={field.required === true && files.length === 0}
             type="file"
-            multiple
+            multiple={limit.files > 1}
             accept="application/pdf,image/jpeg,image/png"
             className="sr-only"
             onChange={(e) => {
-              onFiles([...files, ...Array.from(e.target.files ?? [])].slice(0, 3))
+              onFiles([...files, ...Array.from(e.target.files ?? [])].slice(0, limit.files))
               e.target.value = ''
             }}
           />

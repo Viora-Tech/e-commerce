@@ -101,6 +101,9 @@ const LIM_OPTIONS: usize = 30;
 const LIM_OPTION: usize = 100;
 const LIM_SUBMIT: usize = 40;
 const LIM_SUCCESS: usize = 500;
+/// `FORM_LIMITS.maxFilesPerField` / `maxFileMb`: the most a file field may take.
+const LIM_MAX_FILES: f64 = 10.0;
+const LIM_MAX_FILE_MB: f64 = 20.0;
 const FIELD_TYPES: [&str; 7] = ["text", "textarea", "email", "phone", "select", "url", "file"];
 const DEFAULT_SUBMIT: &str = "Submit";
 const DEFAULT_SUCCESS: &str = "Thank you! We have received your details.";
@@ -123,6 +126,28 @@ fn clip(v: Option<&Value>, max: usize) -> R<String> {
         Some(Value::String(s)) => js_slice(super::input::js_trim(s), max),
         _ => Ok(String::new()),
     }
+}
+
+/// `whole(v, min, max)`: a number (or a numeric string) rounded and clamped, None for anything else.
+/// A string JS's `Number` would read but Rust would not (hex, `Infinity`) hands back.
+fn whole(v: Option<&Value>, min: f64, max: f64) -> R<Option<f64>> {
+    let n = match v {
+        Some(Value::Number(n)) => n.as_f64(),
+        Some(Value::String(s)) => {
+            let t = super::input::js_trim(s);
+            if t.is_empty() {
+                None
+            } else {
+                match t.parse::<f64>() {
+                    Ok(n) if n.is_finite() => Some(n),
+                    _ => return Err(back("file limit given as an unusual number string")),
+                }
+            }
+        }
+        _ => None,
+    };
+    // Math.round: halves go up (floor of n + 0.5), then the clamp.
+    Ok(n.filter(|n| n.is_finite()).map(|n| (n + 0.5).floor().clamp(min, max)))
 }
 
 /// `formSlug`.
@@ -197,6 +222,14 @@ fn clean_fields(input: &Value) -> R<Value> {
         }
         if ty == "select" {
             f.insert("options".into(), json!(options));
+        }
+        if ty == "file" {
+            if let Some(n) = whole(r.get("maxFiles"), 1.0, LIM_MAX_FILES)? {
+                f.insert("maxFiles".into(), json!(n as i64));
+            }
+            if let Some(n) = whole(r.get("maxFileMb"), 1.0, LIM_MAX_FILE_MB)? {
+                f.insert("maxFileMb".into(), json!(n as i64));
+            }
         }
         out.push(Value::Object(f));
     }
@@ -513,6 +546,26 @@ async fn file(ctx: &Ctx<'_>, i: In) -> R<V> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn file_limits_kept_and_capped_like_ts() {
+        let f = clean_fields(&json!([
+            { "label": "Report", "type": "file", "maxFiles": 5, "maxFileMb": 15 },
+            { "label": "Big", "type": "file", "maxFiles": 99, "maxFileMb": "200" },
+            { "label": "Low", "type": "file", "maxFiles": 0, "maxFileMb": 2.5 },
+            { "label": "Name", "type": "text", "maxFiles": 5 },
+        ]))
+        .ok()
+        .expect("clean");
+        assert_eq!(f[0]["maxFiles"], json!(5));
+        assert_eq!(f[0]["maxFileMb"], json!(15));
+        assert_eq!(f[1]["maxFiles"], json!(10));
+        assert_eq!(f[1]["maxFileMb"], json!(20));
+        assert_eq!(f[2]["maxFiles"], json!(1));
+        assert_eq!(f[2]["maxFileMb"], json!(3));
+        assert!(f[3].get("maxFiles").is_none());
+        assert!(clean_fields(&json!([{ "label": "X", "type": "file", "maxFiles": "0x10" }])).is_err());
+    }
 
     #[test]
     fn fields_cleaned_like_ts() {
