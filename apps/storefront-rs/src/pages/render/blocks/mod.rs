@@ -43,6 +43,7 @@ pub mod kit_reviews_data;
 pub mod kit_section;
 pub mod layout;
 pub mod market_price;
+pub mod more;
 pub mod product;
 pub mod product_below;
 pub mod product_below_data;
@@ -212,7 +213,7 @@ pub struct Writer {
 }
 
 fn writer(kind: &str) -> Option<Writer> {
-    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind)).or_else(|| content_kit::writer(kind)).or_else(|| cart::writer(kind)).or_else(|| search::writer(kind)).or_else(|| home::writer(kind)).or_else(|| kit_reviews::writer(kind)).or_else(|| kit_orbit::writer(kind)).or_else(|| sections::writer(kind))
+    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind)).or_else(|| content_kit::writer(kind)).or_else(|| cart::writer(kind)).or_else(|| search::writer(kind)).or_else(|| home::writer(kind)).or_else(|| kit_reviews::writer(kind)).or_else(|| kit_orbit::writer(kind)).or_else(|| sections::writer(kind)).or_else(|| more::writer(kind))
 }
 
 /// `isHiddenBlock`.
@@ -466,6 +467,7 @@ pub fn document_parts(
     scripts.push(content_kit::script_body(&[template_items]));
     scripts.push(home_script::script_body(&[template_items]));
     scripts.push(sections::script_body(&[template_items, header_items, footer_items]));
+    scripts.push(more::script_body(&[template_items, header_items, footer_items]));
     scripts.push(product_kit::script_body(&[template_items], content));
     scripts.push(header::script(&client));
     scripts.push(footer::script_body(&[header_items, footer_items]));
