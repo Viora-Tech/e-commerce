@@ -391,6 +391,7 @@ const looks: [string, Item[]][] = [
   ['stacked', [leaf('BlocksProductGallery', { layout: 'stacked', ratio: 'natural', zoom: false }), leaf('BlocksVariantPicker', { fine: true }), leaf('BlocksBuyButtons', { addStyle: 'dark', showQuantity: false })]],
   ['portrait', [leaf('BlocksProductGallery', { ratio: 'portrait', framed: true, zoom: false }), leaf('BlocksVariantPicker', { look: 'swatches' }), leaf('BlocksBuyButtons', { addStyle: 'default' }), leaf('BlocksProductShare', { label: 'Tell <friends>', plain: false, padding: { top: 8, bottom: 0, left: 0, right: 0 } })]],
   ['dropdown', [leaf('BlocksVariantPicker', { look: 'dropdown' }), leaf('BlocksBuyButtons', { addStyle: 'outline', showBuyNow: true })]],
+  ['stock', [leaf('KitProductStock', {}), leaf('KitProductStock', { threshold: 3 }), leaf('KitProductStock', { threshold: 'x' }), leaf('KitProductEmi', {}), leaf('KitProductUpi', { note: 'Save <more>' }), leaf('KitProductSpecs', {}), leaf('BlocksVariantPicker', {})]],
   ['pieces', [leaf('KitProductPicture', {}), leaf('KitProductPicture', { ratio: 'wide', ground: false, second: false }), leaf('KitProductLink', { variant: 'raised', phoneFull: true }), leaf('KitProductLink', { label: '' })]],
 ]
 for (const [name, kids] of looks)

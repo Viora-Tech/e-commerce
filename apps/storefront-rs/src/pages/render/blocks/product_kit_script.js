@@ -74,7 +74,8 @@
     if (i === 2) return own(r, '[data-slot="buy-buttons"]');
     if (i === 3) return own(r, '[data-slot="product-gallery"]');
     if (i === 4) return own(r, 'p').filter(function (e) { return e.className === C.note; });
-    return own(r, 'div').filter(function (e) { return e.className.indexOf('group/pic ') === 0; });
+    if (i === 5) return own(r, 'div').filter(function (e) { return e.className.indexOf('group/pic ') === 0; });
+    return own(r, 'div').filter(function (e) { return e.className === C.stock; });
   }
   function pick(r, v) {
     var s = st(r);
