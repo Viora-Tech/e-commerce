@@ -5,6 +5,7 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { type ReactNode, useState } from 'react'
 import CopyButton from '@/components/fields/copy-button'
 import StatusLabel from '@/components/status/status-label'
+import { manifestSheetContent } from '@/data/manifest-sheet'
 import { shipmentCancelContent } from '@/data/shipments'
 import { editTrackingContent, shipmentDetailsContent } from '@/data/shipping'
 import { useCopy, useFormat } from '@/hooks/use-copy'
@@ -13,6 +14,7 @@ import PickupForm from './create-shipment/pickup-form'
 import EditTrackingDialog from './edit-tracking-dialog'
 import ShipmentCancelDialog from './shipment-cancel-dialog'
 import ShipmentRechargeNote from './shipment-recharge-note'
+import { useManifestSheet } from './use-manifest-sheet'
 
 /** A booked shipment as `shipments.get` (and the order's `shipment`) describe it. */
 export type ShipmentDetailsData = Awaited<ReturnType<typeof api.shipments.get>>
@@ -49,6 +51,8 @@ export default function ShipmentDetails({
   const copy = useCopy(shipmentDetailsContent)
   const editCopy = useCopy(editTrackingContent)
   const cancelCopy = useCopy(shipmentCancelContent)
+  const manifestCopy = useCopy(manifestSheetContent)
+  const manifest = useManifestSheet()
   const fmt = useFormat()
   const [confirming, setConfirming] = useState(false)
   const [requesting, setRequesting] = useState(false)
@@ -160,6 +164,19 @@ export default function ShipmentDetails({
           >
             <Printer aria-hidden="true" />
             {copy.printLabel}
+          </Button>
+        ) : null}
+        {/* This parcel's own pickup manifest, to hand the courier's executive (booked, not yet
+            picked up). Shipments › To be picked up prints the whole pickup's. */}
+        {!readOnly && shipment.status === 'created' ? (
+          <Button
+            variant="outline"
+            disabled={manifest.printing}
+            title={manifestCopy.printAllHint}
+            onClick={() => void manifest.print({ shipmentIds: [shipment.id] })}
+          >
+            <Printer aria-hidden="true" />
+            {manifestCopy.printSelected}
           </Button>
         ) : null}
         {block === null ? (

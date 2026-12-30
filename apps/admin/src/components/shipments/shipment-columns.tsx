@@ -33,6 +33,8 @@ export type ShipmentRow = {
   placedAt: Date | string
   shipTo: string | null
   place: string
+  /** What is in the box: "Wooting 80HE, Glass pad ×2"; null when the order has no titled lines. */
+  products: string | null
   /** Courier id, or null for an order still to book. */
   provider: string | null
   weightGrams: number | null
@@ -63,6 +65,12 @@ export type ShipmentRow = {
   lost?: ShipmentLostInfo
 }
 
+/** "Wooting 80HE, Glass pad ×2": the same words the server builds for a booked shipment. */
+const productsOf = (items: { title: string; quantity: number }[]): string | null =>
+  items.length
+    ? items.map((i) => (i.quantity > 1 ? `${i.title} ×${i.quantity}` : i.title)).join(', ')
+    : null
+
 /** "Pune, Maharashtra 411045" (Figma Ship to). */
 function placeOf(city: string | null, stateCode: string | null, pincode: string | null): string {
   const region = [stateName(stateCode), pincode].filter(Boolean).join(' ')
@@ -81,6 +89,7 @@ export const rowFromOrder = (r: ReadyRow): ShipmentRow => ({
   placedAt: r.placedAt,
   shipTo: r.customerName ?? r.email,
   place: placeOf(r.city, r.stateCode, r.pincode),
+  products: productsOf(r.items),
   provider: null,
   weightGrams: r.weightGrams,
   status: null,
@@ -97,6 +106,7 @@ export const rowFromShipment = (s: ShipmentItem): ShipmentRow => ({
   placedAt: s.placedAt,
   shipTo: s.shipToName ?? s.email,
   place: placeOf(s.city, s.stateCode, s.pincode),
+  products: s.products,
   provider: s.provider,
   weightGrams: s.weightGrams,
   status: s.status,
@@ -164,6 +174,17 @@ export function shipmentColumns(
         <span className="flex flex-col text-left">
           <span className="line-clamp-1 text-ink-strong">{r.shipTo ?? copy.guest}</span>
           <span className="text-caption text-muted-foreground tabular-nums">{r.place}</span>
+        </span>
+      ),
+    },
+    {
+      id: 'items',
+      title: copy.columns.items,
+      align: 'start',
+      className: 'whitespace-normal',
+      render: (r) => (
+        <span className="line-clamp-2 max-w-64 text-left" title={r.products ?? undefined}>
+          {r.products ?? '—'}
         </span>
       ),
     },
