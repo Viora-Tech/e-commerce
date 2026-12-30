@@ -22,6 +22,10 @@ type CustomFormFieldProps = {
   onFiles: (files: File[]) => void
 }
 
+/** The dropdown: the box styles go on the inner select (the wrapper only sizes it), like Returns. */
+const SELECT =
+  'w-full *:data-[slot=native-select]:h-13 *:data-[slot=native-select]:rounded-ck *:data-[slot=native-select]:border-ck-line *:data-[slot=native-select]:bg-ck-field *:data-[slot=native-select]:px-3.5 *:data-[slot=native-select]:text-[1rem] *:data-[slot=native-select]:text-ck-ink *:data-[slot=native-select]:shadow-none *:data-[slot=native-select]:hover:border-ck-muted/50 *:data-[slot=native-select]:focus-visible:border-ck-accent-lift *:data-[slot=native-select]:focus-visible:ring-0 *:data-[slot=native-select]:aria-invalid:border-ck-danger *:data-[slot=native-select-icon]:text-ck-muted lg:*:data-[slot=native-select]:text-[0.9375rem]'
+
 const INPUT_TYPE = { email: 'email', phone: 'tel', url: 'url', text: 'text' } as const
 const AUTOCOMPLETE = { email: 'email', phone: 'tel', url: 'url', text: undefined } as const
 
@@ -72,7 +76,7 @@ export default function CustomFormField({
           {...common}
           value={value}
           onChange={(e) => onValue(e.target.value)}
-          className={cn(CK_INPUT, CK_INPUT_HEIGHT)}
+          className={SELECT}
         >
           <NativeSelectOption value="">{copy.choose}</NativeSelectOption>
           {(field.options ?? []).map((o) => (
