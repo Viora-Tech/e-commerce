@@ -136,7 +136,7 @@ fn label_of(id: &str) -> Option<&'static str> {
 /// its adapter. Every stored secret is opened first, and one that does not open throws, as
 /// `decryptShippingSettings`. None: an active courier Rust does not know, or settings TS would
 /// accept that do not make a Rust adapter (Next decides).
-fn domestic_providers(settings: &J, installed: &[String], secret: &str) -> Result<Option<Vec<LiveProvider>>, AnyErr> {
+pub(crate) fn domestic_providers(settings: &J, installed: &[String], secret: &str) -> Result<Option<Vec<LiveProvider>>, AnyErr> {
     let mut saved: HashMap<String, HashMap<String, String>> = HashMap::new();
     if let Some(J::Obj(ps)) = settings.get("providers") {
         for (pid, cfg) in ps {

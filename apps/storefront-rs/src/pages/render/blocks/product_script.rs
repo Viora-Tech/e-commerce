@@ -115,7 +115,7 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
     }
     // The Quantity breaks cards (where a full Buy buttons block draws them) and the EMI sheet.
     let full_buy = found.iter().any(|(k, p)| *k == "BlocksBuyButtons" && super::html::yes(p, "full"));
-    let qb = l.breaks.as_ref().filter(|_| full_buy).map(|b| super::product_breaks::client(b, l));
+    let qb = l.breaks.as_ref().filter(|_| full_buy).and_then(|b| super::product_breaks::client(b, l));
     let emi = l.emi.as_ref().filter(|_| first("KitProductEmi").is_some()).map(super::product_emi::data_json);
     let data = json!({
         "qb": qb,

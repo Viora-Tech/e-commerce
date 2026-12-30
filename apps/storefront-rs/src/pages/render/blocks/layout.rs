@@ -580,11 +580,11 @@ fn grid(p: &Props, cx: Cx<'_>, out: &mut String) {
 
 // ---- Empty state ----
 
-/// `emptyShows` on a listing page (no cart view here): None where there is no listing.
+/// `emptyShows`: None where the page has neither a listing nor a cart.
 fn empty_shows(when: Option<&str>, cx: Cx<'_>) -> Option<bool> {
-    // `emptyShows` with no listing: over a cart (always empty here) only the blank "when" shows.
+    // `emptyShows` with no listing: over an empty cart only the blank "when" shows.
     let Some(l) = cx.page.browse else {
-        return cx.page.content.and_then(|c| c.cart.as_ref()).map(|_| when.is_none());
+        return cx.page.content.and_then(|c| c.cart.as_ref()).map(|c| when.is_none() && c.page.as_ref().is_none_or(|p| p.lines.is_empty()));
     };
     let none = l.total == 0;
     let picked = !l.active.is_empty();

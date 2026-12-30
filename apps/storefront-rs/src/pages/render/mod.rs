@@ -915,6 +915,8 @@ async fn render_in(
                 installed: &store.apps,
                 theme_settings: &theme_settings,
                 me: shopper.as_ref().map(|c| c.email.clone()),
+                blocks: false,
+                emi_shown: true,
             };
             match own::cart::load(tx, id, &ctx).await? {
                 Ok(c) => cart_page = Some(c),
@@ -922,8 +924,10 @@ async fn render_in(
             }
         }
     }
-    // A Blocks theme's cart page: drawn for an empty cart only (one with lines is Next's).
+    // A Blocks theme's cart page: an empty cart, or the cart's lines (`blocks/cart.rs`) read as the
+    // Liquid cart page reads them, handing back for the same reasons (`blocks:cart:...`).
     let blocks_cart = blocks_theme && kind == Kind::Cart;
+    let mut blocks_cart_page: Option<own::cart::CartPage> = None;
     if blocks_cart {
         // `?view=` picks an alternate template on Next.
         if listing_query(req.query).iter().any(|(k, _)| k == "view") {
@@ -933,8 +937,24 @@ async fn render_in(
             Some(id) => !tx.query("select 1 from cart c join cart_line l on l.cart_id = c.id where c.id = $1 and c.status = 'open' limit 1", &[&id]).await?.is_empty(),
             None => false,
         };
-        if open_lines {
-            skip!("blocks:cart-lines");
+        if let (true, Some(id)) = (open_lines, cart_id) {
+            let ctx = own::cart::LoadCtx {
+                query: req.query,
+                money_format: blocks_money.as_deref(),
+                locale: header_str(req.headers, "x-market-locale"),
+                country: header_str(req.headers, "x-market-country"),
+                prefix: header_str(req.headers, "x-market-prefix"),
+                market_pricing: pricing.is_some(),
+                installed: &store.apps,
+                theme_settings: &theme_settings,
+                me: shopper.as_ref().map(|c| c.email.clone()),
+                blocks: true,
+                emi_shown: blocks::cart::shows_emi(&groups[0].items),
+            };
+            match own::cart::load(tx, id, &ctx).await? {
+                Ok(c) => blocks_cart_page = Some(c),
+                Err(why) => skip!(blocks::intern(format!("blocks:{why}"))),
+            }
         }
     }
     // A Blocks theme's search page: drawn before a search only (no words yet, so no listing).
@@ -1096,7 +1116,7 @@ async fn render_in(
             Kind::Page(_) => content.page = Some(blocks::content_data::page_view(&own.title, &own.body)),
             Kind::Blog(_) => content.blog = blog_page.as_ref().map(|b| blocks::content_data::blog_view(&b.blog, Some(b.seo.json_ld.clone()))),
             Kind::Article(..) => content.article = article_page.as_ref().map(|a| blocks::content_data::article_view(&a.article, a.seo.json_ld.clone())),
-            Kind::Cart => content.cart = Some(blocks::content::CartView {}),
+            Kind::Cart => content.cart = Some(blocks::content::CartView { page: blocks_cart_page.take() }),
             _ => {}
         }
         blocks::content_data::resolve(tx, &mut content, &[&groups[0].items, &groups[1].items, &groups[2].items]).await?;

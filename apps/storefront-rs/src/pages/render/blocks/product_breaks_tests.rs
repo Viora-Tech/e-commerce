@@ -255,7 +255,51 @@ fn dump_script_data() {
         let body = super::super::product_script::body(&[&items], &l);
         std::fs::write(format!("{dir}/{name}.page.html"), format!("<!doctype html><html><body>{html}<script>{body}</script></body></html>")).unwrap();
         let Some(b) = l.breaks.as_ref() else { continue };
-        let data = super::client(b, &l);
+        let data = super::client(b, &l).unwrap();
         std::fs::write(format!("{dir}/{name}.json"), data.to_string()).unwrap();
     }
+}
+
+/// The cards in a market (`testdata/blocks_breaks_market_cases.json`, written by
+/// tools/page_parity/gen_blocks_breaks_market.tsx): React's `QuantityBreakCards` inside
+/// `MoneyFormatProvider` with the market's pricing, against `product_breaks::cards`.
+#[test]
+fn market_cards_match_react() {
+    use crate::pages::data::pricing::MarketPricing;
+    let path = format!("{}/src/pages/render/blocks/testdata/blocks_breaks_market_cases.json", env!("CARGO_MANIFEST_DIR"));
+    let cases: Vec<Json> = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let ids = |v: &Json| -> std::collections::HashMap<uuid::Uuid, i64> {
+        v.as_object().map(|o| o.iter().map(|(k, n)| (k.parse().unwrap(), n.as_i64().unwrap())).collect()).unwrap_or_default()
+    };
+    let mut bad = vec![];
+    let mut dumped = vec![];
+    for c in &cases {
+        let name = st(&c["name"]);
+        let mut l = loaded(&c["case"]);
+        let p = &c["pricing"];
+        l.input.pricing = Some(MarketPricing {
+            currency: st(&p["currency"]),
+            rate: p["rate"].as_f64().unwrap(),
+            adjustment_bp: p["adjustmentBp"].as_f64().unwrap(),
+            rounding: st(&p["rounding"]),
+            fixed_minor: ids(&p["fixedMinor"]),
+            compare_at_fixed_minor: Default::default(),
+            hide_compare_at: false,
+        });
+        let b = l.breaks.as_ref().unwrap();
+        let got = super::cards(b, &super::super::product::Pdp { l: &l, v: None });
+        let want = st(&c["html"]);
+        if norm(&got) != norm(&want) {
+            bad.push(format!("{name}: {}", diff(&norm(&got), &norm(&want))));
+        }
+        // The script gets the market to convert with.
+        let data = super::client(b, &l).unwrap();
+        assert_eq!(data["m"]["currency"], p["currency"], "{name}");
+        dumped.push(json!({ "name": name, "qb": data, "html": want }));
+    }
+    // The scratchpad's JS check of the script's redraw (`QB_MARKET_DUMP=<file>`).
+    if let Ok(file) = std::env::var("QB_MARKET_DUMP") {
+        std::fs::write(file, Json::Array(dumped).to_string()).unwrap();
+    }
+    assert!(cases.len() >= 60 && bad.is_empty(), "{} cases\n{}", cases.len(), bad.join("\n\n"));
 }
