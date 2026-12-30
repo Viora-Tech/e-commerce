@@ -29,9 +29,13 @@ import type {
   ShippingProviderFactory,
 } from '../../../../packages/shipping/src/types'
 import { delhiveryFactory } from '../../../../packages/shipping-delhivery/src/factory'
+import { ekartFactory } from '../../../../packages/shipping-ekart/src/ekart'
+import { indiaPostFactory } from '../../../../packages/shipping-indiapost/src/india-post'
 import { rapidshypFactory } from '../../../../packages/shipping-rapidshyp/src/rapidshyp'
+import { shadowfaxFactory } from '../../../../packages/shipping-shadowfax/src/shadowfax'
 import { shiprocketFactory } from '../../../../packages/shipping-shiprocket/src/shiprocket'
 import { shipwayFactory } from '../../../../packages/shipping-shipway/src/factory'
+import { xpressbeesFactory } from '../../../../packages/shipping-xpressbees/src/xpressbees'
 import { startCourierFake } from '../courier_fake'
 import { installCourierFetchShim } from '../courier_fetch_shim'
 
@@ -89,6 +93,42 @@ const configs: Record<string, Record<string, string>> = {
     warehouseId: '1234',
     originPincode: '131028',
   },
+  xpressbees: {
+    email: 'parity@example.test',
+    password: 'not-a-real-password',
+    warehouseName: 'Parity WH',
+    originPincode: '131028',
+  },
+  'xpressbees-expired': {
+    email: 'expired@example.test',
+    password: 'not-a-real-password',
+    warehouseName: 'Parity WH',
+    originPincode: '131028',
+  },
+  ekart: {
+    clientId: 'parity',
+    username: 'parity-user',
+    password: 'not-a-real-password',
+    originPincode: '131028',
+    pickupAlias: 'Parity WH',
+    sellerName: 'Waimers',
+    sellerAddress: 'Plot 4, Sector 7, Sonipat',
+    sellerGstin: '06abcde1234f1z5',
+  },
+  shadowfax: {
+    apiToken: 'sf-fake-key',
+    originPincode: '131028',
+    sellerGstin: '06ABCDE1234F1Z5',
+  },
+  'india-post': {
+    originPincode: '110001',
+    dataGovApiKey: 'fake-key',
+    codEnabled: 'true',
+    codFeeRupees: '25',
+  },
+  'india-post-plain': {
+    originPincode: '110001',
+  },
 }
 
 const factories: Record<string, ShippingProviderFactory<unknown>> = {
@@ -96,6 +136,10 @@ const factories: Record<string, ShippingProviderFactory<unknown>> = {
   shiprocket: shiprocketFactory as ShippingProviderFactory<unknown>,
   rapidshyp: rapidshypFactory as ShippingProviderFactory<unknown>,
   shipway: shipwayFactory as ShippingProviderFactory<unknown>,
+  xpressbees: xpressbeesFactory as ShippingProviderFactory<unknown>,
+  ekart: ekartFactory as ShippingProviderFactory<unknown>,
+  shadowfax: shadowfaxFactory as ShippingProviderFactory<unknown>,
+  'india-post': indiaPostFactory as ShippingProviderFactory<unknown>,
 }
 
 /** A booking as Create shipment builds it (courier_book.rs `prepare`): whole order, domestic. */
@@ -141,7 +185,8 @@ function input(name: string, extra: Partial<CreateShipmentInput> = {}): CreateSh
   } as CreateShipmentInput
 }
 
-const cases: { name: string; courier: string; input: CreateShipmentInput }[] = [
+/** `config` names another entry of `configs` (same courier, another account). */
+const cases: { name: string; courier: string; config?: string; input: CreateShipmentInput }[] = [
   {
     name: 'delhivery surface, prepaid',
     courier: 'delhivery',
@@ -202,13 +247,117 @@ const cases: { name: string; courier: string; input: CreateShipmentInput }[] = [
     courier: 'shipway',
     input: input('Asha Rao', { serviceId: '7377', serviceLabel: 'Delhivery Surface' }),
   },
+  // Xpressbees, Ekart, Shadowfax, India Post (31 Dec): plain, on a saved route (a service
+  // named), insured, cash on delivery, and each refusal the fake knows.
+  { name: 'xpressbees, plain', courier: 'xpressbees', input: input('Asha Rao') },
+  {
+    name: 'xpressbees, routed, cod, insured',
+    courier: 'xpressbees',
+    input: input('Asha Rao', {
+      serviceId: '6',
+      serviceLabel: 'Air Xpressbees 0.5 K.G',
+      paymentMode: 'cod',
+      codAmountPaise: 509700,
+      insured: true,
+    }),
+  },
+  { name: 'xpressbees, rejected', courier: 'xpressbees', input: input('Reject Rao') },
+  { name: 'xpressbees, no awb', courier: 'xpressbees', input: input('Noawb Rao') },
+  { name: 'xpressbees, http 400', courier: 'xpressbees', input: input('Refuse Rao') },
+  { name: 'xpressbees, down', courier: 'xpressbees', input: input('Down Rao') },
+  {
+    name: 'xpressbees, token refused once',
+    courier: 'xpressbees',
+    config: 'xpressbees-expired',
+    input: input('Asha Rao', { serviceId: '1', serviceLabel: 'Surface Xpressbees 0.5 K.G' }),
+  },
+  { name: 'ekart, plain', courier: 'ekart', input: input('Asha Rao') },
+  {
+    name: 'ekart, routed, cod, insured',
+    courier: 'ekart',
+    input: input('Asha Rao', {
+      serviceId: 'Express',
+      serviceLabel: 'Ekart Express',
+      paymentMode: 'cod',
+      codAmountPaise: 509700,
+      insured: true,
+    }),
+  },
+  { name: 'ekart, no wbn', courier: 'ekart', input: input('Nowbn Rao') },
+  { name: 'ekart, refused', courier: 'ekart', input: input('Refuse Rao') },
+  { name: 'ekart, refused without a remark', courier: 'ekart', input: input('Noremark Rao') },
+  { name: 'ekart, http 400', courier: 'ekart', input: input('Bad Rao') },
+  { name: 'shadowfax, plain', courier: 'shadowfax', input: input('Asha Rao') },
+  {
+    name: 'shadowfax, routed, cod, insured',
+    courier: 'shadowfax',
+    input: input('Asha Rao', {
+      serviceId: 'surface',
+      serviceLabel: 'Shadowfax Surface',
+      paymentMode: 'cod',
+      codAmountPaise: 509700,
+      insured: true,
+    }),
+  },
+  { name: 'shadowfax, no label', courier: 'shadowfax', input: input('Nolabel Rao') },
+  { name: 'shadowfax, failure in a 200', courier: 'shadowfax', input: input('Fail200 Rao') },
+  { name: 'shadowfax, http 400', courier: 'shadowfax', input: input('Refuse Rao') },
+  { name: 'shadowfax, no errors', courier: 'shadowfax', input: input('Noerrors Rao') },
+  {
+    name: 'india post, speed post, priced from the directory',
+    courier: 'india-post',
+    input: input('Asha Rao', {
+      serviceId: 'speed_post',
+      serviceLabel: 'India Post Speed Post',
+      trackingNumber: ' ee 123 456 785 in ',
+    }),
+  },
+  {
+    name: 'india post, registered, cod, insured',
+    courier: 'india-post',
+    input: input('Asha Rao', {
+      serviceId: 'speed_post_registered',
+      serviceLabel: 'India Post Speed Post (registered)',
+      paymentMode: 'cod',
+      codAmountPaise: 509700,
+      insured: true,
+      trackingNumber: 'EE123456785IN',
+    }),
+  },
+  {
+    name: 'india post, no key (bundled directory)',
+    courier: 'india-post',
+    config: 'india-post-plain',
+    input: input('Asha Rao', { trackingNumber: 'EE123456785IN', insured: true }),
+  },
+  {
+    name: 'india post, cod off',
+    courier: 'india-post',
+    config: 'india-post-plain',
+    input: input('Asha Rao', {
+      trackingNumber: 'EE123456785IN',
+      paymentMode: 'cod',
+      codAmountPaise: 509700,
+    }),
+  },
+  {
+    name: 'india post, bad check digit',
+    courier: 'india-post',
+    input: input('Asha Rao', { trackingNumber: 'EE123456789IN' }),
+  },
+  {
+    name: 'india post, no article number',
+    courier: 'india-post',
+    input: input('Asha Rao'),
+  },
 ]
 
 const out = []
 for (const c of cases) {
   fake.reset()
   answers = []
-  const made = factories[c.courier]?.validateConfig(configs[c.courier])
+  const config = configs[c.config ?? c.courier]
+  const made = factories[c.courier]?.validateConfig(config)
   if (!made?.ok) throw new Error(`config for ${c.courier}: ${JSON.stringify(made)}`)
   const provider = factories[c.courier]?.create(made.config)
   if (!provider) throw new Error(`no provider ${c.courier}`)
@@ -251,7 +400,7 @@ for (const c of cases) {
   out.push({
     name: c.name,
     courier: c.courier,
-    config: configs[c.courier],
+    config,
     input: c.input,
     today: new Date().toISOString().slice(0, 10),
     pairs,
@@ -260,6 +409,26 @@ for (const c of cases) {
   })
 }
 fake.stop()
+
+/** What Create shipment reads off each provider before booking (`plainRowService`'s
+ *  `PlainCourier`, the pickup name, `cancelSavedOrder`), as TS has it. */
+const facts = Object.entries(configs).map(([key, config]) => {
+  const courier = key in factories ? key : key.replace(/-(expired|plain)$/, '')
+  const factory = factories[courier] as ShippingProviderFactory<unknown>
+  const made = factory.validateConfig(config)
+  if (!made.ok) throw new Error(`config ${key}`)
+  const p = factory.create(made.config) as unknown as Record<string, unknown>
+  return {
+    courier,
+    config,
+    id: p.id,
+    label: p.label,
+    defaultServiceId: p.defaultServiceId ?? null,
+    services: p.services ?? null,
+    defaultPickupLocationName: p.defaultPickupLocationName ?? null,
+    cancelSavedOrder: typeof p.cancelSavedOrder === 'function',
+  }
+})
 
 // ---- Create shipment's booking rules ----------------------------------------------------------
 
@@ -323,6 +492,29 @@ const plain = [
     route: route('rapidshyp', '6001', 'Delhivery Surface', 'Delhivery'),
     ruleDefault: null,
   },
+  ...facts
+    .filter((f) => ['xpressbees', 'ekart', 'shadowfax', 'india-post'].includes(f.courier))
+    .filter((f, k, all) => all.findIndex((g) => g.courier === f.courier) === k)
+    .flatMap((f) => {
+      const provider = {
+        id: f.id,
+        label: f.label,
+        ...(f.defaultServiceId ? { defaultServiceId: f.defaultServiceId } : {}),
+        ...(f.services ? { services: f.services } : {}),
+      }
+      const id = f.id as string
+      return [
+        { provider, route: null, ruleDefault: null },
+        { provider, route: route(id, 'S1', 'Surface', 'Own'), ruleDefault: null },
+        { provider, route: route('delhivery', 'E', 'Express', 'Delhivery'), ruleDefault: null },
+        {
+          provider,
+          route: null,
+          ruleDefault: { carrier: 'any', channel: id, speed: 'any', serviceId: 'S9' },
+        },
+        { provider, route: null, ruleDefault: { carrier: 'any', channel: 'any', speed: 'surface' } },
+      ]
+    }),
 ].map((p) => ({
   ...p,
   answer: plainRowService(p.provider as never, {
@@ -350,6 +542,12 @@ const insurance = [
   booked('shipway', 'Shipway', '7377', 'Delhivery Surface', 'Delhivery', 240000),
   booked('shipway', 'Shipway', '7377', 'Delhivery Surface', 'Delhivery', 260000),
   booked('xpressbees', 'Xpressbees', null, null, null, 509700),
+  booked('xpressbees', 'Xpressbees', '6', 'Air Xpressbees 0.5 K.G', null, 509700),
+  booked('ekart', 'Ekart', 'Express', 'Ekart Express', null, 509700),
+  booked('ekart', 'Ekart', null, null, null, 2899900),
+  booked('shadowfax', 'Shadowfax', 'surface', 'Shadowfax Surface', null, 509700),
+  booked('india-post', 'India Post', 'speed_post', 'India Post Speed Post', null, 509700),
+  booked('india-post', 'India Post', null, null, null, 240000),
 ].map((r) => {
   const protect = parcelProtect(glass as never, DEFAULT_PROTECT_CARD)
   const found = rowInsurance(
@@ -395,6 +593,21 @@ for (const c of [
     bookedWith: 'Shipway',
     bookedService: '',
   },
+  {
+    route: route('delhivery', 'S', 'Surface', 'Delhivery'),
+    bookedWith: 'Xpressbees',
+    bookedService: undefined,
+  },
+  {
+    route: route('ekart', 'Express', 'Ekart Express', 'Ekart'),
+    bookedWith: 'Shadowfax',
+    bookedService: 'Shadowfax Surface',
+  },
+  {
+    route: route('shiprocket', '10', 'Delhivery Surface', 'Delhivery'),
+    bookedWith: 'India Post',
+    bookedService: 'India Post Speed Post',
+  },
 ]) {
   let row: { body?: string } = {}
   const values = async (v: { body: string }) => {
@@ -407,6 +620,6 @@ for (const c of [
 
 const dir = import.meta.dir
 writeFileSync(join(dir, 'bookings.json'), `${JSON.stringify(out, null, 1)}\n`)
-const rules = { plain, insurance, awb, offRoute }
+const rules = { plain, insurance, awb, offRoute, facts }
 writeFileSync(join(dir, 'rules.json'), `${JSON.stringify(rules, null, 1)}\n`)
 console.log(`wrote ${out.length} bookings and the booking rules`)

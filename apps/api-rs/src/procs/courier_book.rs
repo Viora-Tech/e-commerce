@@ -58,7 +58,7 @@ const BOOKABLE: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shi
 
 /// Couriers whose booking with the Delivery options app, a saved route or insurance is proven
 /// byte-equal to TS (tools/courier_book_fixtures). Others still hand those bookings back.
-const PROVEN_ROUTED: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway"];
+const PROVEN_ROUTED: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway", "xpressbees", "ekart", "shadowfax", "india-post"];
 
 /// `AGGREGATOR_PROVIDERS`.
 const AGGREGATORS: &[&str] = &["shiprocket", "rapidshyp", "shipway"];
@@ -378,7 +378,7 @@ pub(crate) struct PlainCourier {
     pub services: Vec<(String, String)>,
 }
 
-fn plain_courier(p: &dyn Courier) -> PlainCourier {
+pub(crate) fn plain_courier(p: &dyn Courier) -> PlainCourier {
     let services = p
         .field("services")
         .and_then(|s| s.as_array().cloned())

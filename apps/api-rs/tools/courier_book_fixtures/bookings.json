@@ -287,7 +287,7 @@
      "authorization": "Bearer fake-sr-token",
      "content-type": "application/json"
     },
-    "body": "{\"order_id\":\"2590\",\"order_date\":\"2026-12-30 18:36:16\",\"pickup_location\":\"Parity WH\",\"billing_customer_name\":\"Asha Rao\",\"billing_last_name\":\"\",\"billing_address\":\"12 MG Road\",\"billing_address_2\":\"Near the park\",\"billing_city\":\"Bengaluru\",\"billing_pincode\":\"560001\",\"billing_state\":\"KA\",\"billing_country\":\"IN\",\"billing_email\":\"orders@example.com\",\"billing_phone\":\"9876543210\",\"shipping_is_billing\":true,\"order_items\":[{\"name\":\"Glass Mouse Pad / Black\",\"sku\":\"glass-mouse-pad-/-black\",\"units\":1,\"selling_price\":3499},{\"name\":\"Mouse Skates\",\"sku\":\"mouse-skates\",\"units\":2,\"selling_price\":799}],\"payment_method\":\"Prepaid\",\"sub_total\":5097,\"shipping_charges\":0,\"transaction_charges\":0,\"total_discount\":0,\"length\":40,\"breadth\":35,\"height\":5,\"weight\":0.9}",
+    "body": "{\"order_id\":\"2590\",\"order_date\":\"2026-12-30 19:39:10\",\"pickup_location\":\"Parity WH\",\"billing_customer_name\":\"Asha Rao\",\"billing_last_name\":\"\",\"billing_address\":\"12 MG Road\",\"billing_address_2\":\"Near the park\",\"billing_city\":\"Bengaluru\",\"billing_pincode\":\"560001\",\"billing_state\":\"KA\",\"billing_country\":\"IN\",\"billing_email\":\"orders@example.com\",\"billing_phone\":\"9876543210\",\"shipping_is_billing\":true,\"order_items\":[{\"name\":\"Glass Mouse Pad / Black\",\"sku\":\"glass-mouse-pad-/-black\",\"units\":1,\"selling_price\":3499},{\"name\":\"Mouse Skates\",\"sku\":\"mouse-skates\",\"units\":2,\"selling_price\":799}],\"payment_method\":\"Prepaid\",\"sub_total\":5097,\"shipping_charges\":0,\"transaction_charges\":0,\"total_discount\":0,\"length\":40,\"breadth\":35,\"height\":5,\"weight\":0.9}",
     "status": 200,
     "contentType": "application/json;charset=utf-8",
     "answer": "eyJvcmRlcl9pZCI6MTgwMjU5MCwic2hpcG1lbnRfaWQiOjgwMjU5MCwic3RhdHVzIjoiTkVXIiwic3RhdHVzX2NvZGUiOjEsIm9uYm9hcmRpbmdfY29tcGxldGVkX25vdyI6MH0="
@@ -1144,7 +1144,7 @@
      "authorization": "Basic cGFyaXR5QGV4YW1wbGUudGVzdDpzdy1mYWtlLWxpY2VuY2U=",
      "content-type": "application/json"
     },
-    "body": "{\"order_id\":\"2590\",\"carrier_id\":7377,\"warehouse_id\":\"1234\",\"return_warehouse_id\":\"1234\",\"products\":[{\"product\":\"Glass Mouse Pad / Black\",\"price\":\"3499.00\",\"product_code\":\"GP-BLK\",\"product_quantity\":\"1\",\"discount\":\"0\"},{\"product\":\"Mouse Skates\",\"price\":\"799.00\",\"product_code\":\"\",\"product_quantity\":\"2\",\"discount\":\"0\"}],\"discount\":\"0\",\"shipping\":\"0\",\"order_total\":\"5097.00\",\"payment_type\":\"P\",\"email\":\"shopper@example.test\",\"billing_address\":\"12 MG Road\",\"billing_address2\":\"Near the park\",\"billing_city\":\"Bengaluru\",\"billing_state\":\"KA\",\"billing_country\":\"IN\",\"billing_firstname\":\"Asha\",\"billing_lastname\":\"Rao\",\"billing_phone\":\"9876543210\",\"billing_zipcode\":\"560001\",\"shipping_address\":\"12 MG Road\",\"shipping_address2\":\"Near the park\",\"shipping_city\":\"Bengaluru\",\"shipping_state\":\"KA\",\"shipping_country\":\"IN\",\"shipping_firstname\":\"Asha\",\"shipping_lastname\":\"Rao\",\"shipping_phone\":\"9876543210\",\"shipping_zipcode\":\"560001\",\"order_weight\":\"900\",\"box_length\":\"40\",\"box_breadth\":\"35\",\"box_height\":\"5\",\"order_date\":\"2026-12-31 00:06:16\",\"invoice_number\":\"WM/26-27/0412\"}",
+    "body": "{\"order_id\":\"2590\",\"carrier_id\":7377,\"warehouse_id\":\"1234\",\"return_warehouse_id\":\"1234\",\"products\":[{\"product\":\"Glass Mouse Pad / Black\",\"price\":\"3499.00\",\"product_code\":\"GP-BLK\",\"product_quantity\":\"1\",\"discount\":\"0\"},{\"product\":\"Mouse Skates\",\"price\":\"799.00\",\"product_code\":\"\",\"product_quantity\":\"2\",\"discount\":\"0\"}],\"discount\":\"0\",\"shipping\":\"0\",\"order_total\":\"5097.00\",\"payment_type\":\"P\",\"email\":\"shopper@example.test\",\"billing_address\":\"12 MG Road\",\"billing_address2\":\"Near the park\",\"billing_city\":\"Bengaluru\",\"billing_state\":\"KA\",\"billing_country\":\"IN\",\"billing_firstname\":\"Asha\",\"billing_lastname\":\"Rao\",\"billing_phone\":\"9876543210\",\"billing_zipcode\":\"560001\",\"shipping_address\":\"12 MG Road\",\"shipping_address2\":\"Near the park\",\"shipping_city\":\"Bengaluru\",\"shipping_state\":\"KA\",\"shipping_country\":\"IN\",\"shipping_firstname\":\"Asha\",\"shipping_lastname\":\"Rao\",\"shipping_phone\":\"9876543210\",\"shipping_zipcode\":\"560001\",\"order_weight\":\"900\",\"box_length\":\"40\",\"box_breadth\":\"35\",\"box_height\":\"5\",\"order_date\":\"2026-12-31 01:09:10\",\"invoice_number\":\"WM/26-27/0412\"}",
     "status": 201,
     "contentType": "application/json;charset=utf-8",
     "answer": "eyJzdWNjZXNzIjp0cnVlLCJtZXNzYWdlIjoiT3JkZXIgaGFzIGJlZW4gYWRkZWQgc3VjY2Vzc2Z1bGx5LiIsImF3Yl9yZXNwb25zZSI6eyJzdWNjZXNzIjp0cnVlLCJtZXNzYWdlIjoiQVdCIE5vLiBhc3NpZ25lZCBTdWNjZXNzZnVsbHkiLCJBV0IiOiJTVzI1OTAiLCJjYXJyaWVyX2lkIjo3Mzc3LCJzaGlwcGluZ191cmwiOiJodHRwczovL2FwcC5zaGlwd2F5LmNvbS9sYWJlbC9TVzI1OTAucGRmIn19"
@@ -1159,5 +1159,2394 @@
    }
   },
   "error": null
+ },
+ {
+  "name": "xpressbees, plain",
+  "courier": "xpressbees",
+  "config": {
+   "email": "parity@example.test",
+   "password": "not-a-real-password",
+   "warehouseName": "Parity WH",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/users/login",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"email\":\"parity@example.test\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsImRhdGEiOiJmYWtlLXhiLXRva2VuLTEiLCJtZXNzYWdlIjoiTG9naW4gc3VjY2Vzc2Z1bCJ9"
+   },
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/shipments2",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-xb-token-1",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_number\":\"2590\",\"payment_type\":\"prepaid\",\"order_amount\":5097,\"collectable_amount\":0,\"shipping_charges\":0,\"discount\":0,\"cod_charges\":0,\"package_weight\":900,\"package_length\":10,\"package_breadth\":10,\"package_height\":10,\"request_auto_pickup\":\"yes\",\"consignee\":{\"name\":\"Asha Rao\",\"address\":\"12 MG Road\",\"address_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":\"560001\",\"phone\":\"9876543210\"},\"pickup\":{\"warehouse_name\":\"Parity WH\",\"name\":\"Waimers Warehouse\",\"address\":\"Plot 4, Sector 7\",\"address_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":\"131028\",\"phone\":\"9999900000\"},\"order_items\":[{\"name\":\"Glass Mouse Pad / Black\",\"qty\":\"1\",\"price\":\"3499\"},{\"name\":\"Mouse Skates\",\"qty\":\"2\",\"price\":\"799\"}]}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsImRhdGEiOnsib3JkZXJfaWQiOjkwMDEsInNoaXBtZW50X2lkIjo3MDAxLCJhd2JfbnVtYmVyIjoiWEIyNTkwIiwiY291cmllcl9pZCI6IjEiLCJjb3VyaWVyX25hbWUiOiJTdXJmYWNlIFhwcmVzc2JlZXMgMC41IEsuRyIsInN0YXR1cyI6ImJvb2tlZCIsImxhYmVsIjoiaHR0cHM6Ly9zaGlwbWVudC54cHJlc3NiZWVzLmNvbS9sYWJlbHMvWEIyNTkwLnBkZiJ9fQ=="
+   }
+  ],
+  "result": {
+   "waybill": "XB2590",
+   "providerRef": "XB2590",
+   "labelUrl": "https://shipment.xpressbees.com/labels/XB2590.pdf"
+  },
+  "error": null
+ },
+ {
+  "name": "xpressbees, routed, cod, insured",
+  "courier": "xpressbees",
+  "config": {
+   "email": "parity@example.test",
+   "password": "not-a-real-password",
+   "warehouseName": "Parity WH",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "cod",
+   "codAmountPaise": 509700,
+   "valuePaise": 509700,
+   "insured": true,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "6",
+   "serviceLabel": "Air Xpressbees 0.5 K.G"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/users/login",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"email\":\"parity@example.test\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsImRhdGEiOiJmYWtlLXhiLXRva2VuLTEiLCJtZXNzYWdlIjoiTG9naW4gc3VjY2Vzc2Z1bCJ9"
+   },
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/shipments2",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-xb-token-1",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_number\":\"2590\",\"payment_type\":\"cod\",\"order_amount\":5097,\"collectable_amount\":5097,\"shipping_charges\":0,\"discount\":0,\"cod_charges\":0,\"package_weight\":900,\"package_length\":10,\"package_breadth\":10,\"package_height\":10,\"request_auto_pickup\":\"yes\",\"consignee\":{\"name\":\"Asha Rao\",\"address\":\"12 MG Road\",\"address_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":\"560001\",\"phone\":\"9876543210\"},\"pickup\":{\"warehouse_name\":\"Parity WH\",\"name\":\"Waimers Warehouse\",\"address\":\"Plot 4, Sector 7\",\"address_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":\"131028\",\"phone\":\"9999900000\"},\"order_items\":[{\"name\":\"Glass Mouse Pad / Black\",\"qty\":\"1\",\"price\":\"3499\"},{\"name\":\"Mouse Skates\",\"qty\":\"2\",\"price\":\"799\"}],\"courier_id\":\"6\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsImRhdGEiOnsib3JkZXJfaWQiOjkwMDEsInNoaXBtZW50X2lkIjo3MDAxLCJhd2JfbnVtYmVyIjoiWEIyNTkwIiwiY291cmllcl9pZCI6IjYiLCJjb3VyaWVyX25hbWUiOiJTdXJmYWNlIFhwcmVzc2JlZXMgMC41IEsuRyIsInN0YXR1cyI6ImJvb2tlZCIsImxhYmVsIjoiaHR0cHM6Ly9zaGlwbWVudC54cHJlc3NiZWVzLmNvbS9sYWJlbHMvWEIyNTkwLnBkZiJ9fQ=="
+   }
+  ],
+  "result": {
+   "waybill": "XB2590",
+   "providerRef": "XB2590",
+   "labelUrl": "https://shipment.xpressbees.com/labels/XB2590.pdf"
+  },
+  "error": null
+ },
+ {
+  "name": "xpressbees, rejected",
+  "courier": "xpressbees",
+  "config": {
+   "email": "parity@example.test",
+   "password": "not-a-real-password",
+   "warehouseName": "Parity WH",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Reject Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/users/login",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"email\":\"parity@example.test\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsImRhdGEiOiJmYWtlLXhiLXRva2VuLTEiLCJtZXNzYWdlIjoiTG9naW4gc3VjY2Vzc2Z1bCJ9"
+   },
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/shipments2",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-xb-token-1",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_number\":\"2590\",\"payment_type\":\"prepaid\",\"order_amount\":5097,\"collectable_amount\":0,\"shipping_charges\":0,\"discount\":0,\"cod_charges\":0,\"package_weight\":900,\"package_length\":10,\"package_breadth\":10,\"package_height\":10,\"request_auto_pickup\":\"yes\",\"consignee\":{\"name\":\"Reject Rao\",\"address\":\"12 MG Road\",\"address_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":\"560001\",\"phone\":\"9876543210\"},\"pickup\":{\"warehouse_name\":\"Parity WH\",\"name\":\"Waimers Warehouse\",\"address\":\"Plot 4, Sector 7\",\"address_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":\"131028\",\"phone\":\"9999900000\"},\"order_items\":[{\"name\":\"Glass Mouse Pad / Black\",\"qty\":\"1\",\"price\":\"3499\"},{\"name\":\"Mouse Skates\",\"qty\":\"2\",\"price\":\"799\"}]}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOmZhbHNlLCJtZXNzYWdlIjoiUGluY29kZSBub3Qgc2VydmljZWFibGUifQ=="
+   }
+  ],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "Xpressbees rejected the shipment: Pincode not serviceable",
+   "kind": "rejected",
+   "status": null,
+   "reason": null,
+   "detail": null
+  }
+ },
+ {
+  "name": "xpressbees, no awb",
+  "courier": "xpressbees",
+  "config": {
+   "email": "parity@example.test",
+   "password": "not-a-real-password",
+   "warehouseName": "Parity WH",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Noawb Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/users/login",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"email\":\"parity@example.test\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsImRhdGEiOiJmYWtlLXhiLXRva2VuLTEiLCJtZXNzYWdlIjoiTG9naW4gc3VjY2Vzc2Z1bCJ9"
+   },
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/shipments2",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-xb-token-1",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_number\":\"2590\",\"payment_type\":\"prepaid\",\"order_amount\":5097,\"collectable_amount\":0,\"shipping_charges\":0,\"discount\":0,\"cod_charges\":0,\"package_weight\":900,\"package_length\":10,\"package_breadth\":10,\"package_height\":10,\"request_auto_pickup\":\"yes\",\"consignee\":{\"name\":\"Noawb Rao\",\"address\":\"12 MG Road\",\"address_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":\"560001\",\"phone\":\"9876543210\"},\"pickup\":{\"warehouse_name\":\"Parity WH\",\"name\":\"Waimers Warehouse\",\"address\":\"Plot 4, Sector 7\",\"address_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":\"131028\",\"phone\":\"9999900000\"},\"order_items\":[{\"name\":\"Glass Mouse Pad / Black\",\"qty\":\"1\",\"price\":\"3499\"},{\"name\":\"Mouse Skates\",\"qty\":\"2\",\"price\":\"799\"}]}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsImRhdGEiOnt9fQ=="
+   }
+  ],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "Xpressbees rejected the shipment: no detail returned",
+   "kind": "rejected",
+   "status": null,
+   "reason": null,
+   "detail": null
+  }
+ },
+ {
+  "name": "xpressbees, http 400",
+  "courier": "xpressbees",
+  "config": {
+   "email": "parity@example.test",
+   "password": "not-a-real-password",
+   "warehouseName": "Parity WH",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Refuse Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/users/login",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"email\":\"parity@example.test\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsImRhdGEiOiJmYWtlLXhiLXRva2VuLTEiLCJtZXNzYWdlIjoiTG9naW4gc3VjY2Vzc2Z1bCJ9"
+   },
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/shipments2",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-xb-token-1",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_number\":\"2590\",\"payment_type\":\"prepaid\",\"order_amount\":5097,\"collectable_amount\":0,\"shipping_charges\":0,\"discount\":0,\"cod_charges\":0,\"package_weight\":900,\"package_length\":10,\"package_breadth\":10,\"package_height\":10,\"request_auto_pickup\":\"yes\",\"consignee\":{\"name\":\"Refuse Rao\",\"address\":\"12 MG Road\",\"address_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":\"560001\",\"phone\":\"9876543210\"},\"pickup\":{\"warehouse_name\":\"Parity WH\",\"name\":\"Waimers Warehouse\",\"address\":\"Plot 4, Sector 7\",\"address_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":\"131028\",\"phone\":\"9999900000\"},\"order_items\":[{\"name\":\"Glass Mouse Pad / Black\",\"qty\":\"1\",\"price\":\"3499\"},{\"name\":\"Mouse Skates\",\"qty\":\"2\",\"price\":\"799\"}]}",
+    "status": 400,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOmZhbHNlLCJtZXNzYWdlIjoiSW52YWxpZCBjb25zaWduZWUgcGhvbmUifQ=="
+   }
+  ],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "xpressbees refused the request: Invalid consignee phone",
+   "kind": "unavailable",
+   "status": 400,
+   "reason": "Invalid consignee phone",
+   "detail": null
+  }
+ },
+ {
+  "name": "xpressbees, down",
+  "courier": "xpressbees",
+  "config": {
+   "email": "parity@example.test",
+   "password": "not-a-real-password",
+   "warehouseName": "Parity WH",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Down Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/users/login",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"email\":\"parity@example.test\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsImRhdGEiOiJmYWtlLXhiLXRva2VuLTEiLCJtZXNzYWdlIjoiTG9naW4gc3VjY2Vzc2Z1bCJ9"
+   },
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/shipments2",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-xb-token-1",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_number\":\"2590\",\"payment_type\":\"prepaid\",\"order_amount\":5097,\"collectable_amount\":0,\"shipping_charges\":0,\"discount\":0,\"cod_charges\":0,\"package_weight\":900,\"package_length\":10,\"package_breadth\":10,\"package_height\":10,\"request_auto_pickup\":\"yes\",\"consignee\":{\"name\":\"Down Rao\",\"address\":\"12 MG Road\",\"address_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":\"560001\",\"phone\":\"9876543210\"},\"pickup\":{\"warehouse_name\":\"Parity WH\",\"name\":\"Waimers Warehouse\",\"address\":\"Plot 4, Sector 7\",\"address_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":\"131028\",\"phone\":\"9999900000\"},\"order_items\":[{\"name\":\"Glass Mouse Pad / Black\",\"qty\":\"1\",\"price\":\"3499\"},{\"name\":\"Mouse Skates\",\"qty\":\"2\",\"price\":\"799\"}]}",
+    "status": 500,
+    "contentType": "text/plain;charset=utf-8",
+    "answer": "dXBzdHJlYW0gZG93bg=="
+   }
+  ],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "xpressbees returned HTTP 500.",
+   "kind": "unavailable",
+   "status": 500,
+   "reason": null,
+   "detail": null
+  }
+ },
+ {
+  "name": "xpressbees, token refused once",
+  "courier": "xpressbees",
+  "config": {
+   "email": "expired@example.test",
+   "password": "not-a-real-password",
+   "warehouseName": "Parity WH",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "1",
+   "serviceLabel": "Surface Xpressbees 0.5 K.G"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/users/login",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"email\":\"expired@example.test\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsImRhdGEiOiJmYWtlLXhiLXRva2VuLTEiLCJtZXNzYWdlIjoiTG9naW4gc3VjY2Vzc2Z1bCJ9"
+   },
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/shipments2",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-xb-token-1",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_number\":\"2590\",\"payment_type\":\"prepaid\",\"order_amount\":5097,\"collectable_amount\":0,\"shipping_charges\":0,\"discount\":0,\"cod_charges\":0,\"package_weight\":900,\"package_length\":10,\"package_breadth\":10,\"package_height\":10,\"request_auto_pickup\":\"yes\",\"consignee\":{\"name\":\"Asha Rao\",\"address\":\"12 MG Road\",\"address_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":\"560001\",\"phone\":\"9876543210\"},\"pickup\":{\"warehouse_name\":\"Parity WH\",\"name\":\"Waimers Warehouse\",\"address\":\"Plot 4, Sector 7\",\"address_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":\"131028\",\"phone\":\"9999900000\"},\"order_items\":[{\"name\":\"Glass Mouse Pad / Black\",\"qty\":\"1\",\"price\":\"3499\"},{\"name\":\"Mouse Skates\",\"qty\":\"2\",\"price\":\"799\"}],\"courier_id\":\"1\"}",
+    "status": 401,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOmZhbHNlLCJtZXNzYWdlIjoiVW5hdXRob3JpemVkIn0="
+   },
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/users/login",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"email\":\"expired@example.test\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsImRhdGEiOiJmYWtlLXhiLXRva2VuLTIiLCJtZXNzYWdlIjoiTG9naW4gc3VjY2Vzc2Z1bCJ9"
+   },
+   {
+    "host": "shipment.xpressbees.com",
+    "method": "POST",
+    "path": "/api/shipments2",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-xb-token-2",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_number\":\"2590\",\"payment_type\":\"prepaid\",\"order_amount\":5097,\"collectable_amount\":0,\"shipping_charges\":0,\"discount\":0,\"cod_charges\":0,\"package_weight\":900,\"package_length\":10,\"package_breadth\":10,\"package_height\":10,\"request_auto_pickup\":\"yes\",\"consignee\":{\"name\":\"Asha Rao\",\"address\":\"12 MG Road\",\"address_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":\"560001\",\"phone\":\"9876543210\"},\"pickup\":{\"warehouse_name\":\"Parity WH\",\"name\":\"Waimers Warehouse\",\"address\":\"Plot 4, Sector 7\",\"address_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":\"131028\",\"phone\":\"9999900000\"},\"order_items\":[{\"name\":\"Glass Mouse Pad / Black\",\"qty\":\"1\",\"price\":\"3499\"},{\"name\":\"Mouse Skates\",\"qty\":\"2\",\"price\":\"799\"}],\"courier_id\":\"1\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsImRhdGEiOnsib3JkZXJfaWQiOjkwMDEsInNoaXBtZW50X2lkIjo3MDAxLCJhd2JfbnVtYmVyIjoiWEIyNTkwIiwiY291cmllcl9pZCI6IjEiLCJjb3VyaWVyX25hbWUiOiJTdXJmYWNlIFhwcmVzc2JlZXMgMC41IEsuRyIsInN0YXR1cyI6ImJvb2tlZCIsImxhYmVsIjoiaHR0cHM6Ly9zaGlwbWVudC54cHJlc3NiZWVzLmNvbS9sYWJlbHMvWEIyNTkwLnBkZiJ9fQ=="
+   }
+  ],
+  "result": {
+   "waybill": "XB2590",
+   "providerRef": "XB2590",
+   "labelUrl": "https://shipment.xpressbees.com/labels/XB2590.pdf"
+  },
+  "error": null
+ },
+ {
+  "name": "ekart, plain",
+  "courier": "ekart",
+  "config": {
+   "clientId": "parity",
+   "username": "parity-user",
+   "password": "not-a-real-password",
+   "originPincode": "131028",
+   "pickupAlias": "Parity WH",
+   "sellerName": "Waimers",
+   "sellerAddress": "Plot 4, Sector 7, Sonipat",
+   "sellerGstin": "06abcde1234f1z5"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "app.elite.ekartlogistics.in",
+    "method": "POST",
+    "path": "/integrations/v2/auth/token/parity",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"username\":\"parity-user\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJhY2Nlc3NfdG9rZW4iOiJmYWtlLXBhcml0eS0xIiwiZXhwaXJlc19pbiI6ODY0MDAsInRva2VuX3R5cGUiOiJCZWFyZXIifQ=="
+   },
+   {
+    "host": "app.elite.ekartlogistics.in",
+    "method": "PUT",
+    "path": "/api/v1/package/create",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-parity-1",
+     "content-type": "application/json"
+    },
+    "body": "{\"seller_name\":\"Waimers\",\"seller_address\":\"Plot 4, Sector 7, Sonipat\",\"seller_gst_tin\":\"06ABCDE1234F1Z5\",\"consignee_gst_amount\":0,\"invoice_date\":\"2026-12-30\",\"products_desc\":\"Glass Mouse Pad / Black, Mouse Skates\",\"category_of_goods\":\"General\",\"total_amount\":5097,\"tax_value\":0,\"taxable_amount\":5097,\"commodity_value\":\"5097\",\"quantity\":3,\"weight\":900,\"length\":10,\"width\":10,\"height\":10,\"order_number\":\"2590\",\"invoice_number\":\"2590\",\"consignee_name\":\"Asha Rao\",\"consignee_alternate_phone\":\"9876543210\",\"payment_mode\":\"Prepaid\",\"cod_amount\":0,\"return_reason\":\"\",\"drop_location\":{\"name\":\"Asha Rao\",\"phone\":9876543210,\"pin\":560001,\"address\":\"12 MG Road, Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"country\":\"India\"},\"pickup_location\":{\"name\":\"Parity WH\"},\"return_location\":{\"name\":\"Parity WH\"}}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsInJlbWFyayI6IlNoaXBtZW50IGNyZWF0ZWQiLCJ0cmFja2luZ19pZCI6IkVLMjU5MCIsInZlbmRvciI6IkVrYXJ0IiwiYmFyY29kZXMiOnsid2JuIjoiV0JOMjU5MCJ9fQ=="
+   }
+  ],
+  "result": {
+   "waybill": "EK2590",
+   "providerRef": "WBN2590"
+  },
+  "error": null
+ },
+ {
+  "name": "ekart, routed, cod, insured",
+  "courier": "ekart",
+  "config": {
+   "clientId": "parity",
+   "username": "parity-user",
+   "password": "not-a-real-password",
+   "originPincode": "131028",
+   "pickupAlias": "Parity WH",
+   "sellerName": "Waimers",
+   "sellerAddress": "Plot 4, Sector 7, Sonipat",
+   "sellerGstin": "06abcde1234f1z5"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "cod",
+   "codAmountPaise": 509700,
+   "valuePaise": 509700,
+   "insured": true,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "Express",
+   "serviceLabel": "Ekart Express"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "app.elite.ekartlogistics.in",
+    "method": "POST",
+    "path": "/integrations/v2/auth/token/parity",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"username\":\"parity-user\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJhY2Nlc3NfdG9rZW4iOiJmYWtlLXBhcml0eS0xIiwiZXhwaXJlc19pbiI6ODY0MDAsInRva2VuX3R5cGUiOiJCZWFyZXIifQ=="
+   },
+   {
+    "host": "app.elite.ekartlogistics.in",
+    "method": "PUT",
+    "path": "/api/v1/package/create",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-parity-1",
+     "content-type": "application/json"
+    },
+    "body": "{\"seller_name\":\"Waimers\",\"seller_address\":\"Plot 4, Sector 7, Sonipat\",\"seller_gst_tin\":\"06ABCDE1234F1Z5\",\"consignee_gst_amount\":0,\"invoice_date\":\"2026-12-30\",\"products_desc\":\"Glass Mouse Pad / Black, Mouse Skates\",\"category_of_goods\":\"General\",\"total_amount\":5097,\"tax_value\":0,\"taxable_amount\":5097,\"commodity_value\":\"5097\",\"quantity\":3,\"weight\":900,\"length\":10,\"width\":10,\"height\":10,\"order_number\":\"2590\",\"invoice_number\":\"2590\",\"consignee_name\":\"Asha Rao\",\"consignee_alternate_phone\":\"9876543210\",\"payment_mode\":\"COD\",\"cod_amount\":5097,\"return_reason\":\"\",\"drop_location\":{\"name\":\"Asha Rao\",\"phone\":9876543210,\"pin\":560001,\"address\":\"12 MG Road, Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"country\":\"India\"},\"pickup_location\":{\"name\":\"Parity WH\"},\"return_location\":{\"name\":\"Parity WH\"}}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsInJlbWFyayI6IlNoaXBtZW50IGNyZWF0ZWQiLCJ0cmFja2luZ19pZCI6IkVLMjU5MCIsInZlbmRvciI6IkVrYXJ0IiwiYmFyY29kZXMiOnsid2JuIjoiV0JOMjU5MCJ9fQ=="
+   }
+  ],
+  "result": {
+   "waybill": "EK2590",
+   "providerRef": "WBN2590"
+  },
+  "error": null
+ },
+ {
+  "name": "ekart, no wbn",
+  "courier": "ekart",
+  "config": {
+   "clientId": "parity",
+   "username": "parity-user",
+   "password": "not-a-real-password",
+   "originPincode": "131028",
+   "pickupAlias": "Parity WH",
+   "sellerName": "Waimers",
+   "sellerAddress": "Plot 4, Sector 7, Sonipat",
+   "sellerGstin": "06abcde1234f1z5"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Nowbn Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "app.elite.ekartlogistics.in",
+    "method": "POST",
+    "path": "/integrations/v2/auth/token/parity",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"username\":\"parity-user\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJhY2Nlc3NfdG9rZW4iOiJmYWtlLXBhcml0eS0xIiwiZXhwaXJlc19pbiI6ODY0MDAsInRva2VuX3R5cGUiOiJCZWFyZXIifQ=="
+   },
+   {
+    "host": "app.elite.ekartlogistics.in",
+    "method": "PUT",
+    "path": "/api/v1/package/create",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-parity-1",
+     "content-type": "application/json"
+    },
+    "body": "{\"seller_name\":\"Waimers\",\"seller_address\":\"Plot 4, Sector 7, Sonipat\",\"seller_gst_tin\":\"06ABCDE1234F1Z5\",\"consignee_gst_amount\":0,\"invoice_date\":\"2026-12-30\",\"products_desc\":\"Glass Mouse Pad / Black, Mouse Skates\",\"category_of_goods\":\"General\",\"total_amount\":5097,\"tax_value\":0,\"taxable_amount\":5097,\"commodity_value\":\"5097\",\"quantity\":3,\"weight\":900,\"length\":10,\"width\":10,\"height\":10,\"order_number\":\"2590\",\"invoice_number\":\"2590\",\"consignee_name\":\"Nowbn Rao\",\"consignee_alternate_phone\":\"9876543210\",\"payment_mode\":\"Prepaid\",\"cod_amount\":0,\"return_reason\":\"\",\"drop_location\":{\"name\":\"Nowbn Rao\",\"phone\":9876543210,\"pin\":560001,\"address\":\"12 MG Road, Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"country\":\"India\"},\"pickup_location\":{\"name\":\"Parity WH\"},\"return_location\":{\"name\":\"Parity WH\"}}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsInJlbWFyayI6IlNoaXBtZW50IGNyZWF0ZWQiLCJ0cmFja2luZ19pZCI6IkVLMjU5MCIsInZlbmRvciI6IkVrYXJ0In0="
+   }
+  ],
+  "result": {
+   "waybill": "EK2590",
+   "providerRef": "EK2590"
+  },
+  "error": null
+ },
+ {
+  "name": "ekart, refused",
+  "courier": "ekart",
+  "config": {
+   "clientId": "parity",
+   "username": "parity-user",
+   "password": "not-a-real-password",
+   "originPincode": "131028",
+   "pickupAlias": "Parity WH",
+   "sellerName": "Waimers",
+   "sellerAddress": "Plot 4, Sector 7, Sonipat",
+   "sellerGstin": "06abcde1234f1z5"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Refuse Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "app.elite.ekartlogistics.in",
+    "method": "POST",
+    "path": "/integrations/v2/auth/token/parity",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"username\":\"parity-user\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJhY2Nlc3NfdG9rZW4iOiJmYWtlLXBhcml0eS0xIiwiZXhwaXJlc19pbiI6ODY0MDAsInRva2VuX3R5cGUiOiJCZWFyZXIifQ=="
+   },
+   {
+    "host": "app.elite.ekartlogistics.in",
+    "method": "PUT",
+    "path": "/api/v1/package/create",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-parity-1",
+     "content-type": "application/json"
+    },
+    "body": "{\"seller_name\":\"Waimers\",\"seller_address\":\"Plot 4, Sector 7, Sonipat\",\"seller_gst_tin\":\"06ABCDE1234F1Z5\",\"consignee_gst_amount\":0,\"invoice_date\":\"2026-12-30\",\"products_desc\":\"Glass Mouse Pad / Black, Mouse Skates\",\"category_of_goods\":\"General\",\"total_amount\":5097,\"tax_value\":0,\"taxable_amount\":5097,\"commodity_value\":\"5097\",\"quantity\":3,\"weight\":900,\"length\":10,\"width\":10,\"height\":10,\"order_number\":\"2590\",\"invoice_number\":\"2590\",\"consignee_name\":\"Refuse Rao\",\"consignee_alternate_phone\":\"9876543210\",\"payment_mode\":\"Prepaid\",\"cod_amount\":0,\"return_reason\":\"\",\"drop_location\":{\"name\":\"Refuse Rao\",\"phone\":9876543210,\"pin\":560001,\"address\":\"12 MG Road, Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"country\":\"India\"},\"pickup_location\":{\"name\":\"Parity WH\"},\"return_location\":{\"name\":\"Parity WH\"}}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOmZhbHNlLCJyZW1hcmsiOiJQaW5jb2RlIG5vdCBzZXJ2aWNlYWJsZSJ9"
+   }
+  ],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "Ekart rejected the shipment: Pincode not serviceable",
+   "kind": "rejected",
+   "status": null,
+   "reason": null,
+   "detail": null
+  }
+ },
+ {
+  "name": "ekart, refused without a remark",
+  "courier": "ekart",
+  "config": {
+   "clientId": "parity",
+   "username": "parity-user",
+   "password": "not-a-real-password",
+   "originPincode": "131028",
+   "pickupAlias": "Parity WH",
+   "sellerName": "Waimers",
+   "sellerAddress": "Plot 4, Sector 7, Sonipat",
+   "sellerGstin": "06abcde1234f1z5"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Noremark Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "app.elite.ekartlogistics.in",
+    "method": "POST",
+    "path": "/integrations/v2/auth/token/parity",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"username\":\"parity-user\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJhY2Nlc3NfdG9rZW4iOiJmYWtlLXBhcml0eS0xIiwiZXhwaXJlc19pbiI6ODY0MDAsInRva2VuX3R5cGUiOiJCZWFyZXIifQ=="
+   },
+   {
+    "host": "app.elite.ekartlogistics.in",
+    "method": "PUT",
+    "path": "/api/v1/package/create",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-parity-1",
+     "content-type": "application/json"
+    },
+    "body": "{\"seller_name\":\"Waimers\",\"seller_address\":\"Plot 4, Sector 7, Sonipat\",\"seller_gst_tin\":\"06ABCDE1234F1Z5\",\"consignee_gst_amount\":0,\"invoice_date\":\"2026-12-30\",\"products_desc\":\"Glass Mouse Pad / Black, Mouse Skates\",\"category_of_goods\":\"General\",\"total_amount\":5097,\"tax_value\":0,\"taxable_amount\":5097,\"commodity_value\":\"5097\",\"quantity\":3,\"weight\":900,\"length\":10,\"width\":10,\"height\":10,\"order_number\":\"2590\",\"invoice_number\":\"2590\",\"consignee_name\":\"Noremark Rao\",\"consignee_alternate_phone\":\"9876543210\",\"payment_mode\":\"Prepaid\",\"cod_amount\":0,\"return_reason\":\"\",\"drop_location\":{\"name\":\"Noremark Rao\",\"phone\":9876543210,\"pin\":560001,\"address\":\"12 MG Road, Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"country\":\"India\"},\"pickup_location\":{\"name\":\"Parity WH\"},\"return_location\":{\"name\":\"Parity WH\"}}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOmZhbHNlfQ=="
+   }
+  ],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "Ekart rejected the shipment: no detail returned",
+   "kind": "rejected",
+   "status": null,
+   "reason": null,
+   "detail": null
+  }
+ },
+ {
+  "name": "ekart, http 400",
+  "courier": "ekart",
+  "config": {
+   "clientId": "parity",
+   "username": "parity-user",
+   "password": "not-a-real-password",
+   "originPincode": "131028",
+   "pickupAlias": "Parity WH",
+   "sellerName": "Waimers",
+   "sellerAddress": "Plot 4, Sector 7, Sonipat",
+   "sellerGstin": "06abcde1234f1z5"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Bad Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "app.elite.ekartlogistics.in",
+    "method": "POST",
+    "path": "/integrations/v2/auth/token/parity",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"username\":\"parity-user\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJhY2Nlc3NfdG9rZW4iOiJmYWtlLXBhcml0eS0xIiwiZXhwaXJlc19pbiI6ODY0MDAsInRva2VuX3R5cGUiOiJCZWFyZXIifQ=="
+   },
+   {
+    "host": "app.elite.ekartlogistics.in",
+    "method": "PUT",
+    "path": "/api/v1/package/create",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-parity-1",
+     "content-type": "application/json"
+    },
+    "body": "{\"seller_name\":\"Waimers\",\"seller_address\":\"Plot 4, Sector 7, Sonipat\",\"seller_gst_tin\":\"06ABCDE1234F1Z5\",\"consignee_gst_amount\":0,\"invoice_date\":\"2026-12-30\",\"products_desc\":\"Glass Mouse Pad / Black, Mouse Skates\",\"category_of_goods\":\"General\",\"total_amount\":5097,\"tax_value\":0,\"taxable_amount\":5097,\"commodity_value\":\"5097\",\"quantity\":3,\"weight\":900,\"length\":10,\"width\":10,\"height\":10,\"order_number\":\"2590\",\"invoice_number\":\"2590\",\"consignee_name\":\"Bad Rao\",\"consignee_alternate_phone\":\"9876543210\",\"payment_mode\":\"Prepaid\",\"cod_amount\":0,\"return_reason\":\"\",\"drop_location\":{\"name\":\"Bad Rao\",\"phone\":9876543210,\"pin\":560001,\"address\":\"12 MG Road, Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"country\":\"India\"},\"pickup_location\":{\"name\":\"Parity WH\"},\"return_location\":{\"name\":\"Parity WH\"}}",
+    "status": 400,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJtZXNzYWdlIjoiZHJvcF9sb2NhdGlvbi5waW4gaXMgaW52YWxpZCJ9"
+   }
+  ],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "ekart refused the request: drop_location.pin is invalid",
+   "kind": "unavailable",
+   "status": 400,
+   "reason": "drop_location.pin is invalid",
+   "detail": null
+  }
+ },
+ {
+  "name": "shadowfax, plain",
+  "courier": "shadowfax",
+  "config": {
+   "apiToken": "sf-fake-key",
+   "originPincode": "131028",
+   "sellerGstin": "06ABCDE1234F1Z5"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "dale.shadowfax.in",
+    "method": "POST",
+    "path": "/api/v3/clients/orders/",
+    "query": "",
+    "headers": {
+     "authorization": "Token sf-fake-key",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_type\":\"marketplace\",\"order_details\":{\"client_order_id\":\"2590-0190a000\",\"actual_weight\":900,\"volumetric_weight\":0,\"product_value\":5097,\"payment_mode\":\"Prepaid\",\"cod_amount\":0,\"total_amount\":5097},\"customer_details\":{\"name\":\"Asha Rao\",\"contact\":\"9876543210\",\"address_line_1\":\"12 MG Road\",\"address_line_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":560001},\"pickup_details\":{\"name\":\"Waimers Warehouse\",\"contact\":\"9999900000\",\"address_line_1\":\"Plot 4, Sector 7\",\"address_line_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":131028},\"rts_details\":{\"name\":\"Waimers Warehouse\",\"contact\":\"9999900000\",\"address_line_1\":\"Plot 4, Sector 7\",\"address_line_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":131028},\"product_details\":[{\"sku_name\":\"Glass Mouse Pad / Black\",\"price\":3499,\"additional_details\":{\"quantity\":1}},{\"sku_name\":\"Mouse Skates\",\"price\":799,\"additional_details\":{\"quantity\":2}}]}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJtZXNzYWdlIjoiU3VjY2VzcyIsImRhdGEiOnsiYXdiX251bWJlciI6IlNGMjU5MEZQTCIsImNsaWVudF9vcmRlcl9pZCI6IjI1OTAtMDE5MGEwMDAiLCJzdGF0dXMiOiJuZXcifX0="
+   },
+   {
+    "host": "dale.shadowfax.in",
+    "method": "POST",
+    "path": "/api/client/generate_label/",
+    "query": "",
+    "headers": {
+     "authorization": "Token sf-fake-key",
+     "content-type": "application/json"
+    },
+    "body": "{\"awb_number\":\"SF2590FPL\",\"file_type\":\"pdf\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJtZXNzYWdlIjoiU3VjY2VzcyIsImRhdGEiOnsibGFiZWxfdXJsIjoiaHR0cHM6Ly9kYWxlLnNoYWRvd2ZheC5pbi9sYWJlbHMvU0YyNTkwRlBMLnBkZiJ9fQ=="
+   }
+  ],
+  "result": {
+   "waybill": "SF2590FPL",
+   "providerRef": "2590-0190a000",
+   "labelUrl": "https://dale.shadowfax.in/labels/SF2590FPL.pdf"
+  },
+  "error": null
+ },
+ {
+  "name": "shadowfax, routed, cod, insured",
+  "courier": "shadowfax",
+  "config": {
+   "apiToken": "sf-fake-key",
+   "originPincode": "131028",
+   "sellerGstin": "06ABCDE1234F1Z5"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "cod",
+   "codAmountPaise": 509700,
+   "valuePaise": 509700,
+   "insured": true,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "surface",
+   "serviceLabel": "Shadowfax Surface"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "dale.shadowfax.in",
+    "method": "POST",
+    "path": "/api/v3/clients/orders/",
+    "query": "",
+    "headers": {
+     "authorization": "Token sf-fake-key",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_type\":\"marketplace\",\"order_details\":{\"client_order_id\":\"2590-0190a000\",\"actual_weight\":900,\"volumetric_weight\":0,\"product_value\":5097,\"payment_mode\":\"COD\",\"cod_amount\":5097,\"total_amount\":5097},\"customer_details\":{\"name\":\"Asha Rao\",\"contact\":\"9876543210\",\"address_line_1\":\"12 MG Road\",\"address_line_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":560001},\"pickup_details\":{\"name\":\"Waimers Warehouse\",\"contact\":\"9999900000\",\"address_line_1\":\"Plot 4, Sector 7\",\"address_line_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":131028},\"rts_details\":{\"name\":\"Waimers Warehouse\",\"contact\":\"9999900000\",\"address_line_1\":\"Plot 4, Sector 7\",\"address_line_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":131028},\"product_details\":[{\"sku_name\":\"Glass Mouse Pad / Black\",\"price\":3499,\"additional_details\":{\"quantity\":1}},{\"sku_name\":\"Mouse Skates\",\"price\":799,\"additional_details\":{\"quantity\":2}}]}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJtZXNzYWdlIjoiU3VjY2VzcyIsImRhdGEiOnsiYXdiX251bWJlciI6IlNGMjU5MEZQTCIsImNsaWVudF9vcmRlcl9pZCI6IjI1OTAtMDE5MGEwMDAiLCJzdGF0dXMiOiJuZXcifX0="
+   },
+   {
+    "host": "dale.shadowfax.in",
+    "method": "POST",
+    "path": "/api/client/generate_label/",
+    "query": "",
+    "headers": {
+     "authorization": "Token sf-fake-key",
+     "content-type": "application/json"
+    },
+    "body": "{\"awb_number\":\"SF2590FPL\",\"file_type\":\"pdf\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJtZXNzYWdlIjoiU3VjY2VzcyIsImRhdGEiOnsibGFiZWxfdXJsIjoiaHR0cHM6Ly9kYWxlLnNoYWRvd2ZheC5pbi9sYWJlbHMvU0YyNTkwRlBMLnBkZiJ9fQ=="
+   }
+  ],
+  "result": {
+   "waybill": "SF2590FPL",
+   "providerRef": "2590-0190a000",
+   "labelUrl": "https://dale.shadowfax.in/labels/SF2590FPL.pdf"
+  },
+  "error": null
+ },
+ {
+  "name": "shadowfax, no label",
+  "courier": "shadowfax",
+  "config": {
+   "apiToken": "sf-fake-key",
+   "originPincode": "131028",
+   "sellerGstin": "06ABCDE1234F1Z5"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Nolabel Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "dale.shadowfax.in",
+    "method": "POST",
+    "path": "/api/v3/clients/orders/",
+    "query": "",
+    "headers": {
+     "authorization": "Token sf-fake-key",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_type\":\"marketplace\",\"order_details\":{\"client_order_id\":\"2590-0190a000\",\"actual_weight\":900,\"volumetric_weight\":0,\"product_value\":5097,\"payment_mode\":\"Prepaid\",\"cod_amount\":0,\"total_amount\":5097},\"customer_details\":{\"name\":\"Nolabel Rao\",\"contact\":\"9876543210\",\"address_line_1\":\"12 MG Road\",\"address_line_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":560001},\"pickup_details\":{\"name\":\"Waimers Warehouse\",\"contact\":\"9999900000\",\"address_line_1\":\"Plot 4, Sector 7\",\"address_line_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":131028},\"rts_details\":{\"name\":\"Waimers Warehouse\",\"contact\":\"9999900000\",\"address_line_1\":\"Plot 4, Sector 7\",\"address_line_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":131028},\"product_details\":[{\"sku_name\":\"Glass Mouse Pad / Black\",\"price\":3499,\"additional_details\":{\"quantity\":1}},{\"sku_name\":\"Mouse Skates\",\"price\":799,\"additional_details\":{\"quantity\":2}}]}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJtZXNzYWdlIjoiU3VjY2VzcyIsImRhdGEiOnsiYXdiX251bWJlciI6IlNGTk9MQUJFTDI1OTAiLCJjbGllbnRfb3JkZXJfaWQiOiIyNTkwLTAxOTBhMDAwIiwic3RhdHVzIjoibmV3In19"
+   },
+   {
+    "host": "dale.shadowfax.in",
+    "method": "POST",
+    "path": "/api/client/generate_label/",
+    "query": "",
+    "headers": {
+     "authorization": "Token sf-fake-key",
+     "content-type": "application/json"
+    },
+    "body": "{\"awb_number\":\"SFNOLABEL2590\",\"file_type\":\"pdf\"}",
+    "status": 500,
+    "contentType": "text/plain;charset=utf-8",
+    "answer": "dXBzdHJlYW0gZG93bg=="
+   }
+  ],
+  "result": {
+   "waybill": "SFNOLABEL2590",
+   "providerRef": "2590-0190a000"
+  },
+  "error": null
+ },
+ {
+  "name": "shadowfax, failure in a 200",
+  "courier": "shadowfax",
+  "config": {
+   "apiToken": "sf-fake-key",
+   "originPincode": "131028",
+   "sellerGstin": "06ABCDE1234F1Z5"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Fail200 Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "dale.shadowfax.in",
+    "method": "POST",
+    "path": "/api/v3/clients/orders/",
+    "query": "",
+    "headers": {
+     "authorization": "Token sf-fake-key",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_type\":\"marketplace\",\"order_details\":{\"client_order_id\":\"2590-0190a000\",\"actual_weight\":900,\"volumetric_weight\":0,\"product_value\":5097,\"payment_mode\":\"Prepaid\",\"cod_amount\":0,\"total_amount\":5097},\"customer_details\":{\"name\":\"Fail200 Rao\",\"contact\":\"9876543210\",\"address_line_1\":\"12 MG Road\",\"address_line_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":560001},\"pickup_details\":{\"name\":\"Waimers Warehouse\",\"contact\":\"9999900000\",\"address_line_1\":\"Plot 4, Sector 7\",\"address_line_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":131028},\"rts_details\":{\"name\":\"Waimers Warehouse\",\"contact\":\"9999900000\",\"address_line_1\":\"Plot 4, Sector 7\",\"address_line_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":131028},\"product_details\":[{\"sku_name\":\"Glass Mouse Pad / Black\",\"price\":3499,\"additional_details\":{\"quantity\":1}},{\"sku_name\":\"Mouse Skates\",\"price\":799,\"additional_details\":{\"quantity\":2}}]}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJtZXNzYWdlIjoiRmFpbHVyZSIsImVycm9ycyI6IkR1cGxpY2F0ZSBjbGllbnRfb3JkZXJfaWQifQ=="
+   }
+  ],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "Shadowfax rejected the order: Duplicate client_order_id",
+   "kind": "rejected",
+   "status": null,
+   "reason": null,
+   "detail": null
+  }
+ },
+ {
+  "name": "shadowfax, http 400",
+  "courier": "shadowfax",
+  "config": {
+   "apiToken": "sf-fake-key",
+   "originPincode": "131028",
+   "sellerGstin": "06ABCDE1234F1Z5"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Refuse Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "dale.shadowfax.in",
+    "method": "POST",
+    "path": "/api/v3/clients/orders/",
+    "query": "",
+    "headers": {
+     "authorization": "Token sf-fake-key",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_type\":\"marketplace\",\"order_details\":{\"client_order_id\":\"2590-0190a000\",\"actual_weight\":900,\"volumetric_weight\":0,\"product_value\":5097,\"payment_mode\":\"Prepaid\",\"cod_amount\":0,\"total_amount\":5097},\"customer_details\":{\"name\":\"Refuse Rao\",\"contact\":\"9876543210\",\"address_line_1\":\"12 MG Road\",\"address_line_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":560001},\"pickup_details\":{\"name\":\"Waimers Warehouse\",\"contact\":\"9999900000\",\"address_line_1\":\"Plot 4, Sector 7\",\"address_line_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":131028},\"rts_details\":{\"name\":\"Waimers Warehouse\",\"contact\":\"9999900000\",\"address_line_1\":\"Plot 4, Sector 7\",\"address_line_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":131028},\"product_details\":[{\"sku_name\":\"Glass Mouse Pad / Black\",\"price\":3499,\"additional_details\":{\"quantity\":1}},{\"sku_name\":\"Mouse Skates\",\"price\":799,\"additional_details\":{\"quantity\":2}}]}",
+    "status": 400,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJtZXNzYWdlIjoiRmFpbHVyZSIsImVycm9ycyI6eyJjdXN0b21lcl9kZXRhaWxzIjp7InBpbmNvZGUiOlsiUGluY29kZSBub3Qgc2VydmljZWFibGUiXX19fQ=="
+   }
+  ],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "Shadowfax rejected the order: {\"customer_details\":{\"pincode\":[\"Pincode not serviceable\"]}}",
+   "kind": "rejected",
+   "status": null,
+   "reason": null,
+   "detail": null
+  }
+ },
+ {
+  "name": "shadowfax, no errors",
+  "courier": "shadowfax",
+  "config": {
+   "apiToken": "sf-fake-key",
+   "originPincode": "131028",
+   "sellerGstin": "06ABCDE1234F1Z5"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Noerrors Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "dale.shadowfax.in",
+    "method": "POST",
+    "path": "/api/v3/clients/orders/",
+    "query": "",
+    "headers": {
+     "authorization": "Token sf-fake-key",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_type\":\"marketplace\",\"order_details\":{\"client_order_id\":\"2590-0190a000\",\"actual_weight\":900,\"volumetric_weight\":0,\"product_value\":5097,\"payment_mode\":\"Prepaid\",\"cod_amount\":0,\"total_amount\":5097},\"customer_details\":{\"name\":\"Noerrors Rao\",\"contact\":\"9876543210\",\"address_line_1\":\"12 MG Road\",\"address_line_2\":\"Near the park\",\"city\":\"Bengaluru\",\"state\":\"KA\",\"pincode\":560001},\"pickup_details\":{\"name\":\"Waimers Warehouse\",\"contact\":\"9999900000\",\"address_line_1\":\"Plot 4, Sector 7\",\"address_line_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":131028},\"rts_details\":{\"name\":\"Waimers Warehouse\",\"contact\":\"9999900000\",\"address_line_1\":\"Plot 4, Sector 7\",\"address_line_2\":\"\",\"city\":\"Sonipat\",\"state\":\"HR\",\"pincode\":131028},\"product_details\":[{\"sku_name\":\"Glass Mouse Pad / Black\",\"price\":3499,\"additional_details\":{\"quantity\":1}},{\"sku_name\":\"Mouse Skates\",\"price\":799,\"additional_details\":{\"quantity\":2}}]}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJtZXNzYWdlIjoiT3JkZXIgbm90IGNyZWF0ZWQifQ=="
+   }
+  ],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "Shadowfax rejected the order: Order not created",
+   "kind": "rejected",
+   "status": null,
+   "reason": null,
+   "detail": null
+  }
+ },
+ {
+  "name": "india post, speed post, priced from the directory",
+  "courier": "india-post",
+  "config": {
+   "originPincode": "110001",
+   "dataGovApiKey": "fake-key",
+   "codEnabled": "true",
+   "codFeeRupees": "25"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "speed_post",
+   "serviceLabel": "India Post Speed Post",
+   "trackingNumber": " ee 123 456 785 in "
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "api.data.gov.in",
+    "method": "GET",
+    "path": "/resource/5c2f62fe-5afa-4119-a499-fec9d604d5bd",
+    "query": "?api-key=fake-key&format=json&limit=50&filters%5Bpincode%5D=131028",
+    "headers": {},
+    "body": "",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJvayIsInRvdGFsIjoxLCJjb3VudCI6MSwicmVjb3JkcyI6W3sib2ZmaWNlbmFtZSI6IlRlc3QgT2ZmaWNlIDEzMTAyOCIsIm9mZmljZXR5cGUiOiJCTyIsImRlbGl2ZXJ5IjoiRGVsaXZlcnkiLCJkaXN0cmljdCI6IlRFU1RQVVIiLCJzdGF0ZW5hbWUiOiJURVNUIFNUQVRFIn1dfQ=="
+   },
+   {
+    "host": "api.data.gov.in",
+    "method": "GET",
+    "path": "/resource/5c2f62fe-5afa-4119-a499-fec9d604d5bd",
+    "query": "?api-key=fake-key&format=json&limit=50&filters%5Bpincode%5D=560001",
+    "headers": {},
+    "body": "",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJvayIsInRvdGFsIjoxLCJjb3VudCI6MSwicmVjb3JkcyI6W3sib2ZmaWNlbmFtZSI6IlRlc3QgT2ZmaWNlIDU2MDAwMSIsIm9mZmljZXR5cGUiOiJCTyIsImRlbGl2ZXJ5IjoiRGVsaXZlcnkiLCJkaXN0cmljdCI6IlRFU1RQVVIiLCJzdGF0ZW5hbWUiOiJURVNUIFNUQVRFIn1dfQ=="
+   }
+  ],
+  "result": {
+   "waybill": "EE123456785IN",
+   "providerRef": "svc=speed;cod=0",
+   "labelUrl": "/apps/india-post/labels/EE123456785IN",
+   "trackingUrl": "https://www.indiapost.gov.in/",
+   "chargePaise": 5664
+  },
+  "error": null
+ },
+ {
+  "name": "india post, registered, cod, insured",
+  "courier": "india-post",
+  "config": {
+   "originPincode": "110001",
+   "dataGovApiKey": "fake-key",
+   "codEnabled": "true",
+   "codFeeRupees": "25"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "cod",
+   "codAmountPaise": 509700,
+   "valuePaise": 509700,
+   "insured": true,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "speed_post_registered",
+   "serviceLabel": "India Post Speed Post (registered)",
+   "trackingNumber": "EE123456785IN"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "api.data.gov.in",
+    "method": "GET",
+    "path": "/resource/5c2f62fe-5afa-4119-a499-fec9d604d5bd",
+    "query": "?api-key=fake-key&format=json&limit=50&filters%5Bpincode%5D=131028",
+    "headers": {},
+    "body": "",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJvayIsInRvdGFsIjoxLCJjb3VudCI6MSwicmVjb3JkcyI6W3sib2ZmaWNlbmFtZSI6IlRlc3QgT2ZmaWNlIDEzMTAyOCIsIm9mZmljZXR5cGUiOiJCTyIsImRlbGl2ZXJ5IjoiRGVsaXZlcnkiLCJkaXN0cmljdCI6IlRFU1RQVVIiLCJzdGF0ZW5hbWUiOiJURVNUIFNUQVRFIn1dfQ=="
+   },
+   {
+    "host": "api.data.gov.in",
+    "method": "GET",
+    "path": "/resource/5c2f62fe-5afa-4119-a499-fec9d604d5bd",
+    "query": "?api-key=fake-key&format=json&limit=50&filters%5Bpincode%5D=560001",
+    "headers": {},
+    "body": "",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJvayIsInRvdGFsIjoxLCJjb3VudCI6MSwicmVjb3JkcyI6W3sib2ZmaWNlbmFtZSI6IlRlc3QgT2ZmaWNlIDU2MDAwMSIsIm9mZmljZXR5cGUiOiJCTyIsImRlbGl2ZXJ5IjoiRGVsaXZlcnkiLCJkaXN0cmljdCI6IlRFU1RQVVIiLCJzdGF0ZW5hbWUiOiJURVNUIFNUQVRFIn1dfQ=="
+   }
+  ],
+  "result": {
+   "waybill": "EE123456785IN",
+   "providerRef": "svc=registered;cod=509700",
+   "labelUrl": "/apps/india-post/labels/EE123456785IN",
+   "trackingUrl": "https://www.indiapost.gov.in/",
+   "chargePaise": 9204
+  },
+  "error": null
+ },
+ {
+  "name": "india post, no key (bundled directory)",
+  "courier": "india-post",
+  "config": {
+   "originPincode": "110001"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": true,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "trackingNumber": "EE123456785IN"
+  },
+  "today": "2026-12-30",
+  "pairs": [],
+  "result": {
+   "waybill": "EE123456785IN",
+   "providerRef": "svc=speed;cod=0",
+   "labelUrl": "/apps/india-post/labels/EE123456785IN",
+   "trackingUrl": "https://www.indiapost.gov.in/",
+   "chargePaise": 16874
+  },
+  "error": null
+ },
+ {
+  "name": "india post, cod off",
+  "courier": "india-post",
+  "config": {
+   "originPincode": "110001"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "cod",
+   "codAmountPaise": 509700,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "trackingNumber": "EE123456785IN"
+  },
+  "today": "2026-12-30",
+  "pairs": [],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "Cash on delivery is off for India Post. Turn it on in Apps › India Post › Connect once your India Post business account collects COD, or ship this order prepaid.",
+   "kind": "rejected",
+   "status": null,
+   "reason": null,
+   "detail": null
+  }
+ },
+ {
+  "name": "india post, bad check digit",
+  "courier": "india-post",
+  "config": {
+   "originPincode": "110001",
+   "dataGovApiKey": "fake-key",
+   "codEnabled": "true",
+   "codFeeRupees": "25"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "trackingNumber": "EE123456789IN"
+  },
+  "today": "2026-12-30",
+  "pairs": [],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "That article number does not add up (its last digit is a check digit). Check it against the receipt.",
+   "kind": "rejected",
+   "status": null,
+   "reason": null,
+   "detail": null
+  }
+ },
+ {
+  "name": "india post, no article number",
+  "courier": "india-post",
+  "config": {
+   "originPincode": "110001",
+   "dataGovApiKey": "fake-key",
+   "codEnabled": "true",
+   "codFeeRupees": "25"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "Enter the India Post article number from the counter receipt, like EE123456785IN.",
+   "kind": "rejected",
+   "status": null,
+   "reason": null,
+   "detail": null
+  }
  }
 ]

@@ -35,6 +35,8 @@ struct Sent {
 struct Replay {
     /// The recorded answers for the case running now: (method, host, path, query) -> answer.
     answers: Vec<(String, String, String, String, u16, String, Vec<u8>)>,
+    /// Which recorded answers were handed out already.
+    used: Vec<bool>,
     sent: Vec<Sent>,
 }
 
@@ -114,12 +116,18 @@ async fn serve(listener: tokio::net::TcpListener, state: Arc<Mutex<Replay>>) {
             let kept: BTreeMap<String, String> = headers.iter().filter(|h| !NOISE.contains(&h.0.as_str())).cloned().collect();
             let answer = {
                 let mut s = state.lock().unwrap();
-                let k = s.sent.len();
                 s.sent.push(Sent { host: host.clone(), method: method.clone(), path: path.clone(), query: query.clone(), headers: kept, body: String::from_utf8_lossy(&body).to_string() });
-                match s.answers.get(k) {
-                    Some(a) if a.0 == method && a.1 == host && a.2 == path && a.3 == query => Some((a.4, a.5.clone(), a.6.clone())),
-                    _ => None,
-                }
+                // The first recorded answer to this very request not handed out yet: requests
+                // both sides send at once (India Post's two PIN lookups) may arrive either way.
+                let k = (0..s.answers.len()).find(|&k| {
+                    let a = &s.answers[k];
+                    !s.used[k] && a.0 == method && a.1 == host && a.2 == path && a.3 == query
+                });
+                k.map(|k| {
+                    s.used[k] = true;
+                    let a = &s.answers[k];
+                    (a.4, a.5.clone(), a.6.clone())
+                })
             };
             let (status, ctype, bytes) = answer.unwrap_or((599, "text/plain".into(), b"not the request TS sent here".to_vec()));
             let head = format!("HTTP/1.1 {status} X\r\ncontent-type: {ctype}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n", bytes.len());
@@ -159,6 +167,25 @@ fn rust_error(e: &CourierErr) -> Value {
     }
 }
 
+/// The same requests in the same order, except that requests to the same endpoint (method,
+/// host, path) may swap places: both sides send those at once (`Promise.all` / `tokio::join!`),
+/// so which reaches the server first is chance. Every request must still match one TS sent.
+fn same_requests(rs: &[Sent], ts: &[Sent]) -> bool {
+    if rs == ts {
+        return true;
+    }
+    let endpoint = |r: &Sent| (r.method.clone(), r.host.clone(), r.path.clone());
+    if rs.len() != ts.len() || rs.iter().map(endpoint).ne(ts.iter().map(endpoint)) {
+        return false;
+    }
+    let key = |r: &Sent| format!("{}\n{}\n{}\n{}\n{:?}\n{}", r.method, r.host, r.path, r.query, r.headers, r.body);
+    let mut a: Vec<String> = rs.iter().map(key).collect();
+    let mut b: Vec<String> = ts.iter().map(key).collect();
+    a.sort();
+    b.sort();
+    a == b
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn bookings_match_the_ts_adapters() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -169,7 +196,7 @@ async fn bookings_match_the_ts_adapters() {
     std::env::set_var("API_RS_COURIER_FAKE", format!("http://127.0.0.1:{port}"));
 
     let cases: Vec<Value> = serde_json::from_str(BOOKINGS).unwrap();
-    assert!(cases.len() >= 9, "bookings.json lost cases");
+    assert!(cases.len() >= 34, "bookings.json lost cases");
     let mut failures = Vec::new();
     for case in &cases {
         let name = s(&case["name"]);
@@ -185,6 +212,7 @@ async fn bookings_match_the_ts_adapters() {
                     (s(&p["method"]), s(&p["host"]), s(&p["path"]), s(&p["query"]), p["status"].as_u64().unwrap() as u16, s(&p["contentType"]), bytes)
                 })
                 .collect();
+            st.used = vec![false; st.answers.len()];
         }
         let f = cc::factory(&courier).unwrap_or_else(|| panic!("{name}: no Rust factory for {courier}"));
         let provider = match (f.make)(&case["config"]) {
@@ -211,9 +239,11 @@ async fn bookings_match_the_ts_adapters() {
             failures.push(format!("{name}: Rust sent {} requests, TS {}: {:?}", sent.len(), want.len(), sent.iter().map(|r| format!("{} {}", r.method, r.path)).collect::<Vec<_>>()));
             continue;
         }
-        for (k, (a, b)) in sent.iter().zip(want.iter()).enumerate() {
-            if a != b {
-                failures.push(format!("{name}: request {k} differs\n  rs {a:?}\n  ts {b:?}"));
+        if !same_requests(&sent, &want) {
+            for (k, (a, b)) in sent.iter().zip(want.iter()).enumerate() {
+                if a != b {
+                    failures.push(format!("{name}: request {k} differs\n  rs {a:?}\n  ts {b:?}"));
+                }
             }
         }
         let got_v = match &got {
@@ -233,7 +263,7 @@ async fn bookings_match_the_ts_adapters() {
 fn plain_row_service_matches_ts() {
     let rules: Value = serde_json::from_str(RULES).unwrap();
     let cases = rules["plain"].as_array().unwrap();
-    assert!(cases.len() >= 10);
+    assert!(cases.len() >= 30);
     for c in cases {
         let p = &c["provider"];
         let services: Vec<(String, String)> = p["services"].as_array().map(|a| a.iter().map(|x| (s(&x["serviceId"]), s(&x["serviceLabel"]))).collect()).unwrap_or_default();
@@ -258,7 +288,7 @@ fn plain_row_service_matches_ts() {
 fn booking_insurance_matches_ts() {
     let rules: Value = serde_json::from_str(RULES).unwrap();
     let cases = rules["insurance"].as_array().unwrap();
-    assert!(cases.len() >= 8);
+    assert!(cases.len() >= 14);
     for c in cases {
         let protect = super::ship_quotes::sf_delivery::protect::ProtectQuote { category: s(&c["protect"]["category"]), bps: c["protect"]["bps"].as_f64().unwrap() };
         let facts = super::ship_quotes::rate::Facts::for_test(protect);
@@ -287,10 +317,36 @@ fn awb_changed_note_matches_ts() {
 fn off_route_note_matches_ts() {
     let rules: Value = serde_json::from_str(RULES).unwrap();
     let cases = rules["offRoute"].as_array().unwrap();
-    assert!(cases.len() >= 3);
+    assert!(cases.len() >= 6);
     for c in cases {
         let route = c["route"].as_object().unwrap();
         let got = super::courier_book::off_route_note(route, &s(&c["bookedWith"]), c["bookedService"].as_str());
         assert_eq!(got.as_deref(), c["body"].as_str(), "noteOffRoute for {c}");
+    }
+}
+
+/// What Create shipment reads off a provider before booking, from the Rust factory with the same
+/// config: `plainRowService`'s `PlainCourier` (id, label, default service, services), the pickup
+/// name and whether the courier keeps saved orders (`cancelSavedOrder`, which hands back).
+#[test]
+fn provider_facts_match_ts() {
+    let rules: Value = serde_json::from_str(RULES).unwrap();
+    let cases = rules["facts"].as_array().unwrap();
+    assert!(cases.len() >= 10);
+    for c in cases {
+        let courier = s(&c["courier"]);
+        let f = cc::factory(&courier).unwrap_or_else(|| panic!("no Rust factory for {courier}"));
+        let p = match (f.make)(&c["config"]) {
+            Ok(p) => p,
+            Err(e) => panic!("{courier}: config refused {e:?}"),
+        };
+        let plain = super::courier_book::plain_courier(p.as_ref());
+        let services = c["services"].as_array().map(|a| a.iter().map(|x| (s(&x["serviceId"]), s(&x["serviceLabel"]))).collect::<Vec<_>>()).unwrap_or_default();
+        assert_eq!(plain.id, s(&c["id"]), "id for {c}");
+        assert_eq!(plain.label, s(&c["label"]), "label for {c}");
+        assert_eq!(plain.default_service_id.as_deref(), c["defaultServiceId"].as_str(), "defaultServiceId for {c}");
+        assert_eq!(plain.services, services, "services for {c}");
+        assert_eq!(p.field("defaultPickupLocationName").unwrap_or(Value::Null), c["defaultPickupLocationName"], "pickup name for {c}");
+        assert_eq!(p.has("cancelSavedOrder"), c["cancelSavedOrder"].as_bool().unwrap(), "cancelSavedOrder for {c}");
     }
 }
