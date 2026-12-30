@@ -37,13 +37,19 @@ export default function FormsList() {
       align: 'start',
       className: 'w-72',
       sortValue: (r) => r.title,
-      render: (r) => <span className="text-left font-medium">{r.title}</span>,
+      render: (r) => (
+        <span className="block max-w-72 truncate text-left font-medium" title={r.title}>
+          {r.title}
+        </span>
+      ),
     },
     {
       id: 'link',
       title: cols.link,
       align: 'start',
-      render: (r) => <span className="font-mono text-muted-foreground">/forms/{r.slug}</span>,
+      render: (r) => (
+        <span className="block max-w-64 truncate font-mono text-muted-foreground">/forms/{r.slug}</span>
+      ),
     },
     {
       id: 'status',
