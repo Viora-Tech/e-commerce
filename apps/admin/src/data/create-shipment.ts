@@ -465,6 +465,8 @@ export const createShipmentContent = {
     created: 'Pickup booked. The parcels moved to To be picked up.',
     joined: (n: number) =>
       `${n} ${n === 1 ? 'parcel' : 'parcels'} added to the pickup. Its manifest is updated.`,
+    /** The action on a Delhivery wallet refusal's message (pickup-refusal-toast.ts). */
+    openDelhiveryOne: 'Open Delhivery One',
     refused:
       "The courier didn't take the pickup request. Try again, or book it on their dashboard.",
     nextPlace: 'Done. Now the parcels from the next pickup location.',

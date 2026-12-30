@@ -13,6 +13,7 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { splitCourierPickups } from './courier-pickup'
 import { pickupRefusal, startingPickupPlan } from './create-shipment/pickup-plan'
+import { toastPickupRefusal } from './create-shipment/pickup-refusal-toast'
 import LabelPaperSelect from './label-paper-select'
 import PickupFields, { type PickupValue } from './pickup-fields'
 import { useLabelSheet } from './use-label-sheet'
@@ -94,7 +95,7 @@ export default function ShipmentsBulkActions({
        keep the dialog open. Parcels another courier or place took have moved on, so re-read. */
     const refused = pickupRefusal(pickups, actions.pickupRefused)
     if (refused) {
-      toast.error(refused)
+      toastPickupRefusal(refused)
       if (pickups.some((p) => p.status !== 'failed')) onDone()
       throw new Error(refused)
     }
