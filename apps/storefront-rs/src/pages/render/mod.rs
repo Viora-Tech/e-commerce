@@ -1075,6 +1075,8 @@ async fn render_in(
         // `blogView`, `articleView`, with their JSON-LD drawn by the blocks), and what the
         // blocks load for themselves (`resolveData`).
         let mut content = blocks::content::Content::default();
+        content.product_page = matches!(kind, Kind::Product(_));
+        content.recent = blocks::home_data::recently_viewed(cookie(req.headers, "recently_viewed"));
         match &kind {
             Kind::Page(_) => content.page = Some(blocks::content_data::page_view(&own.title, &own.body)),
             Kind::Blog(_) => content.blog = blog_page.as_ref().map(|b| blocks::content_data::blog_view(&b.blog, Some(b.seo.json_ld.clone()))),

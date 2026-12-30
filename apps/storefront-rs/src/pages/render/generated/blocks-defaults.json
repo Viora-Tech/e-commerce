@@ -1,0 +1,3723 @@
+{
+ "BlocksAnnouncementBar": {
+  "direction": "row",
+  "align": "center",
+  "justify": "center",
+  "gap": 16,
+  "wrap": false,
+  "stackOnPhone": false,
+  "contentWidth": "page",
+  "paddingTop": 10,
+  "paddingBottom": 10,
+  "content": [
+   {
+    "type": "BlocksText",
+    "props": {
+     "body": "<p>Free shipping on prepaid orders across India</p>",
+     "width": "fit",
+     "maxWidth": "none",
+     "alignment": "left",
+     "preset": "p",
+     "colours": {
+      "text": "",
+      "background": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "href": "",
+  "dismissible": false,
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksHero": {
+  "direction": "column",
+  "align": "center",
+  "justify": "center",
+  "gap": 40,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 96,
+  "paddingBottom": 96,
+  "content": [
+   {
+    "type": "BlocksGroup",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksHeading",
+       "props": {
+        "text": "Gear that keeps up with you",
+        "width": "fit",
+        "maxWidth": "none",
+        "alignment": "center",
+        "size": "h1",
+        "colours": {
+         "text": "",
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksText",
+       "props": {
+        "body": "<p>New drops every week, shipped fast across India.</p>",
+        "width": "fit",
+        "maxWidth": "narrow",
+        "alignment": "center",
+        "preset": "p",
+        "colours": {
+         "text": "",
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksGroup",
+       "props": {
+        "content": [
+         {
+          "type": "BlocksButton",
+          "props": {
+           "label": "Shop all",
+           "href": "/collections/all",
+           "variant": "default",
+           "size": "default",
+           "caps": false,
+           "phoneFull": false,
+           "width": "fit",
+           "alignment": "left",
+           "colours": {
+            "button": "",
+            "buttonText": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksButton",
+          "props": {
+           "label": "Learn more",
+           "href": "/pages/about",
+           "variant": "outline",
+           "size": "default",
+           "caps": false,
+           "phoneFull": false,
+           "width": "fit",
+           "alignment": "left",
+           "colours": {
+            "button": "",
+            "buttonText": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         }
+        ],
+        "direction": "row",
+        "align": "center",
+        "justify": "center",
+        "gap": 12,
+        "wrap": true,
+        "stackOnPhone": false,
+        "width": "fit",
+        "mobileWidth": "fit",
+        "height": "fit",
+        "maxWidth": 0,
+        "borderStyle": "none",
+        "borderWidth": 1,
+        "radius": "",
+        "link": "",
+        "colours": {
+         "background": "",
+         "text": "",
+         "border": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      }
+     ],
+     "direction": "column",
+     "align": "center",
+     "justify": "start",
+     "gap": 20,
+     "wrap": false,
+     "stackOnPhone": true,
+     "width": "fit",
+     "mobileWidth": "fit",
+     "height": "fit",
+     "maxWidth": 0,
+     "borderStyle": "none",
+     "borderWidth": 1,
+     "radius": "",
+     "link": "",
+     "colours": {
+      "background": "",
+      "text": "",
+      "border": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "backgroundImage": {
+   "url": "",
+   "alt": ""
+  },
+  "backgroundVideo": "",
+  "overlay": 40,
+  "height": "medium",
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksFeaturedProducts": {
+  "direction": "column",
+  "align": "stretch",
+  "justify": "start",
+  "gap": 32,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 64,
+  "paddingBottom": 64,
+  "content": [
+   {
+    "type": "BlocksGroup",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksHeading",
+       "props": {
+        "text": "Featured products",
+        "width": "fit",
+        "maxWidth": "none",
+        "alignment": "left",
+        "size": "h2",
+        "colours": {
+         "text": "",
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksButton",
+       "props": {
+        "label": "View all",
+        "href": "/collections/all",
+        "variant": "link",
+        "size": "default",
+        "caps": false,
+        "phoneFull": false,
+        "width": "fit",
+        "alignment": "left",
+        "colours": {
+         "button": "",
+         "buttonText": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      }
+     ],
+     "direction": "row",
+     "align": "end",
+     "justify": "between",
+     "gap": 16,
+     "wrap": true,
+     "stackOnPhone": false,
+     "width": "fit",
+     "mobileWidth": "fit",
+     "height": "fit",
+     "maxWidth": 0,
+     "borderStyle": "none",
+     "borderWidth": 1,
+     "radius": "",
+     "link": "",
+     "colours": {
+      "background": "",
+      "text": "",
+      "border": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksProductGrid",
+    "props": {
+     "source": "collection",
+     "collectionHandle": "",
+     "limit": 4,
+     "layout": "grid",
+     "columns": 4,
+     "phoneColumns": "2",
+     "gap": 24,
+     "rowGap": 0,
+     "evenRows": false,
+     "content": [
+      {
+       "type": "BlocksProductCard",
+       "props": {
+        "content": [
+         {
+          "type": "BlocksCardImage",
+          "props": {
+           "hover": "swap",
+           "scrub": false,
+           "scrubLook": "dots",
+           "pictures": 2,
+           "blend": false,
+           "plate": false,
+           "colours": {
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksCardBadge",
+          "props": {
+           "kind": "auto",
+           "text": "",
+           "newDays": 30,
+           "position": "corner",
+           "variant": "default",
+           "colours": {
+            "button": "",
+            "buttonText": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksGroup",
+          "props": {
+           "content": [
+            {
+             "type": "BlocksCardTitle",
+             "props": {
+              "showVendor": false,
+              "size": "small",
+              "lines": "two",
+              "reserve": false,
+              "hideBrand": false,
+              "font": "body",
+              "width": "fit",
+              "alignment": "left",
+              "colours": {
+               "text": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            },
+            {
+             "type": "BlocksCardPrice",
+             "props": {
+              "showCompare": true,
+              "saving": false,
+              "showFrom": true,
+              "size": "small",
+              "font": "body",
+              "status": false,
+              "width": "fit",
+              "alignment": "left",
+              "colours": {
+               "text": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            },
+            {
+             "type": "BlocksCardRating",
+             "props": {
+              "showValue": false,
+              "showCount": true,
+              "accent": false,
+              "width": "fit",
+              "alignment": "left",
+              "colours": {
+               "text": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            },
+            {
+             "type": "BlocksCardSwatches",
+             "props": {
+              "max": 5,
+              "size": "small",
+              "shape": "circle",
+              "width": "fit",
+              "alignment": "left",
+              "colours": {
+               "border": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            }
+           ],
+           "direction": "column",
+           "align": "stretch",
+           "justify": "start",
+           "gap": 4,
+           "wrap": false,
+           "stackOnPhone": true,
+           "width": "fit",
+           "mobileWidth": "fit",
+           "height": "fit",
+           "maxWidth": 0,
+           "borderStyle": "none",
+           "borderWidth": 1,
+           "radius": "",
+           "link": "",
+           "_name": "Details"
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "colours": {
+      "text": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksCollectionList": {
+  "direction": "column",
+  "align": "stretch",
+  "justify": "start",
+  "gap": 32,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 64,
+  "paddingBottom": 64,
+  "content": [
+   {
+    "type": "BlocksGroup",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksHeading",
+       "props": {
+        "text": "Shop by collection",
+        "width": "fit",
+        "maxWidth": "none",
+        "alignment": "left",
+        "size": "h2",
+        "colours": {
+         "text": "",
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksButton",
+       "props": {
+        "label": "View all",
+        "href": "/collections",
+        "variant": "link",
+        "size": "default",
+        "caps": false,
+        "phoneFull": false,
+        "width": "fit",
+        "alignment": "left",
+        "colours": {
+         "button": "",
+         "buttonText": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      }
+     ],
+     "direction": "row",
+     "align": "end",
+     "justify": "between",
+     "gap": 16,
+     "wrap": true,
+     "stackOnPhone": false,
+     "width": "fit",
+     "mobileWidth": "fit",
+     "height": "fit",
+     "maxWidth": 0,
+     "borderStyle": "none",
+     "borderWidth": 1,
+     "radius": "",
+     "link": "",
+     "colours": {
+      "background": "",
+      "text": "",
+      "border": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksGrid",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksCollectionCard",
+       "props": {
+        "collectionHandle": "",
+        "fallback": 1,
+        "ratio": "portrait",
+        "textPosition": "below",
+        "showCount": true,
+        "colours": {
+         "text": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksCollectionCard",
+       "props": {
+        "collectionHandle": "",
+        "fallback": 2,
+        "ratio": "portrait",
+        "textPosition": "below",
+        "showCount": true,
+        "colours": {
+         "text": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksCollectionCard",
+       "props": {
+        "collectionHandle": "",
+        "fallback": 3,
+        "ratio": "portrait",
+        "textPosition": "below",
+        "showCount": true,
+        "colours": {
+         "text": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      }
+     ],
+     "columns": 3,
+     "phoneColumns": "2",
+     "gap": 24,
+     "colours": {
+      "text": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksImageWithText": {
+  "direction": "row",
+  "align": "center",
+  "justify": "start",
+  "gap": 48,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 64,
+  "paddingBottom": 64,
+  "imageSide": "left",
+  "content": [
+   {
+    "type": "BlocksGroup",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksImage",
+       "props": {
+        "image": {
+         "url": "",
+         "alt": "Our products in use"
+        },
+        "phoneImage": {
+         "url": "",
+         "alt": ""
+        },
+        "ratio": "landscape",
+        "fit": "cover",
+        "radius": "theme",
+        "href": "",
+        "priority": false,
+        "width": "fill",
+        "alignment": "left",
+        "colours": {
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      }
+     ],
+     "direction": "column",
+     "align": "stretch",
+     "justify": "start",
+     "gap": 16,
+     "wrap": false,
+     "stackOnPhone": true,
+     "width": "fill",
+     "mobileWidth": "fill",
+     "height": "fit",
+     "maxWidth": 0,
+     "borderStyle": "none",
+     "borderWidth": 1,
+     "radius": "",
+     "link": "",
+     "colours": {
+      "background": "",
+      "text": "",
+      "border": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksGroup",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksHeading",
+       "props": {
+        "text": "Built by players, for players",
+        "width": "fit",
+        "maxWidth": "none",
+        "alignment": "left",
+        "size": "h2",
+        "colours": {
+         "text": "",
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksText",
+       "props": {
+        "body": "<p>Every product we stock is tested on our own desks first. If we would not use it every day, it does not make the store.</p>",
+        "width": "fit",
+        "maxWidth": "none",
+        "alignment": "left",
+        "preset": "p",
+        "colours": {
+         "text": "",
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksButton",
+       "props": {
+        "label": "Shop all",
+        "href": "/collections/all",
+        "variant": "default",
+        "size": "default",
+        "caps": false,
+        "phoneFull": false,
+        "width": "fit",
+        "alignment": "left",
+        "colours": {
+         "button": "",
+         "buttonText": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      }
+     ],
+     "direction": "column",
+     "align": "start",
+     "justify": "start",
+     "gap": 16,
+     "wrap": false,
+     "stackOnPhone": true,
+     "width": "fill",
+     "mobileWidth": "fill",
+     "height": "fit",
+     "maxWidth": 0,
+     "borderStyle": "none",
+     "borderWidth": 1,
+     "radius": "",
+     "link": "",
+     "colours": {
+      "background": "",
+      "text": "",
+      "border": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksFeatures": {
+  "direction": "column",
+  "align": "center",
+  "justify": "start",
+  "gap": 40,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 64,
+  "paddingBottom": 64,
+  "content": [
+   {
+    "type": "BlocksHeading",
+    "props": {
+     "text": "Why shop with us",
+     "width": "fit",
+     "maxWidth": "none",
+     "alignment": "center",
+     "size": "h2",
+     "colours": {
+      "text": "",
+      "background": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksGrid",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksGroup",
+       "props": {
+        "content": [
+         {
+          "type": "BlocksIcon",
+          "props": {
+           "icon": "truck",
+           "label": "",
+           "size": "medium",
+           "width": "fit",
+           "alignment": "left",
+           "colours": {
+            "text": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksHeading",
+          "props": {
+           "text": "Fast shipping",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "size": "h4",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksText",
+          "props": {
+           "body": "<p>Orders leave within a day and reach most of India in 2 to 5 days.</p>",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "preset": "p",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         }
+        ],
+        "direction": "column",
+        "align": "start",
+        "justify": "start",
+        "gap": 12,
+        "wrap": false,
+        "stackOnPhone": true,
+        "width": "fit",
+        "mobileWidth": "fit",
+        "height": "fit",
+        "maxWidth": 0,
+        "borderStyle": "none",
+        "borderWidth": 1,
+        "radius": "",
+        "link": "",
+        "colours": {
+         "background": "",
+         "text": "",
+         "border": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksGroup",
+       "props": {
+        "content": [
+         {
+          "type": "BlocksIcon",
+          "props": {
+           "icon": "secure",
+           "label": "",
+           "size": "medium",
+           "width": "fit",
+           "alignment": "left",
+           "colours": {
+            "text": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksHeading",
+          "props": {
+           "text": "Secure payments",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "size": "h4",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksText",
+          "props": {
+           "body": "<p>UPI, cards and cash on delivery, all through trusted gateways.</p>",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "preset": "p",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         }
+        ],
+        "direction": "column",
+        "align": "start",
+        "justify": "start",
+        "gap": 12,
+        "wrap": false,
+        "stackOnPhone": true,
+        "width": "fit",
+        "mobileWidth": "fit",
+        "height": "fit",
+        "maxWidth": 0,
+        "borderStyle": "none",
+        "borderWidth": 1,
+        "radius": "",
+        "link": "",
+        "colours": {
+         "background": "",
+         "text": "",
+         "border": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksGroup",
+       "props": {
+        "content": [
+         {
+          "type": "BlocksIcon",
+          "props": {
+           "icon": "support",
+           "label": "",
+           "size": "medium",
+           "width": "fit",
+           "alignment": "left",
+           "colours": {
+            "text": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksHeading",
+          "props": {
+           "text": "Real support",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "size": "h4",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksText",
+          "props": {
+           "body": "<p>Talk to people who use the gear every day, on WhatsApp or email.</p>",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "preset": "p",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         }
+        ],
+        "direction": "column",
+        "align": "start",
+        "justify": "start",
+        "gap": 12,
+        "wrap": false,
+        "stackOnPhone": true,
+        "width": "fit",
+        "mobileWidth": "fit",
+        "height": "fit",
+        "maxWidth": 0,
+        "borderStyle": "none",
+        "borderWidth": 1,
+        "radius": "",
+        "link": "",
+        "colours": {
+         "background": "",
+         "text": "",
+         "border": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      }
+     ],
+     "columns": 3,
+     "phoneColumns": "1",
+     "gap": 32,
+     "colours": {
+      "text": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksNewsletter": {
+  "direction": "column",
+  "align": "center",
+  "justify": "start",
+  "gap": 40,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 64,
+  "paddingBottom": 64,
+  "content": [
+   {
+    "type": "BlocksGroup",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksHeading",
+       "props": {
+        "text": "Get new drops first",
+        "width": "fit",
+        "maxWidth": "none",
+        "alignment": "center",
+        "size": "h2",
+        "colours": {
+         "text": "",
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksText",
+       "props": {
+        "body": "<p>New arrivals, restocks and offers, once a week. No spam, leave any time.</p>",
+        "width": "fit",
+        "maxWidth": "none",
+        "alignment": "center",
+        "preset": "p",
+        "colours": {
+         "text": "",
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksEmailSignup",
+       "props": {
+        "heading": "",
+        "placeholder": "you@email.com",
+        "button": "Join",
+        "width": "fill",
+        "alignment": "left",
+        "colours": {
+         "button": "",
+         "buttonText": "",
+         "input": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      }
+     ],
+     "direction": "column",
+     "align": "center",
+     "justify": "start",
+     "gap": 16,
+     "wrap": false,
+     "stackOnPhone": true,
+     "width": "fill",
+     "mobileWidth": "fill",
+     "height": "fit",
+     "maxWidth": 560,
+     "borderStyle": "none",
+     "borderWidth": 1,
+     "radius": "",
+     "link": "",
+     "colours": {
+      "background": "",
+      "text": "",
+      "border": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksSlideshow": {
+  "direction": "column",
+  "align": "stretch",
+  "justify": "start",
+  "gap": 40,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 24,
+  "paddingBottom": 24,
+  "content": [
+   {
+    "type": "KitCarousel",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksSlide",
+       "props": {
+        "content": [
+         {
+          "type": "BlocksHeading",
+          "props": {
+           "text": "New drops are here",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "center",
+           "size": "h1",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksText",
+          "props": {
+           "body": "<p>Fresh gear every week, shipped fast across India.</p>",
+           "width": "fit",
+           "maxWidth": "narrow",
+           "alignment": "center",
+           "preset": "p",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksButton",
+          "props": {
+           "label": "Shop new",
+           "href": "/collections/all",
+           "variant": "default",
+           "size": "default",
+           "caps": false,
+           "phoneFull": false,
+           "width": "fit",
+           "alignment": "left",
+           "colours": {
+            "button": "",
+            "buttonText": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         }
+        ],
+        "image": {
+         "url": "",
+         "alt": ""
+        },
+        "look": "panel",
+        "video": "",
+        "mobileVideo": "",
+        "showPoster": false,
+        "hiddenTitle": "",
+        "align": "left",
+        "pinLast": false,
+        "overlay": 40,
+        "height": "medium",
+        "colours": {
+         "background": "",
+         "text": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksSlide",
+       "props": {
+        "content": [
+         {
+          "type": "BlocksHeading",
+          "props": {
+           "text": "Built for the grind",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "center",
+           "size": "h1",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksText",
+          "props": {
+           "body": "<p>Tested on our own desks before it reaches yours.</p>",
+           "width": "fit",
+           "maxWidth": "narrow",
+           "alignment": "center",
+           "preset": "p",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksButton",
+          "props": {
+           "label": "Shop bestsellers",
+           "href": "/collections/all",
+           "variant": "default",
+           "size": "default",
+           "caps": false,
+           "phoneFull": false,
+           "width": "fit",
+           "alignment": "left",
+           "colours": {
+            "button": "",
+            "buttonText": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         }
+        ],
+        "image": {
+         "url": "",
+         "alt": ""
+        },
+        "look": "panel",
+        "video": "",
+        "mobileVideo": "",
+        "showPoster": false,
+        "hiddenTitle": "",
+        "align": "left",
+        "pinLast": false,
+        "overlay": 40,
+        "height": "medium",
+        "colours": {
+         "background": "",
+         "text": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      }
+     ],
+     "perView": 1,
+     "perViewPhone": 1,
+     "gap": 0,
+     "autoplay": true,
+     "interval": 6,
+     "arrows": true,
+     "dots": true,
+     "controls": "over",
+     "screen": false,
+     "scrollCue": ""
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksLogoList": {
+  "direction": "column",
+  "align": "center",
+  "justify": "start",
+  "gap": 32,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 48,
+  "paddingBottom": 48,
+  "content": [
+   {
+    "type": "BlocksHeading",
+    "props": {
+     "text": "Brands we carry",
+     "width": "fit",
+     "maxWidth": "none",
+     "alignment": "center",
+     "size": "h4",
+     "colours": {
+      "text": "",
+      "background": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksGrid",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksImage",
+       "props": {
+        "image": {
+         "url": "",
+         "alt": "Brand logo 1"
+        },
+        "phoneImage": {
+         "url": "",
+         "alt": ""
+        },
+        "ratio": "landscape",
+        "fit": "contain",
+        "radius": "none",
+        "href": "",
+        "priority": false,
+        "width": "fill",
+        "alignment": "left",
+        "colours": {
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksImage",
+       "props": {
+        "image": {
+         "url": "",
+         "alt": "Brand logo 2"
+        },
+        "phoneImage": {
+         "url": "",
+         "alt": ""
+        },
+        "ratio": "landscape",
+        "fit": "contain",
+        "radius": "none",
+        "href": "",
+        "priority": false,
+        "width": "fill",
+        "alignment": "left",
+        "colours": {
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksImage",
+       "props": {
+        "image": {
+         "url": "",
+         "alt": "Brand logo 3"
+        },
+        "phoneImage": {
+         "url": "",
+         "alt": ""
+        },
+        "ratio": "landscape",
+        "fit": "contain",
+        "radius": "none",
+        "href": "",
+        "priority": false,
+        "width": "fill",
+        "alignment": "left",
+        "colours": {
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksImage",
+       "props": {
+        "image": {
+         "url": "",
+         "alt": "Brand logo 4"
+        },
+        "phoneImage": {
+         "url": "",
+         "alt": ""
+        },
+        "ratio": "landscape",
+        "fit": "contain",
+        "radius": "none",
+        "href": "",
+        "priority": false,
+        "width": "fill",
+        "alignment": "left",
+        "colours": {
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksImage",
+       "props": {
+        "image": {
+         "url": "",
+         "alt": "Brand logo 5"
+        },
+        "phoneImage": {
+         "url": "",
+         "alt": ""
+        },
+        "ratio": "landscape",
+        "fit": "contain",
+        "radius": "none",
+        "href": "",
+        "priority": false,
+        "width": "fill",
+        "alignment": "left",
+        "colours": {
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksImage",
+       "props": {
+        "image": {
+         "url": "",
+         "alt": "Brand logo 6"
+        },
+        "phoneImage": {
+         "url": "",
+         "alt": ""
+        },
+        "ratio": "landscape",
+        "fit": "contain",
+        "radius": "none",
+        "href": "",
+        "priority": false,
+        "width": "fill",
+        "alignment": "left",
+        "colours": {
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      }
+     ],
+     "columns": 6,
+     "phoneColumns": "2",
+     "gap": 32,
+     "colours": {
+      "text": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksTestimonials": {
+  "direction": "column",
+  "align": "center",
+  "justify": "start",
+  "gap": 40,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 64,
+  "paddingBottom": 64,
+  "content": [
+   {
+    "type": "BlocksHeading",
+    "props": {
+     "text": "What customers say",
+     "width": "fit",
+     "maxWidth": "none",
+     "alignment": "center",
+     "size": "h2",
+     "colours": {
+      "text": "",
+      "background": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksGrid",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksGroup",
+       "props": {
+        "content": [
+         {
+          "type": "KitRating",
+          "props": {
+           "source": "fixed",
+           "rating": 5,
+           "count": 0,
+           "showNumber": true,
+           "showCount": false,
+           "size": "small",
+           "alignment": "left"
+          }
+         },
+         {
+          "type": "BlocksText",
+          "props": {
+           "body": "<p>Arrived in two days and feels even better than the photos.</p>",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "preset": "p",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           },
+           "tone": "full"
+          }
+         },
+         {
+          "type": "BlocksText",
+          "props": {
+           "body": "<p>Aarav, Pune</p>",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "preset": "p",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         }
+        ],
+        "direction": "column",
+        "align": "stretch",
+        "justify": "start",
+        "gap": 12,
+        "wrap": false,
+        "stackOnPhone": true,
+        "width": "fit",
+        "mobileWidth": "fit",
+        "height": "fit",
+        "maxWidth": 0,
+        "borderStyle": "solid",
+        "borderWidth": 1,
+        "radius": "",
+        "link": "",
+        "colours": {
+         "background": "",
+         "text": "",
+         "border": ""
+        },
+        "padding": {
+         "top": 24,
+         "bottom": 24,
+         "left": 24,
+         "right": 24
+        }
+       }
+      },
+      {
+       "type": "BlocksGroup",
+       "props": {
+        "content": [
+         {
+          "type": "KitRating",
+          "props": {
+           "source": "fixed",
+           "rating": 5,
+           "count": 0,
+           "showNumber": true,
+           "showCount": false,
+           "size": "small",
+           "alignment": "left"
+          }
+         },
+         {
+          "type": "BlocksText",
+          "props": {
+           "body": "<p>Great packing, quick replies on WhatsApp. Will order again.</p>",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "preset": "p",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           },
+           "tone": "full"
+          }
+         },
+         {
+          "type": "BlocksText",
+          "props": {
+           "body": "<p>Meera, Delhi</p>",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "preset": "p",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         }
+        ],
+        "direction": "column",
+        "align": "stretch",
+        "justify": "start",
+        "gap": 12,
+        "wrap": false,
+        "stackOnPhone": true,
+        "width": "fit",
+        "mobileWidth": "fit",
+        "height": "fit",
+        "maxWidth": 0,
+        "borderStyle": "solid",
+        "borderWidth": 1,
+        "radius": "",
+        "link": "",
+        "colours": {
+         "background": "",
+         "text": "",
+         "border": ""
+        },
+        "padding": {
+         "top": 24,
+         "bottom": 24,
+         "left": 24,
+         "right": 24
+        }
+       }
+      },
+      {
+       "type": "BlocksGroup",
+       "props": {
+        "content": [
+         {
+          "type": "KitRating",
+          "props": {
+           "source": "fixed",
+           "rating": 5,
+           "count": 0,
+           "showNumber": true,
+           "showCount": false,
+           "size": "small",
+           "alignment": "left"
+          }
+         },
+         {
+          "type": "BlocksText",
+          "props": {
+           "body": "<p>Exactly what I wanted, at a fair price. Highly recommend.</p>",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "preset": "p",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           },
+           "tone": "full"
+          }
+         },
+         {
+          "type": "BlocksText",
+          "props": {
+           "body": "<p>Kabir, Bengaluru</p>",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "preset": "p",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         }
+        ],
+        "direction": "column",
+        "align": "stretch",
+        "justify": "start",
+        "gap": 12,
+        "wrap": false,
+        "stackOnPhone": true,
+        "width": "fit",
+        "mobileWidth": "fit",
+        "height": "fit",
+        "maxWidth": 0,
+        "borderStyle": "solid",
+        "borderWidth": 1,
+        "radius": "",
+        "link": "",
+        "colours": {
+         "background": "",
+         "text": "",
+         "border": ""
+        },
+        "padding": {
+         "top": 24,
+         "bottom": 24,
+         "left": 24,
+         "right": 24
+        }
+       }
+      }
+     ],
+     "columns": 3,
+     "phoneColumns": "1",
+     "gap": 24,
+     "colours": {
+      "text": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksFaq": {
+  "direction": "column",
+  "align": "center",
+  "justify": "start",
+  "gap": 32,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 64,
+  "paddingBottom": 64,
+  "content": [
+   {
+    "type": "BlocksGroup",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksHeading",
+       "props": {
+        "text": "Questions, answered",
+        "width": "fit",
+        "maxWidth": "none",
+        "alignment": "center",
+        "size": "h2",
+        "colours": {
+         "text": "",
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "KitAccordion",
+       "props": {
+        "content": [
+         {
+          "type": "KitAccordionItem",
+          "props": {
+           "title": "How long does delivery take?",
+           "open": false,
+           "content": [
+            {
+             "type": "BlocksText",
+             "props": {
+              "body": "<p>Most orders reach you in 2 to 5 days. You get a tracking link as soon as it ships.</p>",
+              "width": "fit",
+              "maxWidth": "none",
+              "alignment": "left",
+              "preset": "p",
+              "colours": {
+               "text": "",
+               "background": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            }
+           ]
+          }
+         },
+         {
+          "type": "KitAccordionItem",
+          "props": {
+           "title": "Can I pay cash on delivery?",
+           "open": false,
+           "content": [
+            {
+             "type": "BlocksText",
+             "props": {
+              "body": "<p>Yes, cash on delivery is available on most PIN codes.</p>",
+              "width": "fit",
+              "maxWidth": "none",
+              "alignment": "left",
+              "preset": "p",
+              "colours": {
+               "text": "",
+               "background": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            }
+           ]
+          }
+         },
+         {
+          "type": "KitAccordionItem",
+          "props": {
+           "title": "What is your return policy?",
+           "open": false,
+           "content": [
+            {
+             "type": "BlocksText",
+             "props": {
+              "body": "<p>Return unused items within 7 days of delivery for a full refund.</p>",
+              "width": "fit",
+              "maxWidth": "none",
+              "alignment": "left",
+              "preset": "p",
+              "colours": {
+               "text": "",
+               "background": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            }
+           ]
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "direction": "column",
+     "align": "stretch",
+     "justify": "start",
+     "gap": 24,
+     "wrap": false,
+     "stackOnPhone": true,
+     "width": "fill",
+     "mobileWidth": "fill",
+     "height": "fit",
+     "maxWidth": 760,
+     "borderStyle": "none",
+     "borderWidth": 1,
+     "radius": "",
+     "link": "",
+     "colours": {
+      "background": "",
+      "text": "",
+      "border": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksRichText": {
+  "direction": "column",
+  "align": "center",
+  "justify": "start",
+  "gap": 40,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 64,
+  "paddingBottom": 64,
+  "content": [
+   {
+    "type": "BlocksGroup",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksHeading",
+       "props": {
+        "text": "Talk about your brand",
+        "width": "fit",
+        "maxWidth": "none",
+        "alignment": "center",
+        "size": "h2",
+        "colours": {
+         "text": "",
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksText",
+       "props": {
+        "body": "<p>Share what makes your store different: the products you pick, how you test them and the people behind it.</p>",
+        "width": "fit",
+        "maxWidth": "none",
+        "alignment": "center",
+        "preset": "p",
+        "colours": {
+         "text": "",
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksButton",
+       "props": {
+        "label": "Read our story",
+        "href": "/pages/about",
+        "variant": "outline",
+        "size": "default",
+        "caps": false,
+        "phoneFull": false,
+        "width": "fit",
+        "alignment": "left",
+        "colours": {
+         "button": "",
+         "buttonText": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      }
+     ],
+     "direction": "column",
+     "align": "center",
+     "justify": "start",
+     "gap": 16,
+     "wrap": false,
+     "stackOnPhone": true,
+     "width": "fill",
+     "mobileWidth": "fill",
+     "height": "fit",
+     "maxWidth": 720,
+     "borderStyle": "none",
+     "borderWidth": 1,
+     "radius": "",
+     "link": "",
+     "colours": {
+      "background": "",
+      "text": "",
+      "border": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksVideo": {
+  "direction": "column",
+  "align": "center",
+  "justify": "start",
+  "gap": 32,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 64,
+  "paddingBottom": 64,
+  "content": [
+   {
+    "type": "BlocksHeading",
+    "props": {
+     "text": "See it in action",
+     "width": "fit",
+     "maxWidth": "none",
+     "alignment": "center",
+     "size": "h2",
+     "colours": {
+      "text": "",
+      "background": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "KitVideo",
+    "props": {
+     "src": "",
+     "mobileSrc": "",
+     "poster": {
+      "url": "",
+      "alt": ""
+     },
+     "fit": "cover",
+     "ratio": "16/9",
+     "autoplay": false,
+     "loop": true,
+     "controls": true,
+     "priority": false
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksMultirow": {
+  "direction": "column",
+  "align": "stretch",
+  "justify": "start",
+  "gap": 64,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 64,
+  "paddingBottom": 64,
+  "content": [
+   {
+    "type": "BlocksGroup",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksGroup",
+       "props": {
+        "content": [
+         {
+          "type": "BlocksImage",
+          "props": {
+           "image": {
+            "url": "",
+            "alt": "Picture for this row"
+           },
+           "phoneImage": {
+            "url": "",
+            "alt": ""
+           },
+           "ratio": "landscape",
+           "fit": "cover",
+           "radius": "theme",
+           "href": "",
+           "priority": false,
+           "width": "fill",
+           "alignment": "left",
+           "colours": {
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         }
+        ],
+        "direction": "column",
+        "align": "stretch",
+        "justify": "start",
+        "gap": 16,
+        "wrap": false,
+        "stackOnPhone": true,
+        "width": "fill",
+        "mobileWidth": "fill",
+        "height": "fit",
+        "maxWidth": 0,
+        "borderStyle": "none",
+        "borderWidth": 1,
+        "radius": "",
+        "link": "",
+        "colours": {
+         "background": "",
+         "text": "",
+         "border": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksGroup",
+       "props": {
+        "content": [
+         {
+          "type": "BlocksHeading",
+          "props": {
+           "text": "Pick your setup",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "size": "h2",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksText",
+          "props": {
+           "body": "<p>Mice, keyboards and pads that work together, chosen by people who play every day.</p>",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "preset": "p",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksButton",
+          "props": {
+           "label": "Shop setups",
+           "href": "/collections/all",
+           "variant": "outline",
+           "size": "default",
+           "caps": false,
+           "phoneFull": false,
+           "width": "fit",
+           "alignment": "left",
+           "colours": {
+            "button": "",
+            "buttonText": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         }
+        ],
+        "direction": "column",
+        "align": "start",
+        "justify": "start",
+        "gap": 16,
+        "wrap": false,
+        "stackOnPhone": true,
+        "width": "fill",
+        "mobileWidth": "fill",
+        "height": "fit",
+        "maxWidth": 0,
+        "borderStyle": "none",
+        "borderWidth": 1,
+        "radius": "",
+        "link": "",
+        "colours": {
+         "background": "",
+         "text": "",
+         "border": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      }
+     ],
+     "direction": "row",
+     "align": "center",
+     "justify": "start",
+     "gap": 48,
+     "wrap": false,
+     "stackOnPhone": true,
+     "width": "fit",
+     "mobileWidth": "fit",
+     "height": "fit",
+     "maxWidth": 0,
+     "borderStyle": "none",
+     "borderWidth": 1,
+     "radius": "",
+     "link": "",
+     "colours": {
+      "background": "",
+      "text": "",
+      "border": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksGroup",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksGroup",
+       "props": {
+        "content": [
+         {
+          "type": "BlocksHeading",
+          "props": {
+           "text": "Tested before it ships",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "size": "h2",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksText",
+          "props": {
+           "body": "<p>Every product is checked on our own desks, so you get gear that lasts.</p>",
+           "width": "fit",
+           "maxWidth": "none",
+           "alignment": "left",
+           "preset": "p",
+           "colours": {
+            "text": "",
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksButton",
+          "props": {
+           "label": "How we test",
+           "href": "/collections/all",
+           "variant": "outline",
+           "size": "default",
+           "caps": false,
+           "phoneFull": false,
+           "width": "fit",
+           "alignment": "left",
+           "colours": {
+            "button": "",
+            "buttonText": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         }
+        ],
+        "direction": "column",
+        "align": "start",
+        "justify": "start",
+        "gap": 16,
+        "wrap": false,
+        "stackOnPhone": true,
+        "width": "fill",
+        "mobileWidth": "fill",
+        "height": "fit",
+        "maxWidth": 0,
+        "borderStyle": "none",
+        "borderWidth": 1,
+        "radius": "",
+        "link": "",
+        "colours": {
+         "background": "",
+         "text": "",
+         "border": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksGroup",
+       "props": {
+        "content": [
+         {
+          "type": "BlocksImage",
+          "props": {
+           "image": {
+            "url": "",
+            "alt": "Picture for this row"
+           },
+           "phoneImage": {
+            "url": "",
+            "alt": ""
+           },
+           "ratio": "landscape",
+           "fit": "cover",
+           "radius": "theme",
+           "href": "",
+           "priority": false,
+           "width": "fill",
+           "alignment": "left",
+           "colours": {
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         }
+        ],
+        "direction": "column",
+        "align": "stretch",
+        "justify": "start",
+        "gap": 16,
+        "wrap": false,
+        "stackOnPhone": true,
+        "width": "fill",
+        "mobileWidth": "fill",
+        "height": "fit",
+        "maxWidth": 0,
+        "borderStyle": "none",
+        "borderWidth": 1,
+        "radius": "",
+        "link": "",
+        "colours": {
+         "background": "",
+         "text": "",
+         "border": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      }
+     ],
+     "direction": "row",
+     "align": "center",
+     "justify": "start",
+     "gap": 48,
+     "wrap": false,
+     "stackOnPhone": true,
+     "width": "fit",
+     "mobileWidth": "fit",
+     "height": "fit",
+     "maxWidth": 0,
+     "borderStyle": "none",
+     "borderWidth": 1,
+     "radius": "",
+     "link": "",
+     "colours": {
+      "background": "",
+      "text": "",
+      "border": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksRelatedProducts": {
+  "direction": "column",
+  "align": "stretch",
+  "justify": "start",
+  "gap": 32,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 64,
+  "paddingBottom": 64,
+  "content": [
+   {
+    "type": "BlocksHeading",
+    "props": {
+     "text": "You may also like",
+     "width": "fit",
+     "maxWidth": "none",
+     "alignment": "left",
+     "size": "h2",
+     "colours": {
+      "text": "",
+      "background": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksProductGrid",
+    "props": {
+     "source": "related",
+     "collectionHandle": "",
+     "limit": 4,
+     "layout": "grid",
+     "columns": 4,
+     "phoneColumns": "2",
+     "gap": 24,
+     "rowGap": 0,
+     "evenRows": false,
+     "content": [
+      {
+       "type": "BlocksProductCard",
+       "props": {
+        "content": [
+         {
+          "type": "BlocksCardImage",
+          "props": {
+           "hover": "swap",
+           "scrub": false,
+           "scrubLook": "dots",
+           "pictures": 2,
+           "blend": false,
+           "plate": false,
+           "colours": {
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksCardBadge",
+          "props": {
+           "kind": "auto",
+           "text": "",
+           "newDays": 30,
+           "position": "corner",
+           "variant": "default",
+           "colours": {
+            "button": "",
+            "buttonText": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksGroup",
+          "props": {
+           "content": [
+            {
+             "type": "BlocksCardTitle",
+             "props": {
+              "showVendor": false,
+              "size": "small",
+              "lines": "two",
+              "reserve": false,
+              "hideBrand": false,
+              "font": "body",
+              "width": "fit",
+              "alignment": "left",
+              "colours": {
+               "text": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            },
+            {
+             "type": "BlocksCardPrice",
+             "props": {
+              "showCompare": true,
+              "saving": false,
+              "showFrom": true,
+              "size": "small",
+              "font": "body",
+              "status": false,
+              "width": "fit",
+              "alignment": "left",
+              "colours": {
+               "text": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            },
+            {
+             "type": "BlocksCardRating",
+             "props": {
+              "showValue": false,
+              "showCount": true,
+              "accent": false,
+              "width": "fit",
+              "alignment": "left",
+              "colours": {
+               "text": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            },
+            {
+             "type": "BlocksCardSwatches",
+             "props": {
+              "max": 5,
+              "size": "small",
+              "shape": "circle",
+              "width": "fit",
+              "alignment": "left",
+              "colours": {
+               "border": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            }
+           ],
+           "direction": "column",
+           "align": "stretch",
+           "justify": "start",
+           "gap": 4,
+           "wrap": false,
+           "stackOnPhone": true,
+           "width": "fit",
+           "mobileWidth": "fit",
+           "height": "fit",
+           "maxWidth": 0,
+           "borderStyle": "none",
+           "borderWidth": 1,
+           "radius": "",
+           "link": "",
+           "_name": "Details"
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "colours": {
+      "text": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksRecentlyViewed": {
+  "direction": "column",
+  "align": "stretch",
+  "justify": "start",
+  "gap": 32,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 64,
+  "paddingBottom": 64,
+  "content": [
+   {
+    "type": "BlocksHeading",
+    "props": {
+     "text": "Recently viewed",
+     "width": "fit",
+     "maxWidth": "none",
+     "alignment": "left",
+     "size": "h2",
+     "colours": {
+      "text": "",
+      "background": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksProductGrid",
+    "props": {
+     "source": "recent",
+     "collectionHandle": "",
+     "limit": 4,
+     "layout": "grid",
+     "columns": 4,
+     "phoneColumns": "2",
+     "gap": 24,
+     "rowGap": 0,
+     "evenRows": false,
+     "content": [
+      {
+       "type": "BlocksProductCard",
+       "props": {
+        "content": [
+         {
+          "type": "BlocksCardImage",
+          "props": {
+           "hover": "swap",
+           "scrub": false,
+           "scrubLook": "dots",
+           "pictures": 2,
+           "blend": false,
+           "plate": false,
+           "colours": {
+            "background": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksCardBadge",
+          "props": {
+           "kind": "auto",
+           "text": "",
+           "newDays": 30,
+           "position": "corner",
+           "variant": "default",
+           "colours": {
+            "button": "",
+            "buttonText": ""
+           },
+           "padding": {
+            "top": 0,
+            "bottom": 0,
+            "left": 0,
+            "right": 0
+           }
+          }
+         },
+         {
+          "type": "BlocksGroup",
+          "props": {
+           "content": [
+            {
+             "type": "BlocksCardTitle",
+             "props": {
+              "showVendor": false,
+              "size": "small",
+              "lines": "two",
+              "reserve": false,
+              "hideBrand": false,
+              "font": "body",
+              "width": "fit",
+              "alignment": "left",
+              "colours": {
+               "text": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            },
+            {
+             "type": "BlocksCardPrice",
+             "props": {
+              "showCompare": true,
+              "saving": false,
+              "showFrom": true,
+              "size": "small",
+              "font": "body",
+              "status": false,
+              "width": "fit",
+              "alignment": "left",
+              "colours": {
+               "text": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            },
+            {
+             "type": "BlocksCardRating",
+             "props": {
+              "showValue": false,
+              "showCount": true,
+              "accent": false,
+              "width": "fit",
+              "alignment": "left",
+              "colours": {
+               "text": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            },
+            {
+             "type": "BlocksCardSwatches",
+             "props": {
+              "max": 5,
+              "size": "small",
+              "shape": "circle",
+              "width": "fit",
+              "alignment": "left",
+              "colours": {
+               "border": ""
+              },
+              "padding": {
+               "top": 0,
+               "bottom": 0,
+               "left": 0,
+               "right": 0
+              }
+             }
+            }
+           ],
+           "direction": "column",
+           "align": "stretch",
+           "justify": "start",
+           "gap": 4,
+           "wrap": false,
+           "stackOnPhone": true,
+           "width": "fit",
+           "mobileWidth": "fit",
+           "height": "fit",
+           "maxWidth": 0,
+           "borderStyle": "none",
+           "borderWidth": 1,
+           "radius": "",
+           "link": "",
+           "_name": "Details"
+          }
+         }
+        ]
+       }
+      }
+     ],
+     "colours": {
+      "text": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksSaleBanner": {
+  "direction": "column",
+  "align": "center",
+  "justify": "start",
+  "gap": 20,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 56,
+  "paddingBottom": 56,
+  "content": [
+   {
+    "type": "BlocksHeading",
+    "props": {
+     "text": "The big sale ends soon",
+     "width": "fit",
+     "maxWidth": "none",
+     "alignment": "center",
+     "size": "h2",
+     "colours": {
+      "text": "",
+      "background": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksText",
+    "props": {
+     "body": "<p>Up to 40% off across the store. While stock lasts.</p>",
+     "width": "fit",
+     "maxWidth": "none",
+     "alignment": "center",
+     "preset": "p",
+     "colours": {
+      "text": "",
+      "background": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "KitCountdown",
+    "props": {
+     "mode": "deadline",
+     "deadline": "",
+     "cutoffHour": 12,
+     "before": "",
+     "after": "",
+     "look": "boxes"
+    }
+   },
+   {
+    "type": "BlocksButton",
+    "props": {
+     "label": "Shop the sale",
+     "href": "/collections/all",
+     "variant": "default",
+     "size": "default",
+     "caps": false,
+     "phoneFull": false,
+     "width": "fit",
+     "alignment": "left",
+     "colours": {
+      "button": "",
+      "buttonText": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksContactForm": {
+  "direction": "column",
+  "align": "center",
+  "justify": "start",
+  "gap": 40,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 64,
+  "paddingBottom": 64,
+  "content": [
+   {
+    "type": "BlocksGroup",
+    "props": {
+     "content": [
+      {
+       "type": "BlocksHeading",
+       "props": {
+        "text": "Get in touch",
+        "width": "fit",
+        "maxWidth": "none",
+        "alignment": "left",
+        "size": "h2",
+        "colours": {
+         "text": "",
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "BlocksText",
+       "props": {
+        "body": "<p>Questions about an order or a product? Write to us and we reply within a day.</p>",
+        "width": "fit",
+        "maxWidth": "none",
+        "alignment": "left",
+        "preset": "p",
+        "colours": {
+         "text": "",
+         "background": ""
+        },
+        "padding": {
+         "top": 0,
+         "bottom": 0,
+         "left": 0,
+         "right": 0
+        }
+       }
+      },
+      {
+       "type": "KitForm",
+       "props": {
+        "content": [
+         {
+          "type": "KitFormField",
+          "props": {
+           "label": "Name",
+           "kind": "name",
+           "input": "text",
+           "options": "",
+           "placeholder": "",
+           "required": true
+          }
+         },
+         {
+          "type": "KitFormField",
+          "props": {
+           "label": "Email",
+           "kind": "email",
+           "input": "text",
+           "options": "",
+           "placeholder": "",
+           "required": true
+          }
+         },
+         {
+          "type": "KitFormField",
+          "props": {
+           "label": "Message",
+           "kind": "message",
+           "input": "textarea",
+           "options": "",
+           "placeholder": "",
+           "required": true
+          }
+         }
+        ],
+        "button": "Send",
+        "thanks": "Thanks, we got your message and will reply soon.",
+        "error": "That did not send. Check the email or phone and try again."
+       }
+      }
+     ],
+     "direction": "column",
+     "align": "stretch",
+     "justify": "start",
+     "gap": 16,
+     "wrap": false,
+     "stackOnPhone": true,
+     "width": "fill",
+     "mobileWidth": "fill",
+     "height": "fit",
+     "maxWidth": 560,
+     "borderStyle": "none",
+     "borderWidth": 1,
+     "radius": "",
+     "link": "",
+     "colours": {
+      "background": "",
+      "text": "",
+      "border": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "KitVideo": {
+  "src": "",
+  "mobileSrc": "",
+  "poster": {
+   "url": "",
+   "alt": ""
+  },
+  "fit": "cover",
+  "ratio": "16/9",
+  "autoplay": true,
+  "loop": true,
+  "controls": false,
+  "priority": false
+ },
+ "KitPopup": {
+  "content": [],
+  "trigger": "delay",
+  "delay": 8,
+  "againDays": 7,
+  "size": "medium"
+ },
+ "KitSticky": {
+  "content": [],
+  "position": "bottom",
+  "devices": "phone",
+  "show": "scrolled"
+ },
+ "BlocksMorePosts": {
+  "direction": "column",
+  "align": "stretch",
+  "justify": "start",
+  "gap": 32,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 48,
+  "paddingBottom": 64,
+  "content": [
+   {
+    "type": "BlocksHeading",
+    "props": {
+     "text": "More posts",
+     "width": "fit",
+     "maxWidth": "none",
+     "alignment": "left",
+     "size": "h2",
+     "colours": {
+      "text": "",
+      "background": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksPostGrid",
+    "props": {
+     "limit": 3,
+     "showPictures": true,
+     "showDates": true,
+     "columns": 3,
+     "phoneColumns": 1,
+     "width": "fill",
+     "alignment": "left",
+     "colours": {
+      "text": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksPostGrid": {
+  "limit": 3,
+  "showPictures": true,
+  "showDates": true,
+  "columns": 3,
+  "phoneColumns": 1,
+  "width": "fill",
+  "alignment": "left",
+  "colours": {
+   "text": ""
+  },
+  "padding": {
+   "top": 0,
+   "bottom": 0,
+   "left": 0,
+   "right": 0
+  }
+ },
+ "BlocksMainNotFound": {
+  "direction": "column",
+  "align": "center",
+  "justify": "start",
+  "gap": 20,
+  "wrap": false,
+  "stackOnPhone": true,
+  "contentWidth": "page",
+  "paddingTop": 80,
+  "paddingBottom": 80,
+  "content": [
+   {
+    "type": "BlocksHeading",
+    "props": {
+     "text": "Page not found",
+     "width": "fit",
+     "maxWidth": "none",
+     "alignment": "center",
+     "size": "h1",
+     "colours": {
+      "text": "",
+      "background": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksText",
+    "props": {
+     "body": "<p>This page has moved or no longer exists. Try a search, or go back.</p>",
+     "width": "fit",
+     "maxWidth": "none",
+     "alignment": "center",
+     "preset": "p",
+     "colours": {
+      "text": "",
+      "background": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksButton",
+    "props": {
+     "label": "Back to shop",
+     "href": "/collections/all",
+     "variant": "default",
+     "size": "default",
+     "caps": false,
+     "phoneFull": false,
+     "width": "fit",
+     "alignment": "left",
+     "colours": {
+      "button": "",
+      "buttonText": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   },
+   {
+    "type": "BlocksSearchBox",
+    "props": {
+     "placeholder": "Search products",
+     "button": "Search",
+     "width": "fit",
+     "alignment": "left",
+     "colours": {
+      "input": "",
+      "button": "",
+      "buttonText": ""
+     },
+     "padding": {
+      "top": 0,
+      "bottom": 0,
+      "left": 0,
+      "right": 0
+     }
+    }
+   }
+  ],
+  "colours": {
+   "background": "",
+   "text": ""
+  }
+ },
+ "BlocksDeliveryEstimate": {
+  "heading": "Check delivery",
+  "width": "fill",
+  "alignment": "left",
+  "colours": {
+   "text": "",
+   "button": "",
+   "buttonText": "",
+   "input": ""
+  },
+  "padding": {
+   "top": 0,
+   "bottom": 0,
+   "left": 0,
+   "right": 0
+  }
+ },
+ "BlocksProductDescription": {
+  "clamp": false,
+  "width": "fit",
+  "alignment": "left",
+  "colours": {
+   "text": ""
+  },
+  "padding": {
+   "top": 0,
+   "bottom": 0,
+   "left": 0,
+   "right": 0
+  }
+ },
+ "BlocksPredictiveSearch": {
+  "placeholder": "Search products",
+  "limit": 5,
+  "width": "fit",
+  "alignment": "left",
+  "colours": {
+   "text": "",
+   "input": "",
+   "background": ""
+  },
+  "padding": {
+   "top": 0,
+   "bottom": 0,
+   "left": 0,
+   "right": 0
+  }
+ },
+ "BlocksCartLines": {
+  "imageSize": "medium",
+  "width": "fill",
+  "alignment": "left",
+  "colours": {
+   "text": "",
+   "border": "",
+   "input": ""
+  },
+  "padding": {
+   "top": 0,
+   "bottom": 0,
+   "left": 0,
+   "right": 0
+  }
+ },
+ "BlocksCartNote": {
+  "label": "Note for the order",
+  "placeholder": "Gift message, delivery instructions …",
+  "width": "fill",
+  "alignment": "left",
+  "colours": {
+   "text": "",
+   "input": ""
+  },
+  "padding": {
+   "top": 0,
+   "bottom": 0,
+   "left": 0,
+   "right": 0
+  }
+ },
+ "BlocksCartSummary": {
+  "width": "fill",
+  "alignment": "left",
+  "colours": {
+   "text": "",
+   "border": ""
+  },
+  "padding": {
+   "top": 0,
+   "bottom": 0,
+   "left": 0,
+   "right": 0
+  }
+ },
+ "BlocksCheckoutButton": {
+  "label": "Check out",
+  "showMethods": true,
+  "width": "fill",
+  "alignment": "left",
+  "colours": {
+   "button": "",
+   "buttonText": ""
+  },
+  "padding": {
+   "top": 0,
+   "bottom": 0,
+   "left": 0,
+   "right": 0
+  }
+ },
+ "BlocksFreeShipping": {
+  "width": "fill",
+  "alignment": "left",
+  "colours": {
+   "text": "",
+   "button": ""
+  },
+  "padding": {
+   "top": 0,
+   "bottom": 0,
+   "left": 0,
+   "right": 0
+  }
+ }
+}

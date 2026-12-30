@@ -1,0 +1,755 @@
+[
+ {
+  "name": "s3 all ok",
+  "provider": "s3",
+  "ops": {
+   "OPTIONS": [
+    {
+     "status": 200,
+     "headers": {
+      "access-control-allow-origin": "http://localhost:3200"
+     }
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "HEAD",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "DELETE",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "OPTIONS",
+    "/parity-bucket/waimers/cors-check/<uuid>.txt"
+   ]
+  ],
+  "answer": {
+   "ok": true,
+   "message": "Connected to bucket \"parity-bucket\". Put, head and delete all worked."
+  }
+ },
+ {
+  "name": "s3 cors star",
+  "provider": "s3",
+  "ops": {
+   "OPTIONS": [
+    {
+     "status": 200,
+     "headers": {
+      "access-control-allow-origin": "*"
+     }
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "HEAD",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "DELETE",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "OPTIONS",
+    "/parity-bucket/waimers/cors-check/<uuid>.txt"
+   ]
+  ],
+  "answer": {
+   "ok": true,
+   "message": "Connected to bucket \"parity-bucket\". Put, head and delete all worked."
+  }
+ },
+ {
+  "name": "s3 cors missing",
+  "provider": "s3",
+  "ops": {
+   "OPTIONS": [
+    {
+     "status": 200
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "HEAD",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "DELETE",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "OPTIONS",
+    "/parity-bucket/waimers/cors-check/<uuid>.txt"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Connected, but uploads from your browser are blocked. Add this CORS rule to the bucket (bucket settings, CORS policy), then test again:\n[\n  {\n    \"AllowedOrigins\": [\n      \"http://localhost:3200\"\n    ],\n    \"AllowedMethods\": [\n      \"GET\",\n      \"PUT\",\n      \"HEAD\"\n    ],\n    \"AllowedHeaders\": [\n      \"*\"\n    ],\n    \"ExposeHeaders\": [\n      \"ETag\"\n    ],\n    \"MaxAgeSeconds\": 3600\n  }\n]"
+  }
+ },
+ {
+  "name": "s3 cors 403",
+  "provider": "s3",
+  "ops": {
+   "OPTIONS": [
+    {
+     "status": 403,
+     "headers": {
+      "access-control-allow-origin": "http://localhost:3200"
+     }
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "HEAD",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "DELETE",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "OPTIONS",
+    "/parity-bucket/waimers/cors-check/<uuid>.txt"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Connected, but uploads from your browser are blocked. Add this CORS rule to the bucket (bucket settings, CORS policy), then test again:\n[\n  {\n    \"AllowedOrigins\": [\n      \"http://localhost:3200\"\n    ],\n    \"AllowedMethods\": [\n      \"GET\",\n      \"PUT\",\n      \"HEAD\"\n    ],\n    \"AllowedHeaders\": [\n      \"*\"\n    ],\n    \"ExposeHeaders\": [\n      \"ETag\"\n    ],\n    \"MaxAgeSeconds\": 3600\n  }\n]"
+  }
+ },
+ {
+  "name": "s3 cors other origin",
+  "provider": "s3",
+  "ops": {
+   "OPTIONS": [
+    {
+     "status": 200,
+     "headers": {
+      "access-control-allow-origin": "https://elsewhere.example"
+     }
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "HEAD",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "DELETE",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "OPTIONS",
+    "/parity-bucket/waimers/cors-check/<uuid>.txt"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Connected, but uploads from your browser are blocked. Add this CORS rule to the bucket (bucket settings, CORS policy), then test again:\n[\n  {\n    \"AllowedOrigins\": [\n      \"http://localhost:3200\"\n    ],\n    \"AllowedMethods\": [\n      \"GET\",\n      \"PUT\",\n      \"HEAD\"\n    ],\n    \"AllowedHeaders\": [\n      \"*\"\n    ],\n    \"ExposeHeaders\": [\n      \"ETag\"\n    ],\n    \"MaxAgeSeconds\": 3600\n  }\n]"
+  }
+ },
+ {
+  "name": "s3 no such bucket",
+  "provider": "s3",
+  "ops": {
+   "PUT": [
+    {
+     "status": 404,
+     "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist</Message><RequestId>REQ1</RequestId></Error>"
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Bucket \"parity-bucket\" does not exist in this region on this account."
+  }
+ },
+ {
+  "name": "s3 bad key id",
+  "provider": "s3",
+  "ops": {
+   "PUT": [
+    {
+     "status": 403,
+     "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>InvalidAccessKeyId</Code><Message>The AWS Access Key Id you provided does not exist in our records.</Message><RequestId>REQ1</RequestId></Error>"
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "AWS rejected the access key ID. Double check it was copied in full."
+  }
+ },
+ {
+  "name": "s3 bad secret",
+  "provider": "s3",
+  "ops": {
+   "PUT": [
+    {
+     "status": 403,
+     "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>SignatureDoesNotMatch</Code><Message>The request signature we calculated does not match</Message><RequestId>REQ1</RequestId></Error>"
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "AWS rejected the secret access key. Re-paste it — it is only shown once when the IAM user is created."
+  }
+ },
+ {
+  "name": "s3 access denied",
+  "provider": "s3",
+  "ops": {
+   "PUT": [
+    {
+     "status": 403,
+     "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>REQ1</RequestId></Error>"
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "AWS accepted the keys but refused the request. Check the IAM policy grants s3:PutObject, s3:GetObject and s3:DeleteObject on \"parity-bucket/*\"."
+  }
+ },
+ {
+  "name": "s3 wrong region redirect",
+  "provider": "s3",
+  "ops": {
+   "PUT": [
+    {
+     "status": 301,
+     "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>PermanentRedirect</Code><Message>The bucket you are attempting to access must be addressed using the specified endpoint.</Message><RequestId>REQ1</RequestId></Error>"
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "This bucket is not in the region you entered. Check the bucket's region in the S3 console."
+  }
+ },
+ {
+  "name": "s3 header malformed",
+  "provider": "s3",
+  "ops": {
+   "PUT": [
+    {
+     "status": 400,
+     "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>AuthorizationHeaderMalformed</Code><Message>The authorization header is malformed; the region 'ap-south-1' is wrong</Message><RequestId>REQ1</RequestId></Error>"
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "This bucket is not in the region you entered. Check the bucket's region in the S3 console."
+  }
+ },
+ {
+  "name": "s3 other code",
+  "provider": "s3",
+  "ops": {
+   "PUT": [
+    {
+     "status": 400,
+     "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>InvalidArgument</Code><Message>Bad &amp; &lt;odd&gt; &quot;thing&quot;</Message><RequestId>REQ1</RequestId></Error>"
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Could not reach S3: Bad & <odd> \"thing\""
+  }
+ },
+ {
+  "name": "s3 code without message",
+  "provider": "s3",
+  "ops": {
+   "PUT": [
+    {
+     "status": 400,
+     "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>InvalidRequest</Code><RequestId>REQ1</RequestId></Error>"
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Could not reach S3: UnknownError"
+  }
+ },
+ {
+  "name": "s3 put 403 empty",
+  "provider": "s3",
+  "ops": {
+   "PUT": [
+    {
+     "status": 403
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Could not reach S3: UnknownError"
+  }
+ },
+ {
+  "name": "s3 put 404 empty",
+  "provider": "s3",
+  "ops": {
+   "PUT": [
+    {
+     "status": 404
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Could not reach S3: UnknownError"
+  }
+ },
+ {
+  "name": "s3 head 403",
+  "provider": "s3",
+  "ops": {
+   "HEAD": [
+    {
+     "status": 403
+    }
+   ],
+   "OPTIONS": [
+    {
+     "status": 200,
+     "headers": {
+      "access-control-allow-origin": "http://localhost:3200"
+     }
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "HEAD",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "DELETE",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Could not reach S3: UnknownError"
+  }
+ },
+ {
+  "name": "s3 head 404",
+  "provider": "s3",
+  "ops": {
+   "HEAD": [
+    {
+     "status": 404
+    }
+   ],
+   "OPTIONS": [
+    {
+     "status": 200,
+     "headers": {
+      "access-control-allow-origin": "http://localhost:3200"
+     }
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "HEAD",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "DELETE",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Could not reach S3: UnknownError"
+  }
+ },
+ {
+  "name": "s3 put 500 three times",
+  "provider": "s3",
+  "ops": {
+   "PUT": [
+    {
+     "status": 500,
+     "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>InternalError</Code><Message>We encountered an internal error. Please try again.</Message><RequestId>REQ1</RequestId></Error>"
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Could not reach S3: We encountered an internal error. Please try again."
+  }
+ },
+ {
+  "name": "s3 put 503 then ok",
+  "provider": "s3",
+  "ops": {
+   "PUT": [
+    {
+     "status": 503,
+     "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>SlowDown</Code><Message>Please reduce your request rate.</Message><RequestId>REQ1</RequestId></Error>"
+    },
+    {
+     "status": 200
+    }
+   ],
+   "OPTIONS": [
+    {
+     "status": 200,
+     "headers": {
+      "access-control-allow-origin": "http://localhost:3200"
+     }
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "HEAD",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "DELETE",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "OPTIONS",
+    "/parity-bucket/waimers/cors-check/<uuid>.txt"
+   ]
+  ],
+  "answer": {
+   "ok": true,
+   "message": "Connected to bucket \"parity-bucket\". Put, head and delete all worked."
+  }
+ },
+ {
+  "name": "s3 delete fails",
+  "provider": "s3",
+  "ops": {
+   "DELETE": [
+    {
+     "status": 403,
+     "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>REQ1</RequestId></Error>"
+    }
+   ],
+   "OPTIONS": [
+    {
+     "status": 200,
+     "headers": {
+      "access-control-allow-origin": "http://localhost:3200"
+     }
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "PUT",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "HEAD",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "DELETE",
+    "/parity-bucket/waimers/.waimers-connection-test"
+   ],
+   [
+    "OPTIONS",
+    "/parity-bucket/waimers/cors-check/<uuid>.txt"
+   ]
+  ],
+  "answer": {
+   "ok": true,
+   "message": "Connected to bucket \"parity-bucket\". Put, head and delete all worked."
+  }
+ },
+ {
+  "name": "r2 all ok",
+  "provider": "r2",
+  "ops": {
+   "OPTIONS": [
+    {
+     "status": 200,
+     "headers": {
+      "access-control-allow-origin": "http://localhost:3200"
+     }
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "HEAD",
+    "/parity-r2/"
+   ],
+   [
+    "OPTIONS",
+    "/parity-r2/cors-check/<uuid>.txt"
+   ]
+  ],
+  "answer": {
+   "ok": true,
+   "message": "Connected to bucket \"parity-r2\"."
+  }
+ },
+ {
+  "name": "r2 cors missing",
+  "provider": "r2",
+  "ops": {
+   "OPTIONS": [
+    {
+     "status": 204
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "HEAD",
+    "/parity-r2/"
+   ],
+   [
+    "OPTIONS",
+    "/parity-r2/cors-check/<uuid>.txt"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Connected, but uploads from your browser are blocked. Add this CORS rule to the bucket (bucket settings, CORS policy), then test again:\n[\n  {\n    \"AllowedOrigins\": [\n      \"http://localhost:3200\"\n    ],\n    \"AllowedMethods\": [\n      \"GET\",\n      \"PUT\",\n      \"HEAD\"\n    ],\n    \"AllowedHeaders\": [\n      \"*\"\n    ],\n    \"ExposeHeaders\": [\n      \"ETag\"\n    ],\n    \"MaxAgeSeconds\": 3600\n  }\n]"
+  }
+ },
+ {
+  "name": "r2 bucket 404",
+  "provider": "r2",
+  "ops": {
+   "HEAD": [
+    {
+     "status": 404
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "HEAD",
+    "/parity-r2/"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Bucket \"parity-r2\" does not exist on this account."
+  }
+ },
+ {
+  "name": "r2 bucket 403",
+  "provider": "r2",
+  "ops": {
+   "HEAD": [
+    {
+     "status": 403
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "HEAD",
+    "/parity-r2/"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Could not reach R2: UnknownError"
+  }
+ },
+ {
+  "name": "r2 bucket 400",
+  "provider": "r2",
+  "ops": {
+   "HEAD": [
+    {
+     "status": 400
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "HEAD",
+    "/parity-r2/"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Could not reach R2: UnknownError"
+  }
+ },
+ {
+  "name": "r2 bucket 301",
+  "provider": "r2",
+  "ops": {
+   "HEAD": [
+    {
+     "status": 301
+    }
+   ]
+  },
+  "origin": "http://localhost:3200",
+  "requests": [
+   [
+    "HEAD",
+    "/parity-r2/"
+   ]
+  ],
+  "answer": {
+   "ok": false,
+   "message": "Could not reach R2: UnknownError"
+  }
+ }
+]

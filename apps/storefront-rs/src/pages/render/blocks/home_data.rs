@@ -171,6 +171,7 @@ pub async fn resolve(tx: &Tx<'_>, content: &mut Content, groups: &[&[Json]]) -> 
     }
     let mut known: Option<HashMap<String, (String, Option<String>)>> = None;
     let mut reviews: Option<super::kit_reviews_data::Store> = None;
+    let mut cards_list: Option<Vec<Json>> = None;
     for b in blocks {
         let Some(id) = b.pointer("/props/id").and_then(Json::as_str) else { continue };
         let kind = b.get("type").and_then(Json::as_str).unwrap_or("");
@@ -257,6 +258,67 @@ pub async fn resolve(tx: &Tx<'_>, content: &mut Content, groups: &[&[Json]]) -> 
                 content.grids.insert(id.to_string(), cards);
                 continue;
             }
+            // `gridProducts` for related, recommended or closest on a page with no product: the
+            // store's products (`load(undefined, limit + 1)`), the first `limit`.
+            "BlocksProductGrid" if !content.product_page && matches!(b.pointer("/props/source").and_then(Json::as_str), Some("related" | "recommended" | "closest")) => {
+                if super::card_data::pictures_wanted(b.pointer("/props/content").unwrap_or(&Json::Null)) > 2 {
+                    return Ok(Err("blocks:BlocksProductGrid:pictures"));
+                }
+                let limit = super::product_below_parts::clamp_limit(b.pointer("/props/limit"));
+                let mut cards = super::content_data::first_products(tx, (limit + 1).min(24)).await?;
+                cards.truncate(limit as usize);
+                content.grids.insert(id.to_string(), cards);
+                continue;
+            }
+            // `gridProducts` for recently viewed (off a product page) and picked products: by
+            // handle, in the order given (`listCardProducts(..., handles)`).
+            "BlocksProductGrid" if matches!(b.pointer("/props/source").and_then(Json::as_str), Some("picked")) || (!content.product_page && b.pointer("/props/source").and_then(Json::as_str) == Some("recent")) => {
+                let want = super::card_data::pictures_wanted(b.pointer("/props/content").unwrap_or(&Json::Null));
+                let limit = super::product_below_parts::clamp_limit(b.pointer("/props/limit")) as usize;
+                let picked = b.pointer("/props/source").and_then(Json::as_str) == Some("picked");
+                let handles: Vec<String> = if picked {
+                    let list = b.pointer("/props/products").and_then(Json::as_str).unwrap_or("");
+                    list.split(',').map(|h| js_trim(h).to_string()).filter(|h| !h.is_empty()).take(limit).collect()
+                } else {
+                    // `loadRecentlyViewed(limit + 1)` (two pictures each, whatever the card asks):
+                    // the first `limit`.
+                    content.recent.iter().take(limit + 1).cloned().collect()
+                };
+                // A picked card loads one product each (`loadProduct(handle, pictures)`).
+                let found = super::card_data::load(tx, &handles, if picked && want > 2 { want } else { 2 }).await?;
+                let mut cards: Vec<_> = handles.iter().filter_map(|h| found.iter().find(|c| &c.handle == h).cloned()).collect();
+                cards.truncate(limit);
+                content.grids.insert(id.to_string(), cards);
+                continue;
+            }
+            // `BlocksCollectionCard`: the chosen collection, else the store's Nth (`fallback`).
+            "BlocksCollectionCard" => {
+                let handle = match b.pointer("/props/collectionHandle") {
+                    Some(Json::String(t)) => js_trim(t).to_string(),
+                    _ => String::new(),
+                };
+                let nth = match b.pointer("/props/fallback") {
+                    Some(Json::Number(n)) => n.as_f64().map(|f| (f + 0.5).floor()).unwrap_or(0.0),
+                    _ => 0.0,
+                };
+                if handle.is_empty() && nth <= 0.0 {
+                    continue;
+                }
+                if cards_list.is_none() {
+                    cards_list = Some(collection_list(tx).await?);
+                }
+                let list = cards_list.as_ref().unwrap();
+                let found = if !handle.is_empty() { list.iter().find(|c| c["handle"] == handle.as_str()) } else { list.get(nth as usize - 1) };
+                add.insert("resolved".into(), found.cloned().unwrap_or(Json::Null));
+            }
+            // `BlocksPostGrid`: the open post's blog without the post, every blog's newest elsewhere.
+            "BlocksPostGrid" => {
+                let limit = post_grid_limit(b.pointer("/props/limit"));
+                let open = content.article.as_ref();
+                let posts = card_articles(tx, open.map(|a| a.blog_handle.as_str()), limit + 1).await?;
+                let shown: Vec<Json> = posts.into_iter().filter(|p| open.is_none_or(|a| p["href"].as_str() != Some(a.path.as_str()))).take(limit as usize).collect();
+                add.insert("resolved".into(), Json::Array(shown));
+            }
             // A Product card with a product of its own (`loadProduct`; none found draws nothing).
             "BlocksProductCard" if !word(b, "productHandle").is_empty() => {
                 if super::card_data::pictures_wanted(b.pointer("/props/content").unwrap_or(&Json::Null)) > 2 {
@@ -281,6 +343,87 @@ pub async fn resolve(tx: &Tx<'_>, content: &mut Content, groups: &[&[Json]]) -> 
         }
     }
     Ok(Ok(()))
+}
+
+/// `parseRecentlyViewed`: the cookie's handles (URI-decoded), malformed ones dropped, at most 12.
+pub(crate) fn recently_viewed(value: Option<&str>) -> Vec<String> {
+    let Some(v) = value.filter(|v| !v.is_empty()) else { return vec![] };
+    let Ok(text) = percent_encoding::percent_decode_str(v).decode_utf8() else { return vec![] };
+    let ok = |h: &&str| !h.is_empty() && h.len() <= 120 && h.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-');
+    text.split(',').filter(ok).take(12).map(str::to_string).collect()
+}
+
+/// `listCollections` as `CardCollection`s: every active collection by title, with its picture and
+/// how many products it holds.
+async fn collection_list(tx: &Tx<'_>) -> Result<Vec<Json>, AnyErr> {
+    let rows = tx
+        .query(
+            "select c.handle, c.title, m.url, m.variants, (select count(*) from collection_product cp where cp.collection_id = c.id) \
+             from collection c left join media m on m.id = c.image_media_id where c.status = 'active' order by c.title asc",
+            &[],
+        )
+        .await?;
+    Ok(rows
+        .iter()
+        .map(|r| {
+            let mut o = Map::new();
+            o.insert("handle".into(), json!(r.get::<_, String>(0)));
+            o.insert("title".into(), json!(r.get::<_, String>(1)));
+            o.insert("imageUrl".into(), json!(r.get::<_, Option<String>>(2)));
+            if let Some(v) = r.get::<_, Option<Json>>(3).filter(|v| !v.is_null()) {
+                o.insert("imageVariants".into(), v);
+            }
+            o.insert("productCount".into(), json!(r.get::<_, i64>(4)));
+            Json::Object(o)
+        })
+        .collect())
+}
+
+/// `Math.max(1, Math.min(12, Math.round(Number(value)) || 3))`.
+fn post_grid_limit(v: Option<&Json>) -> i64 {
+    let x = super::kit_section::js_number(v);
+    let r = (x + 0.5).floor();
+    let r = if r.is_nan() || r == 0.0 { 3.0 } else { r };
+    r.clamp(1.0, MOST as f64) as i64
+}
+
+/// `recentVisibleArticles({ blogHandle, limit })` as `CardArticle`s (`toCardArticle`).
+async fn card_articles(tx: &Tx<'_>, blog: Option<&str>, limit: i64) -> Result<Vec<Json>, AnyErr> {
+    let rows = tx
+        .query(
+            "select a.id::text, a.handle, a.title, a.author, a.excerpt, a.body, a.published_at, m.url, m.variants, a.image_alt, b.handle, b.title, s.timezone, a.tags \
+             from article a join blog b on b.id = a.blog_id join store s on s.id = a.store_id left join media m on m.id = a.image_media_id \
+             where a.status <> 'draft' and a.published_at is not null and a.published_at <= now() \
+             and ($1::text is null or b.handle = $1) \
+             order by a.published_at desc, a.id desc limit $2",
+            &[&blog, &limit],
+        )
+        .await?;
+    Ok(rows
+        .iter()
+        .map(|r| {
+            let at: DateTime<Utc> = r.get::<_, Option<DateTime<Utc>>>(6).unwrap_or(DateTime::<Utc>::UNIX_EPOCH);
+            let zone: String = r.get::<_, Option<String>>(12).unwrap_or_default();
+            let mut o = Map::new();
+            o.insert("id".into(), json!(r.get::<_, String>(0)));
+            o.insert("href".into(), json!(format!("/blogs/{}/{}", r.get::<_, String>(10), r.get::<_, String>(1))));
+            o.insert("title".into(), json!(r.get::<_, String>(2)));
+            o.insert("excerpt".into(), json!(article_excerpt(r.get::<_, Option<String>>(4).as_deref(), &r.get::<_, Option<Json>>(5).unwrap_or(Json::Null))));
+            o.insert("author".into(), json!(r.get::<_, Option<String>>(3).unwrap_or_default()));
+            o.insert("publishedAt".into(), json!(at.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()));
+            o.insert("dateLabel".into(), json!(format_article_date(at, &zone)));
+            o.insert("imageUrl".into(), json!(r.get::<_, Option<String>>(7)));
+            if let Some(v) = r.get::<_, Option<Json>>(8).filter(|v| !v.is_null()) {
+                o.insert("imageVariants".into(), v);
+            }
+            o.insert("imageAlt".into(), json!(r.get::<_, Option<String>>(9)));
+            o.insert("blogTitle".into(), json!(r.get::<_, String>(11)));
+            if let Some(t) = r.get::<_, Option<Vec<String>>>(13) {
+                o.insert("tags".into(), json!(t));
+            }
+            Json::Object(o)
+        })
+        .collect())
 }
 
 /// What a kit Product's product load needs of the request (`resolve_products`).

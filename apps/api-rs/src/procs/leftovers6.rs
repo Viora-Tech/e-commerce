@@ -16,8 +16,8 @@
 //! `createClaims` (claim numbering, warranty cover, stock and emails), `aftercare.offer` (stock
 //! holds, the expected date from purchase orders), `aftercare.sendNewItem` (makes the free
 //! replacement order), `customerPrivacy.export` (the full customer export file),
-//! `purchaseDocuments.upload` (a multipart File input) and `purchaseDocuments.read` (detached
-//! transaction, the AI allowance and the BullMQ read job).
+//! and `purchaseDocuments.read` (detached transaction, the AI allowance and the BullMQ read job).
+//! (`purchaseDocuments.upload` moved to purchase_upload.rs, 30 Dec.)
 use super::input::js_trim;
 use super::{query_opt_c, In, Spec, R};
 use crate::rpc::{Out, RpcError, V};

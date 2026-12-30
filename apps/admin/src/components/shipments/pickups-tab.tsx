@@ -25,6 +25,7 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { todayKey } from '@/lib/format-date'
 import { pickupRefusal, startingPickupPlan, TIME_24H } from './create-shipment/pickup-plan'
+import { toastPickupRefusal } from './create-shipment/pickup-refusal-toast'
 
 type Unpicked = Awaited<ReturnType<typeof api.shipments.listUnpicked>>
 type Pickups = Awaited<ReturnType<typeof api.shipments.listPickups>>
@@ -115,7 +116,7 @@ export default function PickupsTab({ provider }: PickupsTabProps = {}) {
       // A refusal comes back as a failed pickup, not an error: say so, in the courier's words.
       const refused = pickupRefusal(made, actions.pickupRefused)
       if (refused) {
-        toast.error(refused)
+        toastPickupRefusal(refused)
         return
       }
       setSelected([])

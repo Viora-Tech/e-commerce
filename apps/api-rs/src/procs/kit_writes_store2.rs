@@ -794,7 +794,7 @@ fn is_masked(v: Option<&Value>) -> bool {
 }
 
 /// `mergeMaskedSecrets(stored, raw)` (every value text: checked by the caller).
-fn merge_masked(stored: &Map<String, Value>, raw: &Map<String, Value>) -> Result<Map<String, Value>, String> {
+pub(super) fn merge_masked(stored: &Map<String, Value>, raw: &Map<String, Value>) -> Result<Map<String, Value>, String> {
     let truthy = |k: &str| stored.get(k).and_then(Value::as_str).is_some_and(|s| !s.is_empty());
     if raw.iter().any(|(k, v)| is_masked(Some(v)) && truthy(k)) {
         let mut keys: Vec<&String> = raw.keys().collect();

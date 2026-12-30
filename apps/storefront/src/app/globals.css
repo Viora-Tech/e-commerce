@@ -6,6 +6,8 @@
 @source "../../../../packages/blocks/src/**/*.tsx";
 /* Shared class strings kept in .ts files (e.g. the loyalty widget's loyalty-styles.ts). */
 @source "../../../../packages/blocks/src/**/*-styles.ts";
+/* The shop's dropdowns use the shared NativeSelect: its own classes (arrow position, no browser look). */
+@source "../../../../packages/ui/src/components/shadcn/native-select.tsx";
 /* The page stylesheets' build and what it writes name classes without using them. */
 @source not "../../scripts";
 @source not "../lib/page-styles";

@@ -1,6 +1,7 @@
 import 'server-only'
 import {
   liquidThemeDarkLogoUrl,
+  liquidThemeFaviconUrl,
   liquidThemeLogoUrl,
   loadTemplate,
   mainThemeId,
@@ -75,4 +76,11 @@ export async function chatLogoUrl(input: ChatLogoInput): Promise<string | null> 
     input.favicon ??
     null
   )
+}
+
+/** The live imported theme's favicon (its own settings), else null. */
+export async function liveLiquidFaviconUrl(storeId: string): Promise<string | null> {
+  const themeId = await storeRead(storeId, 'main-theme', (tx) => mainThemeId(tx))
+  const theme = themeId ? await importedTheme(storeId, themeId) : null
+  return theme ? liquidThemeFaviconUrl(theme.bundle) : null
 }

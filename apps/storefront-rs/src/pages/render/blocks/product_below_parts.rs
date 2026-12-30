@@ -279,7 +279,7 @@ fn plain_doc(text: &str) -> Json {
 }
 
 /// `descriptionDoc(product.description)`; the stored jsonb text.
-fn description_doc(stored: &str) -> Option<Json> {
+pub(super) fn description_doc(stored: &str) -> Option<Json> {
     let raw: Json = serde_json::from_str(stored).unwrap_or(Json::Null);
     // `parseRichText`.
     let parsed = match &raw {
@@ -304,12 +304,12 @@ fn description_doc(stored: &str) -> Option<Json> {
 
 /// Whether React would put `<!-- -->` between two text runs somewhere in these nodes (the server
 /// render marks adjacent text; this port's rich text writer does not).
-fn adjacent_text(nodes: &[Json]) -> bool {
+pub(super) fn adjacent_text(nodes: &[Json]) -> bool {
     let plain = |n: &Json| ty(n) == "text" && n.get("format").and_then(Json::as_f64).is_none_or(|f| f == 0.0);
     nodes.windows(2).any(|w| plain(&w[0]) && plain(&w[1])) || nodes.iter().any(|n| adjacent_text(n.get("children").and_then(Json::as_array).map(|a| a.as_slice()).unwrap_or(&[])))
 }
 
-fn rich(nodes: &[Json]) -> String {
+pub(super) fn rich(nodes: &[Json]) -> String {
     nodes.iter().map(crate::pages::render::own::richtext::node).collect()
 }
 
@@ -553,7 +553,12 @@ pub(super) fn product_grid(p: &Props, cx: Cx<'_>, out: &mut String) {
         None => "collection",
         Some(v) => v.as_str().unwrap_or("?"),
     };
-    let collection = source == "collection" && cx.page.content.is_some();
+    // On a page with no product, related, recommended and closest are the store's products,
+    // loaded with the page's blocks like a collection's.
+    // Picked products and (off a product page) the shopper's recently viewed ones too.
+    let off_product = cx.page.product.is_none() && cx.page.content.is_some_and(|c| !c.product_page);
+    let store_list = (matches!(source, "related" | "recommended" | "closest" | "recent") && off_product) || source == "picked";
+    let collection = (source == "collection" || store_list) && cx.page.content.is_some();
     if source != "closest" && !collection {
         cx.skip(&format!("BlocksProductGrid:{source}"));
         return;

@@ -434,3 +434,138 @@ pub fn input_of(body: &[u8]) -> Result<Value, String> {
     }
     Ok(v.get("json").cloned().unwrap_or(Value::Null))
 }
+
+/// The key a file sent in a multipart call stands under in the input (`FILE_KEY: { name, type,
+/// size, b64 }`), where oRPC's server would put the `File`.
+pub const FILE_KEY: &str = "$apiRsFile";
+
+fn find(hay: &[u8], needle: &[u8], from: usize) -> Option<usize> {
+    if needle.is_empty() || hay.len() < needle.len() {
+        return None;
+    }
+    (from..=hay.len() - needle.len()).find(|&i| &hay[i..i + needle.len()] == needle)
+}
+
+/// A header parameter (`name="x"`) of a part's `Content-Disposition`, quotes taken off as is
+/// (undici and browsers escape `"` and line breaks as `%22`, `%0D`, `%0A`; oRPC's server keeps
+/// those as sent).
+fn disposition_param(header: &str, key: &str) -> Option<String> {
+    let mut rest = header;
+    while let Some(i) = rest.find(';') {
+        rest = rest[i + 1..].trim_start();
+        let (k, v) = rest.split_once('=')?;
+        if k.trim().eq_ignore_ascii_case(key) {
+            if let Some(q) = v.strip_prefix('"') {
+                return q.find('"').map(|e| q[..e].to_string());
+            }
+            return Some(v.split(';').next().unwrap_or("").trim().to_string());
+        }
+    }
+    None
+}
+
+/// An oRPC multipart call (`StandardRPCSerializer` with blobs): the `data` field holds
+/// `{ json, meta, maps }` and each file is the field named by its index. The input is `json` with
+/// each mapped place set to a `FILE_KEY` object. A meta, a missing place or a field that is not a
+/// file is a fallback (TS answers it).
+pub fn multipart_input(content_type: &str, body: &[u8]) -> Result<Value, String> {
+    use base64::Engine;
+    let boundary = disposition_param(&format!(";{}", content_type.split_once(';').map(|x| x.1).unwrap_or("")), "boundary").ok_or("multipart without a boundary")?;
+    let delim = format!("--{boundary}");
+    let mut fields: Vec<(String, Option<String>, Option<String>, Vec<u8>)> = vec![];
+    let mut at = find(body, delim.as_bytes(), 0).ok_or("multipart: no first boundary")? + delim.len();
+    loop {
+        if body[at..].starts_with(b"--") {
+            break;
+        }
+        if !body[at..].starts_with(b"\r\n") {
+            return Err("multipart: bad boundary line".into());
+        }
+        at += 2;
+        let head_end = find(body, b"\r\n\r\n", at).ok_or("multipart: part without headers")?;
+        let head = String::from_utf8_lossy(&body[at..head_end]).to_string();
+        let start = head_end + 4;
+        let next = find(body, format!("\r\n{delim}").as_bytes(), start).ok_or("multipart: unclosed part")?;
+        let (mut name, mut filename, mut ctype) = (None, None, None);
+        for line in head.split("\r\n") {
+            let Some((k, v)) = line.split_once(':') else { continue };
+            match k.trim().to_ascii_lowercase().as_str() {
+                "content-disposition" => {
+                    name = disposition_param(v, "name");
+                    filename = disposition_param(v, "filename");
+                }
+                "content-type" => ctype = Some(v.trim().to_string()),
+                _ => {}
+            }
+        }
+        fields.push((name.ok_or("multipart: part without a name")?, filename, ctype, body[start..next].to_vec()));
+        at = next + 2 + delim.len();
+    }
+    let data = fields.iter().find(|f| f.0 == "data" && f.1.is_none()).ok_or("multipart: no data field")?;
+    let v: Value = serde_json::from_slice(&data.3).map_err(|_| "multipart data is not JSON")?;
+    if v.get("meta").is_some_and(|m| m.as_array().is_none_or(|a| !a.is_empty())) {
+        return Err("input meta".into());
+    }
+    let mut json = v.get("json").cloned().unwrap_or(Value::Null);
+    let maps = match v.get("maps") {
+        None | Some(Value::Null) => vec![],
+        Some(Value::Array(a)) => a.clone(),
+        Some(_) => return Err("multipart maps".into()),
+    };
+    for (i, segments) in maps.iter().enumerate() {
+        let Some(f) = fields.iter().find(|f| f.0 == i.to_string()) else { return Err("multipart: a mapped file is missing".into()) };
+        let Some(file_name) = &f.1 else { return Err("multipart: a mapped field is not a file".into()) };
+        let file = json!({ FILE_KEY: {
+            "name": file_name,
+            "type": f.2.clone().unwrap_or_default(),
+            "size": f.3.len(),
+            "b64": base64::engine::general_purpose::STANDARD.encode(&f.3),
+        }});
+        let segs = segments.as_array().ok_or("multipart maps")?;
+        if segs.is_empty() {
+            json = file;
+            continue;
+        }
+        let mut cur = &mut json;
+        for (n, s) in segs.iter().enumerate() {
+            let last = n + 1 == segs.len();
+            let next = match (cur, s) {
+                (Value::Object(o), Value::String(k)) if o.contains_key(k) => o.get_mut(k).unwrap(),
+                (Value::Array(a), Value::Number(x)) if x.as_u64().is_some_and(|x| (x as usize) < a.len()) => &mut a[x.as_u64().unwrap() as usize],
+                _ => return Err("multipart: a mapped place does not exist".into()),
+            };
+            if last {
+                *next = file.clone();
+                break;
+            }
+            cur = next;
+        }
+    }
+    Ok(json)
+}
+
+#[cfg(test)]
+mod multipart_tests {
+    use super::*;
+
+    #[test]
+    fn multipart_input_puts_the_file_in_place() {
+        let body = b"--XyZ\r\nContent-Disposition: form-data; name=\"data\"\r\n\r\n{\"json\":{\"purchaseOrderId\":\"p\",\"kind\":\"other\",\"file\":{}},\"meta\":[],\"maps\":[[\"file\"]]}\r\n--XyZ\r\nContent-Disposition: form-data; name=\"0\"; filename=\"bill %22a%22.pdf\"\r\nContent-Type: application/pdf\r\n\r\n%PDF\r\n1\r\n--XyZ--\r\n";
+        let v = multipart_input("multipart/form-data; boundary=XyZ", body).unwrap();
+        assert_eq!(v["kind"], "other");
+        let f = &v["file"][FILE_KEY];
+        assert_eq!(f["name"], "bill %22a%22.pdf");
+        assert_eq!(f["type"], "application/pdf");
+        assert_eq!(f["size"], 7);
+        assert_eq!(f["b64"], "JVBERg0KMQ==");
+    }
+
+    #[test]
+    fn multipart_input_refusals() {
+        let meta = b"--b\r\nContent-Disposition: form-data; name=\"data\"\r\n\r\n{\"json\":{},\"meta\":[[1,\"x\"]]}\r\n--b--\r\n";
+        assert!(multipart_input("multipart/form-data; boundary=b", meta).is_err());
+        let missing = b"--b\r\nContent-Disposition: form-data; name=\"data\"\r\n\r\n{\"json\":{\"a\":1},\"maps\":[[\"file\"]]}\r\n--b--\r\n";
+        assert!(multipart_input("multipart/form-data; boundary=\"b\"", missing).is_err());
+        assert!(multipart_input("multipart/form-data", b"").is_err());
+    }
+}

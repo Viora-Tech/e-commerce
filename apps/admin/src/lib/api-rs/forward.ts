@@ -19,7 +19,8 @@
  * itself then writes the answer, in the client's batch mode and with each call's own index, so a
  * batch that mixes Rust and TS answers looks exactly like an all-TS one. Rust checks the session
  * cookie and the member's permissions itself, so nothing extra is trusted here. Procedures that
- * answer a file (`FILE_PATHS`) go to api-rs as single calls instead, since a batch cannot carry one.
+ * answer a file (`FILE_PATHS`) and calls that send one (multipart form data, `sendForm`) go to
+ * api-rs as single calls instead, since a batch cannot carry one.
  */
 
 type Env = {
@@ -230,7 +231,12 @@ export async function* eventValues(text: string): AsyncGenerator<unknown, unknow
 }
 
 /** One streamed call to api-rs; null where TS must answer, UNSURE once it may have reached Rust. */
-export async function sendStream(path: string, item: Item, env: Env, fetcher: typeof fetch): Promise<Answer> {
+export async function sendStream(
+  path: string,
+  item: Item,
+  env: Env,
+  fetcher: typeof fetch,
+): Promise<Answer> {
   if (!env.url) return null
   try {
     const res = await fetcher(`${env.url}/api/rpc/${path.split('.').join('/')}`, {
@@ -242,10 +248,40 @@ export async function sendStream(path: string, item: Item, env: Env, fetcher: ty
     if (res.headers.get('x-api-rs') !== '1') return null
     const type = res.headers.get('content-type') ?? ''
     if (type.includes('json')) return { status: res.status, body: await res.json() }
-    if (type.startsWith('text/event-stream')) return { status: res.status, body: eventValues(await res.text()) }
+    if (type.startsWith('text/event-stream'))
+      return { status: res.status, body: eventValues(await res.text()) }
     return UNSURE
   } catch {
     return UNSURE
+  }
+}
+
+/**
+ * A call that sends a file (`purchaseDocuments.upload`): oRPC posts it as multipart form data,
+ * which a JSON batch cannot carry, so it goes to api-rs on its own as the same form. It is a
+ * change: once it may have reached Rust, it never runs again in TS.
+ */
+export async function sendForm(
+  path: string,
+  item: Item & { body: FormData },
+  env: Env,
+  fetcher: typeof fetch,
+): Promise<Answer> {
+  if (!env.url) return null
+  try {
+    const res = await fetcher(`${env.url}/api/rpc/${path.split('.').join('/')}`, {
+      method: 'POST',
+      // No content-type: fetch writes the form's own boundary.
+      headers: item.headers,
+      body: item.body,
+      signal: AbortSignal.timeout(env.writeTimeoutMs),
+    })
+    if (res.headers.get('x-api-rs') !== '1') return null
+    if ((res.headers.get('content-type') ?? '').includes('json'))
+      return { status: res.status, body: await res.json() }
+    return UNSURE
+  } catch (e) {
+    return refused(e) ? null : UNSURE
   }
 }
 
@@ -302,13 +338,18 @@ export function apiRsInterceptor(env: Env = apiRsEnv(), fetcher: typeof fetch = 
       body,
     }
     const write = !env.isRead(path)
-    const answer =
-      request.method === 'POST' && STREAM_PATHS.has(path)
+    const form = request.method === 'POST' && body instanceof FormData ? body : null
+    const answer = form
+      ? await sendForm(path, { ...item, body: form }, env, fetcher)
+      : request.method === 'POST' && STREAM_PATHS.has(path)
         ? await sendStream(path, item, env, fetcher)
         : request.method === 'POST' && FILE_PATHS.has(path)
           ? await sendSingle(path, item, env, fetcher)
           : await enqueue(item, write)
-    if (answer === UNSURE) return write || STREAM_PATHS.has(path) ? { matched: true, response: unsure() } : again()
+    if (answer === UNSURE)
+      return write || form || STREAM_PATHS.has(path)
+        ? { matched: true, response: unsure() }
+        : again()
     if (!answer) return again()
     return {
       matched: true,

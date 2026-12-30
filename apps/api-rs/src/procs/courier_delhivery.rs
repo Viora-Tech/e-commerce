@@ -849,6 +849,20 @@ fn refusal_words(result: &Value) -> CResult<String> {
 }
 
 /// `NO_WAREHOUSE`.
+/// `lowWallet` + `walletRefusal` (shipping-delhivery label-pickup.ts): Delhivery's public pickup
+/// API refuses a prepaid wallet under its minimum ("prepaid: Client wallet balance is 81.32 which
+/// is less than 500.0"); Delhivery One books the same pickup anyway (checked 30 Dec 2026).
+fn wallet_refusal(said: &str) -> Option<String> {
+    static WALLET: OnceLock<regex::Regex> = OnceLock::new();
+    let caps = re(&WALLET, r"(?i-u)wallet balance is\s*(-?[0-9.]+)\s*which is less than\s*([0-9.]+)").captures(said)?;
+    let rupees = |v: &str| v.parse::<f64>().map(|n| format!("₹{n}")).unwrap_or_else(|_| format!("₹{v}"));
+    Some(format!(
+        "Delhivery wallet has {}, under the {} Delhivery needs before it takes a pickup request from Koomerce. Top up the wallet and request again, or book this pickup in Delhivery One (Orders → Ready to ship → Add to pickup), which does not check the wallet.",
+        rupees(&caps[1]),
+        rupees(&caps[2])
+    ))
+}
+
 fn no_warehouse(s: &str) -> bool {
     static NW: OnceLock<regex::Regex> = OnceLock::new();
     re(&NW, "(?i-u)ClientWarehouse matching query does not exist").is_match(s)
@@ -1359,6 +1373,9 @@ impl Delhivery {
         if truthy(body.get("pr_exist")) || re(&EXISTS, "(?i-u)already (exists|been|raised|created|scheduled)").is_match(&said) {
             return Ok(json!({ "providerPickupId": "existing" }));
         }
+        if let Some(words) = wallet_refusal(&said) {
+            return Err(self.fail(Kind::Rejected, words, Some(status), None, None));
+        }
         static TOKEN: OnceLock<regex::Regex> = OnceLock::new();
         if (status == 401 || status == 403) && (said.is_empty() || re(&TOKEN, "(?i-u)token|credential|authenticat|authori[sz]|permission").is_match(&said)) {
             let tail = if said.is_empty() { ".".to_string() } else { format!(": {said}") };
@@ -1419,5 +1436,16 @@ impl Delhivery {
             Err(CourierErr::Courier { message, .. }) | Err(CourierErr::Plain(message)) => Ok(json!({ "ok": false, "message": message })),
             Err(e @ CourierErr::Port(_)) => Err(e),
         }
+    }
+}
+
+#[cfg(test)]
+mod wallet_refusal_tests {
+    #[test]
+    fn words_delhiverys_low_wallet_refusal() {
+        let w = super::wallet_refusal("prepaid: Client wallet balance is 81.32 which is less than 500.0").unwrap();
+        assert!(w.starts_with("Delhivery wallet has ₹81.32, under the ₹500 Delhivery needs"));
+        assert!(w.contains("Delhivery One"));
+        assert!(super::wallet_refusal("Invalid pickup location").is_none());
     }
 }

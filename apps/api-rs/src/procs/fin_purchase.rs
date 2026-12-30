@@ -13,8 +13,8 @@
 //! - `purchaseDocuments.reset`, `.delete` (the file removed from the store's S3/R2 bucket,
 //!   storage.rs; the local folder hands back), `.review` for a document the AI has not read
 //!   (`extracted` empty; a read one hands back: `parseExtracted` and the matching stay in TS),
-//!   `.download` (the refusal only; reading the file hands back), `.read` and `.upload` (AI,
-//!   a queue and a multipart file: hand back whole).
+//!   `.download` (the refusal only; reading the file hands back), `.read` (AI and a queue:
+//!   hands back whole). `.upload` is in purchase_upload.rs.
 //! - `purchaseOrders.email`: PO_NOT_FOUND and PO_CANCELLED; the send hands back. `.pdf` hands
 //!   back whole (no PDF renderer here).
 //! - `monthlyExpenses.create` / `.update` / `.delete` (finance/monthly-expense-service.ts): a

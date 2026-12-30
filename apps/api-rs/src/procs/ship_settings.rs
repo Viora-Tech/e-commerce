@@ -27,8 +27,8 @@
 //! - `shipments.prepare`, `shipments.quote` (`prepareShipments` / `quoteShipments`: box presets,
 //!   saved courier orders, every courier's quote with Cheapest / Fastest / Recommended).
 //! - (`shipments.importCourierBill` moved to courier_bill.rs, 29 Dec.)
-//! - `store.estimateDelivery` (`estimateForStore`), `store.verifyStorage` and
-//!   `store.testStorageConnection` (the AWS SDK's error names and the browser CORS check), and
+//! - `store.estimateDelivery` (`estimateForStore`) (`store.verifyStorage` and
+//!   `store.testStorageConnection` moved to storage_verify.rs, 30 Dec), and
 //!   `store.updatePayments` (`prepareProviderSettings` re-encrypting every gateway's key sets:
 //!   sensitive, and its exact checks are not all in Rust yet).
 //!
