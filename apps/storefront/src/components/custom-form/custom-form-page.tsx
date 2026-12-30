@@ -1,17 +1,24 @@
 'use client'
 
+import type { Signature } from '@commerce/core/contracts'
 import {
+  AGREED,
+  agreementText,
   answerError,
   checkFormFile,
   type CustomFormField as Field,
   FORM_LIMITS,
   fileLimits,
+  signatureError,
+  signerNameKey,
 } from '@commerce/plugin-forms/types'
 import { type FormEvent, useState } from 'react'
 import { customFormContent } from '@/data/custom-form'
 import { CK_BUTTON_PRIMARY, CK_CARD, CK_HEADING, CK_LINK } from '@/lib/checkout-classes'
 import type { CustomFormView } from '@/lib/custom-form-view'
+import CustomFormAgreement from './custom-form-agreement'
 import CustomFormField from './custom-form-field'
+import CustomFormSignature from './custom-form-signature'
 
 type CustomFormPageProps = { form: CustomFormView }
 
@@ -32,10 +39,18 @@ function localErrors(
   fields: Field[],
   values: Record<string, string>,
   files: Record<string, File[]>,
+  signatures: Record<string, Signature>,
 ) {
   const errors: Errors = {}
   let total = 0
   for (const f of fields) {
+    if (f.type === 'signature') {
+      const strokes = signatures[f.key] ?? []
+      const raw = strokes.length ? JSON.stringify(strokes) : ''
+      const err = signatureError(f, raw, values[signerNameKey(f.key)])
+      if (err) errors[f.key] = err
+      continue
+    }
     if (f.type === 'file') {
       const mine = files[f.key] ?? []
       if (f.required && mine.length === 0) errors[f.key] = 'required'
@@ -60,6 +75,7 @@ export default function CustomFormPage({ form }: CustomFormPageProps) {
   // Hooks
   const [values, setValues] = useState<Record<string, string>>({})
   const [files, setFiles] = useState<Record<string, File[]>>({})
+  const [signatures, setSignatures] = useState<Record<string, Signature>>({})
   const [errors, setErrors] = useState<Errors>({})
   const [banner, setBanner] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -68,7 +84,7 @@ export default function CustomFormPage({ form }: CustomFormPageProps) {
   // Event handlers
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const found = localErrors(form.fields, values, files)
+    const found = localErrors(form.fields, values, files, signatures)
     setErrors(found)
     if (Object.keys(found).length > 0) {
       setBanner(errorWords(found._files ? 'filesTotal' : 'summary'))
@@ -109,6 +125,7 @@ export default function CustomFormPage({ form }: CustomFormPageProps) {
   const handleAgain = () => {
     setValues({})
     setFiles({})
+    setSignatures({})
     setErrors({})
     setSent(false)
   }
@@ -157,17 +174,50 @@ export default function CustomFormPage({ form }: CustomFormPageProps) {
             aria-hidden="true"
             className="absolute -left-[625rem] size-px opacity-0"
           />
-          {form.fields.map((f) => (
-            <CustomFormField
-              key={f.key}
-              field={f}
-              value={values[f.key] ?? ''}
-              files={files[f.key] ?? []}
-              error={errors[f.key] ? errorWords(errors[f.key] as string, f) : null}
-              onValue={(v) => setValues((s) => ({ ...s, [f.key]: v }))}
-              onFiles={(list) => setFiles((s) => ({ ...s, [f.key]: list }))}
-            />
-          ))}
+          {form.fields.map((f) => {
+            const code = errors[f.key]
+            const error = code ? errorWords(code, f) : null
+            const setValue = (key: string, v: string) => setValues((s) => ({ ...s, [key]: v }))
+            if (f.type === 'agreement') {
+              return (
+                <CustomFormAgreement
+                  key={f.key}
+                  field={f}
+                  text={agreementText(f, form.fields, values)}
+                  agreed={values[f.key] === AGREED}
+                  error={error}
+                  onAgreed={(on) => setValue(f.key, on ? AGREED : '')}
+                />
+              )
+            }
+            if (f.type === 'signature') {
+              return (
+                <CustomFormSignature
+                  key={f.key}
+                  field={f}
+                  strokes={signatures[f.key] ?? []}
+                  name={values[signerNameKey(f.key)] ?? ''}
+                  drawError={code === 'signatureName' ? null : error}
+                  nameError={code === 'signatureName' ? error : null}
+                  onStrokes={(update) =>
+                    setSignatures((s) => ({ ...s, [f.key]: update(s[f.key] ?? []) }))
+                  }
+                  onName={(v) => setValue(signerNameKey(f.key), v)}
+                />
+              )
+            }
+            return (
+              <CustomFormField
+                key={f.key}
+                field={f}
+                value={values[f.key] ?? ''}
+                files={files[f.key] ?? []}
+                error={error}
+                onValue={(v) => setValue(f.key, v)}
+                onFiles={(list) => setFiles((s) => ({ ...s, [f.key]: list }))}
+              />
+            )
+          })}
           {banner ? (
             <p role="alert" className="text-[0.875rem] text-ck-danger">
               {banner}

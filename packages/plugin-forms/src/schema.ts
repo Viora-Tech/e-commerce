@@ -10,7 +10,12 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import type { CustomFormField, CustomFormSettings, SubmissionFile } from './custom-form-types'
+import type {
+  CustomFormField,
+  CustomFormSettings,
+  FormAnswer,
+  SubmissionFile,
+} from './custom-form-types'
 
 /**
  * Tables owned by the Forms app. They live in the platform's single migration chain
@@ -71,7 +76,8 @@ export const customForm = pgTable(
 )
 
 /**
- * One filled form. `data` is field key to the text given; `files` the uploads, kept privately
+ * One filled form. `data` is field key to the text given (an object for an agreement or a
+ * signature, see `FormAnswer`); `files` the uploads, kept privately
  * under `stores/<storeId>/private/forms/` and only ever downloaded by staff through the admin.
  */
 export const customFormSubmission = pgTable(
@@ -84,7 +90,7 @@ export const customFormSubmission = pgTable(
     formId: uuid('form_id')
       .notNull()
       .references(() => customForm.id, { onDelete: 'cascade' }),
-    data: jsonb('data').$type<Record<string, string>>().notNull().default({}),
+    data: jsonb('data').$type<Record<string, FormAnswer>>().notNull().default({}),
     files: jsonb('files').$type<SubmissionFile[]>().notNull().default([]),
     submitterName: text('submitter_name').notNull().default(''),
     submitterEmail: text('submitter_email').notNull().default(''),

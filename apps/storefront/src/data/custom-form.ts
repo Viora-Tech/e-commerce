@@ -8,12 +8,20 @@ export const customFormContent = {
   fileRules: (files: number, mb: number) =>
     `PDF, JPG or PNG, up to ${mb} MB each${files > 1 ? `, at most ${files} files` : ''}.`,
   removeFile: 'Remove',
+  signature: {
+    help: 'Sign with your finger or the mouse.',
+    clear: 'Clear',
+    name: 'Full name',
+  },
   errors: {
     required: 'Please fill this in.',
     email: 'Enter a valid email address.',
     phone: 'Enter a valid phone number.',
     url: 'Enter a full web address, starting with https://',
     choice: 'Pick one of the choices.',
+    agree: 'Tick the box to agree.',
+    signature: 'Draw your signature in the box.',
+    signatureName: 'Type your full name.',
     fileType: 'Upload a PDF, JPG or PNG file.',
     fileSize: 'A file here is too big.',
     fileSizeOf: (mb: number) => `Each file must be under ${mb} MB.`,
