@@ -22492,6 +22492,369 @@
   "html": "<div class=\"w-full\"><a href=\"/collections/col-1\" data-slot=\"collection-card\" class=\"group/card flex min-w-0 flex-col gap-3 text-(--foreground) no-underline\"><div class=\"relative w-full overflow-hidden rounded-(--radius) bg-(--muted) [&amp;_img]:absolute [&amp;_img]:inset-0 [&amp;_img]:size-full [&amp;_img]:object-cover [&amp;_img]:transition-transform [&amp;_img]:duration-500 group-hover/card:[&amp;_img]:scale-[1.03] aspect-[4/5]\"><picture style=\"display:contents\"><source type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w1920.avif 1920w\" sizes=\"(min-width: 48rem) 50vw, 100vw\"/><source type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w1920.webp 1920w\" sizes=\"(min-width: 48rem) 50vw, 100vw\"/><img src=\"/m/a-w1920.webp\" alt=\"\" loading=\"lazy\" sizes=\"(min-width: 48rem) 50vw, 100vw\"/></picture></div><span class=\"flex min-w-0 flex-col gap-1\"><span class=\"text-base font-medium group-hover/card:underline underline-offset-4\">Collection 1 &amp; &quot;co&quot;</span><span class=\"text-xs opacity-75 text-(--muted-foreground)\">1 product</span></span></a></div>"
  },
  {
+  "name": "off-page-BlocksCartLines",
+  "item": {
+   "type": "BlocksGroup",
+   "props": {
+    "content": [
+     {
+      "type": "BlocksCartLines",
+      "props": {
+       "imageSize": "medium",
+       "width": "fill",
+       "alignment": "left",
+       "colours": {
+        "text": "",
+        "border": "",
+        "input": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "off-page-BlocksCartLines-1"
+      }
+     }
+    ],
+    "direction": "column",
+    "align": "stretch",
+    "justify": "start",
+    "gap": 16,
+    "wrap": false,
+    "stackOnPhone": true,
+    "width": "fit",
+    "mobileWidth": "fit",
+    "height": "fit",
+    "maxWidth": 0,
+    "borderStyle": "none",
+    "borderWidth": 1,
+    "radius": "",
+    "link": "",
+    "colours": {
+     "background": "",
+     "text": "",
+     "border": ""
+    },
+    "padding": {
+     "top": 0,
+     "bottom": 0,
+     "left": 0,
+     "right": 0
+    },
+    "id": "off-page-BlocksCartLines-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {}
+  },
+  "html": "<div data-block-id=\"off-page-BlocksCartLines-0\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"off-page-BlocksCartLines-1\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"></div></div></div>"
+ },
+ {
+  "name": "off-page-BlocksCartNote",
+  "item": {
+   "type": "BlocksGroup",
+   "props": {
+    "content": [
+     {
+      "type": "BlocksCartNote",
+      "props": {
+       "label": "Note for the order",
+       "placeholder": "Gift message, delivery instructions …",
+       "width": "fill",
+       "alignment": "left",
+       "colours": {
+        "text": "",
+        "input": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "off-page-BlocksCartNote-1"
+      }
+     }
+    ],
+    "direction": "column",
+    "align": "stretch",
+    "justify": "start",
+    "gap": 16,
+    "wrap": false,
+    "stackOnPhone": true,
+    "width": "fit",
+    "mobileWidth": "fit",
+    "height": "fit",
+    "maxWidth": 0,
+    "borderStyle": "none",
+    "borderWidth": 1,
+    "radius": "",
+    "link": "",
+    "colours": {
+     "background": "",
+     "text": "",
+     "border": ""
+    },
+    "padding": {
+     "top": 0,
+     "bottom": 0,
+     "left": 0,
+     "right": 0
+    },
+    "id": "off-page-BlocksCartNote-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {}
+  },
+  "html": "<div data-block-id=\"off-page-BlocksCartNote-0\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"off-page-BlocksCartNote-1\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"></div></div></div>"
+ },
+ {
+  "name": "off-page-BlocksCartSummary",
+  "item": {
+   "type": "BlocksGroup",
+   "props": {
+    "content": [
+     {
+      "type": "BlocksCartSummary",
+      "props": {
+       "width": "fill",
+       "alignment": "left",
+       "colours": {
+        "text": "",
+        "border": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "off-page-BlocksCartSummary-1"
+      }
+     }
+    ],
+    "direction": "column",
+    "align": "stretch",
+    "justify": "start",
+    "gap": 16,
+    "wrap": false,
+    "stackOnPhone": true,
+    "width": "fit",
+    "mobileWidth": "fit",
+    "height": "fit",
+    "maxWidth": 0,
+    "borderStyle": "none",
+    "borderWidth": 1,
+    "radius": "",
+    "link": "",
+    "colours": {
+     "background": "",
+     "text": "",
+     "border": ""
+    },
+    "padding": {
+     "top": 0,
+     "bottom": 0,
+     "left": 0,
+     "right": 0
+    },
+    "id": "off-page-BlocksCartSummary-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {}
+  },
+  "html": "<div data-block-id=\"off-page-BlocksCartSummary-0\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"off-page-BlocksCartSummary-1\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"></div></div></div>"
+ },
+ {
+  "name": "off-page-BlocksCheckoutButton",
+  "item": {
+   "type": "BlocksGroup",
+   "props": {
+    "content": [
+     {
+      "type": "BlocksCheckoutButton",
+      "props": {
+       "label": "Check out",
+       "showMethods": true,
+       "width": "fill",
+       "alignment": "left",
+       "colours": {
+        "button": "",
+        "buttonText": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "off-page-BlocksCheckoutButton-1"
+      }
+     }
+    ],
+    "direction": "column",
+    "align": "stretch",
+    "justify": "start",
+    "gap": 16,
+    "wrap": false,
+    "stackOnPhone": true,
+    "width": "fit",
+    "mobileWidth": "fit",
+    "height": "fit",
+    "maxWidth": 0,
+    "borderStyle": "none",
+    "borderWidth": 1,
+    "radius": "",
+    "link": "",
+    "colours": {
+     "background": "",
+     "text": "",
+     "border": ""
+    },
+    "padding": {
+     "top": 0,
+     "bottom": 0,
+     "left": 0,
+     "right": 0
+    },
+    "id": "off-page-BlocksCheckoutButton-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {}
+  },
+  "html": "<div data-block-id=\"off-page-BlocksCheckoutButton-0\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"off-page-BlocksCheckoutButton-1\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"></div></div></div>"
+ },
+ {
+  "name": "off-page-BlocksFreeShipping",
+  "item": {
+   "type": "BlocksGroup",
+   "props": {
+    "content": [
+     {
+      "type": "BlocksFreeShipping",
+      "props": {
+       "width": "fill",
+       "alignment": "left",
+       "colours": {
+        "text": "",
+        "button": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "off-page-BlocksFreeShipping-1"
+      }
+     }
+    ],
+    "direction": "column",
+    "align": "stretch",
+    "justify": "start",
+    "gap": 16,
+    "wrap": false,
+    "stackOnPhone": true,
+    "width": "fit",
+    "mobileWidth": "fit",
+    "height": "fit",
+    "maxWidth": 0,
+    "borderStyle": "none",
+    "borderWidth": 1,
+    "radius": "",
+    "link": "",
+    "colours": {
+     "background": "",
+     "text": "",
+     "border": ""
+    },
+    "padding": {
+     "top": 0,
+     "bottom": 0,
+     "left": 0,
+     "right": 0
+    },
+    "id": "off-page-BlocksFreeShipping-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {}
+  },
+  "html": "<div data-block-id=\"off-page-BlocksFreeShipping-0\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"off-page-BlocksFreeShipping-1\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"></div></div></div>"
+ },
+ {
+  "name": "off-page-BlocksDeliveryEstimate",
+  "item": {
+   "type": "BlocksGroup",
+   "props": {
+    "content": [
+     {
+      "type": "BlocksDeliveryEstimate",
+      "props": {
+       "heading": "Check delivery",
+       "width": "fill",
+       "alignment": "left",
+       "colours": {
+        "text": "",
+        "button": "",
+        "buttonText": "",
+        "input": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "off-page-BlocksDeliveryEstimate-1"
+      }
+     }
+    ],
+    "direction": "column",
+    "align": "stretch",
+    "justify": "start",
+    "gap": 16,
+    "wrap": false,
+    "stackOnPhone": true,
+    "width": "fit",
+    "mobileWidth": "fit",
+    "height": "fit",
+    "maxWidth": 0,
+    "borderStyle": "none",
+    "borderWidth": 1,
+    "radius": "",
+    "link": "",
+    "colours": {
+     "background": "",
+     "text": "",
+     "border": ""
+    },
+    "padding": {
+     "top": 0,
+     "bottom": 0,
+     "left": 0,
+     "right": 0
+    },
+    "id": "off-page-BlocksDeliveryEstimate-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {}
+  },
+  "html": "<div data-block-id=\"off-page-BlocksDeliveryEstimate-0\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"off-page-BlocksDeliveryEstimate-1\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"></div></div></div>"
+ },
+ {
   "name": "predictive",
   "item": {
    "type": "BlocksPredictiveSearch",

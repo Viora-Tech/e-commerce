@@ -257,6 +257,10 @@ card('overlay-nocount', { textPosition: 'overlay', showCount: false, ratio: 'odd
 card('none', {}, null)
 add('collection-card-fallback', of('BlocksCollectionCard', { fallback: 2 }))
 
+// ---- Cart and delivery blocks off their pages: nothing ----
+for (const type of ['BlocksCartLines', 'BlocksCartNote', 'BlocksCartSummary', 'BlocksCheckoutButton', 'BlocksFreeShipping', 'BlocksDeliveryEstimate'])
+  add(`off-page-${type}`, one('BlocksGroup', { ...defaults('BlocksGroup'), content: [one(type, defaults(type))] }))
+
 // ---- Predictive search ----
 add('predictive', of('BlocksPredictiveSearch'))
 add('predictive-own', of('BlocksPredictiveSearch', { placeholder: 'Find <it> & more', limit: 3 }))

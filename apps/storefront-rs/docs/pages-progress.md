@@ -443,3 +443,18 @@ handed back (unchanged test grid); `cargo test --bin storefront-rs` 308 passed. 
 v2"'s home page should now be fully Rust unless the Back in stock app is on (sold out buttons with
 its form hand back); not checked against a running server. Details:
 `docs/handoff/changes/2026-12-29-rust-blocks-home3.md`.
+
+## Blocks theme pages (30 Dec: every Blocks theme block has a Rust writer)
+
+The 32 Blocks theme types with no writer now draw in Rust: the page sections (announcement bar,
+hero, featured products, collection list, image with text, features, newsletter, slideshow, logo
+list, testimonials, FAQ, rich text, video, multirow, related, recently viewed, sale banner,
+contact form; `blocks/sections.rs`), Kit video, pop-up and sticky bar (with `sections_script.js`),
+More posts, Post grid, 404 section, Predictive search, Description (`blocks/more.rs`,
+`more_script.js`). Data: the Collection card's collection (`listCollections`), Product grids off a
+product page (related/recommended/closest = the store's first products, recently viewed from the
+`recently_viewed` cookie, picked handles), the Post grid's posts. Still handed back: the cart
+blocks on the cart page and the Delivery estimate on the product page (off those pages they draw
+nothing, as in React). Proof: 167 generated cases (`tools/page_parity/gen_blocks_sections.tsx`),
+all byte-equal; `cargo test --bin storefront-rs` 310 passed. Details:
+`docs/handoff/changes/2026-12-30-storefront-rs-blocks-writers.md`.
