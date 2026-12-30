@@ -14,6 +14,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 import type { CommissionRule } from './settings'
+import type { SignedTerms } from './signed-terms'
 
 /**
  * Tables owned by the Affiliates app. They live in the platform's single migration chain
@@ -113,6 +114,12 @@ export const affiliate = pgTable(
     source: text('source', { enum: ['applied', 'added', 'enrolled'] })
       .notNull()
       .default('applied'),
+    /**
+     * The program terms they signed on the signup page (`SignedTerms`): the text as shown, name,
+     * drawn signature and time. Null for anyone who joined before signed terms, was added by the
+     * merchant, joined through Share and earn, or applied to a program with no terms.
+     */
+    signedTerms: jsonb('signed_terms').$type<SignedTerms | null>(),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

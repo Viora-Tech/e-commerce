@@ -353,7 +353,8 @@ export async function anonymiseCustomer(
   // Affiliates app (same plain-SQL reason): an affiliate record of theirs keeps its commissions
   // and payouts (the merchant's books, TDS), but the person goes: name, email, phone index, what
   // they wrote, the encrypted payout details and PAN, and the account link. It stops earning and
-  // its discount code is switched off.
+  // its discount code is switched off. Signed program terms keep the text, name and signature
+  // (the store's proof, as signed contracts do); the internet address and device go.
   const affiliateOf = cu.email
     ? sql`(customer_id = ${input.customerId} or lower(email) = ${cu.email.toLowerCase()})`
     : sql`customer_id = ${input.customerId}`
@@ -361,7 +362,7 @@ export async function anonymiseCustomer(
     sql`update discount set status = 'disabled', updated_at = now() where store_id = ${ctx.storeId} and id in (select discount_id from affiliate where store_id = ${ctx.storeId} and ${affiliateOf})`,
   )
   await tx.execute(
-    sql`update affiliate set name = 'Former affiliate', email = null, phone_index = null, social = '', message = '', note = '', payout_method = null, payout_details = null, payout_hint = null, has_pan = false, gst_registered = false, customer_id = null, status = 'suspended', updated_at = now() where store_id = ${ctx.storeId} and ${affiliateOf}`,
+    sql`update affiliate set name = 'Former affiliate', email = null, phone_index = null, social = '', message = '', note = '', payout_method = null, payout_details = null, payout_hint = null, has_pan = false, gst_registered = false, signed_terms = signed_terms - 'ip' - 'device', customer_id = null, status = 'suspended', updated_at = now() where store_id = ${ctx.storeId} and ${affiliateOf}`,
   )
   // As a buyer: their orders stay credited to the affiliate, without the link back to them.
   await tx.execute(

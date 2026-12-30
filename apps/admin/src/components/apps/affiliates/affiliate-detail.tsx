@@ -16,6 +16,7 @@ import AffiliateRowActions from '@/components/apps/affiliates/affiliate-row-acti
 import CodesCard from '@/components/apps/affiliates/codes-card'
 import { commissionColumns } from '@/components/apps/affiliates/commission-columns'
 import ReviewCard from '@/components/apps/affiliates/review-card'
+import SignedTermsCard from '@/components/apps/affiliates/signed-terms-card'
 import { statusTone } from '@/components/apps/affiliates/tones'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import BackLink from '@/components/layout/back-link'
@@ -203,6 +204,7 @@ export default function AffiliateDetail({ params }: AppPageProps) {
           </div>
         </DataCard>
       </div>
+      <SignedTermsCard signed={data.signedTerms} source={a.source} />
       {a.status === 'approved' ? (
         <CodesCard
           affiliateId={a.id}

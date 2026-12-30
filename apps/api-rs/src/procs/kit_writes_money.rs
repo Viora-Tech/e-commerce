@@ -2151,7 +2151,7 @@ pub async fn privacy_anonymise(ctx: &Ctx<'_>, i: In) -> R<V> {
     exec_c(
         ctx,
         // rust-api-ok: `affiliate_of` is one of two fixed conditions
-        &format!("update affiliate set name = 'Former affiliate', email = null, phone_index = null, social = '', message = '', note = '', payout_method = null, payout_details = null, payout_hint = null, has_pan = false, gst_registered = false, customer_id = null, status = 'suspended', updated_at = now() where store_id = $1 and {affiliate_of}"),
+        &format!("update affiliate set name = 'Former affiliate', email = null, phone_index = null, social = '', message = '', note = '', payout_method = null, payout_details = null, payout_hint = null, has_pan = false, gst_registered = false, signed_terms = signed_terms - 'ip' - 'device', customer_id = null, status = 'suspended', updated_at = now() where store_id = $1 and {affiliate_of}"),
         &[&store, &id, &lower],
     )
     .await?;

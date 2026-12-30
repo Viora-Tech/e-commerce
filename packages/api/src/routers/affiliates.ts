@@ -38,6 +38,7 @@ import {
   setAffiliateProgram,
   setAffiliateRate,
   setAffiliateStatus,
+  signedTermsView,
   storePart,
   tdsReportCsv,
   topAffiliates,
@@ -253,6 +254,8 @@ export const affiliatesRouter = {
         programs: programs
           .filter((p) => !p.archivedAt)
           .map((p) => ({ id: p.id, name: p.name, isDefault: p.isDefault })),
+        /** The program terms they signed, or null (joined before signed terms, added, enrolled). */
+        signedTerms: signedTermsView(a.signedTerms),
       }
     }),
   /** The merchant adds someone by hand (a creator they already work with). */
