@@ -323,3 +323,77 @@ describe('api-rs hook: file procedures', () => {
     ).toBeNull()
   })
 })
+
+describe('calls that send a file (multipart)', () => {
+  const formEnv = apiRsEnv(
+    { API_RS_URL: 'http://127.0.0.1:4640', API_RS_PATHS: 'purchaseDocuments.upload' },
+    () => false,
+  )
+  const formRouter = {
+    purchaseDocuments: {
+      upload: os.handler(({ input }) => ({
+        from: 'ts',
+        name: ((input as { file?: File }).file as File | undefined)?.name ?? null,
+      })),
+    },
+  }
+  const handler = (fetcher: typeof fetch) =>
+    new RPCHandler(formRouter, {
+      plugins: [new BatchHandlerPlugin()],
+      rootInterceptors: [apiRsInterceptor(formEnv, fetcher) as never],
+    })
+  const upload = () => {
+    const form = new FormData()
+    form.set(
+      'data',
+      JSON.stringify({ json: { kind: 'other', file: {} }, meta: [], maps: [['file']] }),
+    )
+    form.set('0', new File(['%PDF-1'], 'bill.pdf', { type: 'application/pdf' }))
+    return new Request('http://admin.test/api/rpc/purchaseDocuments/upload', {
+      method: 'POST',
+      body: form,
+      headers: { cookie },
+    })
+  }
+  const rust = (answer: 'ok' | 'fallback' | 'throw') => {
+    const sent: { url: string; headers: Headers; body: unknown }[] = []
+    const fetcher = (async (url: string, init: RequestInit) => {
+      sent.push({ url, headers: new Headers(init.headers), body: init.body })
+      if (answer === 'throw') throw new Error('socket hang up')
+      if (answer === 'fallback')
+        return new Response('api-rs fallback: x', {
+          status: 501,
+          headers: { 'x-api-rs': 'fallback' },
+        })
+      return new Response(JSON.stringify({ json: { from: 'rust' } }), {
+        headers: { 'x-api-rs': '1', 'content-type': 'application/json' },
+      })
+    }) as unknown as typeof fetch
+    return { sent, fetcher }
+  }
+
+  it('sends the form to api-rs on its own and uses its answer', async () => {
+    const r = rust('ok')
+    const { response } = await handler(r.fetcher).handle(upload(), { prefix: '/api/rpc' })
+    expect(r.sent).toHaveLength(1)
+    expect(r.sent[0]?.url).toBe('http://127.0.0.1:4640/api/rpc/purchaseDocuments/upload')
+    expect(r.sent[0]?.headers.get('cookie')).toBe(cookie)
+    expect(r.sent[0]?.headers.get('content-type')).toBeNull()
+    const form = r.sent[0]?.body as FormData
+    expect(form).toBeInstanceOf(FormData)
+    expect(((form.get('0') as File) ?? null)?.name).toBe('bill.pdf')
+    expect(await response?.json()).toEqual({ json: { from: 'rust' } })
+  })
+
+  it('runs TS with the same file when api-rs falls back', async () => {
+    const r = rust('fallback')
+    const { response } = await handler(r.fetcher).handle(upload(), { prefix: '/api/rpc' })
+    expect(await response?.json()).toEqual({ json: { from: 'ts', name: 'bill.pdf' } })
+  })
+
+  it('never runs TS again once the upload may have reached Rust', async () => {
+    const r = rust('throw')
+    const { response } = await handler(r.fetcher).handle(upload(), { prefix: '/api/rpc' })
+    expect(response?.status).toBe(503)
+  })
+})

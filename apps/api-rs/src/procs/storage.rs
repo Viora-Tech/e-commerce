@@ -43,6 +43,8 @@ pub(super) struct Bucket {
     host: String,
     /// Path before the key: `/bucket` for path style (plus the endpoint's own path), else empty.
     base_path: String,
+    /// The bucket's name as configured.
+    name: String,
 }
 
 pub(super) enum Provider {
@@ -97,6 +99,12 @@ fn plain_bucket(b: &str) -> bool {
 
 impl Bucket {
     fn new(id: &'static str, region: &str, access: &str, secret: &str, bucket: &str, public_base: &str, key_prefix: Option<&str>, aws_host: String) -> R<Bucket> {
+        Bucket::new_at(id, region, access, secret, bucket, public_base, key_prefix, aws_host, &env("S3_ENDPOINT_OVERRIDE"))
+    }
+
+    /// `new` with the override address given (tests point it at a local fake without the env).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn new_at(id: &'static str, region: &str, access: &str, secret: &str, bucket: &str, public_base: &str, key_prefix: Option<&str>, aws_host: String, over: &str) -> R<Bucket> {
         let public_base = public_base.strip_suffix('/').unwrap_or(public_base).to_string();
         // `${keyPrefix.replace(/^\/|\/$/g, '')}/`: one leading and one trailing slash go.
         let key_prefix = match key_prefix {
@@ -106,7 +114,6 @@ impl Bucket {
             }
             _ => String::new(),
         };
-        let over = env("S3_ENDPOINT_OVERRIDE");
         let (scheme, host, base_path) = if !over.trim().is_empty() {
             let u = url::Url::parse(over.trim()).map_err(|_| back("S3_ENDPOINT_OVERRIDE is not a URL"))?;
             let h = u.host_str().ok_or_else(|| back("S3_ENDPOINT_OVERRIDE has no host"))?;
@@ -122,11 +129,24 @@ impl Bucket {
             }
             ("https".to_string(), format!("{bucket}.{aws_host}"), String::new())
         };
-        Ok(Bucket { id, region: region.to_string(), access_key: access.to_string(), secret_key: secret.to_string(), public_base, key_prefix, scheme, host, base_path })
+        Ok(Bucket { id, region: region.to_string(), access_key: access.to_string(), secret_key: secret.to_string(), public_base, key_prefix, scheme, host, base_path, name: bucket.to_string() })
     }
 
     fn full_key(&self, key: &str) -> String {
         format!("{}{key}", self.key_prefix)
+    }
+
+    /// The bucket itself (`HeadBucket`): `/` on its own host, `/<bucket>/` path style.
+    pub(super) fn bucket_path(&self) -> String {
+        format!("{}/", self.base_path)
+    }
+
+    pub(super) fn bucket(&self) -> &str {
+        &self.name
+    }
+
+    pub(super) fn object_path(&self, key: &str) -> String {
+        self.path(key)
     }
 
     fn path(&self, key: &str) -> String {
@@ -174,11 +194,15 @@ impl Bucket {
 
     /// One header-signed request (HEAD, DELETE, PUT) with the body's SHA-256 as its payload hash.
     async fn send(&self, method: reqwest::Method, key: &str, body: Option<(&[u8], &str, Option<&str>)>) -> R<reqwest::Response> {
+        self.send_raw(http(), method, &self.path(key), body).await.map_err(|e| back(format!("storage request failed: {e}")))
+    }
+
+    /// One header-signed request to `path` (already encoded) through `client`.
+    pub(super) async fn send_raw(&self, client: &reqwest::Client, method: reqwest::Method, path: &str, body: Option<(&[u8], &str, Option<&str>)>) -> Result<reqwest::Response, reqwest::Error> {
         let amz_date = chrono::Utc::now().format("%Y%m%dT%H%M%SZ").to_string();
         let day = &amz_date[..8];
         let scope = format!("{day}/{}/s3/aws4_request", self.region);
         let payload = body.map(|(b, _, _)| sha_hex(b)).unwrap_or_else(|| EMPTY_SHA256.to_string());
-        let path = self.path(key);
         let mut heads: Vec<(String, String)> = vec![("host".into(), self.host.clone()), ("x-amz-content-sha256".into(), payload.clone()), ("x-amz-date".into(), amz_date.clone())];
         if let Some((b, ct, cache)) = body {
             heads.push(("content-length".into(), b.len().to_string()));
@@ -194,7 +218,7 @@ impl Bucket {
         let sts = format!("AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}", sha_hex(creq.as_bytes()));
         let sig = hex(&hmac(&self.signing_key(day), &sts));
         let auth = format!("AWS4-HMAC-SHA256 Credential={}/{scope}, SignedHeaders={signed}, Signature={sig}", self.access_key);
-        let mut req = http().request(method, format!("{}://{}{path}", self.scheme, self.host)).header("authorization", auth);
+        let mut req = client.request(method, format!("{}://{}{path}", self.scheme, self.host)).header("authorization", auth);
         for (k, v) in &heads {
             if k != "host" && k != "content-length" {
                 req = req.header(k.as_str(), v.as_str());
@@ -203,7 +227,7 @@ impl Bucket {
         if let Some((b, _, _)) = body {
             req = req.body(b.to_vec());
         }
-        req.send().await.map_err(|e| back(format!("storage request failed: {e}")))
+        req.send().await
     }
 }
 
@@ -398,7 +422,7 @@ fn js_truthy(v: &Value) -> bool {
     }
 }
 
-fn bucket_of<'a>(s: &'a Settings, id: &str) -> Option<&'a str> {
+pub(super) fn bucket_of<'a>(s: &'a Settings, id: &str) -> Option<&'a str> {
     s.providers.get(id).and_then(|p| p.get("bucket")).and_then(Value::as_str)
 }
 
@@ -418,6 +442,55 @@ fn field(cfg: Option<&Value>, k: &str) -> String {
 
 fn https_base(s: &str) -> bool {
     s.starts_with("https://") || s.starts_with("http://")
+}
+
+/// The factory's `validateConfig` errors, in TS's order and words (`r2Factory`, `s3Factory`;
+/// the local folder always validates). None for an id api-rs does not know.
+pub(super) fn config_errors(id: &str, cfg: Option<&Value>) -> Option<Vec<String>> {
+    let mut errors = vec![];
+    match id {
+        "r2" => {
+            for k in ["accountId", "accessKeyId", "secretAccessKey", "bucket"] {
+                if field(cfg, k).is_empty() {
+                    errors.push(format!("{k} is required"));
+                }
+            }
+            let acct = field(cfg, "accountId");
+            if !acct.is_empty() && !(acct.len() == 32 && acct.bytes().all(|c| c.is_ascii_hexdigit())) {
+                errors.push("accountId must be the 32-character Cloudflare account ID".into());
+            }
+            if !https_base(&field(cfg, "publicBaseUrl")) {
+                errors.push("publicBaseUrl must start with https://".into());
+            }
+        }
+        "s3" => {
+            for k in ["accessKeyId", "secretAccessKey", "region", "bucket"] {
+                if field(cfg, k).is_empty() {
+                    errors.push(format!("{k} is required"));
+                }
+            }
+            let public = field(cfg, "publicBaseUrl");
+            if !public.is_empty() && !https_base(&public) {
+                errors.push("publicBaseUrl must start with https://".into());
+            }
+        }
+        "local" => {}
+        _ => return None,
+    }
+    Some(errors)
+}
+
+/// `registry.create(id, config)` with TS's answer: the provider, or the factory's errors. Ids
+/// api-rs does not know hand back.
+pub(super) fn create_checked(id: &str, cfg: Option<&Value>) -> R<Result<Provider, Vec<String>>> {
+    let Some(errors) = config_errors(id, cfg) else { return Err(back(format!("storage provider {id} not known here"))) };
+    if !errors.is_empty() {
+        return Ok(Err(errors));
+    }
+    match create(id, cfg)? {
+        Some(p) => Ok(Ok(p)),
+        None => Err(back("storage config checks disagree")),
+    }
 }
 
 /// `registry.create(id, config)` for the providers api-rs knows: None when the config does not
@@ -461,13 +534,13 @@ fn create(id: &str, cfg: Option<&Value>) -> R<Option<Provider>> {
     }
 }
 
-fn local_default_base() -> String {
+pub(super) fn local_default_base() -> String {
     Some(env("ADMIN_URL")).filter(|s| !s.is_empty()).unwrap_or_else(|| "http://localhost:3200".to_string())
 }
 
 /// `decryptProviderSettings`: every encrypted value opened; one that does not open hands back
 /// (TS throws).
-fn decrypt(ctx: &Ctx<'_>, providers: &Map<String, Value>) -> R<Map<String, Value>> {
+pub(super) fn decrypt(ctx: &Ctx<'_>, providers: &Map<String, Value>) -> R<Map<String, Value>> {
     let mut out = Map::new();
     for (id, cfg) in providers {
         let mut fields = Map::new();

@@ -78,6 +78,25 @@ async fn rpc_post(
     handle(st, rest, headers, input).await
 }
 
+/// A call that sends a file (`purchaseDocuments.upload`): oRPC posts it as multipart form data
+/// (`rpc::multipart_input`); the same procedure sent as JSON is read like any other call.
+async fn rpc_upload(
+    State(st): State<Arc<AppState>>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let ct = headers.get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
+    let input = if ct.to_ascii_lowercase().starts_with("multipart/form-data") {
+        rpc::multipart_input(&ct, &body)
+    } else {
+        rpc::input_of(&body)
+    };
+    match input {
+        Ok(v) => handle(st, "purchaseDocuments/upload".into(), headers, v).await,
+        Err(r) => rpc::fallback(&r),
+    }
+}
+
 /// oRPC sends GET for procedures marked `method: 'GET'`; the input is `?data=<json body>`.
 async fn rpc_get(
     State(st): State<Arc<AppState>>,
@@ -437,6 +456,11 @@ async fn main() {
         .route("/api/rpc-ported", get(ported))
         .route("/api/rpc/__batch__", post(rpc_batch))
         .route("/api/rpc/{*rest}", post(rpc_post).get(rpc_get))
+        // A purchase document up to 15 MB (the TS limit) as multipart, with room for the form.
+        .route(
+            "/api/rpc/purchaseDocuments/upload",
+            post(rpc_upload).layer(axum::extract::DefaultBodyLimit::max(17 * 1024 * 1024)),
+        )
         // Merchant sign-in (Better Auth compatible), `src/ba`; unported paths answer 501 fallback.
         .route("/api/auth/{*rest}", get(ba::handle).post(ba::handle))
         // Development sign-in code readback (404 unless DEV_LOGIN_OTP=1, never in production).
