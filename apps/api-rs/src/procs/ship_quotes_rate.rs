@@ -533,7 +533,7 @@ fn mark_failed(rows: Vec<Row>, marks: &[Mark], pincode: &str) -> Vec<Row> {
 
 // ---- insurance (insurance.ts, routes.ts, protect.ts) ---------------------------------------------
 
-struct Facts {
+pub(crate) struct Facts {
     settings: Vec<RouteSetting>,
     protect: engine::protect::ProtectQuote,
     /// The store's card as JSON (`couriers` is read from it).
@@ -661,6 +661,31 @@ fn row_insurance(row: &Row, facts: &Facts, value: f64) -> Value {
     insurance_quote(&route, value, &facts.protect)
 }
 
+#[cfg(test)]
+impl Facts {
+    /// Facts with no route settings and the default Protect card (the fixtures' store).
+    pub(crate) fn for_test(protect: engine::protect::ProtectQuote) -> Self {
+        Facts { settings: vec![], protect, card: json!({ "ratesBps": {}, "typeOverrides": [], "couriers": {} }), used: false }
+    }
+}
+
+/// `bookingInsurancePaise` once insured: `rowInsurance` on the booked service as a bare row
+/// (no price, no charges), its `pricePaise`; None when no rate is known for the route. `carrier`
+/// is what TS passes: the service's carrier for an aggregator, else null.
+pub(crate) fn booking_insurance_price(facts: &Facts, provider_id: &str, provider_name: &str, service_id: Option<&str>, service_label: Option<&str>, carrier: Option<&str>, value: f64) -> Option<f64> {
+    let mut row = Row::new();
+    row.insert("providerId".into(), json!(provider_id));
+    row.insert("providerName".into(), json!(provider_name));
+    row.insert("serviceId".into(), service_id.map_or(Value::Null, |x| json!(x)));
+    row.insert("serviceLabel".into(), service_label.map_or(Value::Null, |x| json!(x)));
+    row.insert("carrier".into(), carrier.map_or(Value::Null, |x| json!(x)));
+    row.insert("charges".into(), json!([]));
+    for k in ["pricePaise", "minTransitDays", "maxTransitDays", "codAvailable", "problem"] {
+        row.insert(k.into(), Value::Null);
+    }
+    row_insurance(&row, facts, value).get("pricePaise").and_then(Value::as_f64)
+}
+
 /// `isUsedProduct`.
 fn is_used(title: Option<&str>, tags: &[String]) -> bool {
     const USED: [&str; 6] = ["open-box", "open box", "openbox", "used", "refurbished", "second-hand"];
@@ -682,7 +707,7 @@ fn dbe(e: crate::procs::sf_shim::AnyErr) -> Out {
 }
 
 /// `parcelInsuranceFacts`.
-async fn insurance_facts(ctx: &Ctx<'_>, config: &Value, order: Uuid, parcel: Option<&str>) -> R<Facts> {
+pub(crate) async fn insurance_facts(ctx: &Ctx<'_>, config: &Value, order: Uuid, parcel: Option<&str>) -> R<Facts> {
     let rows = match parcel {
         Some(p) => {
             let p = Uuid::parse_str(p).map_err(|_| Out::Fallback("fulfillmentOrderId is not a uuid".into()))?;
@@ -980,7 +1005,7 @@ fn parcel_route_of<'a>(delivery: &'a Map<String, Value>, parcel: &(String, Strin
 }
 
 /// `deliveryForParcel`: the order's route with the parcel's own entry spread over it.
-fn delivery_for_parcel(delivery: Map<String, Value>, parcel: Option<&(String, String, String)>) -> Map<String, Value> {
+pub(crate) fn delivery_for_parcel(delivery: Map<String, Value>, parcel: Option<&(String, String, String)>) -> Map<String, Value> {
     let has_parcels = delivery.get("parcels").and_then(Value::as_array).is_some_and(|a| !a.is_empty());
     let Some(parcel) = parcel.filter(|_| has_parcels) else { return delivery };
     let Some(own) = parcel_route_of(&delivery, parcel).cloned() else { return delivery };
@@ -1015,15 +1040,43 @@ async fn booking_context(ctx: &Ctx<'_>, config: &engine::DeliveryConfig, order: 
     let items: Vec<CartItem> = db::cart_item_facts(&tx, &ids).await.map_err(dbe)?.iter().map(|j| serde_json::from_value(j.to_value())).collect::<Result<_, _>>().map_err(|e| Out::Fallback(format!("cart item facts: {e}")))?;
     let option_id = delivery.get("optionId").and_then(Value::as_str);
     let option = option_id.and_then(|id| config.options.iter().find(|o| o.id == id)).cloned();
-    // An order from before the app (or on zone rates) still follows rules meant for every option.
-    let rules: Vec<engine::RouteRule> = match &option {
-        Some(o) => engine::rules::match_rules(&config.rules, &o.id, &items).winners.into_iter().cloned().collect(),
+    let rules = matching_rules(config, option.as_ref(), &items);
+    Ok(Some(Booking { delivery, option, rules, settings: config.route_settings.clone() }))
+}
+
+/// `bookingContext`'s rules: the product route rules the order's items win for its option; an
+/// order from before the app (or on zone rates) still follows rules meant for every option.
+fn matching_rules(config: &engine::DeliveryConfig, option: Option<&engine::DeliveryOption>, items: &[CartItem]) -> Vec<engine::RouteRule> {
+    match option {
+        Some(o) => engine::rules::match_rules(&config.rules, &o.id, items).winners.into_iter().cloned().collect(),
         None => {
             let all: Vec<engine::RouteRule> = config.rules.iter().filter(|r| r.option_ids.as_str() == Some("all")).cloned().collect();
-            engine::rules::match_rules(&all, "", &items).winners.into_iter().cloned().collect()
+            engine::rules::match_rules(&all, "", items).winners.into_iter().cloned().collect()
         }
-    };
-    Ok(Some(Booking { delivery, option, rules, settings: config.route_settings.clone() }))
+    }
+}
+
+/// `ruleDefaultRoute(bookingContext(..).rules)` for booking a whole order: None when the app is
+/// off (`activeDeliveryConfig` null) or no winning rule has a default route. `delivery` is the
+/// order's saved route with its parcel's own entry merged in (`deliveryForParcel`).
+pub(crate) async fn booking_rule_default(ctx: &Ctx<'_>, order: Uuid, delivery: Option<&Map<String, Value>>) -> R<Option<engine::Selector>> {
+    let tx = db::WTx::of(ctx);
+    let Some(c) = db::active_delivery_config(&tx).await.map_err(dbe)? else { return Ok(None) };
+    let config: engine::DeliveryConfig = serde_json::from_value(c.to_value()).map_err(|e| Out::Fallback(format!("delivery config: {e}")))?;
+    let lines = query_c(ctx, r#"select "variant"."id" from "order_line" inner join "variant" on "variant"."id" = "order_line"."variant_id" where "order_line"."order_id" = $1"#, &[&order]).await?;
+    let ids: Vec<Uuid> = lines.iter().map(|r| r.get(0)).collect();
+    let items: Vec<CartItem> = db::cart_item_facts(&tx, &ids).await.map_err(dbe)?.iter().map(|j| serde_json::from_value(j.to_value())).collect::<Result<_, _>>().map_err(|e| Out::Fallback(format!("cart item facts: {e}")))?;
+    let option_id = delivery.and_then(|d| d.get("optionId")).and_then(Value::as_str);
+    let option = option_id.and_then(|id| config.options.iter().find(|o| o.id == id));
+    let rules = matching_rules(&config, option, &items);
+    let matching: Vec<&engine::RouteRule> = rules.iter().collect();
+    Ok(engine::rules::rule_pool(&matching, &[], &[]).default_route.map(|d| d.0))
+}
+
+/// The store's Delivery options config as `loadDeliveryConfig` reads it (app on or off), for
+/// [`insurance_facts`].
+pub(crate) async fn delivery_config_value(ctx: &Ctx<'_>) -> R<Value> {
+    Ok(db::load_delivery_config(&db::WTx::of(ctx)).await.map_err(dbe)?.to_value())
 }
 
 /// JS `x === null` on a row field (a missing field is `undefined`).

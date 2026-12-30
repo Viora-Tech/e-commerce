@@ -1,0 +1,399 @@
+{
+ "plain": [
+  {
+   "provider": {
+    "id": "delhivery",
+    "label": "Delhivery",
+    "defaultServiceId": "S",
+    "services": [
+     {
+      "serviceId": "S",
+      "serviceLabel": "Surface"
+     },
+     {
+      "serviceId": "E",
+      "serviceLabel": "Express"
+     }
+    ]
+   },
+   "route": null,
+   "ruleDefault": null,
+   "answer": {
+    "serviceId": "S",
+    "serviceLabel": "Delhivery Surface",
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "delhivery",
+    "label": "Delhivery",
+    "defaultServiceId": "S",
+    "services": [
+     {
+      "serviceId": "S",
+      "serviceLabel": "Surface"
+     },
+     {
+      "serviceId": "E",
+      "serviceLabel": "Express"
+     }
+    ]
+   },
+   "route": {
+    "key": "delhivery:E",
+    "providerId": "delhivery",
+    "serviceId": "E",
+    "serviceLabel": "Express",
+    "carrier": "Delhivery"
+   },
+   "ruleDefault": null,
+   "answer": {
+    "serviceId": "E",
+    "serviceLabel": "Express",
+    "carrier": "Delhivery"
+   }
+  },
+  {
+   "provider": {
+    "id": "delhivery",
+    "label": "Delhivery",
+    "defaultServiceId": "S",
+    "services": [
+     {
+      "serviceId": "S",
+      "serviceLabel": "Surface"
+     },
+     {
+      "serviceId": "E",
+      "serviceLabel": "Express"
+     }
+    ]
+   },
+   "route": {
+    "key": "rapidshyp:6001",
+    "providerId": "rapidshyp",
+    "serviceId": "6001",
+    "serviceLabel": "Delhivery Surface",
+    "carrier": "Delhivery"
+   },
+   "ruleDefault": null,
+   "answer": {
+    "serviceId": "S",
+    "serviceLabel": "Delhivery Surface",
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "delhivery",
+    "label": "Delhivery",
+    "defaultServiceId": "S",
+    "services": [
+     {
+      "serviceId": "S",
+      "serviceLabel": "Surface"
+     },
+     {
+      "serviceId": "E",
+      "serviceLabel": "Express"
+     }
+    ]
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "delhivery",
+    "channel": "direct",
+    "speed": "express"
+   },
+   "answer": {
+    "serviceId": "E",
+    "serviceLabel": "Delhivery Express",
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "delhivery",
+    "label": "Delhivery",
+    "defaultServiceId": "S",
+    "services": [
+     {
+      "serviceId": "S",
+      "serviceLabel": "Surface"
+     },
+     {
+      "serviceId": "E",
+      "serviceLabel": "Express"
+     }
+    ]
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "delhivery",
+    "channel": "delhivery",
+    "speed": "any",
+    "serviceId": "E"
+   },
+   "answer": {
+    "serviceId": "E",
+    "serviceLabel": null,
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "delhivery",
+    "label": "Delhivery",
+    "defaultServiceId": "S",
+    "services": [
+     {
+      "serviceId": "S",
+      "serviceLabel": "Surface"
+     },
+     {
+      "serviceId": "E",
+      "serviceLabel": "Express"
+     }
+    ]
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "bluedart",
+    "channel": "any",
+    "speed": "any"
+   },
+   "answer": {
+    "serviceId": "S",
+    "serviceLabel": "Delhivery Surface",
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "delhivery",
+    "label": "Delhivery",
+    "defaultServiceId": "S",
+    "services": [
+     {
+      "serviceId": "S",
+      "serviceLabel": "Surface"
+     },
+     {
+      "serviceId": "E",
+      "serviceLabel": "Express"
+     }
+    ]
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "any",
+    "speed": "surface"
+   },
+   "answer": {
+    "serviceId": "S",
+    "serviceLabel": "Delhivery Surface",
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "rapidshyp",
+    "label": "RapidShyp"
+   },
+   "route": null,
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "rapidshyp",
+    "label": "RapidShyp"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "delhivery",
+    "channel": "rapidshyp",
+    "speed": "any",
+    "serviceId": "6001"
+   },
+   "answer": {
+    "serviceId": "6001",
+    "serviceLabel": null,
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "rapidshyp",
+    "label": "RapidShyp"
+   },
+   "route": {
+    "key": "rapidshyp:6001",
+    "providerId": "rapidshyp",
+    "serviceId": "6001",
+    "serviceLabel": "Delhivery Surface",
+    "carrier": "Delhivery"
+   },
+   "ruleDefault": null,
+   "answer": {
+    "serviceId": "6001",
+    "serviceLabel": "Delhivery Surface",
+    "carrier": "Delhivery"
+   }
+  }
+ ],
+ "insurance": [
+  {
+   "providerId": "delhivery",
+   "providerName": "Delhivery",
+   "serviceId": "S",
+   "serviceLabel": "Delhivery Surface",
+   "carrier": null,
+   "value": 509700,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": 2406
+  },
+  {
+   "providerId": "delhivery",
+   "providerName": "Delhivery",
+   "serviceId": "E",
+   "serviceLabel": "Delhivery Express",
+   "carrier": null,
+   "value": 2899900,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": 13688
+  },
+  {
+   "providerId": "rapidshyp",
+   "providerName": "RapidShyp",
+   "serviceId": "6001",
+   "serviceLabel": "Delhivery Surface",
+   "carrier": "Delhivery",
+   "value": 509700,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": 5352
+  },
+  {
+   "providerId": "rapidshyp",
+   "providerName": "RapidShyp",
+   "serviceId": null,
+   "serviceLabel": null,
+   "carrier": null,
+   "value": 333,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": 4
+  },
+  {
+   "providerId": "shiprocket",
+   "providerName": "Shiprocket",
+   "serviceId": "10",
+   "serviceLabel": "Delhivery Surface",
+   "carrier": "Delhivery",
+   "value": 509700,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": 5352
+  },
+  {
+   "providerId": "shipway",
+   "providerName": "Shipway",
+   "serviceId": "7377",
+   "serviceLabel": "Delhivery Surface",
+   "carrier": "Delhivery",
+   "value": 240000,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": 0
+  },
+  {
+   "providerId": "shipway",
+   "providerName": "Shipway",
+   "serviceId": "7377",
+   "serviceLabel": "Delhivery Surface",
+   "carrier": "Delhivery",
+   "value": 260000,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": 2301
+  },
+  {
+   "providerId": "xpressbees",
+   "providerName": "Xpressbees",
+   "serviceId": null,
+   "serviceLabel": null,
+   "carrier": null,
+   "value": 509700,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": null
+  }
+ ],
+ "awb": [
+  {
+   "courier": "RapidShyp",
+   "from": "RSB123",
+   "to": "RSB123-NEW",
+   "body": "RapidShyp changed AWB from RSB123 to RSB123-NEW. Tracking now follows RSB123-NEW."
+  }
+ ],
+ "offRoute": [
+  {
+   "route": {
+    "key": "delhivery:S",
+    "providerId": "delhivery",
+    "serviceId": "S",
+    "serviceLabel": "Surface",
+    "carrier": "Delhivery"
+   },
+   "bookedWith": "RapidShyp",
+   "bookedService": " Delhivery Air ",
+   "body": "Booked Delhivery Air via RapidShyp instead of the route chosen at checkout: Delhivery Surface via delhivery."
+  },
+  {
+   "route": {
+    "key": "rapidshyp:6001",
+    "providerId": "rapidshyp",
+    "serviceId": "6001",
+    "serviceLabel": "Delhivery Surface",
+    "carrier": "Delhivery"
+   },
+   "bookedWith": "Delhivery",
+   "bookedService": null,
+   "body": "Booked via Delhivery instead of the route chosen at checkout: Delhivery Delhivery Surface via rapidshyp."
+  },
+  {
+   "route": {
+    "key": "x",
+    "providerId": "shipway",
+    "serviceId": "1",
+    "serviceLabel": null,
+    "carrier": null
+   },
+   "bookedWith": "Shipway",
+   "bookedService": "",
+   "body": "Booked via Shipway instead of the route chosen at checkout: null null via shipway."
+  }
+ ]
+}

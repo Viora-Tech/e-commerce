@@ -139,6 +139,8 @@ mod courier_shipfrom;
 mod courier_flows3;
 mod courier_booking;
 mod courier_book;
+#[cfg(test)]
+mod courier_book_fixtures;
 mod courier_quotes;
 pub mod after_rollback;
 mod courier_fake;

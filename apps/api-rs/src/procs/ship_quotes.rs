@@ -32,7 +32,7 @@ mod pin;
 #[path = "ship_quotes_prep.rs"]
 mod prep;
 #[path = "ship_quotes_rate.rs"]
-mod rate;
+pub(crate) mod rate;
 
 use super::courier_core::{self as cc, Courier};
 use super::{query_c, In, Spec, R};
