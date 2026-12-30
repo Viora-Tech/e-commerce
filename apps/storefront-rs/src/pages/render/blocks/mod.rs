@@ -27,6 +27,8 @@ pub mod footer_leaves;
 pub mod footer_popup;
 pub mod header;
 pub mod header_icons;
+#[cfg(test)]
+mod grid_tests;
 pub mod header_kit;
 pub mod header_menu;
 pub mod header_script;
@@ -55,6 +57,8 @@ pub mod product_emi;
 pub mod product_kit;
 pub mod product_parts;
 pub mod product_script;
+#[cfg(test)]
+mod scan_tests;
 pub mod scheme;
 pub mod search;
 pub mod sections;
