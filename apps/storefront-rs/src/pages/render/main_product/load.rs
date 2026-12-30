@@ -476,6 +476,48 @@ fn upi_discount(p: &Payments) -> Option<UpiDiscount> {
     (p.enabled.iter().any(|e| e == "manual") && value < 0.0).then_some(UpiDiscount { kind, value })
 }
 
+/// The cart page's payment parts from `store.payments`: `storeCartMethods` (the method row's ids
+/// that are on, cash on delivery only while it is enabled, the rest only with a gateway) and
+/// `storeUpiDiscount` (type, value).
+pub fn cart_payments(raw: Option<&Json>) -> (Vec<String>, Option<(String, f64)>) {
+    let p = payments(raw);
+    const DEFAULTS: [(&str, bool); 6] = [("upi", true), ("card", true), ("netbanking", true), ("wallet", false), ("emi", false), ("cod", false)];
+    let row: Vec<(String, bool)> = match &p.methods {
+        Some(saved) if !saved.is_empty() => {
+            let mut out: Vec<(String, bool)> = vec![];
+            for (id, on) in saved {
+                if !out.iter().any(|(x, _)| x == id) {
+                    out.push((id.clone(), *on));
+                }
+            }
+            for (id, _) in DEFAULTS {
+                if !out.iter().any(|(x, _)| x == id) {
+                    out.push((id.to_string(), false));
+                }
+            }
+            out
+        }
+        _ => DEFAULTS
+            .iter()
+            .map(|(id, on)| {
+                let on = match *id {
+                    "cod" => p.enabled.iter().any(|e| e == "cod"),
+                    "emi" => p.razorpay_emi,
+                    _ => *on,
+                };
+                (id.to_string(), on)
+            })
+            .collect(),
+    };
+    let gateway = p.enabled.iter().any(|e| e == "razorpay" || e == "cashfree");
+    let methods = row
+        .into_iter()
+        .filter(|(id, on)| *on && if id == "cod" { p.enabled.iter().any(|e| e == "cod") } else { gateway })
+        .map(|(id, _)| id)
+        .collect();
+    (methods, upi_discount(&p).map(|u| (u.kind, u.value)))
+}
+
 /// The buy box's data, or why Next draws it.
 #[allow(clippy::too_many_arguments)]
 pub async fn load(

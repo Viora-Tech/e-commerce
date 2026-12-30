@@ -72,9 +72,9 @@ fn extra_of(v: Option<Value>) -> Option<Extra> {
     Some(Extra { deal, gift: v.get("kind").and_then(Value::as_str) == Some("gift") })
 }
 
-/// The cart in the cookie, priced in the page's market. Reads only.
-pub async fn cart(tx: &Tx<'_>, cart_id: Option<Uuid>, pricing: Option<&MarketPricing>) -> Result<CartData, AnyErr> {
-    let Some(cid) = cart_id else { return Ok(CartData::default()) };
+/// The cart's status and head row (market, visitor, code, deal gifts, extras count) and its
+/// lines as stored; None without such a cart.
+async fn stored(tx: &Tx<'_>, cid: Uuid) -> Result<Option<(String, tokio_postgres::Row, Vec<Line>)>, AnyErr> {
     let head = tx
         .query(
             "select status, market_id, visitor_id, discount_code, deal_gifts, \
@@ -83,9 +83,9 @@ pub async fn cart(tx: &Tx<'_>, cart_id: Option<Uuid>, pricing: Option<&MarketPri
             &[&cid],
         )
         .await?;
-    let Some(head) = head.first() else { return Ok(CartData::default()) };
+    let Some(head) = head.into_iter().next() else { return Ok(None) };
     let status: String = head.get(0);
-    let mut lines: Vec<Line> = tx
+    let lines: Vec<Line> = tx
         .query(Q_LINES, &[&cid])
         .await?
         .iter()
@@ -111,14 +111,45 @@ pub async fn cart(tx: &Tx<'_>, cart_id: Option<Uuid>, pricing: Option<&MarketPri
             preorder_own: r.get::<_, Option<Vec<String>>>(18).unwrap_or_default(),
         })
         .collect();
+    Ok(Some((status, head, lines)))
+}
+
+/// `repriceCartLines` on the lines in memory (an open cart only).
+async fn reprice(tx: &Tx<'_>, head: &tokio_postgres::Row, lines: &mut Vec<Line>) -> Result<(), AnyErr> {
+    reprice_plain(lines);
+    reprice_campaigns(tx, lines, head.get(1)).await?;
+    let picks: Vec<Pick> = picks_of(head.get::<_, Option<Value>>(4));
+    let extras: i32 = head.get(5);
+    price_deal_extras(tx, lines, &picks, extras, head.get(2), head.get(3)).await
+}
+
+/// The cart in the cookie, priced in the page's market. Reads only.
+pub async fn cart(tx: &Tx<'_>, cart_id: Option<Uuid>, pricing: Option<&MarketPricing>) -> Result<CartData, AnyErr> {
+    let Some(cid) = cart_id else { return Ok(CartData::default()) };
+    let Some((status, head, mut lines)) = stored(tx, cid).await? else { return Ok(CartData::default()) };
     if status == "open" {
-        reprice_plain(&mut lines);
-        reprice_campaigns(tx, &mut lines, head.get(1)).await?;
-        let picks: Vec<Pick> = picks_of(head.get::<_, Option<Value>>(4));
-        let extras: i32 = head.get(5);
-        price_deal_extras(tx, &mut lines, &picks, extras, head.get(2), head.get(3)).await?;
+        reprice(tx, &head, &mut lines).await?;
     }
     liquid_cart(tx, &lines, pricing).await
+}
+
+/// Whether `getCart`'s re-price would change an open cart's lines (price, sale note, quantity, a
+/// gift or add-on in or out). Next writes those changes as it reads; the Rust cart page only
+/// reads, so it hands such a cart back (`cart:reprice`) and Next's next read settles it.
+pub async fn reprice_changes(tx: &Tx<'_>, cid: Uuid) -> Result<bool, AnyErr> {
+    let Some((status, head, mut lines)) = stored(tx, cid).await? else { return Ok(false) };
+    if status != "open" {
+        return Ok(false);
+    }
+    let key = |l: &[Line]| {
+        let mut k: Vec<(Uuid, Uuid, i64, i64, Option<i64>, Option<(String, bool)>)> =
+            l.iter().map(|x| (x.id, x.variant, x.quantity, x.unit, x.sale_ended_from, x.extra.as_ref().map(|e| (e.deal.clone(), e.gift)))).collect();
+        k.sort();
+        k
+    };
+    let before = key(&lines);
+    reprice(tx, &head, &mut lines).await?;
+    Ok(key(&lines) != before)
 }
 
 // ---- repriceCartLines: plain lines ----

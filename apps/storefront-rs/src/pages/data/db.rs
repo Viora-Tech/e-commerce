@@ -20,6 +20,11 @@ pub struct Tx<'a> {
 }
 
 impl<'a> Tx<'a> {
+    /// The connection the transaction runs on (for `actions::db::WTx::over`).
+    pub fn client(&self) -> &'a ClientWrapper {
+        self.c
+    }
+
     /// Opens the transaction on `c`.
     pub async fn begin(c: &'a ClientWrapper, store: Uuid, catalog: Option<Uuid>) -> Result<Tx<'a>, AnyErr> {
         c.batch_execute("begin read only").await?;

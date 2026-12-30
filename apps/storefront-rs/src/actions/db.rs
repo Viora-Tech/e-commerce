@@ -42,6 +42,12 @@ impl<'a> WTx<'a> {
         Ok(tx)
     }
 
+    /// The actions' read helpers over a page's own read-only transaction (`pages::data::db::Tx`,
+    /// already begun with the store set): nothing begins or ends here, and any write errors.
+    pub fn over(c: &'a ClientWrapper, store: Uuid) -> WTx<'a> {
+        WTx { c, store }
+    }
+
     pub async fn query(&self, sql: &str, p: &Params<'_>) -> Result<Vec<Row>, AnyErr> {
         let st = self.c.prepare_cached(sql).await?;
         Ok(self.c.query(&st, p).await?)

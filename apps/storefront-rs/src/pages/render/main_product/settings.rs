@@ -133,8 +133,6 @@ pub fn unsupported(s: &Settings) -> Option<&'static str> {
         Some("main-product:whatsapp")
     } else if s.show_assurance {
         Some("main-product:assurance")
-    } else if s.show_delivery_estimate {
-        Some("main-product:delivery-estimate")
     } else {
         None
     }

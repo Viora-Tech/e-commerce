@@ -891,8 +891,9 @@ async fn render_in(
         }
         None => None,
     };
-    // The cart page's `MainCart`: drawn for an empty cart only (`own::cart`).
+    // The cart page's `MainCart` (`own::cart`): empty, or the cart's lines (None for empty).
     let cart_main = groups[0].items.iter().position(|i| kind == Kind::Cart && item_type(i) == "MainCart");
+    let mut cart_page: Option<own::cart::CartPage> = None;
     if cart_main.is_some() {
         // `?view=` picks an alternate template on Next.
         if listing_query(req.query).iter().any(|(k, _)| k == "view") {
@@ -903,11 +904,25 @@ async fn render_in(
             Some(id) => !tx.query("select 1 from cart c join cart_line l on l.cart_id = c.id where c.id = $1 and c.status = 'open' limit 1", &[&id]).await?.is_empty(),
             None => false,
         };
-        if open_lines {
-            skip!("own:MainCart:lines");
+        if let (true, Some(id)) = (open_lines, cart_id) {
+            let ctx = own::cart::LoadCtx {
+                query: req.query,
+                money_format: money_format.as_deref(),
+                locale: header_str(req.headers, "x-market-locale"),
+                country: header_str(req.headers, "x-market-country"),
+                prefix: header_str(req.headers, "x-market-prefix"),
+                market_pricing: pricing.is_some(),
+                installed: &store.apps,
+                theme_settings: &theme_settings,
+                me: shopper.as_ref().map(|c| c.email.clone()),
+            };
+            match own::cart::load(tx, id, &ctx).await? {
+                Ok(c) => cart_page = Some(c),
+                Err(why) => skip!(why),
+            }
         }
     }
-    // A Blocks theme's cart page: drawn for an empty cart only, as the older one.
+    // A Blocks theme's cart page: drawn for an empty cart only (one with lines is Next's).
     let blocks_cart = blocks_theme && kind == Kind::Cart;
     if blocks_cart {
         // `?view=` picks an alternate template on Next.
@@ -1381,7 +1396,12 @@ async fn render_in(
     }
     if let Some(i) = cart_main {
         own_pieces.cart = true;
-        own_html.insert(i, own::cart::empty_html("/collections"));
+        let h = match &cart_page {
+            // The lines, then their script (`own::cart::island`), as the search page adds its own.
+            Some(c) => format!("{}<script nonce=\"{}\">{}</script>", own::cart::html(c), document::escape_html(&nonce), own::cart::island(c)),
+            None => own::cart::empty_html("/collections"),
+        };
+        own_html.insert(i, h);
     }
     let mut main = render_group(&page, &fill, &groups[0], &nonce, cookie_label, box_html.as_deref(), &own_html, 0).await;
     let mut header_html = render_group(&page, &fill, &groups[1], &nonce, cookie_label, None, &own_html, 1_000_000).await;
@@ -1492,7 +1512,14 @@ async fn render_in(
         // `generateMetadata` with no words: "Search", kept out of the index, links followed.
         Some(own::OwnSeo { title: "Search".into(), description: None, canonical: String::new(), json_ld: None, og_type: "website", extra_head: String::new(), images: None, noindex: false, noindex_follow: true })
     } else if cart_main.is_some() || blocks_cart {
-        Some(own::cart::seo())
+        // The lines' pictures: React hoists a preload for each into the head.
+        let mut seo = own::cart::seo();
+        if let Some(c) = &cart_page {
+            for href in own::cart::preloads(c) {
+                seo.extra_head.push_str(&format!("<link rel=\"preload\" as=\"image\" href=\"{}\"/>", document::escape_html(&href)));
+            }
+        }
+        Some(seo)
     } else if tiles.is_some() {
         Some(plain_seo("Collections", format!("See every collection at {} and pick the one you want to shop.", store.name), "/collections", false))
     } else if kind == Kind::NotFound {
@@ -1548,9 +1575,10 @@ async fn render_in(
     let mut res = Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
-        .header(header::CACHE_CONTROL, header_str(req.headers, EDGE_CACHE_HEADER).unwrap_or(NO_STORE))
+        // A cart with lines is this shopper's own page: never kept, whatever the edge asked.
+        .header(header::CACHE_CONTROL, if cart_page.is_some() { NO_STORE } else { header_str(req.headers, EDGE_CACHE_HEADER).unwrap_or(NO_STORE) })
         .header("x-rs-render-ms", format!("{:.1}", started.elapsed().as_secs_f64() * 1000.0));
-    if trace.keepable(cart_data.item_count == 0, shopper.is_some()) {
+    if trace.keepable(cart_data.item_count == 0 && cart_page.is_none(), shopper.is_some()) {
         res = res.header("x-rs-cache-ttl", trace.ttl(Duration::from_secs(3600)).as_secs().to_string());
     }
     if doc.consent_pending {
