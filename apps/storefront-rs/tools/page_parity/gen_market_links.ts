@@ -79,8 +79,11 @@ const CRAFTED = [
   '<a href="/ae">in</a><a href="/ae/products/x">in</a><a href="/ae?x=1">in</a><a href="/aeroplane">out</a>',
   '<a href="/en-us">in</a><a href="/en-usa">out</a><a href="/en-us/">in</a>',
   '<link href="/cdn/shop/t/1/assets/base.css"><script src="/cdn/x.js"></script><a href="/cdnx">x</a>',
-  '<a href="/theme-actions/cart">a</a><a href="/_next/x">b</a><a href="/api/x">c</a><a href="/assets/x">d</a><a href="/files/x">e</a><a href="/favicon.ico">f</a><a href="/favicon">g</a><a href="/files">h</a>',
-  '<a href="//cdn.example.com/x">a</a><a href="https://example.com/x">b</a><a href="#top">c</a><a href="mailto:x@y.z">d</a><a href="">e</a>',
+  '<a href="/theme-actions/cart">a</a><a href="/_next/x">b</a><a href="/api/x">c</a>',
+  '<a href="/assets/x">d</a><a href="/files/x">e</a><a href="/favicon.ico">f</a>',
+  '<a href="/favicon">g</a><a href="/files">h</a>',
+  '<a href="//cdn.example.com/x">a</a><a href="https://example.com/x">b</a><a href="#top">c</a>',
+  '<a href="mailto:x@y.z">d</a><a href="">e</a>',
   '<a data-href="/x">a</a><a xhref="/y">b</a><a HREF="/z">c</a><a href = "/w">d</a><a href=/bare>e</a>',
   '<a href="/q\'x">a</a><a href=\'/q"x\'>b</a><a href="/ok">c</a>',
   'href="/start" and action="/end"',
@@ -88,14 +91,21 @@ const CRAFTED = [
   '<a href="/products/café-ünïcode">₹</a><a href="/pages/नमस्ते">hi</a>',
   '<a href="/collections/{{ collection.handle }}">liquid</a><a href="{{ routes.cart_url }}">r</a>',
   '<a href="/"></a><a href="/?q=1">q</a><a href="/#x">h</a>',
-  '<form action="/contact#contact_form" method="post" accept-charset="UTF-8"><input type="hidden" name="form_type" value="contact"></form>',
+  '<form action="/contact#contact_form" method="post" accept-charset="UTF-8"><input name="x"></form>',
   '<a href="/products/x"',
   'href="/a"href="/b"action=\'/c\'',
 ]
-const crafted = CRAFTED.flatMap((html) => PREFIXES.map((prefix) => ({ html, prefix, out: withMarketPrefix(html, prefix) })))
+const crafted = CRAFTED.flatMap((html) =>
+  PREFIXES.map((prefix) => ({ html, prefix, out: withMarketPrefix(html, prefix) })),
+)
 
-const HREFS = ['/', '/x', '/ae', '/ae/', '/ae?x', '/aex', '//x', 'x', '', '/cdn', '/cdn/', '/cdnx', '/favicon.ico', '/theme-actions']
-const hrefs = HREFS.flatMap((path) => PREFIXES.map((prefix) => ({ path, prefix, out: marketHref(path, prefix) })))
+const HREFS = ['/', '/x', '/ae', '/ae/', '/ae?x', '/aex', '//x', 'x', '', '/cdn', '/cdn/', '/cdnx']
+HREFS.push('/favicon.ico', '/theme-actions')
+const hrefs = HREFS.flatMap((path) =>
+  PREFIXES.map((prefix) => ({ path, prefix, out: marketHref(path, prefix) })),
+)
 
 writeFileSync(out, `${JSON.stringify({ prefixes: PREFIXES, corpus, crafted, hrefs }, null, 1)}\n`)
-console.log(`${corpus.length} corpus files/cases × ${PREFIXES.length} prefixes, ${crafted.length} crafted, ${hrefs.length} hrefs`)
+console.log(
+  `${corpus.length} corpus items × ${PREFIXES.length} prefixes, ${crafted.length} crafted, ${hrefs.length} hrefs`,
+)

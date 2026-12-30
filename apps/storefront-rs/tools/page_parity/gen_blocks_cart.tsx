@@ -133,7 +133,13 @@ function configOf(e: PlainEmi): EmiOffersConfig {
         }
       }
       if (x.id === 'velocity') {
-        return { id: 'velocity' as const, parts: (x.parts ?? 3) as 3 | 4 | 6, minPaise: x.min, maxPaise: x.max, fee: x.fee }
+        return {
+          id: 'velocity' as const,
+          parts: (x.parts ?? 3) as 3 | 4 | 6,
+          minPaise: x.min,
+          maxPaise: x.max,
+          fee: x.fee,
+        }
       }
       return { id: 'cashfree' as const }
     }),
@@ -361,7 +367,13 @@ const RZP: PlainEmi['p'][number] = {
     ['KKBK', 250000, [[3, 15.99]]],
   ],
 }
-const VEL: PlainEmi['p'][number] = { id: 'velocity', parts: 3, min: 200000, max: 5000000, fee: false }
+const VEL: PlainEmi['p'][number] = {
+  id: 'velocity',
+  parts: 3,
+  min: 200000,
+  max: 5000000,
+  fee: false,
+}
 const CF: PlainEmi['p'][number] = { id: 'cashfree', parts: null, min: null, max: null, fee: false }
 const emiOf = (p: PlainEmi['p'], d = emiD(), min = 100000): PlainEmi => ({ t: '', min, p, d })
 const EMIS: [string, PlainEmi][] = [
@@ -371,7 +383,13 @@ const EMIS: [string, PlainEmi][] = [
   ['razorpay', emiOf([RZP])],
   ['razorpay-no-cost', emiOf([RZP], emiD({ noCostMonths: [3, 6], debit: false }))],
   ['razorpay-estimate-no-cost', emiOf([{ ...RZP, banks: null }], emiD({ noCostMonths: [6] }))],
-  ['razorpay-estimate+snapmint-estimate', emiOf([{ ...RZP, banks: null }, { ...SNAP, terms: null }])],
+  [
+    'razorpay-estimate+snapmint-estimate',
+    emiOf([
+      { ...RZP, banks: null },
+      { ...SNAP, terms: null },
+    ]),
+  ],
   ['velocity', emiOf([VEL])],
   ['velocity-fee+cashfree', emiOf([{ ...VEL, fee: true, parts: 4 }, CF])],
   ['cashfree', emiOf([CF], emiD(), 0)],
@@ -380,14 +398,24 @@ const EMIS: [string, PlainEmi][] = [
 const TOTALS = [99900, 100000, 149999, 150000, 199900, 300000, 349900, 649900, 4999999, 25000000]
 const emiItems: [string, Record<string, unknown>][] = [
   ['summary', one('BlocksCartSummary', { showEmi: true })],
-  ['summary-large-upi', one('BlocksCartSummary', { look: 'large', showUpi: true, showEmi: true, showCode: true })],
+  [
+    'summary-large-upi',
+    one('BlocksCartSummary', { look: 'large', showUpi: true, showEmi: true, showCode: true }),
+  ],
   ['summary-off', one('BlocksCartSummary', { showUpi: true })],
 ]
 for (const [en, emi] of EMIS) {
   for (const total of TOTALS) {
-    const cart = base({ lines: [line(1, { unitPaise: total, listPaise: total })], upi: { totalPaise: total - 5000, savePaise: 5000 } })
-    for (const [name, item] of emiItems) cases.push({ name: `emi-${en}-${total}-${name}`, item, cart, emi })
-    tpl.forEach((s, j) => cases.push({ name: `emi-${en}-${total}-template-${j}`, item: s, cart, emi }))
+    const cart = base({
+      lines: [line(1, { unitPaise: total, listPaise: total })],
+      upi: { totalPaise: total - 5000, savePaise: 5000 },
+    })
+    for (const [name, item] of emiItems) {
+      cases.push({ name: `emi-${en}-${total}-${name}`, item, cart, emi })
+    }
+    tpl.forEach((s, j) => {
+      cases.push({ name: `emi-${en}-${total}-template-${j}`, item: s, cart, emi })
+    })
   }
 }
 // A discount lowers the total the line is worked out on.
@@ -396,13 +424,23 @@ cases.push({
   item: one('BlocksCartSummary', { showEmi: true }),
   cart: base({
     lines: [line(1, { unitPaise: 160000, listPaise: 160000 })],
-    discount: { label: 'TEN', code: 'TEN', amountPaise: 16000, freeShipping: false, codeRejected: null },
+    discount: {
+      label: 'TEN',
+      code: 'TEN',
+      amountPaise: 16000,
+      freeShipping: false,
+      codeRejected: null,
+    },
     totalPaise: 144000,
   }),
   emi: emiOf([SNAP]),
 })
 
-async function draw(item: Record<string, unknown>, cart: RsCart, emi: PlainEmi | null): Promise<string> {
+async function draw(
+  item: Record<string, unknown>,
+  cart: RsCart,
+  emi: PlainEmi | null,
+): Promise<string> {
   const metadata = {
     cartView: toView(cart, emi),
     cartActions: {
@@ -419,7 +457,8 @@ async function draw(item: Record<string, unknown>, cart: RsCart, emi: PlainEmi |
 const results = []
 for (const c of cases) {
   const meta = c.emi ? { cart: c.cart, emi: c.emi } : { cart: c.cart }
-  results.push({ name: c.name, item: c.item, meta, html: await draw(c.item, c.cart, c.emi ?? null) })
+  const html = await draw(c.item, c.cart, c.emi ?? null)
+  results.push({ name: c.name, item: c.item, meta, html })
 }
 writeFileSync(out, `${JSON.stringify(results, null, 1)}\n`)
 console.log(`${results.length} cases`)

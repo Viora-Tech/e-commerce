@@ -30217,54 +30217,129 @@
    "out": "<link href=\"/cdn/shop/t/1/assets/base.css\"><script src=\"/cdn/x.js\"></script><a href=\"/cdnx\">x</a>"
   },
   {
-   "html": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a><a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a><a href=\"/favicon\">g</a><a href=\"/files\">h</a>",
+   "html": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a>",
    "prefix": "/ae",
-   "out": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a><a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/ae/favicon.ico\">f</a><a href=\"/favicon\">g</a><a href=\"/files\">h</a>"
+   "out": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a>"
   },
   {
-   "html": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a><a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a><a href=\"/favicon\">g</a><a href=\"/files\">h</a>",
+   "html": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a>",
    "prefix": "/en-us",
-   "out": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a><a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/en-us/favicon.ico\">f</a><a href=\"/favicon\">g</a><a href=\"/files\">h</a>"
+   "out": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a>"
   },
   {
-   "html": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a><a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a><a href=\"/favicon\">g</a><a href=\"/files\">h</a>",
+   "html": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a>",
    "prefix": "/np",
-   "out": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a><a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/np/favicon.ico\">f</a><a href=\"/favicon\">g</a><a href=\"/files\">h</a>"
+   "out": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a>"
   },
   {
-   "html": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a><a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a><a href=\"/favicon\">g</a><a href=\"/files\">h</a>",
+   "html": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a>",
    "prefix": "/",
-   "out": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a><a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a><a href=\"/favicon\">g</a><a href=\"/files\">h</a>"
+   "out": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a>"
   },
   {
-   "html": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a><a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a><a href=\"/favicon\">g</a><a href=\"/files\">h</a>",
+   "html": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a>",
    "prefix": "",
-   "out": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a><a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a><a href=\"/favicon\">g</a><a href=\"/files\">h</a>"
+   "out": "<a href=\"/theme-actions/cart\">a</a><a href=\"/_next/x\">b</a><a href=\"/api/x\">c</a>"
   },
   {
-   "html": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a><a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>",
+   "html": "<a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a>",
    "prefix": "/ae",
-   "out": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a><a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>"
+   "out": "<a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/ae/favicon.ico\">f</a>"
   },
   {
-   "html": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a><a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>",
+   "html": "<a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a>",
    "prefix": "/en-us",
-   "out": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a><a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>"
+   "out": "<a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/en-us/favicon.ico\">f</a>"
   },
   {
-   "html": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a><a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>",
+   "html": "<a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a>",
    "prefix": "/np",
-   "out": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a><a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>"
+   "out": "<a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/np/favicon.ico\">f</a>"
   },
   {
-   "html": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a><a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>",
+   "html": "<a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a>",
    "prefix": "/",
-   "out": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a><a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>"
+   "out": "<a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a>"
   },
   {
-   "html": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a><a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>",
+   "html": "<a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a>",
    "prefix": "",
-   "out": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a><a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>"
+   "out": "<a href=\"/assets/x\">d</a><a href=\"/files/x\">e</a><a href=\"/favicon.ico\">f</a>"
+  },
+  {
+   "html": "<a href=\"/favicon\">g</a><a href=\"/files\">h</a>",
+   "prefix": "/ae",
+   "out": "<a href=\"/favicon\">g</a><a href=\"/files\">h</a>"
+  },
+  {
+   "html": "<a href=\"/favicon\">g</a><a href=\"/files\">h</a>",
+   "prefix": "/en-us",
+   "out": "<a href=\"/favicon\">g</a><a href=\"/files\">h</a>"
+  },
+  {
+   "html": "<a href=\"/favicon\">g</a><a href=\"/files\">h</a>",
+   "prefix": "/np",
+   "out": "<a href=\"/favicon\">g</a><a href=\"/files\">h</a>"
+  },
+  {
+   "html": "<a href=\"/favicon\">g</a><a href=\"/files\">h</a>",
+   "prefix": "/",
+   "out": "<a href=\"/favicon\">g</a><a href=\"/files\">h</a>"
+  },
+  {
+   "html": "<a href=\"/favicon\">g</a><a href=\"/files\">h</a>",
+   "prefix": "",
+   "out": "<a href=\"/favicon\">g</a><a href=\"/files\">h</a>"
+  },
+  {
+   "html": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a>",
+   "prefix": "/ae",
+   "out": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a>"
+  },
+  {
+   "html": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a>",
+   "prefix": "/en-us",
+   "out": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a>"
+  },
+  {
+   "html": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a>",
+   "prefix": "/np",
+   "out": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a>"
+  },
+  {
+   "html": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a>",
+   "prefix": "/",
+   "out": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a>"
+  },
+  {
+   "html": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a>",
+   "prefix": "",
+   "out": "<a href=\"//cdn.example.com/x\">a</a><a href=\"https://example.com/x\">b</a><a href=\"#top\">c</a>"
+  },
+  {
+   "html": "<a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>",
+   "prefix": "/ae",
+   "out": "<a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>"
+  },
+  {
+   "html": "<a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>",
+   "prefix": "/en-us",
+   "out": "<a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>"
+  },
+  {
+   "html": "<a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>",
+   "prefix": "/np",
+   "out": "<a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>"
+  },
+  {
+   "html": "<a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>",
+   "prefix": "/",
+   "out": "<a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>"
+  },
+  {
+   "html": "<a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>",
+   "prefix": "",
+   "out": "<a href=\"mailto:x@y.z\">d</a><a href=\"\">e</a>"
   },
   {
    "html": "<a data-href=\"/x\">a</a><a xhref=\"/y\">b</a><a HREF=\"/z\">c</a><a href = \"/w\">d</a><a href=/bare>e</a>",
@@ -30442,29 +30517,29 @@
    "out": "<a href=\"/\"></a><a href=\"/?q=1\">q</a><a href=\"/#x\">h</a>"
   },
   {
-   "html": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input type=\"hidden\" name=\"form_type\" value=\"contact\"></form>",
+   "html": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input name=\"x\"></form>",
    "prefix": "/ae",
-   "out": "<form action=\"/ae/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input type=\"hidden\" name=\"form_type\" value=\"contact\"></form>"
+   "out": "<form action=\"/ae/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input name=\"x\"></form>"
   },
   {
-   "html": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input type=\"hidden\" name=\"form_type\" value=\"contact\"></form>",
+   "html": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input name=\"x\"></form>",
    "prefix": "/en-us",
-   "out": "<form action=\"/en-us/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input type=\"hidden\" name=\"form_type\" value=\"contact\"></form>"
+   "out": "<form action=\"/en-us/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input name=\"x\"></form>"
   },
   {
-   "html": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input type=\"hidden\" name=\"form_type\" value=\"contact\"></form>",
+   "html": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input name=\"x\"></form>",
    "prefix": "/np",
-   "out": "<form action=\"/np/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input type=\"hidden\" name=\"form_type\" value=\"contact\"></form>"
+   "out": "<form action=\"/np/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input name=\"x\"></form>"
   },
   {
-   "html": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input type=\"hidden\" name=\"form_type\" value=\"contact\"></form>",
+   "html": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input name=\"x\"></form>",
    "prefix": "/",
-   "out": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input type=\"hidden\" name=\"form_type\" value=\"contact\"></form>"
+   "out": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input name=\"x\"></form>"
   },
   {
-   "html": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input type=\"hidden\" name=\"form_type\" value=\"contact\"></form>",
+   "html": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input name=\"x\"></form>",
    "prefix": "",
-   "out": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input type=\"hidden\" name=\"form_type\" value=\"contact\"></form>"
+   "out": "<form action=\"/contact#contact_form\" method=\"post\" accept-charset=\"UTF-8\"><input name=\"x\"></form>"
   },
   {
    "html": "<a href=\"/products/x\"",
