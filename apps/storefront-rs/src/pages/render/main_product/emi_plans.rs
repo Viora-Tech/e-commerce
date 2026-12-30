@@ -87,6 +87,8 @@ async fn cached<T: Clone + Send + 'static>(
     url: String,
     parse: fn(&str) -> Option<T>,
 ) -> Option<T> {
+    // Before the read is spawned, so a test that reaches out fails on its own thread.
+    crate::net_guard::check(&url);
     let mut rx = {
         let mut c = cache.lock().unwrap();
         let hit = c.kept.get(key).cloned();

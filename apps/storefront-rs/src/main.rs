@@ -12,6 +12,7 @@ mod jinja;
 mod liquid;
 mod llms;
 mod market;
+mod net_guard;
 mod pages;
 mod platform;
 mod products;

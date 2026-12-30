@@ -33,6 +33,7 @@ export const shipmentsContent = {
   columns: {
     order: 'Order',
     shipTo: 'Ship to',
+    items: 'Items',
     courier: 'Courier',
     weight: 'Weight',
     status: 'Status',

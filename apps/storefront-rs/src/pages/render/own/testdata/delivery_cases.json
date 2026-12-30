@@ -1,0 +1,14 @@
+[
+ {
+  "heading": "Check delivery",
+  "html": "<div class=\"delivery-estimate\"><p class=\"delivery-estimate__heading text-caption\">Check delivery</p><form class=\"delivery-estimate__form\"><input class=\"field__input\" inputMode=\"numeric\" autoComplete=\"postal-code\" placeholder=\"Enter PIN code\" aria-label=\"Enter PIN code\" value=\"\"/><button type=\"submit\" class=\"btn btn--secondary btn--small\" disabled=\"\">Check</button></form></div>"
+ },
+ {
+  "heading": "",
+  "html": "<div class=\"delivery-estimate\"><p class=\"delivery-estimate__heading text-caption\"></p><form class=\"delivery-estimate__form\"><input class=\"field__input\" inputMode=\"numeric\" autoComplete=\"postal-code\" placeholder=\"Enter PIN code\" aria-label=\"Enter PIN code\" value=\"\"/><button type=\"submit\" class=\"btn btn--secondary btn--small\" disabled=\"\">Check</button></form></div>"
+ },
+ {
+  "heading": "  Deliver to <b>\"you\"</b> & co  ",
+  "html": "<div class=\"delivery-estimate\"><p class=\"delivery-estimate__heading text-caption\">  Deliver to &lt;b&gt;&quot;you&quot;&lt;/b&gt; &amp; co  </p><form class=\"delivery-estimate__form\"><input class=\"field__input\" inputMode=\"numeric\" autoComplete=\"postal-code\" placeholder=\"Enter PIN code\" aria-label=\"Enter PIN code\" value=\"\"/><button type=\"submit\" class=\"btn btn--secondary btn--small\" disabled=\"\">Check</button></form></div>"
+ }
+]

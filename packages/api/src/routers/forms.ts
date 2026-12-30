@@ -63,6 +63,8 @@ const FormSchema = z.object({
         help: z.string().max(600).optional(),
         required: z.boolean().optional(),
         options: z.array(z.string().max(200)).max(60).optional(),
+        maxFiles: z.number().int().min(1).max(10).optional(),
+        maxFileMb: z.number().int().min(1).max(20).optional(),
       }),
     )
     .max(60),

@@ -1,5 +1,5 @@
 import { cart, type Db, order, store, withStore } from '@commerce/db'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { isAbroad } from '../checkout/address-abroad'
 import {
   cartLimitBreach,
@@ -58,7 +58,7 @@ import { recomputeOrderStatuses } from './recompute'
 import { releaseReserved, routeAndReserve } from './routing-service'
 import { checkShownTotal } from './shown-total'
 
-export { checkGiftCardRules } from './place-order-rules'
+export { checkCheckoutPincode, checkGiftCardRules } from './place-order-rules'
 // Re-exported from their sibling modules so callers keep this import path (#973).
 export type { CheckoutDetails, PlaceOrderInput, PlaceOrderResult } from './place-order-types'
 
@@ -464,6 +464,22 @@ export async function placeOrderAndPay(
   log?: WorkflowLog,
 ): Promise<PlacedAndPaid> {
   const placed = await withStore(db, storeId, (tx) => placeOrder({ storeId, tx }, input, log))
+  return payPlacedOrder(db, storeId, input, placed)
+}
+
+/**
+ * The part of `placeOrderAndPay` after the order's transaction committed: start the gateway
+ * attempt (with the store's fallbacks), or answer the cards' settlement. Also used for an order
+ * the Rust storefront placed (`STOREFRONT_RS_PLACE`, apps/storefront lib/storefront-rs/
+ * place-write.ts): Rust commits the same rows and leaves the gateway to this. Safe to call
+ * twice: the attempt's claim lets one caller ask the gateway.
+ */
+export async function payPlacedOrder(
+  db: Db,
+  storeId: string,
+  input: PlaceOrderInput,
+  placed: PlaceOrderResult,
+): Promise<PlacedAndPaid> {
   if (!placed.attemptId || placed.paymentStatus !== 'created') {
     const byCards = !placed.replayed && placed.paymentStatus === 'captured'
     return { ...placed, becameCaptured: byCards, paymentError: null, keysRefused: false }
@@ -489,4 +505,25 @@ export async function placeOrderAndPay(
     paymentError: started.error,
     keysRefused: started.keysRefused === true && started.session == null,
   }
+}
+
+/**
+ * The order a cart already placed, read under the cart's lock (`lockCartOrReplay`): what
+ * checkout uses when it cannot know whether the Rust storefront committed an order (a timeout
+ * after the request was sent). The lock waits for a transaction still holding the cart, at most
+ * `lockTimeoutMs`. Null: the cart has no order (nothing was committed for it). Throws when the
+ * lock could not be had in time.
+ */
+export async function findPlacedForCart(
+  db: Db,
+  storeId: string,
+  cartId: string,
+  lockTimeoutMs = 10_000,
+): Promise<PlaceOrderResult | null> {
+  return withStore(db, storeId, async (tx) => {
+    await tx.execute(
+      sql.raw(`set local lock_timeout = '${Math.max(1, Math.floor(lockTimeoutMs))}ms'`),
+    )
+    return lockCartOrReplay({ storeId, tx }, cartId)
+  })
 }

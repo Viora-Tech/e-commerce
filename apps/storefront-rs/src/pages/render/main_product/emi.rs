@@ -281,6 +281,24 @@ pub async fn under_price(tx: &Tx<'_>, theme: Uuid, theme_settings: &Json) -> Res
     }
 }
 
+/// Whether the cart page could show the app's "or ₹X/month with EMI" line (`storeKeptEmi` +
+/// `emiConfigWhere(…, 'cart')`, before the minimum price): the app installed, on, the Cart
+/// placement on and a provider ready. A config the parse is unsure of counts as could. The cart
+/// page hands back to Next then: the line reads plans Next keeps in its own memory.
+pub fn cart_line_possible(apps: Option<&Json>, payments_raw: Option<&Json>, installed: &[String]) -> bool {
+    if !installed.iter().any(|a| a == APP_ID) {
+        return false;
+    }
+    let raw = apps.and_then(|a| a.get("settings")).and_then(|s| s.get(APP_ID));
+    let Ok(s) = settings(raw) else { return true };
+    let cart = raw.and_then(|r| r.get("placements")).and_then(|p| p.get("cart")).and_then(Json::as_bool).unwrap_or(true);
+    if !s.enabled || !cart {
+        return false;
+    }
+    let payments = super::load::payments(payments_raw);
+    s.providers.iter().any(|id| ready(id, &payments))
+}
+
 /// The widget's data for a store with the app installed and the embed showing it under the
 /// price: None where it shows nothing, or why Rust hands back.
 /// The widget's data for one product (`product`, its id; `upi`, the store's UPI discount).

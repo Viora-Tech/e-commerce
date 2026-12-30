@@ -106,7 +106,6 @@ function unsupported(s: PlainSettings): string | null {
   if (s.showShare) return 'main-product:share'
   if (s.showWhatsappAsk) return 'main-product:whatsapp'
   if (s.showAssurance) return 'main-product:assurance'
-  if (s.showDeliveryEstimate) return 'main-product:delivery-estimate'
   return null
 }
 

@@ -108,13 +108,13 @@ pub async fn list(ctx: &Ctx<'_>, i: In) -> R<V> {
     let rows = ctx
         .tx // rust-api-ok: filters change the SQL shape per call
         .query( // rust-api-ok: filters change the SQL shape per call; the TS API pages with `page` (parity)
-            &format!(r#"select "shipment"."id", "shipment"."order_id", "order"."number", "order"."placed_at", "order"."email", coalesce("address"."name", "customer"."name"), "address"."city", "address"."state_code", "address"."pincode", "shipment"."weight_grams", "shipment"."provider", "shipment"."service_label", "shipment"."waybill", "shipment"."status", "shipment"."pickup_id", "shipment"."ndr_status", "shipment"."insured", "shipment"."label_url", "shipment"."tracking_url", "shipment"."created_at", "shipment"."updated_at", "shipment"."lost_at", "shipment"."reshipped_at", "shipment"."claim_status", "shipment"."claim_amount_paise", "shipment"."claim_note", (select coalesce(vm.url, (select m.url from "product_media" pm join "media" m on m.id = pm.media_id where pm.product_id = v.product_id order by pm.position limit 1)) from "order_line" ol join "variant" v on v.id = ol.variant_id left join "media" vm on vm.id = v.media_id where ol.order_id = "order"."id" order by ol.id limit 1), "shipment"."tracking" {JOINS} where ({wh}) order by "shipment"."created_at" desc limit {lim} offset {off}"#), // rust-api-ok: filters change the SQL shape per call; the TS API pages with `page` (parity)
+            &format!(r#"select "shipment"."id", "shipment"."order_id", "order"."number", "order"."placed_at", "order"."email", coalesce("address"."name", "customer"."name"), "address"."city", "address"."state_code", "address"."pincode", "shipment"."weight_grams", "shipment"."provider", "shipment"."service_label", "shipment"."waybill", "shipment"."status", "shipment"."pickup_id", "shipment"."ndr_status", "shipment"."insured", "shipment"."label_url", "shipment"."tracking_url", "shipment"."created_at", "shipment"."updated_at", "shipment"."lost_at", "shipment"."reshipped_at", "shipment"."claim_status", "shipment"."claim_amount_paise", "shipment"."claim_note", (select coalesce(vm.url, (select m.url from "product_media" pm join "media" m on m.id = pm.media_id where pm.product_id = v.product_id order by pm.position limit 1)) from "order_line" ol join "variant" v on v.id = ol.variant_id left join "media" vm on vm.id = v.media_id where ol.order_id = "order"."id" order by ol.id limit 1), (select string_agg(ol.title || case when ol.quantity > 1 then ' ×' || ol.quantity else '' end, ', ' order by ol.id) from "order_line" ol where ol.order_id = "order"."id"), "shipment"."tracking" {JOINS} where ({wh}) order by "shipment"."created_at" desc limit {lim} offset {off}"#), // rust-api-ok: filters change the SQL shape per call; the TS API pages with `page` (parity)
             &s.refs(),
         )
         .await
         .map_err(super::db_err)?;
-    const K: [&str; 27] = [
-        "id", "orderId", "orderNumber", "placedAt", "email", "shipToName", "city", "stateCode", "pincode", "weightGrams", "provider", "serviceLabel", "waybill", "status", "pickupId", "ndrStatus", "insured", "labelUrl", "trackingUrl", "createdAt", "updatedAt", "lostAt", "reshippedAt", "claimStatus", "claimAmountPaise", "claimNote", "imageUrl",
+    const K: [&str; 28] = [
+        "id", "orderId", "orderNumber", "placedAt", "email", "shipToName", "city", "stateCode", "pincode", "weightGrams", "provider", "serviceLabel", "waybill", "status", "pickupId", "ndrStatus", "insured", "labelUrl", "trackingUrl", "createdAt", "updatedAt", "lostAt", "reshippedAt", "claimStatus", "claimAmountPaise", "claimNote", "imageUrl", "products",
     ];
     let now_ms = Utc::now().timestamp_millis();
     let keyed = regex::Regex::new(r"(?i)^https://[^/]*delhivery\.com/api/p/packing_slip").expect("re");
@@ -127,7 +127,7 @@ pub async fn list(ctx: &Ctx<'_>, i: In) -> R<V> {
         let pickup: Option<uuid::Uuid> = r.get(14);
         let label: Option<String> = r.get(17);
         let created: DateTime<Utc> = r.get(19);
-        let tracking: Option<Value> = r.get(27);
+        let tracking: Option<Value> = r.get(28);
         let days = if ["picked_up", "in_transit", "out_for_delivery"].contains(&status.as_str()) {
             let since = last_scan_ms(&tracking)?.unwrap_or(created.timestamp_millis());
             V::I(((now_ms - since) as f64 / 86_400_000.0).floor().max(0.0) as i64)

@@ -15,7 +15,7 @@ import { daysWithoutScan } from '@commerce/core/shipment-lost-state'
 import { SHIPMENT_TAB_STATUSES } from '@commerce/core/shipment-tabs'
 import { startOfDay } from '@commerce/dates'
 import type { OrderShippingSnapshot, StoreTx } from '@commerce/db'
-import { address, customer, order, shipment } from '@commerce/db'
+import { address, customer, order, orderLine, shipment } from '@commerce/db'
 import { ASSUMED_WEIGHT_GRAMS, type RateQuery } from '@commerce/shipping'
 import { ORPCError } from '@orpc/server'
 import {
@@ -168,6 +168,12 @@ export async function listShipments(
       claimNote: shipment.claimNote,
       /** For the merchant app's rows. */
       imageUrl: firstLineImageSql,
+      /** What is in the box, for the Shipments table: "Wooting 80HE, Glass pad ×2". */
+      products: sql<string | null>`(
+        select string_agg(
+          ol.title || case when ol.quantity > 1 then ' ×' || ol.quantity else '' end,
+          ', ' order by ol.id)
+        from ${orderLine} ol where ol.order_id = ${order.id})`,
     })
     .from(shipment)
     .innerJoin(order, eq(order.id, shipment.orderId))

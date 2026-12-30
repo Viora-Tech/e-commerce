@@ -17,7 +17,11 @@
 //! - `POST /rs/actions/checkout/place-plan` `{...placeOrder input}`: placeOrder as a plan that
 //!   writes nothing (place_plan.rs), for Next's shadow compare (`STOREFRONT_RS_PLACE_SHADOW`).
 //!
-//! Placing the order itself stays in TS. See docs/actions-plan.md.
+//! - `POST /rs/actions/checkout/place` `{...placeOrder input}`: placeOrder that writes, in one
+//!   transaction (place_write.rs): `{placed}` committed, `{refused}` or 501 nothing written.
+//!   Next asks it only with `STOREFRONT_RS_PLACE=1`; the gateway is still started by Next.
+//!
+//! See docs/actions-plan.md.
 pub mod delivery_db;
 pub mod discount_view;
 pub mod gst;
@@ -25,6 +29,7 @@ pub mod live;
 pub mod methods;
 pub mod pay_settings;
 pub mod place_plan;
+pub mod place_write;
 pub mod split;
 pub mod quote;
 pub mod store_credit;
@@ -50,6 +55,7 @@ pub(super) async fn route(ctx: &Ctx, method: &str, action: &str, body: &[u8]) ->
         ("POST", "checkout/methods") => methods_route(ctx, body).await,
         ("POST", "checkout/discount") => discount_route(ctx, body).await,
         ("POST", "checkout/place-plan") => place_plan_route(ctx, body).await,
+        ("POST", "checkout/place") => place_route(ctx, body).await,
         _ => return None,
     })
 }
@@ -340,4 +346,53 @@ async fn place_plan_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
         place_plan::Plan::Answer(v) => json_res(StatusCode::OK, &v),
         place_plan::Plan::Fallback(why) => super::fallback(why),
     })
+}
+
+/// `POST checkout/place`: placeOrder that writes (place_write.rs), in one transaction committed
+/// only when the order is placed. `{placed}` = committed; `{refused}` and 501 + `x-rs-fallback`
+/// = nothing written (Next places the order itself). An error before the commit is handed back
+/// too (rolled back, so nothing was written); only a failed commit answers 500, the one outcome
+/// Next cannot know.
+async fn place_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(super::fallback("body not an object")) };
+    let secret = ctx.st.secret.clone();
+    // Checkout always encrypts the customer's phone (`input.secret`); without the secret Rust
+    // would store it plain.
+    if secret.is_empty() {
+        return Ok(super::fallback("no settings secret"));
+    }
+    // Nothing was sent to the database yet: every failure here is a clean hand-back.
+    let c = match ctx.st.pool.get().await {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("storefront-rs: place: no connection: {e}");
+            return Ok(super::fallback("rust error"));
+        }
+    };
+    let tx = match super::db::WTx::begin(&c, ctx.store, ctx.catalog).await {
+        Ok(tx) => tx,
+        Err(e) => {
+            eprintln!("storefront-rs: place: begin failed: {e}");
+            return Ok(super::fallback("rust error"));
+        }
+    };
+    match place_write::place_write(&tx, &input, &secret).await {
+        Ok(place_write::Placed::Answer(v)) => {
+            tx.commit().await?;
+            Ok(json_res(StatusCode::OK, &json!({ "placed": v })))
+        }
+        Ok(place_write::Placed::Refused(v)) => {
+            tx.rollback().await;
+            Ok(json_res(StatusCode::OK, &json!({ "refused": v.get("refused").cloned().unwrap_or(Value::Null) })))
+        }
+        Ok(place_write::Placed::Fallback(why)) => {
+            tx.rollback().await;
+            Ok(super::fallback(&why))
+        }
+        Err(e) => {
+            tx.rollback().await;
+            eprintln!("storefront-rs: place: rolled back: {e}");
+            Ok(super::fallback("rust error"))
+        }
+    }
 }

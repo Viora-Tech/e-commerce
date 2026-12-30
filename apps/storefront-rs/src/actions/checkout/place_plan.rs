@@ -27,7 +27,7 @@
 use super::super::db::WTx;
 use super::super::discounts::{resolve_cart_discount, Applied, Shopper, NOT_PORTED_SEGMENTS};
 use super::super::zodish::J;
-use super::gst::{allocate_paise, composition, compute_order_gst, state_code, store_state, Gst};
+use super::gst::{allocate_paise, composition, compute_order_gst_full, jnum, merge_order_gst, order_gst_json, state_code, store_state, Gst, OrderGst};
 use super::split::{gstin_state, route_for_order, Routed};
 use super::zone::{quote_profile_lines, QLine, Quote, To};
 use super::{delivery_db, pay_settings, summary};
@@ -136,8 +136,33 @@ struct Line {
     deal_extra: Option<Value>,
 }
 
-/// `pickTaxOrigin` as `taxOriginForParcels` reads it: (registration id, state code).
-async fn tax_origin(tx: &WTx<'_>, parcels: &[(Uuid, i64)], store_st: Option<&str>) -> Result<(Option<Uuid>, Option<String>), AnyErr> {
+/// `OrderTaxOrigin`: what `pickTaxOrigin` answers (the order's `tax_origin`).
+#[derive(Clone, Debug, Default)]
+pub struct Origin {
+    pub source: &'static str,
+    pub location: Option<(Uuid, String)>,
+    pub reg: Option<Uuid>,
+    pub gstin: Option<String>,
+    pub state: Option<String>,
+}
+
+impl Origin {
+    /// As `order.tax_origin` / `fulfillment_order.tax_origin` store it.
+    pub fn json(&self) -> Value {
+        json!({
+            "source": self.source,
+            "locationId": self.location.as_ref().map(|l| l.0.to_string()),
+            "locationName": self.location.as_ref().map(|l| l.1.clone()),
+            "gstRegistrationId": self.reg.map(|u| u.to_string()),
+            "gstin": self.gstin,
+            "stateCode": self.state,
+            "stateName": super::gst::state_name(self.state.as_deref()),
+        })
+    }
+}
+
+/// `taxOriginForParcels` → `pickTaxOrigin`.
+async fn tax_origin(tx: &WTx<'_>, parcels: &[(Uuid, i64)], store_st: Option<&str>) -> Result<Origin, AnyErr> {
     let mut ids: Vec<Uuid> = Vec::new();
     for (l, _) in parcels {
         if !ids.contains(l) {
@@ -148,14 +173,14 @@ async fn tax_origin(tx: &WTx<'_>, parcels: &[(Uuid, i64)], store_st: Option<&str
         vec![]
     } else {
         tx.query(
-            "select l.id, l.is_default, g.id, g.gstin, g.cancelled_at is not null from location l \
+            "select l.id, l.is_default, g.id, g.gstin, g.cancelled_at is not null, l.name from location l \
              left join gst_registration g on g.id = l.gst_registration_id where l.id = any($1)",
             &[&ids],
         )
         .await?
     };
-    // (location, gross, default, registration)
-    let mut locs: Vec<(Uuid, i64, bool, Option<(Uuid, String)>)> = rows
+    // (location, gross, default, registration, name)
+    let mut locs: Vec<(Uuid, i64, bool, Option<(Uuid, String)>, String)> = rows
         .iter()
         .map(|r| {
             let id: Uuid = r.get(0);
@@ -164,17 +189,47 @@ async fn tax_origin(tx: &WTx<'_>, parcels: &[(Uuid, i64)], store_st: Option<&str
                 (Some(g), Some(gstin), Some(false)) => Some((g, gstin)),
                 _ => None,
             };
-            (id, gross, r.get(1), reg)
+            (id, gross, r.get(1), reg, r.get(5))
         })
         .collect();
     locs.sort_by(|a, b| b.1.cmp(&a.1).then(b.2.cmp(&a.2)).then(a.0.to_string().cmp(&b.0.to_string())));
     let fallback = tx.query("select id, gstin from gst_registration where is_default = true", &[]).await?;
     let fallback: Option<(Uuid, String)> = fallback.first().map(|r| (r.get(0), r.get(1)));
-    let reg = locs.first().and_then(|l| l.3.clone()).or(fallback);
-    Ok(match reg {
-        Some((id, gstin)) => (Some(id), gstin_state(&gstin)),
-        None => (None, state_code(store_st).map(str::to_string)),
+    let principal = locs.first();
+    let location = principal.map(|l| (l.0, l.4.clone()));
+    let own = principal.and_then(|l| l.3.clone());
+    let from_location = own.is_some();
+    Ok(match own.or(fallback) {
+        Some((id, gstin)) => Origin {
+            source: if from_location { "location" } else { "default_registration" },
+            location,
+            reg: Some(id),
+            state: gstin_state(&gstin),
+            gstin: Some(gstin),
+        },
+        None => Origin { source: "store_address", location, reg: None, gstin: None, state: state_code(store_st).map(str::to_string) },
     })
+}
+
+/// What placing the order needs beside the plan's answer (place_write.rs): the routed parcels
+/// with their keys, each parcel's money as its fulfilment order stores it, the GST rows, the
+/// tax origin, the shipping option, the discount and the cleaned contact.
+#[derive(Default)]
+pub struct Facts {
+    /// Every routed parcel (a draft routes, holds and gives back; it keeps none).
+    pub routed: Vec<super::split::RParcel>,
+    /// One per kept parcel: `subtotalPaise` .. `taxPaise`, `taxBreakdown`, `taxOrigin`,
+    /// `gstRegistrationId`.
+    pub parcel_money: Vec<Value>,
+    pub tax: Value,
+    pub origin: Value,
+    pub shipping: Option<Value>,
+    pub applied: Option<Applied>,
+    /// (email, phone, business name, note) as `checkCheckoutRules` cleaned them.
+    pub contact: Option<(Option<String>, String, Option<String>, Option<String>)>,
+    pub pincode: String,
+    pub courier_request: Option<String>,
+    pub variants: Vec<Uuid>,
 }
 
 fn gst_json(g: &Gst) -> Value {
@@ -192,13 +247,24 @@ fn share(total: f64, weights: &[f64]) -> Vec<f64> {
 }
 
 pub async fn place_plan(tx: &WTx<'_>, input: &Value) -> Result<Plan, AnyErr> {
-    match plan(tx, input).await {
+    match plan(tx, input, None).await {
         Err(e) if e.to_string() == NOT_PORTED_SEGMENTS => Ok(Plan::Fallback("discount segments")),
         r => r,
     }
 }
 
-async fn plan(tx: &WTx<'_>, input: &Value) -> Result<Plan, AnyErr> {
+/// The plan and the facts placing it needs (place_write.rs), on the caller's transaction: the
+/// same steps and maths as `place_plan`, so the written order is exactly the planned one.
+pub async fn place_facts(tx: &WTx<'_>, input: &Value) -> Result<(Plan, Facts), AnyErr> {
+    let mut facts = Facts::default();
+    match plan(tx, input, Some(&mut facts)).await {
+        Err(e) if e.to_string() == NOT_PORTED_SEGMENTS => Ok((Plan::Fallback("discount segments"), facts)),
+        Err(e) => Err(e),
+        Ok(p) => Ok((p, facts)),
+    }
+}
+
+async fn plan(tx: &WTx<'_>, input: &Value, facts: Option<&mut Facts>) -> Result<Plan, AnyErr> {
     let Some(cart) = s(input, "cartId").and_then(|c| Uuid::parse_str(&c).ok()) else { return Ok(Plan::Fallback("no cart id")) };
     let provider = input.get("paymentProvider").cloned().unwrap_or(Value::Null);
     let Some(method) = s(&provider, "id") else { return Ok(Plan::Fallback("no payment provider")) };
@@ -651,7 +717,7 @@ async fn plan(tx: &WTx<'_>, input: &Value) -> Result<Plan, AnyErr> {
         Some(Routed::OutOfStock(v)) => return Ok(refused("OUT_OF_STOCK", json!({ "variantId": v.to_string() }))),
         Some(Routed::Parcels(p)) => p,
     };
-    let parcels = if draft.is_some() { vec![] } else { routed };
+    let parcels = if draft.is_some() { vec![] } else { routed.clone() };
 
     // ---- createOrder ----
     let market_id = match wanted_market {
@@ -691,31 +757,31 @@ async fn plan(tx: &WTx<'_>, input: &Value) -> Result<Plan, AnyErr> {
     let line_at = |key: &str| key.parse::<usize>().ok().and_then(|i| lines.get(i));
     let gross = |p: &super::split::RParcel| -> i64 { p.lines.iter().map(|(k, q)| q * line_at(k).map_or(0, |l| l.unit)).sum() };
     let parcel_gross: Vec<(Uuid, i64)> = parcels.iter().map(|p| (p.location, gross(p))).collect();
-    let (registration, origin_state) = tax_origin(tx, &parcel_gross, store_st.as_deref()).await?;
+    let origin = tax_origin(tx, &parcel_gross, store_st.as_deref()).await?;
+    let registration = origin.reg;
+    let origin_state = origin.state.clone();
     let reduction = discount + (-adjustment_paise).max(0);
     let mut parcel_json: Vec<Value> = Vec::new();
-    let tax: Gst = if parcels.is_empty() {
+    let mut parcel_money: Vec<Value> = Vec::new();
+    let full: OrderGst = if parcels.is_empty() {
         let ls: Vec<(f64, f64)> = lines.iter().map(|l| ((l.quantity * l.unit) as f64, rate_of(l))).collect();
-        compute_order_gst(&ls, total as f64, Some(reduction as f64), ship_to, origin_state.as_deref())
+        compute_order_gst_full(&ls, total as f64, Some(reduction as f64), ship_to, origin_state.as_deref())
     } else {
         let goods: Vec<f64> = parcels.iter().map(|p| gross(p).max(0) as f64).collect();
         let discounts = share(discount as f64, &goods);
         let adjustments = share(adjustment_paise as f64, &goods);
         let ships_share = share(shipping_paise as f64, &goods);
-        let mut sum = Gst::default();
+        let mut parts: Vec<OrderGst> = Vec::new();
         for (i, p) in parcels.iter().enumerate() {
-            let (reg, origin) = tax_origin(tx, &[(p.location, gross(p))], store_st.as_deref()).await?;
-            let composite = match reg {
+            let at = tax_origin(tx, &[(p.location, gross(p))], store_st.as_deref()).await?;
+            let composite = match at.reg {
                 Some(r) => !tx.query("select 1 from gst_registration where id = $1 and registration_type = 'composition'", &[&r]).await?.is_empty(),
                 None => false,
             };
             let pl: Vec<(f64, f64)> = p.lines.iter().filter_map(|(k, q)| line_at(k).map(|l| ((q * l.unit) as f64, if composite { 0.0 } else { rate_of(l) }))).collect();
             let ptotal = goods[i] - discounts[i] + adjustments[i] + ships_share[i];
-            let g = compute_order_gst(&pl, ptotal, Some(discounts[i] + (-adjustments[i]).max(0.0)), ship_to, origin.as_deref());
-            sum.tax += g.tax;
-            sum.cgst += g.cgst;
-            sum.sgst += g.sgst;
-            sum.igst += g.igst;
+            let pg = compute_order_gst_full(&pl, ptotal, Some(discounts[i] + (-adjustments[i]).max(0.0)), ship_to, at.state.as_deref());
+            let g = pg.g.clone();
             let mut pl_out: Vec<Value> =
                 p.lines.iter().filter_map(|(k, q)| line_at(k).map(|l| json!({ "variantId": l.variant.to_string(), "quantity": q }))).collect();
             pl_out.sort_by_key(|v| format!("{}:{}", v["variantId"], v["quantity"]));
@@ -729,12 +795,25 @@ async fn plan(tx: &WTx<'_>, input: &Value) -> Result<Plan, AnyErr> {
                 "shippingPaise": ships_share[i],
                 "totalPaise": ptotal,
                 "taxPaise": g.tax,
-                "gstRegistrationId": reg.or(registration).map(|u| u.to_string()),
+                "gstRegistrationId": at.reg.or(registration).map(|u| u.to_string()),
                 "lines": pl_out,
             }));
+            parcel_money.push(json!({
+                "subtotalPaise": jnum(goods[i]),
+                "discountPaise": jnum(discounts[i]),
+                "adjustmentPaise": jnum(adjustments[i]),
+                "shippingPaise": jnum(ships_share[i]),
+                "totalPaise": jnum(ptotal),
+                "taxPaise": jnum(g.tax),
+                "taxBreakdown": order_gst_json(&pg),
+                "taxOrigin": at.json(),
+                "gstRegistrationId": at.reg.map(|u| u.to_string()),
+            }));
+            parts.push(pg);
         }
-        sum
+        merge_order_gst(&parts)
     };
+    let tax: Gst = full.g.clone();
     let rate_id = shipping.as_ref().and_then(|o| o.get("rateId")).and_then(J::as_str).map(String::from);
     let shipping_rate_id = rate_id.filter(|r| !r.starts_with("local:") && !r.starts_with("pickup:")).map(|r| {
         let first = r.split('+').next().unwrap_or(&r).to_string();
@@ -810,6 +889,18 @@ async fn plan(tx: &WTx<'_>, input: &Value) -> Result<Plan, AnyErr> {
         }
     }
 
+    if let Some(f) = facts {
+        f.routed = routed;
+        f.parcel_money = parcel_money;
+        f.tax = order_gst_json(&full);
+        f.origin = origin.json();
+        f.shipping = shipping.as_ref().map(J::to_value);
+        f.applied = applied.clone();
+        f.contact = contact.clone();
+        f.pincode = pincode.clone();
+        f.courier_request = courier_request.clone();
+        f.variants = lines.iter().map(|l| l.variant).collect();
+    }
     let label = applied.as_ref().map(|a| a.label.clone());
     Ok(Plan::Answer(json!({
         "refused": Value::Null,

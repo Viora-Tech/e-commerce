@@ -623,6 +623,13 @@ mod tests {
         });
         let p = safe_parse(crate::zprog!("in_forms_custom_update"), &ok).ok().flatten().expect("parses");
         assert!(p["fields"][0].get("extra").is_none());
+        let mut limits = ok.clone();
+        limits["fields"][0] = json!({ "key": "f", "label": "F", "type": "file", "maxFiles": 5, "maxFileMb": 20 });
+        let lp = safe_parse(crate::zprog!("in_forms_custom_update"), &limits).ok().flatten().expect("parses");
+        assert_eq!(lp["fields"][0]["maxFiles"], json!(5));
+        assert_eq!(lp["fields"][0]["maxFileMb"], json!(20));
+        limits["fields"][0]["maxFiles"] = json!(11);
+        assert!(safe_parse(crate::zprog!("in_forms_custom_update"), &limits).ok().flatten().is_none());
         let mut bad_status = ok.clone();
         bad_status["status"] = json!("live");
         assert!(safe_parse(crate::zprog!("in_forms_custom_update"), &bad_status).ok().flatten().is_none());

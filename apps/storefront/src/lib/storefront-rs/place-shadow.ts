@@ -77,7 +77,7 @@ export function startPlaceShadow(input: PlaceOrderInput): Promise<ShadowAsk> | n
 }
 
 /** One row of the hand-back log, counted per day like `apps/storefront-rs/src/gaps.rs` does. */
-async function logRow(path: string, reason: string): Promise<void> {
+export async function logRow(path: string, reason: string): Promise<void> {
   await db()
     .insert(rustHandback)
     .values({

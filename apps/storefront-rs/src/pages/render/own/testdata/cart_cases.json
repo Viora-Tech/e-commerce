@@ -1,0 +1,567 @@
+[
+ {
+  "input": {
+   "lines": [
+    {
+     "id": "0190a1b2-0000-7000-8000-000000000001",
+     "variant": "0190a1b2-1111-7000-8000-000000000001",
+     "handle": "glasspad-1",
+     "title": "Glasspad 1",
+     "variantTitle": "Black / L",
+     "imageUrl": "https://cdn.example.com/p/1.png",
+     "imageVariants": {
+      "320": {
+       "webp": "https://cdn.example.com/p/1-320.webp"
+      },
+      "640": {
+       "webp": "https://cdn.example.com/p/1-640.webp"
+      }
+     },
+     "quantity": 1,
+     "unitPaise": 349900,
+     "available": 5,
+     "saleEnded": false,
+     "extra": null,
+     "listPaise": 349900
+    }
+   ],
+   "subtotalPaise": 349900,
+   "collections": "/collections",
+   "skipped": null,
+   "discount": null,
+   "totalPaise": 349900,
+   "shippingLabel": "Calculated at checkout",
+   "freeShippingPaise": null,
+   "orderNote": false,
+   "upi": null,
+   "paymentLabels": [
+    "UPI",
+    "Cards",
+    "Cash on delivery"
+   ],
+   "abroad": false,
+   "priceNote": "The price of this item has changed since you added it.",
+   "moneyFormat": null
+  },
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.example.com/p/1-640.webp\"/><section class=\"section-cart page-width\"><div class=\"cart-page__head\"><a href=\"/collections\" class=\"cart-page__back\" aria-label=\"Continue shopping\"><svg class=\"icon icon--chevron-down\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 10L12 15L17 10\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><h1 class=\"cart-page__title\">Cart<span class=\"cart-page__count\">1 item</span></h1></div><div class=\"cart-layout\"><div class=\"cart-layout__lines\"><ul class=\"cart-items__list\" aria-busy=\"false\"><li class=\"cart-line\"><a href=\"/products/glasspad-1\" class=\"cart-line__image-link\"><img class=\"cart-line__image\" src=\"https://cdn.example.com/p/1-640.webp\" alt=\"\" width=\"120\" height=\"120\"/></a><div class=\"cart-line__info\"><a href=\"/products/glasspad-1\" class=\"cart-line__title\">Glasspad 1</a><p class=\"cart-line__variant\">Black / L</p><div class=\"cart-line__actions\"><div class=\"quantity-input cart-line__quantity\"><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\" disabled=\"\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputMode=\"numeric\" aria-label=\"Quantity\" min=\"1\" max=\"5\" value=\"1\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"cart-line__remove\">Remove</button></div></div><span class=\"cart-line__total-price\">₹3,499</span></li></ul></div><aside class=\"cart-layout__summary\"><div class=\"cart-summary\"><h2 class=\"cart-summary__heading\">Order summary</h2><div class=\"discount-field\"><div class=\"discount-field__form\"><label class=\"field discount-field__input\"><span class=\"field__label text-small\">Discount code</span><input class=\"field__input\" placeholder=\"Enter code\" autoComplete=\"off\" autoCapitalize=\"characters\" data-pending-code=\"discount\" value=\"\"/></label><button type=\"button\" class=\"btn btn--secondary btn--small discount-field__apply\" disabled=\"\">Apply</button></div></div><div class=\"cart-summary__row\"><span>Subtotal</span><span>₹3,499</span></div><div class=\"cart-summary__row\"><span>Shipping</span><span>Calculated at checkout</span></div><div class=\"cart-summary__row cart-summary__row--total\"><span>Total</span><span>₹3,499</span></div><p class=\"text-caption\">Taxes included. Shipping calculated at checkout.</p><a href=\"/checkout/start\" class=\"btn btn--primary cart-summary__checkout\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><ul class=\"cart-summary__methods\" aria-label=\"Ways to pay\"><li class=\"cart-summary__method\">UPI</li><li class=\"cart-summary__method\">Cards</li><li class=\"cart-summary__method\">Cash on delivery</li></ul></div></aside></div><div class=\"cart-checkout-bar\" data-chat-tuck=\"\"><div class=\"cart-checkout-bar__total\"><span class=\"cart-checkout-bar__label\">Total</span><span class=\"cart-checkout-bar__amount\">₹3,499</span></div><a href=\"/checkout/start\" class=\"btn btn--primary cart-checkout-bar__button\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a></div></section>"
+ },
+ {
+  "input": {
+   "lines": [
+    {
+     "id": "0190a1b2-0000-7000-8000-000000000001",
+     "variant": "0190a1b2-1111-7000-8000-000000000001",
+     "handle": "glasspad-1",
+     "title": "Glasspad 1",
+     "variantTitle": "Black / L",
+     "imageUrl": "https://cdn.example.com/p/1.png",
+     "imageVariants": {
+      "320": {
+       "webp": "https://cdn.example.com/p/1-320.webp"
+      },
+      "640": {
+       "webp": "https://cdn.example.com/p/1-640.webp"
+      }
+     },
+     "quantity": 1,
+     "unitPaise": 349900,
+     "available": 5,
+     "saleEnded": false,
+     "extra": null,
+     "listPaise": 349900
+    }
+   ],
+   "subtotalPaise": 349900,
+   "collections": "/collections",
+   "skipped": null,
+   "discount": null,
+   "totalPaise": 349900,
+   "shippingLabel": "Calculated at checkout",
+   "freeShippingPaise": 499900,
+   "orderNote": false,
+   "upi": {
+    "totalPaise": 342900,
+    "savePaise": 7000
+   },
+   "paymentLabels": [
+    "UPI",
+    "Cards",
+    "Cash on delivery"
+   ],
+   "abroad": false,
+   "priceNote": "The price of this item has changed since you added it.",
+   "moneyFormat": null
+  },
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.example.com/p/1-640.webp\"/><section class=\"section-cart page-width\"><div class=\"cart-page__head\"><a href=\"/collections\" class=\"cart-page__back\" aria-label=\"Continue shopping\"><svg class=\"icon icon--chevron-down\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 10L12 15L17 10\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><h1 class=\"cart-page__title\">Cart<span class=\"cart-page__count\">1 item</span></h1></div><div class=\"cart-layout\"><div class=\"cart-layout__lines\"><ul class=\"cart-items__list\" aria-busy=\"false\"><li class=\"cart-line\"><a href=\"/products/glasspad-1\" class=\"cart-line__image-link\"><img class=\"cart-line__image\" src=\"https://cdn.example.com/p/1-640.webp\" alt=\"\" width=\"120\" height=\"120\"/></a><div class=\"cart-line__info\"><a href=\"/products/glasspad-1\" class=\"cart-line__title\">Glasspad 1</a><p class=\"cart-line__variant\">Black / L</p><div class=\"cart-line__actions\"><div class=\"quantity-input cart-line__quantity\"><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\" disabled=\"\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputMode=\"numeric\" aria-label=\"Quantity\" min=\"1\" max=\"5\" value=\"1\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"cart-line__remove\">Remove</button></div></div><span class=\"cart-line__total-price\">₹3,499</span></li></ul></div><aside class=\"cart-layout__summary\"><div class=\"cart-summary\"><h2 class=\"cart-summary__heading\">Order summary</h2><div class=\"discount-field\"><div class=\"discount-field__form\"><label class=\"field discount-field__input\"><span class=\"field__label text-small\">Discount code</span><input class=\"field__input\" placeholder=\"Enter code\" autoComplete=\"off\" autoCapitalize=\"characters\" data-pending-code=\"discount\" value=\"\"/></label><button type=\"button\" class=\"btn btn--secondary btn--small discount-field__apply\" disabled=\"\">Apply</button></div></div><div class=\"cart-summary__row\"><span>Subtotal</span><span>₹3,499</span></div><div class=\"cart-summary__row\"><span>Shipping</span><span>Calculated at checkout</span></div><div class=\"free-shipping\"><p class=\"free-shipping__text text-small\">Add ₹1,500 more for free shipping</p><progress class=\"free-shipping__bar\" max=\"100\" value=\"69.99399879975995\" aria-label=\"Progress towards free shipping\"></progress></div><div class=\"cart-summary__row cart-summary__row--total\"><span>Total</span><span>₹3,499</span></div><div class=\"cart-summary__upi\"><span>Pay<!-- --> <!-- -->₹3,429<!-- --> <!-- -->with UPI</span><span class=\"cart-summary__upi-save\">Save<!-- --> <!-- -->₹70</span></div><p class=\"text-caption\">Taxes included. Shipping calculated at checkout.</p><a href=\"/checkout/start\" class=\"btn btn--primary cart-summary__checkout\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><ul class=\"cart-summary__methods\" aria-label=\"Ways to pay\"><li class=\"cart-summary__method\">UPI</li><li class=\"cart-summary__method\">Cards</li><li class=\"cart-summary__method\">Cash on delivery</li></ul></div></aside></div><div class=\"cart-checkout-bar\" data-chat-tuck=\"\"><div class=\"cart-checkout-bar__total\"><span class=\"cart-checkout-bar__label\">Total</span><span class=\"cart-checkout-bar__amount\">₹3,499</span></div><a href=\"/checkout/start\" class=\"btn btn--primary cart-checkout-bar__button\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a></div></section>"
+ },
+ {
+  "input": {
+   "lines": [
+    {
+     "id": "0190a1b2-0000-7000-8000-000000000001",
+     "variant": "0190a1b2-1111-7000-8000-000000000001",
+     "handle": "glasspad-1",
+     "title": "Glasspad 1",
+     "variantTitle": "Black / L",
+     "imageUrl": "https://cdn.example.com/p/1.png",
+     "imageVariants": {
+      "320": {
+       "webp": "https://cdn.example.com/p/1-320.webp"
+      },
+      "640": {
+       "webp": "https://cdn.example.com/p/1-640.webp"
+      }
+     },
+     "quantity": 2,
+     "unitPaise": 349900,
+     "available": 5,
+     "saleEnded": false,
+     "extra": null,
+     "listPaise": 349900
+    },
+    {
+     "id": "0190a1b2-0000-7000-8000-000000000002",
+     "variant": "0190a1b2-1111-7000-8000-000000000002",
+     "handle": "glasspad-2",
+     "title": "Glasspad 2",
+     "variantTitle": "Default",
+     "imageUrl": null,
+     "imageVariants": null,
+     "quantity": 5,
+     "unitPaise": 349900,
+     "available": 5,
+     "saleEnded": false,
+     "extra": null,
+     "listPaise": 349900
+    }
+   ],
+   "subtotalPaise": 2449300,
+   "collections": "/collections",
+   "skipped": null,
+   "discount": {
+    "label": "GLIDE10",
+    "code": "GLIDE10",
+    "amountPaise": 69980,
+    "freeShipping": true,
+    "codeRejected": null,
+    "breaks": {
+     "0190a1b2-0000-7000-8000-000000000001": {
+      "items": 2,
+      "percent": 10,
+      "savedPaise": 69980,
+      "groupSavedPaise": 69980
+     }
+    },
+    "nudge": {
+     "needed": 1,
+     "product": "Glasspad 1",
+     "percent": 15,
+     "amountPaise": 157455,
+     "giftNeeded": null
+    }
+   },
+   "totalPaise": 2029420,
+   "shippingLabel": "Free",
+   "freeShippingPaise": null,
+   "orderNote": true,
+   "upi": null,
+   "paymentLabels": [
+    "UPI",
+    "Cards",
+    "Cash on delivery"
+   ],
+   "abroad": false,
+   "priceNote": "The price of this item has changed since you added it.",
+   "moneyFormat": null
+  },
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.example.com/p/1-640.webp\"/><section class=\"section-cart page-width\"><div class=\"cart-page__head\"><a href=\"/collections\" class=\"cart-page__back\" aria-label=\"Continue shopping\"><svg class=\"icon icon--chevron-down\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 10L12 15L17 10\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><h1 class=\"cart-page__title\">Cart<span class=\"cart-page__count\">7 items</span></h1></div><div class=\"cart-layout\"><div class=\"cart-layout__lines\"><p role=\"status\" class=\"rounded-(--radius-card,0.75rem) bg-[color-mix(in_srgb,var(--color-success,#1f7a3d)_12%,transparent)] px-4 py-2.5 text-center text-[0.875rem] leading-snug font-medium text-pretty mb-4!\">Add 1 more Glasspad 1 and save 15% (₹1,574.55 off)</p><ul class=\"cart-items__list\" aria-busy=\"false\"><li class=\"cart-line\"><a href=\"/products/glasspad-1\" class=\"cart-line__image-link\"><img class=\"cart-line__image\" src=\"https://cdn.example.com/p/1-640.webp\" alt=\"\" width=\"120\" height=\"120\"/></a><div class=\"cart-line__info\"><a href=\"/products/glasspad-1\" class=\"cart-line__title\">Glasspad 1</a><p class=\"cart-line__variant\">Black / L</p><span class=\"inline-flex w-fit max-w-full items-center rounded-full px-2 py-0.5 text-[0.75rem] leading-snug font-semibold tabular-nums bg-[color-mix(in_srgb,var(--color-success,#1f7a3d)_14%,transparent)] text-[color-mix(in_srgb,var(--color-success,#1f7a3d)_45%,currentColor)]\">2 items · Save 10%</span><div class=\"cart-line__actions\"><div class=\"quantity-input cart-line__quantity\"><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputMode=\"numeric\" aria-label=\"Quantity\" min=\"1\" max=\"5\" value=\"2\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"cart-line__remove\">Remove</button></div></div><span class=\"cart-line__total-price\"><span class=\"flex flex-col items-end gap-0.5\"><span>₹6,298.20</span><s class=\"text-[0.8125rem] font-normal opacity-70\"><span class=\"sr-only\">Usual price<!-- --> </span>₹6,998</s></span></span></li><li class=\"cart-line\"><a href=\"/products/glasspad-2\" class=\"cart-line__image-link\"><span class=\"cart-line__image\"></span></a><div class=\"cart-line__info\"><a href=\"/products/glasspad-2\" class=\"cart-line__title\">Glasspad 2</a><div class=\"cart-line__actions\"><div class=\"quantity-input cart-line__quantity\"><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputMode=\"numeric\" aria-label=\"Quantity\" min=\"1\" max=\"5\" value=\"5\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\" disabled=\"\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"cart-line__remove\">Remove</button></div></div><span class=\"cart-line__total-price\">₹17,495</span></li></ul></div><aside class=\"cart-layout__summary\"><div class=\"cart-summary\"><h2 class=\"cart-summary__heading\">Order summary</h2><div class=\"discount-field\"><div class=\"discount-field__chip text-small\"><span>GLIDE10 applied</span><button type=\"button\" class=\"discount-field__remove\">Remove</button></div></div><div class=\"cart-summary__row\"><span>Subtotal</span><span>₹24,493</span></div><div class=\"cart-summary__row cart-summary__row--discount\"><span>GLIDE10</span><span>−<!-- -->₹699.80</span></div><div class=\"cart-summary__row\"><span>Shipping</span><span>Free</span></div><div class=\"cart-summary__row cart-summary__row--total\"><span>Total</span><span>₹20,294.20</span></div><div class=\"field\"><label for=\"_R_aj_\" class=\"field__label\">Order note</label><textarea id=\"_R_aj_\" rows=\"2\" maxLength=\"500\" placeholder=\"Anything we should know about this order?\" class=\"field__input h-auto! resize-none py-2\"></textarea></div><p class=\"text-caption\">Taxes included. Shipping calculated at checkout.</p><a href=\"/checkout/start\" class=\"btn btn--primary cart-summary__checkout\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><ul class=\"cart-summary__methods\" aria-label=\"Ways to pay\"><li class=\"cart-summary__method\">UPI</li><li class=\"cart-summary__method\">Cards</li><li class=\"cart-summary__method\">Cash on delivery</li></ul></div></aside></div><div class=\"cart-checkout-bar\" data-chat-tuck=\"\"><div class=\"cart-checkout-bar__total\"><span class=\"cart-checkout-bar__label\">Total</span><span class=\"cart-checkout-bar__amount\">₹20,294.20</span></div><a href=\"/checkout/start\" class=\"btn btn--primary cart-checkout-bar__button\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a></div></section>"
+ },
+ {
+  "input": {
+   "lines": [
+    {
+     "id": "0190a1b2-0000-7000-8000-000000000001",
+     "variant": "0190a1b2-1111-7000-8000-000000000001",
+     "handle": "glasspad-1",
+     "title": "Glasspad 1",
+     "variantTitle": "Black / L",
+     "imageUrl": "https://cdn.example.com/p/1.png",
+     "imageVariants": {
+      "320": {
+       "webp": "https://cdn.example.com/p/1-320.webp"
+      },
+      "640": {
+       "webp": "https://cdn.example.com/p/1-640.webp"
+      }
+     },
+     "quantity": 3,
+     "unitPaise": 349900,
+     "available": 5,
+     "saleEnded": true,
+     "extra": null,
+     "listPaise": 349900
+    },
+    {
+     "id": "0190a1b2-0000-7000-8000-000000000002",
+     "variant": "0190a1b2-1111-7000-8000-000000000002",
+     "handle": "glasspad-2",
+     "title": "Glasspad 2",
+     "variantTitle": "Black / L",
+     "imageUrl": "https://cdn.example.com/p/2.png",
+     "imageVariants": {
+      "320": {
+       "webp": "https://cdn.example.com/p/2-320.webp"
+      },
+      "640": {
+       "webp": "https://cdn.example.com/p/2-640.webp"
+      }
+     },
+     "quantity": 1,
+     "unitPaise": 0,
+     "available": 5,
+     "saleEnded": false,
+     "extra": "gift",
+     "listPaise": 99900
+    },
+    {
+     "id": "0190a1b2-0000-7000-8000-000000000003",
+     "variant": "0190a1b2-1111-7000-8000-000000000003",
+     "handle": "glasspad-3",
+     "title": "Glasspad 3",
+     "variantTitle": "Black / L",
+     "imageUrl": "https://cdn.example.com/p/3.png",
+     "imageVariants": {
+      "320": {
+       "webp": "https://cdn.example.com/p/3-320.webp"
+      },
+      "640": {
+       "webp": "https://cdn.example.com/p/3-640.webp"
+      }
+     },
+     "quantity": 2,
+     "unitPaise": 79900,
+     "available": 5,
+     "saleEnded": false,
+     "extra": "addon",
+     "listPaise": 99900
+    },
+    {
+     "id": "0190a1b2-0000-7000-8000-000000000004",
+     "variant": "0190a1b2-1111-7000-8000-000000000004",
+     "handle": "glasspad-4",
+     "title": "Glasspad 4",
+     "variantTitle": "Black / L",
+     "imageUrl": "https://cdn.example.com/p/4.png",
+     "imageVariants": {
+      "320": {
+       "webp": "https://cdn.example.com/p/4-320.webp"
+      },
+      "640": {
+       "webp": "https://cdn.example.com/p/4-640.webp"
+      }
+     },
+     "quantity": 1,
+     "unitPaise": 99900,
+     "available": 5,
+     "saleEnded": false,
+     "extra": "addon",
+     "listPaise": 99900
+    }
+   ],
+   "subtotalPaise": 1309400,
+   "collections": "/collections",
+   "skipped": null,
+   "discount": {
+    "label": "Buy more, save more",
+    "code": null,
+    "amountPaise": 104970,
+    "freeShipping": false,
+    "codeRejected": null,
+    "breaks": {
+     "0190a1b2-0000-7000-8000-000000000001": {
+      "items": 3,
+      "percent": null,
+      "savedPaise": 104970,
+      "groupSavedPaise": 104970
+     }
+    },
+    "nudge": {
+     "needed": 1,
+     "product": null,
+     "percent": null,
+     "amountPaise": 50000,
+     "giftNeeded": 2
+    }
+   },
+   "totalPaise": 1203530,
+   "shippingLabel": "Calculated at checkout",
+   "freeShippingPaise": 999900,
+   "orderNote": false,
+   "upi": null,
+   "paymentLabels": [
+    "UPI",
+    "Cards",
+    "Cash on delivery"
+   ],
+   "abroad": false,
+   "priceNote": "The price of this item has changed since you added it.",
+   "moneyFormat": "Rs. {{amount}}"
+  },
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.example.com/p/1-640.webp\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.example.com/p/2-640.webp\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.example.com/p/3-640.webp\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.example.com/p/4-640.webp\"/><section class=\"section-cart page-width\"><div class=\"cart-page__head\"><a href=\"/collections\" class=\"cart-page__back\" aria-label=\"Continue shopping\"><svg class=\"icon icon--chevron-down\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 10L12 15L17 10\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><h1 class=\"cart-page__title\">Cart<span class=\"cart-page__count\">7 items</span></h1></div><div class=\"cart-layout\"><div class=\"cart-layout__lines\"><p role=\"status\" class=\"rounded-(--radius-card,0.75rem) bg-[color-mix(in_srgb,var(--color-success,#1f7a3d)_12%,transparent)] px-4 py-2.5 text-center text-[0.875rem] leading-snug font-medium text-pretty mb-4!\">Add 1 more and save Rs. 500.00<span class=\"block\">Add 2 more to get your free gift</span></p><ul class=\"cart-items__list\" aria-busy=\"false\"><li class=\"cart-line\"><a href=\"/products/glasspad-1\" class=\"cart-line__image-link\"><img class=\"cart-line__image\" src=\"https://cdn.example.com/p/1-640.webp\" alt=\"\" width=\"120\" height=\"120\"/></a><div class=\"cart-line__info\"><a href=\"/products/glasspad-1\" class=\"cart-line__title\">Glasspad 1</a><p class=\"cart-line__variant\">Black / L</p><span class=\"inline-flex w-fit max-w-full items-center rounded-full px-2 py-0.5 text-[0.75rem] leading-snug font-semibold tabular-nums bg-[color-mix(in_srgb,var(--color-success,#1f7a3d)_14%,transparent)] text-[color-mix(in_srgb,var(--color-success,#1f7a3d)_45%,currentColor)]\">3 items · Save Rs. 1,049.70</span><p class=\"cart-line__preorder-note\" role=\"status\">The price of this item has changed since you added it.</p><div class=\"cart-line__actions\"><div class=\"quantity-input cart-line__quantity\"><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputMode=\"numeric\" aria-label=\"Quantity\" min=\"1\" max=\"5\" value=\"3\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"cart-line__remove\">Remove</button></div></div><span class=\"cart-line__total-price\"><span class=\"flex flex-col items-end gap-0.5\"><span>Rs. 9,447.30</span><s class=\"text-[0.8125rem] font-normal opacity-70\"><span class=\"sr-only\">Usual price<!-- --> </span>Rs. 10,497.00</s></span></span></li><li class=\"cart-line\"><a href=\"/products/glasspad-2\" class=\"cart-line__image-link\"><img class=\"cart-line__image\" src=\"https://cdn.example.com/p/2-640.webp\" alt=\"\" width=\"120\" height=\"120\"/></a><div class=\"cart-line__info\"><a href=\"/products/glasspad-2\" class=\"cart-line__title\">Glasspad 2</a><p class=\"cart-line__variant\">Black / L</p><span class=\"flex flex-col gap-0.5\"><span class=\"inline-flex w-fit max-w-full items-center rounded-full px-2 py-0.5 text-[0.75rem] leading-snug font-semibold tabular-nums bg-[color-mix(in_srgb,var(--color-primary,#7c3aed)_18%,transparent)] text-[color-mix(in_srgb,var(--color-primary,#7c3aed)_55%,currentColor)]\">Free gift</span><span class=\"text-[0.75rem] opacity-70\">Goes away if you drop below the tier</span></span><div class=\"cart-line__actions\"><div class=\"quantity-input cart-line__quantity\"><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\" disabled=\"\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputMode=\"numeric\" aria-label=\"Quantity\" min=\"1\" max=\"1\" value=\"1\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\" disabled=\"\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"cart-line__remove\">Remove</button></div></div><span class=\"cart-line__total-price\"><span class=\"flex flex-col items-end gap-0.5\"><span class=\"uppercase\">Free</span><s class=\"text-[0.8125rem] font-normal opacity-70\"><span class=\"sr-only\">Usual price<!-- --> </span>Rs. 999.00</s></span></span></li><li class=\"cart-line\"><a href=\"/products/glasspad-3\" class=\"cart-line__image-link\"><img class=\"cart-line__image\" src=\"https://cdn.example.com/p/3-640.webp\" alt=\"\" width=\"120\" height=\"120\"/></a><div class=\"cart-line__info\"><a href=\"/products/glasspad-3\" class=\"cart-line__title\">Glasspad 3</a><p class=\"cart-line__variant\">Black / L</p><span class=\"flex flex-col gap-0.5\"><span class=\"inline-flex w-fit max-w-full items-center rounded-full px-2 py-0.5 text-[0.75rem] leading-snug font-semibold tabular-nums bg-[color-mix(in_srgb,var(--color-primary,#7c3aed)_18%,transparent)] text-[color-mix(in_srgb,var(--color-primary,#7c3aed)_55%,currentColor)]\">Add-on price</span></span><div class=\"cart-line__actions\"><div class=\"quantity-input cart-line__quantity\"><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputMode=\"numeric\" aria-label=\"Quantity\" min=\"1\" max=\"2\" value=\"2\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\" disabled=\"\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"cart-line__remove\">Remove</button></div></div><span class=\"cart-line__total-price\"><span class=\"flex flex-col items-end gap-0.5\"><span>Rs. 1,598.00</span><s class=\"text-[0.8125rem] font-normal opacity-70\"><span class=\"sr-only\">Usual price<!-- --> </span>Rs. 1,998.00</s></span></span></li><li class=\"cart-line\"><a href=\"/products/glasspad-4\" class=\"cart-line__image-link\"><img class=\"cart-line__image\" src=\"https://cdn.example.com/p/4-640.webp\" alt=\"\" width=\"120\" height=\"120\"/></a><div class=\"cart-line__info\"><a href=\"/products/glasspad-4\" class=\"cart-line__title\">Glasspad 4</a><p class=\"cart-line__variant\">Black / L</p><span class=\"flex flex-col gap-0.5\"><span class=\"inline-flex w-fit max-w-full items-center rounded-full px-2 py-0.5 text-[0.75rem] leading-snug font-semibold tabular-nums bg-[color-mix(in_srgb,var(--color-primary,#7c3aed)_18%,transparent)] text-[color-mix(in_srgb,var(--color-primary,#7c3aed)_55%,currentColor)]\">Add-on price</span></span><div class=\"cart-line__actions\"><div class=\"quantity-input cart-line__quantity\"><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\" disabled=\"\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputMode=\"numeric\" aria-label=\"Quantity\" min=\"1\" max=\"1\" value=\"1\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\" disabled=\"\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"cart-line__remove\">Remove</button></div></div><span class=\"cart-line__total-price\"><span class=\"flex flex-col items-end gap-0.5\"><span>Rs. 999.00</span></span></span></li></ul></div><aside class=\"cart-layout__summary\"><div class=\"cart-summary\"><h2 class=\"cart-summary__heading\">Order summary</h2><div class=\"discount-field\"><div class=\"discount-field__chip text-small\"><span>Offer applied</span></div><div class=\"discount-field__form\"><label class=\"field discount-field__input\"><span class=\"field__label text-small\">Discount code</span><input class=\"field__input\" placeholder=\"Enter code\" autoComplete=\"off\" autoCapitalize=\"characters\" data-pending-code=\"discount\" value=\"\"/></label><button type=\"button\" class=\"btn btn--secondary btn--small discount-field__apply\" disabled=\"\">Apply</button></div></div><div class=\"cart-summary__row\"><span>Subtotal</span><span>Rs. 13,094.00</span></div><div class=\"cart-summary__row cart-summary__row--discount\"><span>Buy more, save more</span><span>−<!-- -->Rs. 1,049.70</span></div><div class=\"cart-summary__row\"><span>Shipping</span><span>Calculated at checkout</span></div><div class=\"free-shipping\"><p class=\"free-shipping__text text-small\">Your order ships free</p><progress class=\"free-shipping__bar\" max=\"100\" value=\"100\" aria-label=\"Progress towards free shipping\"></progress></div><div class=\"cart-summary__row cart-summary__row--total\"><span>Total</span><span>Rs. 12,035.30</span></div><p class=\"text-caption\">Taxes included. Shipping calculated at checkout.</p><a href=\"/checkout/start\" class=\"btn btn--primary cart-summary__checkout\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><ul class=\"cart-summary__methods\" aria-label=\"Ways to pay\"><li class=\"cart-summary__method\">UPI</li><li class=\"cart-summary__method\">Cards</li><li class=\"cart-summary__method\">Cash on delivery</li></ul></div></aside></div><div class=\"cart-checkout-bar\" data-chat-tuck=\"\"><div class=\"cart-checkout-bar__total\"><span class=\"cart-checkout-bar__label\">Total</span><span class=\"cart-checkout-bar__amount\">Rs. 12,035.30</span></div><a href=\"/checkout/start\" class=\"btn btn--primary cart-checkout-bar__button\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a></div></section>"
+ },
+ {
+  "input": {
+   "lines": [
+    {
+     "id": "0190a1b2-0000-7000-8000-000000000001",
+     "variant": "0190a1b2-1111-7000-8000-000000000001",
+     "handle": "pad-x",
+     "title": "Pad & \"Mouse\" <x>",
+     "variantTitle": "Black / L",
+     "imageUrl": "https://cdn.example.com/a.png?w=1&h=2",
+     "imageVariants": null,
+     "quantity": 1,
+     "unitPaise": 349900,
+     "available": 5,
+     "saleEnded": true,
+     "extra": null,
+     "listPaise": 349900
+    }
+   ],
+   "subtotalPaise": 349900,
+   "collections": "/collections",
+   "skipped": {
+    "titles": [
+     "Wraith \"Pro\" & <Mini>",
+     "Kunai's pad"
+    ],
+    "more": 2
+   },
+   "discount": {
+    "label": "",
+    "code": null,
+    "amountPaise": 0,
+    "freeShipping": false,
+    "codeRejected": "min_subtotal",
+    "nudge": null
+   },
+   "totalPaise": 349900,
+   "shippingLabel": "Calculated at checkout",
+   "freeShippingPaise": null,
+   "orderNote": false,
+   "upi": null,
+   "paymentLabels": [
+    "Cards",
+    "UPI for Indian addresses"
+   ],
+   "abroad": true,
+   "priceNote": "आपके जोड़ने के बाद इस सामान की कीमत बदल गई है।",
+   "moneyFormat": null
+  },
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.example.com/a.png?w=1&amp;h=2\"/><section class=\"section-cart page-width\"><div class=\"cart-page__head\"><a href=\"/collections\" class=\"cart-page__back\" aria-label=\"Continue shopping\"><svg class=\"icon icon--chevron-down\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 10L12 15L17 10\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><h1 class=\"cart-page__title\">Cart<span class=\"cart-page__count\">1 item</span></h1></div><div role=\"status\" class=\"mb-6 flex flex-col gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-4\"><p class=\"text-body\">Some items from your order could not be added, as they are sold out or no longer sold here:</p><ul class=\"list-disc pl-5 text-small text-muted\"><li>Wraith &quot;Pro&quot; &amp; &lt;Mini&gt;</li><li>Kunai&#x27;s pad</li><li>and 2 more</li></ul></div><div class=\"cart-layout\"><div class=\"cart-layout__lines\"><ul class=\"cart-items__list\" aria-busy=\"false\"><li class=\"cart-line\"><a href=\"/products/pad-x\" class=\"cart-line__image-link\"><img class=\"cart-line__image\" src=\"https://cdn.example.com/a.png?w=1&amp;h=2\" alt=\"\" width=\"120\" height=\"120\"/></a><div class=\"cart-line__info\"><a href=\"/products/pad-x\" class=\"cart-line__title\">Pad &amp; &quot;Mouse&quot; &lt;x&gt;</a><p class=\"cart-line__variant\">Black / L</p><p class=\"cart-line__preorder-note\" role=\"status\">आपके जोड़ने के बाद इस सामान की कीमत बदल गई है।</p><div class=\"cart-line__actions\"><div class=\"quantity-input cart-line__quantity\"><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\" disabled=\"\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputMode=\"numeric\" aria-label=\"Quantity\" min=\"1\" max=\"5\" value=\"1\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"cart-line__remove\">Remove</button></div></div><span class=\"cart-line__total-price\">₹3,499</span></li></ul></div><aside class=\"cart-layout__summary\"><div class=\"cart-summary\"><h2 class=\"cart-summary__heading\">Order summary</h2><div class=\"discount-field\"><div class=\"discount-field__form\"><label class=\"field discount-field__input\"><span class=\"field__label text-small\">Discount code</span><input class=\"field__input\" placeholder=\"Enter code\" autoComplete=\"off\" autoCapitalize=\"characters\" data-pending-code=\"discount\" value=\"\"/></label><button type=\"button\" class=\"btn btn--secondary btn--small discount-field__apply\" disabled=\"\">Apply</button></div><p class=\"discount-field__error text-small\" role=\"status\">Your order is below the minimum for that code.</p></div><div class=\"cart-summary__row\"><span>Subtotal</span><span>₹3,499</span></div><div class=\"cart-summary__row\"><span>Shipping</span><span>Calculated at checkout</span></div><div class=\"cart-summary__row cart-summary__row--total\"><span>Total</span><span>₹3,499</span></div><p class=\"text-caption\">Shipping calculated at checkout.</p><a href=\"/checkout/start\" class=\"btn btn--primary cart-summary__checkout\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><ul class=\"cart-summary__methods\" aria-label=\"Ways to pay\"><li class=\"cart-summary__method\">Cards</li><li class=\"cart-summary__method\">UPI for Indian addresses</li></ul></div></aside></div><div class=\"cart-checkout-bar\" data-chat-tuck=\"\"><div class=\"cart-checkout-bar__total\"><span class=\"cart-checkout-bar__label\">Total</span><span class=\"cart-checkout-bar__amount\">₹3,499</span></div><a href=\"/checkout/start\" class=\"btn btn--primary cart-checkout-bar__button\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a></div></section>"
+ },
+ {
+  "input": {
+   "lines": [
+    {
+     "id": "0190a1b2-0000-7000-8000-000000000001",
+     "variant": "0190a1b2-1111-7000-8000-000000000001",
+     "handle": "glasspad-1",
+     "title": "Glasspad 1",
+     "variantTitle": "Black / L",
+     "imageUrl": "https://cdn.example.com/p/1.png",
+     "imageVariants": {
+      "1280": {
+       "webp": "https://cdn.example.com/big.webp"
+      }
+     },
+     "quantity": 1,
+     "unitPaise": 349900,
+     "available": 999,
+     "saleEnded": false,
+     "extra": null,
+     "listPaise": 349900
+    }
+   ],
+   "subtotalPaise": 349900,
+   "collections": "/collections",
+   "skipped": null,
+   "discount": {
+    "label": "",
+    "code": null,
+    "amountPaise": 0,
+    "freeShipping": false,
+    "codeRejected": null,
+    "nudge": {
+     "needed": 0,
+     "product": null,
+     "percent": null,
+     "amountPaise": 0,
+     "giftNeeded": 1
+    }
+   },
+   "totalPaise": 349900,
+   "shippingLabel": "Free",
+   "freeShippingPaise": 100000,
+   "orderNote": false,
+   "upi": null,
+   "paymentLabels": [
+    "UPI",
+    "Cards",
+    "Cash on delivery"
+   ],
+   "abroad": false,
+   "priceNote": "The price of this item has changed since you added it.",
+   "moneyFormat": null
+  },
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.example.com/big.webp\"/><section class=\"section-cart page-width\"><div class=\"cart-page__head\"><a href=\"/collections\" class=\"cart-page__back\" aria-label=\"Continue shopping\"><svg class=\"icon icon--chevron-down\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 10L12 15L17 10\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><h1 class=\"cart-page__title\">Cart<span class=\"cart-page__count\">1 item</span></h1></div><div class=\"cart-layout\"><div class=\"cart-layout__lines\"><p role=\"status\" class=\"rounded-(--radius-card,0.75rem) bg-[color-mix(in_srgb,var(--color-success,#1f7a3d)_12%,transparent)] px-4 py-2.5 text-center text-[0.875rem] leading-snug font-medium text-pretty mb-4!\"><span class=\"block\">Add 1 more to get your free gift</span></p><ul class=\"cart-items__list\" aria-busy=\"false\"><li class=\"cart-line\"><a href=\"/products/glasspad-1\" class=\"cart-line__image-link\"><img class=\"cart-line__image\" src=\"https://cdn.example.com/big.webp\" alt=\"\" width=\"120\" height=\"120\"/></a><div class=\"cart-line__info\"><a href=\"/products/glasspad-1\" class=\"cart-line__title\">Glasspad 1</a><p class=\"cart-line__variant\">Black / L</p><div class=\"cart-line__actions\"><div class=\"quantity-input cart-line__quantity\"><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\" disabled=\"\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputMode=\"numeric\" aria-label=\"Quantity\" min=\"1\" max=\"999\" value=\"1\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"cart-line__remove\">Remove</button></div></div><span class=\"cart-line__total-price\">₹3,499</span></li></ul></div><aside class=\"cart-layout__summary\"><div class=\"cart-summary\"><h2 class=\"cart-summary__heading\">Order summary</h2><div class=\"discount-field\"><div class=\"discount-field__form\"><label class=\"field discount-field__input\"><span class=\"field__label text-small\">Discount code</span><input class=\"field__input\" placeholder=\"Enter code\" autoComplete=\"off\" autoCapitalize=\"characters\" data-pending-code=\"discount\" value=\"\"/></label><button type=\"button\" class=\"btn btn--secondary btn--small discount-field__apply\" disabled=\"\">Apply</button></div></div><div class=\"cart-summary__row\"><span>Subtotal</span><span>₹3,499</span></div><div class=\"cart-summary__row\"><span>Shipping</span><span>Free</span></div><div class=\"free-shipping\"><p class=\"free-shipping__text text-small\">Your order ships free</p><progress class=\"free-shipping__bar\" max=\"100\" value=\"100\" aria-label=\"Progress towards free shipping\"></progress></div><div class=\"cart-summary__row cart-summary__row--total\"><span>Total</span><span>₹3,499</span></div><p class=\"text-caption\">Taxes included. Shipping calculated at checkout.</p><a href=\"/checkout/start\" class=\"btn btn--primary cart-summary__checkout\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><ul class=\"cart-summary__methods\" aria-label=\"Ways to pay\"><li class=\"cart-summary__method\">UPI</li><li class=\"cart-summary__method\">Cards</li><li class=\"cart-summary__method\">Cash on delivery</li></ul></div></aside></div><div class=\"cart-checkout-bar\" data-chat-tuck=\"\"><div class=\"cart-checkout-bar__total\"><span class=\"cart-checkout-bar__label\">Total</span><span class=\"cart-checkout-bar__amount\">₹3,499</span></div><a href=\"/checkout/start\" class=\"btn btn--primary cart-checkout-bar__button\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a></div></section>"
+ },
+ {
+  "input": {
+   "lines": [
+    {
+     "id": "0190a1b2-0000-7000-8000-000000000001",
+     "variant": "0190a1b2-1111-7000-8000-000000000001",
+     "handle": "glasspad-1",
+     "title": "Glasspad 1",
+     "variantTitle": "Black / L",
+     "imageUrl": "https://cdn.example.com/p/1.png",
+     "imageVariants": {
+      "320": {
+       "webp": "https://cdn.example.com/p/1-320.webp"
+      },
+      "640": {
+       "webp": "https://cdn.example.com/p/1-640.webp"
+      }
+     },
+     "quantity": 2,
+     "unitPaise": 349900,
+     "available": 1,
+     "saleEnded": false,
+     "extra": null,
+     "listPaise": 349900
+    },
+    {
+     "id": "0190a1b2-0000-7000-8000-000000000002",
+     "variant": "0190a1b2-1111-7000-8000-000000000002",
+     "handle": "glasspad-2",
+     "title": "Glasspad 2",
+     "variantTitle": "Black / L",
+     "imageUrl": "https://cdn.example.com/p/2.png",
+     "imageVariants": {
+      "320": {
+       "webp": "https://cdn.example.com/p/2-320.webp"
+      },
+      "640": {
+       "webp": "https://cdn.example.com/p/2-640.webp"
+      }
+     },
+     "quantity": 1,
+     "unitPaise": 349900,
+     "available": 0,
+     "saleEnded": false,
+     "extra": null,
+     "listPaise": 349900
+    }
+   ],
+   "subtotalPaise": 1049700,
+   "collections": "/collections",
+   "skipped": {
+    "titles": [
+     "Only one"
+    ],
+    "more": 0
+   },
+   "discount": {
+    "label": "FREESHIP",
+    "code": "FREESHIP",
+    "amountPaise": 0,
+    "freeShipping": true,
+    "codeRejected": null
+   },
+   "totalPaise": 1049700,
+   "shippingLabel": "Free",
+   "freeShippingPaise": null,
+   "orderNote": false,
+   "upi": null,
+   "paymentLabels": [
+    "UPI",
+    "Cards",
+    "Cash on delivery"
+   ],
+   "abroad": false,
+   "priceNote": "The price of this item has changed since you added it.",
+   "moneyFormat": "₹{{amount_no_decimals}}"
+  },
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.example.com/p/1-640.webp\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.example.com/p/2-640.webp\"/><section class=\"section-cart page-width\"><div class=\"cart-page__head\"><a href=\"/collections\" class=\"cart-page__back\" aria-label=\"Continue shopping\"><svg class=\"icon icon--chevron-down\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 10L12 15L17 10\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><h1 class=\"cart-page__title\">Cart<span class=\"cart-page__count\">3 items</span></h1></div><div role=\"status\" class=\"mb-6 flex flex-col gap-2 rounded-[var(--radius-card)] border border-line bg-surface p-4\"><p class=\"text-body\">Some items from your order could not be added, as they are sold out or no longer sold here:</p><ul class=\"list-disc pl-5 text-small text-muted\"><li>Only one</li></ul></div><div class=\"cart-layout\"><div class=\"cart-layout__lines\"><ul class=\"cart-items__list\" aria-busy=\"false\"><li class=\"cart-line\"><a href=\"/products/glasspad-1\" class=\"cart-line__image-link\"><img class=\"cart-line__image\" src=\"https://cdn.example.com/p/1-640.webp\" alt=\"\" width=\"120\" height=\"120\"/></a><div class=\"cart-line__info\"><a href=\"/products/glasspad-1\" class=\"cart-line__title\">Glasspad 1</a><p class=\"cart-line__variant\">Black / L</p><div class=\"cart-line__actions\"><div class=\"quantity-input cart-line__quantity\"><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputMode=\"numeric\" aria-label=\"Quantity\" min=\"1\" max=\"1\" value=\"2\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\" disabled=\"\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"cart-line__remove\">Remove</button></div></div><span class=\"cart-line__total-price\">₹6,998</span></li><li class=\"cart-line\"><a href=\"/products/glasspad-2\" class=\"cart-line__image-link\"><img class=\"cart-line__image\" src=\"https://cdn.example.com/p/2-640.webp\" alt=\"\" width=\"120\" height=\"120\"/></a><div class=\"cart-line__info\"><a href=\"/products/glasspad-2\" class=\"cart-line__title\">Glasspad 2</a><p class=\"cart-line__variant\">Black / L</p><div class=\"cart-line__actions\"><div class=\"quantity-input cart-line__quantity\"><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\" disabled=\"\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputMode=\"numeric\" aria-label=\"Quantity\" min=\"1\" max=\"0\" value=\"1\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\" disabled=\"\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"cart-line__remove\">Remove</button></div></div><span class=\"cart-line__total-price\">₹3,499</span></li></ul></div><aside class=\"cart-layout__summary\"><div class=\"cart-summary\"><h2 class=\"cart-summary__heading\">Order summary</h2><div class=\"discount-field\"><div class=\"discount-field__chip text-small\"><span>FREESHIP applied</span><button type=\"button\" class=\"discount-field__remove\">Remove</button></div></div><div class=\"cart-summary__row\"><span>Subtotal</span><span>₹10,497</span></div><div class=\"cart-summary__row\"><span>Shipping</span><span>Free</span></div><div class=\"cart-summary__row cart-summary__row--total\"><span>Total</span><span>₹10,497</span></div><p class=\"text-caption\">Taxes included. Shipping calculated at checkout.</p><a href=\"/checkout/start\" class=\"btn btn--primary cart-summary__checkout\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><ul class=\"cart-summary__methods\" aria-label=\"Ways to pay\"><li class=\"cart-summary__method\">UPI</li><li class=\"cart-summary__method\">Cards</li><li class=\"cart-summary__method\">Cash on delivery</li></ul></div></aside></div><div class=\"cart-checkout-bar\" data-chat-tuck=\"\"><div class=\"cart-checkout-bar__total\"><span class=\"cart-checkout-bar__label\">Total</span><span class=\"cart-checkout-bar__amount\">₹10,497</span></div><a href=\"/checkout/start\" class=\"btn btn--primary cart-checkout-bar__button\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a></div></section>"
+ },
+ {
+  "input": {
+   "lines": [
+    {
+     "id": "0190a1b2-0000-7000-8000-000000000001",
+     "variant": "0190a1b2-1111-7000-8000-000000000001",
+     "handle": "glasspad-1",
+     "title": "Glasspad 1",
+     "variantTitle": "Black / L",
+     "imageUrl": "https://cdn.example.com/p/1.png",
+     "imageVariants": {
+      "320": {
+       "webp": "https://cdn.example.com/p/1-320.webp"
+      },
+      "640": {
+       "webp": "https://cdn.example.com/p/1-640.webp"
+      }
+     },
+     "quantity": 1,
+     "unitPaise": 349900,
+     "available": 5,
+     "saleEnded": false,
+     "extra": null,
+     "listPaise": 349900
+    }
+   ],
+   "subtotalPaise": 349900,
+   "collections": "/collections",
+   "skipped": null,
+   "discount": {
+    "label": "Glide 12.5",
+    "code": "HALF",
+    "amountPaise": 43737,
+    "freeShipping": false,
+    "codeRejected": null,
+    "breaks": {
+     "0190a1b2-0000-7000-8000-000000000001": {
+      "items": 4,
+      "percent": 12.5,
+      "savedPaise": 43737,
+      "groupSavedPaise": 87475
+     }
+    },
+    "nudge": {
+     "needed": 2,
+     "product": "Glasspad 1",
+     "percent": 12.5,
+     "amountPaise": 87475
+    }
+   },
+   "totalPaise": 306163,
+   "shippingLabel": "Calculated at checkout",
+   "freeShippingPaise": 0,
+   "orderNote": false,
+   "upi": {
+    "totalPaise": 300000,
+    "savePaise": 6163
+   },
+   "paymentLabels": [
+    "UPI",
+    "Cards",
+    "Cash on delivery"
+   ],
+   "abroad": false,
+   "priceNote": "The price of this item has changed since you added it.",
+   "moneyFormat": null
+  },
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.example.com/p/1-640.webp\"/><section class=\"section-cart page-width\"><div class=\"cart-page__head\"><a href=\"/collections\" class=\"cart-page__back\" aria-label=\"Continue shopping\"><svg class=\"icon icon--chevron-down\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M7 10L12 15L17 10\" stroke=\"currentColor\" stroke-width=\"2.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><h1 class=\"cart-page__title\">Cart<span class=\"cart-page__count\">1 item</span></h1></div><div class=\"cart-layout\"><div class=\"cart-layout__lines\"><p role=\"status\" class=\"rounded-(--radius-card,0.75rem) bg-[color-mix(in_srgb,var(--color-success,#1f7a3d)_12%,transparent)] px-4 py-2.5 text-center text-[0.875rem] leading-snug font-medium text-pretty mb-4!\">Add 2 more Glasspad 1 and save 12.5% (₹874.75 off)</p><ul class=\"cart-items__list\" aria-busy=\"false\"><li class=\"cart-line\"><a href=\"/products/glasspad-1\" class=\"cart-line__image-link\"><img class=\"cart-line__image\" src=\"https://cdn.example.com/p/1-640.webp\" alt=\"\" width=\"120\" height=\"120\"/></a><div class=\"cart-line__info\"><a href=\"/products/glasspad-1\" class=\"cart-line__title\">Glasspad 1</a><p class=\"cart-line__variant\">Black / L</p><span class=\"inline-flex w-fit max-w-full items-center rounded-full px-2 py-0.5 text-[0.75rem] leading-snug font-semibold tabular-nums bg-[color-mix(in_srgb,var(--color-success,#1f7a3d)_14%,transparent)] text-[color-mix(in_srgb,var(--color-success,#1f7a3d)_45%,currentColor)]\">4 items · Save 12.5%</span><div class=\"cart-line__actions\"><div class=\"quantity-input cart-line__quantity\"><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Decrease quantity\" disabled=\"\"><svg class=\"icon icon--minus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button><input class=\"quantity-input__field\" type=\"number\" inputMode=\"numeric\" aria-label=\"Quantity\" min=\"1\" max=\"5\" value=\"1\"/><button type=\"button\" class=\"quantity-input__button\" aria-label=\"Increase quantity\"><svg class=\"icon icon--plus\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M8 3v10M3 8h10\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\"/></svg></button></div><button type=\"button\" class=\"cart-line__remove\">Remove</button></div></div><span class=\"cart-line__total-price\"><span class=\"flex flex-col items-end gap-0.5\"><span>₹3,061.63</span><s class=\"text-[0.8125rem] font-normal opacity-70\"><span class=\"sr-only\">Usual price<!-- --> </span>₹3,499</s></span></span></li></ul></div><aside class=\"cart-layout__summary\"><div class=\"cart-summary\"><h2 class=\"cart-summary__heading\">Order summary</h2><div class=\"discount-field\"><div class=\"discount-field__chip text-small\"><span>HALF applied</span><button type=\"button\" class=\"discount-field__remove\">Remove</button></div></div><div class=\"cart-summary__row\"><span>Subtotal</span><span>₹3,499</span></div><div class=\"cart-summary__row cart-summary__row--discount\"><span>Glide 12.5</span><span>−<!-- -->₹437.37</span></div><div class=\"cart-summary__row\"><span>Shipping</span><span>Calculated at checkout</span></div><div class=\"free-shipping\"><p class=\"free-shipping__text text-small\">Your order ships free</p><progress class=\"free-shipping__bar\" max=\"100\" value=\"100\" aria-label=\"Progress towards free shipping\"></progress></div><div class=\"cart-summary__row cart-summary__row--total\"><span>Total</span><span>₹3,061.63</span></div><div class=\"cart-summary__upi\"><span>Pay<!-- --> <!-- -->₹3,000<!-- --> <!-- -->with UPI</span><span class=\"cart-summary__upi-save\">Save<!-- --> <!-- -->₹61.63</span></div><p class=\"text-caption\">Taxes included. Shipping calculated at checkout.</p><a href=\"/checkout/start\" class=\"btn btn--primary cart-summary__checkout\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a><ul class=\"cart-summary__methods\" aria-label=\"Ways to pay\"><li class=\"cart-summary__method\">UPI</li><li class=\"cart-summary__method\">Cards</li><li class=\"cart-summary__method\">Cash on delivery</li></ul></div></aside></div><div class=\"cart-checkout-bar\" data-chat-tuck=\"\"><div class=\"cart-checkout-bar__total\"><span class=\"cart-checkout-bar__label\">Total</span><span class=\"cart-checkout-bar__amount\">₹3,061.63</span></div><a href=\"/checkout/start\" class=\"btn btn--primary cart-checkout-bar__button\">Check out<svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></a></div></section>"
+ }
+]

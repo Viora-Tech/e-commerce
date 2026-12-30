@@ -23,3 +23,8 @@
 New TS unit cases in `packages/plugin-forms/test/custom-forms.test.ts`, not run (that file needs the
 local database, which was off). No type check: the wt-spa copy predates the Forms app. Not seen in
 a browser.
+
+**Fix after release (#1991):** the save schema dropped the two new keys before `cleanFields` saw
+them (zod `FormSchema` in `packages/api/src/routers/forms.ts` and its Rust program
+`apps/api-rs/src/procs/zod/in_forms_custom_update.json`, both strip unknown keys). Both now take
+`maxFiles` (int 1–10) and `maxFileMb` (int 1–20); `update_input_program` test covers it.
