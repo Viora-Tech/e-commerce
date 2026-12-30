@@ -36,7 +36,7 @@ use crate::pages::render::main_product::load::Loaded;
 use serde_json::{json, Value as Json};
 
 /// The parts, in the data's order.
-const KINDS: [&str; 9] = [
+const KINDS: [&str; 10] = [
     "BlocksProductPrice",
     "KitProductUpi",
     "KitProductStock",
@@ -46,6 +46,7 @@ const KINDS: [&str; 9] = [
     "BlocksVariantPicker",
     "BlocksProductGallery",
     "KitProductEmi",
+    "KitProductPicture",
 ];
 
 /// The script body for the page's template (no `<script>` tag), or "" when the page has no
@@ -99,6 +100,7 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
                 6 => Some(parts::picker_html(product, Some(v))),
                 // The plain strip (with the sheet script's hooks), '' without a price.
                 8 => l.emi.as_ref().map(|e| v.price_paise.map(|p| super::product_emi::plain(e, p)).unwrap_or_default()),
+                9 => super::product_kit::picture_inner(p, &pdp),
                 _ => {
                     let order = pdp.order();
                     let _ = p;
@@ -159,7 +161,7 @@ pub const SCRIPT: &str = r#"(function () {
   function exact(sel, cls) { return q(sel).filter(function (e) { return e.className === cls; }); }
   function one(sel) { return root.querySelector(sel); }
   // Where each part goes: 0 price, 1 UPI, 2 stock, 3 stock note, 4 buttons, 5 trust, 6 picker,
-  // 7 gallery, 8 EMI strip.
+  // 7 gallery, 8 EMI strip, 9 Product picture.
   function places(k) {
     if (k === 0) return q('.price').map(function (e) { return e.parentElement; }).filter(function (e) { return !e.closest('.payment-signals'); });
     if (k === 1) return exact('div', D.c.upi);
@@ -169,6 +171,7 @@ pub const SCRIPT: &str = r#"(function () {
     if (k === 5) return exact('div', D.c.trust);
     if (k === 6) return q('[data-slot="variant-picker"]');
     if (k === 8) return exact('div', D.c.emi);
+    if (k === 9) return q('div').filter(function (e) { return e.className.indexOf('group/pic ') === 0; });
     return q('[data-slot="product-gallery"]');
   }
 
