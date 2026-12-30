@@ -174,21 +174,35 @@ pub fn cards(b: &Breaks, pdp: &Pdp) -> String {
         let p = tier_price(&b.product_id, tier, &picks);
         (picks, p)
     };
+    // In a market whose catalog fixes some prices: `formatPresentmentCart` over the picks for the
+    // price and the usual price (`useFormatCart`), and no "each" (`hasFixedPrice`).
+    let pricing = pdp.input().pricing.as_ref();
+    let fixed_of = |v: &BVariant| pricing.and_then(|m| v.id.parse::<uuid::Uuid>().ok().filter(|id| m.fixed_minor.contains_key(id)));
+    let cart = |paise: i64, picks: &[&BVariant], gross: i64| -> String {
+        let Some(m) = pricing.filter(|m| crate::pages::data::pricing::is_currency(&m.currency) && picks.iter().any(|v| fixed_of(v).is_some())) else {
+            return money(paise);
+        };
+        use crate::pages::data::pricing::presentment_minor;
+        let sub: i64 = picks.iter().map(|v| presentment_minor(v.price, m, fixed_of(v))).sum();
+        let shift = sub - presentment_minor(gross, m, None);
+        crate::pages::render::main_product::html::format_currency((presentment_minor(paise, m, None) + shift).max(0), &m.currency)
+    };
     let views: Vec<View> = b
         .tiers
         .iter()
         .map(|tier| {
-            let (_, p) = amounts(tier);
+            let (picks, p) = amounts(tier);
             let saves = p.saved > 0;
             let saved = if look.savings == "amount" { money(p.saved) } else { format!("{}%", js_num(p.percent)) };
-            let each = if look.show_each { p.each.map(|e| format!("{} each", money(e))) } else { None };
+            let fixed = picks.iter().any(|v| fixed_of(v).is_some());
+            let each = if look.show_each && !fixed { p.each.map(|e| format!("{} each", money(e))) } else { None };
             View {
                 quantity: tier.quantity,
                 title: if tier.name.is_empty() { if tier.quantity == 1 { "Single".into() } else { format!("Pack of {}", tier.quantity) } } else { tier.name.clone() },
                 pill: saves.then(|| format!("Save {saved}")),
                 line: tier_line(&tier.label, each.as_deref(), saves.then(|| money(p.saved)).as_deref()),
-                price: money(p.total),
-                was: saves.then(|| money(p.gross)),
+                price: cart(p.total, &picks, p.gross),
+                was: saves.then(|| cart(p.gross, &picks, p.gross)),
                 badge: (look.show_badge && !tier.badge.is_empty()).then(|| tier.badge.clone()),
                 unavailable: left.filter(|l| *l < tier.quantity).map(|l| format!("Only {l} left")),
             }
@@ -367,9 +381,15 @@ fn gift_html(g: &Gift, gift_line: &str, given: bool, money: &dyn Fn(i64) -> Stri
 }
 
 /// The cards' data for the script: the deal, the product as the cards read it, the look, the
-/// colours, the money format and the variants on which the buy box draws no cards.
-pub fn client(b: &Breaks, l: &Loaded) -> Json {
+/// colours, the money format, the market (`m`, as the Liquid island's `breaksMarket`) and the
+/// variants on which the buy box draws no cards. None in a market whose currency has no locale
+/// the script can word it in (the caller hands back).
+pub fn client(b: &Breaks, l: &Loaded) -> Option<Json> {
     let vs = variants(b, l);
+    let market = match &l.input.pricing {
+        Some(p) => Some(serde_json::from_str::<Json>(&crate::pages::render::main_product::breaks::market_json(p, &vs)?).ok()?),
+        None => None,
+    };
     let x = b.extras.as_ref().map(|x| {
         json!({
             "gifts": x.gifts.iter().map(|g| json!({
@@ -382,7 +402,7 @@ pub fn client(b: &Breaks, l: &Loaded) -> Json {
         })
     });
     let nd: Vec<&str> = l.input.product.variants.iter().filter(|v| l.input.not_sold_here || Pdp::with(l, v).no_dispatch()).map(|v| v.id.as_str()).collect();
-    json!({
+    Some(json!({
         "deal": {
             "id": b.deal_id, "title": b.deal_title, "defaultQuantity": b.default_quantity, "extras": x,
             "tiers": b.tiers.iter().map(|t| json!({ "quantity": t.quantity, "method": t.method, "value": t.value, "name": t.name, "label": t.label, "badge": t.badge })).collect::<Vec<_>>(),
@@ -398,8 +418,9 @@ pub fn client(b: &Breaks, l: &Loaded) -> Json {
         },
         "style": b.style,
         "f": l.input.money_format,
+        "m": market,
         "nd": nd,
-    })
+    }))
 }
 
 /// The cards' script, spliced into the buy box's (product_script.rs, inside its function: it
@@ -433,8 +454,31 @@ pub const SCRIPT: &str = r#"
     };
     var GIFT = '<svg viewBox="0 0 24 24" aria-hidden="true" class="size-5" fill="none" stroke="currentColor"><path stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 1 1 0-5C11 2 12 7 12 7Zm0 0h4.5a2.5 2.5 0 1 0 0-5C13 2 12 7 12 7Z"></path></svg>';
     function esc(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;'); }
-    // `formatStoreMoney`: the store's Shopify money format, else rupees.
+    // A market (`m`): `formatPresentment` (rate, adjustment and rounding, then the currency's own
+    // words, `formatMoney`), and `formatPresentmentCart` over a tier's picks where the market's
+    // catalog fixes some prices (`cart`), as React's `useFormatPaise` / `useFormatCart`.
+    var M = QB.m || null, FX = (M && M.fixed) || {};
+    function minorOf(paise) {
+      if ((M.currency === 'INR' && M.rate === 1 && M.adjustmentBp === 0) || paise === 0) return paise;
+      var scale = Math.pow(10, M.digits), major = (Math.abs(paise) / 100) * M.rate * (1 + M.adjustmentBp / 10000), units;
+      if (M.rounding === 'whole') units = Math.round(major) * scale;
+      else if (M.rounding === 'x99') units = M.digits === 0 ? Math.ceil(major) : (Math.floor(major + 1e-9) + 1) * scale - scale / 100;
+      else units = Math.round(major * scale);
+      return (paise < 0 ? -1 : 1) * Math.max(units, 0);
+    }
+    function wordMinor(minor) {
+      var value = minor / Math.pow(10, M.digits), d = Number.isInteger(value) ? 0 : M.digits;
+      return new Intl.NumberFormat(M.locale, { style: 'currency', currency: M.currency, minimumFractionDigits: d, maximumFractionDigits: d }).format(value);
+    }
+    function fixed(v) { return Boolean(M) && FX[v.id] !== undefined; }
+    function cart(paise, picks, gross) {
+      if (!picks.some(fixed)) return money(paise);
+      var sub = picks.reduce(function (n, v) { return n + (fixed(v) && v.pricePaise > 0 ? FX[v.id] : minorOf(v.pricePaise)); }, 0);
+      return wordMinor(Math.max(0, minorOf(paise) + sub - minorOf(gross)));
+    }
+    // `formatStoreMoney`: the store's Shopify money format, else rupees (a market: its currency).
     function money(p) {
+      if (M) return wordMinor(minorOf(p));
       var f = QB.f, m = p / 100;
       if (f && f.length <= 60 && /{{\s*amount\w*\s*}}/.test(f)) {
         var parts = function (d, t, pt) { var s = Math.abs(m).toFixed(d).split('.'); return (m < 0 ? '-' : '') + s[0].replace(/\B(?=(\d{3})+(?!\d))/g, t) + (s[1] ? pt + s[1] : ''); };
@@ -507,15 +551,15 @@ pub const SCRIPT: &str = r#"
       var left = from.some(function (v) { return v.cap === null; }) ? null : from.reduce(function (n, v) { return n + (v.cap || 0); }, 0);
       var amounts = function (tier) { var picks = itemPicks(tier.quantity, page, chosen); return { picks: picks, p: tierPrice(tier, picks) }; };
       var views = deal.tiers.map(function (tier) {
-        var p = amounts(tier).p, saves = p.saved > 0;
+        var a = amounts(tier), p = a.p, saves = p.saved > 0;
         var saved = look.savings === 'amount' ? money(p.saved) : p.percent + '%';
-        var each = look.showEach && p.each !== null ? money(p.each) + ' each' : null;
+        var each = look.showEach && p.each !== null && !a.picks.some(fixed) ? money(p.each) + ' each' : null;
         return {
           quantity: tier.quantity,
           title: tier.name || (tier.quantity === 1 ? 'Single' : 'Pack of ' + tier.quantity),
           pill: saves ? 'Save ' + saved : null,
           line: tierLine(tier.label, each, saves ? money(p.saved) : null),
-          price: money(p.total), was: saves ? money(p.gross) : null,
+          price: cart(p.total, a.picks, p.gross), was: saves ? cart(p.gross, a.picks, p.gross) : null,
           badge: look.showBadge && tier.badge ? tier.badge : null,
           unavailable: left !== null && left < tier.quantity ? 'Only ' + left + ' left' : null
         };
