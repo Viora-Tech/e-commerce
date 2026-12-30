@@ -104,7 +104,7 @@ const LIM_SUCCESS: usize = 500;
 /// `FORM_LIMITS.maxFilesPerField` / `maxFileMb`: the most a file field may take.
 const LIM_MAX_FILES: f64 = 10.0;
 const LIM_MAX_FILE_MB: f64 = 20.0;
-const FIELD_TYPES: [&str; 7] = ["text", "textarea", "email", "phone", "select", "url", "file"];
+const FIELD_TYPES: [&str; 9] = ["text", "textarea", "email", "phone", "select", "url", "file", "agreement", "signature"];
 const DEFAULT_SUBMIT: &str = "Submit";
 const DEFAULT_SUCCESS: &str = "Thank you! We have received your details.";
 
@@ -214,7 +214,7 @@ fn clean_fields(input: &Value) -> R<Value> {
         f.insert("required".into(), json!(r.get("required") == Some(&Value::Bool(true))));
         let placeholder = clip(r.get("placeholder"), LIM_PLACEHOLDER)?;
         let help = clip(r.get("help"), LIM_HELP)?;
-        if !placeholder.is_empty() && ty != "file" && ty != "select" {
+        if !placeholder.is_empty() && ty != "file" && ty != "select" && ty != "agreement" {
             f.insert("placeholder".into(), json!(placeholder));
         }
         if !help.is_empty() {
@@ -472,7 +472,25 @@ fn csv_cell(v: &str) -> String {
     }
 }
 
-/// `submissionsCsv(fields, rows)`: one column per field (files by name), then the date.
+/// `answerLine(v)`: "Agreed at <at>" for a ticked agreement, "Signed by <name> at <at>" for a
+/// signature, the text itself, '' for anything else. A name or time that is not text hands back.
+fn answer_line(v: Option<&Value>) -> R<String> {
+    let text = |o: &Map<String, Value>, k: &str| -> R<String> {
+        match o.get(k) {
+            Some(Value::String(s)) => Ok(s.clone()),
+            _ => Err(back(format!("CSV answer {k} is not text"))),
+        }
+    };
+    match v {
+        Some(Value::String(s)) => Ok(s.clone()),
+        Some(Value::Object(o)) if o.get("agreed") == Some(&Value::Bool(true)) => Ok(format!("Agreed at {}", text(o, "at")?)),
+        Some(Value::Object(o)) if o.get("strokes").is_some_and(Value::is_array) => Ok(format!("Signed by {} at {}", text(o, "name")?, text(o, "at")?)),
+        _ => Ok(String::new()),
+    }
+}
+
+/// `submissionsCsv(fields, rows)`: one column per field (files by name, `answerLine` for the
+/// rest), then the date.
 fn submissions_csv(fields: &Value, rows: &[(Value, Value, DateTime<Utc>)]) -> R<String> {
     let fields = fields.as_array().cloned().unwrap_or_default();
     let text = |v: Option<&Value>, what: &str| -> R<String> {
@@ -501,10 +519,7 @@ fn submissions_csv(fields: &Value, rows: &[(Value, Value, DateTime<Utc>)]) -> R<
                 }
                 cells.push(names.join("; "));
             } else {
-                match key.and_then(|k| data.get(k)) {
-                    None | Some(Value::Null) => cells.push(String::new()),
-                    v => cells.push(text(v, "answer")?),
-                }
+                cells.push(answer_line(key.and_then(|k| data.get(k)))?);
             }
         }
         cells.push(created.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string());
@@ -611,7 +626,35 @@ mod tests {
         let rows = vec![(json!({ "name": "=SUM(1)" }), json!([{ "key": "doc", "filename": "a.pdf" }, { "key": "doc", "filename": "b \"x\".png" }]), at), (json!({}), json!([]), at)];
         let csv = submissions_csv(&fields, &rows).ok().expect("csv");
         assert_eq!(csv, "Name,\"Doc, file\",Submitted at\r\n'=SUM(1),\"a.pdf; b \"\"x\"\".png\",2026-01-01T00:00:00.123Z\r\n,,2026-01-01T00:00:00.123Z");
-        assert!(submissions_csv(&fields, &[(json!({ "name": 3 }), json!([]), at)]).is_err());
+        // answerLine: anything but text or the two answer objects is a blank cell.
+        assert_eq!(submissions_csv(&fields, &[(json!({ "name": 3 }), json!([]), at)]).ok().as_deref(), Some("Name,\"Doc, file\",Submitted at\r\n,,2026-01-01T00:00:00.123Z"));
+    }
+
+    #[test]
+    fn agreement_and_signature_fields_like_ts() {
+        let f = clean_fields(&json!([
+            { "label": "Authorization", "type": "agreement", "required": true, "placeholder": "x", "help": " I confirm {company_name} " },
+            { "label": "Signature", "type": "signature", "placeholder": "Full name", "maxFiles": 3 },
+        ]))
+        .ok()
+        .expect("clean");
+        assert_eq!(
+            f,
+            json!([
+                { "key": "authorization", "label": "Authorization", "type": "agreement", "required": true, "help": "I confirm {company_name}" },
+                { "key": "signature", "label": "Signature", "type": "signature", "required": false, "placeholder": "Full name" },
+            ])
+        );
+        let fields = json!([{ "key": "ok", "label": "OK", "type": "agreement" }, { "key": "sig", "label": "Sign", "type": "signature" }]);
+        let at = DateTime::from_timestamp_millis(1_767_225_600_123).expect("t");
+        let data = json!({
+            "ok": { "agreed": true, "text": "I agree", "at": "2026-01-01T00:00:00.000Z" },
+            "sig": { "name": "Li Wei", "strokes": [[[0, 0], [100, 0]]], "at": "2026-01-01T00:00:01.000Z" },
+        });
+        let csv = submissions_csv(&fields, &[(data, json!([]), at)]).ok().expect("csv");
+        assert_eq!(csv, "OK,Sign,Submitted at\r\nAgreed at 2026-01-01T00:00:00.000Z,Signed by Li Wei at 2026-01-01T00:00:01.000Z,2026-01-01T00:00:00.123Z");
+        let odd = json!({ "sig": { "name": 1, "strokes": [], "at": "t" } });
+        assert!(submissions_csv(&fields, &[(odd, json!([]), at)]).is_err());
     }
 
     #[test]
@@ -630,6 +673,11 @@ mod tests {
         assert_eq!(lp["fields"][0]["maxFileMb"], json!(20));
         limits["fields"][0]["maxFiles"] = json!(11);
         assert!(safe_parse(crate::zprog!("in_forms_custom_update"), &limits).ok().flatten().is_none());
+        let mut kinds = ok.clone();
+        kinds["fields"] = json!([{ "key": "a", "label": "A", "type": "agreement", "help": "I agree" }, { "key": "s", "label": "S", "type": "signature" }]);
+        let kp = safe_parse(crate::zprog!("in_forms_custom_update"), &kinds).ok().flatten().expect("parses");
+        assert_eq!(kp["fields"][0]["type"], json!("agreement"));
+        assert_eq!(kp["fields"][1]["type"], json!("signature"));
         let mut bad_status = ok.clone();
         bad_status["status"] = json!("live");
         assert!(safe_parse(crate::zprog!("in_forms_custom_update"), &bad_status).ok().flatten().is_none());

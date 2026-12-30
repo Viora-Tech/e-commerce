@@ -11,6 +11,7 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
 import { Label } from '@commerce/ui/shadcn/label'
 import { Switch } from '@commerce/ui/shadcn/switch'
+import { Textarea } from '@commerce/ui/shadcn/textarea'
 import type { ReactNode } from 'react'
 import ChoiceSelect from '@/components/apps/shared/choice-select'
 import { formsContent } from '@/data/forms'
@@ -45,7 +46,8 @@ export default function FormFieldRow({ field, handle, onChange, onRemove }: Form
   // Render logic
   const id = `form-field-${field.id}`
   const limit = fileLimits(field)
-  const typed = field.type !== 'file' && field.type !== 'select'
+  const typed = field.type !== 'file' && field.type !== 'select' && field.type !== 'agreement'
+  const agreement = field.type === 'agreement'
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-hairline bg-card p-3">
@@ -97,7 +99,7 @@ export default function FormFieldRow({ field, handle, onChange, onRemove }: Form
         {typed ? (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${id}-placeholder`} className="text-caption text-muted-foreground">
-              {copy.placeholder}
+              {field.type === 'signature' ? copy.namePlaceholder : copy.placeholder}
             </Label>
             <Input
               id={`${id}-placeholder`}
@@ -170,20 +172,44 @@ export default function FormFieldRow({ field, handle, onChange, onRemove }: Form
             </div>
           </>
         ) : null}
-        <div className="flex flex-col gap-1.5 sm:col-span-2">
-          <Label htmlFor={`${id}-help`} className="text-caption text-muted-foreground">
-            {copy.help}
-          </Label>
-          <Input
-            id={`${id}-help`}
-            placeholder={
-              field.type === 'file' ? copy.fileNote(limit.files, limit.mb) : copy.helpPlaceholder
-            }
-            value={field.help ?? ''}
-            maxLength={300}
-            onChange={(e) => onChange({ ...field, help: e.target.value })}
-          />
-        </div>
+        {agreement ? (
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <Label htmlFor={`${id}-help`} className="text-caption text-muted-foreground">
+              {copy.agreementText}
+            </Label>
+            <Textarea
+              id={`${id}-help`}
+              rows={3}
+              placeholder={copy.agreementPlaceholder}
+              value={field.help ?? ''}
+              maxLength={FORM_LIMITS.help}
+              aria-describedby={`${id}-help-note`}
+              onChange={(e) => onChange({ ...field, help: e.target.value })}
+            />
+            <p id={`${id}-help-note`} className="text-caption text-muted-foreground">
+              {copy.agreementHelp}
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <Label htmlFor={`${id}-help`} className="text-caption text-muted-foreground">
+              {copy.help}
+            </Label>
+            <Input
+              id={`${id}-help`}
+              placeholder={
+                field.type === 'file'
+                  ? copy.fileNote(limit.files, limit.mb)
+                  : field.type === 'signature'
+                    ? copy.signatureNote
+                    : copy.helpPlaceholder
+              }
+              value={field.help ?? ''}
+              maxLength={300}
+              onChange={(e) => onChange({ ...field, help: e.target.value })}
+            />
+          </div>
+        )}
       </div>
     </div>
   )

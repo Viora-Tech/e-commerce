@@ -5,6 +5,7 @@
  */
 
 import { slugify } from '@commerce/core/catalog'
+import { type Signature, SignatureSchema } from '@commerce/core/contracts'
 
 export const FORM_FIELD_TYPES = [
   'text',
@@ -14,6 +15,8 @@ export const FORM_FIELD_TYPES = [
   'select',
   'url',
   'file',
+  'agreement',
+  'signature',
 ] as const
 export type FieldType = (typeof FORM_FIELD_TYPES)[number]
 
@@ -26,7 +29,10 @@ export type CustomFormField = {
   label: string
   type: FieldType
   placeholder?: string | undefined
-  /** A line under the field ("List all models, one per line"). */
+  /**
+   * A line under the field ("List all models, one per line"). On an `agreement` field it is the
+   * text beside the tick box; `{field_key}` in it is filled with that field's answer.
+   */
   help?: string | undefined
   required?: boolean | undefined
   /** For `select`: the choices offered. */
@@ -43,6 +49,15 @@ export type CustomFormSettings = {
   /** Where each submission is emailed; empty sends it to the store's contact address. */
   notifyEmail: string
 }
+
+/** A ticked `agreement` field: the words as the person saw them, filled in, and when. */
+export type AgreementAnswer = { agreed: true; text: string; at: string }
+
+/** A `signature` field: the drawn points (box and rules as contracts), the typed name, when. */
+export type SignatureAnswer = { name: string; strokes: Signature; at: string }
+
+/** One answer in a submission's `data`: text for typed fields, an object for the two above. */
+export type FormAnswer = string | AgreementAnswer | SignatureAnswer
 
 /** One uploaded file of a submission. `key` is the field; `path` the private storage key. */
 export type SubmissionFile = {
@@ -69,6 +84,9 @@ export const FORM_LIMITS = {
   /** Longest answer to a one-line field, and to a paragraph. */
   text: 500,
   textarea: 5000,
+  /** A signer's typed name (as contracts), and the longest drawing a post may carry. */
+  signerName: 120,
+  signatureChars: 64_000,
   /** A file field's defaults and the most the merchant may set (Max files, Max size per file). */
   filesPerField: 3,
   maxFilesPerField: 10,
@@ -157,7 +175,9 @@ export function cleanFields(input: unknown): CustomFormField[] {
     const field: CustomFormField = { key, label, type, required: r.required === true }
     const placeholder = clip(r.placeholder, FORM_LIMITS.placeholder)
     const help = clip(r.help, FORM_LIMITS.help)
-    if (placeholder && type !== 'file' && type !== 'select') field.placeholder = placeholder
+    if (placeholder && type !== 'file' && type !== 'select' && type !== 'agreement') {
+      field.placeholder = placeholder
+    }
     if (help) field.help = help
     if (type === 'select') field.options = options
     if (type === 'file') {
@@ -182,11 +202,81 @@ export function cleanSettings(input: unknown): CustomFormSettings {
   }
 }
 
-export type AnswerError = 'required' | 'email' | 'phone' | 'url' | 'choice'
+export type AnswerError =
+  | 'required'
+  | 'email'
+  | 'phone'
+  | 'url'
+  | 'choice'
+  | 'agree'
+  | 'signature'
+  | 'signatureName'
 
-/** Why one typed answer is refused, or null. Files are checked by `checkFormFile`. */
+/** The value an `agreement` tick box posts when ticked. */
+export const AGREED = 'yes'
+
+/** The post's name of a signature field's typed name; a dot never appears in a key. */
+export const signerNameKey = (key: string) => `${key}.name`
+
+/** The fields whose typed answer can fill an agreement's `{field_key}`. */
+const isTyped = (f: CustomFormField) =>
+  f.type !== 'file' && f.type !== 'agreement' && f.type !== 'signature'
+
+/**
+ * An agreement's words with each `{field_key}` replaced by that field's answer (`____` while it
+ * is blank). An unknown key stays as typed, so the merchant notices it. Plain text only.
+ */
+export function agreementText(
+  field: CustomFormField,
+  fields: CustomFormField[],
+  values: Record<string, string>,
+): string {
+  const words = field.help || field.label
+  const typed = new Set(fields.filter(isTyped).map((f) => f.key))
+  return words.replace(/\{(\w{1,50})\}/g, (blank, key: string) =>
+    typed.has(key) ? (values[key] ?? '').trim().slice(0, FORM_LIMITS.text) || '____' : blank,
+  )
+}
+
+/** The drawn points a signature field posted (JSON), checked like a contract's; null if none. */
+export function readSignature(raw: string | undefined): Signature | null | 'bad' {
+  const v = (raw ?? '').trim()
+  if (!v || v === '[]') return null
+  if (v.length > FORM_LIMITS.signatureChars) return 'bad'
+  try {
+    const parsed = SignatureSchema.safeParse(JSON.parse(v))
+    return parsed.success ? parsed.data : 'bad'
+  } catch {
+    return 'bad'
+  }
+}
+
+/**
+ * Why a signature field's post is refused, or null: nothing at all is fine unless required; a
+ * drawing needs a name and a name a drawing; a tap or too many points is not a signature.
+ */
+export function signatureError(
+  field: CustomFormField,
+  raw: string | undefined,
+  name: string | undefined,
+): AnswerError | null {
+  const strokes = readSignature(raw)
+  const who = (name ?? '').trim()
+  if (strokes === null && !who) return field.required ? 'signature' : null
+  if (strokes === null || strokes === 'bad') return 'signature'
+  if (who.length < 2) return 'signatureName'
+  return null
+}
+
+/**
+ * Why one typed answer is refused, or null. Files are checked by `checkFormFile`, signatures by
+ * `signatureError`; an agreement's value is `AGREED` when ticked.
+ */
 export function answerError(field: CustomFormField, value: string): AnswerError | null {
-  if (field.type === 'file') return null
+  if (field.type === 'file' || field.type === 'signature') return null
+  if (field.type === 'agreement') {
+    return field.required && value.trim() !== AGREED ? 'agree' : null
+  }
   const v = value.trim()
   if (!v) return field.required ? 'required' : null
   if (field.type === 'email' && !isEmail(v)) return 'email'
@@ -216,20 +306,38 @@ export function checkFormFile(
   return { ok: true, ext }
 }
 
+const textOf = (v: FormAnswer | undefined): string => (typeof v === 'string' ? v : '')
+
 /** Who sent it, for the list: the first name-like and the first email answer. */
 export function submitterOf(
   fields: CustomFormField[],
-  data: Record<string, string>,
+  data: Record<string, FormAnswer>,
 ): { name: string; email: string } {
-  const email = fields.find((f) => f.type === 'email' && data[f.key])
-  const text = fields.filter((f) => f.type === 'text' && data[f.key])
+  const email = fields.find((f) => f.type === 'email' && textOf(data[f.key]))
+  const text = fields.filter((f) => f.type === 'text' && textOf(data[f.key]))
   // "Contact Person Name" before "Company Name": the person is who to answer.
   const named =
     text.find((f) => /person|contact/i.test(f.label)) ??
     text.find((f) => /name/i.test(f.label)) ??
     text[0]
   return {
-    name: (named ? data[named.key] : '')?.slice(0, 200) ?? '',
-    email: (email ? data[email.key] : '')?.slice(0, 254) ?? '',
+    name: textOf(named ? data[named.key] : '').slice(0, 200),
+    email: textOf(email ? data[email.key] : '').slice(0, 254),
   }
+}
+
+export const isAgreement = (v: FormAnswer | undefined): v is AgreementAnswer =>
+  typeof v === 'object' && v !== null && 'agreed' in v && v.agreed === true
+
+export const isSignature = (v: FormAnswer | undefined): v is SignatureAnswer =>
+  typeof v === 'object' && v !== null && 'strokes' in v && Array.isArray(v.strokes)
+
+/**
+ * One answer as a line of text (CSV, email, search): "Agreed at <time>", "Signed by <name> at
+ * <time>", or the text itself. `at` is the ISO time, as the CSV's "Submitted at" column.
+ */
+export function answerLine(v: FormAnswer | undefined): string {
+  if (isAgreement(v)) return `Agreed at ${v.at}`
+  if (isSignature(v)) return `Signed by ${v.name} at ${v.at}`
+  return textOf(v)
 }

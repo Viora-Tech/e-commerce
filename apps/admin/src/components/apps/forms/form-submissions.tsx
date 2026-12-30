@@ -1,7 +1,7 @@
 'use client'
 
 import { siteConfig } from '@commerce/config/site'
-import type { CustomFormField } from '@commerce/plugin-forms/types'
+import { answerLine, type CustomFormField } from '@commerce/plugin-forms/types'
 import { Download } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -98,7 +98,7 @@ export default function FormSubmissions({ params: { id = '' } }: AppPageProps) {
   const matching = rows.filter(
     (r) =>
       !needle ||
-      [r.submitterName, r.submitterEmail, ...Object.values(r.data)].some((v) =>
+      [r.submitterName, r.submitterEmail, ...Object.values(r.data).map(answerLine)].some((v) =>
         v.toLowerCase().includes(needle),
       ),
   )

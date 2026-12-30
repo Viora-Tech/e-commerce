@@ -1,3 +1,4 @@
+import { termsSha256 } from '@commerce/plugin-affiliates/server'
 import { Button } from '@commerce/ui/shadcn/button'
 import { FieldSeparator } from '@commerce/ui/shadcn/field'
 import type { Metadata } from 'next'
@@ -89,6 +90,7 @@ export default async function SignupPage({ params, searchParams }: SignupPagePro
                 defaultName={viewer.me.name ?? ''}
                 email={viewer.me.email ?? null}
                 terms={p.terms}
+                termsSha256={p.terms.trim() ? termsSha256(p.terms) : null}
                 program={p.isDefault ? undefined : p.slug}
                 fields={p.form}
               />

@@ -698,7 +698,28 @@ pub async fn affiliates_get(ctx: &Ctx<'_>, i: In) -> R<V> {
         .set("codes", V::A(codes))
         .set("program", program)
         .set("programs", V::A(list))
+        .set("signedTerms", signed_terms_view(super::field(&a, "signedTerms"))?)
         .build())
+}
+
+/// `signedTermsView(a.signedTerms)`: name, time, signature and text; never the address or
+/// device. A copy TS would not read (its zod check) hands back, so TS answers with its null.
+fn signed_terms_view(v: &V) -> R<V> {
+    let j = match v {
+        V::Null => return Ok(V::Null),
+        V::J(Value::Null) => return Ok(V::Null),
+        V::J(j) => j,
+        _ => return Err(hand_back("signed terms not json")),
+    };
+    let s = |k: &str| j.get(k).and_then(Value::as_str).map(str::to_string);
+    let strokes = j.get("signature").and_then(Value::as_array).filter(|x| {
+        !x.is_empty() && x.iter().all(|st| st.as_array().is_some_and(|ps| !ps.is_empty() && ps.iter().all(|p| p.as_array().is_some_and(|xy| xy.len() == 2 && xy.iter().all(|n| n.as_i64().is_some_and(|n| n >= 0))))))
+    });
+    let one = j.get("v").and_then(Value::as_i64) == Some(1);
+    match (one, s("name"), s("at"), strokes, s("text"), s("sha256")) {
+        (true, Some(name), Some(at), Some(sig), Some(text), Some(_)) => Ok(V::obj().set("name", name).set("at", at).set("signature", V::J(Value::Array(sig.clone()))).set("text", text).build()),
+        _ => Err(hand_back("signed terms shape")),
+    }
 }
 
 /// `financialYearStart(now)` (Indian financial year, IST).

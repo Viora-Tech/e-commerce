@@ -19,7 +19,10 @@ import {
   PROMOTE_ANSWER,
   programBySlug,
   requestCode,
+  type SignedTerms,
   savePayoutDetails,
+  signTerms,
+  type TermsSignInput,
   withProgramRules,
 } from '@commerce/plugin-affiliates/server'
 import { revalidatePath } from 'next/cache'
@@ -57,6 +60,8 @@ export async function applyAffiliateAction(input: {
   channels?: string[] | undefined
   /** How they want to be paid, given now so the first payout is not held up; optional. */
   payout?: PayoutDetails | undefined
+  /** Their signature on the program terms; required when the program has terms. */
+  signed?: TermsSignInput | undefined
 }): Promise<AffiliateActionResult & { field?: string }> {
   const storeId = await requestStoreId()
   const me = await currentCustomer(storeId)
@@ -72,7 +77,8 @@ export async function applyAffiliateAction(input: {
   if (!(await rateLimited('affiliate-apply:ip', await ipKey(storeId), APPLY_RULE)).ok) {
     return { ok: false, error: 'busy' }
   }
-  const ip = clientIp(await headers())
+  const h = await headers()
+  const ip = clientIp(h)
   const result = await inStore(storeId, async (tx) => {
     const { installed, settings } = await affiliateState(tx, storeId)
     if (!installed || !settings.active) return 'closed' as const
@@ -83,6 +89,21 @@ export async function applyAffiliateAction(input: {
     if (!program) return 'closed' as const
     const form = cleanAnswers(program.rules.form, input.answers ?? {})
     if (form.missing) return 'missing' as const
+    // Terms are signed like a contract: name, drawing, tick and the copy shown (`signTerms`).
+    let signedTerms: SignedTerms | null = null
+    if (program.rules.terms.trim()) {
+      if (!input.signed) return 'sign' as const
+      try {
+        signedTerms = signTerms(program.rules.terms, input.signed, {
+          ip,
+          userAgent: h.get('user-agent'),
+        })
+      } catch (err) {
+        if (err instanceof AffiliateError && err.code === 'TERMS_CHANGED') return 'changed' as const
+        if (err instanceof AffiliateError) return 'sign' as const
+        throw err
+      }
+    }
     const row = await applyAsAffiliate(
       tx,
       storeId,
@@ -98,6 +119,7 @@ export async function applyAffiliateAction(input: {
         answers: channels.length
           ? { ...form.answers, [PROMOTE_ANSWER]: channels.join(',') }
           : form.answers,
+        signedTerms,
       },
       withProgramRules(settings, program.rules),
       settingsSecret(),

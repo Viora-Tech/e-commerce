@@ -1,5 +1,6 @@
 'use client'
 
+import { type Signature, signatureDrawn } from '@commerce/core/contracts'
 import { PROMOTE_CHANNELS, type SignupField } from '@commerce/plugin-affiliates/settings'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Checkbox } from '@commerce/ui/shadcn/checkbox'
@@ -16,6 +17,7 @@ import { Input } from '@commerce/ui/shadcn/input'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
+import SignaturePad from '@/components/contract/signature-pad'
 import { affiliateContent } from '@/data/affiliate'
 import { applyAffiliateAction } from '@/lib/affiliate-actions'
 import SignupQuestions from './signup-questions'
@@ -25,6 +27,8 @@ type SignupFormProps = {
   /** The account's email, where the answer is sent. */
   email: string | null
   terms: string
+  /** The SHA-256 of `terms` as shown, sent back when signing; null when there are no terms. */
+  termsSha256: string | null
   /** `?program=` slug of the program applied to; none is the default program. */
   program?: string | undefined
   fields: SignupField[]
@@ -38,6 +42,10 @@ function splitName(name: string): [string, string] {
   return [first, rest.join(' ')]
 }
 
+/** The store wrote terms, so they are signed rather than only ticked. */
+const signsTerms = (terms: string, sha256: string | null): sha256 is string =>
+  sha256 !== null && terms.trim() !== ''
+
 /** A red star after a required field's label. */
 const REQUIRED = (
   <span aria-hidden className="text-destructive">
@@ -47,13 +55,16 @@ const REQUIRED = (
 
 /**
  * The application: first and last name, the account's email, where they post and share, the
- * program's own questions, an optional UPI ID and the terms. The store reviews it (or approves
- * it at once, if it chose to); the page then shows where it stands.
+ * program's own questions, an optional UPI ID and the terms. When the store wrote terms they are
+ * shown in full and signed like a contract (full name, drawn signature, the tick); the store
+ * keeps that signed copy. The store reviews it (or approves it at once, if it chose to); the
+ * page then shows where it stands.
  */
 export default function SignupForm({
   defaultName,
   email,
   terms,
+  termsSha256,
   program,
   fields,
 }: SignupFormProps) {
@@ -68,6 +79,9 @@ export default function SignupForm({
   const [upiId, setUpiId] = useState('')
   const [accept, setAccept] = useState(false)
   const [answers, setAnswers] = useState<Record<string, string | boolean>>({})
+  const [signedName, setSignedName] = useState('')
+  const [signature, setSignature] = useState<Signature>([])
+  const [tried, setTried] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   // Event handlers
@@ -76,6 +90,9 @@ export default function SignupForm({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
+    setTried(true)
+    const signing = signsTerms(terms, termsSha256)
+    if (signing && (signedName.trim().length < 2 || !signatureDrawn(signature))) return
     const upi = upiId.trim()
     start(async () => {
       const r = await applyAffiliateAction({
@@ -87,6 +104,10 @@ export default function SignupForm({
         answers,
         channels,
         payout: upi ? { method: 'upi', upiId: upi } : undefined,
+        signed:
+          signing && termsSha256 && accept
+            ? { name: signedName, signature, agreed: true, shown: termsSha256 }
+            : undefined,
       })
       if (r.ok) router.refresh()
       else setError(copy.errors[r.error] ?? copy.errors.generic ?? '')
@@ -94,6 +115,9 @@ export default function SignupForm({
   }
 
   // Render logic
+  const signing = signsTerms(terms, termsSha256)
+  const nameError = signing && tried && signedName.trim().length < 2 ? copy.sign.nameMissing : null
+  const drawError = signing && tried && !signatureDrawn(signature) ? copy.sign.drawMissing : null
   return (
     <form onSubmit={handleSubmit}>
       <FieldGroup>
@@ -194,7 +218,45 @@ export default function SignupForm({
           />
           <FieldDescription>{copy.payoutHint}</FieldDescription>
         </Field>
-        {terms ? (
+        {signing ? (
+          <FieldSet>
+            <FieldLegend variant="label">{copy.sign.title}</FieldLegend>
+            <FieldDescription>{copy.sign.help}</FieldDescription>
+            <section
+              aria-label={copy.sign.title}
+              // biome-ignore lint/a11y/noNoninteractiveTabindex: a scroll box needs the keyboard
+              tabIndex={0}
+              className="max-h-64 overflow-y-auto rounded-lg border p-3 text-sm whitespace-pre-wrap text-muted-foreground"
+            >
+              {terms}
+            </section>
+            <Field data-invalid={nameError ? true : undefined}>
+              <FieldLabel htmlFor="su-signed-name">
+                {copy.sign.fullName}
+                {REQUIRED}
+              </FieldLabel>
+              <Input
+                id="su-signed-name"
+                autoComplete="name"
+                maxLength={120}
+                aria-invalid={nameError ? true : undefined}
+                value={signedName}
+                onChange={(e) => setSignedName(e.target.value)}
+              />
+              {nameError ? <FieldError>{nameError}</FieldError> : null}
+            </Field>
+            <SignaturePad
+              look="portal"
+              noteId="su-signature-note"
+              value={signature}
+              onChange={setSignature}
+              label={copy.sign.draw}
+              help={copy.sign.drawHelp}
+              clearLabel={copy.sign.clear}
+              error={drawError}
+            />
+          </FieldSet>
+        ) : terms ? (
           <details className="rounded-lg border p-3 text-sm">
             <summary className="cursor-pointer font-medium">{copy.termsTitle}</summary>
             <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap text-muted-foreground">
@@ -210,7 +272,7 @@ export default function SignupForm({
             onCheckedChange={(on) => setAccept(on === true)}
           />
           <FieldLabel htmlFor="su-terms">
-            {copy.terms}
+            {signing ? copy.sign.agree : copy.terms}
             {REQUIRED}
           </FieldLabel>
         </Field>

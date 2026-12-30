@@ -84,7 +84,16 @@ export const formsContent = {
         select: 'Choice',
         url: 'Web address',
         file: 'File upload',
+        agreement: 'Agreement',
+        signature: 'Signature',
       },
+      agreementText: 'Agreement text',
+      agreementPlaceholder:
+        'I confirm that {company_name} authorizes us to apply for the products listed above.',
+      agreementHelp:
+        'Shown beside the tick box. {key} fills in with that field’s answer, e.g. {company_name}. Empty uses the label.',
+      signatureNote: 'A box to sign with a finger or the mouse, and the full name under it.',
+      namePlaceholder: 'Name box placeholder',
       fileNote: (files: number, mb: number) =>
         `PDF, JPG or PNG, up to ${mb} MB each, ${files} ${files === 1 ? 'file' : 'files'} a field.`,
       maxFiles: 'Max files',
@@ -102,7 +111,13 @@ export const formsContent = {
       notifyEmail: 'Email each answer to',
       notifyEmailHelp: 'Leave empty to use your store contact address.',
     },
-    preview: { title: 'Preview', note: 'How the form looks on your shop.', choose: 'Choose…' },
+    preview: {
+      title: 'Preview',
+      note: 'How the form looks on your shop.',
+      choose: 'Choose…',
+      signHere: 'Sign here',
+      fullName: 'Full name',
+    },
     deleteDialog: {
       title: 'Delete this form?',
       body: 'The form, every submission and every uploaded file are deleted for good. Its link stops working.',
@@ -129,5 +144,8 @@ export const formsContent = {
     download: 'Download',
     downloadFailed: 'Could not download the file',
     blank: 'Not answered',
+    agreedAt: (date: string) => `Agreed at ${date}`,
+    signedBy: (name: string, date: string) => `Signed by ${name} at ${date}`,
+    signature: (name: string) => `Signature of ${name}`,
   },
 }
