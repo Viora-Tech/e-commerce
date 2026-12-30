@@ -58,13 +58,12 @@ pub fn scope<'a>(cx: Cx<'a>) -> Option<(&'a Loaded, bool)> {
     cx.page.product.filter(|_| INSIDE.with(Cell::get)).map(|l| (l, false))
 }
 
-/// `KitProductPicture` / `KitProductLink`: inside a Product block its product; nothing outside
-/// one; the product page's own (not ported) hands back.
+/// `KitProductPicture` / `KitProductLink`: inside a Product block its product, inside the product
+/// page's section the page's (the page script swaps the picture on a pick); nothing outside any
+/// product scope (React's `useProductScope` is empty there, on a product page too).
 pub fn kit_piece(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
-    match scope(cx) {
-        Some((l, true)) => super::product_kit::piece(kind, p, l, out),
-        _ if cx.page.product.is_some() => cx.skip(kind),
-        _ => {}
+    if let Some((l, _)) = scope(cx) {
+        super::product_kit::piece(kind, p, l, out);
     }
 }
 
@@ -142,9 +141,14 @@ fn render(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
     }
     // Outside the section (or off a product page) a product block has no product: nothing.
     let Some((l, chosen)) = scope(cx) else {
-        if matches!(kind, "KitProductTrust" | "KitProductFolds") {
-            // Kit rows drawn without a product (tiles, written rows): not ported.
-            cx.skip(&format!("{kind}:no-product"));
+        // Kit rows drawn without a product off a product page: the tiles with no dispatch
+        // promise, the written rows. On a product page (outside its section) they would read the
+        // page's fields: not ported.
+        match kind {
+            "KitProductTrust" | "KitProductFolds" if cx.page.product.is_some() => cx.skip(&format!("{kind}:no-product")),
+            "KitProductTrust" => parts::trust_alone(p, out),
+            "KitProductFolds" => parts::folds_alone(p, cx, out),
+            _ => {}
         }
         return;
     };
@@ -153,7 +157,9 @@ fn render(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
     }
     let pdp = Pdp::first(l);
     match kind {
-        "BlocksProductShare" => cx.skip(kind),
+        // The same links as inside a Product block (`BlocksPdpShare`); the page script gives them
+        // their address.
+        "BlocksProductShare" => super::product_kit::share_block(p, &pdp, out),
         PDP_TRAIL => parts::trail(&pdp, out),
         "BlocksProductGallery" => parts::gallery_block(p, &pdp, cx, out),
         "BlocksProductTitle" => parts::title_block(p, &pdp, out),
@@ -292,7 +298,7 @@ pub fn gallery_for_variant(images: &[PlainImage], v: Option<&PlainVariant>) -> V
 /// A block's props as `draw` merges them: its defaults, then what was saved.
 pub fn props_of(item: &Json) -> Option<Props> {
     let kind = item.get("type").and_then(Json::as_str)?;
-    let w = writer(kind)?;
+    let w = writer(kind).or_else(|| super::kit_orbit::writer(kind).filter(|_| kind == "KitProductPicture"))?;
     let mut props: Props = match (w.defaults)() {
         Json::Object(o) => o,
         _ => Props::new(),

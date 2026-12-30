@@ -912,6 +912,31 @@ fn sizes_for(columns: i64, phone: f64) -> String {
 /// raw prop ("1", "2" or "carousel").
 #[allow(clippy::too_many_arguments)]
 pub fn product_grid(content: Option<&Json>, products: &[CardProduct], columns: f64, phone_columns: &str, gap: f64, phone_gap: Option<f64>, wide_columns: Option<f64>, cx: Cx<'_>, out: &mut String) {
+    product_grid_with(content, products, columns, phone_columns, gap, phone_gap, wide_columns, &GridExtra::default(), cx, out)
+}
+
+/// The grid's settings the Results grid never sets: `rowGap` (px), `evenRows`, `numbered`.
+#[derive(Default)]
+pub struct GridExtra {
+    pub row_gap: Option<f64>,
+    pub even_rows: bool,
+    pub numbered: bool,
+}
+
+/// "No." before each figure of a numbered grid (`blocksCardContent.grid.number`).
+const NUMBER_PREFIX: &str = "No.";
+/// `NUMBERED` (blocks-commerce-styles.ts).
+mod numbered {
+    pub const GRID: &str = "max-md:gap-y-8!";
+    pub const ITEM: &str = "group/numbered";
+    pub const PLAQUE: &str = "m-0! mb-3! flex items-end gap-1 font-(family-name:--font-heading) leading-none after:ms-2 after:h-px after:flex-1 after:self-center after:bg-(--border) after:content-['']";
+    pub const PREFIX: &str = "pb-1 text-xs font-semibold tracking-[0.1em] text-(--muted-foreground) uppercase";
+    pub const FIGURE: &str = "text-4xl leading-none font-bold tracking-[0.02em] text-transparent tabular-nums [-webkit-text-stroke:0.09375rem_color-mix(in_srgb,var(--foreground)_38%,transparent)] group-focus-within/numbered:text-(--primary) group-focus-within/numbered:[-webkit-text-stroke-color:var(--primary)] group-hover/numbered:text-(--primary) group-hover/numbered:[-webkit-text-stroke-color:var(--primary)] motion-safe:transition-colors motion-safe:duration-200 md:text-[2.625rem]";
+}
+
+/// `BlocksProductGrid`'s grid layout with every setting.
+#[allow(clippy::too_many_arguments)]
+pub fn product_grid_with(content: Option<&Json>, products: &[CardProduct], columns: f64, phone_columns: &str, gap: f64, phone_gap: Option<f64>, wide_columns: Option<f64>, extra: &GridExtra, cx: Cx<'_>, out: &mut String) {
     if products.is_empty() {
         return;
     }
@@ -936,15 +961,20 @@ pub fn product_grid(content: Option<&Json>, products: &[CardProduct], columns: f
         Some(w) if w == 6.0 => " min-[100rem]:grid-cols-6",
         _ => "",
     };
+    if let Some(rg) = extra.row_gap {
+        style.put("rowGap", &format!("{}rem", num(rg.min(96.0) / 16.0)));
+    }
     let class = format!(
-        "grid w-full gap-(--grid-gap) {} {}{wide}{}",
+        "grid w-full gap-(--grid-gap) {} {}{wide}{}{}{}",
         if carousel { GRID_PHONE_CAROUSEL } else if phone == 1 { "grid-cols-1" } else { "grid-cols-2" },
         grid_columns(cols),
-        if phone_gap.is_some() { " max-md:gap-(--grid-phone-gap)!" } else { "" }
+        if extra.even_rows { " auto-rows-fr" } else { "" },
+        if phone_gap.is_some() { " max-md:gap-(--grid-phone-gap)!" } else { "" },
+        if extra.numbered { format!(" {}", numbered::GRID) } else { String::new() }
     );
     let sizes = sizes_for(cols, if carousel { 10.0 / 7.0 } else { phone as f64 });
     out.push_str(&format!("<div data-slot=\"product-grid\" class=\"{}\"{}>", esc(&class), style.attr()));
-    for product in products {
+    for (i, product) in products.iter().enumerate() {
         let scope = Scope {
             product,
             in_card: false,
@@ -953,7 +983,18 @@ pub fn product_grid(content: Option<&Json>, products: &[CardProduct], columns: f
             boxed: false,
             sizes: sizes.clone(),
         };
-        out.push_str("<div class=\"flex min-w-0 flex-col\">");
+        if extra.numbered {
+            out.push_str(&format!(
+                "<div class=\"flex min-w-0 flex-col {}\"><p aria-hidden=\"true\" class=\"{}\"><span class=\"{}\">{NUMBER_PREFIX}</span><span class=\"{}\">{:02}</span></p>",
+                numbered::ITEM,
+                esc(numbered::PLAQUE),
+                numbered::PREFIX,
+                esc(numbered::FIGURE),
+                i + 1
+            ));
+        } else {
+            out.push_str("<div class=\"flex min-w-0 flex-col\">");
+        }
         slot(content, "div", Some("contents"), None, cx.with_card(&scope), out);
         out.push_str("</div>");
     }

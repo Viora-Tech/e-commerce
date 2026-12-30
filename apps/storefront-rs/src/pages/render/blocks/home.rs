@@ -171,7 +171,7 @@ fn js_round(v: f64) -> f64 {
     (v + 0.5).floor()
 }
 
-/// One picture as `components/picture.tsx` draws it (no phone or hover picture).
+/// One picture as `components/picture.tsx` draws it (no hover picture).
 pub(super) struct Pic<'a> {
     pub url: &'a str,
     pub variants: Option<&'a Map<String, Json>>,
@@ -201,6 +201,10 @@ pub(super) struct PicOpts<'a> {
     pub eager: bool,
     pub sizes: Option<&'a str>,
     pub aria_hidden: bool,
+    /// `fetchPriority="high"`.
+    pub high: bool,
+    /// The phone's own picture (`phone`, under 48rem), when it has an address.
+    pub phone: Option<Pic<'a>>,
 }
 
 /// `NO_BLUR_FILE`.
@@ -225,16 +229,57 @@ pub(super) fn picture(img: &Pic, o: &PicOpts) -> Option<String> {
     }
     let tag = |src: &str| {
         format!(
-            "<img{}{}{}{}{}{}/>",
+            "<img{}{}{}{}{}{}{}/>",
             attr("class", o.class),
             attr("src", Some(src)),
             attr("alt", Some(o.alt)),
             attr("loading", Some(if o.eager { "eager" } else { "lazy" })),
+            if o.high { " fetchPriority=\"high\"" } else { "" },
             attr("sizes", o.sizes),
             if o.aria_hidden { " aria-hidden=\"true\"" } else { "" }
         )
     };
-    let Some(v) = img.variants.filter(|v| !v.is_empty()) else { return Some(tag(img.url)) };
+    let fill = if o.fill { " style=\"display:contents\"" } else { "" };
+    // `phoneSources`: under 48rem the phone's own picture.
+    let phone = o.phone.as_ref().filter(|ph| !ph.url.is_empty()).map(|ph| {
+        const MEDIA: &str = "(max-width: 47.99rem)";
+        match ph.variants.filter(|v| !v.is_empty()) {
+            None => format!("<source media=\"{MEDIA}\" srcSet=\"{}\"/>", esc(ph.url)),
+            Some(v) => {
+                let (avif, webp) = (src_set(v, "avif", ph), src_set(v, "webp", ph));
+                format!(
+                    "<source media=\"{MEDIA}\" type=\"image/avif\" srcSet=\"{}\"{}/><source media=\"{MEDIA}\" type=\"image/webp\" srcSet=\"{}\"{}/>",
+                    esc(&avif),
+                    attr("sizes", o.sizes),
+                    esc(&webp),
+                    attr("sizes", o.sizes)
+                )
+            }
+        }
+    });
+    let Some(v) = img.variants.filter(|v| !v.is_empty()) else {
+        return Some(match phone {
+            Some(ph) => format!("<picture{fill}>{ph}{}</picture>", tag(img.url)),
+            None => tag(img.url),
+        });
+    };
+    let widths = widths_of(v);
+    let original = img.width.filter(|w| *w > widths.last().copied().unwrap_or(0.0));
+    let fallback = widths.last().and_then(|w| v.get(&num(*w))).and_then(|e| e.get("webp")).and_then(Json::as_str);
+    let src = if original.is_some() { img.url } else { fallback.unwrap_or(img.url) };
+    Some(format!(
+        "<picture{fill}>{}<source type=\"image/avif\" srcSet=\"{}\"{}/><source type=\"image/webp\" srcSet=\"{}\"{}/>{}</picture>",
+        phone.unwrap_or_default(),
+        esc(&src_set(v, "avif", img)),
+        attr("sizes", o.sizes),
+        esc(&src_set(v, "webp", img)),
+        attr("sizes", o.sizes),
+        tag(src)
+    ))
+}
+
+/// `widthsOf`: the variants' widths, smallest first.
+fn widths_of(v: &Map<String, Json>) -> Vec<f64> {
     let mut widths: Vec<f64> = v
         .keys()
         .map(|k| {
@@ -248,26 +293,18 @@ pub(super) fn picture(img: &Pic, o: &PicOpts) -> Option<String> {
         .filter(|w| w.is_finite())
         .collect();
     widths.sort_by(|a, b| a.partial_cmp(b).unwrap());
-    let widest = widths.last().copied().unwrap_or(0.0);
-    let original = img.width.filter(|w| *w > widest);
-    let set = |format: &str| {
-        let mut parts: Vec<String> = widths.iter().filter_map(|w| v.get(&num(*w)).and_then(|e| e.get(format)).and_then(Json::as_str).map(|u| format!("{u} {}w", num(*w)))).collect();
-        if let Some(w) = original {
-            parts.push(format!("{} {}w", img.url, num(w)));
-        }
-        parts.join(", ")
-    };
-    let fallback = widths.last().and_then(|w| v.get(&num(*w))).and_then(|e| e.get("webp")).and_then(Json::as_str);
-    let src = if original.is_some() { img.url } else { fallback.unwrap_or(img.url) };
-    Some(format!(
-        "<picture{}><source type=\"image/avif\" srcSet=\"{}\"{}/><source type=\"image/webp\" srcSet=\"{}\"{}/>{}</picture>",
-        if o.fill { " style=\"display:contents\"" } else { "" },
-        esc(&set("avif")),
-        attr("sizes", o.sizes),
-        esc(&set("webp")),
-        attr("sizes", o.sizes),
-        tag(src)
-    ))
+    widths
+}
+
+/// `srcSet` with `originalCandidate`: each width's copy, then the file when it is wider.
+fn src_set(v: &Map<String, Json>, format: &str, img: &Pic) -> String {
+    let widths = widths_of(v);
+    let original = img.width.filter(|w| *w > widths.last().copied().unwrap_or(0.0));
+    let mut parts: Vec<String> = widths.iter().filter_map(|w| v.get(&num(*w)).and_then(|e| e.get(format)).and_then(Json::as_str).map(|u| format!("{u} {}w", num(*w)))).collect();
+    if let Some(w) = original {
+        parts.push(format!("{} {}w", img.url, num(w)));
+    }
+    parts.join(", ")
 }
 
 /// `picture`, noting a blur this port cannot draw.
@@ -376,10 +413,6 @@ fn image(p: &Props, cx: Cx<'_>, out: &mut String) {
     if img.is_none() || url.is_empty() {
         return;
     }
-    if !st(p.get("phoneImage").and_then(|i| i.get("url"))).is_empty() {
-        cx.skip("BlocksImage:phone");
-        return;
-    }
     let ratio = s(p, "ratio").unwrap_or("auto");
     let shape = match ratio {
         "square" => "aspect-square",
@@ -412,11 +445,18 @@ fn image(p: &Props, cx: Cx<'_>, out: &mut String) {
     let priority = yes(p, "priority");
     let sizes = s(p, "sizes").filter(|v| !v.is_empty()).unwrap_or("(min-width: 80rem) 80rem, 100vw");
     let raw_url = st(img.and_then(|i| i.get("url")));
-    if priority {
-        cx.skip("BlocksImage:priority");
+    // `phone={phoneImage?.url ? …}`: any address that is not blank text.
+    let phone_img = p.get("phoneImage").filter(|i| i.get("url").and_then(Json::as_str).is_some_and(|u| !u.is_empty()));
+    let phone = phone_img.map(|i| Pic::of(Some(i), st(i.get("url"))));
+    let plain = img.and_then(|i| i.get("variants")).and_then(Json::as_object).is_none_or(|v| v.is_empty()) && phone.is_none();
+    if priority && plain {
+        // A bare eager `<img>`: React also hoists its preload `<link>` into the head, which this
+        // port's head does not write.
+        cx.skip("BlocksImage:priority-preload");
         return;
     }
-    let pic = pic_or_skip(&Pic::of(img, raw_url), &PicOpts { alt, sizes: Some(sizes), no_blur: contain || tall.is_some(), ..Default::default() }, cx, "BlocksImage:blur");
+    let opts = PicOpts { alt, sizes: Some(sizes), no_blur: contain || tall.is_some(), eager: priority, high: priority, phone, ..Default::default() };
+    let pic = pic_or_skip(&Pic::of(img, raw_url), &opts, cx, "BlocksImage:blur");
     let href = s(p, "href").filter(|h| !h.is_empty()).and_then(safe_href);
     match href {
         Some(link) => out.push_str(&format!("<a href=\"{}\" data-slot=\"image\" class=\"{}\"{}>{pic}</a>", esc(&link), esc(&class), style.attr())),
@@ -447,7 +487,7 @@ fn panel_slide(p: &Props, cx: Cx<'_>, out: &mut String) {
         let overlay = finite(p.get("overlay")).unwrap_or(40.0).clamp(0.0, 90.0) / 100.0;
         let pic = pic_or_skip(
             &Pic { url, variants: img.and_then(|i| i.get("variants")).and_then(Json::as_object), thumbhash: None, width: None },
-            &PicOpts { alt, class: Some("size-full object-cover"), fill: true, no_blur: true, eager: true, sizes: Some(BACKDROP_SIZES), aria_hidden: alt.is_empty() },
+            &PicOpts { alt, class: Some("size-full object-cover"), fill: true, no_blur: true, eager: true, sizes: Some(BACKDROP_SIZES), aria_hidden: alt.is_empty(), high: false, phone: None },
             cx,
             "BlocksSlide:blur",
         );
@@ -522,7 +562,7 @@ fn film_slide(p: &Props, cx: Cx<'_>, out: &mut String) {
         out.push_str(&slide_video(src, (!mobile.is_empty()).then_some(mobile), poster.as_deref(), yes(p, "posterLater"), entire, yes(p, "toEnd")));
     } else if !still.is_empty() {
         let pic = Pic { url: still, variants: img.and_then(|i| i.get("variants")).and_then(Json::as_object), thumbhash: None, width: None };
-        out.push_str(&pic_or_skip(&pic, &PicOpts { alt: "", class: Some(FILM_FILL), fill: true, no_blur: true, eager: true, sizes: Some(BACKDROP_SIZES), aria_hidden: false }, cx, "BlocksSlide:blur"));
+        out.push_str(&pic_or_skip(&pic, &PicOpts { alt: "", class: Some(FILM_FILL), fill: true, no_blur: true, eager: true, sizes: Some(BACKDROP_SIZES), aria_hidden: false, high: false, phone: None }, cx, "BlocksSlide:blur"));
     }
     if !entire {
         let mut g = Style::new();
