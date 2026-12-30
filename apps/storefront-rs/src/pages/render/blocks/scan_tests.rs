@@ -1,7 +1,8 @@
 //! Which blocks of a theme's saved templates this port still hands back. Not a parity test: it
 //! draws every top-level section of each `<template>.json` in `$BLOCKS_TEMPLATES` (the theme's
 //! `theme_template.sections`, read from a local database) with no store data and lists the
-//! `blocks:` reasons met. A product template draws over the `page_multi` buy box fixture.
+//! `blocks:` reasons met (data a loader would bring shows as `not-loaded` / `own-product`). A
+//! product template draws over the `page_multi` buy box fixture.
 //!
 //!   BLOCKS_TEMPLATES=<dir> cargo test --bin storefront-rs scan_templates -- --ignored --nocapture
 use super::content::Content;
@@ -23,7 +24,8 @@ fn scan_templates() {
         let tpl: Json = serde_json::from_str(&std::fs::read_to_string(format!("{dir}/{name}")).unwrap()).unwrap();
         let content = Content::default();
         let product = name.starts_with("product.").then_some(&loaded);
-        for item in tpl["content"].as_array().into_iter().flatten() {
+        // Top-level imported sections are drawn by the Liquid engine among the blocks (the route).
+        for item in tpl["content"].as_array().into_iter().flatten().filter(|i| i["type"] != "LiquidSection") {
             let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product, pricing: None, content: Some(&content) };
             let mut out = String::new();
             draw(item, Cx { page: &page, card: None }, &mut out);
