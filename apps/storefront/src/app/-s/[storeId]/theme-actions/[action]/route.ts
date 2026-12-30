@@ -225,6 +225,13 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
   if (action === 'editor-sections') return editorSectionsResponse(req, storeId)
   // The theme's country and language selector: the shopper's market (`lib/market-switch.ts`).
   if (action === 'localization') return localizationAction(req, storeId)
+  // The PIN code check on a plain or Rust-drawn product page: the Rust server answers it while
+  // `STOREFRONT_RS_ACTIONS` names `delivery` (`storefront-rs` `actions/delivery_estimate.rs`, the
+  // same answer as `estimateDeliveryAction`); null means Next answers it below.
+  if (action === 'island-delivery' && sameOrigin(req)) {
+    const rust = await cartActionFromRust(req, 'theme/delivery')
+    if (rust) return rust
+  }
   // The buy box island on a Hono product page (`lib/hono-island/actions.ts`).
   const island = await islandAction(req, action)
   if (island) return island

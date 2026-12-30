@@ -907,11 +907,13 @@ pub fn buy_block(p: &Props, pdp: &Pdp, cx: Cx<'_>, out: &mut String) {
         cx.skip("BlocksBuyButtons:compact");
         return;
     }
-    // In a market the cards' script would redraw a picked tier in rupees (`formatStoreMoney`);
-    // React's converts (`useFormatCart`). Next draws a deal's page there for now.
-    if pdp.l.breaks.is_some() && pdp.input().pricing.is_some() {
-        cx.skip("BlocksBuyButtons:breaks-market");
-        return;
+    // In a market the cards' script converts as React's does (`m` in `product_breaks::client`);
+    // a currency it has no locale for stays with Next.
+    if let (Some(b), Some(p)) = (&pdp.l.breaks, &pdp.input().pricing) {
+        if crate::pages::render::main_product::breaks::market_json(p, &super::product_breaks::variants(b, pdp.l)).is_none() {
+            cx.skip("BlocksBuyButtons:breaks-market");
+            return;
+        }
     }
     out.push_str(&format!("<div class=\"{}\" data-slot=\"buy-buttons\">{}{}</div>", esc(LIT_BUY), breaks_inner(pdp), buy_inner(p, pdp)));
 }
@@ -952,10 +954,19 @@ pub fn specs_block(p: &Props, pdp: &Pdp, out: &mut String) {
 
 /// The trust part (`ProductTrustBadges`, grid): dispatch tiles stand down with `noDispatch`.
 pub fn trust_inner(p: &Props, pdp: &Pdp) -> String {
-    let no_dispatch = pdp.no_dispatch();
     let product = pdp.product();
+    trust_html(p, pdp.no_dispatch(), &product.title, &product.handle)
+}
+
+/// `KitProductTrust` with no product around it (`useBuyState` empty: no dispatch, no name).
+pub fn trust_alone(p: &Props, out: &mut String) {
+    out.push_str(&format!("<div class=\"{}\">{}</div>", esc(&trust_class()), trust_html(p, true, "", "")));
+}
+
+/// The tiles and the WhatsApp row for a product's name and handle (the server knows no origin).
+fn trust_html(p: &Props, no_dispatch: bool, title: &str, handle: &str) -> String {
     let ask_label = str_of(p, "askLabel");
-    let wa = if ask_label.is_empty() { None } else { whatsapp_href(str_of(p, "askNumber"), str_of(p, "askMessage"), &product.title, &format!("/products/{}", product.handle)) };
+    let wa = if ask_label.is_empty() { None } else { whatsapp_href(str_of(p, "askNumber"), str_of(p, "askMessage"), title, &format!("/products/{handle}")) };
     let tiles: Vec<(&str, &str)> = p
         .get("tiles")
         .and_then(Json::as_array)
@@ -1006,7 +1017,16 @@ const SHEET_OMITS: [&str; 2] = ["dimensions", "weight"];
 
 /// `KitProductFolds` over `ProductAccordions`.
 pub fn folds_block(p: &Props, pdp: &Pdp, cx: Cx<'_>, out: &mut String) {
-    let fields = &pdp.product().fields;
+    folds_with(p, &pdp.product().fields, &pdp.input().policy_panels, cx, out)
+}
+
+/// `KitProductFolds` off a product page (`fieldsOf(meta)` and the policy panels are the page's:
+/// none), inside a Product block or with no product.
+pub fn folds_alone(p: &Props, cx: Cx<'_>, out: &mut String) {
+    folds_with(p, &std::collections::BTreeMap::new(), &[], cx, out)
+}
+
+fn folds_with(p: &Props, fields: &std::collections::BTreeMap<String, crate::pages::render::main_product::FieldText>, page_panels: &[crate::pages::render::main_product::PolicyPanel], cx: Cx<'_>, out: &mut String) {
     let spec_lines = str_of(p, "specLines");
     let mut shown: Vec<(String, Body)> = vec![];
     for r in p.get("rows").and_then(Json::as_array).map(Vec::as_slice).unwrap_or(&[]) {
@@ -1045,7 +1065,7 @@ pub fn folds_block(p: &Props, pdp: &Pdp, cx: Cx<'_>, out: &mut String) {
             }
         }
     }
-    let panels: &[crate::pages::render::main_product::PolicyPanel] = if super::html::no(p, "policies") { &[] } else { &pdp.input().policy_panels };
+    let panels: &[crate::pages::render::main_product::PolicyPanel] = if super::html::no(p, "policies") { &[] } else { page_panels };
     let written: Vec<String> = shown.iter().map(|(t, _)| t.to_lowercase()).collect();
     let policies: Vec<_> = panels
         .iter()

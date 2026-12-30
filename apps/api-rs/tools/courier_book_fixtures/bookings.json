@@ -1,0 +1,1163 @@
+[
+ {
+  "name": "delhivery surface, prepaid",
+  "courier": "delhivery",
+  "config": {
+   "apiToken": "test-token-not-real",
+   "clientName": "PARITY",
+   "pickupLocationName": "Parity WH",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "S",
+   "serviceLabel": "Delhivery Surface"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "track.delhivery.com",
+    "method": "GET",
+    "path": "/waybill/api/bulk/json/",
+    "query": "?count=1",
+    "headers": {
+     "authorization": "Token test-token-not-real"
+    },
+    "body": "",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "Ijk5OTAwMDAwMDAwMDEi"
+   },
+   {
+    "host": "track.delhivery.com",
+    "method": "POST",
+    "path": "/api/cmu/create.json",
+    "query": "",
+    "headers": {
+     "authorization": "Token test-token-not-real",
+     "content-type": "application/x-www-form-urlencoded"
+    },
+    "body": "format=json&data=%7B%22shipments%22%3A%5B%7B%22name%22%3A%22Asha%20Rao%22%2C%22add%22%3A%2212%20MG%20Road%2C%20Near%20the%20park%22%2C%22pin%22%3A%22560001%22%2C%22city%22%3A%22Bengaluru%22%2C%22state%22%3A%22KA%22%2C%22country%22%3A%22IN%22%2C%22phone%22%3A%229876543210%22%2C%22order%22%3A%222590%22%2C%22payment_mode%22%3A%22Prepaid%22%2C%22shipping_mode%22%3A%22Surface%22%2C%22cod_amount%22%3A%220%22%2C%22weight%22%3A900%2C%22shipment_length%22%3A40%2C%22shipment_width%22%3A35%2C%22shipment_height%22%3A5%2C%22quantity%22%3A3%2C%22total_amount%22%3A%225097.00%22%2C%22commodity_value%22%3A%225097.00%22%2C%22products_desc%22%3A%22Glass%20Mouse%20Pad%20%2F%20Black%20x1%2C%20Mouse%20Skates%20x2%22%2C%22pickup_location%22%3A%22Parity%20WH%22%2C%22waybill%22%3A%229990000000001%22%2C%22return_name%22%3A%22Waimers%20Warehouse%22%2C%22return_add%22%3A%22Plot%204%2C%20Sector%207%22%2C%22return_pin%22%3A%22131028%22%2C%22return_city%22%3A%22Sonipat%22%2C%22return_state%22%3A%22HR%22%2C%22return_country%22%3A%22IN%22%2C%22return_phone%22%3A%229999900000%22%2C%22seller_name%22%3A%22PARITY%22%7D%5D%2C%22pickup_location%22%3A%7B%22name%22%3A%22Parity%20WH%22%7D%7D",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdWNjZXNzIjp0cnVlLCJwYWNrYWdlX2NvdW50IjoxLCJ1cGxvYWRfd2JuIjoiVVBMLUZBS0UtQ1JFQVRFIiwicGFja2FnZXMiOlt7InN0YXR1cyI6IlN1Y2Nlc3MiLCJ3YXliaWxsIjoiOTk5MDAwMDAwMDAwMSIsInJlZm51bSI6IjI1OTAiLCJwYXltZW50IjoiUHJlcGFpZCIsInJlbWFya3MiOltdfV19"
+   }
+  ],
+  "result": {
+   "waybill": "9990000000001",
+   "providerRef": "9990000000001",
+   "labelViaProvider": true
+  },
+  "error": null
+ },
+ {
+  "name": "delhivery express, cod, insured",
+  "courier": "delhivery",
+  "config": {
+   "apiToken": "test-token-not-real",
+   "clientName": "PARITY",
+   "pickupLocationName": "Parity WH",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "cod",
+   "codAmountPaise": 509700,
+   "valuePaise": 509700,
+   "insured": true,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "E",
+   "serviceLabel": "Delhivery Express"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "track.delhivery.com",
+    "method": "GET",
+    "path": "/waybill/api/bulk/json/",
+    "query": "?count=1",
+    "headers": {
+     "authorization": "Token test-token-not-real"
+    },
+    "body": "",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "Ijk5OTAwMDAwMDAwMDEi"
+   },
+   {
+    "host": "track.delhivery.com",
+    "method": "POST",
+    "path": "/api/cmu/create.json",
+    "query": "",
+    "headers": {
+     "authorization": "Token test-token-not-real",
+     "content-type": "application/x-www-form-urlencoded"
+    },
+    "body": "format=json&data=%7B%22shipments%22%3A%5B%7B%22name%22%3A%22Asha%20Rao%22%2C%22add%22%3A%2212%20MG%20Road%2C%20Near%20the%20park%22%2C%22pin%22%3A%22560001%22%2C%22city%22%3A%22Bengaluru%22%2C%22state%22%3A%22KA%22%2C%22country%22%3A%22IN%22%2C%22phone%22%3A%229876543210%22%2C%22order%22%3A%222590%22%2C%22payment_mode%22%3A%22COD%22%2C%22shipping_mode%22%3A%22Express%22%2C%22cod_amount%22%3A%225097.00%22%2C%22weight%22%3A900%2C%22shipment_length%22%3A40%2C%22shipment_width%22%3A35%2C%22shipment_height%22%3A5%2C%22quantity%22%3A3%2C%22total_amount%22%3A%225097.00%22%2C%22commodity_value%22%3A%225097.00%22%2C%22products_desc%22%3A%22Glass%20Mouse%20Pad%20%2F%20Black%20x1%2C%20Mouse%20Skates%20x2%22%2C%22pickup_location%22%3A%22Parity%20WH%22%2C%22waybill%22%3A%229990000000001%22%2C%22return_name%22%3A%22Waimers%20Warehouse%22%2C%22return_add%22%3A%22Plot%204%2C%20Sector%207%22%2C%22return_pin%22%3A%22131028%22%2C%22return_city%22%3A%22Sonipat%22%2C%22return_state%22%3A%22HR%22%2C%22return_country%22%3A%22IN%22%2C%22return_phone%22%3A%229999900000%22%2C%22seller_name%22%3A%22PARITY%22%7D%5D%2C%22pickup_location%22%3A%7B%22name%22%3A%22Parity%20WH%22%7D%7D",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdWNjZXNzIjp0cnVlLCJwYWNrYWdlX2NvdW50IjoxLCJ1cGxvYWRfd2JuIjoiVVBMLUZBS0UtQ1JFQVRFIiwicGFja2FnZXMiOlt7InN0YXR1cyI6IlN1Y2Nlc3MiLCJ3YXliaWxsIjoiOTk5MDAwMDAwMDAwMSIsInJlZm51bSI6IjI1OTAiLCJwYXltZW50IjoiQ09EIiwicmVtYXJrcyI6W119XX0="
+   }
+  ],
+  "result": {
+   "waybill": "9990000000001",
+   "providerRef": "9990000000001",
+   "labelViaProvider": true
+  },
+  "error": null
+ },
+ {
+  "name": "shiprocket, picked service",
+  "courier": "shiprocket",
+  "config": {
+   "email": "parity@example.test",
+   "password": "not-a-real-password",
+   "pickupLocationName": "Parity WH",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "10",
+   "serviceLabel": "Delhivery Surface",
+   "quotedPricePaise": 8500
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "apiv2.shiprocket.in",
+    "method": "POST",
+    "path": "/v1/external/auth/login",
+    "query": "",
+    "headers": {
+     "content-type": "application/json"
+    },
+    "body": "{\"email\":\"parity@example.test\",\"password\":\"not-a-real-password\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJpZCI6MSwiZmlyc3RfbmFtZSI6IkFQSSIsImVtYWlsIjoicGFyaXR5QGV4YW1wbGUudGVzdCIsImNvbXBhbnlfaWQiOjEsImNyZWF0ZWRfYXQiOiIyMDI2LTAxLTAxIDAwOjAwOjAwIiwidG9rZW4iOiJmYWtlLXNyLXRva2VuIn0="
+   },
+   {
+    "host": "apiv2.shiprocket.in",
+    "method": "POST",
+    "path": "/v1/external/orders/create/adhoc",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-sr-token",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_id\":\"2590\",\"order_date\":\"2026-12-30 18:36:16\",\"pickup_location\":\"Parity WH\",\"billing_customer_name\":\"Asha Rao\",\"billing_last_name\":\"\",\"billing_address\":\"12 MG Road\",\"billing_address_2\":\"Near the park\",\"billing_city\":\"Bengaluru\",\"billing_pincode\":\"560001\",\"billing_state\":\"KA\",\"billing_country\":\"IN\",\"billing_email\":\"orders@example.com\",\"billing_phone\":\"9876543210\",\"shipping_is_billing\":true,\"order_items\":[{\"name\":\"Glass Mouse Pad / Black\",\"sku\":\"glass-mouse-pad-/-black\",\"units\":1,\"selling_price\":3499},{\"name\":\"Mouse Skates\",\"sku\":\"mouse-skates\",\"units\":2,\"selling_price\":799}],\"payment_method\":\"Prepaid\",\"sub_total\":5097,\"shipping_charges\":0,\"transaction_charges\":0,\"total_discount\":0,\"length\":40,\"breadth\":35,\"height\":5,\"weight\":0.9}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJvcmRlcl9pZCI6MTgwMjU5MCwic2hpcG1lbnRfaWQiOjgwMjU5MCwic3RhdHVzIjoiTkVXIiwic3RhdHVzX2NvZGUiOjEsIm9uYm9hcmRpbmdfY29tcGxldGVkX25vdyI6MH0="
+   },
+   {
+    "host": "apiv2.shiprocket.in",
+    "method": "POST",
+    "path": "/v1/external/courier/assign/awb",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-sr-token",
+     "content-type": "application/json"
+    },
+    "body": "{\"shipment_id\":802590,\"courier_id\":10}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJhd2JfYXNzaWduX3N0YXR1cyI6MSwicmVzcG9uc2UiOnsiZGF0YSI6eyJhd2JfY29kZSI6IlNSRkFLRTgwMjU5MCIsImNvdXJpZXJfY29tcGFueV9pZCI6MTAsImNvdXJpZXJfbmFtZSI6IkRlbGhpdmVyeSBTdXJmYWNlIiwic2hpcG1lbnRfaWQiOjgwMjU5MCwiYXNzaWduZWRfZGF0ZV90aW1lIjp7ImRhdGUiOiIyMDI2LTEyLTI1IDEwOjAwOjAwLjAwMDAwMCIsInRpbWV6b25lX3R5cGUiOjMsInRpbWV6b25lIjoiQXNpYS9Lb2xrYXRhIn19fX0="
+   },
+   {
+    "host": "apiv2.shiprocket.in",
+    "method": "POST",
+    "path": "/v1/external/courier/generate/label",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-sr-token",
+     "content-type": "application/json"
+    },
+    "body": "{\"shipment_id\":[802590]}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJsYWJlbF9jcmVhdGVkIjoxLCJsYWJlbF91cmwiOiJodHRwczovL2Zha2UtbGFiZWxzLnNoaXByb2NrZXQuaW4vODAyNTkwLnBkZiIsInJlc3BvbnNlIjoiIn0="
+   },
+   {
+    "host": "apiv2.shiprocket.in",
+    "method": "POST",
+    "path": "/v1/external/courier/generate/pickup",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-sr-token",
+     "content-type": "application/json"
+    },
+    "body": "{\"shipment_id\":[802590]}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJwaWNrdXBfc3RhdHVzIjoxLCJyZXNwb25zZSI6eyJwaWNrdXBfc2NoZWR1bGVkX2RhdGUiOiIyMDI2LTEyLTI2IDEwOjAwOjAwIiwicGlja3VwX3Rva2VuX251bWJlciI6IiBSZWZlcmVuY2UgTm86IDE5NDU4MiAiLCJzdGF0dXMiOjMsImRhdGEiOiJQaWNrdXAgaXMgY29uZmlybWVkIn19"
+   },
+   {
+    "host": "apiv2.shiprocket.in",
+    "method": "GET",
+    "path": "/v1/external/orders/show/1802590",
+    "query": "",
+    "headers": {
+     "authorization": "Bearer fake-sr-token"
+    },
+    "body": "",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJkYXRhIjp7ImlkIjoxODAyNTkwLCJhd2JfZGF0YSI6eyJhd2IiOiJTUkZBS0U4MDI1OTAiLCJjaGFyZ2VzIjp7ImZyZWlnaHRfY2hhcmdlcyI6IjgyLjYwIiwiYXBwbGllZF93ZWlnaHRfYW1vdW50IjoiODIuNiIsImNvZF9jaGFyZ2VzIjoiMCJ9fX19"
+   }
+  ],
+  "result": {
+   "waybill": "SRFAKE802590",
+   "providerRef": "802590",
+   "labelUrl": "https://fake-labels.shiprocket.in/802590.pdf",
+   "bookedService": {
+    "id": "10",
+    "label": "Delhivery Surface"
+   },
+   "chargePaise": 8260,
+   "pickupScheduled": true
+  },
+  "error": null
+ },
+ {
+  "name": "rapidshyp, picked service",
+  "courier": "rapidshyp",
+  "config": {
+   "apiKey": "rs-fake-key",
+   "storeName": "DEFAULT",
+   "pickupAddressName": "Fake Warehouse",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "6001",
+   "serviceLabel": "Delhivery Surface"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/create_order",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"orderId\":\"2590\",\"orderDate\":\"2026-12-30\",\"storeName\":\"DEFAULT\",\"billingIsShipping\":true,\"pickupAddressName\":\"Fake Warehouse\",\"shippingAddress\":{\"firstName\":\"Asha Rao\",\"addressLine1\":\"12 MG Road\",\"addressLine2\":\"Near the park\",\"pinCode\":\"560001\",\"phone\":\"9876543210\"},\"orderItems\":[{\"itemName\":\"Order 2590: Glass Mouse Pad / Black, 2 x Mouse Skates\",\"sku\":\"ORDER-2590\",\"units\":1,\"unitPrice\":5097,\"tax\":0,\"productWeight\":900}],\"paymentMethod\":\"PREPAID\",\"shippingCharges\":0,\"totalDiscount\":0,\"codCharges\":0,\"prepaidAmount\":0,\"packageDetails\":{\"packageLength\":40,\"packageBreadth\":35,\"packageHeight\":5,\"packageWeight\":900}}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrcyI6Ik9yZGVyIGNyZWF0ZWQiLCJvcmRlcl9pZCI6IjI1OTAiLCJzaGlwbWVudCI6W3sic2hpcG1lbnRfaWQiOiJTSC0yNTkwIn1dfQ=="
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "GET",
+    "path": "/rapidshyp/apis/v1/get_orders_info",
+    "query": "?order_id=2590&channel_order_id=2590",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrIjoiU3VjY2VzcyIsInNlbGxlcl9vcmRlcl9pZCI6IjI1OTAiLCJvcmRlcl9zdGF0dXMiOiJBUFBST1ZFRCIsInNoaXBtZW50X2xpbmVzIjpbeyJzaGlwbWVudF9pZCI6IlNILTI1OTAiLCJhd2IiOiIiLCJzaGlwbWVudF9zdGF0dXMiOiJBUFBST1ZFRCIsImFwcGxpZWRfd2VpZ2h0Ijo5MDB9XX0="
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/assign_awb",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"shipment_id\":\"SH-2590\",\"courier_code\":\"6001\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrcyI6IkFXQiBhc3NpZ25lZCIsInNoaXBtZW50X2lkIjoiU0gtMjU5MCIsIm9yZGVyX2lkIjoiMjU5MCIsImF3YiI6IlJTQjI1OTAiLCJjb3VyaWVyX2NvZGUiOiI2MDAxIiwiY291cmllcl9uYW1lIjoiRGVsaGl2ZXJ5IFN1cmZhY2UiLCJhcHBsaWVkX3dlaWdodCI6OTAwfQ=="
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/schedule_pickup",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"shipment_id\":\"SH-2590\",\"awb\":\"RSB2590\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrcyI6IlBpY2t1cCBzY2hlZHVsZWQiLCJzaGlwbWVudElkIjoiU0gtMjU5MCIsIm9yZGVySWQiOiJGQUtFIiwiYXdiIjoiUlNCMjU5MCIsImNvdXJpZXJDb2RlIjoiMzAwMSIsImNvdXJpZXJOYW1lIjoiQmx1ZSBEYXJ0IEFpciJ9"
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/generate_label",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"shipmentId\":[\"SH-2590\"]}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsInJlbWFya3MiOiJMYWJlbCBnZW5lcmF0ZWQiLCJsYWJlbERhdGEiOlt7InNoaXBtZW50SWQiOiJTSC0yNTkwIiwibGFiZWxVUkwiOiJodHRwczovL3JhcGlkc2h5cC1sYWJlbHMuczMuYXAtc291dGgtMS5hbWF6b25hd3MuY29tL2xhYmVscy9TSC0yNTkwLnBkZiIsImxhYmVsUmVtYXJrcyI6IlN1Y2Nlc3MifV19"
+   }
+  ],
+  "result": {
+   "waybill": "RSB2590",
+   "providerRef": "2590",
+   "labelUrl": "https://rapidshyp-labels.s3.ap-south-1.amazonaws.com/labels/SH-2590.pdf",
+   "bookedService": {
+    "id": "6001",
+    "label": "Delhivery Surface"
+   },
+   "pickupScheduled": true
+  },
+  "error": null
+ },
+ {
+  "name": "rapidshyp, no service (wrapper)",
+  "courier": "rapidshyp",
+  "config": {
+   "apiKey": "rs-fake-key",
+   "storeName": "DEFAULT",
+   "pickupAddressName": "Fake Warehouse",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": true,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/wrapper",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"orderId\":\"2590\",\"orderDate\":\"2026-12-30\",\"storeName\":\"DEFAULT\",\"billingIsShipping\":true,\"pickupAddressName\":\"Fake Warehouse\",\"shippingAddress\":{\"firstName\":\"Asha Rao\",\"addressLine1\":\"12 MG Road\",\"addressLine2\":\"Near the park\",\"pinCode\":\"560001\",\"phone\":\"9876543210\"},\"orderItems\":[{\"itemName\":\"Order 2590: Glass Mouse Pad / Black, 2 x Mouse Skates\",\"sku\":\"ORDER-2590\",\"units\":1,\"unitPrice\":5097,\"tax\":0,\"productWeight\":900}],\"paymentMethod\":\"PREPAID\",\"shippingCharges\":0,\"totalDiscount\":0,\"codCharges\":0,\"prepaidAmount\":0,\"packageDetails\":{\"packageLength\":40,\"packageBreadth\":35,\"packageHeight\":5,\"packageWeight\":900}}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrcyI6Ik9yZGVyIGNyZWF0ZWQiLCJvcmRlcklkIjoiMjU5MCIsIm9yZGVyQ3JlYXRlZCI6dHJ1ZSwic2hpcG1lbnQiOlt7InNoaXBtZW50SWQiOiJTSC0yNTkwIiwiYXdiR2VuZXJhdGVkIjp0cnVlLCJsYWJlbEdlbmVyYXRlZCI6dHJ1ZSwicGlja3VwU2NoZWR1bGVkIjp0cnVlLCJhd2IiOiJSU1cyNTkwIiwiY291cmllckNvZGUiOiI2MDAxIiwiY291cmllck5hbWUiOiJEZWxoaXZlcnkgU3VyZmFjZSIsImxhYmVsVVJMIjoiaHR0cHM6Ly9yYXBpZHNoeXAtbGFiZWxzLnMzLmFwLXNvdXRoLTEuYW1hem9uYXdzLmNvbS9sYWJlbHMvU0gtMjU5MC5wZGYiLCJhcHBsaWVkV2VpZ2h0Ijo5MDB9XX0="
+   }
+  ],
+  "result": {
+   "waybill": "RSW2590",
+   "providerRef": "2590",
+   "labelUrl": "https://rapidshyp-labels.s3.ap-south-1.amazonaws.com/labels/SH-2590.pdf",
+   "bookedService": {
+    "id": "6001",
+    "label": "Delhivery Surface"
+   },
+   "pickupScheduled": true
+  },
+  "error": null
+ },
+ {
+  "name": "rapidshyp, cod",
+  "courier": "rapidshyp",
+  "config": {
+   "apiKey": "rs-fake-key",
+   "storeName": "DEFAULT",
+   "pickupAddressName": "Fake Warehouse",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "cod",
+   "codAmountPaise": 509700,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "6001",
+   "serviceLabel": "Delhivery Surface"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/create_order",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"orderId\":\"2590\",\"orderDate\":\"2026-12-30\",\"storeName\":\"DEFAULT\",\"billingIsShipping\":true,\"pickupAddressName\":\"Fake Warehouse\",\"shippingAddress\":{\"firstName\":\"Asha Rao\",\"addressLine1\":\"12 MG Road\",\"addressLine2\":\"Near the park\",\"pinCode\":\"560001\",\"phone\":\"9876543210\"},\"orderItems\":[{\"itemName\":\"Order 2590: Glass Mouse Pad / Black, 2 x Mouse Skates\",\"sku\":\"ORDER-2590\",\"units\":1,\"unitPrice\":5097,\"tax\":0,\"productWeight\":900}],\"paymentMethod\":\"COD\",\"shippingCharges\":0,\"totalDiscount\":0,\"codCharges\":0,\"prepaidAmount\":0,\"packageDetails\":{\"packageLength\":40,\"packageBreadth\":35,\"packageHeight\":5,\"packageWeight\":900}}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrcyI6Ik9yZGVyIGNyZWF0ZWQiLCJvcmRlcl9pZCI6IjI1OTAiLCJzaGlwbWVudCI6W3sic2hpcG1lbnRfaWQiOiJTSC0yNTkwIn1dfQ=="
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "GET",
+    "path": "/rapidshyp/apis/v1/get_orders_info",
+    "query": "?order_id=2590&channel_order_id=2590",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrIjoiU3VjY2VzcyIsInNlbGxlcl9vcmRlcl9pZCI6IjI1OTAiLCJvcmRlcl9zdGF0dXMiOiJBUFBST1ZFRCIsInNoaXBtZW50X2xpbmVzIjpbeyJzaGlwbWVudF9pZCI6IlNILTI1OTAiLCJhd2IiOiIiLCJzaGlwbWVudF9zdGF0dXMiOiJBUFBST1ZFRCIsImFwcGxpZWRfd2VpZ2h0Ijo5MDB9XX0="
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/assign_awb",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"shipment_id\":\"SH-2590\",\"courier_code\":\"6001\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrcyI6IkFXQiBhc3NpZ25lZCIsInNoaXBtZW50X2lkIjoiU0gtMjU5MCIsIm9yZGVyX2lkIjoiMjU5MCIsImF3YiI6IlJTQjI1OTAiLCJjb3VyaWVyX2NvZGUiOiI2MDAxIiwiY291cmllcl9uYW1lIjoiRGVsaGl2ZXJ5IFN1cmZhY2UiLCJhcHBsaWVkX3dlaWdodCI6OTAwfQ=="
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/schedule_pickup",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"shipment_id\":\"SH-2590\",\"awb\":\"RSB2590\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrcyI6IlBpY2t1cCBzY2hlZHVsZWQiLCJzaGlwbWVudElkIjoiU0gtMjU5MCIsIm9yZGVySWQiOiJGQUtFIiwiYXdiIjoiUlNCMjU5MCIsImNvdXJpZXJDb2RlIjoiMzAwMSIsImNvdXJpZXJOYW1lIjoiQmx1ZSBEYXJ0IEFpciJ9"
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/generate_label",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"shipmentId\":[\"SH-2590\"]}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsInJlbWFya3MiOiJMYWJlbCBnZW5lcmF0ZWQiLCJsYWJlbERhdGEiOlt7InNoaXBtZW50SWQiOiJTSC0yNTkwIiwibGFiZWxVUkwiOiJodHRwczovL3JhcGlkc2h5cC1sYWJlbHMuczMuYXAtc291dGgtMS5hbWF6b25hd3MuY29tL2xhYmVscy9TSC0yNTkwLnBkZiIsImxhYmVsUmVtYXJrcyI6IlN1Y2Nlc3MifV19"
+   }
+  ],
+  "result": {
+   "waybill": "RSB2590",
+   "providerRef": "2590",
+   "labelUrl": "https://rapidshyp-labels.s3.ap-south-1.amazonaws.com/labels/SH-2590.pdf",
+   "bookedService": {
+    "id": "6001",
+    "label": "Delhivery Surface"
+   },
+   "pickupScheduled": true
+  },
+  "error": null
+ },
+ {
+  "name": "rapidshyp, order id taken",
+  "courier": "rapidshyp",
+  "config": {
+   "apiKey": "rs-fake-key",
+   "storeName": "DEFAULT",
+   "pickupAddressName": "Fake Warehouse",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Taken Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "6001",
+   "serviceLabel": "Delhivery Surface"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/create_order",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"orderId\":\"2590\",\"orderDate\":\"2026-12-30\",\"storeName\":\"DEFAULT\",\"billingIsShipping\":true,\"pickupAddressName\":\"Fake Warehouse\",\"shippingAddress\":{\"firstName\":\"Taken Rao\",\"addressLine1\":\"12 MG Road\",\"addressLine2\":\"Near the park\",\"pinCode\":\"560001\",\"phone\":\"9876543210\"},\"orderItems\":[{\"itemName\":\"Order 2590: Glass Mouse Pad / Black, 2 x Mouse Skates\",\"sku\":\"ORDER-2590\",\"units\":1,\"unitPrice\":5097,\"tax\":0,\"productWeight\":900}],\"paymentMethod\":\"PREPAID\",\"shippingCharges\":0,\"totalDiscount\":0,\"codCharges\":0,\"prepaidAmount\":0,\"packageDetails\":{\"packageLength\":40,\"packageBreadth\":35,\"packageHeight\":5,\"packageWeight\":900}}",
+    "status": 400,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJGQUlMRUQiLCJyZW1hcmtzIjoiT3JkZXIgaWQgMjU5MCBhbHJlYWR5IGV4aXN0cyJ9"
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "GET",
+    "path": "/rapidshyp/apis/v1/get_orders_info",
+    "query": "?order_id=2590&channel_order_id=2590",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrIjoiU3VjY2VzcyIsInNlbGxlcl9vcmRlcl9pZCI6IjI1OTAiLCJvcmRlcl9zdGF0dXMiOiJDQU5DRUxMRUQiLCJzaGlwbWVudF9saW5lcyI6W3sic2hpcG1lbnRfaWQiOiJTSC0yNTkwIiwiYXdiIjpudWxsLCJzaGlwbWVudF9zdGF0dXMiOiJDQU5DRUxMRUQifV19"
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/create_order",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"orderId\":\"2590-1\",\"orderDate\":\"2026-12-30\",\"storeName\":\"DEFAULT\",\"billingIsShipping\":true,\"pickupAddressName\":\"Fake Warehouse\",\"shippingAddress\":{\"firstName\":\"Taken Rao\",\"addressLine1\":\"12 MG Road\",\"addressLine2\":\"Near the park\",\"pinCode\":\"560001\",\"phone\":\"9876543210\"},\"orderItems\":[{\"itemName\":\"Order 2590-1: Glass Mouse Pad / Black, 2 x Mouse Skates\",\"sku\":\"ORDER-2590-1\",\"units\":1,\"unitPrice\":5097,\"tax\":0,\"productWeight\":900}],\"paymentMethod\":\"PREPAID\",\"shippingCharges\":0,\"totalDiscount\":0,\"codCharges\":0,\"prepaidAmount\":0,\"packageDetails\":{\"packageLength\":40,\"packageBreadth\":35,\"packageHeight\":5,\"packageWeight\":900}}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrcyI6Ik9yZGVyIGNyZWF0ZWQiLCJvcmRlcl9pZCI6IjI1OTAtMSIsInNoaXBtZW50IjpbeyJzaGlwbWVudF9pZCI6IlNILTI1OTAtMSJ9XX0="
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "GET",
+    "path": "/rapidshyp/apis/v1/get_orders_info",
+    "query": "?order_id=2590-1&channel_order_id=2590-1",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrIjoiU3VjY2VzcyIsInNlbGxlcl9vcmRlcl9pZCI6IjI1OTAtMSIsIm9yZGVyX3N0YXR1cyI6IkFQUFJPVkVEIiwic2hpcG1lbnRfbGluZXMiOlt7InNoaXBtZW50X2lkIjoiU0gtMjU5MC0xIiwiYXdiIjoiIiwic2hpcG1lbnRfc3RhdHVzIjoiQVBQUk9WRUQiLCJhcHBsaWVkX3dlaWdodCI6OTAwfV19"
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/assign_awb",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"shipment_id\":\"SH-2590-1\",\"courier_code\":\"6001\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrcyI6IkFXQiBhc3NpZ25lZCIsInNoaXBtZW50X2lkIjoiU0gtMjU5MC0xIiwib3JkZXJfaWQiOiIyNTkwLTEiLCJhd2IiOiJSU0IyNTkwLTEiLCJjb3VyaWVyX2NvZGUiOiI2MDAxIiwiY291cmllcl9uYW1lIjoiRGVsaGl2ZXJ5IFN1cmZhY2UiLCJhcHBsaWVkX3dlaWdodCI6OTAwfQ=="
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/schedule_pickup",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"shipment_id\":\"SH-2590-1\",\"awb\":\"RSB2590-1\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrcyI6IlBpY2t1cCBzY2hlZHVsZWQiLCJzaGlwbWVudElkIjoiU0gtMjU5MC0xIiwib3JkZXJJZCI6IkZBS0UiLCJhd2IiOiJSU0IyNTkwLTEiLCJjb3VyaWVyQ29kZSI6IjMwMDEiLCJjb3VyaWVyTmFtZSI6IkJsdWUgRGFydCBBaXIifQ=="
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/generate_label",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"shipmentId\":[\"SH-2590-1\"]}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsInJlbWFya3MiOiJMYWJlbCBnZW5lcmF0ZWQiLCJsYWJlbERhdGEiOlt7InNoaXBtZW50SWQiOiJTSC0yNTkwLTEiLCJsYWJlbFVSTCI6Imh0dHBzOi8vcmFwaWRzaHlwLWxhYmVscy5zMy5hcC1zb3V0aC0xLmFtYXpvbmF3cy5jb20vbGFiZWxzL1NILTI1OTAtMS5wZGYiLCJsYWJlbFJlbWFya3MiOiJTdWNjZXNzIn1dfQ=="
+   }
+  ],
+  "result": {
+   "waybill": "RSB2590-1",
+   "providerRef": "2590-1",
+   "labelUrl": "https://rapidshyp-labels.s3.ap-south-1.amazonaws.com/labels/SH-2590-1.pdf",
+   "bookedService": {
+    "id": "6001",
+    "label": "Delhivery Surface"
+   },
+   "pickupScheduled": true,
+   "bookingNote": "Booked as 2590-1 on RapidShyp (2590 was cancelled there). Search 2590-1 in RapidShyp's Orders to find it."
+  },
+  "error": null
+ },
+ {
+  "name": "rapidshyp, no awb",
+  "courier": "rapidshyp",
+  "config": {
+   "apiKey": "rs-fake-key",
+   "storeName": "DEFAULT",
+   "pickupAddressName": "Fake Warehouse",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Noawb Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "6001",
+   "serviceLabel": "Delhivery Surface"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/create_order",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"orderId\":\"2590\",\"orderDate\":\"2026-12-30\",\"storeName\":\"DEFAULT\",\"billingIsShipping\":true,\"pickupAddressName\":\"Fake Warehouse\",\"shippingAddress\":{\"firstName\":\"Noawb Rao\",\"addressLine1\":\"12 MG Road\",\"addressLine2\":\"Near the park\",\"pinCode\":\"560001\",\"phone\":\"9876543210\"},\"orderItems\":[{\"itemName\":\"Order 2590: Glass Mouse Pad / Black, 2 x Mouse Skates\",\"sku\":\"ORDER-2590\",\"units\":1,\"unitPrice\":5097,\"tax\":0,\"productWeight\":900}],\"paymentMethod\":\"PREPAID\",\"shippingCharges\":0,\"totalDiscount\":0,\"codCharges\":0,\"prepaidAmount\":0,\"packageDetails\":{\"packageLength\":40,\"packageBreadth\":35,\"packageHeight\":5,\"packageWeight\":900}}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrcyI6Ik9yZGVyIGNyZWF0ZWQiLCJvcmRlcl9pZCI6IjI1OTAiLCJzaGlwbWVudCI6W3sic2hpcG1lbnRfaWQiOiJTSC0yNTkwIn1dfQ=="
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "GET",
+    "path": "/rapidshyp/apis/v1/get_orders_info",
+    "query": "?order_id=2590&channel_order_id=2590",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJTVUNDRVNTIiwicmVtYXJrIjoiU3VjY2VzcyIsInNlbGxlcl9vcmRlcl9pZCI6IjI1OTAiLCJvcmRlcl9zdGF0dXMiOiJBUFBST1ZFRCIsInNoaXBtZW50X2xpbmVzIjpbeyJzaGlwbWVudF9pZCI6IlNILTI1OTAiLCJhd2IiOiIiLCJzaGlwbWVudF9zdGF0dXMiOiJBUFBST1ZFRCIsImFwcGxpZWRfd2VpZ2h0Ijo5MDB9XX0="
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/assign_awb",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"shipment_id\":\"SH-2590\",\"courier_code\":\"6001\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOiJGQUlMRUQiLCJyZW1hcmtzIjoiQVdCIGFsbG9jYXRpb24gZmFpbGVkIGZvciBhbGwgc2hpcG1lbnRzIn0="
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/cancel_order",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"orderId\":\"2590\",\"storeName\":\"DEFAULT\"}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsInJlbWFya3MiOiJPcmRlciBjYW5jZWxsZWQgc3VjY2Vzc2Z1bGx5In0="
+   },
+   {
+    "host": "api.rapidshyp.com",
+    "method": "POST",
+    "path": "/rapidshyp/apis/v1/serviceabilty_check",
+    "query": "",
+    "headers": {
+     "content-type": "application/json",
+     "rapidshyp-token": "rs-fake-key"
+    },
+    "body": "{\"Pickup_pincode\":\"131028\",\"Delivery_pincode\":\"560001\",\"cod\":false,\"total_order_value\":5097,\"weight\":0.9}",
+    "status": 200,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdGF0dXMiOnRydWUsInJlbWFyayI6IlN1Y2Nlc3MiLCJzZXJ2aWNlYWJsZV9jb3VyaWVyX2xpc3QiOlt7ImNvdXJpZXJfY29kZSI6IjYwMDEiLCJjb3VyaWVyX25hbWUiOiJEZWxoaXZlcnkgU3VyZmFjZSIsInBhcmVudF9jb3VyaWVyX25hbWUiOiJEZWxoaXZlcnkiLCJ0b3RhbF9mcmVpZ2h0Ijo2MS41LCJlZGQiOiIwNC0wMS0yMDI3IiwiZXBkIjoiMDEtMDEtMjAyNyIsIm1pbl93ZWlnaHQiOjAuNX0seyJjb3VyaWVyX2NvZGUiOiI4MDAxIiwiY291cmllcl9uYW1lIjoiQW1hem9uIFNoaXBwaW5nIFN1cmZhY2UiLCJwYXJlbnRfY291cmllcl9uYW1lIjoiIiwidG90YWxfZnJlaWdodCI6NzQuNDcsImVkZCI6IjA2LTAxLTIwMjciLCJlcGQiOiIwMS0wMS0yMDI3In0seyJjb3VyaWVyX2NvZGUiOiIzMDAxIiwiY291cmllcl9uYW1lIjoiQmx1ZSBEYXJ0IEFpciIsInBhcmVudF9jb3VyaWVyX25hbWUiOiJCbHVlIERhcnQiLCJ0b3RhbF9mcmVpZ2h0IjoxNDEuNjMsImVkZCI6IjAyLTAxLTIwMjciLCJlcGQiOiIwMS0wMS0yMDI3In1dfQ=="
+   }
+  ],
+  "result": null,
+  "error": {
+   "name": "CourierError",
+   "message": "RapidShyp would not book Delhivery Surface. We cancelled order 2590 on RapidShyp, so nothing is left there. RapidShyp could not get a tracking number from this courier. Book it with another courier, or ask RapidShyp why. A wallet below about ₹61.50 can also cause this. (AWB allocation failed for all shipments)",
+   "kind": "rejected",
+   "status": null,
+   "reason": "AWB allocation failed for all shipments",
+   "detail": null
+  }
+ },
+ {
+  "name": "shipway, picked carrier",
+  "courier": "shipway",
+  "config": {
+   "email": "parity@example.test",
+   "licenseKey": "sw-fake-licence",
+   "warehouseId": "1234",
+   "originPincode": "131028"
+  },
+  "input": {
+   "orderId": "0190a000-0000-7000-8000-00000000c0de",
+   "orderNumber": 2590,
+   "invoiceNumber": "WM/26-27/0412",
+   "shipmentNumber": 1,
+   "usedOrderRefs": [],
+   "to": {
+    "name": "Asha Rao",
+    "line1": "12 MG Road",
+    "line2": "Near the park",
+    "city": "Bengaluru",
+    "state": "KA",
+    "pincode": "560001",
+    "country": "IN",
+    "phone": "9876543210",
+    "email": "shopper@example.test"
+   },
+   "from": {
+    "name": "Waimers Warehouse",
+    "line1": "Plot 4, Sector 7",
+    "city": "Sonipat",
+    "state": "HR",
+    "pincode": "131028",
+    "country": "IN",
+    "phone": "9999900000"
+   },
+   "lines": [
+    {
+     "title": "Glass Mouse Pad / Black",
+     "quantity": 1,
+     "unitPricePaise": 349900,
+     "sku": "GP-BLK"
+    },
+    {
+     "title": "Mouse Skates",
+     "quantity": 2,
+     "unitPricePaise": 79900,
+     "unitWeightGrams": 20
+    }
+   ],
+   "paymentMode": "prepaid",
+   "codAmountPaise": 0,
+   "valuePaise": 509700,
+   "insured": false,
+   "weightGrams": 900,
+   "dimensionsCm": {
+    "length": 40,
+    "width": 35,
+    "height": 5
+   },
+   "exporterGstin": "06ABCDE1234F1Z5",
+   "serviceId": "7377",
+   "serviceLabel": "Delhivery Surface"
+  },
+  "today": "2026-12-30",
+  "pairs": [
+   {
+    "host": "app.shipway.com",
+    "method": "POST",
+    "path": "/api/v2orders",
+    "query": "",
+    "headers": {
+     "authorization": "Basic cGFyaXR5QGV4YW1wbGUudGVzdDpzdy1mYWtlLWxpY2VuY2U=",
+     "content-type": "application/json"
+    },
+    "body": "{\"order_id\":\"2590\",\"carrier_id\":7377,\"warehouse_id\":\"1234\",\"return_warehouse_id\":\"1234\",\"products\":[{\"product\":\"Glass Mouse Pad / Black\",\"price\":\"3499.00\",\"product_code\":\"GP-BLK\",\"product_quantity\":\"1\",\"discount\":\"0\"},{\"product\":\"Mouse Skates\",\"price\":\"799.00\",\"product_code\":\"\",\"product_quantity\":\"2\",\"discount\":\"0\"}],\"discount\":\"0\",\"shipping\":\"0\",\"order_total\":\"5097.00\",\"payment_type\":\"P\",\"email\":\"shopper@example.test\",\"billing_address\":\"12 MG Road\",\"billing_address2\":\"Near the park\",\"billing_city\":\"Bengaluru\",\"billing_state\":\"KA\",\"billing_country\":\"IN\",\"billing_firstname\":\"Asha\",\"billing_lastname\":\"Rao\",\"billing_phone\":\"9876543210\",\"billing_zipcode\":\"560001\",\"shipping_address\":\"12 MG Road\",\"shipping_address2\":\"Near the park\",\"shipping_city\":\"Bengaluru\",\"shipping_state\":\"KA\",\"shipping_country\":\"IN\",\"shipping_firstname\":\"Asha\",\"shipping_lastname\":\"Rao\",\"shipping_phone\":\"9876543210\",\"shipping_zipcode\":\"560001\",\"order_weight\":\"900\",\"box_length\":\"40\",\"box_breadth\":\"35\",\"box_height\":\"5\",\"order_date\":\"2026-12-31 00:06:16\",\"invoice_number\":\"WM/26-27/0412\"}",
+    "status": 201,
+    "contentType": "application/json;charset=utf-8",
+    "answer": "eyJzdWNjZXNzIjp0cnVlLCJtZXNzYWdlIjoiT3JkZXIgaGFzIGJlZW4gYWRkZWQgc3VjY2Vzc2Z1bGx5LiIsImF3Yl9yZXNwb25zZSI6eyJzdWNjZXNzIjp0cnVlLCJtZXNzYWdlIjoiQVdCIE5vLiBhc3NpZ25lZCBTdWNjZXNzZnVsbHkiLCJBV0IiOiJTVzI1OTAiLCJjYXJyaWVyX2lkIjo3Mzc3LCJzaGlwcGluZ191cmwiOiJodHRwczovL2FwcC5zaGlwd2F5LmNvbS9sYWJlbC9TVzI1OTAucGRmIn19"
+   }
+  ],
+  "result": {
+   "waybill": "SW2590",
+   "providerRef": "2590",
+   "labelUrl": "https://app.shipway.com/label/SW2590.pdf",
+   "bookedService": {
+    "id": "7377"
+   }
+  },
+  "error": null
+ }
+]

@@ -9,9 +9,12 @@
 //! (`KitProductPicture`) and link (`KitProductLink`).
 //!
 //! What the scope leaves out (`selling` is the product page's only): no UPI line, EMI strip or
-//! Quantity breaks; no rating (`rating={null}`); no description or fields. A block that reads
-//! them inside a Product, and the looks with their own page script (lit gallery, soft picker,
-//! full buttons), hand back (`blocks:KitProduct:<Type>`). A sold out product's Back in stock form
+//! Quantity breaks; no rating (`rating={null}`); no description or fields. So the EMI strip and
+//! UPI line draw nothing, nor does the spec sheet off a product page (it reads the page's fields);
+//! the stock bar (`KitProductStock`) and trust tiles follow the picked variant; the folds show
+//! their written rows. Other blocks that read the product page's data inside a Product (trail;
+//! the spec sheet and folds on a product page), and the looks with their own page script (lit
+//! gallery, soft picker, full buttons), hand back (`blocks:KitProduct:<Type>`). A sold out product's Back in stock form
 //! (the app's own React form) hands back too (`blocks:BlocksBuyButtons:notify`).
 //!
 //! The browser part (`product_kit_script.js`, data from `script_body`): each variant's
@@ -207,6 +210,17 @@ pub fn render_chosen(kind: &str, p: &Props, l: &Loaded, cx: Cx<'_>, out: &mut St
             out.push_str(&format!("<div class=\"{}\" data-slot=\"buy-buttons\">{}</div>", buy::ROOT, buy_inner(p, &pdp)));
         }
         "BlocksProductShare" => share_block(p, &pdp, out),
+        "KitProductStock" => parts::stock_block(p, &pdp, out),
+        // `KitProductScope` hands its blocks no `selling`: the EMI strip and the UPI line draw
+        // nothing (`Strip` unset, `!selling`).
+        "KitProductEmi" | "KitProductUpi" => {}
+        // The spec sheet reads the page's product fields (`fieldsOf(meta)`), none off a product
+        // page: nothing.
+        "KitProductSpecs" if cx.page.product.is_none() => {}
+        // The tiles follow the picked variant (no dispatch promise while it cannot be sent).
+        "KitProductTrust" => parts::trust_block(p, &pdp, out),
+        // The rows read the page's fields and policies: none off a product page.
+        "KitProductFolds" if cx.page.product.is_none() => parts::folds_alone(p, cx, out),
         _ => cx.skip(&format!("KitProduct:{kind}")),
     }
 }
@@ -660,7 +674,7 @@ fn networks(plain: bool) -> &'static [(&'static str, &'static str)] {
 }
 
 /// `BlocksPdpShare`: the links get their addresses in the browser (the page's origin).
-fn share_block(p: &Props, _pdp: &Pdp, out: &mut String) {
+pub(super) fn share_block(p: &Props, _pdp: &Pdp, out: &mut String) {
     let label = s(p, "label").unwrap_or("");
     let plain = p.get("plain") == Some(&Json::Bool(true));
     out.push_str(&format!("<div class=\"{}\" data-slot=\"share\">", share::ROOT));
@@ -708,7 +722,7 @@ pub fn picture_inner(p: &Props, pdp: &Pdp) -> Option<String> {
 // ---- The page script ----
 
 /// The parts that follow the picked variant, in the data's order.
-const KINDS: [&str; 6] = ["BlocksProductPrice", "BlocksVariantPicker", "BlocksBuyButtons", "BlocksProductGallery", "BlocksStockNote", "KitProductPicture"];
+const KINDS: [&str; 8] = ["BlocksProductPrice", "BlocksVariantPicker", "BlocksBuyButtons", "BlocksProductGallery", "BlocksStockNote", "KitProductPicture", "KitProductStock", "KitProductTrust"];
 
 /// Every shown block of these kinds inside a Product block's slot (not inside another Product).
 fn inside<'j>(v: &'j Json, out: &mut Vec<(&'j str, Props)>) {
@@ -816,7 +830,9 @@ pub fn script_body(items: &[&[Json]], content: &Content) -> String {
                         }
                     }
                     4 => parts::note_inner(p, &pdp),
-                    _ => picture_inner(p, &pdp),
+                    5 => picture_inner(p, &pdp),
+                    6 => parts::stock_inner(p, &pdp),
+                    _ => Some(parts::trust_inner(p, &pdp)),
                 }
             };
             let ids: Vec<Json> = (0..KINDS.len()).map(|k| part(k).map(|s| json!(index(s))).unwrap_or(json!(-1))).collect();
@@ -847,6 +863,8 @@ pub fn script_body(items: &[&[Json]], content: &Content) -> String {
         "k": list,
         "c": {
             "note": parts::note_class(),
+            "stock": parts::stock_class(),
+            "trust": parts::trust_class(),
             "track": g::TRACK,
             "thumb": [format!("{} {}", g::THUMB, g::THUMB_ON), format!("{} {}", g::THUMB, g::THUMB_OFF)],
             "rail": [format!("{} {}", rail::THUMB, rail::ON), format!("{} {}", rail::THUMB, rail::OFF)],

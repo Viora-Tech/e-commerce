@@ -132,10 +132,53 @@ fn script_carries_each_variant() {
     // Every part on the page is drawn for every variant (the template has no stock note and no
     // EMI strip without the app: -1);
     // the sold-out White has its own buttons.
-    assert!(v.iter().all(|x| x["p"].as_array().unwrap().iter().enumerate().all(|(k, i)| (i.as_i64().unwrap() >= 0) == (k != 3 && k != 8))));
+    assert!(v.iter().all(|x| x["p"].as_array().unwrap().iter().enumerate().all(|(k, i)| (i.as_i64().unwrap() >= 0) == (k != 3 && k != 8 && k != 9))));
     assert_ne!(v[0]["p"][4], v[1]["p"][4]);
     // The black variant's own pictures come first: another gallery.
     assert_ne!(v[1]["p"][7], v[2]["p"][7]);
     let none = script_body(&[&[]], &l, &Data::default(), None);
     assert_eq!(none, "");
+}
+
+#[test]
+fn share_and_pieces_draw_as_inside_a_product_block() {
+    // React draws the same `BlocksPdpShare`, `KitProductPicture` and `KitProductLink` in the
+    // page's product scope and in a Product block's; the Product block's are compared with React
+    // in `home_tests` (`kp-*`).
+    let (case, _) = fixture("page_multi");
+    let l = loaded(&case);
+    let leaves = [
+        json!({ "type": "BlocksProductShare", "props": { "id": "sh" } }),
+        json!({ "type": "BlocksProductShare", "props": { "id": "sh", "label": "Tell <friends>", "plain": true, "padding": { "top": 8, "bottom": 0, "left": 0, "right": 0 } } }),
+        json!({ "type": "KitProductPicture", "props": { "id": "pp" } }),
+        json!({ "type": "KitProductPicture", "props": { "id": "pp", "ratio": "wide", "ground": false, "second": false } }),
+        json!({ "type": "KitProductLink", "props": { "id": "pl", "variant": "raised", "phoneFull": true } }),
+    ];
+    for leaf in leaves {
+        let (page, skips) = render(&json!({ "type": "BlocksMainProduct", "props": { "id": "m", "content": [leaf.clone()] } }), &l);
+        assert!(skips.is_empty(), "{skips:?}");
+        let mut content = super::super::content::Content::default();
+        content.chosen.insert("k".into(), loaded(&case));
+        let kit_page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: Some(&content) };
+        let mut kit = String::new();
+        let item = json!({ "type": "KitProduct", "props": { "id": "k", "productHandle": "x", "resolved": { "handle": "x" }, "content": [leaf] } });
+        draw(&item, Cx { page: &kit_page, card: None }, &mut kit);
+        let open = format!("class=\"{}\">", super::super::html::esc(super::super::product_kit::KIT_SLOT));
+        let inner = kit.split_once(&open).unwrap().1.strip_suffix("</div></div>").unwrap();
+        assert!(inner.len() > 40, "{inner}");
+        assert!(page.contains(inner), "page: {page}\nkit: {inner}");
+    }
+    // The page script gives the links their address.
+    let items = vec![json!({ "type": "BlocksMainProduct", "props": { "id": "m", "content": [{ "type": "BlocksProductShare", "props": { "id": "sh" } }] } })];
+    let body = script_body(&[&items], &l, &Data::default(), None);
+    assert!(body.contains("\"share\":{\"h\":"));
+    assert!(body.contains("'Link copied'"));
+    // The Product picture follows the picked variant (part 9).
+    let items = vec![json!({ "type": "BlocksMainProduct", "props": { "id": "m", "content": [{ "type": "KitProductPicture", "props": { "id": "pp" } }] } })];
+    let body = script_body(&[&items], &l, &Data::default(), None);
+    let data: Json = serde_json::from_str(body.split("var D = ").nth(1).unwrap().split(";\n").next().unwrap()).unwrap();
+    assert!(data["v"].as_array().unwrap().iter().all(|v| v["p"][9].as_i64().unwrap() >= 0));
+    // Outside the section (no product scope) the pieces draw nothing.
+    let (out, skips) = render(&json!({ "type": "KitProductPicture", "props": { "id": "pp" } }), &l);
+    assert_eq!((out.as_str(), skips.len()), ("", 0));
 }

@@ -109,6 +109,12 @@ fn zoned(now_ms: i64, tz: &str) -> Result<(i64, i64), ()> {
 
 /// `[earliest, latest]` dates.
 pub fn estimate(now_ms: i64, min: f64, max: f64, p: &Policy) -> Result<(String, String), ()> {
+    estimate_full(now_ms, min, max, p).map(|(_, _, earliest, latest)| (earliest, latest))
+}
+
+/// The whole `computeDeliveryEstimate` answer (the product page's PIN code check):
+/// `(dispatchDate, dispatchesToday, earliestDate, latestDate)`.
+pub fn estimate_full(now_ms: i64, min: f64, max: f64, p: &Policy) -> Result<(String, bool, String, String), ()> {
     let cal = calendar(p)?;
     let cut = cutoff_minutes(&p.cutoff)?;
     let (today, minutes) = zoned(now_ms, &p.time_zone)?;
@@ -117,7 +123,8 @@ pub fn estimate(now_ms: i64, min: f64, max: f64, p: &Policy) -> Result<(String, 
     if lo > hi {
         std::mem::swap(&mut lo, &mut hi);
     }
-    let dispatch = if cal.open(today, &cal.working) && minutes < cut { today } else { cal.next(today, false)? };
+    let today_ok = cal.open(today, &cal.working) && minutes < cut;
+    let dispatch = if today_ok { today } else { cal.next(today, false)? };
     let add = |days: f64| -> Result<i64, ()> {
         let mut c = dispatch;
         let mut i = 0.0;
@@ -127,5 +134,5 @@ pub fn estimate(now_ms: i64, min: f64, max: f64, p: &Policy) -> Result<(String, 
         }
         Ok(c)
     };
-    Ok((from_day(add(lo)?), from_day(add(hi)?)))
+    Ok((from_day(dispatch), today_ok, from_day(add(lo)?), from_day(add(hi)?)))
 }

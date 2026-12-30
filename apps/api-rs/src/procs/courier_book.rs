@@ -24,12 +24,19 @@
 //!   database write fails: the AWB stays with the courier (TS bug filed, see plan.md).
 //!
 //! Supported (else hand back before the courier): the whole order (no parcel named) with exactly
-//! one live parcel and nothing of it packed yet; no scanned serials; a domestic address; no
-//! Delivery options app installed and no route saved on the order; not insured; no order pushed
-//! to the courier earlier; couriers whose booking answer needs nothing api-rs lacks (demo,
-//! Delhivery, Shiprocket, Shipway, Xpressbees, Ekart, Shadowfax, India Post). Blue Dart and DTDC
-//! (label document), DHL Express and FedEx (documents), RapidShyp (AWB moves at pickup) and
-//! ShipGlobal (saved orders) hand back.
+//! one live parcel and nothing of it packed yet; no scanned serials; a domestic address; no order
+//! pushed to the courier earlier; couriers whose booking answer needs nothing api-rs lacks (demo,
+//! Delhivery, Shiprocket, RapidShyp, Shipway, Xpressbees, Ekart, Shadowfax, India Post). Blue
+//! Dart and DTDC (label document), DHL Express and FedEx (documents) and ShipGlobal (saved orders,
+//! abroad only) hand back.
+//!
+//! The Delivery options app (30 Dec): the route saved at checkout (`deliveryForParcel` for the
+//! order's only parcel) decides the service when none was picked (`withPlainService`:
+//! `plainRowService` with the product rule's default route from `bookingContext`), whether the
+//! parcel is insured (`onRoute && delivery.insured`), the carrier name, and the "Booked .. instead
+//! of the route chosen at checkout" note (`noteOffRoute`). Insurance cost is
+//! `bookingInsurancePaise` (ship_quotes_rate.rs `booking_insurance_price`). RapidShyp's
+//! `awbChangedFrom` writes `noteAwbChanged`. Fixture proof: courier_book_fixtures.rs.
 use super::after_rollback::{after_rollback, Arg, Stmt};
 use super::courier_core::{self as cc, Courier, CourierErr};
 use super::courier_js::{js_num_str, js_trim};
@@ -47,7 +54,11 @@ use uuid::Uuid;
 const ASSUMED_WEIGHT_GRAMS: i64 = 500;
 
 /// Couriers whose `createShipment` answer [`book`] can take whole.
-const BOOKABLE: &[&str] = &["fake", "delhivery", "shiprocket", "shipway", "xpressbees", "ekart", "shadowfax", "india-post"];
+const BOOKABLE: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway", "xpressbees", "ekart", "shadowfax", "india-post"];
+
+/// Couriers whose booking with the Delivery options app, a saved route or insurance is proven
+/// byte-equal to TS (tools/courier_book_fixtures). Others still hand those bookings back.
+const PROVEN_ROUTED: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway"];
 
 /// `AGGREGATOR_PROVIDERS`.
 const AGGREGATORS: &[&str] = &["shiprocket", "rapidshyp", "shipway"];
@@ -161,6 +172,11 @@ pub(super) struct Prepared {
     box_cost: Option<i64>,
     box_id: Option<String>,
     replaces_cancelled: bool,
+    insured: bool,
+    /// `bookingInsurancePaise`: 0 when not insured, None when insured with no known rate.
+    insurance: Option<i64>,
+    /// `noteOffRoute`'s line, when the booking is not the route saved at checkout.
+    off_route_note: Option<String>,
     pack: Vec<Pack>,
     gift_lines: Vec<(Uuid, i32)>,
     pack_lines: Vec<(Uuid, i32)>,
@@ -353,6 +369,131 @@ fn booked_carrier(provider: &dyn Courier, service_label: Option<&str>) -> Option
     }
 }
 
+/// What `plainRowService` reads of a courier (`id`, `label`, `defaultServiceId`, `services`).
+pub(crate) struct PlainCourier {
+    pub id: String,
+    pub label: String,
+    pub default_service_id: Option<String>,
+    /// (serviceId, serviceLabel).
+    pub services: Vec<(String, String)>,
+}
+
+fn plain_courier(p: &dyn Courier) -> PlainCourier {
+    let services = p
+        .field("services")
+        .and_then(|s| s.as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .map(|s| (s.get("serviceId").and_then(Value::as_str).unwrap_or_default().to_string(), s.get("serviceLabel").and_then(Value::as_str).unwrap_or("undefined").to_string()))
+        .collect();
+    PlainCourier {
+        id: p.id().to_string(),
+        label: p.label().to_string(),
+        default_service_id: p.field("defaultServiceId").and_then(|d| d.as_str().map(str::to_string)).filter(|d| !d.is_empty()),
+        services,
+    }
+}
+
+/// `PlainService`.
+pub(crate) struct PlainService {
+    pub service_id: String,
+    pub service_label: Option<String>,
+    pub carrier: Option<String>,
+}
+
+/// `plainRowService(provider, { route, ruleDefault })`: the saved route when it is on this
+/// courier, else the rule's default route as one of its services, else its own default.
+pub(crate) fn plain_row_service(p: &PlainCourier, route: Option<&Map<String, Value>>, rule: Option<&super::ship_quotes::sf_delivery::Selector>) -> Option<PlainService> {
+    let text = |r: &Map<String, Value>, k: &str| r.get(k).and_then(Value::as_str).map(str::to_string);
+    if let Some(r) = route {
+        if text(r, "providerId").as_deref() == Some(p.id.as_str()) {
+            if let Some(sid) = text(r, "serviceId").filter(|s| !s.is_empty()) {
+                return Some(PlainService { service_id: sid, service_label: text(r, "serviceLabel"), carrier: text(r, "carrier") });
+            }
+        }
+    }
+    if let Some(found) = rule.and_then(|sel| rule_service(p, sel)) {
+        return Some(found);
+    }
+    let def = p.default_service_id.clone()?;
+    let own = p.services.iter().find(|s| s.0 == def);
+    Some(PlainService { service_label: own.map(|o| format!("{} {}", p.label, o.1)), service_id: def, carrier: None })
+}
+
+/// `ruleService`: a rule's default route pinned to this courier, or one of its fixed services
+/// the selector means.
+fn rule_service(p: &PlainCourier, sel: &super::ship_quotes::sf_delivery::Selector) -> Option<PlainService> {
+    use super::ship_quotes::sf_delivery::{routes, ProviderAnswer, QuotedService};
+    if let Some(sid) = sel.service_id.as_deref().filter(|s| !s.is_empty()) {
+        if sel.channel == p.id {
+            return Some(PlainService { service_id: sid.to_string(), service_label: None, carrier: None });
+        }
+    }
+    if p.services.is_empty() {
+        return None;
+    }
+    let answer = ProviderAnswer {
+        provider_id: p.id.clone(),
+        provider_label: p.label.clone(),
+        status: "ok".into(),
+        source: "live".into(),
+        ms: None,
+        error: None,
+        serviceable: Some(true),
+        not_served: None,
+        services: p
+            .services
+            .iter()
+            .map(|(id, label)| QuotedService {
+                service_id: id.clone(),
+                service_label: label.clone(),
+                carrier: None,
+                price_paise: None,
+                cod_price_paise: None,
+                insurance_paise: None,
+                min_transit_days: None,
+                max_transit_days: None,
+                cod_available: None,
+            })
+            .collect(),
+    };
+    let found = routes::routes_from_answers(&[answer], &[], 500.0).into_iter().find(|r| routes::selector_matches(r, sel))?;
+    Some(PlainService { service_label: Some(format!("{} {}", p.label, found.service_label)), service_id: found.service_id, carrier: None })
+}
+
+/// A saved route's field inside a JS template literal; None for a list or an object.
+fn js_template(v: Option<&Value>) -> Option<String> {
+    Some(match v {
+        None => "undefined".into(),
+        Some(Value::Null) => "null".into(),
+        Some(Value::String(s)) => s.clone(),
+        Some(Value::Bool(b)) => b.to_string(),
+        Some(Value::Number(n)) => js_num_str(n.as_f64()?).ok()?,
+        Some(_) => return None,
+    })
+}
+
+/// `noteOffRoute`'s line: the merchant booked another route than the one saved at checkout.
+pub(crate) fn off_route_note(route: &Map<String, Value>, booked_with: &str, booked_service: Option<&str>) -> Option<String> {
+    let mut booked: Vec<String> = Vec::new();
+    if let Some(s) = booked_service.map(js_trim).filter(|s| !s.is_empty()) {
+        booked.push(s.to_string());
+    }
+    booked.push(format!("via {booked_with}"));
+    Some(format!(
+        "Booked {} instead of the route chosen at checkout: {} {} via {}.",
+        booked.join(" "),
+        js_template(route.get("carrier"))?,
+        js_template(route.get("serviceLabel"))?,
+        js_template(route.get("providerId"))?
+    ))
+}
+
+/// `awbChangedNoteBody`.
+pub(crate) fn awb_changed_note(courier: &str, from: &str, to: &str) -> String {
+    format!("{courier} changed AWB from {from} to {to}. Tracking now follows {to}.")
+}
+
 /// Every read and check `createShipmentForOrder` does before the courier is asked.
 pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, requested: &Asked) -> Result<Plan, Stop> {
     let o = query_opt_c(
@@ -432,12 +573,13 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
         }
     }
     // `soleFulfillmentOrder`; then `separateShippedUnits` and a re-booked packed parcel hand back.
-    let parcels = query_c(ctx, r#"select "id", "location_id" from "fulfillment_order" where ("fulfillment_order"."order_id" = $1 and "fulfillment_order"."status" <> 'cancelled') limit 2"#, &[&order]).await?;
+    let parcels = query_c(ctx, r#"select "id", "location_id", "status" from "fulfillment_order" where ("fulfillment_order"."order_id" = $1 and "fulfillment_order"."status" <> 'cancelled') limit 2"#, &[&order]).await?;
     if parcels.len() != 1 {
         return Err(back("createShipment: the order is not exactly one live parcel").into());
     }
     let parcel: Uuid = parcels[0].get(0);
     let parcel_location: Option<Uuid> = parcels[0].get(1);
+    let parcel_status: String = parcels[0].get(2);
     let packed = query_opt_c(ctx, r#"select 1 from "fulfillment_order_line" where ("fulfillment_order_line"."fulfillment_order_id" = $1 and "fulfillment_order_line"."fulfilled_quantity" > 0) limit 1"#, &[&parcel]).await?;
     if packed.is_some() {
         return Err(back("createShipment: part of the parcel is packed already (separateShippedUnits / re-booking)").into());
@@ -449,15 +591,30 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     if !is_domestic(&country) {
         return Err(back("createShipment: a parcel going abroad (customs values not in api-rs)").into());
     }
-    // Delivery options: the app's rules and the shopper's saved route are not in api-rs.
-    if super::kit::installed(ctx).await?.iter().any(|a| a == "delivery-options") {
-        return Err(back("createShipment: Delivery options app installed (booking rules)").into());
-    }
-    if shipping.as_ref().and_then(|s| s.get("delivery")).is_some_and(|d| !d.is_null()) {
-        return Err(back("createShipment: a saved delivery route on the order").into());
-    }
+    // The Delivery options app's route (`deliveryForParcel`): what the shopper paid for, for the
+    // order's only parcel.
+    let delivery: Option<Map<String, Value>> = match shipping.as_ref().and_then(|s| s.get("delivery")) {
+        None | Some(Value::Null) => None,
+        Some(Value::Object(d)) => {
+            let at = (parcel.to_string(), parcel_location.map(|l| l.to_string()).unwrap_or_default(), parcel_status.clone());
+            Some(super::ship_quotes::rate::delivery_for_parcel(d.clone(), Some(&at)))
+        }
+        Some(_) => return Err(back("createShipment: the saved delivery route is not an object").into()),
+    };
+    let route: Option<&Map<String, Value>> = match delivery.as_ref().and_then(|d| d.get("route")) {
+        None | Some(Value::Null) => None,
+        Some(Value::Object(r)) => Some(r),
+        Some(_) => return Err(back("createShipment: the saved route is not an object").into()),
+    };
     if !BOOKABLE.contains(&provider.id()) || provider.has("cancelSavedOrder") {
         return Err(back(format!("createShipment: booking with {} not taken in api-rs", provider.id())).into());
+    }
+    let proven = PROVEN_ROUTED.contains(&provider.id());
+    if !proven && super::kit::installed(ctx).await?.iter().any(|a| a == "delivery-options") {
+        return Err(back("createShipment: Delivery options app installed (booking rules)").into());
+    }
+    if !proven && delivery.is_some() {
+        return Err(back("createShipment: a saved delivery route on the order").into());
     }
     let ship_from = super::courier_shipfrom::ship_from_for(
         ctx,
@@ -510,31 +667,61 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
         return Err(back("createShipment: cash to collect beyond an integer column").into());
     }
     let threshold = num(settings.pointer("/policy/insuranceThresholdPaise")).unwrap_or(0.0);
-    let insured = asked.insured.unwrap_or(threshold > 0.0 && value as f64 >= threshold);
-    if insured {
-        return Err(back("createShipment: insured parcel (insurance cost not in api-rs)").into());
-    }
-    // `withPlainService` with no app: the courier's own default service.
+    // `withPlainService`: no service named books one anyway (the saved route on this courier,
+    // else the product rule's default route, else the courier's own default).
     if asked.service_id.as_deref().is_none_or(str::is_empty) {
-        if let Some(Value::String(def)) = provider.field("defaultServiceId").filter(|d| !d.is_null() && d.as_str() != Some("")) {
-            let own = provider.field("services").and_then(|s| s.as_array().cloned()).unwrap_or_default();
-            let label = own
-                .iter()
-                .find(|s| s.get("serviceId").and_then(Value::as_str) == Some(def.as_str()))
-                .map(|s| format!("{} {}", provider.label(), s.get("serviceLabel").and_then(Value::as_str).unwrap_or("undefined")));
+        let on_courier = route.and_then(|r| r.get("providerId")).and_then(Value::as_str) == Some(provider.id());
+        // The product rules are read only when the saved route does not settle it.
+        let rule = if on_courier { None } else { super::ship_quotes::rate::booking_rule_default(ctx, order, delivery.as_ref()).await? };
+        if let Some(svc) = plain_row_service(&plain_courier(provider), route, rule.as_ref()) {
             let asked_label = asked.service_label.as_deref().map(js_trim).unwrap_or("");
             let plain_name = asked_label.is_empty() || asked_label == provider.label();
-            asked.service_id = Some(def);
+            asked.service_id = Some(svc.service_id);
             if plain_name {
-                if let Some(l) = label {
+                if let Some(l) = svc.service_label.filter(|l| !l.is_empty()) {
                     asked.service_label = Some(l);
+                }
+            }
+            if asked.carrier.as_deref().is_none_or(str::is_empty) {
+                if let Some(c) = svc.carrier.filter(|c| !c.is_empty()) {
+                    asked.carrier = Some(c);
                 }
             }
         }
     }
+    let on_route = route.is_some_and(|r| {
+        r.get("providerId").and_then(Value::as_str) == Some(provider.id()) && r.get("serviceId").and_then(Value::as_str) == Some(asked.service_id.as_deref().unwrap_or(""))
+    });
+    let route_insured = delivery.as_ref().and_then(|d| d.get("insured")) == Some(&Value::Bool(true));
+    let insured = asked.insured.unwrap_or((on_route && route_insured) || (threshold > 0.0 && value as f64 >= threshold));
+    if insured && !proven {
+        return Err(back("createShipment: insured parcel (insurance cost not in api-rs)").into());
+    }
     let carrier = match asked.carrier.as_deref().map(js_trim).filter(|c| !c.is_empty()) {
         Some(c) => Some(c.to_string()),
+        None if on_route => match route.and_then(|r| r.get("carrier")) {
+            None | Some(Value::Null) => None,
+            Some(Value::String(c)) => Some(c.clone()),
+            Some(_) => return Err(back("createShipment: the saved route's carrier is not text").into()),
+        },
         None => booked_carrier(provider, asked.service_label.as_deref()).ok_or_else(|| back("createShipment: carrier name not read here"))?,
+    };
+    // `bookingInsurancePaise`, before the courier call, so no AWB lacks its row.
+    let insurance = if !insured {
+        Some(0)
+    } else {
+        let config = super::ship_quotes::rate::delivery_config_value(ctx).await?;
+        let facts = super::ship_quotes::rate::insurance_facts(ctx, &config, order, None).await?;
+        let row_carrier = if AGGREGATORS.contains(&provider.id()) { asked.carrier.as_deref() } else { None };
+        let price = super::ship_quotes::rate::booking_insurance_price(&facts, provider.id(), provider.label(), asked.service_id.as_deref(), asked.service_label.as_deref(), row_carrier, value as f64);
+        match price {
+            None => None,
+            Some(p) => Some(whole(p).ok_or_else(|| back("createShipment: insurance cost with a fraction"))?),
+        }
+    };
+    let off_route_note = match route {
+        Some(r) if !on_route => Some(off_route_note(r, provider.label(), asked.service_label.as_deref()).ok_or_else(|| back("createShipment: the saved route has a field JS would print differently"))?),
+        _ => None,
     };
     let typed = asked.tracking_number.as_deref().map(js_trim).filter(|t| !t.is_empty()).map(str::to_string);
     if let Some(t) = &typed {
@@ -689,7 +876,7 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     m.insert("paymentMode".into(), json!(payment_mode));
     m.insert("codAmountPaise".into(), json!(cod_amount));
     m.insert("valuePaise".into(), json!(value));
-    m.insert("insured".into(), json!(false));
+    m.insert("insured".into(), json!(insured));
     m.insert("weightGrams".into(), json!(weight));
     if let Some(sid) = asked.service_id.as_deref().filter(|s| !s.is_empty()) {
         m.insert("serviceId".into(), json!(sid));
@@ -737,6 +924,9 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
         box_cost,
         box_id: chosen.and_then(|b| b.get("id")).and_then(Value::as_str).map(str::to_string),
         replaces_cancelled,
+        insured,
+        insurance,
+        off_route_note,
         pack,
         gift_lines,
         pack_lines,
@@ -772,7 +962,7 @@ pub(super) async fn book(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared) ->
 }
 
 async fn write_booking(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared, result: &Value) -> R<Booked> {
-    for k in ["labelDocument", "documents", "awbChangedFrom"] {
+    for k in ["labelDocument", "documents"] {
         if result.get(k).is_some_and(|v| !v.is_null() && v != &json!([])) {
             return Err(internal(&format!("booking answer has {k}")));
         }
@@ -809,6 +999,9 @@ async fn write_booking(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared, resu
         None => None,
         Some(c) => Some(whole(c).ok_or_else(|| internal("charge with a fraction"))? as i32),
     };
+    if let Some(body) = &p.off_route_note {
+        note(ctx, order, body, None).await?;
+    }
     if let Some((asked, booked)) = &swapped {
         let body = format!(
             "{l} booked {booked} instead of {asked}. The courier charge was left empty: type what {l} charged in Profit.",
@@ -836,7 +1029,7 @@ async fn write_booking(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared, resu
     let carrier = truth_carrier.or_else(|| p.carrier.clone());
     exec_c(
         ctx,
-        r#"insert into "shipment" ("id", "store_id", "order_id", "fulfillment_order_id", "provider", "waybill", "provider_ref", "label_url", "tracking_url", "payment_mode", "cod_amount_paise", "pickup_location_name", "service_label", "carrier", "weight_grams", "length_cm", "width_cm", "height_cm", "insured", "insurance_paise", "declared_value_paise", "courier_charge_paise", "packing_cost_paise", "box_preset_id") values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, false, 0, $19, $20, $21, $22)"#,
+        r#"insert into "shipment" ("id", "store_id", "order_id", "fulfillment_order_id", "provider", "waybill", "provider_ref", "label_url", "tracking_url", "payment_mode", "cod_amount_paise", "pickup_location_name", "service_label", "carrier", "weight_grams", "length_cm", "width_cm", "height_cm", "insured", "insurance_paise", "declared_value_paise", "courier_charge_paise", "packing_cost_paise", "box_preset_id") values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $23, $24, $19, $20, $21, $22)"#,
         &[
             &id,
             &store,
@@ -860,11 +1053,17 @@ async fn write_booking(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared, resu
             &charge,
             &p.box_cost.map(|c| c as i32),
             &p.box_id,
+            &p.insured,
+            &p.insurance.map(|c| c as i32),
         ],
     )
     .await?;
     if let Some(b) = text_of(result.get("bookingNote"))?.filter(|b| !b.is_empty()) {
         note(ctx, order, &b, None).await?;
+    }
+    // `noteAwbChanged`: a later step of the booking moved it to a new AWB (RapidShyp, #2503).
+    if let Some(from) = text_of(result.get("awbChangedFrom"))?.filter(|f| !f.is_empty()) {
+        note(ctx, order, &awb_changed_note(provider.label(), &from, &waybill), Some("system")).await?;
     }
     if result.get("pickupScheduled").and_then(Value::as_bool) == Some(true) {
         pickup_at_booking(ctx, provider.id(), id, &p.pickup_name).await?;

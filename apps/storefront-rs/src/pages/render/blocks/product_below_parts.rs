@@ -571,7 +571,9 @@ pub(super) fn product_grid(p: &Props, cx: Cx<'_>, out: &mut String) {
         Some(l @ ("row" | "carousel")) => Some(l),
         _ => None,
     };
-    if (line.is_none() && s(p, "layout").is_some_and(|l| l != "grid")) || (line.is_none() && (p.get("evenRows") == Some(&Json::Bool(true)) || p.get("numbered") == Some(&Json::Bool(true)) || n(p, "rowGap").is_some_and(|g| g != 0.0) || p.get("wideColumns").is_some_and(|w| !w.is_null()))) {
+    // The block passes `rowGap || undefined`, `evenRows === true`, `numbered === true`, and no
+    // `wideColumns` (that one is the Results grid's).
+    if line.is_none() && s(p, "layout").is_some_and(|l| l != "grid") {
         cx.skip("BlocksProductGrid:setting");
         return;
     }
@@ -605,7 +607,11 @@ pub(super) fn product_grid(p: &Props, cx: Cx<'_>, out: &mut String) {
     out.push_str("<div class=\"w-full\">");
     match line {
         Some(layout) => super::card::product_line(layout, p.get("content"), products, columns, &phone, gap, n(p, "phoneGap"), cx, out),
-        None => super::card::product_grid(p.get("content"), products, columns, &phone, gap, n(p, "phoneGap"), None, cx, out),
+        None => {
+            let yes = |k: &str| p.get(k) == Some(&Json::Bool(true));
+            let extra = super::card::GridExtra { row_gap: n(p, "rowGap").filter(|g| *g != 0.0), even_rows: yes("evenRows"), numbered: yes("numbered") };
+            super::card::product_grid_with(p.get("content"), products, columns, &phone, gap, n(p, "phoneGap"), None, &extra, cx, out)
+        }
     }
     out.push_str("</div>");
 }

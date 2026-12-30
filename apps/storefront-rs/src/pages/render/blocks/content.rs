@@ -85,7 +85,7 @@ pub struct Content {
     pub series: HashMap<String, Vec<ShownPost>>,
     /// `KitPhotoWord`'s products, by block id.
     pub photo_word: HashMap<String, Vec<CardProduct>>,
-    /// The cart page's `cartView`, for an empty cart only (a cart with lines is Next's).
+    /// The cart page's `cartView` (`blocks/cart.rs`).
     pub cart: Option<CartView>,
     /// Props `resolveData` adds, by block id, merged over the saved ones before a block is drawn
     /// (`resolveAllData`): the home page's blocks (`home_data.rs`).
@@ -113,9 +113,12 @@ pub struct Content {
     pub recent: Vec<String>,
 }
 
-/// `BlocksCartView` of an empty cart: no lines, nothing counted, so nothing else is read.
+/// `BlocksCartView`: the cart's lines and totals (the Liquid cart page's load, `own::cart`), or
+/// None for an empty cart (no lines, nothing counted, so nothing else is read).
 #[derive(Clone, Debug, Default)]
-pub struct CartView {}
+pub struct CartView {
+    pub page: Option<crate::pages::render::own::cart::CartPage>,
+}
 
 pub fn writer(kind: &str) -> Option<Writer> {
     let own = |defaults: fn() -> Json| Some(Writer { defaults, own: true, render });

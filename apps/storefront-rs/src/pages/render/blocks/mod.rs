@@ -27,6 +27,8 @@ pub mod footer_leaves;
 pub mod footer_popup;
 pub mod header;
 pub mod header_icons;
+#[cfg(test)]
+mod grid_tests;
 pub mod header_kit;
 pub mod header_menu;
 pub mod header_script;
@@ -55,6 +57,8 @@ pub mod product_emi;
 pub mod product_kit;
 pub mod product_parts;
 pub mod product_script;
+#[cfg(test)]
+mod scan_tests;
 pub mod scheme;
 pub mod search;
 pub mod sections;
@@ -473,6 +477,7 @@ pub fn document_parts(
         scripts.push(crate::pages::render::main_product::seo::DELIVERY_ISLAND.to_string());
     }
     scripts.push(product_kit::script_body(&[template_items], content));
+    scripts.push(cart::script_body(content.cart.as_ref().and_then(|c| c.page.as_ref())));
     scripts.push(header::script(&client));
     scripts.push(footer::script_body(&[header_items, footer_items]));
     super::document::BlocksParts { head, html_attrs: emi_root_attrs(theme), scripts: scripts.into_iter().filter(|s| !s.is_empty()).collect() }

@@ -187,6 +187,7 @@ fn backdrop(image: Option<&Json>, video: &str, overlay: Option<&Json>, lazy: boo
             eager: !lazy,
             sizes: Some("max(100vw, 134vh)"),
             aria_hidden: alt.is_empty(),
+            ..Default::default()
         };
         o.push_str(&picture(&pic, &opts).unwrap_or_default());
     }

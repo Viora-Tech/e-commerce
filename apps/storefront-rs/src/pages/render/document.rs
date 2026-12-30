@@ -160,6 +160,10 @@ pub struct Document<'a> {
     pub own_page: Option<super::own::OwnSeo>,
     /// A page of our native Blocks theme (`blocks/`): its stylesheets and scripts.
     pub blocks: Option<BlocksParts>,
+    /// The subfolder market's prefix (`/ae`, '' for none): the shim's `prefix`, the page's own
+    /// canonical when no loader gave one (`marketCanonical`) and, outside a Blocks page (which
+    /// brings its own), the `MarketLinks` script.
+    pub market_prefix: &'a str,
 }
 
 /// What a Blocks theme page adds to the document. Its blocks are drawn with the real stylesheet,
@@ -402,7 +406,7 @@ impl Document<'_> {
             json_ld: None,
             noindex: false, noindex_follow: false,
         };
-        match self.kind {
+        let mut seo = match self.kind {
             Kind::Home => Seo {
                 title: if seo_title.is_empty() { self.store_name.to_string() } else { seo_title.to_string() },
                 description: fallback_desc.clone(),
@@ -433,7 +437,11 @@ impl Document<'_> {
                 json_ld: None,
                 noindex: false, noindex_follow: false,
             },
+        };
+        if !seo.canonical.is_empty() {
+            seo.canonical = super::market_path(self.market_prefix, &seo.canonical);
         }
+        seo
     }
 
     /// `storeGraph` over `homeIdentity`, keys in the TS order.
@@ -559,12 +567,12 @@ impl Document<'_> {
         privacy(self.prefs)
     }
 
-    /// `liquidShim({...shimConsentOf(...), prefix: ''})`.
+    /// `liquidShim({...shimConsentOf(...), prefix })`: the subfolder market's (React's store layout).
     fn shim(&self, version: u64, region: &str) -> String {
         let (current, effective) = consent_of(self.consent_cookie, version, region);
         let ask = region == "ask" && current.is_none();
         let (a, m) = effective.unwrap_or((false, false));
-        let config = format!("{{\"askConsent\":{ask},\"consentPending\":{},\"granted\":{{\"analytics\":{a},\"marketing\":{m}}},\"prefix\":\"\"}}", region == "pending");
+        let config = format!("{{\"askConsent\":{ask},\"consentPending\":{},\"granted\":{{\"analytics\":{a},\"marketing\":{m}}},\"prefix\":{}}}", region == "pending", js(self.market_prefix));
         SHIM.replacen(CONFIG_MARK, &config, 1)
     }
 
@@ -681,6 +689,8 @@ impl Document<'_> {
             self.apps.embeds.clone(),
             self.apps.launcher.clone(),
             format!("<script{n}>{}</script>", self.island(version, region, &message)),
+            // `MarketLinks` in a subfolder market (a Blocks page has it among its scripts).
+            if self.market_prefix.is_empty() || self.blocks.is_some() { String::new() } else { format!("<script{n}>{}</script>", super::market_links::script(self.market_prefix)) },
             "</body></html>".into(),
         ]
         .concat();

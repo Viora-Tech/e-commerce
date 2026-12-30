@@ -113,6 +113,56 @@ mod tests {
         assert_eq!(with_market_prefix(html, ""), html);
     }
 
+    /// Next's `withMarketPrefix` / `marketHref` on `testdata/market_links_cases.json`
+    /// (`tools/page_parity/gen_market_links.ts`): every page HTML of the React parity files and
+    /// the editor bench's Liquid sources (length + SHA-256 head) and the crafted edges (whole).
+    #[test]
+    fn matches_next_on_the_corpus() {
+        use sha2::{Digest, Sha256};
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+        let file = format!("{}/src/pages/render/testdata/market_links_cases.json", env!("CARGO_MANIFEST_DIR"));
+        let cases: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+        let prefixes: Vec<&str> = cases["prefixes"].as_array().unwrap().iter().map(|p| p.as_str().unwrap()).collect();
+        let mut bad = vec![];
+        let mut checked = 0;
+        let mut texts: std::collections::HashMap<String, serde_json::Value> = std::collections::HashMap::new();
+        for c in cases["corpus"].as_array().unwrap() {
+            let path = c["path"].as_str().unwrap();
+            let html = match c["index"].as_u64() {
+                Some(i) => {
+                    let list = texts.entry(path.to_string()).or_insert_with(|| serde_json::from_str(&std::fs::read_to_string(format!("{root}/{path}")).unwrap()).unwrap());
+                    list[i as usize]["html"].as_str().unwrap().to_string()
+                }
+                None => std::fs::read_to_string(format!("{root}/{path}")).unwrap(),
+            };
+            for (p, want) in prefixes.iter().zip(c["out"].as_array().unwrap()) {
+                let got = with_market_prefix(&html, p);
+                let hex: String = Sha256::digest(got.as_bytes()).iter().take(8).map(|b| format!("{b:02x}")).collect();
+                checked += 1;
+                if got.len() as u64 != want[0].as_u64().unwrap() || hex != want[1].as_str().unwrap() {
+                    bad.push(format!("{path} #{:?} under {p:?}", c["index"].as_u64()));
+                }
+            }
+        }
+        for c in cases["crafted"].as_array().unwrap() {
+            let got = with_market_prefix(c["html"].as_str().unwrap(), c["prefix"].as_str().unwrap());
+            checked += 1;
+            if got != c["out"].as_str().unwrap() {
+                bad.push(format!("crafted {:?} under {:?}\n got: {got}\nwant: {}", c["html"], c["prefix"], c["out"]));
+            }
+        }
+        for c in cases["hrefs"].as_array().unwrap() {
+            let got = market_href(c["path"].as_str().unwrap(), c["prefix"].as_str().unwrap());
+            checked += 1;
+            if got != c["out"].as_str().unwrap() {
+                bad.push(format!("href {:?} under {:?}: {got} vs {}", c["path"], c["prefix"], c["out"]));
+            }
+        }
+        println!("market links cases: {checked} checked, {} differ", bad.len());
+        assert!(bad.is_empty(), "{} of {checked} differ:\n{}", bad.len(), bad.join("\n"));
+        assert!(checked > 5_000, "{checked}");
+    }
+
     #[test]
     fn script_carries_the_prefix() {
         assert!(script("/ae").starts_with("(()=>{const P=\"/ae\","));

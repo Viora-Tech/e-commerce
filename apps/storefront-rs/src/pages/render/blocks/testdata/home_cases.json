@@ -77640,6 +77640,241 @@
   "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline aspect-[4/5] [&amp;_img]:absolute [&amp;_img]:inset-0 [&amp;_img]:size-full [&amp;_img]:object-cover rounded-(--radius)\"><picture><source type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w\" sizes=\"50vw\"/><source type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w\" sizes=\"50vw\"/><img src=\"/m/a-w1920.webp\" alt=\"A &quot;pic&quot;\" loading=\"lazy\" sizes=\"50vw\"/></picture></div></div>"
  },
  {
+  "name": "image-phone",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\"",
+     "variants": {
+      "320": {
+       "avif": "/m/a-w320.avif",
+       "webp": "/m/a-w320.webp"
+      },
+      "640": {
+       "avif": "/m/a-w640.avif",
+       "webp": "/m/a-w640.webp"
+      },
+      "1920": {
+       "avif": "/m/a-w1920.avif",
+       "webp": "/m/a-w1920.webp"
+      }
+     }
+    },
+    "phoneImage": {
+     "url": "/m/phone.jpg",
+     "alt": "Phone"
+    },
+    "ratio": "square"
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline aspect-square [&amp;_img]:absolute [&amp;_img]:inset-0 [&amp;_img]:size-full [&amp;_img]:object-cover rounded-(--radius)\"><picture><source media=\"(max-width: 47.99rem)\" srcSet=\"/m/phone.jpg\"/><source type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><source type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><img src=\"/m/a-w1920.webp\" alt=\"A &quot;pic&quot;\" loading=\"lazy\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></picture></div></div>"
+ },
+ {
+  "name": "image-phone-variants",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\""
+    },
+    "phoneImage": {
+     "url": "/m/phone.jpg",
+     "alt": null,
+     "variants": {
+      "320": {
+       "avif": "/m/a-w320.avif",
+       "webp": "/m/a-w320.webp"
+      },
+      "640": {
+       "avif": "/m/a-w640.avif",
+       "webp": "/m/a-w640.webp"
+      },
+      "1920": {
+       "avif": "/m/a-w1920.avif",
+       "webp": "/m/a-w1920.webp"
+      }
+     },
+     "width": 4000
+    },
+    "sizes": "90vw"
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline [&amp;_img]:block [&amp;_img]:h-auto [&amp;_img]:w-full [&amp;_img]:object-cover rounded-(--radius)\"><picture><source media=\"(max-width: 47.99rem)\" type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w, /m/phone.jpg 4000w\" sizes=\"90vw\"/><source media=\"(max-width: 47.99rem)\" type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w, /m/phone.jpg 4000w\" sizes=\"90vw\"/><img src=\"/m/pic.jpg\" alt=\"A &quot;pic&quot;\" loading=\"lazy\" sizes=\"90vw\"/></picture></div></div>"
+ },
+ {
+  "name": "image-phone-both",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\"",
+     "variants": {
+      "320": {
+       "avif": "/m/a-w320.avif",
+       "webp": "/m/a-w320.webp"
+      },
+      "640": {
+       "avif": "/m/a-w640.avif",
+       "webp": "/m/a-w640.webp"
+      },
+      "1920": {
+       "avif": "/m/a-w1920.avif",
+       "webp": "/m/a-w1920.webp"
+      }
+     },
+     "width": 2400
+    },
+    "phoneImage": {
+     "url": "/m/phone.jpg",
+     "variants": {
+      "320": {
+       "avif": "/m/a-w320.avif",
+       "webp": "/m/a-w320.webp"
+      },
+      "640": {
+       "avif": "/m/a-w640.avif",
+       "webp": "/m/a-w640.webp"
+      },
+      "1920": {
+       "avif": "/m/a-w1920.avif",
+       "webp": "/m/a-w1920.webp"
+      }
+     }
+    },
+    "href": "/x"
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><a href=\"/x\" data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline [&amp;_img]:block [&amp;_img]:h-auto [&amp;_img]:w-full [&amp;_img]:object-cover rounded-(--radius)\"><picture><source media=\"(max-width: 47.99rem)\" type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><source media=\"(max-width: 47.99rem)\" type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><source type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w, /m/pic.jpg 2400w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><source type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w, /m/pic.jpg 2400w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><img src=\"/m/pic.jpg\" alt=\"A &quot;pic&quot;\" loading=\"lazy\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></picture></a></div>"
+ },
+ {
+  "name": "image-phone-blank",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\""
+    },
+    "phoneImage": {
+     "url": "",
+     "alt": ""
+    }
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline [&amp;_img]:block [&amp;_img]:h-auto [&amp;_img]:w-full [&amp;_img]:object-cover rounded-(--radius)\"><img src=\"/m/pic.jpg\" alt=\"A &quot;pic&quot;\" loading=\"lazy\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></div></div>"
+ },
+ {
+  "name": "image-priority",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\"",
+     "variants": {
+      "320": {
+       "avif": "/m/a-w320.avif",
+       "webp": "/m/a-w320.webp"
+      },
+      "640": {
+       "avif": "/m/a-w640.avif",
+       "webp": "/m/a-w640.webp"
+      },
+      "1920": {
+       "avif": "/m/a-w1920.avif",
+       "webp": "/m/a-w1920.webp"
+      }
+     }
+    },
+    "priority": true,
+    "fit": "contain"
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline [&amp;_img]:block [&amp;_img]:h-auto [&amp;_img]:w-full [&amp;_img]:object-contain rounded-(--radius)\"><picture><source type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><source type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><img src=\"/m/a-w1920.webp\" alt=\"A &quot;pic&quot;\" loading=\"eager\" fetchPriority=\"high\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></picture></div></div>"
+ },
+ {
+  "name": "image-priority-plain",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\""
+    },
+    "priority": true,
+    "height": 40
+   }
+  },
+  "meta": {},
+  "html": "<link rel=\"preload\" as=\"image\" href=\"/m/pic.jpg\" imageSizes=\"(min-width: 80rem) 80rem, 100vw\" fetchPriority=\"high\"/><div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"block w-fit max-w-full no-underline [&amp;_img]:block [&amp;_img]:h-(--bk-image-height)! [&amp;_img]:w-auto! [&amp;_img]:max-w-full [&amp;_img]:object-contain\" style=\"--bk-image-height:2.5rem\"><img src=\"/m/pic.jpg\" alt=\"A &quot;pic&quot;\" loading=\"eager\" fetchPriority=\"high\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></div></div>"
+ },
+ {
+  "name": "image-priority-phone",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\""
+    },
+    "priority": true,
+    "phoneImage": {
+     "url": "/m/p.webp",
+     "alt": ""
+    }
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline [&amp;_img]:block [&amp;_img]:h-auto [&amp;_img]:w-full [&amp;_img]:object-cover rounded-(--radius)\"><picture><source media=\"(max-width: 47.99rem)\" srcSet=\"/m/p.webp\"/><img src=\"/m/pic.jpg\" alt=\"A &quot;pic&quot;\" loading=\"eager\" fetchPriority=\"high\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></picture></div></div>"
+ },
+ {
+  "name": "image-priority-hash",
+  "item": {
+   "type": "BlocksImage",
+   "props": {
+    "id": "BlocksImage-t",
+    "image": {
+     "url": "/m/pic.jpg",
+     "alt": "A \"pic\"",
+     "variants": {
+      "320": {
+       "avif": "/m/a-w320.avif",
+       "webp": "/m/a-w320.webp"
+      },
+      "640": {
+       "avif": "/m/a-w640.avif",
+       "webp": "/m/a-w640.webp"
+      },
+      "1920": {
+       "avif": "/m/a-w1920.avif",
+       "webp": "/m/a-w1920.webp"
+      }
+     },
+     "thumbhash": "YJqGPQw7sFlslqhFafSE+Q6oJ1h2iHB2Rw"
+    },
+    "priority": true
+   }
+  },
+  "meta": {},
+  "html": "<div data-block-id=\"BlocksImage-t\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div data-slot=\"image\" class=\"relative block w-full overflow-hidden no-underline [&amp;_img]:block [&amp;_img]:h-auto [&amp;_img]:w-full [&amp;_img]:object-cover rounded-(--radius)\"><picture><source type=\"image/avif\" srcSet=\"/m/a-w320.avif 320w, /m/a-w640.avif 640w, /m/a-w1920.avif 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><source type=\"image/webp\" srcSet=\"/m/a-w320.webp 320w, /m/a-w640.webp 640w, /m/a-w1920.webp 1920w\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/><img src=\"/m/a-w1920.webp\" alt=\"A &quot;pic&quot;\" loading=\"eager\" fetchPriority=\"high\" sizes=\"(min-width: 80rem) 80rem, 100vw\"/></picture></div></div>"
+ },
+ {
   "name": "slide-panel",
   "item": {
    "type": "BlocksSlide",
@@ -79926,6 +80161,94 @@
   },
   "meta": {},
   "html": ""
+ },
+ {
+  "name": "trust-alone",
+  "item": {
+   "type": "KitProductTrust",
+   "props": {
+    "id": "KitProductTrust-t"
+   }
+  },
+  "meta": {},
+  "html": "<div class=\"w-full empty:hidden shopify-section [&amp;_.trust-badges]:m-0! [&amp;_.trust-badges]:rounded-(--radius)! [&amp;_.trust-badges]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:text-[0.8125rem]! [&amp;_.trust-badges\\_\\_item:not(.trust-badges\\_\\_item--ask)_.trust-badges\\_\\_icon]:text-(--primary)!\"><div class=\"trust-badges trust-badges--grid\"><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--guaranteed\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.79 15.17C10.59 15.17 10.4 15.09 10.26 14.95L7.84 12.53C7.55 12.24 7.55 11.76 7.84 11.47C8.13 11.18 8.61 11.18 8.9 11.47L10.79 13.36L15.09 9.06C15.38 8.77 15.86 8.77 16.15 9.06C16.44 9.35 16.44 9.83 16.15 10.12L11.32 14.95C11.18 15.09 10.99 15.17 10.79 15.17Z\" fill=\"currentColor\"/><path d=\"M12 22.75C11.37 22.75 10.74 22.54 10.25 22.12L8.67 20.76C8.51 20.62 8.11 20.48 7.9 20.48H6.18C4.7 20.48 3.5 19.28 3.5 17.8V16.09C3.5 15.88 3.36 15.49 3.22 15.33L1.87 13.74C1.05 12.77 1.05 11.24 1.87 10.27L3.22 8.68C3.36 8.52 3.5 8.13 3.5 7.92V6.2C3.5 4.72 4.7 3.52 6.18 3.52H7.91C8.12 3.52 8.52 3.37 8.68 3.24L10.26 1.88C11.24 1.04 12.77 1.04 13.75 1.88L15.33 3.24C15.49 3.38 15.89 3.52 16.1 3.52H17.8C19.28 3.52 20.48 4.72 20.48 6.2V7.9C20.48 8.11 20.63 8.51 20.77 8.67L22.13 10.25C22.97 11.23 22.97 12.76 22.13 13.74L20.77 15.32C20.63 15.48 20.48 15.88 20.48 16.09V17.79C20.48 19.27 19.28 20.47 17.8 20.47H16.1C15.89 20.47 15.49 20.62 15.33 20.75L13.75 22.11C13.26 22.54 12.63 22.75 12 22.75ZM6.18 5.02C5.53 5.02 5 5.55 5 6.2V7.91C5 8.48 4.73 9.21 4.36 9.64L3.01 11.23C2.66 11.64 2.66 12.35 3.01 12.76L4.36 14.35C4.73 14.79 5 15.51 5 16.08V17.79C5 18.44 5.53 18.97 6.18 18.97H7.91C8.49 18.97 9.22 19.24 9.66 19.62L11.24 20.98C11.65 21.33 12.37 21.33 12.78 20.98L14.36 19.62C14.8 19.25 15.53 18.97 16.11 18.97H17.81C18.46 18.97 18.99 18.44 18.99 17.79V16.09C18.99 15.51 19.26 14.78 19.64 14.34L21 12.76C21.35 12.35 21.35 11.63 21 11.22L19.64 9.64C19.26 9.2 18.99 8.47 18.99 7.89V6.2C18.99 5.55 18.46 5.02 17.81 5.02H16.11C15.53 5.02 14.8 4.75 14.36 4.37L12.78 3.01C12.37 2.66 11.65 2.66 11.24 3.01L9.66 4.38C9.22 4.75 8.48 5.02 7.91 5.02H6.18Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">1 year warranty</span></div><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--payment\" width=\"20\" height=\"20\" viewBox=\"0 0 11.6967 18\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M11.2229 7.98007C11.0473 7.84184 9.49689 6.13449 8.61893 5.33873C8.61519 5.33499 8.61519 5.33499 8.61519 5.33126V1.65504C8.61519 0.743462 7.87173 0 6.96015 0H1.53923C0.691158 0 0 0.694894 0 1.53923V10.1619C0 11.0735 0.743462 11.8169 1.65504 11.8169H3.23163H3.63138C3.69863 11.8169 3.75467 11.7572 3.7472 11.6899L3.66127 10.9577C3.6538 10.8979 3.60523 10.8568 3.54545 10.8568H3.39975H3.31009C3.24658 10.8568 3.19427 10.8045 3.19427 10.741V0.945205C3.19427 0.881694 3.24658 0.82939 3.31009 0.82939H6.97136C7.34122 0.82939 7.64384 1.132 7.64384 1.50187V9.50436V10.2927C7.64384 10.5467 7.46824 10.7634 7.23288 10.8306C7.22914 10.8306 7.22914 10.8306 7.2254 10.8306C6.82565 10.6139 6.35492 9.68742 6.28394 9.54172C6.27646 9.53051 6.27273 9.51557 6.27273 9.50436C6.24658 9.26899 5.98132 6.99004 4.76712 6.99004C4.7335 6.99004 4.69988 6.99004 4.66625 6.99377C4.66625 6.99377 3.69489 7.07596 4.49813 9.84433C4.49813 9.8518 4.50187 9.85554 4.50187 9.86301L4.85679 12.9303C4.85679 12.934 4.85679 12.9377 4.86052 12.9452C4.89041 13.061 5.2939 14.6264 6.33624 15.736C6.35492 15.7584 6.36613 15.7846 6.36613 15.8144V16.0797C6.36613 16.0872 6.36239 16.0909 6.35492 16.0909H6.26152C6.03362 16.0909 5.84682 16.2777 5.84682 16.5056V17.5853C5.84682 17.8132 6.03362 18 6.26152 18H10.6588C10.8867 18 11.0735 17.8132 11.0735 17.5853V16.5131C11.0735 16.2852 10.8867 16.0984 10.6588 16.0984C10.6513 16.0984 10.6476 16.0946 10.6476 16.0872C10.7933 14.7347 11.3163 10.1096 11.5965 9.7472C11.604 9.73599 11.6115 9.72478 11.6152 9.70984C11.6638 9.54172 11.9066 8.51432 11.2229 7.98007ZM1.72976 10.7484C1.72976 10.8082 1.6812 10.8531 1.62516 10.8531C1.25903 10.8531 0.960149 10.5542 0.960149 10.188V1.4944C0.960149 1.12827 1.25903 0.82939 1.62516 0.82939C1.68493 0.82939 1.72976 0.877958 1.72976 0.933997V10.7484Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Secure payments</span></div></div></div>"
+ },
+ {
+  "name": "trust-alone-ask",
+  "item": {
+   "type": "KitProductTrust",
+   "props": {
+    "id": "KitProductTrust-t",
+    "tiles": [
+     {
+      "icon": "truck",
+      "label": "Ships today"
+     },
+     {
+      "icon": "payment",
+      "label": "Secure & \"safe\""
+     }
+    ],
+    "askLabel": "Ask",
+    "askNumber": "98765",
+    "askMessage": "About [product]:"
+   }
+  },
+  "meta": {},
+  "html": "<div class=\"w-full empty:hidden shopify-section [&amp;_.trust-badges]:m-0! [&amp;_.trust-badges]:rounded-(--radius)! [&amp;_.trust-badges]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:text-[0.8125rem]! [&amp;_.trust-badges\\_\\_item:not(.trust-badges\\_\\_item--ask)_.trust-badges\\_\\_icon]:text-(--primary)!\"><div class=\"trust-badges trust-badges--grid\"><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--payment\" width=\"20\" height=\"20\" viewBox=\"0 0 11.6967 18\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M11.2229 7.98007C11.0473 7.84184 9.49689 6.13449 8.61893 5.33873C8.61519 5.33499 8.61519 5.33499 8.61519 5.33126V1.65504C8.61519 0.743462 7.87173 0 6.96015 0H1.53923C0.691158 0 0 0.694894 0 1.53923V10.1619C0 11.0735 0.743462 11.8169 1.65504 11.8169H3.23163H3.63138C3.69863 11.8169 3.75467 11.7572 3.7472 11.6899L3.66127 10.9577C3.6538 10.8979 3.60523 10.8568 3.54545 10.8568H3.39975H3.31009C3.24658 10.8568 3.19427 10.8045 3.19427 10.741V0.945205C3.19427 0.881694 3.24658 0.82939 3.31009 0.82939H6.97136C7.34122 0.82939 7.64384 1.132 7.64384 1.50187V9.50436V10.2927C7.64384 10.5467 7.46824 10.7634 7.23288 10.8306C7.22914 10.8306 7.22914 10.8306 7.2254 10.8306C6.82565 10.6139 6.35492 9.68742 6.28394 9.54172C6.27646 9.53051 6.27273 9.51557 6.27273 9.50436C6.24658 9.26899 5.98132 6.99004 4.76712 6.99004C4.7335 6.99004 4.69988 6.99004 4.66625 6.99377C4.66625 6.99377 3.69489 7.07596 4.49813 9.84433C4.49813 9.8518 4.50187 9.85554 4.50187 9.86301L4.85679 12.9303C4.85679 12.934 4.85679 12.9377 4.86052 12.9452C4.89041 13.061 5.2939 14.6264 6.33624 15.736C6.35492 15.7584 6.36613 15.7846 6.36613 15.8144V16.0797C6.36613 16.0872 6.36239 16.0909 6.35492 16.0909H6.26152C6.03362 16.0909 5.84682 16.2777 5.84682 16.5056V17.5853C5.84682 17.8132 6.03362 18 6.26152 18H10.6588C10.8867 18 11.0735 17.8132 11.0735 17.5853V16.5131C11.0735 16.2852 10.8867 16.0984 10.6588 16.0984C10.6513 16.0984 10.6476 16.0946 10.6476 16.0872C10.7933 14.7347 11.3163 10.1096 11.5965 9.7472C11.604 9.73599 11.6115 9.72478 11.6152 9.70984C11.6638 9.54172 11.9066 8.51432 11.2229 7.98007ZM1.72976 10.7484C1.72976 10.8082 1.6812 10.8531 1.62516 10.8531C1.25903 10.8531 0.960149 10.5542 0.960149 10.188V1.4944C0.960149 1.12827 1.25903 0.82939 1.62516 0.82939C1.68493 0.82939 1.72976 0.877958 1.72976 0.933997V10.7484Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Secure &amp; &quot;safe&quot;</span></div><a class=\"trust-badges__item trust-badges__item--ask\" href=\"https://wa.me/98765?text=About%20%3A%20%2Fproducts%2F\" target=\"_blank\" rel=\"noopener\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--whatsapp\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3.5 20.5L4.7 16.4A8.2 8.2 0 1 1 7.9 19.5L3.5 20.5Z\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"/><path d=\"M9.1 8.1C9.3 7.7 9.6 7.8 9.8 7.8C10 7.8 10.2 7.8 10.4 8.2C10.6 8.7 11 9.7 11.1 9.8C11.2 10 11.2 10.1 11.1 10.3C11 10.5 10.9 10.6 10.8 10.8C10.6 10.9 10.5 11.1 10.6 11.3C10.8 11.6 11.2 12.3 11.9 12.9C12.7 13.6 13.4 13.8 13.7 14C13.9 14.1 14 14 14.2 13.9C14.3 13.7 14.7 13.3 14.8 13.1C15 12.9 15.1 12.9 15.3 13C15.5 13.1 16.5 13.6 16.7 13.7C16.9 13.8 17.1 13.9 17.1 14C17.2 14.2 17.2 14.7 17 15.3C16.8 15.9 15.8 16.5 15.3 16.5C14.8 16.6 14.2 16.6 13.6 16.4C13.2 16.3 12.7 16.1 12.1 15.8C9.5 14.7 8.2 12.1 8.1 11.9C8 11.7 7.3 10.8 7.3 9.8C7.3 8.9 7.8 8.4 8 8.2C8.2 8 8.4 8 8.5 8L9.1 8.1Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Ask</span><svg class=\"icon icon--arrow\" width=\"14\" height=\"14\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></a></div></div>"
+ },
+ {
+  "name": "trust-alone-empty",
+  "item": {
+   "type": "KitProductTrust",
+   "props": {
+    "id": "KitProductTrust-t",
+    "tiles": [],
+    "askLabel": ""
+   }
+  },
+  "meta": {},
+  "html": "<div class=\"w-full empty:hidden shopify-section [&amp;_.trust-badges]:m-0! [&amp;_.trust-badges]:rounded-(--radius)! [&amp;_.trust-badges]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:text-[0.8125rem]! [&amp;_.trust-badges\\_\\_item:not(.trust-badges\\_\\_item--ask)_.trust-badges\\_\\_icon]:text-(--primary)!\"></div>"
+ },
+ {
+  "name": "folds-alone",
+  "item": {
+   "type": "KitProductFolds",
+   "props": {
+    "id": "KitProductFolds-t"
+   }
+  },
+  "meta": {},
+  "html": "<div class=\"w-full empty:hidden shopify-section flex flex-col [&amp;_.product-accordion]:m-0! [&amp;_.product-accordion]:rounded-none! [&amp;_.product-accordion]:bg-transparent! [&amp;_.product-accordion]:px-0! [&amp;_.product-accordion]:shadow-[inset_0_-0.0625rem_0_var(--border)]! [&amp;_.product-accordion\\_\\_title]:text-[0.9375rem]! [&amp;_.product-accordion\\_\\_title]:font-semibold! [&amp;_.product-accordion\\_\\_title]:tracking-normal! [&amp;_.product-accordion\\_\\_title]:normal-case! [&amp;_.product-accordion\\_\\_toggle]:relative [&amp;_.product-accordion\\_\\_toggle]:size-7! [&amp;_.product-accordion\\_\\_toggle]:flex-none [&amp;_.product-accordion\\_\\_toggle]:rounded-full! [&amp;_.product-accordion\\_\\_toggle]:border! [&amp;_.product-accordion\\_\\_toggle]:border-solid! [&amp;_.product-accordion\\_\\_toggle]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&amp;_.product-accordion\\_\\_toggle]:bg-transparent! [&amp;_.product-accordion\\_\\_toggle]:text-[0]! [&amp;_.product-accordion\\_\\_toggle]:text-(--muted-foreground)! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:transition-colors [&amp;_.product-accordion\\_\\_toggle]:before:absolute [&amp;_.product-accordion\\_\\_toggle]:before:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:before:w-3 [&amp;_.product-accordion\\_\\_toggle]:before:[transform:translate(-50%,-50%)]! [&amp;_.product-accordion\\_\\_toggle]:before:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:before:bg-current [&amp;_.product-accordion\\_\\_toggle]:before:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:after:absolute [&amp;_.product-accordion\\_\\_toggle]:after:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:after:w-3 [&amp;_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(90deg)]! [&amp;_.product-accordion\\_\\_toggle]:after:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:after:bg-current [&amp;_.product-accordion\\_\\_toggle]:after:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:transition-transform [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:duration-300 [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:border-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:bg-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:text-(--background)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(0deg)]!\"></div>"
+ },
+ {
+  "name": "folds-alone-rows",
+  "item": {
+   "type": "KitProductFolds",
+   "props": {
+    "id": "KitProductFolds-t",
+    "rows": [
+     {
+      "title": "Care & use",
+      "field": "care",
+      "text": "<p>Wipe <em>gently</em> & dry</p>"
+     },
+     {
+      "title": "",
+      "field": "",
+      "text": "<p>No title</p>"
+     },
+     {
+      "title": "Specification",
+      "field": "specification",
+      "text": ""
+     }
+    ],
+    "specLines": "weight | Weight"
+   }
+  },
+  "meta": {},
+  "html": "<div class=\"w-full empty:hidden shopify-section flex flex-col [&amp;_.product-accordion]:m-0! [&amp;_.product-accordion]:rounded-none! [&amp;_.product-accordion]:bg-transparent! [&amp;_.product-accordion]:px-0! [&amp;_.product-accordion]:shadow-[inset_0_-0.0625rem_0_var(--border)]! [&amp;_.product-accordion\\_\\_title]:text-[0.9375rem]! [&amp;_.product-accordion\\_\\_title]:font-semibold! [&amp;_.product-accordion\\_\\_title]:tracking-normal! [&amp;_.product-accordion\\_\\_title]:normal-case! [&amp;_.product-accordion\\_\\_toggle]:relative [&amp;_.product-accordion\\_\\_toggle]:size-7! [&amp;_.product-accordion\\_\\_toggle]:flex-none [&amp;_.product-accordion\\_\\_toggle]:rounded-full! [&amp;_.product-accordion\\_\\_toggle]:border! [&amp;_.product-accordion\\_\\_toggle]:border-solid! [&amp;_.product-accordion\\_\\_toggle]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&amp;_.product-accordion\\_\\_toggle]:bg-transparent! [&amp;_.product-accordion\\_\\_toggle]:text-[0]! [&amp;_.product-accordion\\_\\_toggle]:text-(--muted-foreground)! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:transition-colors [&amp;_.product-accordion\\_\\_toggle]:before:absolute [&amp;_.product-accordion\\_\\_toggle]:before:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:before:w-3 [&amp;_.product-accordion\\_\\_toggle]:before:[transform:translate(-50%,-50%)]! [&amp;_.product-accordion\\_\\_toggle]:before:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:before:bg-current [&amp;_.product-accordion\\_\\_toggle]:before:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:after:absolute [&amp;_.product-accordion\\_\\_toggle]:after:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:after:w-3 [&amp;_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(90deg)]! [&amp;_.product-accordion\\_\\_toggle]:after:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:after:bg-current [&amp;_.product-accordion\\_\\_toggle]:after:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:transition-transform [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:duration-300 [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:border-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:bg-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:text-(--background)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(0deg)]!\"><details class=\"product-accordion\"><summary class=\"product-accordion__summary\"><span class=\"product-accordion__title\">Care &amp; use</span><span class=\"product-accordion__toggle\" aria-hidden=\"true\"></span></summary><div class=\"product-accordion__body rte\"><p>Wipe <em>gently</em> &amp; dry</p></div></details></div>"
  },
  {
   "name": "product-link-alone",
@@ -101080,6 +101403,1402 @@
    }
   },
   "html": "<div data-block-id=\"kp-dropdown-3\" data-slot=\"kit-product\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col [&amp;_[data-block-id^=BlocksVariantPicker]:empty]:hidden!\"><div data-block-id=\"BlocksVariantPicker-19\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div class=\"flex flex-col gap-4\" data-slot=\"variant-picker\"><fieldset class=\"m-0 flex min-w-0 flex-col gap-2 border-0 p-0\"><legend class=\"p-0 text-sm text-(--muted-foreground)\">Size<span class=\"font-medium text-(--foreground)\">: S</span></legend><select class=\"h-10 w-full rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--input) bg-transparent px-3 text-sm text-(--foreground) outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background)\" aria-label=\"Size\"><option value=\"s-s\" selected=\"\">S</option><option value=\"s-xl\">XL<!-- --> (Sold out)</option></select></fieldset><fieldset class=\"m-0 flex min-w-0 flex-col gap-2 border-0 p-0\"><legend class=\"p-0 text-sm text-(--muted-foreground)\">Colour<span class=\"font-medium text-(--foreground)\">: Navy Blue</span></legend><select class=\"h-10 w-full rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--input) bg-transparent px-3 text-sm text-(--foreground) outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background)\" aria-label=\"Colour\"><option value=\"c-navy\" selected=\"\">Navy Blue</option><option value=\"c-odd\">Ödd<!-- --> (Sold out)</option></select></fieldset></div></div><div data-block-id=\"BlocksBuyButtons-40\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div class=\"flex w-full flex-col gap-3\" data-slot=\"buy-buttons\"><div class=\"flex w-full flex-wrap gap-3\"><fieldset class=\"inline-flex h-10 shrink-0 items-center rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--input)  [body:has([data-hide-stepper])_&amp;]:hidden!\" aria-label=\"Quantity\"><button type=\"button\" class=\"inline-flex size-10 items-center justify-center border-0! bg-transparent! text-lg text-(--foreground) disabled:opacity-40\" aria-label=\"Decrease quantity\" disabled=\"\">−</button><output class=\"w-10 border-0 bg-transparent text-center text-sm text-(--foreground) [appearance:textfield]\" aria-live=\"polite\">1</output><button type=\"button\" class=\"inline-flex size-10 items-center justify-center border-0! bg-transparent! text-lg text-(--foreground) disabled:opacity-40\" aria-label=\"Increase quantity\">+</button></fieldset><button type=\"button\" class=\"inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-(--radius)! px-4 text-sm font-medium whitespace-nowrap no-underline transition-[background-color,border-color,color,opacity] disabled:pointer-events-none disabled:opacity-50 border-[length:max(1px,var(--border-width))]! border-solid! border-[color-mix(in_oklab,var(--foreground)_40%,transparent)]! bg-transparent! text-(--foreground)! hover:bg-[color-mix(in_oklab,var(--foreground)_8%,transparent)]! outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background) flex-[1_1_10.75rem]\" aria-live=\"polite\">Pre-order now</button></div></div></div></div></div>"
+ },
+ {
+  "name": "kp-stock-0",
+  "item": {
+   "type": "KitProduct",
+   "props": {
+    "id": "kp-stock-0",
+    "productHandle": "x",
+    "content": [
+     {
+      "type": "KitProductStock",
+      "props": {
+       "id": "KitProductStock-2"
+      }
+     },
+     {
+      "type": "KitProductStock",
+      "props": {
+       "id": "KitProductStock-15",
+       "threshold": 3
+      }
+     },
+     {
+      "type": "KitProductStock",
+      "props": {
+       "id": "KitProductStock-17",
+       "threshold": "x"
+      }
+     },
+     {
+      "type": "KitProductEmi",
+      "props": {
+       "id": "KitProductEmi-2"
+      }
+     },
+     {
+      "type": "KitProductUpi",
+      "props": {
+       "id": "KitProductUpi-22",
+       "note": "Save <more>"
+      }
+     },
+     {
+      "type": "KitProductSpecs",
+      "props": {
+       "id": "KitProductSpecs-2"
+      }
+     },
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-2"
+      }
+     }
+    ]
+   }
+  },
+  "meta": {
+   "inject": {
+    "kp-stock-0": {
+     "resolved": {
+      "product": {
+       "id": "p-chosen-0",
+       "handle": "chosen-0",
+       "title": "Chosen 0 & \"co\"",
+       "description": null,
+       "vendor": "Brand",
+       "productType": "Pad",
+       "launchAt": null,
+       "preorder": null,
+       "fields": {},
+       "images": [
+        {
+         "url": "/m/chosen-0-1.jpg",
+         "alt": null,
+         "contentType": "image/jpeg",
+         "variants": {
+          "320": {
+           "avif": "/m/chosen-0-1-w320.avif",
+           "webp": "/m/chosen-0-1-w320.webp"
+          },
+          "1200": {
+           "avif": "/m/chosen-0-1-w1200.avif",
+           "webp": "/m/chosen-0-1-w1200.webp"
+          }
+         },
+         "width": null
+        },
+        {
+         "url": "/m/chosen-0-2.jpg",
+         "alt": "Angle 2 & \"more\"",
+         "contentType": "image/jpeg",
+         "variants": null,
+         "width": null
+        },
+        {
+         "url": "/m/chosen-0-3.jpg",
+         "alt": null,
+         "contentType": "image/jpeg",
+         "variants": {
+          "320": {
+           "avif": "/m/chosen-0-3-w320.avif",
+           "webp": "/m/chosen-0-3-w320.webp"
+          },
+          "1200": {
+           "avif": "/m/chosen-0-3-w1200.avif",
+           "webp": "/m/chosen-0-3-w1200.webp"
+          }
+         },
+         "width": 2400
+        },
+        {
+         "url": "/m/chosen-0-4.mp4",
+         "alt": null,
+         "contentType": "video/mp4",
+         "variants": null,
+         "width": null
+        }
+       ],
+       "options": [
+        {
+         "id": "o-col",
+         "name": "Colour",
+         "values": [
+          {
+           "id": "c-black",
+           "value": "Black"
+          },
+          {
+           "id": "c-white",
+           "value": "White"
+          },
+          {
+           "id": "c-red",
+           "value": "Red"
+          }
+         ]
+        }
+       ],
+       "variants": [
+        {
+         "id": "v-black",
+         "title": "c-black",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": null,
+         "available": 0,
+         "purchasable": false,
+         "optionValueIds": [
+          "c-black"
+         ],
+         "imageUrl": "/m/chosen-0-2.jpg",
+         "imageUrls": [
+          "/m/chosen-0-2.jpg"
+         ],
+         "preorder": false,
+         "preorderRoom": null
+        },
+        {
+         "id": "v-white",
+         "title": "c-white",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": 599900,
+         "available": 5,
+         "purchasable": true,
+         "optionValueIds": [
+          "c-white"
+         ],
+         "imageUrl": "/m/chosen-0-3.jpg",
+         "imageUrls": [
+          "/m/chosen-0-3.jpg",
+          "/m/chosen-0-1.jpg"
+         ],
+         "preorder": false,
+         "preorderRoom": null
+        },
+        {
+         "id": "v-red",
+         "title": "c-red",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 519900,
+         "mrpPaise": null,
+         "available": 1200,
+         "purchasable": true,
+         "optionValueIds": [
+          "c-red"
+         ],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": false,
+         "preorderRoom": null
+        }
+       ]
+      },
+      "notify": null
+     }
+    }
+   }
+  },
+  "html": "<div data-block-id=\"kp-stock-0\" data-slot=\"kit-product\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col [&amp;_[data-block-id^=BlocksVariantPicker]:empty]:hidden!\"><div class=\"w-full empty:hidden shopify-section\"><div class=\"stock-bar is-critical\"><p class=\"stock-bar__label text-small\" role=\"status\">Only <span class=\"stock-bar__count\">5</span> left</p><div class=\"stock-bar__track\" aria-hidden=\"true\"><span class=\"stock-bar__fill\" style=\"--stock-pct:20%\"></span></div></div></div><div class=\"w-full empty:hidden shopify-section\"><p class=\"stock-status\"><span class=\"status-chip status-chip--in\"><span class=\"status-chip__dot\" aria-hidden=\"true\"></span>In stock</span></p></div><div class=\"w-full empty:hidden shopify-section\"><p class=\"stock-status\"><span class=\"status-chip status-chip--in\"><span class=\"status-chip__dot\" aria-hidden=\"true\"></span>In stock</span></p></div><div data-block-id=\"BlocksVariantPicker-2\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div class=\"flex flex-col gap-4\" data-slot=\"variant-picker\"><fieldset class=\"m-0 flex min-w-0 flex-col gap-2 border-0 p-0\"><legend class=\"p-0 text-sm text-(--muted-foreground)\">Colour<span class=\"font-medium text-(--foreground)\">: White</span></legend><div class=\"flex flex-wrap gap-2\"><button type=\"button\" aria-pressed=\"false\" class=\"inline-flex h-10 min-w-12 items-center justify-center rounded-(--radius)! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! px-4 text-sm font-medium transition-[background-color,border-color,color] border-(--border)! bg-transparent! text-(--foreground)! hover:border-(--foreground)! line-through opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background)\">Black</button><button type=\"button\" aria-pressed=\"true\" class=\"inline-flex h-10 min-w-12 items-center justify-center rounded-(--radius)! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! px-4 text-sm font-medium transition-[background-color,border-color,color] border-(--foreground)! bg-(--foreground)! text-(--background)!  outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background)\">White</button><button type=\"button\" aria-pressed=\"false\" class=\"inline-flex h-10 min-w-12 items-center justify-center rounded-(--radius)! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! px-4 text-sm font-medium transition-[background-color,border-color,color] border-(--border)! bg-transparent! text-(--foreground)! hover:border-(--foreground)!  outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background)\">Red</button></div></fieldset></div></div></div></div>"
+ },
+ {
+  "name": "kp-stock-1",
+  "item": {
+   "type": "KitProduct",
+   "props": {
+    "id": "kp-stock-1",
+    "productHandle": "x",
+    "content": [
+     {
+      "type": "KitProductStock",
+      "props": {
+       "id": "KitProductStock-2"
+      }
+     },
+     {
+      "type": "KitProductStock",
+      "props": {
+       "id": "KitProductStock-15",
+       "threshold": 3
+      }
+     },
+     {
+      "type": "KitProductStock",
+      "props": {
+       "id": "KitProductStock-17",
+       "threshold": "x"
+      }
+     },
+     {
+      "type": "KitProductEmi",
+      "props": {
+       "id": "KitProductEmi-2"
+      }
+     },
+     {
+      "type": "KitProductUpi",
+      "props": {
+       "id": "KitProductUpi-22",
+       "note": "Save <more>"
+      }
+     },
+     {
+      "type": "KitProductSpecs",
+      "props": {
+       "id": "KitProductSpecs-2"
+      }
+     },
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-2"
+      }
+     }
+    ]
+   }
+  },
+  "meta": {
+   "inject": {
+    "kp-stock-1": {
+     "resolved": {
+      "product": {
+       "id": "p-chosen-1",
+       "handle": "chosen-1",
+       "title": "Chosen 1 & \"co\"",
+       "description": null,
+       "vendor": "Brand",
+       "productType": "Pad",
+       "launchAt": null,
+       "preorder": null,
+       "fields": {},
+       "images": [
+        {
+         "url": "/m/chosen-1-1.jpg",
+         "alt": null,
+         "contentType": "image/jpeg",
+         "variants": {
+          "320": {
+           "avif": "/m/chosen-1-1-w320.avif",
+           "webp": "/m/chosen-1-1-w320.webp"
+          },
+          "1200": {
+           "avif": "/m/chosen-1-1-w1200.avif",
+           "webp": "/m/chosen-1-1-w1200.webp"
+          }
+         },
+         "width": null
+        },
+        {
+         "url": "/m/chosen-1-2.jpg",
+         "alt": "Angle 2 & \"more\"",
+         "contentType": "image/jpeg",
+         "variants": null,
+         "width": null
+        }
+       ],
+       "options": [
+        {
+         "id": "o-size",
+         "name": "Size",
+         "values": [
+          {
+           "id": "s-m",
+           "value": "M"
+          },
+          {
+           "id": "s-l",
+           "value": "L"
+          }
+         ]
+        }
+       ],
+       "variants": [
+        {
+         "id": "v-m",
+         "title": "s-m",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": null,
+         "available": 0,
+         "purchasable": false,
+         "optionValueIds": [
+          "s-m"
+         ],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": false,
+         "preorderRoom": null
+        },
+        {
+         "id": "v-l",
+         "title": "s-l",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": null,
+         "available": 0,
+         "purchasable": false,
+         "optionValueIds": [
+          "s-l"
+         ],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": false,
+         "preorderRoom": null
+        }
+       ]
+      },
+      "notify": null
+     }
+    }
+   }
+  },
+  "html": "<div data-block-id=\"kp-stock-1\" data-slot=\"kit-product\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col [&amp;_[data-block-id^=BlocksVariantPicker]:empty]:hidden!\"><div class=\"w-full empty:hidden shopify-section\"></div><div class=\"w-full empty:hidden shopify-section\"></div><div class=\"w-full empty:hidden shopify-section\"></div><div data-block-id=\"BlocksVariantPicker-2\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div class=\"flex flex-col gap-4\" data-slot=\"variant-picker\"><fieldset class=\"m-0 flex min-w-0 flex-col gap-2 border-0 p-0\"><legend class=\"p-0 text-sm text-(--muted-foreground)\">Size<span class=\"font-medium text-(--foreground)\">: M</span></legend><div class=\"flex flex-wrap gap-2\"><button type=\"button\" aria-pressed=\"true\" class=\"inline-flex h-10 min-w-12 items-center justify-center rounded-(--radius)! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! px-4 text-sm font-medium transition-[background-color,border-color,color] border-(--foreground)! bg-(--foreground)! text-(--background)! line-through opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background)\">M</button><button type=\"button\" aria-pressed=\"false\" class=\"inline-flex h-10 min-w-12 items-center justify-center rounded-(--radius)! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! px-4 text-sm font-medium transition-[background-color,border-color,color] border-(--border)! bg-transparent! text-(--foreground)! hover:border-(--foreground)! line-through opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background)\">L</button></div></fieldset></div></div></div></div>"
+ },
+ {
+  "name": "kp-stock-2",
+  "item": {
+   "type": "KitProduct",
+   "props": {
+    "id": "kp-stock-2",
+    "productHandle": "x",
+    "content": [
+     {
+      "type": "KitProductStock",
+      "props": {
+       "id": "KitProductStock-2"
+      }
+     },
+     {
+      "type": "KitProductStock",
+      "props": {
+       "id": "KitProductStock-15",
+       "threshold": 3
+      }
+     },
+     {
+      "type": "KitProductStock",
+      "props": {
+       "id": "KitProductStock-17",
+       "threshold": "x"
+      }
+     },
+     {
+      "type": "KitProductEmi",
+      "props": {
+       "id": "KitProductEmi-2"
+      }
+     },
+     {
+      "type": "KitProductUpi",
+      "props": {
+       "id": "KitProductUpi-22",
+       "note": "Save <more>"
+      }
+     },
+     {
+      "type": "KitProductSpecs",
+      "props": {
+       "id": "KitProductSpecs-2"
+      }
+     },
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-2"
+      }
+     }
+    ]
+   }
+  },
+  "meta": {
+   "inject": {
+    "kp-stock-2": {
+     "resolved": {
+      "product": {
+       "id": "p-chosen-2",
+       "handle": "chosen-2",
+       "title": "Chosen 2 & \"co\"",
+       "description": null,
+       "vendor": "Brand",
+       "productType": "Pad",
+       "launchAt": null,
+       "preorder": null,
+       "fields": {},
+       "images": [],
+       "options": [],
+       "variants": [
+        {
+         "id": "v-one",
+         "title": "",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": 599900,
+         "available": 3,
+         "purchasable": true,
+         "optionValueIds": [],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": false,
+         "preorderRoom": null
+        }
+       ]
+      },
+      "notify": null
+     }
+    }
+   }
+  },
+  "html": "<div data-block-id=\"kp-stock-2\" data-slot=\"kit-product\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col [&amp;_[data-block-id^=BlocksVariantPicker]:empty]:hidden!\"><div class=\"w-full empty:hidden shopify-section\"><div class=\"stock-bar is-critical\"><p class=\"stock-bar__label text-small\" role=\"status\">Only <span class=\"stock-bar__count\">3</span> left</p><div class=\"stock-bar__track\" aria-hidden=\"true\"><span class=\"stock-bar__fill\" style=\"--stock-pct:12%\"></span></div></div></div><div class=\"w-full empty:hidden shopify-section\"><div class=\"stock-bar\"><p class=\"stock-bar__label text-small\" role=\"status\">Only <span class=\"stock-bar__count\">3</span> left</p><div class=\"stock-bar__track\" aria-hidden=\"true\"><span class=\"stock-bar__fill\" style=\"--stock-pct:100%\"></span></div></div></div><div class=\"w-full empty:hidden shopify-section\"><p class=\"stock-status\"><span class=\"status-chip status-chip--in\"><span class=\"status-chip__dot\" aria-hidden=\"true\"></span>In stock</span></p></div><div data-block-id=\"BlocksVariantPicker-2\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"></div></div></div>"
+ },
+ {
+  "name": "kp-stock-3",
+  "item": {
+   "type": "KitProduct",
+   "props": {
+    "id": "kp-stock-3",
+    "productHandle": "x",
+    "content": [
+     {
+      "type": "KitProductStock",
+      "props": {
+       "id": "KitProductStock-2"
+      }
+     },
+     {
+      "type": "KitProductStock",
+      "props": {
+       "id": "KitProductStock-15",
+       "threshold": 3
+      }
+     },
+     {
+      "type": "KitProductStock",
+      "props": {
+       "id": "KitProductStock-17",
+       "threshold": "x"
+      }
+     },
+     {
+      "type": "KitProductEmi",
+      "props": {
+       "id": "KitProductEmi-2"
+      }
+     },
+     {
+      "type": "KitProductUpi",
+      "props": {
+       "id": "KitProductUpi-22",
+       "note": "Save <more>"
+      }
+     },
+     {
+      "type": "KitProductSpecs",
+      "props": {
+       "id": "KitProductSpecs-2"
+      }
+     },
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-2"
+      }
+     }
+    ]
+   }
+  },
+  "meta": {
+   "inject": {
+    "kp-stock-3": {
+     "resolved": {
+      "product": {
+       "id": "p-chosen-3",
+       "handle": "chosen-3",
+       "title": "Chosen 3 & \"co\"",
+       "description": null,
+       "vendor": "Brand",
+       "productType": "Pad",
+       "launchAt": null,
+       "preorder": {
+        "enabled": true,
+        "buttonLabel": "Pre-order now",
+        "shipDate": null,
+        "note": null,
+        "depositPreview": null,
+        "badgeText": null,
+        "preorderPricePaise": null,
+        "colours": null
+       },
+       "fields": {},
+       "images": [
+        {
+         "url": "/m/chosen-3-1.jpg",
+         "alt": null,
+         "contentType": "image/jpeg",
+         "variants": {
+          "320": {
+           "avif": "/m/chosen-3-1-w320.avif",
+           "webp": "/m/chosen-3-1-w320.webp"
+          },
+          "1200": {
+           "avif": "/m/chosen-3-1-w1200.avif",
+           "webp": "/m/chosen-3-1-w1200.webp"
+          }
+         },
+         "width": null
+        },
+        {
+         "url": "/m/chosen-3-2.jpg",
+         "alt": "Angle 2 & \"more\"",
+         "contentType": "image/jpeg",
+         "variants": null,
+         "width": null
+        },
+        {
+         "url": "/m/chosen-3-3.jpg",
+         "alt": null,
+         "contentType": "image/jpeg",
+         "variants": {
+          "320": {
+           "avif": "/m/chosen-3-3-w320.avif",
+           "webp": "/m/chosen-3-3-w320.webp"
+          },
+          "1200": {
+           "avif": "/m/chosen-3-3-w1200.avif",
+           "webp": "/m/chosen-3-3-w1200.webp"
+          }
+         },
+         "width": 2400
+        }
+       ],
+       "options": [
+        {
+         "id": "o-size",
+         "name": "Size",
+         "values": [
+          {
+           "id": "s-s",
+           "value": "S"
+          },
+          {
+           "id": "s-xl",
+           "value": "XL"
+          }
+         ]
+        },
+        {
+         "id": "o-col",
+         "name": "Colour",
+         "values": [
+          {
+           "id": "c-navy",
+           "value": "Navy Blue"
+          },
+          {
+           "id": "c-odd",
+           "value": "Ödd"
+          }
+         ]
+        }
+       ],
+       "variants": [
+        {
+         "id": "v-s",
+         "title": "s-s / c-navy",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": null,
+         "available": 0,
+         "purchasable": true,
+         "optionValueIds": [
+          "s-s",
+          "c-navy"
+         ],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": true,
+         "preorderRoom": 4
+        },
+        {
+         "id": "v-xl",
+         "title": "s-xl / c-odd",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": null,
+         "available": 2,
+         "purchasable": true,
+         "optionValueIds": [
+          "s-xl",
+          "c-odd"
+         ],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": false,
+         "preorderRoom": null
+        },
+        {
+         "id": "v-s-odd",
+         "title": "s-s / c-odd",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": null,
+         "available": 0,
+         "purchasable": false,
+         "optionValueIds": [
+          "s-s",
+          "c-odd"
+         ],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": false,
+         "preorderRoom": null
+        }
+       ]
+      },
+      "notify": null
+     }
+    }
+   }
+  },
+  "html": "<div data-block-id=\"kp-stock-3\" data-slot=\"kit-product\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col [&amp;_[data-block-id^=BlocksVariantPicker]:empty]:hidden!\"><div class=\"w-full empty:hidden shopify-section\"></div><div class=\"w-full empty:hidden shopify-section\"></div><div class=\"w-full empty:hidden shopify-section\"></div><div data-block-id=\"BlocksVariantPicker-2\" style=\"display:flex;flex-direction:column;min-width:0;align-self:stretch;width:100%\"><div class=\"flex flex-col gap-4\" data-slot=\"variant-picker\"><fieldset class=\"m-0 flex min-w-0 flex-col gap-2 border-0 p-0\"><legend class=\"p-0 text-sm text-(--muted-foreground)\">Size<span class=\"font-medium text-(--foreground)\">: S</span></legend><div class=\"flex flex-wrap gap-2\"><button type=\"button\" aria-pressed=\"true\" class=\"inline-flex h-10 min-w-12 items-center justify-center rounded-(--radius)! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! px-4 text-sm font-medium transition-[background-color,border-color,color] border-(--foreground)! bg-(--foreground)! text-(--background)!  outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background)\">S</button><button type=\"button\" aria-pressed=\"false\" class=\"inline-flex h-10 min-w-12 items-center justify-center rounded-(--radius)! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! px-4 text-sm font-medium transition-[background-color,border-color,color] border-(--border)! bg-transparent! text-(--foreground)! hover:border-(--foreground)! line-through opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background)\">XL</button></div></fieldset><fieldset class=\"m-0 flex min-w-0 flex-col gap-2 border-0 p-0\"><legend class=\"p-0 text-sm text-(--muted-foreground)\">Colour<span class=\"font-medium text-(--foreground)\">: Navy Blue</span></legend><div class=\"flex flex-wrap gap-2\"><button type=\"button\" aria-pressed=\"true\" class=\"inline-flex h-10 min-w-12 items-center justify-center rounded-(--radius)! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! px-4 text-sm font-medium transition-[background-color,border-color,color] border-(--foreground)! bg-(--foreground)! text-(--background)!  outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background)\">Navy Blue</button><button type=\"button\" aria-pressed=\"false\" class=\"inline-flex h-10 min-w-12 items-center justify-center rounded-(--radius)! border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! px-4 text-sm font-medium transition-[background-color,border-color,color] border-(--border)! bg-transparent! text-(--foreground)! hover:border-(--foreground)! line-through opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background)\">Ödd</button></div></fieldset></div></div></div></div>"
+ },
+ {
+  "name": "kp-trust-0",
+  "item": {
+   "type": "KitProduct",
+   "props": {
+    "id": "kp-trust-0",
+    "productHandle": "x",
+    "content": [
+     {
+      "type": "KitProductTrust",
+      "props": {
+       "id": "KitProductTrust-2"
+      }
+     },
+     {
+      "type": "KitProductTrust",
+      "props": {
+       "id": "KitProductTrust-231",
+       "tiles": [
+        {
+         "icon": "truck",
+         "label": "Ships within 2 days"
+        },
+        {
+         "icon": "nope",
+         "label": "Dispatch & \"care\""
+        },
+        {
+         "icon": "guaranteed",
+         "label": " "
+        }
+       ],
+       "askLabel": "Ask <us>",
+       "askNumber": "+91 98765 43210",
+       "askMessage": "Hi about [product] & more"
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-2"
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-226",
+       "rows": [
+        {
+         "title": "Specification",
+         "field": "specification",
+         "text": "<p>Spec & \"words\"</p>"
+        },
+        {
+         "title": "Care",
+         "field": "care",
+         "text": "<p>Wipe <strong>gently</strong></p>"
+        },
+        {
+         "title": "Empty",
+         "field": "",
+         "text": ""
+        }
+       ],
+       "policies": false
+      }
+     }
+    ]
+   }
+  },
+  "meta": {
+   "inject": {
+    "kp-trust-0": {
+     "resolved": {
+      "product": {
+       "id": "p-chosen-0",
+       "handle": "chosen-0",
+       "title": "Chosen 0 & \"co\"",
+       "description": null,
+       "vendor": "Brand",
+       "productType": "Pad",
+       "launchAt": null,
+       "preorder": null,
+       "fields": {},
+       "images": [
+        {
+         "url": "/m/chosen-0-1.jpg",
+         "alt": null,
+         "contentType": "image/jpeg",
+         "variants": {
+          "320": {
+           "avif": "/m/chosen-0-1-w320.avif",
+           "webp": "/m/chosen-0-1-w320.webp"
+          },
+          "1200": {
+           "avif": "/m/chosen-0-1-w1200.avif",
+           "webp": "/m/chosen-0-1-w1200.webp"
+          }
+         },
+         "width": null
+        },
+        {
+         "url": "/m/chosen-0-2.jpg",
+         "alt": "Angle 2 & \"more\"",
+         "contentType": "image/jpeg",
+         "variants": null,
+         "width": null
+        },
+        {
+         "url": "/m/chosen-0-3.jpg",
+         "alt": null,
+         "contentType": "image/jpeg",
+         "variants": {
+          "320": {
+           "avif": "/m/chosen-0-3-w320.avif",
+           "webp": "/m/chosen-0-3-w320.webp"
+          },
+          "1200": {
+           "avif": "/m/chosen-0-3-w1200.avif",
+           "webp": "/m/chosen-0-3-w1200.webp"
+          }
+         },
+         "width": 2400
+        },
+        {
+         "url": "/m/chosen-0-4.mp4",
+         "alt": null,
+         "contentType": "video/mp4",
+         "variants": null,
+         "width": null
+        }
+       ],
+       "options": [
+        {
+         "id": "o-col",
+         "name": "Colour",
+         "values": [
+          {
+           "id": "c-black",
+           "value": "Black"
+          },
+          {
+           "id": "c-white",
+           "value": "White"
+          },
+          {
+           "id": "c-red",
+           "value": "Red"
+          }
+         ]
+        }
+       ],
+       "variants": [
+        {
+         "id": "v-black",
+         "title": "c-black",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": null,
+         "available": 0,
+         "purchasable": false,
+         "optionValueIds": [
+          "c-black"
+         ],
+         "imageUrl": "/m/chosen-0-2.jpg",
+         "imageUrls": [
+          "/m/chosen-0-2.jpg"
+         ],
+         "preorder": false,
+         "preorderRoom": null
+        },
+        {
+         "id": "v-white",
+         "title": "c-white",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": 599900,
+         "available": 5,
+         "purchasable": true,
+         "optionValueIds": [
+          "c-white"
+         ],
+         "imageUrl": "/m/chosen-0-3.jpg",
+         "imageUrls": [
+          "/m/chosen-0-3.jpg",
+          "/m/chosen-0-1.jpg"
+         ],
+         "preorder": false,
+         "preorderRoom": null
+        },
+        {
+         "id": "v-red",
+         "title": "c-red",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 519900,
+         "mrpPaise": null,
+         "available": 1200,
+         "purchasable": true,
+         "optionValueIds": [
+          "c-red"
+         ],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": false,
+         "preorderRoom": null
+        }
+       ]
+      },
+      "notify": null
+     }
+    }
+   }
+  },
+  "html": "<div data-block-id=\"kp-trust-0\" data-slot=\"kit-product\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col [&amp;_[data-block-id^=BlocksVariantPicker]:empty]:hidden!\"><div class=\"w-full empty:hidden shopify-section [&amp;_.trust-badges]:m-0! [&amp;_.trust-badges]:rounded-(--radius)! [&amp;_.trust-badges]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:text-[0.8125rem]! [&amp;_.trust-badges\\_\\_item:not(.trust-badges\\_\\_item--ask)_.trust-badges\\_\\_icon]:text-(--primary)!\"><div class=\"trust-badges trust-badges--grid\"><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--guaranteed\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.79 15.17C10.59 15.17 10.4 15.09 10.26 14.95L7.84 12.53C7.55 12.24 7.55 11.76 7.84 11.47C8.13 11.18 8.61 11.18 8.9 11.47L10.79 13.36L15.09 9.06C15.38 8.77 15.86 8.77 16.15 9.06C16.44 9.35 16.44 9.83 16.15 10.12L11.32 14.95C11.18 15.09 10.99 15.17 10.79 15.17Z\" fill=\"currentColor\"/><path d=\"M12 22.75C11.37 22.75 10.74 22.54 10.25 22.12L8.67 20.76C8.51 20.62 8.11 20.48 7.9 20.48H6.18C4.7 20.48 3.5 19.28 3.5 17.8V16.09C3.5 15.88 3.36 15.49 3.22 15.33L1.87 13.74C1.05 12.77 1.05 11.24 1.87 10.27L3.22 8.68C3.36 8.52 3.5 8.13 3.5 7.92V6.2C3.5 4.72 4.7 3.52 6.18 3.52H7.91C8.12 3.52 8.52 3.37 8.68 3.24L10.26 1.88C11.24 1.04 12.77 1.04 13.75 1.88L15.33 3.24C15.49 3.38 15.89 3.52 16.1 3.52H17.8C19.28 3.52 20.48 4.72 20.48 6.2V7.9C20.48 8.11 20.63 8.51 20.77 8.67L22.13 10.25C22.97 11.23 22.97 12.76 22.13 13.74L20.77 15.32C20.63 15.48 20.48 15.88 20.48 16.09V17.79C20.48 19.27 19.28 20.47 17.8 20.47H16.1C15.89 20.47 15.49 20.62 15.33 20.75L13.75 22.11C13.26 22.54 12.63 22.75 12 22.75ZM6.18 5.02C5.53 5.02 5 5.55 5 6.2V7.91C5 8.48 4.73 9.21 4.36 9.64L3.01 11.23C2.66 11.64 2.66 12.35 3.01 12.76L4.36 14.35C4.73 14.79 5 15.51 5 16.08V17.79C5 18.44 5.53 18.97 6.18 18.97H7.91C8.49 18.97 9.22 19.24 9.66 19.62L11.24 20.98C11.65 21.33 12.37 21.33 12.78 20.98L14.36 19.62C14.8 19.25 15.53 18.97 16.11 18.97H17.81C18.46 18.97 18.99 18.44 18.99 17.79V16.09C18.99 15.51 19.26 14.78 19.64 14.34L21 12.76C21.35 12.35 21.35 11.63 21 11.22L19.64 9.64C19.26 9.2 18.99 8.47 18.99 7.89V6.2C18.99 5.55 18.46 5.02 17.81 5.02H16.11C15.53 5.02 14.8 4.75 14.36 4.37L12.78 3.01C12.37 2.66 11.65 2.66 11.24 3.01L9.66 4.38C9.22 4.75 8.48 5.02 7.91 5.02H6.18Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">1 year warranty</span></div><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--payment\" width=\"20\" height=\"20\" viewBox=\"0 0 11.6967 18\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M11.2229 7.98007C11.0473 7.84184 9.49689 6.13449 8.61893 5.33873C8.61519 5.33499 8.61519 5.33499 8.61519 5.33126V1.65504C8.61519 0.743462 7.87173 0 6.96015 0H1.53923C0.691158 0 0 0.694894 0 1.53923V10.1619C0 11.0735 0.743462 11.8169 1.65504 11.8169H3.23163H3.63138C3.69863 11.8169 3.75467 11.7572 3.7472 11.6899L3.66127 10.9577C3.6538 10.8979 3.60523 10.8568 3.54545 10.8568H3.39975H3.31009C3.24658 10.8568 3.19427 10.8045 3.19427 10.741V0.945205C3.19427 0.881694 3.24658 0.82939 3.31009 0.82939H6.97136C7.34122 0.82939 7.64384 1.132 7.64384 1.50187V9.50436V10.2927C7.64384 10.5467 7.46824 10.7634 7.23288 10.8306C7.22914 10.8306 7.22914 10.8306 7.2254 10.8306C6.82565 10.6139 6.35492 9.68742 6.28394 9.54172C6.27646 9.53051 6.27273 9.51557 6.27273 9.50436C6.24658 9.26899 5.98132 6.99004 4.76712 6.99004C4.7335 6.99004 4.69988 6.99004 4.66625 6.99377C4.66625 6.99377 3.69489 7.07596 4.49813 9.84433C4.49813 9.8518 4.50187 9.85554 4.50187 9.86301L4.85679 12.9303C4.85679 12.934 4.85679 12.9377 4.86052 12.9452C4.89041 13.061 5.2939 14.6264 6.33624 15.736C6.35492 15.7584 6.36613 15.7846 6.36613 15.8144V16.0797C6.36613 16.0872 6.36239 16.0909 6.35492 16.0909H6.26152C6.03362 16.0909 5.84682 16.2777 5.84682 16.5056V17.5853C5.84682 17.8132 6.03362 18 6.26152 18H10.6588C10.8867 18 11.0735 17.8132 11.0735 17.5853V16.5131C11.0735 16.2852 10.8867 16.0984 10.6588 16.0984C10.6513 16.0984 10.6476 16.0946 10.6476 16.0872C10.7933 14.7347 11.3163 10.1096 11.5965 9.7472C11.604 9.73599 11.6115 9.72478 11.6152 9.70984C11.6638 9.54172 11.9066 8.51432 11.2229 7.98007ZM1.72976 10.7484C1.72976 10.8082 1.6812 10.8531 1.62516 10.8531C1.25903 10.8531 0.960149 10.5542 0.960149 10.188V1.4944C0.960149 1.12827 1.25903 0.82939 1.62516 0.82939C1.68493 0.82939 1.72976 0.877958 1.72976 0.933997V10.7484Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Secure payments</span></div></div></div><div class=\"w-full empty:hidden shopify-section [&amp;_.trust-badges]:m-0! [&amp;_.trust-badges]:rounded-(--radius)! [&amp;_.trust-badges]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:text-[0.8125rem]! [&amp;_.trust-badges\\_\\_item:not(.trust-badges\\_\\_item--ask)_.trust-badges\\_\\_icon]:text-(--primary)!\"><div class=\"trust-badges trust-badges--grid\"><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--check\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><span class=\"trust-badges__label\">Ships within 2 days</span></div><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--check\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><span class=\"trust-badges__label\">Dispatch &amp; &quot;care&quot;</span></div><a class=\"trust-badges__item trust-badges__item--ask\" href=\"https://wa.me/919876543210?text=Hi%20about%20Chosen%200%20%26%20%22co%22%20%26%20more%20%2Fproducts%2Fchosen-0\" target=\"_blank\" rel=\"noopener\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--whatsapp\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3.5 20.5L4.7 16.4A8.2 8.2 0 1 1 7.9 19.5L3.5 20.5Z\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"/><path d=\"M9.1 8.1C9.3 7.7 9.6 7.8 9.8 7.8C10 7.8 10.2 7.8 10.4 8.2C10.6 8.7 11 9.7 11.1 9.8C11.2 10 11.2 10.1 11.1 10.3C11 10.5 10.9 10.6 10.8 10.8C10.6 10.9 10.5 11.1 10.6 11.3C10.8 11.6 11.2 12.3 11.9 12.9C12.7 13.6 13.4 13.8 13.7 14C13.9 14.1 14 14 14.2 13.9C14.3 13.7 14.7 13.3 14.8 13.1C15 12.9 15.1 12.9 15.3 13C15.5 13.1 16.5 13.6 16.7 13.7C16.9 13.8 17.1 13.9 17.1 14C17.2 14.2 17.2 14.7 17 15.3C16.8 15.9 15.8 16.5 15.3 16.5C14.8 16.6 14.2 16.6 13.6 16.4C13.2 16.3 12.7 16.1 12.1 15.8C9.5 14.7 8.2 12.1 8.1 11.9C8 11.7 7.3 10.8 7.3 9.8C7.3 8.9 7.8 8.4 8 8.2C8.2 8 8.4 8 8.5 8L9.1 8.1Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Ask &lt;us&gt;</span><svg class=\"icon icon--arrow\" width=\"14\" height=\"14\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></a></div></div><div class=\"w-full empty:hidden shopify-section flex flex-col [&amp;_.product-accordion]:m-0! [&amp;_.product-accordion]:rounded-none! [&amp;_.product-accordion]:bg-transparent! [&amp;_.product-accordion]:px-0! [&amp;_.product-accordion]:shadow-[inset_0_-0.0625rem_0_var(--border)]! [&amp;_.product-accordion\\_\\_title]:text-[0.9375rem]! [&amp;_.product-accordion\\_\\_title]:font-semibold! [&amp;_.product-accordion\\_\\_title]:tracking-normal! [&amp;_.product-accordion\\_\\_title]:normal-case! [&amp;_.product-accordion\\_\\_toggle]:relative [&amp;_.product-accordion\\_\\_toggle]:size-7! [&amp;_.product-accordion\\_\\_toggle]:flex-none [&amp;_.product-accordion\\_\\_toggle]:rounded-full! [&amp;_.product-accordion\\_\\_toggle]:border! [&amp;_.product-accordion\\_\\_toggle]:border-solid! [&amp;_.product-accordion\\_\\_toggle]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&amp;_.product-accordion\\_\\_toggle]:bg-transparent! [&amp;_.product-accordion\\_\\_toggle]:text-[0]! [&amp;_.product-accordion\\_\\_toggle]:text-(--muted-foreground)! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:transition-colors [&amp;_.product-accordion\\_\\_toggle]:before:absolute [&amp;_.product-accordion\\_\\_toggle]:before:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:before:w-3 [&amp;_.product-accordion\\_\\_toggle]:before:[transform:translate(-50%,-50%)]! [&amp;_.product-accordion\\_\\_toggle]:before:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:before:bg-current [&amp;_.product-accordion\\_\\_toggle]:before:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:after:absolute [&amp;_.product-accordion\\_\\_toggle]:after:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:after:w-3 [&amp;_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(90deg)]! [&amp;_.product-accordion\\_\\_toggle]:after:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:after:bg-current [&amp;_.product-accordion\\_\\_toggle]:after:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:transition-transform [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:duration-300 [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:border-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:bg-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:text-(--background)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(0deg)]!\"></div><div class=\"w-full empty:hidden shopify-section flex flex-col [&amp;_.product-accordion]:m-0! [&amp;_.product-accordion]:rounded-none! [&amp;_.product-accordion]:bg-transparent! [&amp;_.product-accordion]:px-0! [&amp;_.product-accordion]:shadow-[inset_0_-0.0625rem_0_var(--border)]! [&amp;_.product-accordion\\_\\_title]:text-[0.9375rem]! [&amp;_.product-accordion\\_\\_title]:font-semibold! [&amp;_.product-accordion\\_\\_title]:tracking-normal! [&amp;_.product-accordion\\_\\_title]:normal-case! [&amp;_.product-accordion\\_\\_toggle]:relative [&amp;_.product-accordion\\_\\_toggle]:size-7! [&amp;_.product-accordion\\_\\_toggle]:flex-none [&amp;_.product-accordion\\_\\_toggle]:rounded-full! [&amp;_.product-accordion\\_\\_toggle]:border! [&amp;_.product-accordion\\_\\_toggle]:border-solid! [&amp;_.product-accordion\\_\\_toggle]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&amp;_.product-accordion\\_\\_toggle]:bg-transparent! [&amp;_.product-accordion\\_\\_toggle]:text-[0]! [&amp;_.product-accordion\\_\\_toggle]:text-(--muted-foreground)! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:transition-colors [&amp;_.product-accordion\\_\\_toggle]:before:absolute [&amp;_.product-accordion\\_\\_toggle]:before:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:before:w-3 [&amp;_.product-accordion\\_\\_toggle]:before:[transform:translate(-50%,-50%)]! [&amp;_.product-accordion\\_\\_toggle]:before:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:before:bg-current [&amp;_.product-accordion\\_\\_toggle]:before:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:after:absolute [&amp;_.product-accordion\\_\\_toggle]:after:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:after:w-3 [&amp;_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(90deg)]! [&amp;_.product-accordion\\_\\_toggle]:after:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:after:bg-current [&amp;_.product-accordion\\_\\_toggle]:after:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:transition-transform [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:duration-300 [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:border-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:bg-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:text-(--background)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(0deg)]!\"><details class=\"product-accordion\"><summary class=\"product-accordion__summary\"><span class=\"product-accordion__title\">Specification</span><span class=\"product-accordion__toggle\" aria-hidden=\"true\"></span></summary><div class=\"product-accordion__body rte\"><p>Spec &amp; \"words\"</p></div></details><details class=\"product-accordion\"><summary class=\"product-accordion__summary\"><span class=\"product-accordion__title\">Care</span><span class=\"product-accordion__toggle\" aria-hidden=\"true\"></span></summary><div class=\"product-accordion__body rte\"><p>Wipe <strong>gently</strong></p></div></details></div></div></div>"
+ },
+ {
+  "name": "kp-trust-1",
+  "item": {
+   "type": "KitProduct",
+   "props": {
+    "id": "kp-trust-1",
+    "productHandle": "x",
+    "content": [
+     {
+      "type": "KitProductTrust",
+      "props": {
+       "id": "KitProductTrust-2"
+      }
+     },
+     {
+      "type": "KitProductTrust",
+      "props": {
+       "id": "KitProductTrust-231",
+       "tiles": [
+        {
+         "icon": "truck",
+         "label": "Ships within 2 days"
+        },
+        {
+         "icon": "nope",
+         "label": "Dispatch & \"care\""
+        },
+        {
+         "icon": "guaranteed",
+         "label": " "
+        }
+       ],
+       "askLabel": "Ask <us>",
+       "askNumber": "+91 98765 43210",
+       "askMessage": "Hi about [product] & more"
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-2"
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-226",
+       "rows": [
+        {
+         "title": "Specification",
+         "field": "specification",
+         "text": "<p>Spec & \"words\"</p>"
+        },
+        {
+         "title": "Care",
+         "field": "care",
+         "text": "<p>Wipe <strong>gently</strong></p>"
+        },
+        {
+         "title": "Empty",
+         "field": "",
+         "text": ""
+        }
+       ],
+       "policies": false
+      }
+     }
+    ]
+   }
+  },
+  "meta": {
+   "inject": {
+    "kp-trust-1": {
+     "resolved": {
+      "product": {
+       "id": "p-chosen-1",
+       "handle": "chosen-1",
+       "title": "Chosen 1 & \"co\"",
+       "description": null,
+       "vendor": "Brand",
+       "productType": "Pad",
+       "launchAt": null,
+       "preorder": null,
+       "fields": {},
+       "images": [
+        {
+         "url": "/m/chosen-1-1.jpg",
+         "alt": null,
+         "contentType": "image/jpeg",
+         "variants": {
+          "320": {
+           "avif": "/m/chosen-1-1-w320.avif",
+           "webp": "/m/chosen-1-1-w320.webp"
+          },
+          "1200": {
+           "avif": "/m/chosen-1-1-w1200.avif",
+           "webp": "/m/chosen-1-1-w1200.webp"
+          }
+         },
+         "width": null
+        },
+        {
+         "url": "/m/chosen-1-2.jpg",
+         "alt": "Angle 2 & \"more\"",
+         "contentType": "image/jpeg",
+         "variants": null,
+         "width": null
+        }
+       ],
+       "options": [
+        {
+         "id": "o-size",
+         "name": "Size",
+         "values": [
+          {
+           "id": "s-m",
+           "value": "M"
+          },
+          {
+           "id": "s-l",
+           "value": "L"
+          }
+         ]
+        }
+       ],
+       "variants": [
+        {
+         "id": "v-m",
+         "title": "s-m",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": null,
+         "available": 0,
+         "purchasable": false,
+         "optionValueIds": [
+          "s-m"
+         ],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": false,
+         "preorderRoom": null
+        },
+        {
+         "id": "v-l",
+         "title": "s-l",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": null,
+         "available": 0,
+         "purchasable": false,
+         "optionValueIds": [
+          "s-l"
+         ],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": false,
+         "preorderRoom": null
+        }
+       ]
+      },
+      "notify": null
+     }
+    }
+   }
+  },
+  "html": "<div data-block-id=\"kp-trust-1\" data-slot=\"kit-product\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col [&amp;_[data-block-id^=BlocksVariantPicker]:empty]:hidden!\"><div class=\"w-full empty:hidden shopify-section [&amp;_.trust-badges]:m-0! [&amp;_.trust-badges]:rounded-(--radius)! [&amp;_.trust-badges]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:text-[0.8125rem]! [&amp;_.trust-badges\\_\\_item:not(.trust-badges\\_\\_item--ask)_.trust-badges\\_\\_icon]:text-(--primary)!\"><div class=\"trust-badges trust-badges--grid\"><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--guaranteed\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.79 15.17C10.59 15.17 10.4 15.09 10.26 14.95L7.84 12.53C7.55 12.24 7.55 11.76 7.84 11.47C8.13 11.18 8.61 11.18 8.9 11.47L10.79 13.36L15.09 9.06C15.38 8.77 15.86 8.77 16.15 9.06C16.44 9.35 16.44 9.83 16.15 10.12L11.32 14.95C11.18 15.09 10.99 15.17 10.79 15.17Z\" fill=\"currentColor\"/><path d=\"M12 22.75C11.37 22.75 10.74 22.54 10.25 22.12L8.67 20.76C8.51 20.62 8.11 20.48 7.9 20.48H6.18C4.7 20.48 3.5 19.28 3.5 17.8V16.09C3.5 15.88 3.36 15.49 3.22 15.33L1.87 13.74C1.05 12.77 1.05 11.24 1.87 10.27L3.22 8.68C3.36 8.52 3.5 8.13 3.5 7.92V6.2C3.5 4.72 4.7 3.52 6.18 3.52H7.91C8.12 3.52 8.52 3.37 8.68 3.24L10.26 1.88C11.24 1.04 12.77 1.04 13.75 1.88L15.33 3.24C15.49 3.38 15.89 3.52 16.1 3.52H17.8C19.28 3.52 20.48 4.72 20.48 6.2V7.9C20.48 8.11 20.63 8.51 20.77 8.67L22.13 10.25C22.97 11.23 22.97 12.76 22.13 13.74L20.77 15.32C20.63 15.48 20.48 15.88 20.48 16.09V17.79C20.48 19.27 19.28 20.47 17.8 20.47H16.1C15.89 20.47 15.49 20.62 15.33 20.75L13.75 22.11C13.26 22.54 12.63 22.75 12 22.75ZM6.18 5.02C5.53 5.02 5 5.55 5 6.2V7.91C5 8.48 4.73 9.21 4.36 9.64L3.01 11.23C2.66 11.64 2.66 12.35 3.01 12.76L4.36 14.35C4.73 14.79 5 15.51 5 16.08V17.79C5 18.44 5.53 18.97 6.18 18.97H7.91C8.49 18.97 9.22 19.24 9.66 19.62L11.24 20.98C11.65 21.33 12.37 21.33 12.78 20.98L14.36 19.62C14.8 19.25 15.53 18.97 16.11 18.97H17.81C18.46 18.97 18.99 18.44 18.99 17.79V16.09C18.99 15.51 19.26 14.78 19.64 14.34L21 12.76C21.35 12.35 21.35 11.63 21 11.22L19.64 9.64C19.26 9.2 18.99 8.47 18.99 7.89V6.2C18.99 5.55 18.46 5.02 17.81 5.02H16.11C15.53 5.02 14.8 4.75 14.36 4.37L12.78 3.01C12.37 2.66 11.65 2.66 11.24 3.01L9.66 4.38C9.22 4.75 8.48 5.02 7.91 5.02H6.18Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">1 year warranty</span></div><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--payment\" width=\"20\" height=\"20\" viewBox=\"0 0 11.6967 18\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M11.2229 7.98007C11.0473 7.84184 9.49689 6.13449 8.61893 5.33873C8.61519 5.33499 8.61519 5.33499 8.61519 5.33126V1.65504C8.61519 0.743462 7.87173 0 6.96015 0H1.53923C0.691158 0 0 0.694894 0 1.53923V10.1619C0 11.0735 0.743462 11.8169 1.65504 11.8169H3.23163H3.63138C3.69863 11.8169 3.75467 11.7572 3.7472 11.6899L3.66127 10.9577C3.6538 10.8979 3.60523 10.8568 3.54545 10.8568H3.39975H3.31009C3.24658 10.8568 3.19427 10.8045 3.19427 10.741V0.945205C3.19427 0.881694 3.24658 0.82939 3.31009 0.82939H6.97136C7.34122 0.82939 7.64384 1.132 7.64384 1.50187V9.50436V10.2927C7.64384 10.5467 7.46824 10.7634 7.23288 10.8306C7.22914 10.8306 7.22914 10.8306 7.2254 10.8306C6.82565 10.6139 6.35492 9.68742 6.28394 9.54172C6.27646 9.53051 6.27273 9.51557 6.27273 9.50436C6.24658 9.26899 5.98132 6.99004 4.76712 6.99004C4.7335 6.99004 4.69988 6.99004 4.66625 6.99377C4.66625 6.99377 3.69489 7.07596 4.49813 9.84433C4.49813 9.8518 4.50187 9.85554 4.50187 9.86301L4.85679 12.9303C4.85679 12.934 4.85679 12.9377 4.86052 12.9452C4.89041 13.061 5.2939 14.6264 6.33624 15.736C6.35492 15.7584 6.36613 15.7846 6.36613 15.8144V16.0797C6.36613 16.0872 6.36239 16.0909 6.35492 16.0909H6.26152C6.03362 16.0909 5.84682 16.2777 5.84682 16.5056V17.5853C5.84682 17.8132 6.03362 18 6.26152 18H10.6588C10.8867 18 11.0735 17.8132 11.0735 17.5853V16.5131C11.0735 16.2852 10.8867 16.0984 10.6588 16.0984C10.6513 16.0984 10.6476 16.0946 10.6476 16.0872C10.7933 14.7347 11.3163 10.1096 11.5965 9.7472C11.604 9.73599 11.6115 9.72478 11.6152 9.70984C11.6638 9.54172 11.9066 8.51432 11.2229 7.98007ZM1.72976 10.7484C1.72976 10.8082 1.6812 10.8531 1.62516 10.8531C1.25903 10.8531 0.960149 10.5542 0.960149 10.188V1.4944C0.960149 1.12827 1.25903 0.82939 1.62516 0.82939C1.68493 0.82939 1.72976 0.877958 1.72976 0.933997V10.7484Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Secure payments</span></div></div></div><div class=\"w-full empty:hidden shopify-section [&amp;_.trust-badges]:m-0! [&amp;_.trust-badges]:rounded-(--radius)! [&amp;_.trust-badges]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:text-[0.8125rem]! [&amp;_.trust-badges\\_\\_item:not(.trust-badges\\_\\_item--ask)_.trust-badges\\_\\_icon]:text-(--primary)!\"><div class=\"trust-badges trust-badges--grid\"><a class=\"trust-badges__item trust-badges__item--ask\" href=\"https://wa.me/919876543210?text=Hi%20about%20Chosen%201%20%26%20%22co%22%20%26%20more%20%2Fproducts%2Fchosen-1\" target=\"_blank\" rel=\"noopener\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--whatsapp\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3.5 20.5L4.7 16.4A8.2 8.2 0 1 1 7.9 19.5L3.5 20.5Z\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"/><path d=\"M9.1 8.1C9.3 7.7 9.6 7.8 9.8 7.8C10 7.8 10.2 7.8 10.4 8.2C10.6 8.7 11 9.7 11.1 9.8C11.2 10 11.2 10.1 11.1 10.3C11 10.5 10.9 10.6 10.8 10.8C10.6 10.9 10.5 11.1 10.6 11.3C10.8 11.6 11.2 12.3 11.9 12.9C12.7 13.6 13.4 13.8 13.7 14C13.9 14.1 14 14 14.2 13.9C14.3 13.7 14.7 13.3 14.8 13.1C15 12.9 15.1 12.9 15.3 13C15.5 13.1 16.5 13.6 16.7 13.7C16.9 13.8 17.1 13.9 17.1 14C17.2 14.2 17.2 14.7 17 15.3C16.8 15.9 15.8 16.5 15.3 16.5C14.8 16.6 14.2 16.6 13.6 16.4C13.2 16.3 12.7 16.1 12.1 15.8C9.5 14.7 8.2 12.1 8.1 11.9C8 11.7 7.3 10.8 7.3 9.8C7.3 8.9 7.8 8.4 8 8.2C8.2 8 8.4 8 8.5 8L9.1 8.1Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Ask &lt;us&gt;</span><svg class=\"icon icon--arrow\" width=\"14\" height=\"14\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></a></div></div><div class=\"w-full empty:hidden shopify-section flex flex-col [&amp;_.product-accordion]:m-0! [&amp;_.product-accordion]:rounded-none! [&amp;_.product-accordion]:bg-transparent! [&amp;_.product-accordion]:px-0! [&amp;_.product-accordion]:shadow-[inset_0_-0.0625rem_0_var(--border)]! [&amp;_.product-accordion\\_\\_title]:text-[0.9375rem]! [&amp;_.product-accordion\\_\\_title]:font-semibold! [&amp;_.product-accordion\\_\\_title]:tracking-normal! [&amp;_.product-accordion\\_\\_title]:normal-case! [&amp;_.product-accordion\\_\\_toggle]:relative [&amp;_.product-accordion\\_\\_toggle]:size-7! [&amp;_.product-accordion\\_\\_toggle]:flex-none [&amp;_.product-accordion\\_\\_toggle]:rounded-full! [&amp;_.product-accordion\\_\\_toggle]:border! [&amp;_.product-accordion\\_\\_toggle]:border-solid! [&amp;_.product-accordion\\_\\_toggle]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&amp;_.product-accordion\\_\\_toggle]:bg-transparent! [&amp;_.product-accordion\\_\\_toggle]:text-[0]! [&amp;_.product-accordion\\_\\_toggle]:text-(--muted-foreground)! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:transition-colors [&amp;_.product-accordion\\_\\_toggle]:before:absolute [&amp;_.product-accordion\\_\\_toggle]:before:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:before:w-3 [&amp;_.product-accordion\\_\\_toggle]:before:[transform:translate(-50%,-50%)]! [&amp;_.product-accordion\\_\\_toggle]:before:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:before:bg-current [&amp;_.product-accordion\\_\\_toggle]:before:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:after:absolute [&amp;_.product-accordion\\_\\_toggle]:after:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:after:w-3 [&amp;_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(90deg)]! [&amp;_.product-accordion\\_\\_toggle]:after:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:after:bg-current [&amp;_.product-accordion\\_\\_toggle]:after:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:transition-transform [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:duration-300 [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:border-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:bg-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:text-(--background)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(0deg)]!\"></div><div class=\"w-full empty:hidden shopify-section flex flex-col [&amp;_.product-accordion]:m-0! [&amp;_.product-accordion]:rounded-none! [&amp;_.product-accordion]:bg-transparent! [&amp;_.product-accordion]:px-0! [&amp;_.product-accordion]:shadow-[inset_0_-0.0625rem_0_var(--border)]! [&amp;_.product-accordion\\_\\_title]:text-[0.9375rem]! [&amp;_.product-accordion\\_\\_title]:font-semibold! [&amp;_.product-accordion\\_\\_title]:tracking-normal! [&amp;_.product-accordion\\_\\_title]:normal-case! [&amp;_.product-accordion\\_\\_toggle]:relative [&amp;_.product-accordion\\_\\_toggle]:size-7! [&amp;_.product-accordion\\_\\_toggle]:flex-none [&amp;_.product-accordion\\_\\_toggle]:rounded-full! [&amp;_.product-accordion\\_\\_toggle]:border! [&amp;_.product-accordion\\_\\_toggle]:border-solid! [&amp;_.product-accordion\\_\\_toggle]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&amp;_.product-accordion\\_\\_toggle]:bg-transparent! [&amp;_.product-accordion\\_\\_toggle]:text-[0]! [&amp;_.product-accordion\\_\\_toggle]:text-(--muted-foreground)! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:transition-colors [&amp;_.product-accordion\\_\\_toggle]:before:absolute [&amp;_.product-accordion\\_\\_toggle]:before:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:before:w-3 [&amp;_.product-accordion\\_\\_toggle]:before:[transform:translate(-50%,-50%)]! [&amp;_.product-accordion\\_\\_toggle]:before:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:before:bg-current [&amp;_.product-accordion\\_\\_toggle]:before:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:after:absolute [&amp;_.product-accordion\\_\\_toggle]:after:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:after:w-3 [&amp;_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(90deg)]! [&amp;_.product-accordion\\_\\_toggle]:after:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:after:bg-current [&amp;_.product-accordion\\_\\_toggle]:after:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:transition-transform [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:duration-300 [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:border-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:bg-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:text-(--background)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(0deg)]!\"><details class=\"product-accordion\"><summary class=\"product-accordion__summary\"><span class=\"product-accordion__title\">Specification</span><span class=\"product-accordion__toggle\" aria-hidden=\"true\"></span></summary><div class=\"product-accordion__body rte\"><p>Spec &amp; \"words\"</p></div></details><details class=\"product-accordion\"><summary class=\"product-accordion__summary\"><span class=\"product-accordion__title\">Care</span><span class=\"product-accordion__toggle\" aria-hidden=\"true\"></span></summary><div class=\"product-accordion__body rte\"><p>Wipe <strong>gently</strong></p></div></details></div></div></div>"
+ },
+ {
+  "name": "kp-trust-2",
+  "item": {
+   "type": "KitProduct",
+   "props": {
+    "id": "kp-trust-2",
+    "productHandle": "x",
+    "content": [
+     {
+      "type": "KitProductTrust",
+      "props": {
+       "id": "KitProductTrust-2"
+      }
+     },
+     {
+      "type": "KitProductTrust",
+      "props": {
+       "id": "KitProductTrust-231",
+       "tiles": [
+        {
+         "icon": "truck",
+         "label": "Ships within 2 days"
+        },
+        {
+         "icon": "nope",
+         "label": "Dispatch & \"care\""
+        },
+        {
+         "icon": "guaranteed",
+         "label": " "
+        }
+       ],
+       "askLabel": "Ask <us>",
+       "askNumber": "+91 98765 43210",
+       "askMessage": "Hi about [product] & more"
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-2"
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-226",
+       "rows": [
+        {
+         "title": "Specification",
+         "field": "specification",
+         "text": "<p>Spec & \"words\"</p>"
+        },
+        {
+         "title": "Care",
+         "field": "care",
+         "text": "<p>Wipe <strong>gently</strong></p>"
+        },
+        {
+         "title": "Empty",
+         "field": "",
+         "text": ""
+        }
+       ],
+       "policies": false
+      }
+     }
+    ]
+   }
+  },
+  "meta": {
+   "inject": {
+    "kp-trust-2": {
+     "resolved": {
+      "product": {
+       "id": "p-chosen-2",
+       "handle": "chosen-2",
+       "title": "Chosen 2 & \"co\"",
+       "description": null,
+       "vendor": "Brand",
+       "productType": "Pad",
+       "launchAt": null,
+       "preorder": null,
+       "fields": {},
+       "images": [],
+       "options": [],
+       "variants": [
+        {
+         "id": "v-one",
+         "title": "",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": 599900,
+         "available": 3,
+         "purchasable": true,
+         "optionValueIds": [],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": false,
+         "preorderRoom": null
+        }
+       ]
+      },
+      "notify": null
+     }
+    }
+   }
+  },
+  "html": "<div data-block-id=\"kp-trust-2\" data-slot=\"kit-product\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col [&amp;_[data-block-id^=BlocksVariantPicker]:empty]:hidden!\"><div class=\"w-full empty:hidden shopify-section [&amp;_.trust-badges]:m-0! [&amp;_.trust-badges]:rounded-(--radius)! [&amp;_.trust-badges]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:text-[0.8125rem]! [&amp;_.trust-badges\\_\\_item:not(.trust-badges\\_\\_item--ask)_.trust-badges\\_\\_icon]:text-(--primary)!\"><div class=\"trust-badges trust-badges--grid\"><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--guaranteed\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.79 15.17C10.59 15.17 10.4 15.09 10.26 14.95L7.84 12.53C7.55 12.24 7.55 11.76 7.84 11.47C8.13 11.18 8.61 11.18 8.9 11.47L10.79 13.36L15.09 9.06C15.38 8.77 15.86 8.77 16.15 9.06C16.44 9.35 16.44 9.83 16.15 10.12L11.32 14.95C11.18 15.09 10.99 15.17 10.79 15.17Z\" fill=\"currentColor\"/><path d=\"M12 22.75C11.37 22.75 10.74 22.54 10.25 22.12L8.67 20.76C8.51 20.62 8.11 20.48 7.9 20.48H6.18C4.7 20.48 3.5 19.28 3.5 17.8V16.09C3.5 15.88 3.36 15.49 3.22 15.33L1.87 13.74C1.05 12.77 1.05 11.24 1.87 10.27L3.22 8.68C3.36 8.52 3.5 8.13 3.5 7.92V6.2C3.5 4.72 4.7 3.52 6.18 3.52H7.91C8.12 3.52 8.52 3.37 8.68 3.24L10.26 1.88C11.24 1.04 12.77 1.04 13.75 1.88L15.33 3.24C15.49 3.38 15.89 3.52 16.1 3.52H17.8C19.28 3.52 20.48 4.72 20.48 6.2V7.9C20.48 8.11 20.63 8.51 20.77 8.67L22.13 10.25C22.97 11.23 22.97 12.76 22.13 13.74L20.77 15.32C20.63 15.48 20.48 15.88 20.48 16.09V17.79C20.48 19.27 19.28 20.47 17.8 20.47H16.1C15.89 20.47 15.49 20.62 15.33 20.75L13.75 22.11C13.26 22.54 12.63 22.75 12 22.75ZM6.18 5.02C5.53 5.02 5 5.55 5 6.2V7.91C5 8.48 4.73 9.21 4.36 9.64L3.01 11.23C2.66 11.64 2.66 12.35 3.01 12.76L4.36 14.35C4.73 14.79 5 15.51 5 16.08V17.79C5 18.44 5.53 18.97 6.18 18.97H7.91C8.49 18.97 9.22 19.24 9.66 19.62L11.24 20.98C11.65 21.33 12.37 21.33 12.78 20.98L14.36 19.62C14.8 19.25 15.53 18.97 16.11 18.97H17.81C18.46 18.97 18.99 18.44 18.99 17.79V16.09C18.99 15.51 19.26 14.78 19.64 14.34L21 12.76C21.35 12.35 21.35 11.63 21 11.22L19.64 9.64C19.26 9.2 18.99 8.47 18.99 7.89V6.2C18.99 5.55 18.46 5.02 17.81 5.02H16.11C15.53 5.02 14.8 4.75 14.36 4.37L12.78 3.01C12.37 2.66 11.65 2.66 11.24 3.01L9.66 4.38C9.22 4.75 8.48 5.02 7.91 5.02H6.18Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">1 year warranty</span></div><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--payment\" width=\"20\" height=\"20\" viewBox=\"0 0 11.6967 18\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M11.2229 7.98007C11.0473 7.84184 9.49689 6.13449 8.61893 5.33873C8.61519 5.33499 8.61519 5.33499 8.61519 5.33126V1.65504C8.61519 0.743462 7.87173 0 6.96015 0H1.53923C0.691158 0 0 0.694894 0 1.53923V10.1619C0 11.0735 0.743462 11.8169 1.65504 11.8169H3.23163H3.63138C3.69863 11.8169 3.75467 11.7572 3.7472 11.6899L3.66127 10.9577C3.6538 10.8979 3.60523 10.8568 3.54545 10.8568H3.39975H3.31009C3.24658 10.8568 3.19427 10.8045 3.19427 10.741V0.945205C3.19427 0.881694 3.24658 0.82939 3.31009 0.82939H6.97136C7.34122 0.82939 7.64384 1.132 7.64384 1.50187V9.50436V10.2927C7.64384 10.5467 7.46824 10.7634 7.23288 10.8306C7.22914 10.8306 7.22914 10.8306 7.2254 10.8306C6.82565 10.6139 6.35492 9.68742 6.28394 9.54172C6.27646 9.53051 6.27273 9.51557 6.27273 9.50436C6.24658 9.26899 5.98132 6.99004 4.76712 6.99004C4.7335 6.99004 4.69988 6.99004 4.66625 6.99377C4.66625 6.99377 3.69489 7.07596 4.49813 9.84433C4.49813 9.8518 4.50187 9.85554 4.50187 9.86301L4.85679 12.9303C4.85679 12.934 4.85679 12.9377 4.86052 12.9452C4.89041 13.061 5.2939 14.6264 6.33624 15.736C6.35492 15.7584 6.36613 15.7846 6.36613 15.8144V16.0797C6.36613 16.0872 6.36239 16.0909 6.35492 16.0909H6.26152C6.03362 16.0909 5.84682 16.2777 5.84682 16.5056V17.5853C5.84682 17.8132 6.03362 18 6.26152 18H10.6588C10.8867 18 11.0735 17.8132 11.0735 17.5853V16.5131C11.0735 16.2852 10.8867 16.0984 10.6588 16.0984C10.6513 16.0984 10.6476 16.0946 10.6476 16.0872C10.7933 14.7347 11.3163 10.1096 11.5965 9.7472C11.604 9.73599 11.6115 9.72478 11.6152 9.70984C11.6638 9.54172 11.9066 8.51432 11.2229 7.98007ZM1.72976 10.7484C1.72976 10.8082 1.6812 10.8531 1.62516 10.8531C1.25903 10.8531 0.960149 10.5542 0.960149 10.188V1.4944C0.960149 1.12827 1.25903 0.82939 1.62516 0.82939C1.68493 0.82939 1.72976 0.877958 1.72976 0.933997V10.7484Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Secure payments</span></div></div></div><div class=\"w-full empty:hidden shopify-section [&amp;_.trust-badges]:m-0! [&amp;_.trust-badges]:rounded-(--radius)! [&amp;_.trust-badges]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:text-[0.8125rem]! [&amp;_.trust-badges\\_\\_item:not(.trust-badges\\_\\_item--ask)_.trust-badges\\_\\_icon]:text-(--primary)!\"><div class=\"trust-badges trust-badges--grid\"><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--check\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><span class=\"trust-badges__label\">Ships within 2 days</span></div><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--check\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><span class=\"trust-badges__label\">Dispatch &amp; &quot;care&quot;</span></div><a class=\"trust-badges__item trust-badges__item--ask\" href=\"https://wa.me/919876543210?text=Hi%20about%20Chosen%202%20%26%20%22co%22%20%26%20more%20%2Fproducts%2Fchosen-2\" target=\"_blank\" rel=\"noopener\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--whatsapp\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3.5 20.5L4.7 16.4A8.2 8.2 0 1 1 7.9 19.5L3.5 20.5Z\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"/><path d=\"M9.1 8.1C9.3 7.7 9.6 7.8 9.8 7.8C10 7.8 10.2 7.8 10.4 8.2C10.6 8.7 11 9.7 11.1 9.8C11.2 10 11.2 10.1 11.1 10.3C11 10.5 10.9 10.6 10.8 10.8C10.6 10.9 10.5 11.1 10.6 11.3C10.8 11.6 11.2 12.3 11.9 12.9C12.7 13.6 13.4 13.8 13.7 14C13.9 14.1 14 14 14.2 13.9C14.3 13.7 14.7 13.3 14.8 13.1C15 12.9 15.1 12.9 15.3 13C15.5 13.1 16.5 13.6 16.7 13.7C16.9 13.8 17.1 13.9 17.1 14C17.2 14.2 17.2 14.7 17 15.3C16.8 15.9 15.8 16.5 15.3 16.5C14.8 16.6 14.2 16.6 13.6 16.4C13.2 16.3 12.7 16.1 12.1 15.8C9.5 14.7 8.2 12.1 8.1 11.9C8 11.7 7.3 10.8 7.3 9.8C7.3 8.9 7.8 8.4 8 8.2C8.2 8 8.4 8 8.5 8L9.1 8.1Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Ask &lt;us&gt;</span><svg class=\"icon icon--arrow\" width=\"14\" height=\"14\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></a></div></div><div class=\"w-full empty:hidden shopify-section flex flex-col [&amp;_.product-accordion]:m-0! [&amp;_.product-accordion]:rounded-none! [&amp;_.product-accordion]:bg-transparent! [&amp;_.product-accordion]:px-0! [&amp;_.product-accordion]:shadow-[inset_0_-0.0625rem_0_var(--border)]! [&amp;_.product-accordion\\_\\_title]:text-[0.9375rem]! [&amp;_.product-accordion\\_\\_title]:font-semibold! [&amp;_.product-accordion\\_\\_title]:tracking-normal! [&amp;_.product-accordion\\_\\_title]:normal-case! [&amp;_.product-accordion\\_\\_toggle]:relative [&amp;_.product-accordion\\_\\_toggle]:size-7! [&amp;_.product-accordion\\_\\_toggle]:flex-none [&amp;_.product-accordion\\_\\_toggle]:rounded-full! [&amp;_.product-accordion\\_\\_toggle]:border! [&amp;_.product-accordion\\_\\_toggle]:border-solid! [&amp;_.product-accordion\\_\\_toggle]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&amp;_.product-accordion\\_\\_toggle]:bg-transparent! [&amp;_.product-accordion\\_\\_toggle]:text-[0]! [&amp;_.product-accordion\\_\\_toggle]:text-(--muted-foreground)! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:transition-colors [&amp;_.product-accordion\\_\\_toggle]:before:absolute [&amp;_.product-accordion\\_\\_toggle]:before:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:before:w-3 [&amp;_.product-accordion\\_\\_toggle]:before:[transform:translate(-50%,-50%)]! [&amp;_.product-accordion\\_\\_toggle]:before:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:before:bg-current [&amp;_.product-accordion\\_\\_toggle]:before:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:after:absolute [&amp;_.product-accordion\\_\\_toggle]:after:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:after:w-3 [&amp;_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(90deg)]! [&amp;_.product-accordion\\_\\_toggle]:after:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:after:bg-current [&amp;_.product-accordion\\_\\_toggle]:after:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:transition-transform [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:duration-300 [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:border-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:bg-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:text-(--background)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(0deg)]!\"></div><div class=\"w-full empty:hidden shopify-section flex flex-col [&amp;_.product-accordion]:m-0! [&amp;_.product-accordion]:rounded-none! [&amp;_.product-accordion]:bg-transparent! [&amp;_.product-accordion]:px-0! [&amp;_.product-accordion]:shadow-[inset_0_-0.0625rem_0_var(--border)]! [&amp;_.product-accordion\\_\\_title]:text-[0.9375rem]! [&amp;_.product-accordion\\_\\_title]:font-semibold! [&amp;_.product-accordion\\_\\_title]:tracking-normal! [&amp;_.product-accordion\\_\\_title]:normal-case! [&amp;_.product-accordion\\_\\_toggle]:relative [&amp;_.product-accordion\\_\\_toggle]:size-7! [&amp;_.product-accordion\\_\\_toggle]:flex-none [&amp;_.product-accordion\\_\\_toggle]:rounded-full! [&amp;_.product-accordion\\_\\_toggle]:border! [&amp;_.product-accordion\\_\\_toggle]:border-solid! [&amp;_.product-accordion\\_\\_toggle]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&amp;_.product-accordion\\_\\_toggle]:bg-transparent! [&amp;_.product-accordion\\_\\_toggle]:text-[0]! [&amp;_.product-accordion\\_\\_toggle]:text-(--muted-foreground)! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:transition-colors [&amp;_.product-accordion\\_\\_toggle]:before:absolute [&amp;_.product-accordion\\_\\_toggle]:before:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:before:w-3 [&amp;_.product-accordion\\_\\_toggle]:before:[transform:translate(-50%,-50%)]! [&amp;_.product-accordion\\_\\_toggle]:before:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:before:bg-current [&amp;_.product-accordion\\_\\_toggle]:before:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:after:absolute [&amp;_.product-accordion\\_\\_toggle]:after:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:after:w-3 [&amp;_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(90deg)]! [&amp;_.product-accordion\\_\\_toggle]:after:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:after:bg-current [&amp;_.product-accordion\\_\\_toggle]:after:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:transition-transform [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:duration-300 [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:border-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:bg-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:text-(--background)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(0deg)]!\"><details class=\"product-accordion\"><summary class=\"product-accordion__summary\"><span class=\"product-accordion__title\">Specification</span><span class=\"product-accordion__toggle\" aria-hidden=\"true\"></span></summary><div class=\"product-accordion__body rte\"><p>Spec &amp; \"words\"</p></div></details><details class=\"product-accordion\"><summary class=\"product-accordion__summary\"><span class=\"product-accordion__title\">Care</span><span class=\"product-accordion__toggle\" aria-hidden=\"true\"></span></summary><div class=\"product-accordion__body rte\"><p>Wipe <strong>gently</strong></p></div></details></div></div></div>"
+ },
+ {
+  "name": "kp-trust-3",
+  "item": {
+   "type": "KitProduct",
+   "props": {
+    "id": "kp-trust-3",
+    "productHandle": "x",
+    "content": [
+     {
+      "type": "KitProductTrust",
+      "props": {
+       "id": "KitProductTrust-2"
+      }
+     },
+     {
+      "type": "KitProductTrust",
+      "props": {
+       "id": "KitProductTrust-231",
+       "tiles": [
+        {
+         "icon": "truck",
+         "label": "Ships within 2 days"
+        },
+        {
+         "icon": "nope",
+         "label": "Dispatch & \"care\""
+        },
+        {
+         "icon": "guaranteed",
+         "label": " "
+        }
+       ],
+       "askLabel": "Ask <us>",
+       "askNumber": "+91 98765 43210",
+       "askMessage": "Hi about [product] & more"
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-2"
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-226",
+       "rows": [
+        {
+         "title": "Specification",
+         "field": "specification",
+         "text": "<p>Spec & \"words\"</p>"
+        },
+        {
+         "title": "Care",
+         "field": "care",
+         "text": "<p>Wipe <strong>gently</strong></p>"
+        },
+        {
+         "title": "Empty",
+         "field": "",
+         "text": ""
+        }
+       ],
+       "policies": false
+      }
+     }
+    ]
+   }
+  },
+  "meta": {
+   "inject": {
+    "kp-trust-3": {
+     "resolved": {
+      "product": {
+       "id": "p-chosen-3",
+       "handle": "chosen-3",
+       "title": "Chosen 3 & \"co\"",
+       "description": null,
+       "vendor": "Brand",
+       "productType": "Pad",
+       "launchAt": null,
+       "preorder": {
+        "enabled": true,
+        "buttonLabel": "Pre-order now",
+        "shipDate": null,
+        "note": null,
+        "depositPreview": null,
+        "badgeText": null,
+        "preorderPricePaise": null,
+        "colours": null
+       },
+       "fields": {},
+       "images": [
+        {
+         "url": "/m/chosen-3-1.jpg",
+         "alt": null,
+         "contentType": "image/jpeg",
+         "variants": {
+          "320": {
+           "avif": "/m/chosen-3-1-w320.avif",
+           "webp": "/m/chosen-3-1-w320.webp"
+          },
+          "1200": {
+           "avif": "/m/chosen-3-1-w1200.avif",
+           "webp": "/m/chosen-3-1-w1200.webp"
+          }
+         },
+         "width": null
+        },
+        {
+         "url": "/m/chosen-3-2.jpg",
+         "alt": "Angle 2 & \"more\"",
+         "contentType": "image/jpeg",
+         "variants": null,
+         "width": null
+        },
+        {
+         "url": "/m/chosen-3-3.jpg",
+         "alt": null,
+         "contentType": "image/jpeg",
+         "variants": {
+          "320": {
+           "avif": "/m/chosen-3-3-w320.avif",
+           "webp": "/m/chosen-3-3-w320.webp"
+          },
+          "1200": {
+           "avif": "/m/chosen-3-3-w1200.avif",
+           "webp": "/m/chosen-3-3-w1200.webp"
+          }
+         },
+         "width": 2400
+        }
+       ],
+       "options": [
+        {
+         "id": "o-size",
+         "name": "Size",
+         "values": [
+          {
+           "id": "s-s",
+           "value": "S"
+          },
+          {
+           "id": "s-xl",
+           "value": "XL"
+          }
+         ]
+        },
+        {
+         "id": "o-col",
+         "name": "Colour",
+         "values": [
+          {
+           "id": "c-navy",
+           "value": "Navy Blue"
+          },
+          {
+           "id": "c-odd",
+           "value": "Ödd"
+          }
+         ]
+        }
+       ],
+       "variants": [
+        {
+         "id": "v-s",
+         "title": "s-s / c-navy",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": null,
+         "available": 0,
+         "purchasable": true,
+         "optionValueIds": [
+          "s-s",
+          "c-navy"
+         ],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": true,
+         "preorderRoom": 4
+        },
+        {
+         "id": "v-xl",
+         "title": "s-xl / c-odd",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": null,
+         "available": 2,
+         "purchasable": true,
+         "optionValueIds": [
+          "s-xl",
+          "c-odd"
+         ],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": false,
+         "preorderRoom": null
+        },
+        {
+         "id": "v-s-odd",
+         "title": "s-s / c-odd",
+         "sku": null,
+         "barcode": null,
+         "pricePaise": 499900,
+         "mrpPaise": null,
+         "available": 0,
+         "purchasable": false,
+         "optionValueIds": [
+          "s-s",
+          "c-odd"
+         ],
+         "imageUrl": null,
+         "imageUrls": [],
+         "preorder": false,
+         "preorderRoom": null
+        }
+       ]
+      },
+      "notify": null
+     }
+    }
+   }
+  },
+  "html": "<div data-block-id=\"kp-trust-3\" data-slot=\"kit-product\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col [&amp;_[data-block-id^=BlocksVariantPicker]:empty]:hidden!\"><div class=\"w-full empty:hidden shopify-section [&amp;_.trust-badges]:m-0! [&amp;_.trust-badges]:rounded-(--radius)! [&amp;_.trust-badges]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:text-[0.8125rem]! [&amp;_.trust-badges\\_\\_item:not(.trust-badges\\_\\_item--ask)_.trust-badges\\_\\_icon]:text-(--primary)!\"><div class=\"trust-badges trust-badges--grid\"><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--guaranteed\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M10.79 15.17C10.59 15.17 10.4 15.09 10.26 14.95L7.84 12.53C7.55 12.24 7.55 11.76 7.84 11.47C8.13 11.18 8.61 11.18 8.9 11.47L10.79 13.36L15.09 9.06C15.38 8.77 15.86 8.77 16.15 9.06C16.44 9.35 16.44 9.83 16.15 10.12L11.32 14.95C11.18 15.09 10.99 15.17 10.79 15.17Z\" fill=\"currentColor\"/><path d=\"M12 22.75C11.37 22.75 10.74 22.54 10.25 22.12L8.67 20.76C8.51 20.62 8.11 20.48 7.9 20.48H6.18C4.7 20.48 3.5 19.28 3.5 17.8V16.09C3.5 15.88 3.36 15.49 3.22 15.33L1.87 13.74C1.05 12.77 1.05 11.24 1.87 10.27L3.22 8.68C3.36 8.52 3.5 8.13 3.5 7.92V6.2C3.5 4.72 4.7 3.52 6.18 3.52H7.91C8.12 3.52 8.52 3.37 8.68 3.24L10.26 1.88C11.24 1.04 12.77 1.04 13.75 1.88L15.33 3.24C15.49 3.38 15.89 3.52 16.1 3.52H17.8C19.28 3.52 20.48 4.72 20.48 6.2V7.9C20.48 8.11 20.63 8.51 20.77 8.67L22.13 10.25C22.97 11.23 22.97 12.76 22.13 13.74L20.77 15.32C20.63 15.48 20.48 15.88 20.48 16.09V17.79C20.48 19.27 19.28 20.47 17.8 20.47H16.1C15.89 20.47 15.49 20.62 15.33 20.75L13.75 22.11C13.26 22.54 12.63 22.75 12 22.75ZM6.18 5.02C5.53 5.02 5 5.55 5 6.2V7.91C5 8.48 4.73 9.21 4.36 9.64L3.01 11.23C2.66 11.64 2.66 12.35 3.01 12.76L4.36 14.35C4.73 14.79 5 15.51 5 16.08V17.79C5 18.44 5.53 18.97 6.18 18.97H7.91C8.49 18.97 9.22 19.24 9.66 19.62L11.24 20.98C11.65 21.33 12.37 21.33 12.78 20.98L14.36 19.62C14.8 19.25 15.53 18.97 16.11 18.97H17.81C18.46 18.97 18.99 18.44 18.99 17.79V16.09C18.99 15.51 19.26 14.78 19.64 14.34L21 12.76C21.35 12.35 21.35 11.63 21 11.22L19.64 9.64C19.26 9.2 18.99 8.47 18.99 7.89V6.2C18.99 5.55 18.46 5.02 17.81 5.02H16.11C15.53 5.02 14.8 4.75 14.36 4.37L12.78 3.01C12.37 2.66 11.65 2.66 11.24 3.01L9.66 4.38C9.22 4.75 8.48 5.02 7.91 5.02H6.18Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">1 year warranty</span></div><div class=\"trust-badges__item\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--payment\" width=\"20\" height=\"20\" viewBox=\"0 0 11.6967 18\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M11.2229 7.98007C11.0473 7.84184 9.49689 6.13449 8.61893 5.33873C8.61519 5.33499 8.61519 5.33499 8.61519 5.33126V1.65504C8.61519 0.743462 7.87173 0 6.96015 0H1.53923C0.691158 0 0 0.694894 0 1.53923V10.1619C0 11.0735 0.743462 11.8169 1.65504 11.8169H3.23163H3.63138C3.69863 11.8169 3.75467 11.7572 3.7472 11.6899L3.66127 10.9577C3.6538 10.8979 3.60523 10.8568 3.54545 10.8568H3.39975H3.31009C3.24658 10.8568 3.19427 10.8045 3.19427 10.741V0.945205C3.19427 0.881694 3.24658 0.82939 3.31009 0.82939H6.97136C7.34122 0.82939 7.64384 1.132 7.64384 1.50187V9.50436V10.2927C7.64384 10.5467 7.46824 10.7634 7.23288 10.8306C7.22914 10.8306 7.22914 10.8306 7.2254 10.8306C6.82565 10.6139 6.35492 9.68742 6.28394 9.54172C6.27646 9.53051 6.27273 9.51557 6.27273 9.50436C6.24658 9.26899 5.98132 6.99004 4.76712 6.99004C4.7335 6.99004 4.69988 6.99004 4.66625 6.99377C4.66625 6.99377 3.69489 7.07596 4.49813 9.84433C4.49813 9.8518 4.50187 9.85554 4.50187 9.86301L4.85679 12.9303C4.85679 12.934 4.85679 12.9377 4.86052 12.9452C4.89041 13.061 5.2939 14.6264 6.33624 15.736C6.35492 15.7584 6.36613 15.7846 6.36613 15.8144V16.0797C6.36613 16.0872 6.36239 16.0909 6.35492 16.0909H6.26152C6.03362 16.0909 5.84682 16.2777 5.84682 16.5056V17.5853C5.84682 17.8132 6.03362 18 6.26152 18H10.6588C10.8867 18 11.0735 17.8132 11.0735 17.5853V16.5131C11.0735 16.2852 10.8867 16.0984 10.6588 16.0984C10.6513 16.0984 10.6476 16.0946 10.6476 16.0872C10.7933 14.7347 11.3163 10.1096 11.5965 9.7472C11.604 9.73599 11.6115 9.72478 11.6152 9.70984C11.6638 9.54172 11.9066 8.51432 11.2229 7.98007ZM1.72976 10.7484C1.72976 10.8082 1.6812 10.8531 1.62516 10.8531C1.25903 10.8531 0.960149 10.5542 0.960149 10.188V1.4944C0.960149 1.12827 1.25903 0.82939 1.62516 0.82939C1.68493 0.82939 1.72976 0.877958 1.72976 0.933997V10.7484Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Secure payments</span></div></div></div><div class=\"w-full empty:hidden shopify-section [&amp;_.trust-badges]:m-0! [&amp;_.trust-badges]:rounded-(--radius)! [&amp;_.trust-badges]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:border-(--border)! [&amp;_.trust-badges\\_\\_item]:text-[0.8125rem]! [&amp;_.trust-badges\\_\\_item:not(.trust-badges\\_\\_item--ask)_.trust-badges\\_\\_icon]:text-(--primary)!\"><div class=\"trust-badges trust-badges--grid\"><a class=\"trust-badges__item trust-badges__item--ask\" href=\"https://wa.me/919876543210?text=Hi%20about%20Chosen%203%20%26%20%22co%22%20%26%20more%20%2Fproducts%2Fchosen-3\" target=\"_blank\" rel=\"noopener\"><span class=\"trust-badges__icon\"><svg class=\"icon icon--whatsapp\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3.5 20.5L4.7 16.4A8.2 8.2 0 1 1 7.9 19.5L3.5 20.5Z\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linejoin=\"round\"/><path d=\"M9.1 8.1C9.3 7.7 9.6 7.8 9.8 7.8C10 7.8 10.2 7.8 10.4 8.2C10.6 8.7 11 9.7 11.1 9.8C11.2 10 11.2 10.1 11.1 10.3C11 10.5 10.9 10.6 10.8 10.8C10.6 10.9 10.5 11.1 10.6 11.3C10.8 11.6 11.2 12.3 11.9 12.9C12.7 13.6 13.4 13.8 13.7 14C13.9 14.1 14 14 14.2 13.9C14.3 13.7 14.7 13.3 14.8 13.1C15 12.9 15.1 12.9 15.3 13C15.5 13.1 16.5 13.6 16.7 13.7C16.9 13.8 17.1 13.9 17.1 14C17.2 14.2 17.2 14.7 17 15.3C16.8 15.9 15.8 16.5 15.3 16.5C14.8 16.6 14.2 16.6 13.6 16.4C13.2 16.3 12.7 16.1 12.1 15.8C9.5 14.7 8.2 12.1 8.1 11.9C8 11.7 7.3 10.8 7.3 9.8C7.3 8.9 7.8 8.4 8 8.2C8.2 8 8.4 8 8.5 8L9.1 8.1Z\" fill=\"currentColor\"/></svg></span><span class=\"trust-badges__label\">Ask &lt;us&gt;</span><svg class=\"icon icon--arrow\" width=\"14\" height=\"14\" viewBox=\"0 0 12.6649 23.3084\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><g transform=\"translate(12.6649,0) scale(-1,1)\"><path d=\"M11.6658 23.3084C11.4004 23.3096 11.1456 23.2039 10.9591 23.0151L0.292453 12.3484C-0.0974845 11.958 -0.0974845 11.3255 0.292453 10.9351L10.9591 0.26839C11.3531 -0.0987553 11.9671 -0.087922 12.3479 0.292894C12.7288 0.67371 12.7396 1.28771 12.3725 1.68172L2.41245 11.6417L12.3725 21.6017C12.7624 21.9921 12.7624 22.6246 12.3725 23.0151C12.1859 23.2039 11.9312 23.3096 11.6658 23.3084Z\" fill=\"currentColor\"/></g></svg></a></div></div><div class=\"w-full empty:hidden shopify-section flex flex-col [&amp;_.product-accordion]:m-0! [&amp;_.product-accordion]:rounded-none! [&amp;_.product-accordion]:bg-transparent! [&amp;_.product-accordion]:px-0! [&amp;_.product-accordion]:shadow-[inset_0_-0.0625rem_0_var(--border)]! [&amp;_.product-accordion\\_\\_title]:text-[0.9375rem]! [&amp;_.product-accordion\\_\\_title]:font-semibold! [&amp;_.product-accordion\\_\\_title]:tracking-normal! [&amp;_.product-accordion\\_\\_title]:normal-case! [&amp;_.product-accordion\\_\\_toggle]:relative [&amp;_.product-accordion\\_\\_toggle]:size-7! [&amp;_.product-accordion\\_\\_toggle]:flex-none [&amp;_.product-accordion\\_\\_toggle]:rounded-full! [&amp;_.product-accordion\\_\\_toggle]:border! [&amp;_.product-accordion\\_\\_toggle]:border-solid! [&amp;_.product-accordion\\_\\_toggle]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&amp;_.product-accordion\\_\\_toggle]:bg-transparent! [&amp;_.product-accordion\\_\\_toggle]:text-[0]! [&amp;_.product-accordion\\_\\_toggle]:text-(--muted-foreground)! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:transition-colors [&amp;_.product-accordion\\_\\_toggle]:before:absolute [&amp;_.product-accordion\\_\\_toggle]:before:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:before:w-3 [&amp;_.product-accordion\\_\\_toggle]:before:[transform:translate(-50%,-50%)]! [&amp;_.product-accordion\\_\\_toggle]:before:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:before:bg-current [&amp;_.product-accordion\\_\\_toggle]:before:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:after:absolute [&amp;_.product-accordion\\_\\_toggle]:after:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:after:w-3 [&amp;_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(90deg)]! [&amp;_.product-accordion\\_\\_toggle]:after:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:after:bg-current [&amp;_.product-accordion\\_\\_toggle]:after:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:transition-transform [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:duration-300 [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:border-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:bg-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:text-(--background)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(0deg)]!\"></div><div class=\"w-full empty:hidden shopify-section flex flex-col [&amp;_.product-accordion]:m-0! [&amp;_.product-accordion]:rounded-none! [&amp;_.product-accordion]:bg-transparent! [&amp;_.product-accordion]:px-0! [&amp;_.product-accordion]:shadow-[inset_0_-0.0625rem_0_var(--border)]! [&amp;_.product-accordion\\_\\_title]:text-[0.9375rem]! [&amp;_.product-accordion\\_\\_title]:font-semibold! [&amp;_.product-accordion\\_\\_title]:tracking-normal! [&amp;_.product-accordion\\_\\_title]:normal-case! [&amp;_.product-accordion\\_\\_toggle]:relative [&amp;_.product-accordion\\_\\_toggle]:size-7! [&amp;_.product-accordion\\_\\_toggle]:flex-none [&amp;_.product-accordion\\_\\_toggle]:rounded-full! [&amp;_.product-accordion\\_\\_toggle]:border! [&amp;_.product-accordion\\_\\_toggle]:border-solid! [&amp;_.product-accordion\\_\\_toggle]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&amp;_.product-accordion\\_\\_toggle]:bg-transparent! [&amp;_.product-accordion\\_\\_toggle]:text-[0]! [&amp;_.product-accordion\\_\\_toggle]:text-(--muted-foreground)! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:transition-colors [&amp;_.product-accordion\\_\\_toggle]:before:absolute [&amp;_.product-accordion\\_\\_toggle]:before:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:before:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:before:w-3 [&amp;_.product-accordion\\_\\_toggle]:before:[transform:translate(-50%,-50%)]! [&amp;_.product-accordion\\_\\_toggle]:before:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:before:bg-current [&amp;_.product-accordion\\_\\_toggle]:before:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:after:absolute [&amp;_.product-accordion\\_\\_toggle]:after:top-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:left-1/2 [&amp;_.product-accordion\\_\\_toggle]:after:h-0.5 [&amp;_.product-accordion\\_\\_toggle]:after:w-3 [&amp;_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(90deg)]! [&amp;_.product-accordion\\_\\_toggle]:after:rounded-[0.0625rem] [&amp;_.product-accordion\\_\\_toggle]:after:bg-current [&amp;_.product-accordion\\_\\_toggle]:after:content-[&#x27;&#x27;]! [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:transition-transform [&amp;_.product-accordion\\_\\_toggle]:motion-safe:after:duration-300 [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:border-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:bg-(--primary)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:text-(--background)! [&amp;_.product-accordion[open]_.product-accordion\\_\\_toggle]:after:[transform:translate(-50%,-50%)_rotate(0deg)]!\"><details class=\"product-accordion\"><summary class=\"product-accordion__summary\"><span class=\"product-accordion__title\">Specification</span><span class=\"product-accordion__toggle\" aria-hidden=\"true\"></span></summary><div class=\"product-accordion__body rte\"><p>Spec &amp; \"words\"</p></div></details><details class=\"product-accordion\"><summary class=\"product-accordion__summary\"><span class=\"product-accordion__title\">Care</span><span class=\"product-accordion__toggle\" aria-hidden=\"true\"></span></summary><div class=\"product-accordion__body rte\"><p>Wipe <strong>gently</strong></p></div></details></div></div></div>"
  },
  {
   "name": "kp-pieces-0",

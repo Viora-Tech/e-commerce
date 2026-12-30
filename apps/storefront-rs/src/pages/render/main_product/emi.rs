@@ -77,6 +77,7 @@ struct Settings {
     pay_later: bool,
     show_down_payment: bool,
     product_page: bool,
+    cart: bool,
     offers_line: bool,
     secured_by: bool,
     offers_text: String,
@@ -170,7 +171,7 @@ fn settings(raw: Option<&Json>) -> Result<Settings, Unsure> {
     let sm = object(o, "snapmint")?.unwrap_or(&empty);
     let sm_min = price(sm, "minOrderPaise", 150_000)?;
     let pl = object(o, "placements")?.unwrap_or(&empty);
-    for (k, d) in [("cart", true), ("checkout", true), ("tiles", false)] {
+    for (k, d) in [("checkout", true), ("tiles", false)] {
         flag(pl, k, d)?;
     }
     let deals = object(o, "offers")?.unwrap_or(&empty);
@@ -220,6 +221,7 @@ fn settings(raw: Option<&Json>) -> Result<Settings, Unsure> {
         pay_later: flag(rz, "payLater", false)?,
         show_down_payment: flag(sm, "showDownPayment", true)?,
         product_page: flag(pl, "productPage", true)?,
+        cart: flag(pl, "cart", true)?,
         offers_line: flag(pl, "offersLine", false)?,
         secured_by: flag(pl, "securedBy", true)?,
         offers_text: match o.get("offersText") {
@@ -281,24 +283,6 @@ pub async fn under_price(tx: &Tx<'_>, theme: Uuid, theme_settings: &Json) -> Res
     }
 }
 
-/// Whether the cart page could show the app's "or ₹X/month with EMI" line (`storeKeptEmi` +
-/// `emiConfigWhere(…, 'cart')`, before the minimum price): the app installed, on, the Cart
-/// placement on and a provider ready. A config the parse is unsure of counts as could. The cart
-/// page hands back to Next then: the line reads plans Next keeps in its own memory.
-pub fn cart_line_possible(apps: Option<&Json>, payments_raw: Option<&Json>, installed: &[String]) -> bool {
-    if !installed.iter().any(|a| a == APP_ID) {
-        return false;
-    }
-    let raw = apps.and_then(|a| a.get("settings")).and_then(|s| s.get(APP_ID));
-    let Ok(s) = settings(raw) else { return true };
-    let cart = raw.and_then(|r| r.get("placements")).and_then(|p| p.get("cart")).and_then(Json::as_bool).unwrap_or(true);
-    if !s.enabled || !cart {
-        return false;
-    }
-    let payments = super::load::payments(payments_raw);
-    s.providers.iter().any(|id| ready(id, &payments))
-}
-
 /// The widget's data for a store with the app installed and the embed showing it under the
 /// price: None where it shows nothing, or why Rust hands back.
 /// The widget's data for one product (`product`, its id; `upi`, the store's UPI discount).
@@ -343,8 +327,48 @@ pub(super) async fn load(
             }
         }
     );
+    let providers = match providers_of(&s, payments, &on, key, terms, banks, "main-product:emi-staff") {
+        Ok(p) => p,
+        Err(why) => return Ok(Err(why)),
+    };
+    let deals = super::deals::product_deals(tx, &s.deals, product, installed, upi).await?;
+    Ok(Ok(Some(emi_of(&s, title, providers, deals))))
+}
+
+/// `PlainEmi` from the settings and the providers (`plainEmiOf`).
+fn emi_of(s: &Settings, title: &str, providers: Vec<Provider>, deals: Option<Deals>) -> Emi {
+    let text = js_trim(&s.offers_text).to_string();
+    let widget = providers.iter().any(|p| p.id == "razorpay" && p.banks.is_none()).then(widget_src);
+    Emi {
+        title: title.to_string(),
+        min: s.min_price,
+        offers_text: (s.offers_line && !text.is_empty()).then_some(text),
+        secured_by: s.secured_by,
+        show_down_payment: s.show_down_payment,
+        later_at_payment: s.cardless || s.pay_later,
+        no_cost_months: s.no_cost_months.clone(),
+        credit: s.credit,
+        debit: s.debit,
+        widget_src: widget,
+        providers,
+        deals,
+    }
+}
+
+/// `emiOffersConfig`'s providers (the ready ones, in the store's order) with Snapmint's plans and
+/// Razorpay's banks as read; `staff`: the reason Rust hands back for Velocity on its Sandbox keys
+/// (React shows it to the store's staff only, `emiForBuyer`).
+fn providers_of(
+    s: &Settings,
+    payments: &Payments,
+    on: &[&'static str],
+    key: Option<&str>,
+    terms: Option<Vec<SnapmintTerms>>,
+    banks: Option<Vec<RazorpayBank>>,
+    staff: &'static str,
+) -> Result<Vec<Provider>, &'static str> {
     let mut providers = vec![];
-    for id in on {
+    for &id in on {
         match id {
             "razorpay" => {
                 // Without its banks the page estimates and the sheet shows Razorpay's own widget.
@@ -359,7 +383,7 @@ pub(super) async fn load(
             }),
             "velocity" => {
                 if field(payments, "velocity", "mode") != Some("live") {
-                    return Ok(Err("main-product:emi-staff"));
+                    return Err(staff);
                 }
                 let kind = field(payments, "velocity", "emiType").unwrap_or("");
                 let parts = kind.strip_prefix("pay_in_").filter(|d| d.len() == 1).and_then(|d| d.parse::<i64>().ok()).filter(|n| [3, 4, 6].contains(n)).unwrap_or(3);
@@ -375,23 +399,35 @@ pub(super) async fn load(
             _ => providers.push(Provider { id: "cashfree", ..Default::default() }),
         }
     }
-    let deals = super::deals::product_deals(tx, &s.deals, product, installed, upi).await?;
-    let text = js_trim(&s.offers_text).to_string();
-    let widget = providers.iter().any(|p| p.id == "razorpay" && p.banks.is_none()).then(widget_src);
-    Ok(Ok(Some(Emi {
-        title: title.to_string(),
-        min: s.min_price,
-        offers_text: (s.offers_line && !text.is_empty()).then_some(text),
-        secured_by: s.secured_by,
-        show_down_payment: s.show_down_payment,
-        later_at_payment: s.cardless || s.pay_later,
-        no_cost_months: s.no_cost_months.clone(),
-        credit: s.credit,
-        debit: s.debit,
-        widget_src: widget,
-        providers,
-        deals,
-    })))
+    Ok(providers)
+}
+
+/// The cart's EMI line data (`storeKeptEmi` + `emiConfigWhere(…, 'cart')` as `PlainEmi`, no
+/// title, no Offers): None where the line cannot show (the app not installed or off, its Cart
+/// placement off, no provider ready). Snapmint's plans and Razorpay's banks are only what this
+/// process already holds (`kept_*`, as Next's cart never waits on a provider: a cold copy shows
+/// the estimate). Hands back `cart:emi` for settings the parse is unsure of and
+/// `cart:emi-staff` for Velocity on its Sandbox keys.
+pub fn cart_config(apps: Option<&Json>, payments_raw: Option<&Json>, installed: &[String]) -> Result<Option<Emi>, &'static str> {
+    if !installed.iter().any(|a| a == APP_ID) {
+        return Ok(None);
+    }
+    let raw = apps.and_then(|a| a.get("settings")).and_then(|s| s.get(APP_ID));
+    let s = settings(raw).map_err(|_| "cart:emi")?;
+    if !s.enabled || !s.cart {
+        return Ok(None);
+    }
+    let payments = super::load::payments(payments_raw);
+    let on: Vec<&'static str> = s.providers.iter().copied().filter(|id| ready(id, &payments)).collect();
+    if on.is_empty() {
+        return Ok(None);
+    }
+    let merchant = field(&payments, "snapmint", "merchantId").map(js_trim).filter(|_| on.contains(&"snapmint"));
+    let key = field(&payments, "razorpay", "keyId").filter(|k| k.starts_with("rzp_") && s.providers.contains(&"razorpay"));
+    let terms = merchant.and_then(emi_plans::kept_snapmint_terms);
+    let banks = if on.contains(&"razorpay") { emi_plans::kept_razorpay_banks(key) } else { None };
+    let providers = providers_of(&s, &payments, &on, key, terms, banks, "cart:emi-staff")?;
+    Ok(Some(emi_of(&s, "", providers, None)))
 }
 
 // ---- Drawing (`emCards`) ----
@@ -414,6 +450,8 @@ struct Offer {
     monthly: i64,
     plans: Vec<Plan>,
     banks: Option<Vec<BankOffer>>,
+    /// Worked out from common tenures, not the provider's own terms.
+    estimate: bool,
 }
 
 /// `formatRupees`: whole rupees.
@@ -527,7 +565,7 @@ fn plan_for(price: i64, p: &Provider, e: &Emi) -> Option<Offer> {
         }
         let parts = p.parts.unwrap_or(3);
         let part = ceil_div(price, parts * 100) * 100;
-        return Some(Offer { id: "velocity", monthly: part, plans: vec![Plan { months: parts, monthly: part, down: None, no_cost: Some(!p.fee) }], banks: None });
+        return Some(Offer { id: "velocity", monthly: part, plans: vec![Plan { months: parts, monthly: part, down: None, no_cost: Some(!p.fee) }], banks: None, estimate: false });
     }
     if let (true, Some(banks)) = (p.id == "razorpay", &p.banks) {
         let banks = razorpay_banks(price, banks, e);
@@ -535,7 +573,7 @@ fn plan_for(price: i64, p: &Provider, e: &Emi) -> Option<Offer> {
         if plans.is_empty() {
             return None;
         }
-        return Some(Offer { id: "razorpay", monthly: min_monthly(&plans), plans, banks: Some(banks) });
+        return Some(Offer { id: "razorpay", monthly: min_monthly(&plans), plans, banks: Some(banks), estimate: false });
     }
     let own = if p.id == "snapmint" { p.terms.as_deref() } else { None };
     let tenures: &[i64] = if p.id == "snapmint" { &[3, 6] } else { &[3, 6, 9, 12] };
@@ -550,7 +588,7 @@ fn plan_for(price: i64, p: &Provider, e: &Emi) -> Option<Offer> {
     if plans.is_empty() {
         return None;
     }
-    Some(Offer { id: p.id, monthly: min_monthly(&plans), plans, banks: None })
+    Some(Offer { id: p.id, monthly: min_monthly(&plans), plans, banks: None, estimate: own.is_none() })
 }
 
 /// `leadPlan`: the lowest monthly amount, and the first plan with it.
@@ -928,6 +966,64 @@ pub fn cards(e: &Emi, price: i64) -> String {
     h
 }
 
+/// `cheapestOffer`: the lowest monthly amount; on a tie a provider's own terms beat an estimate,
+/// then the store's order. Velocity only when no provider has a monthly plan.
+fn cheapest(offers: &[Offer]) -> Option<&Offer> {
+    let monthly: Vec<&Offer> = offers.iter().filter(|o| o.id != "velocity").collect();
+    let list: Vec<&Offer> = if monthly.is_empty() { offers.iter().collect() } else { monthly };
+    let mut best: Option<&Offer> = None;
+    for o in list {
+        if best.is_none_or(|b| o.monthly < b.monthly || (o.monthly == b.monthly && b.estimate && !o.estimate)) {
+            best = Some(o);
+        }
+    }
+    best
+}
+
+/// `EmiOffersBlock` with `layout="line"` for a cart total (`emiOfferFor` + `offerLineText`), as
+/// React's server render writes it: "or ₹X/month with EMI · View plans" and the closed sheet.
+/// '' where React draws nothing (below the minimum, no plan for the price).
+pub fn line(e: &Emi, price: i64) -> String {
+    if price <= 0 || price < e.min {
+        return String::new();
+    }
+    let offers: Vec<Offer> = e.providers.iter().filter_map(|p| plan_for(price, p, e)).collect();
+    let Some(best) = cheapest(&offers) else { return String::new() };
+    let text = if best.id == "velocity" {
+        // `cheapestPlan`: the first plan with the lowest monthly amount.
+        let plan = best.plans.iter().fold(None, |a: Option<&Plan>, p| if a.is_none_or(|a| p.monthly < a.monthly) { Some(p) } else { a });
+        match plan {
+            Some(p) => format!("or pay in {} of {} with Velocity", p.months, rupees(p.monthly)),
+            None => format!("or {}/month with EMI", rupees(best.monthly)),
+        }
+    } else {
+        let card_no_cost = offers.iter().filter(|o| o.id != "velocity" && o.id != "snapmint").any(|o| o.plans.iter().any(|p| p.no_cost == Some(true)));
+        format!("or {}/month with {}EMI", rupees(best.monthly), if card_no_cost { "No Cost " } else { "" })
+    };
+    format!(
+        "<div class=\"emi-offers emi-offers--line\"><button type=\"button\" class=\"emi-line\" aria-haspopup=\"dialog\"><span>{}</span><span class=\"emi-line__go\">View plans{}</span></button><dialog class=\"emi-sheet\" aria-label=\"EMI options\"><div class=\"emi-sheet__panel\"><div class=\"emi-sheet__head\"><div class=\"emi-sheet__titles\"><h2 class=\"emi-sheet__title\">EMI options</h2><p class=\"emi-sheet__subtitle\">{}</p></div><button type=\"button\" class=\"emi-sheet__close\" aria-label=\"Close\">{}</button></div></div></dialog></div>",
+        esc(&text),
+        icon("arrow-right", 14),
+        esc(&rupees(price)),
+        icon("close", 18)
+    )
+}
+
+/// The hooks the plain sheet script (`EMI_ISLAND`) reads, added in the browser to React's line:
+/// the page is the box, the line's root carries the amount, its button opens the sheet on the
+/// cheapest plan and its close button closes it; then the data (`data_script`'s JSON). No
+/// `box.wcEmi`: the sheet lists the plans without "Buy with EMI", as React's cart does.
+pub fn line_script(e: &Emi, price: i64) -> String {
+    let tag = data_script(e);
+    let start = tag.find('>').map_or(0, |i| i + 1);
+    let end = tag.rfind("</script>").unwrap_or(tag.len());
+    let data = serde_json::to_string(&tag[start..end]).unwrap_or_else(|_| "\"{}\"".into()).replace('<', "\\u003c");
+    format!(
+        "(function () {{\n  var roots = document.querySelectorAll('.emi-offers--line');\n  if (!roots.length) return;\n  roots.forEach(function (root) {{\n    root.setAttribute('data-emi-amount', '{price}');\n    var open = root.querySelector('.emi-line');\n    if (open) open.setAttribute('data-emi-open', 'cheapest');\n    var close = root.querySelector('.emi-sheet__close');\n    if (close) close.setAttribute('data-emi-close', '');\n  }});\n  document.body.setAttribute('data-wc-product-box', '');\n  var data = document.createElement('script');\n  data.type = 'application/json';\n  data.setAttribute('data-emi-data', '');\n  data.textContent = {data};\n  document.body.appendChild(data);\n}})();\n{}",
+        super::seo::EMI_ISLAND
+    )
+}
+
 fn js(v: &str) -> String {
     serde_json::to_string(v).unwrap_or_else(|_| "\"\"".into())
 }
@@ -1104,6 +1200,36 @@ pub fn from_json(v: &Json) -> Emi {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// The cart's line data: what shows, where it does not, and why Rust hands back.
+    #[test]
+    fn cart_config_cases() {
+        let installed = vec![APP_ID.to_string()];
+        let apps = |s: Json| json!({ "settings": { APP_ID: s } });
+        let cf = json!({ "enabled": ["cashfree"], "methods": [{ "id": "emi", "on": true }] });
+        let vel = |mode: &str| json!({ "enabled": ["velocity"], "providers": { "velocity": { "merchantId": "m1", "mode": mode } } });
+        let on = apps(json!({ "providers": ["cashfree", "velocity"] }));
+        assert_eq!(cart_config(Some(&on), Some(&cf), &[]), Ok(None), "app not installed");
+        let e = cart_config(Some(&on), Some(&cf), &installed).unwrap().unwrap();
+        assert_eq!((e.title.as_str(), e.providers.len(), e.providers[0].id, e.deals.is_none()), ("", 1, "cashfree", true));
+        let off = apps(json!({ "providers": ["cashfree"], "placements": { "cart": false } }));
+        assert_eq!(cart_config(Some(&off), Some(&cf), &installed), Ok(None), "cart placement off");
+        assert_eq!(cart_config(Some(&apps(json!({ "enabled": "yes" }))), Some(&cf), &installed), Err("cart:emi"));
+        assert_eq!(cart_config(Some(&on), Some(&vel("sandbox")), &installed), Err("cart:emi-staff"));
+        let live = cart_config(Some(&on), Some(&vel("live")), &installed).unwrap().unwrap();
+        assert_eq!(live.providers[0].id, "velocity");
+        assert_eq!(cart_config(Some(&on), Some(&json!({ "enabled": ["cod"] })), &installed), Ok(None), "none ready");
+    }
+
+    #[test]
+    fn cart_line_and_its_script() {
+        let e = from_json(&json!({ "t": "", "min": 100000, "p": [{ "id": "cashfree" }], "d": {} }));
+        assert_eq!(line(&e, 99900), "");
+        let html = line(&e, 120000);
+        assert!(html.contains("<span>or ₹100/month with EMI</span>"), "{html}");
+        let js = line_script(&e, 120000);
+        assert!(js.contains("'data-emi-amount', '120000'") && js.contains("data-wc-product-box") && js.ends_with(super::super::seo::EMI_ISLAND), "{js}");
+    }
 
     #[test]
     fn settings_defaults_and_doubts() {
