@@ -43,7 +43,7 @@ fn render(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
         // draws nothing.
         "BlocksDeliveryEstimate" => {
             if cx.page.product.is_some() || cx.page.content.is_some_and(|c| c.product_page) {
-                cx.skip("BlocksDeliveryEstimate:checker");
+                delivery(p, out);
             }
         }
         // The cart's blocks read the cart page's cart (`cartView`); elsewhere they draw nothing.
@@ -56,6 +56,27 @@ fn render(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
         }
         _ => cx.skip(kind),
     }
+}
+
+// ---- Delivery estimate ----
+
+/// `DELIVERY.root` (blocks-pdp-styles.ts).
+const DELIVERY_ROOT: &str = r"flex flex-col gap-2 text-sm [&_.delivery-estimate]:m-0! [&_.delivery-estimate]:border-0! [&_.delivery-estimate]:bg-transparent! [&_.delivery-estimate]:p-0! [&_.delivery-estimate]:flex! [&_.delivery-estimate]:flex-col! [&_.delivery-estimate]:gap-2! [&_.delivery-estimate\_\_heading]:m-0! [&_.delivery-estimate\_\_heading]:text-sm! [&_.delivery-estimate\_\_heading]:font-medium! [&_.delivery-estimate\_\_heading]:text-(--foreground)! [&_.delivery-estimate\_\_form]:flex! [&_.delivery-estimate\_\_form]:gap-2! [&_input]:h-10! [&_input]:min-w-0! [&_input]:flex-1! [&_input]:rounded-(--radius)! [&_input]:border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! [&_input]:border-solid! [&_input]:border-(--input)! [&_input]:bg-transparent! [&_input]:px-3! [&_input]:text-(--foreground)! [&_button]:h-10! [&_button]:rounded-(--radius)! [&_button]:border-0! [&_button]:bg-(--primary)! [&_button]:px-4! [&_button]:text-sm! [&_button]:font-medium! [&_button]:text-(--primary-foreground)! [&_button:disabled]:opacity-50! [&_.delivery-estimate\_\_result_p]:m-0! [&_.delivery-estimate\_\_result_p]:text-(--muted-foreground)! [&_.delivery-estimate\_\_change]:h-auto! [&_.delivery-estimate\_\_change]:bg-transparent! [&_.delivery-estimate\_\_change]:px-0! [&_.delivery-estimate\_\_change]:text-(--foreground)! [&_.delivery-estimate\_\_change]:underline!";
+
+/// `BlocksPdpDelivery` over `DeliveryCheckerBlock` before a check: the heading (`heading ||` the
+/// block's default words), the PIN code field and Check, off until six digits. The plain box's
+/// script (`main_product::seo::DELIVERY_ISLAND`) answers it with the block's words.
+fn delivery(p: &Props, out: &mut String) {
+    let heading = match p.get("heading") {
+        Some(Json::String(h)) if !h.is_empty() => h.clone(),
+        Some(Json::Number(n)) if n.as_f64().is_some_and(|f| f != 0.0) => n.to_string(),
+        _ => "Check delivery".to_string(),
+    };
+    out.push_str(&format!(
+        "<div class=\"{}\" data-slot=\"delivery-estimate\"><div class=\"delivery-estimate app-block-delivery-checker\"><p class=\"delivery-estimate__heading text-caption\">{}</p><form class=\"delivery-estimate__form\"><input class=\"field__input\" inputMode=\"numeric\" autoComplete=\"postal-code\" placeholder=\"Enter PIN code\" aria-label=\"Enter PIN code\" value=\"\"/><button type=\"submit\" class=\"btn btn--secondary btn--small\" disabled=\"\">Check</button></form></div></div>",
+        esc(DELIVERY_ROOT),
+        esc(&heading)
+    ));
 }
 
 // ---- Post grid ----
