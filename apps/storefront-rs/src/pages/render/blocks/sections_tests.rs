@@ -83,13 +83,15 @@ fn script_carries_popups() {
 #[test]
 fn cart_with_lines_matches_react() {
     let (equal, handed, failed) = run_cases(include_str!("testdata/blocks_cart_cases.json"), |meta, content| {
-        let page: crate::pages::render::own::cart::CartPage = serde_json::from_value(meta["cart"].clone()).unwrap();
+        let mut page: crate::pages::render::own::cart::CartPage = serde_json::from_value(meta["cart"].clone()).unwrap();
+        // The EMI app's data (`PlainEmi`), for the summary's line.
+        page.emi = meta.get("emi").filter(|e| !e.is_null()).map(crate::pages::render::main_product::emi::from_json);
         content.cart = Some(super::content::CartView { page: Some(page) });
     });
     println!("blocks cart cases: {equal} equal, {} handed back:\n{}", handed.len(), handed.join("\n"));
     assert!(handed.is_empty(), "{handed:?}");
     assert!(failed.is_empty(), "{} cases differ:\n{}", failed.len(), failed.join("\n"));
-    assert!(equal >= 190, "{equal}");
+    assert!(equal >= 630, "{equal}");
 }
 
 #[test]
