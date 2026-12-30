@@ -76,7 +76,7 @@ pub struct PageLine {
 }
 
 impl PageLine {
-    fn line_paise(&self) -> i64 {
+    pub(crate) fn line_paise(&self) -> i64 {
         self.quantity * self.unit_paise
     }
 }
@@ -166,6 +166,12 @@ pub struct LoadCtx<'a> {
     pub theme_settings: &'a Json,
     /// The signed-in shopper's email (`Some(None)` signed in without one), None for a guest.
     pub me: Option<Option<String>>,
+    /// For the Blocks theme's cart blocks (`blocksCartView`): Theme settings → Cart is not read
+    /// (its free shipping bar is a block of its own, and there is no order note setting).
+    pub blocks: bool,
+    /// The page could draw the EMI & pay later line (always on the Liquid page; on a Blocks
+    /// theme only where a Cart summary block shows it).
+    pub emi_shown: bool,
 }
 
 const PRICE_CHANGED: &str = "The price of this item has changed since you added it.";
@@ -240,13 +246,14 @@ pub async fn load(tx: &Tx<'_>, cart: Uuid, c: &LoadCtx<'_>) -> Result<Result<Car
     if c.country.is_some_and(|k| k != "IN") {
         return Ok(Err("cart:abroad"));
     }
-    let Some((bar, order_note)) = cart_settings(c.theme_settings) else { return Ok(Err("cart:settings")) };
+    let settings = if c.blocks { Some((true, false)) } else { cart_settings(c.theme_settings) };
+    let Some((bar, order_note)) = settings else { return Ok(Err("cart:settings")) };
     if crate::pages::data::cart::reprice_changes(tx, cart).await? {
         return Ok(Err("cart:reprice"));
     }
     let store = tx.query("select apps, payments from store where id = $1", &[&tx.store]).await?;
     let (apps, payments): (Option<Json>, Option<Json>) = store.first().map(|r| (r.get(0), r.get(1))).unwrap_or((None, None));
-    if super::super::main_product::emi::cart_line_possible(apps.as_ref(), payments.as_ref(), c.installed) {
+    if c.emi_shown && super::super::main_product::emi::cart_line_possible(apps.as_ref(), payments.as_ref(), c.installed) {
         return Ok(Err("cart:emi"));
     }
     let rows = tx
@@ -415,17 +422,22 @@ const ERRORS: [(&str, &str); 7] = [
     ("first_order_only", "That code is for first orders only, and you have ordered with us before."),
 ];
 
+/// `discountFieldContent.errors` as the cart scripts read them.
+pub(crate) fn error_words() -> serde_json::Map<String, Json> {
+    ERRORS.iter().map(|(k, v)| (k.to_string(), Json::String(v.to_string()))).collect()
+}
+
 fn error_text(reason: &str) -> &'static str {
     ERRORS.iter().find(|(k, _)| *k == reason).map_or(ERRORS[0].1, |(_, v)| v)
 }
 
 /// A JavaScript number as `String(n)` writes it.
-fn js_num(n: f64) -> String {
+pub(crate) fn js_num(n: f64) -> String {
     super::num(n)
 }
 
 /// `lineThumb`: the WebP copy at least 360 wide (the widest when none is), else the picture.
-fn line_thumb(url: &str, variants: Option<&Json>) -> String {
+pub(crate) fn line_thumb(url: &str, variants: Option<&Json>) -> String {
     let mut widths: Vec<(f64, &str)> = variants
         .and_then(Json::as_object)
         .map(|o| o.keys().filter_map(|k| k.parse::<f64>().ok().filter(|w| w.is_finite()).map(|w| (w, k.as_str()))).collect())
@@ -453,7 +465,7 @@ fn quantity_input(value: i64, max: i64) -> String {
 }
 
 /// `CartBreak` part `chip` (None draws nothing).
-fn break_chip(l: &PageLine, tier: Option<&Break>, money: &dyn Fn(i64) -> String) -> String {
+pub(crate) fn break_chip(l: &PageLine, tier: Option<&Break>, money: &dyn Fn(i64) -> String) -> String {
     if let Some(kind) = l.extra.as_deref() {
         let gift = kind == "gift";
         return format!(
@@ -471,7 +483,7 @@ fn break_chip(l: &PageLine, tier: Option<&Break>, money: &dyn Fn(i64) -> String)
 }
 
 /// `CartBreak` part `total`.
-fn break_total(l: &PageLine, tier: Option<&Break>, money: &dyn Fn(i64) -> String) -> String {
+pub(crate) fn break_total(l: &PageLine, tier: Option<&Break>, money: &dyn Fn(i64) -> String) -> String {
     if let Some(kind) = l.extra.as_deref() {
         let gift = kind == "gift";
         let usual = l.list_paise * l.quantity;
@@ -493,7 +505,7 @@ fn break_total(l: &PageLine, tier: Option<&Break>, money: &dyn Fn(i64) -> String
 }
 
 /// `CartBreakNudge` with `mb-4!`.
-fn nudge_html(n: Option<&Nudge>, money: &dyn Fn(i64) -> String) -> String {
+pub(crate) fn nudge_html(n: Option<&Nudge>, money: &dyn Fn(i64) -> String) -> String {
     let Some(n) = n else { return String::new() };
     let amount = money(n.amount_paise as i64);
     let product = n.product.as_deref().map(|p| format!(" {p}")).unwrap_or_default();
@@ -513,7 +525,7 @@ fn nudge_html(n: Option<&Nudge>, money: &dyn Fn(i64) -> String) -> String {
 }
 
 /// `DiscountCodeField` before anything is typed.
-fn discount_field(d: Option<&Discount>) -> String {
+pub(crate) fn discount_field(d: Option<&Discount>) -> String {
     let applied = d.filter(|d| !d.label.is_empty());
     let code = applied.and_then(|d| d.code.as_deref()).filter(|c| !c.is_empty());
     let mut out = String::from("<div class=\"discount-field\">");
@@ -662,7 +674,7 @@ pub fn island(c: &CartPage) -> String {
         .iter()
         .map(|l| Json::Array(vec![Json::String(l.id.clone()), Json::from(if l.extra.is_some() { l.quantity } else { l.available })]))
         .collect();
-    let errors: serde_json::Map<String, Json> = ERRORS.iter().map(|(k, v)| (k.to_string(), Json::String(v.to_string()))).collect();
+    let errors = error_words();
     let data = serde_json::to_string(&Json::Array(lines)).unwrap_or_else(|_| "[]".into()).replace('<', "\\u003c");
     let errors = serde_json::to_string(&errors).unwrap_or_else(|_| "{}".into());
     format!("{}({data},{errors});", CART_ISLAND.trim_end().trim_end_matches(';'))

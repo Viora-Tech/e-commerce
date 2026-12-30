@@ -249,7 +249,7 @@ const MARK_TILE: &str = "flex h-[1.875rem] w-12 items-center justify-center over
 
 /// `PAYMENT_MARKS.find((m) => m.match.test(label))?.svg`; the patterns are plain words with an
 /// optional space (`ru ?pay`), all case-insensitive.
-fn mark_of(label: &str) -> Option<&'static str> {
+pub(super) fn mark_of(label: &str) -> Option<&'static str> {
     let low = label.to_lowercase();
     glyphs().get("marks")?.as_array()?.iter().find_map(|m| {
         let src = m.get("source")?.as_str()?;

@@ -473,6 +473,7 @@ pub fn document_parts(
         scripts.push(crate::pages::render::main_product::seo::DELIVERY_ISLAND.to_string());
     }
     scripts.push(product_kit::script_body(&[template_items], content));
+    scripts.push(cart::script_body(content.cart.as_ref().and_then(|c| c.page.as_ref())));
     scripts.push(header::script(&client));
     scripts.push(footer::script_body(&[header_items, footer_items]));
     super::document::BlocksParts { head, html_attrs: emi_root_attrs(theme), scripts: scripts.into_iter().filter(|s| !s.is_empty()).collect() }

@@ -14,7 +14,7 @@ fn page_kit_blocks_match_react() {
         let name = case["name"].as_str().unwrap();
         let mut content = Content::default();
         if case["meta"]["cart"] == json!(true) {
-            content.cart = Some(CartView {});
+            content.cart = Some(CartView::default());
         }
         let search = super::super::search::start_view();
         let browse = (case["meta"]["search"] == json!(true)).then_some(&search);

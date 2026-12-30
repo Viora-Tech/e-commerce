@@ -77,3 +77,39 @@ fn script_carries_popups() {
     assert!(body.contains("\"pp\":{\"again\":7.0,\"delay\":120.0,\"key\":\"kit-popup:pp\",\"trigger\":\"exit\"}") || body.contains("\"pp\":"), "{body}");
     assert!(super::sections::script_body(&[&[]]).is_empty());
 }
+
+/// The Blocks cart page once the cart has lines (`testdata/blocks_cart_cases.json`, from
+/// `tools/page_parity/gen_blocks_cart.tsx`): each case's cart is the Rust load's `CartPage`.
+#[test]
+fn cart_with_lines_matches_react() {
+    let (equal, handed, failed) = run_cases(include_str!("testdata/blocks_cart_cases.json"), |meta, content| {
+        let page: crate::pages::render::own::cart::CartPage = serde_json::from_value(meta["cart"].clone()).unwrap();
+        content.cart = Some(super::content::CartView { page: Some(page) });
+    });
+    println!("blocks cart cases: {equal} equal, {} handed back:\n{}", handed.len(), handed.join("\n"));
+    assert!(handed.is_empty(), "{handed:?}");
+    assert!(failed.is_empty(), "{} cases differ:\n{}", failed.len(), failed.join("\n"));
+    assert!(equal >= 190, "{equal}");
+}
+
+#[test]
+fn cart_script_lists_lines() {
+    let page: crate::pages::render::own::cart::CartPage = serde_json::from_value(
+        serde_json::from_str::<Json>(include_str!("testdata/blocks_cart_cases.json")).unwrap()[0]["meta"]["cart"].clone(),
+    )
+    .unwrap();
+    let body = super::cart::script_body(Some(&page));
+    assert!(body.contains("[[\"0190a1b2-0000-7000-8000-000000000001\",5]]"), "{body}");
+    assert!(body.contains("That code is not valid."));
+    assert!(super::cart::script_body(None).is_empty());
+}
+
+#[test]
+fn cart_emi_line_only_where_a_summary_shows_it() {
+    let shown = serde_json::json!([{ "type": "BlocksMainCart", "props": { "content": [{ "type": "BlocksCartContents", "props": { "content": [{ "type": "BlocksCartSummary", "props": { "showEmi": true } }] } }] } }]);
+    let hidden = serde_json::json!([{ "type": "BlocksCartSummary", "props": { "showEmi": true, "_hidden": true } }]);
+    let off = serde_json::json!([{ "type": "BlocksCartSummary", "props": {} }]);
+    assert!(super::cart::shows_emi(shown.as_array().unwrap()));
+    assert!(!super::cart::shows_emi(hidden.as_array().unwrap()));
+    assert!(!super::cart::shows_emi(off.as_array().unwrap()));
+}

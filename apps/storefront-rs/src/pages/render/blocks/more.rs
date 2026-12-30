@@ -23,11 +23,6 @@ pub fn writer(kind: &str) -> Option<Writer> {
         "BlocksPredictiveSearch" => leaf(blocks_defaults!("BlocksPredictiveSearch")),
         "BlocksProductDescription" => leaf(blocks_defaults!("BlocksProductDescription")),
         "BlocksDeliveryEstimate" => leaf(blocks_defaults!("BlocksDeliveryEstimate")),
-        "BlocksCartLines" => leaf(blocks_defaults!("BlocksCartLines")),
-        "BlocksCartNote" => leaf(blocks_defaults!("BlocksCartNote")),
-        "BlocksCartSummary" => leaf(blocks_defaults!("BlocksCartSummary")),
-        "BlocksCheckoutButton" => leaf(blocks_defaults!("BlocksCheckoutButton")),
-        "BlocksFreeShipping" => leaf(blocks_defaults!("BlocksFreeShipping")),
         _ => None,
     }
 }
@@ -44,14 +39,6 @@ fn render(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
         "BlocksDeliveryEstimate" => {
             if cx.page.product.is_some() || cx.page.content.is_some_and(|c| c.product_page) {
                 delivery(p, out);
-            }
-        }
-        // The cart's blocks read the cart page's cart (`cartView`); elsewhere they draw nothing.
-        // The cart page itself (an empty cart; one with lines is handed back by the route) is not
-        // ported for them.
-        "BlocksCartLines" | "BlocksCartNote" | "BlocksCartSummary" | "BlocksCheckoutButton" | "BlocksFreeShipping" => {
-            if cx.page.content.is_none_or(|c| c.cart.is_some()) {
-                cx.skip(&format!("{kind}:cart-page"));
             }
         }
         _ => cx.skip(kind),
