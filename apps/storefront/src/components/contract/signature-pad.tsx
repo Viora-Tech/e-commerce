@@ -17,6 +17,8 @@ type SignaturePadProps = {
   help: string
   clearLabel: string
   error: string | null
+  /** The note's id (help or error under the box); one per page. */
+  noteId?: string
 }
 
 /** Where the finger is, in the signature box's own units. */
@@ -36,6 +38,7 @@ export default function SignaturePad({
   help,
   clearLabel,
   error,
+  noteId = 'contract-signature-note',
 }: SignaturePadProps) {
   // Hooks
   const drawing = useRef(false)
@@ -71,7 +74,7 @@ export default function SignaturePad({
       <svg
         role="img"
         aria-label={label}
-        aria-describedby="contract-signature-note"
+        aria-describedby={noteId}
         viewBox={`0 0 ${SIGNATURE_WIDTH} ${SIGNATURE_HEIGHT}`}
         className={`block aspect-[3/1] w-full cursor-crosshair touch-none rounded-ck border bg-ck-field text-ck-ink select-none ${error ? 'border-ck-danger' : 'border-ck-line-strong'}`}
         onPointerDown={handleDown}
@@ -89,7 +92,7 @@ export default function SignaturePad({
         />
       </svg>
       <p
-        id="contract-signature-note"
+        id={noteId}
         role={error ? 'alert' : undefined}
         className={`scroll-mb-48 text-[0.8125rem] ${error ? 'text-ck-danger' : 'text-ck-muted'}`}
       >

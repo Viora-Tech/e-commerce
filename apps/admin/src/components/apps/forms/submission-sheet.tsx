@@ -1,11 +1,17 @@
 'use client'
 
-import type { CustomFormField } from '@commerce/plugin-forms/types'
+import {
+  answerLine,
+  type CustomFormField,
+  isAgreement,
+  isSignature,
+} from '@commerce/plugin-forms/types'
 import { Download } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@commerce/ui/shadcn/sheet'
 import { toast } from 'sonner'
 import { saveFile } from '@/components/apps/gst-invoices/save-file'
+import SignatureDrawing from '@/components/contracts/signature-drawing'
 import { formsContent } from '@/data/forms'
 import { useCopy, useLocale } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
@@ -79,8 +85,27 @@ export default function SubmissionSheet({ fields, submission, onClose }: Submiss
                         ) : (
                           <span className="text-muted-foreground">{copy.blank}</span>
                         )
-                      ) : value ? (
-                        <span className="whitespace-pre-wrap break-words">{value}</span>
+                      ) : isAgreement(value) ? (
+                        <span className="flex flex-col gap-1">
+                          <span className="whitespace-pre-wrap break-words">{value.text}</span>
+                          <span className="text-caption text-muted-foreground">
+                            {copy.agreedAt(formatDateTime(value.at, locale))}
+                          </span>
+                        </span>
+                      ) : isSignature(value) ? (
+                        <span className="flex flex-col items-start gap-1">
+                          <span className="rounded-md border border-hairline bg-background p-2">
+                            <SignatureDrawing
+                              signature={value.strokes}
+                              label={copy.signature(value.name)}
+                            />
+                          </span>
+                          <span className="text-caption text-muted-foreground">
+                            {copy.signedBy(value.name, formatDateTime(value.at, locale))}
+                          </span>
+                        </span>
+                      ) : answerLine(value) ? (
+                        <span className="whitespace-pre-wrap break-words">{answerLine(value)}</span>
                       ) : (
                         <span className="text-muted-foreground">{copy.blank}</span>
                       )}

@@ -52,6 +52,9 @@ export default function CustomFormField({
     required: field.required === true,
   }
 
+  // An agreement and a signature have their own parts (custom-form-agreement / -signature).
+  if (field.type === 'agreement' || field.type === 'signature') return null
+
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className={CK_LABEL}>

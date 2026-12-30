@@ -2,7 +2,10 @@ import { CommerceError, insertOutboxEvent } from '@commerce/core'
 import type { StoreTx } from '@commerce/db'
 import { and, count, desc, eq, inArray, ne } from 'drizzle-orm'
 import {
+  AGREED,
+  agreementText,
   answerError,
+  answerLine,
   type CustomFormField,
   type CustomFormSettings,
   checkFormFile,
@@ -10,10 +13,14 @@ import {
   cleanSettings,
   FORM_LIMITS,
   fileLimits,
+  type FormAnswer,
   type FormStatus,
   formSlug,
   isEmail,
+  readSignature,
   type SubmissionFile,
+  signatureError,
+  signerNameKey,
   submitterOf,
 } from './custom-form-types'
 import { customForm, customFormSubmission } from './schema'
@@ -165,20 +172,23 @@ export async function deleteCustomForm(
 export type IncomingFile = { key: string; name: string; type: string; bytes: Uint8Array }
 
 export type SubmissionCheck =
-  | { ok: true; data: Record<string, string>; files: IncomingFile[] }
+  | { ok: true; data: Record<string, FormAnswer>; files: IncomingFile[] }
   | { ok: false; errors: Record<string, string> }
 
 /**
  * Checks a post against the form: every typed answer by its field's rules, files by type, size
- * and count, and answers to fields the form does not have are dropped.
+ * and count, and answers to fields the form does not have are dropped. A ticked agreement keeps
+ * its filled-in words and `now`; a signature its points, the typed name and `now`.
  */
 export function checkSubmission(
   fields: CustomFormField[],
   values: Record<string, string>,
   files: IncomingFile[],
+  now: Date = new Date(),
 ): SubmissionCheck {
   const errors: Record<string, string> = {}
-  const data: Record<string, string> = {}
+  const data: Record<string, FormAnswer> = {}
+  const at = now.toISOString()
   const kept: IncomingFile[] = []
   let total = 0
   for (const field of fields) {
@@ -192,6 +202,28 @@ export function checkSubmission(
         if (!check.ok) errors[field.key] = check.error
         total += f.bytes.byteLength
         kept.push(f)
+      }
+      continue
+    }
+    if (field.type === 'signature') {
+      const name = values[signerNameKey(field.key)]
+      const err = signatureError(field, values[field.key], name)
+      const strokes = readSignature(values[field.key])
+      if (err) errors[field.key] = err
+      else if (strokes && strokes !== 'bad') {
+        data[field.key] = {
+          name: (name ?? '').trim().slice(0, FORM_LIMITS.signerName),
+          strokes,
+          at,
+        }
+      }
+      continue
+    }
+    if (field.type === 'agreement') {
+      const err = answerError(field, values[field.key] ?? '')
+      if (err) errors[field.key] = err
+      else if ((values[field.key] ?? '').trim() === AGREED) {
+        data[field.key] = { agreed: true, text: agreementText(field, fields, values), at }
       }
       continue
     }
@@ -221,7 +253,7 @@ export async function saveSubmission(
   tx: StoreTx,
   storeId: string,
   form: Pick<CustomFormRow, 'id' | 'fields'>,
-  input: { data: Record<string, string>; files: IncomingFile[]; ip: string },
+  input: { data: Record<string, FormAnswer>; files: IncomingFile[]; ip: string },
   storage: FormFileStorage | null,
 ): Promise<string> {
   if (input.files.length > 0 && !storage) throw new Error('no file storage for this store')
@@ -298,7 +330,10 @@ const csvCell = (v: string) => {
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 
-/** All of a form's submissions as CSV: one column per field (files by name), then the date. */
+/**
+ * All of a form's submissions as CSV: one column per field (files by name, "Agreed at <time>",
+ * "Signed by <name> at <time>"), then the date.
+ */
 export function submissionsCsv(fields: CustomFormField[], rows: SubmissionRow[]): string {
   const head = [...fields.map((f) => f.label), 'Submitted at']
   const lines = rows.map((r) => [
@@ -308,7 +343,7 @@ export function submissionsCsv(fields: CustomFormField[], rows: SubmissionRow[])
             .filter((x) => x.key === f.key)
             .map((x) => x.filename)
             .join('; ')
-        : (r.data[f.key] ?? ''),
+        : answerLine(r.data[f.key]),
     ),
     r.createdAt.toISOString(),
   ])
@@ -325,7 +360,7 @@ export function submissionText(fields: CustomFormField[], row: SubmissionRow): s
       const value =
         f.type === 'file'
           ? fileNames(row.files.filter((x) => x.key === f.key).map((x) => x.filename))
-          : (row.data[f.key] ?? '')
+          : answerLine(row.data[f.key])
       return value ? `${f.label}: ${value}` : ''
     })
     .filter(Boolean)
