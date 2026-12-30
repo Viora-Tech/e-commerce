@@ -363,6 +363,11 @@ add('unbox', one('KitUnbox', { length: 9 }, [text('Before'), one('KitUnboxBox', 
 add('unbox-plain', one('KitUnbox', { length: 0 }, [one('KitUnboxBox', { id: 'ub2', ribbon: false, tag: '' }, [])]))
 add('product-none', one('KitProduct', { productHandle: '', resolved: null }, [text('x')]))
 add('product-picture-alone', one('KitProductPicture', {}))
+add('trust-alone', one('KitProductTrust', {}))
+add('trust-alone-ask', one('KitProductTrust', { tiles: [{ icon: 'truck', label: 'Ships today' }, { icon: 'payment', label: 'Secure & "safe"' }], askLabel: 'Ask', askNumber: '98765', askMessage: 'About [product]:' }))
+add('trust-alone-empty', one('KitProductTrust', { tiles: [], askLabel: '' }))
+add('folds-alone', one('KitProductFolds', {}))
+add('folds-alone-rows', one('KitProductFolds', { rows: [{ title: 'Care & use', field: 'care', text: '<p>Wipe <em>gently</em> & dry</p>' }, { title: '', field: '', text: '<p>No title</p>' }, { title: 'Specification', field: 'specification', text: '' }], specLines: 'weight | Weight' }))
 add('product-link-alone', one('KitProductLink', {}))
 const gridCard = one('BlocksProductCard', { id: 'gc', gap: 0, even: true, boxed: true, ratio: 'square', layout: 'below', radius: 'theme', productHandle: '' }, [
   one('BlocksCardImage', { id: 'gci' }),
@@ -392,6 +397,7 @@ const looks: [string, Item[]][] = [
   ['portrait', [leaf('BlocksProductGallery', { ratio: 'portrait', framed: true, zoom: false }), leaf('BlocksVariantPicker', { look: 'swatches' }), leaf('BlocksBuyButtons', { addStyle: 'default' }), leaf('BlocksProductShare', { label: 'Tell <friends>', plain: false, padding: { top: 8, bottom: 0, left: 0, right: 0 } })]],
   ['dropdown', [leaf('BlocksVariantPicker', { look: 'dropdown' }), leaf('BlocksBuyButtons', { addStyle: 'outline', showBuyNow: true })]],
   ['stock', [leaf('KitProductStock', {}), leaf('KitProductStock', { threshold: 3 }), leaf('KitProductStock', { threshold: 'x' }), leaf('KitProductEmi', {}), leaf('KitProductUpi', { note: 'Save <more>' }), leaf('KitProductSpecs', {}), leaf('BlocksVariantPicker', {})]],
+  ['trust', [leaf('KitProductTrust', {}), leaf('KitProductTrust', { tiles: [{ icon: 'truck', label: 'Ships within 2 days' }, { icon: 'nope', label: 'Dispatch & "care"' }, { icon: 'guaranteed', label: ' ' }], askLabel: 'Ask <us>', askNumber: '+91 98765 43210', askMessage: 'Hi about [product] & more' }), leaf('KitProductFolds', {}), leaf('KitProductFolds', { rows: [{ title: 'Specification', field: 'specification', text: '<p>Spec & "words"</p>' }, { title: 'Care', field: 'care', text: '<p>Wipe <strong>gently</strong></p>' }, { title: 'Empty', field: '', text: '' }], policies: false })]],
   ['pieces', [leaf('KitProductPicture', {}), leaf('KitProductPicture', { ratio: 'wide', ground: false, second: false }), leaf('KitProductLink', { variant: 'raised', phoneFull: true }), leaf('KitProductLink', { label: '' })]],
 ]
 for (const [name, kids] of looks)

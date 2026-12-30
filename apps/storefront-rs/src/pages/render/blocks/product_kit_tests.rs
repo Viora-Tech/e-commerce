@@ -63,10 +63,10 @@ fn draws_in_the_products_scope() {
 fn hands_back_what_it_cannot_draw() {
     // The Back in stock app's form in place of sold out buttons.
     assert_eq!(render(&item(), &content(true)).1, vec!["blocks:BlocksBuyButtons:notify"]);
-    // Blocks that read what only the product page has.
+    // Looks with their own page script.
     let mut it = item();
-    it["props"]["content"] = json!([{ "type": "KitProductTrust", "props": { "id": "u" } }, { "type": "BlocksProductGallery", "props": { "id": "g", "lit": true } }]);
-    assert_eq!(render(&it, &content(false)).1, vec!["blocks:KitProduct:KitProductTrust", "blocks:KitProduct:BlocksProductGallery"]);
+    it["props"]["content"] = json!([{ "type": "BlocksVariantPicker", "props": { "id": "u", "look": "soft" } }, { "type": "BlocksProductGallery", "props": { "id": "g", "lit": true } }]);
+    assert_eq!(render(&it, &content(false)).1, vec!["blocks:KitProduct:BlocksVariantPicker", "blocks:KitProduct:BlocksProductGallery"]);
     // Found but not loaded.
     assert_eq!(render(&item(), &Content::default()).1, vec!["blocks:KitProduct:product"]);
 }
