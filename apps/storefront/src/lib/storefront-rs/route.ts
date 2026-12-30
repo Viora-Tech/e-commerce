@@ -57,16 +57,16 @@ export type RustRouteInput = {
   /** `STOREFRONT_RS_PAGES`: page kinds Rust draws (empty: pages stay on Next). */
   pageKinds?: ReadonlySet<string>
   /**
-   * The market's subfolder (`/en-us`). Pages go to Rust there too: it draws a Blocks theme's
-   * product and collection pages in the market and hands the rest back (`market`).
+   * The market's subfolder (`/en-us`). Pages go to Rust there too: it draws them in the market
+   * (an imported theme's links moved under the subfolder) or hands them back with its reason.
    */
   marketPrefix?: string
 }
 
 /**
  * Whether this is a page Rust is asked to draw (`STOREFRONT_RS_PAGES`). Rust answers 404 with
- * `x-plain-skip-reason` for anything it cannot draw whole (an own section, an app embed, an
- * imported theme in a subfolder market...), and the forward route then hands the request to
+ * `x-plain-skip-reason` for anything it cannot draw whole (an own section, an app embed, a
+ * cart with lines in a subfolder market...), and the forward route then hands the request to
  * Next's React page.
  */
 export function isRustPage(pathname: string, kinds: ReadonlySet<string> | undefined): boolean {

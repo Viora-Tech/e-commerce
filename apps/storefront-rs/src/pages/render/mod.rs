@@ -454,7 +454,11 @@ struct Group<'a> {
 /// `renderLiquidSections` for one template: each Liquid section placed, rendered until its data
 /// is all there, and passed through the same steps as on Next.
 #[allow(clippy::too_many_arguments)]
-async fn render_group(page: &Arc<PageRender>, fill: &CacheFill<'_>, g: &Group<'_>, nonce: &str, cookie_label: &str, buy_box: Option<&str>, own: &HashMap<usize, String>, base: usize) -> Vec<Placed> {
+/// `prefix`: the Liquid market's subfolder (`/ae`, '' for none): each theme section's links move
+/// under it last (`finish` → `withMarketPrefix`); our own sections keep theirs (`MarketLinks`
+/// moves them in the browser, as on React's page).
+#[allow(clippy::too_many_arguments)]
+async fn render_group(page: &Arc<PageRender>, fill: &CacheFill<'_>, g: &Group<'_>, nonce: &str, cookie_label: &str, buy_box: Option<&str>, own: &HashMap<usize, String>, base: usize, prefix: &str) -> Vec<Placed> {
     let location = match g.key {
         "header" => "header-group",
         "footer" => "footer-group",
@@ -508,6 +512,9 @@ async fn render_group(page: &Arc<PageRender>, fill: &CacheFill<'_>, g: &Group<'_
         let kind = item.pointer("/props/sectionType").and_then(Json::as_str).unwrap_or("");
         if kind == "footer" && item.pointer(&format!("/props/{}", "_cookieSettingsLink")) != Some(&Json::Bool(false)) {
             placed = html::with_cookie_settings_link(&placed, cookie_label);
+        }
+        if !prefix.is_empty() {
+            placed = market_links::with_market_prefix(&placed, prefix);
         }
         out.push(Placed { tag, id, class, html: placed, raw: false });
     }
@@ -598,9 +605,9 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections);
     let Some(template_key) = kind.template_key().or(no_template.then_some("page")) else { return Ok(Err("own-section")) };
     // A market needs Next's market headers. One with a single country and language has no Liquid
-    // market (`liquidMarketFor`'s NO_MARKET) but still prices in its currency. A subfolder market
-    // (`/ae`, `x-market-prefix`) is drawn on the Blocks theme only (`render_in` hands an imported
-    // theme's page back).
+    // market (`liquidMarketFor`'s NO_MARKET) but still prices in its currency. In a subfolder market
+    // (`/ae`, `x-market-prefix`) an imported theme's links move under the prefix (`render_group`,
+    // the layout's parts) and our own blocks' links move in the browser (`MarketLinks`).
     let market: Option<LiquidMarket> = match req.market {
         None => None,
         Some(_) => match market_from_headers(|k| header_str(req.headers, k).map(str::to_string)) {
@@ -746,10 +753,6 @@ async fn render_in(
         if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search) {
             return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
         }
-    } else if !market_prefix(req).is_empty() {
-        // An imported theme's page in a subfolder market: Next's (its HTML links are not moved
-        // under the prefix here yet).
-        return Ok(Err("market"));
     }
     // An imported theme, else one of our own one-file section themes (`crate::jinja::store`).
     let bundle = match load_theme_bundle(&***client, theme_id).await? {
@@ -1419,13 +1422,15 @@ async fn render_in(
         let h = match &cart_page {
             // The lines, then their script (`own::cart::island`), as the search page adds its own.
             Some(c) => format!("{}<script nonce=\"{}\">{}</script>", own::cart::html(c), document::escape_html(&nonce), own::cart::island(c)),
-            None => own::cart::empty_html("/collections"),
+            // `marketPath(prefix, '/collections')`: the way back stays in the market.
+            None => own::cart::empty_html(&market_path(market_prefix(req), "/collections")),
         };
         own_html.insert(i, h);
     }
-    let mut main = render_group(&page, &fill, &groups[0], &nonce, cookie_label, box_html.as_deref(), &own_html, 0).await;
-    let mut header_html = render_group(&page, &fill, &groups[1], &nonce, cookie_label, None, &own_html, 1_000_000).await;
-    let mut footer_html = render_group(&page, &fill, &groups[2], &nonce, cookie_label, None, &own_html, 2_000_000).await;
+    let liquid_prefix = market.as_ref().map(|m| m.prefix.as_str()).unwrap_or("");
+    let mut main = render_group(&page, &fill, &groups[0], &nonce, cookie_label, box_html.as_deref(), &own_html, 0, liquid_prefix).await;
+    let mut header_html = render_group(&page, &fill, &groups[1], &nonce, cookie_label, None, &own_html, 1_000_000, liquid_prefix).await;
+    let mut footer_html = render_group(&page, &fill, &groups[2], &nonce, cookie_label, None, &own_html, 2_000_000, liquid_prefix).await;
     let mut product_seo = match &buy_box {
         Some(b) => Some(main_product::seo::product_seo(tx, req.store, req.origin, &store.name, b).await?),
         None => None,
@@ -1548,6 +1553,23 @@ async fn render_in(
     } else {
         None
     };
+    // Every loader's canonical moves under the subfolder (`marketCanonical`); a Blocks listing's
+    // and the product's already did above.
+    let moved = |c: String| if c.is_empty() { c } else { market_path(prefix, &c) };
+    let own_page = own_page.map(|mut o| {
+        o.canonical = moved(o.canonical);
+        o
+    });
+    let blog_seo = blog_page.map(|b| {
+        let mut seo = b.seo;
+        seo.canonical = moved(seo.canonical);
+        seo
+    });
+    let collection_seo = collection_page.map(|c| {
+        let mut seo = c.seo;
+        seo.canonical = moved(seo.canonical);
+        seo
+    });
     let doc = document::Document {
         kind: &kind,
         store_name: &store.name,
@@ -1583,10 +1605,11 @@ async fn render_in(
         home: home_facts,
         page_no,
         own_css: own::css(own_pieces),
-        blog: blog_page.map(|b| b.seo),
-        collection: collection_page.map(|c| c.seo).or(blocks_listing.map(|b| b.seo)),
+        blog: blog_seo,
+        collection: collection_seo.or(blocks_listing.map(|b| b.seo)),
         own_page,
         blocks: blocks_parts,
+        market_prefix: prefix,
     };
     let body = doc.html();
 
