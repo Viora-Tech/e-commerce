@@ -6,13 +6,17 @@ import { writeCartId } from '../cart-cookie'
 import { askRustAction, rustCartIdOf } from './action'
 import { rustEnv } from './state'
 
-/** The theme actions the Rust server does while `STOREFRONT_RS_ACTIONS` names `cart`. */
+/**
+ * The theme actions the Rust server does while `STOREFRONT_RS_ACTIONS` names `cart`, and the
+ * product page's PIN code check (`theme/delivery`) while it names `delivery`.
+ */
 type RustCartAction =
   | 'theme/cart-add'
   | 'theme/break-add'
   | 'theme/buy-now'
   | 'theme/break-buy-now'
   | 'theme/cart'
+  | 'theme/delivery'
 
 /** The ones that put something in the shopper's own cart (cached pages show the old one). */
 const ADDS: ReadonlySet<RustCartAction> = new Set(['theme/cart-add', 'theme/break-add'])
@@ -28,7 +32,7 @@ export async function cartActionFromRust(
   action: RustCartAction,
 ): Promise<Response | null> {
   const { url, timeoutMs, actions } = rustEnv()
-  if (!url || !actions.has('cart')) return null
+  if (!url || !actions.has(action === 'theme/delivery' ? 'delivery' : 'cart')) return null
   const h = await headers()
   const method = action === 'theme/cart' ? 'GET' : 'POST'
   // Read a copy: when Rust hands it back, Next's own route reads the original body.
