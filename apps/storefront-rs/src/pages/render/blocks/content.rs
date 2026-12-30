@@ -105,6 +105,12 @@ pub struct Content {
     pub chosen: HashMap<String, crate::pages::render::main_product::load::Loaded>,
     /// The Back in stock app is on: a Product block's sold out buttons would hold its form.
     pub notify_app: bool,
+    /// The page is a product page (`metadata.product` is set): a Product grid's related,
+    /// recommended and closest products are the product page's, not the store's.
+    pub product_page: bool,
+    /// The shopper's recently viewed handles, newest first (`parseRecentlyViewed` of the
+    /// `recently_viewed` cookie).
+    pub recent: Vec<String>,
 }
 
 /// `BlocksCartView` of an empty cart: no lines, nothing counted, so nothing else is read.

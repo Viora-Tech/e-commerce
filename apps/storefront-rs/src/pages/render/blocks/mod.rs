@@ -56,6 +56,9 @@ pub mod product_parts;
 pub mod product_script;
 pub mod scheme;
 pub mod search;
+pub mod sections;
+#[cfg(test)]
+mod sections_tests;
 
 use html::{esc, leaf_box, Style};
 use serde_json::Value as Json;
@@ -209,7 +212,7 @@ pub struct Writer {
 }
 
 fn writer(kind: &str) -> Option<Writer> {
-    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind)).or_else(|| content_kit::writer(kind)).or_else(|| cart::writer(kind)).or_else(|| search::writer(kind)).or_else(|| home::writer(kind)).or_else(|| kit_reviews::writer(kind)).or_else(|| kit_orbit::writer(kind))
+    layout::writer(kind).or_else(|| card::writer(kind)).or_else(|| browse::writer(kind)).or_else(|| header::writer(kind)).or_else(|| footer::writer(kind)).or_else(|| product::writer(kind)).or_else(|| product_below::writer(kind)).or_else(|| content::writer(kind)).or_else(|| content_kit::writer(kind)).or_else(|| cart::writer(kind)).or_else(|| search::writer(kind)).or_else(|| home::writer(kind)).or_else(|| kit_reviews::writer(kind)).or_else(|| kit_orbit::writer(kind)).or_else(|| sections::writer(kind))
 }
 
 /// `isHiddenBlock`.
@@ -462,6 +465,7 @@ pub fn document_parts(
     }
     scripts.push(content_kit::script_body(&[template_items]));
     scripts.push(home_script::script_body(&[template_items]));
+    scripts.push(sections::script_body(&[template_items, header_items, footer_items]));
     scripts.push(product_kit::script_body(&[template_items], content));
     scripts.push(header::script(&client));
     scripts.push(footer::script_body(&[header_items, footer_items]));

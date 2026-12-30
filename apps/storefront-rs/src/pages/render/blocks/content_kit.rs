@@ -48,7 +48,7 @@ fn render(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
         "KitForm" => form(p, cx, out),
         "KitFormField" => form_field(p, cx, out),
         "KitStat" => stat(p, out),
-        "BlocksCollectionCard" => collection_card(p, cx),
+        "BlocksCollectionCard" => collection_card(p, cx, out),
         _ => cx.skip(kind),
     }
 }
@@ -432,15 +432,71 @@ fn form_field(p: &Props, _cx: Cx<'_>, out: &mut String) {
 
 // ---- Collection card ----
 
-/// `BlocksCollectionCard` (`sections/blocks-theme-commerce.tsx`): with no collection chosen and
-/// no "Nth collection" fallback it resolves to none and draws nothing on the shop (the collection
-/// template's "You might also like" cards). A chosen one is not ported yet: handed back.
-fn collection_card(p: &Props, cx: Cx<'_>) {
+/// `BlocksCollectionCard` (`sections/blocks-theme-commerce.tsx` over `blocks-collection-card.tsx`):
+/// its collection (`resolved`, loaded with the page's blocks in `home_data.rs`), the chosen one or
+/// the store's Nth; none found draws nothing on the shop.
+fn collection_card(p: &Props, cx: Cx<'_>, out: &mut String) {
     let handle = s(p, "collectionHandle").map(str::trim).unwrap_or("");
-    let nth = p.get("fallback").and_then(Json::as_f64).map(f64::round).unwrap_or(0.0);
-    if !handle.is_empty() || nth > 0.0 {
-        cx.skip("BlocksCollectionCard:collection");
+    let nth = p.get("fallback").and_then(Json::as_f64).map(|f| (f + 0.5).floor()).unwrap_or(0.0);
+    let Some(resolved) = p.get("resolved") else {
+        if !handle.is_empty() || nth > 0.0 {
+            cx.skip("BlocksCollectionCard:collection");
+        }
+        return;
+    };
+    let Some(c) = resolved.as_object() else { return };
+    const MEDIA: &str = "relative w-full overflow-hidden rounded-(--radius) bg-(--muted) [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover [&_img]:transition-transform [&_img]:duration-500 group-hover/card:[&_img]:scale-[1.03]";
+    const TITLE: &str = "text-base font-medium group-hover/card:underline underline-offset-4";
+    const COUNT: &str = "text-xs opacity-75";
+    let ratio = match s(p, "ratio") {
+        Some("square") => "aspect-square",
+        Some("landscape") => "aspect-[4/3]",
+        Some("tall") => "aspect-[2/3]",
+        _ => "aspect-[4/5]",
+    };
+    let title = c.get("title").and_then(Json::as_str).unwrap_or("");
+    let count = (p.get("showCount") != Some(&Json::Bool(false))).then(|| {
+        let n = c.get("productCount").and_then(Json::as_f64).unwrap_or(0.0);
+        format!("{} {}", super::html::num(n), if n == 1.0 { "product" } else { "products" })
+    });
+    let picture = match c.get("imageUrl").and_then(Json::as_str).filter(|u| !u.is_empty()) {
+        Some(url) => {
+            let img = super::home::Pic { url, variants: c.get("imageVariants").and_then(Json::as_object), thumbhash: None, width: None };
+            let o = super::home::PicOpts { alt: "", fill: true, sizes: Some("(min-width: 48rem) 50vw, 100vw"), ..Default::default() };
+            super::home::picture(&img, &o).unwrap_or_default()
+        }
+        None => format!("<div class=\"{}\">{}</div>", esc("absolute inset-0 flex items-center justify-center text-(--muted-foreground) [&_svg]:size-12"), super::card::IMAGE_PLACEHOLDER),
+    };
+    let href = format!("/collections/{}", c.get("handle").and_then(Json::as_str).unwrap_or(""));
+    out.push_str("<div class=\"w-full\">");
+    if s(p, "textPosition") == Some("overlay") {
+        out.push_str(&format!(
+            "<a href=\"{}\" data-slot=\"collection-card\" class=\"{}\"><div class=\"{}\">{picture}</div><span class=\"{}\"></span><span class=\"{}\"><span class=\"{}\">{}</span>",
+            esc(&href),
+            esc(&format!("group/card relative block min-w-0 overflow-hidden rounded-(--radius) no-underline {ratio}")),
+            esc(&format!("{MEDIA} h-full")),
+            esc("pointer-events-none absolute inset-0 bg-linear-to-t from-black/60 via-black/10 to-transparent"),
+            esc("absolute inset-x-0 bottom-0 flex flex-col gap-0.5 p-4 text-white"),
+            esc(TITLE),
+            esc(title)
+        ));
+        if let Some(n) = &count {
+            out.push_str(&format!("<span class=\"{COUNT}\">{}</span>", esc(n)));
+        }
+        out.push_str("</span></a></div>");
+        return;
     }
+    out.push_str(&format!(
+        "<a href=\"{}\" data-slot=\"collection-card\" class=\"group/card flex min-w-0 flex-col gap-3 text-(--foreground) no-underline\"><div class=\"{}\">{picture}</div><span class=\"flex min-w-0 flex-col gap-1\"><span class=\"{}\">{}</span>",
+        esc(&href),
+        esc(&format!("{MEDIA} {ratio}")),
+        esc(TITLE),
+        esc(title)
+    ));
+    if let Some(n) = &count {
+        out.push_str(&format!("<span class=\"{}\">{}</span>", esc(&format!("{COUNT} text-(--muted-foreground)")), esc(n)));
+    }
+    out.push_str("</span></a></div>");
 }
 
 // ---- Stat ----

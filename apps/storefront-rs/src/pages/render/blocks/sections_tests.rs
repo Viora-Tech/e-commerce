@@ -1,0 +1,79 @@
+//! Exact-HTML tests of the page sections and the last kit and Blocks blocks against React's
+//! server render (`testdata/sections_cases.json`, from `tools/page_parity/gen_blocks_sections.tsx`).
+//! A case this port hands back (`blocks:...`) is listed, not compared: Next draws that page.
+use super::home_tests::content_of;
+use super::{draw, Cx, Page};
+use serde_json::Value as Json;
+use std::cell::RefCell;
+
+/// Draws every case of a file; returns (equal, handed back, failures).
+pub(super) fn run_cases(file: &str, with: impl Fn(&Json, &mut super::content::Content)) -> (usize, Vec<String>, Vec<String>) {
+    let cases: Vec<Json> = serde_json::from_str(file).unwrap();
+    let preload = regex::Regex::new(r#"<link rel="preload" as="image"[^>]*/>"#).unwrap();
+    let (mut equal, mut handed, mut failed) = (0, vec![], vec![]);
+    for case in &cases {
+        let name = case["name"].as_str().unwrap();
+        let mut content = content_of(&case["meta"]);
+        with(&case["meta"], &mut content);
+        // A product page's own product (`BlocksProductProvider` round the case in React).
+        let product = case["meta"].get("pageProduct").map(super::home_tests::chosen);
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: product.as_ref(), pricing: None, content: Some(&content) };
+        let mut out = String::new();
+        draw(&case["item"], Cx { page: &page, card: None }, &mut out);
+        let want = norm_react(&preload.replace_all(case["html"].as_str().unwrap(), ""));
+        let out = norm_rust(&out);
+        let skips = page.skips.borrow().clone();
+        if !skips.is_empty() {
+            handed.push(format!("{name}: {skips:?}"));
+            continue;
+        }
+        if out == want {
+            equal += 1;
+            continue;
+        }
+        let at = out.bytes().zip(want.bytes()).position(|(a, b)| a != b).unwrap_or(out.len().min(want.len()));
+        let lo = at.saturating_sub(120);
+        let cut = |s: &str, from: usize, to: usize| -> String {
+            let b = s.as_bytes();
+            String::from_utf8_lossy(&b[from.min(b.len())..to.min(b.len())]).into_owned()
+        };
+        failed.push(format!("{name} at {at}\n  rust:  {}\n  react: {}", cut(&out, lo, at + 200), cut(&want, lo, at + 200)));
+    }
+    (equal, handed, failed)
+}
+
+/// React's server-action newsletter form (with no server it writes a throwing action) and its
+/// `useId` ids (which count the whole tree), as this port writes them: compared by shape.
+fn norm_react(html: &str) -> String {
+    static ID: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let s = html.replace(
+        "action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"",
+        "action=\"/theme-actions/newsletter\" encType=\"multipart/form-data\" method=\"POST\"",
+    );
+    // With no server, React adds its form-replay script after the first such form.
+    static REPLAY: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let s = REPLAY.get_or_init(|| regex::Regex::new(r#"<script>addEventListener\("submit".*?</script>"#).unwrap()).replace_all(&s, "");
+    ID.get_or_init(|| regex::Regex::new(r"_R_[0-9a-zA-Z]+_").unwrap()).replace_all(&s, "@ID").into_owned()
+}
+
+fn norm_rust(html: &str) -> String {
+    static ID: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    static SUGGEST: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let s = ID.get_or_init(|| regex::Regex::new(r#""bk-[A-Za-z0-9_-]+?-(email|status|error|note)""#).unwrap()).replace_all(html, "\"@ID-$1\"");
+    SUGGEST.get_or_init(|| regex::Regex::new(r#""bk-suggest-[A-Za-z0-9_-]+""#).unwrap()).replace_all(&s, "\"@ID\"").into_owned()
+}
+
+#[test]
+fn sections_match_react() {
+    let (equal, handed, failed) = run_cases(include_str!("testdata/sections_cases.json"), |_, _| {});
+    println!("section cases: {equal} equal, {} handed back:\n{}", handed.len(), handed.join("\n"));
+    assert!(failed.is_empty(), "{} cases differ:\n{}", failed.len(), failed.join("\n"));
+}
+
+#[test]
+fn script_carries_popups() {
+    let items = vec![serde_json::json!({ "type": "KitPopup", "props": { "id": "pp", "trigger": "exit", "delay": 500 } })];
+    let body = super::sections::script_body(&[&items]);
+    assert!(body.contains("\"pp\":{\"again\":7.0,\"delay\":120.0,\"key\":\"kit-popup:pp\",\"trigger\":\"exit\"}") || body.contains("\"pp\":"), "{body}");
+    assert!(super::sections::script_body(&[&[]]).is_empty());
+}

@@ -8,7 +8,7 @@ use super::{draw, CardProduct, Cx, Media, Page};
 use serde_json::Value as Json;
 use std::cell::RefCell;
 
-fn content_of(meta: &Json) -> Content {
+pub(super) fn content_of(meta: &Json) -> Content {
     let mut c = Content::default();
     for (id, props) in meta.get("inject").and_then(Json::as_object).into_iter().flatten() {
         if let Some(p) = props.as_object() {
@@ -58,7 +58,7 @@ pub(super) fn chosen(product: &Json) -> crate::pages::render::main_product::load
         rating: None,
         reviews: vec![],
         product_id: uuid::Uuid::default(),
-        description: String::new(),
+        description: product.get("description").filter(|d| !d.is_null()).map(|d| d.to_string()).unwrap_or_default(),
         seo_title: None,
         seo_description: None,
         ld: vec![],

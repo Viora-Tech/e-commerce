@@ -279,7 +279,7 @@ fn pic_or_skip(img: &Pic, o: &PicOpts, cx: Cx<'_>, why: &str) -> String {
 }
 
 /// `sizedCopy(image, width)`: the WebP copy at least `width` wide, else the widest, else the file.
-fn sized_copy(image: Option<&Json>, width: f64) -> String {
+pub(super) fn sized_copy(image: Option<&Json>, width: f64) -> String {
     let url = image.and_then(|i| i.get("url")).and_then(Json::as_str).unwrap_or("");
     let variants = image.and_then(|i| i.get("variants")).and_then(Json::as_object);
     let mut widths: Vec<f64> = variants.map(|v| v.keys().map(|k| if k.trim().is_empty() { 0.0 } else { k.trim().parse::<f64>().unwrap_or(f64::NAN) }).filter(|w| w.is_finite()).collect()).unwrap_or_default();
