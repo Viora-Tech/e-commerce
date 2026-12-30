@@ -8,6 +8,7 @@ import CheckoutBrand from '@/components/checkout/checkout-brand'
 import DocumentStyles from '@/components/theme/document-styles'
 import { customFormContent } from '@/data/custom-form'
 import { withThemeLogo } from '@/lib/checkout-look'
+import { liveLiquidFaviconUrl } from '@/lib/inbox-logo'
 import { themeFontVariables } from '@/lib/fonts'
 import { MARKET_HEADERS } from '@/lib/markets'
 import { inStore } from '@/lib/store-context'
@@ -43,6 +44,8 @@ export default async function CustomFormLayout({ children, params }: Props) {
     checkout: await storeCheckoutLook({ tx, storeId }),
   }))
   const look = await withThemeLogo(storeId, checkout)
+  // Our themes keep the favicon in theme.brand; an imported Shopify theme in its own settings.
+  const favicon = theme.brand.favicon?.url ?? (await liveLiquidFaviconUrl(storeId))
   const locale = (await headers()).get(MARKET_HEADERS.locale)
   const mode = resolveThemeMode((await cookies()).get(THEME_COOKIE)?.value, theme.darkMode)
 
@@ -58,7 +61,7 @@ export default async function CustomFormLayout({ children, params }: Props) {
         <DocumentStyles page="form" />
         {/* biome-ignore lint/security/noDangerouslySetInnerHtml: CSS is built only from ThemeSchema-validated hex colours, numbers and enums; no free-form user string reaches it. */}
         <style dangerouslySetInnerHTML={{ __html: themeToCss(theme) }} />
-        {theme.brand.favicon ? <link rel="icon" href={theme.brand.favicon.url} /> : null}
+        {favicon ? <link rel="icon" href={favicon} /> : null}
       </head>
       <body>
         <div

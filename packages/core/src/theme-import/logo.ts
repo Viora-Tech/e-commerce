@@ -70,3 +70,22 @@ function themeLogos(
   }
   return found
 }
+
+/**
+ * The favicon an imported theme keeps in its settings (`settings_data.json`, usually `favicon`),
+ * or null. Pages drawn outside the theme (forms, checkout) use it when `theme.brand` has none.
+ */
+export function liquidThemeFaviconUrl(
+  bundle: Pick<ThemeBundle, 'settings' | 'settingsSchema'>,
+): string | null {
+  const direct = urlOf(bundle.settings.favicon)
+  if (direct) return direct
+  for (const group of bundle.settingsSchema) {
+    for (const s of group.settings ?? []) {
+      if (s.type !== 'image_picker' || typeof s.id !== 'string' || !/favicon/i.test(s.id)) continue
+      const url = urlOf(bundle.settings[s.id])
+      if (url) return url
+    }
+  }
+  return null
+}
