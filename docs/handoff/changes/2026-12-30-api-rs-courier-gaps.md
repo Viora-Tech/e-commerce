@@ -78,3 +78,7 @@ Manifest (`shipments.createManifest`) and pickups were already in Rust (couriers
 - RapidShyp's AWB move at booking (`awbChangedFrom`) could not be made on the fake; only the note's
   words are proven.
 - No TS type check of `gen.ts` (it is not in a tsconfig project).
+
+## Follow-up (main session, 31 Dec)
+
+- Xpressbees, Ekart, Shadowfax and India Post have no booking fixtures yet, so for them the Delivery options app, a saved route and an insured parcel still hand back to Next (`PROVEN_ROUTED` in `courier_book.rs`). Plain bookings with them stay in Rust as before. `cargo test --bin api-rs`: 386 passed.

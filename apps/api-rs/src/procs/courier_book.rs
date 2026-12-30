@@ -56,6 +56,10 @@ const ASSUMED_WEIGHT_GRAMS: i64 = 500;
 /// Couriers whose `createShipment` answer [`book`] can take whole.
 const BOOKABLE: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway", "xpressbees", "ekart", "shadowfax", "india-post"];
 
+/// Couriers whose booking with the Delivery options app, a saved route or insurance is proven
+/// byte-equal to TS (tools/courier_book_fixtures). Others still hand those bookings back.
+const PROVEN_ROUTED: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway"];
+
 /// `AGGREGATOR_PROVIDERS`.
 const AGGREGATORS: &[&str] = &["shiprocket", "rapidshyp", "shipway"];
 
@@ -605,6 +609,13 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     if !BOOKABLE.contains(&provider.id()) || provider.has("cancelSavedOrder") {
         return Err(back(format!("createShipment: booking with {} not taken in api-rs", provider.id())).into());
     }
+    let proven = PROVEN_ROUTED.contains(&provider.id());
+    if !proven && super::kit::installed(ctx).await?.iter().any(|a| a == "delivery-options") {
+        return Err(back("createShipment: Delivery options app installed (booking rules)").into());
+    }
+    if !proven && delivery.is_some() {
+        return Err(back("createShipment: a saved delivery route on the order").into());
+    }
     let ship_from = super::courier_shipfrom::ship_from_for(
         ctx,
         super::courier_shipfrom::ShipFromArgs {
@@ -683,6 +694,9 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     });
     let route_insured = delivery.as_ref().and_then(|d| d.get("insured")) == Some(&Value::Bool(true));
     let insured = asked.insured.unwrap_or((on_route && route_insured) || (threshold > 0.0 && value as f64 >= threshold));
+    if insured && !proven {
+        return Err(back("createShipment: insured parcel (insurance cost not in api-rs)").into());
+    }
     let carrier = match asked.carrier.as_deref().map(js_trim).filter(|c| !c.is_empty()) {
         Some(c) => Some(c.to_string()),
         None if on_route => match route.and_then(|r| r.get("carrier")) {
