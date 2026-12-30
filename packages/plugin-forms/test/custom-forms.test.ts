@@ -6,6 +6,7 @@ import {
   answerError,
   checkFormFile,
   cleanFields,
+  fileLimits,
   formSlug,
   keyFromLabel,
   submitterOf,
@@ -90,13 +91,42 @@ describe('form rules', () => {
     expect(answerError(f, 'nope')).toBe('email')
     expect(answerError(f, 'a@b.co')).toBeNull()
     expect(answerError({ key: 'u', label: 'U', type: 'url' }, 'javascript:alert(1)')).toBe('url')
-    expect(checkFormFile({ type: 'application/x-msdownload', size: 10 })).toEqual({
+    const eight = 8 * 1024 * 1024
+    expect(checkFormFile({ type: 'application/x-msdownload', size: 10 }, eight)).toEqual({
       ok: false,
       error: 'fileType',
     })
-    expect(checkFormFile({ type: 'application/pdf', size: 9 * 1024 * 1024 })).toEqual({
+    expect(checkFormFile({ type: 'application/pdf', size: 9 * 1024 * 1024 }, eight)).toEqual({
       ok: false,
       error: 'fileSize',
+    })
+  })
+
+  it('keeps a file field\'s own limits, within the caps', () => {
+    const [own, capped, plain] = cleanFields([
+      { label: 'Report', type: 'file', maxFiles: 5, maxFileMb: 15 },
+      { label: 'Big', type: 'file', maxFiles: 99, maxFileMb: '200' },
+      { label: 'Name', type: 'text', maxFiles: 5 },
+    ])
+    expect(own).toMatchObject({ maxFiles: 5, maxFileMb: 15 })
+    expect(fileLimits(own!)).toEqual({ files: 5, mb: 15, bytes: 15 * 1024 * 1024 })
+    expect(capped).toMatchObject({ maxFiles: 10, maxFileMb: 20 })
+    expect(plain).not.toHaveProperty('maxFiles')
+    expect(fileLimits({})).toEqual({ files: 3, mb: 8, bytes: 8 * 1024 * 1024 })
+  })
+
+  it('checks each file field against its own limits', () => {
+    const fields = cleanFields([{ label: 'Report', type: 'file', maxFiles: 1, maxFileMb: 2 }])
+    const pdf = (mb: number) => ({
+      key: 'report',
+      name: 'r.pdf',
+      type: 'application/pdf',
+      bytes: new Uint8Array(mb * 1024 * 1024),
+    })
+    expect(checkSubmission(fields, {}, [pdf(1)]).ok).toBe(true)
+    expect(checkSubmission(fields, {}, [pdf(3)])).toMatchObject({ errors: { report: 'fileSize' } })
+    expect(checkSubmission(fields, {}, [pdf(1), pdf(1)])).toMatchObject({
+      errors: { report: 'fileCount' },
     })
   })
 

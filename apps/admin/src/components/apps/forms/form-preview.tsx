@@ -1,6 +1,6 @@
 'use client'
 
-import { DEFAULT_SETTINGS } from '@commerce/plugin-forms/types'
+import { DEFAULT_SETTINGS, fileLimits } from '@commerce/plugin-forms/types'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
 import { Label } from '@commerce/ui/shadcn/label'
@@ -49,7 +49,7 @@ export default function FormPreview({ draft }: FormPreviewProps) {
                   id={id}
                   className="rounded-md border border-dashed border-line px-3 py-4 text-caption text-muted-foreground"
                 >
-                  {copy.fields.fileNote}
+                  {copy.fields.fileNote(fileLimits(f).files, fileLimits(f).mb)}
                 </div>
               ) : (
                 <Input

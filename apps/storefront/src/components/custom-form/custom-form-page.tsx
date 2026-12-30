@@ -5,6 +5,7 @@ import {
   checkFormFile,
   type CustomFormField as Field,
   FORM_LIMITS,
+  fileLimits,
 } from '@commerce/plugin-forms/types'
 import { type FormEvent, useState } from 'react'
 import { customFormContent } from '@/data/custom-form'
@@ -16,8 +17,15 @@ type CustomFormPageProps = { form: CustomFormView }
 
 type Errors = Record<string, string>
 
-const errorWords = (code: string): string =>
-  (customFormContent.errors as Record<string, string>)[code] ?? customFormContent.errors.failed
+const errorWords = (code: string, field?: Field): string => {
+  const words = customFormContent.errors
+  if (field?.type === 'file' && code === 'fileSize') return words.fileSizeOf(fileLimits(field).mb)
+  if (field?.type === 'file' && code === 'fileCount') {
+    return words.fileCountOf(fileLimits(field).files)
+  }
+  const plain = (words as Record<string, unknown>)[code]
+  return typeof plain === 'string' ? plain : words.failed
+}
 
 /** The browser's check before sending; the server checks everything again. */
 function localErrors(
@@ -31,8 +39,10 @@ function localErrors(
     if (f.type === 'file') {
       const mine = files[f.key] ?? []
       if (f.required && mine.length === 0) errors[f.key] = 'required'
+      const limit = fileLimits(f)
+      if (mine.length > limit.files) errors[f.key] = 'fileCount'
       for (const file of mine) {
-        const check = checkFormFile(file)
+        const check = checkFormFile(file, limit.bytes)
         if (!check.ok) errors[f.key] = check.error
         total += file.size
       }
@@ -41,7 +51,7 @@ function localErrors(
     const err = answerError(f, values[f.key] ?? '')
     if (err) errors[f.key] = err
   }
-  if (total > FORM_LIMITS.postBytes) errors._files = 'fileSize'
+  if (total > FORM_LIMITS.postBytes) errors._files = 'filesTotal'
   return errors
 }
 
@@ -61,7 +71,7 @@ export default function CustomFormPage({ form }: CustomFormPageProps) {
     const found = localErrors(form.fields, values, files)
     setErrors(found)
     if (Object.keys(found).length > 0) {
-      setBanner(errorWords(found._files ? 'fileSize' : 'summary'))
+      setBanner(errorWords(found._files ? 'filesTotal' : 'summary'))
       document.getElementById(`cf-${Object.keys(found).find((k) => k !== '_files')}`)?.focus()
       return
     }
@@ -153,7 +163,7 @@ export default function CustomFormPage({ form }: CustomFormPageProps) {
               field={f}
               value={values[f.key] ?? ''}
               files={files[f.key] ?? []}
-              error={errors[f.key] ? errorWords(errors[f.key] as string) : null}
+              error={errors[f.key] ? errorWords(errors[f.key] as string, f) : null}
               onValue={(v) => setValues((s) => ({ ...s, [f.key]: v }))}
               onFiles={(list) => setFiles((s) => ({ ...s, [f.key]: list }))}
             />

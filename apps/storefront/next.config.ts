@@ -44,6 +44,11 @@ if (pageStyles && !existsSync(new URL(PAGE_STYLES_DATA, import.meta.url)))
 
 const config: NextConfig = {
   reactCompiler: true,
+  experimental: {
+    // The proxy buffers each request body up to this size (default 10 MB). A form's files may
+    // total 50 MB (`FORM_LIMITS.postBytes`), plus the typed answers.
+    proxyClientMaxBodySize: '55mb',
+  },
   // Standalone build for the production Docker image (apps/storefront/Dockerfile): a minimal
   // server.js plus only the node_modules this app actually uses, traced from the monorepo
   // root so workspace packages (packages/*) are included.

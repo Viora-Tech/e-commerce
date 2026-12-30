@@ -5,7 +5,8 @@ export const customFormContent = {
   choose: 'Choose…',
   sending: 'Sending…',
   addFiles: 'Choose files',
-  fileRules: 'PDF, JPG or PNG, up to 8 MB each.',
+  fileRules: (files: number, mb: number) =>
+    `PDF, JPG or PNG, up to ${mb} MB each${files > 1 ? `, at most ${files} files` : ''}.`,
   removeFile: 'Remove',
   errors: {
     required: 'Please fill this in.',
@@ -14,8 +15,12 @@ export const customFormContent = {
     url: 'Enter a full web address, starting with https://',
     choice: 'Pick one of the choices.',
     fileType: 'Upload a PDF, JPG or PNG file.',
-    fileSize: 'Files must be under 8 MB each and 9 MB together.',
-    fileCount: 'Upload at most 3 files here.',
+    fileSize: 'A file here is too big.',
+    fileSizeOf: (mb: number) => `Each file must be under ${mb} MB.`,
+    fileCount: 'Too many files here.',
+    fileCountOf: (files: number) =>
+      `Upload at most ${files} ${files === 1 ? 'file' : 'files'} here.`,
+    filesTotal: 'All files together must be under 50 MB.',
     summary: 'Please check the highlighted fields.',
     limited: 'Too many tries. Please wait a few minutes and send again.',
     failed: 'Could not send the form. Please try again.',

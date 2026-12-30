@@ -72,7 +72,7 @@ export async function submitCustomForm(
   const ip = clientIp(await headers())
   const length = Number(request.headers.get('content-length') ?? 0)
   if (length > FORM_LIMITS.postBytes + 512 * 1024) {
-    return { ok: false, error: 'invalid', fields: { _files: 'fileSize' } }
+    return { ok: false, error: 'invalid', fields: { _files: 'filesTotal' } }
   }
   if (!(await rateLimited('custom-form:ip', `${storeId}:${ip}`, SUBMIT_RULE)).ok) {
     return { ok: false, error: 'limited' }

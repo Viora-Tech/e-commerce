@@ -31,6 +31,10 @@ export type CustomFormField = {
   required?: boolean | undefined
   /** For `select`: the choices offered. */
   options?: string[] | undefined
+  /** For `file`: how many files the field takes (1–10; unset = 3). */
+  maxFiles?: number | undefined
+  /** For `file`: largest size of one file, in MB (1–20; unset = 8). */
+  maxFileMb?: number | undefined
 }
 
 export type CustomFormSettings = {
@@ -65,11 +69,34 @@ export const FORM_LIMITS = {
   /** Longest answer to a one-line field, and to a paragraph. */
   text: 500,
   textarea: 5000,
-  /** Files on one field, and in one whole post (the shop's server relays at most ~9 MB). */
+  /** A file field's defaults and the most the merchant may set (Max files, Max size per file). */
   filesPerField: 3,
-  fileBytes: 8 * 1024 * 1024,
-  postBytes: 9 * 1024 * 1024,
+  maxFilesPerField: 10,
+  fileMb: 8,
+  maxFileMb: 20,
+  /** All files of one post together; the shop's proxy buffers up to 55 MB (next.config.ts). */
+  postBytes: 50 * 1024 * 1024,
 } as const
+
+const MB = 1024 * 1024
+
+const whole = (v: unknown, min: number, max: number): number | null => {
+  const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v
+  return typeof n === 'number' && Number.isFinite(n)
+    ? Math.min(max, Math.max(min, Math.round(n)))
+    : null
+}
+
+/** How many files a file field takes and how big one may be, with the defaults filled in. */
+export function fileLimits(field: Pick<CustomFormField, 'maxFiles' | 'maxFileMb'>): {
+  files: number
+  mb: number
+  bytes: number
+} {
+  const files = whole(field.maxFiles, 1, FORM_LIMITS.maxFilesPerField) ?? FORM_LIMITS.filesPerField
+  const mb = whole(field.maxFileMb, 1, FORM_LIMITS.maxFileMb) ?? FORM_LIMITS.fileMb
+  return { files, mb, bytes: mb * MB }
+}
 
 export const FILE_TYPES: Record<string, string> = {
   'application/pdf': 'pdf',
@@ -133,6 +160,12 @@ export function cleanFields(input: unknown): CustomFormField[] {
     if (placeholder && type !== 'file' && type !== 'select') field.placeholder = placeholder
     if (help) field.help = help
     if (type === 'select') field.options = options
+    if (type === 'file') {
+      const maxFiles = whole(r.maxFiles, 1, FORM_LIMITS.maxFilesPerField)
+      const maxFileMb = whole(r.maxFileMb, 1, FORM_LIMITS.maxFileMb)
+      if (maxFiles !== null) field.maxFiles = maxFiles
+      if (maxFileMb !== null) field.maxFileMb = maxFileMb
+    }
     out.push(field)
   }
   return out
@@ -172,14 +205,14 @@ export function answerError(field: CustomFormField, value: string): AnswerError 
 
 export type FileError = 'fileType' | 'fileSize'
 
-/** The name ending a file is saved with, or why it is refused (PDF, JPG or PNG, up to 8 MB). */
-export function checkFormFile(file: {
-  type: string
-  size: number
-}): { ok: true; ext: string } | { ok: false; error: FileError } {
+/** The file's saved ending, or why it is refused (PDF, JPG or PNG, up to `maxBytes`). */
+export function checkFormFile(
+  file: { type: string; size: number },
+  maxBytes: number,
+): { ok: true; ext: string } | { ok: false; error: FileError } {
   const ext = FILE_TYPES[file.type.toLowerCase()]
   if (!ext) return { ok: false, error: 'fileType' }
-  if (file.size <= 0 || file.size > FORM_LIMITS.fileBytes) return { ok: false, error: 'fileSize' }
+  if (file.size <= 0 || file.size > maxBytes) return { ok: false, error: 'fileSize' }
   return { ok: true, ext }
 }
 

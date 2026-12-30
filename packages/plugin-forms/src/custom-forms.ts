@@ -9,6 +9,7 @@ import {
   cleanFields,
   cleanSettings,
   FORM_LIMITS,
+  fileLimits,
   type FormStatus,
   formSlug,
   isEmail,
@@ -184,9 +185,10 @@ export function checkSubmission(
     if (field.type === 'file') {
       const mine = files.filter((f) => f.key === field.key && f.bytes.byteLength > 0)
       if (mine.length === 0 && field.required) errors[field.key] = 'required'
-      if (mine.length > FORM_LIMITS.filesPerField) errors[field.key] = 'fileCount'
-      for (const f of mine.slice(0, FORM_LIMITS.filesPerField)) {
-        const check = checkFormFile({ type: f.type, size: f.bytes.byteLength })
+      const limit = fileLimits(field)
+      if (mine.length > limit.files) errors[field.key] = 'fileCount'
+      for (const f of mine.slice(0, limit.files)) {
+        const check = checkFormFile({ type: f.type, size: f.bytes.byteLength }, limit.bytes)
         if (!check.ok) errors[field.key] = check.error
         total += f.bytes.byteLength
         kept.push(f)
@@ -199,7 +201,7 @@ export function checkSubmission(
     if (err) errors[field.key] = err
     if (value) data[field.key] = value
   }
-  if (total > FORM_LIMITS.postBytes) errors._files = 'fileSize'
+  if (total > FORM_LIMITS.postBytes) errors._files = 'filesTotal'
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, data, files: kept }
 }
 
@@ -227,7 +229,9 @@ export async function saveSubmission(
   const files: SubmissionFile[] = []
   const uploads: { path: string; file: IncomingFile }[] = []
   for (const f of input.files) {
-    const check = checkFormFile({ type: f.type, size: f.bytes.byteLength })
+    const field = form.fields.find((x) => x.key === f.key && x.type === 'file')
+    if (!field) continue
+    const check = checkFormFile({ type: f.type, size: f.bytes.byteLength }, fileLimits(field).bytes)
     if (!check.ok) continue
     const path = `${formFilesFolder(storeId, form.id)}${crypto.randomUUID()}.${check.ext}`
     files.push({
