@@ -99,7 +99,7 @@ export default async function CartContents({ storeId, reorderSkipped }: CartCont
       totalPaise={total}
       shippingLabel={shippingLabel(hint.charged, freeNow)}
       freeShippingPaise={cartSettings.freeShippingBar && hint.charged ? threshold : null}
-      orderNote={cartSettings.orderNote}
+      orderNote={cartSettings.orderNote === true}
       upi={
         upi.adjustmentPaise < 0
           ? { totalPaise: upi.totalPaise, savePaise: -upi.adjustmentPaise }

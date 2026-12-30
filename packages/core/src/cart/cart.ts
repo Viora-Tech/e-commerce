@@ -183,6 +183,9 @@ export async function getCart(ctx: StoreContext, cartId: string): Promise<CartVi
     .leftJoin(homeSellingStock, eq(homeSellingStock.variantId, variant.id))
     .leftJoin(media, eq(media.id, variant.mediaId))
     .where(eq(cartLine.cartId, cartId))
+    // In the order added (ids are time-ordered), as the Rust cart page lists them: without it the
+    // joins could return lines in any order, and a quantity change could move a line.
+    .orderBy(asc(cartLine.id))
   // Each line's campaign as it was added under (#142); a paused one no longer shapes it.
   const campaigns = await campaignsByIds(
     ctx.tx,

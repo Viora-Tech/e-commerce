@@ -32,3 +32,19 @@ Branch `storefront-rs-cart-page-delivery` (from dev 1249fbc51). Not released.
 - Delivery answer in Rust (phase 2); the Blocks checker shows the plain box's words after a
   check except "Checking"/"Check".
 - Whole-page parity on a DB was not run (Docker was off); proof is generated-case parity.
+
+## Checks on 30 Dec (after rebasing on dev 84892854c)
+
+- Rust unit tests: 315 pass (cart with lines 8/8, delivery widget, Blocks sections 171/171).
+- Storefront type check: one error, fixed (`orderNote={cartSettings.orderNote === true}` in
+  `cart-contents.tsx`: the theme setting can be undefined; same HTML as before). Then clean.
+- Storefront tests for plain HTML, theme actions and islands: 14 files, 107 pass. `lint:shadcn`,
+  biome and `lint:components`: nothing on the changed files.
+- **Line order:** core `getCart` had no ORDER BY (its joins could return lines in any order, and
+  a quantity change could move a line) while Rust lists lines by id. `getCart` now orders by
+  `cart_line.id` (time-ordered ids: the order added), so React and Rust show the same order.
+  Core cart, quantity breaks and place-order tests: 25 files, 223 pass. placeOrder reads the
+  cart with its own query and is not changed.
+- **Not run:** whole-page parity on the local database (`page_parity/own_pages.py` needs a Next
+  storefront on :3100 against the local `commerce` database) and a browser click-through of the
+  cart script.
