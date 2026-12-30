@@ -13,6 +13,7 @@ import { affiliateAwaitingEmail } from './link-account'
 import { defaultProgram, getProgram, programOf } from './programs'
 import { affiliate, affiliateClickDay, affiliateCommission, affiliatePayout } from './schema'
 import type { AffiliateSettings, AffiliateStatus } from './settings'
+import type { SignedTerms } from './signed-terms'
 import { AffiliateError } from './store-settings'
 
 export type AffiliateRow = typeof affiliate.$inferSelect
@@ -103,6 +104,8 @@ export type ApplyInput = {
   ip?: string | null | undefined
   /** Answers to the program's signup form, already cleaned (`cleanAnswers`). */
   answers?: Record<string, string> | undefined
+  /** The program terms they signed on the signup page (`signTerms`). */
+  signedTerms?: SignedTerms | null | undefined
 }
 
 /**
@@ -166,6 +169,7 @@ export async function applyAsAffiliate(
       // A blocked phone does not refuse the signup: the merchant reviews before any payout.
       reviewReasons: blocked.has('phone') ? ['blocked_phone'] : [],
       answers: input.answers ?? {},
+      signedTerms: input.signedTerms ?? null,
     })
     .returning()
   if (!row) throw new AffiliateError('AFFILIATE_NOT_SAVED', 'Affiliate not saved')

@@ -53,6 +53,7 @@ pub const AFFILIATE: Table = Table {
         ("rejectReason", "\"affiliate\".\"reject_reason\""),
         ("codeRequest", "\"affiliate\".\"code_request\""),
         ("source", "\"affiliate\".\"source\""),
+        ("signedTerms", "\"affiliate\".\"signed_terms\""),
         ("approvedAt", "\"affiliate\".\"approved_at\""),
         ("createdAt", "\"affiliate\".\"created_at\""),
         ("updatedAt", "\"affiliate\".\"updated_at\""),

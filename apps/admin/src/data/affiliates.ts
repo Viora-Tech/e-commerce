@@ -245,6 +245,21 @@ export const affiliatesContent = {
     programRate: (rule: string) => `Program rate: ${rule}`,
     rejectReason: 'Why they were declined',
     promotes: 'Will share on',
+    signedTerms: {
+      title: 'Signed terms',
+      view: 'View signed terms',
+      signatureOf: (name: string) => `Signature of ${name}`,
+      signedOn: (date: string) => `Signed on ${date}`,
+      dialogTitle: 'Signed program terms',
+      dialogBody: (name: string, date: string) =>
+        `The terms exactly as ${name} read and signed them on ${date}. Later edits to the program terms do not change this copy.`,
+      close: 'Close',
+      none: {
+        applied: 'Joined before signed terms',
+        added: 'Added by you, so no terms were signed',
+        enrolled: 'Joined through Share and earn, so no terms were signed',
+      },
+    },
     codes: {
       title: 'Codes',
       link: 'Link code',

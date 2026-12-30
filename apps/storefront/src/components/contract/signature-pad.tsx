@@ -17,7 +17,33 @@ type SignaturePadProps = {
   help: string
   clearLabel: string
   error: string | null
+  /** `checkout`: the contract page's look. `portal`: the affiliate portal's shadcn look. */
+  look?: 'checkout' | 'portal'
+  /** The help line's id, unique on the page. */
+  noteId?: string
 }
+
+/** Class names per look: the box, its border with and without an error, the texts. */
+const LOOKS = {
+  checkout: {
+    label: CK_LABEL,
+    link: CK_LINK,
+    box: 'rounded-ck bg-ck-field text-ck-ink',
+    line: 'border-ck-line-strong',
+    bad: 'border-ck-danger',
+    note: 'text-ck-muted',
+    noteBad: 'text-ck-danger',
+  },
+  portal: {
+    label: 'text-sm font-medium',
+    link: 'cursor-pointer text-sm underline underline-offset-4',
+    box: 'rounded-md bg-background text-foreground',
+    line: 'border-input',
+    bad: 'border-destructive',
+    note: 'text-muted-foreground',
+    noteBad: 'text-destructive',
+  },
+} as const
 
 /** Where the finger is, in the signature box's own units. */
 function pointOf(e: PointerEvent<SVGSVGElement>): [number, number] {
@@ -36,6 +62,8 @@ export default function SignaturePad({
   help,
   clearLabel,
   error,
+  look = 'checkout',
+  noteId = 'contract-signature-note',
 }: SignaturePadProps) {
   // Hooks
   const drawing = useRef(false)
@@ -58,12 +86,13 @@ export default function SignaturePad({
   }
 
   // Render logic
+  const c = LOOKS[look]
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center justify-between gap-4">
-        <span className={CK_LABEL}>{label}</span>
+        <span className={c.label}>{label}</span>
         {value.length > 0 ? (
-          <button type="button" className={CK_LINK} onClick={() => onChange(() => [])}>
+          <button type="button" className={c.link} onClick={() => onChange(() => [])}>
             {clearLabel}
           </button>
         ) : null}
@@ -71,9 +100,9 @@ export default function SignaturePad({
       <svg
         role="img"
         aria-label={label}
-        aria-describedby="contract-signature-note"
+        aria-describedby={noteId}
         viewBox={`0 0 ${SIGNATURE_WIDTH} ${SIGNATURE_HEIGHT}`}
-        className={`block aspect-[3/1] w-full cursor-crosshair touch-none rounded-ck border bg-ck-field text-ck-ink select-none ${error ? 'border-ck-danger' : 'border-ck-line-strong'}`}
+        className={`block aspect-[3/1] w-full cursor-crosshair touch-none border select-none ${c.box} ${error ? c.bad : c.line}`}
         onPointerDown={handleDown}
         onPointerMove={handleMove}
         onPointerUp={handleUp}
@@ -89,9 +118,9 @@ export default function SignaturePad({
         />
       </svg>
       <p
-        id="contract-signature-note"
+        id={noteId}
         role={error ? 'alert' : undefined}
-        className={`scroll-mb-48 text-[0.8125rem] ${error ? 'text-ck-danger' : 'text-ck-muted'}`}
+        className={`scroll-mb-48 text-[0.8125rem] ${error ? c.noteBad : c.note}`}
       >
         {error ?? help}
       </p>

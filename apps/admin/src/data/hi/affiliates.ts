@@ -205,6 +205,21 @@ export default [
       added: 'एफ़िलिएट जोड़ा गया',
     },
     detail: {
+      signedTerms: {
+        title: 'साइन की हुई शर्तें',
+        view: 'साइन की हुई शर्तें देखें',
+        signatureOf: (name: string) => `${name} के हस्ताक्षर`,
+        signedOn: (date: string) => `${date} को साइन किया`,
+        dialogTitle: 'साइन की हुई प्रोग्राम शर्तें',
+        dialogBody: (name: string, date: string) =>
+          `शर्तें ठीक वैसी, जैसी ${name} ने ${date} को पढ़कर साइन कीं। बाद में शर्तें बदलने से यह कॉपी नहीं बदलती।`,
+        close: 'बंद करें',
+        none: {
+          applied: 'साइन की हुई शर्तों से पहले जुड़े',
+          added: 'आपने जोड़ा, इसलिए कोई शर्त साइन नहीं हुई',
+          enrolled: 'Share and earn से जुड़े, इसलिए कोई शर्त साइन नहीं हुई',
+        },
+      },
       back: 'एफ़िलिएट',
       link: 'रेफ़रल लिंक',
       coupon: 'डिस्काउंट कोड',
