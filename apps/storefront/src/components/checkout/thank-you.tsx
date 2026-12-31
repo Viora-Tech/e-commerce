@@ -220,7 +220,7 @@ export default function ThankYouTemplate({
   const retryButton = retry ? (
     <form
       action={retryPaymentAction.bind(null, o.number, viewToken)}
-      className={failed ? 'min-w-0 flex-1' : ''}
+      className={failed ? 'min-w-fit flex-1' : ''}
     >
       <button type="submit" className={CK_BUTTON_PRIMARY}>
         {failed ? <CheckoutIcon name="refresh" className="size-[1.125rem]" /> : null}
@@ -307,7 +307,7 @@ export default function ThankYouTemplate({
                   help={whatsAppHelp(look.contactPhone)}
                   safe={!unavailable}
                   actions={
-                    <div className="flex flex-col-reverse gap-3 sm:flex-row">
+                    <div className="flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap">
                       {continueLink}
                       {another}
                       {unavailable ? <ChooseAnotherPayment /> : retryButton}
@@ -338,7 +338,7 @@ export default function ThankYouTemplate({
                         {transferContent.claimedBody(orderRef(o))}
                       </p>
                       {claimed.utr ? (
-                        <p className="text-[0.875rem] leading-5 text-ck-ink">
+                        <p className="text-[0.875rem] leading-5 text-ck-ink slashed-zero">
                           {transferContent.claimedUtr(claimed.utr)}
                         </p>
                       ) : null}
@@ -362,7 +362,7 @@ export default function ThankYouTemplate({
                           autoComplete="off"
                           maxLength={40}
                           placeholder={transferContent.utrPlaceholder}
-                          className="h-11 rounded-ck border border-ck-line bg-ck-soft px-3 text-[0.9375rem] text-ck-ink outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]"
+                          className="h-11 rounded-ck border border-ck-line bg-ck-soft px-3 text-[1rem] text-ck-ink slashed-zero outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] lg:text-[0.9375rem]"
                         />
                       </label>
                       <button type="submit" className={CK_BUTTON_PRIMARY}>

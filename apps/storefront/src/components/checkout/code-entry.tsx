@@ -73,7 +73,7 @@ export default function CodeEntry({
           <div className="flex gap-2">
             <input
               id={id}
-              className={`${CK_INPUT} h-10 text-[0.875rem]! uppercase placeholder:normal-case max-lg:h-11 max-lg:text-[1rem]!`}
+              className={`${CK_INPUT} h-10 text-[0.875rem]! uppercase slashed-zero placeholder:normal-case max-lg:h-11 max-lg:text-[1rem]!`}
               value={code}
               onChange={(e) => onCode(e.target.value.toUpperCase())}
               onKeyDown={handleKeyDown}
@@ -93,7 +93,7 @@ export default function CodeEntry({
               onClick={onApply}
               data-apply-code={kind}
               disabled={pending || !code.trim()}
-              className="inline-flex h-10 shrink-0 items-center rounded-ck-button! border! border-ck-summary-line! bg-ck-summary-line! px-3.5 text-[0.8125rem]! font-semibold! text-ck-summary-ink! outline-none transition-[opacity,scale] duration-(--duration-press) ease-out focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] active:scale-(--motion-press-scale) disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 max-lg:h-11"
+              className="inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-ck-button! border! border-ck-summary-line! bg-ck-summary-line! px-3.5 text-[0.8125rem]! font-semibold! text-ck-summary-ink! outline-none transition-[opacity,scale] duration-(--duration-press) ease-out focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] active:scale-(--motion-press-scale) disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100 max-lg:h-11"
             >
               {pending ? (
                 <CheckoutIcon
