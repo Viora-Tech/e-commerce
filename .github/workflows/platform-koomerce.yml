@@ -287,15 +287,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     permissions: {}
-    needs: [build-worker, build-storefront, build-admin, build-admin-spa, build-api-rs, build-storefront-rs]
+    needs: [build-worker, build-storefront, build-admin, build-admin-spa, build-api-rs, build-storefront-rs, build-worker-rs]
     if: "!cancelled() && !contains(needs.*.result, 'failure')"
     steps:
       - name: Deploy
         env:
           PLATFORM_DEPLOY_HOOK: ${{ secrets.PLATFORM_DEPLOY_HOOK }}
-          BUILT: "worker=${{ needs.build-worker.result }} storefront=${{ needs.build-storefront.result }} admin=${{ needs.build-admin.result }} admin-spa=${{ needs.build-admin-spa.result }} api-rs=${{ needs.build-api-rs.result }} storefront-rs=${{ needs.build-storefront-rs.result }}"
-          # worker-rs is built (build-worker-rs) but not sent yet: its service waits on CPU room in the
-          # project. Add `worker-rs=${{ needs.build-worker-rs.result }}` above once it exists.
+          BUILT: "worker=${{ needs.build-worker.result }} storefront=${{ needs.build-storefront.result }} admin=${{ needs.build-admin.result }} admin-spa=${{ needs.build-admin-spa.result }} api-rs=${{ needs.build-api-rs.result }} storefront-rs=${{ needs.build-storefront-rs.result }} worker-rs=${{ needs.build-worker-rs.result }}"
         run: |
           set -euo pipefail
           services=""

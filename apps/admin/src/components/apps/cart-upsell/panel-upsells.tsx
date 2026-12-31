@@ -16,8 +16,10 @@ import SwitchRow from '@/components/fields/switch-row'
 import { cartUpsellContent } from '@/data/cart-upsell'
 import { cartUpsellExtrasContent } from '@/data/cart-upsell-extras'
 import { useCopy } from '@/hooks/use-copy'
+import AutoDiscountField from './auto-discount-field'
 import EditorField from './editor-field'
 import { type ConfigPatch, paiseToRupees, rupeesToPaise } from './editor-state'
+import UpsellGapFields from './upsell-gap-fields'
 import UpsellRulesCard from './upsell-rules-card'
 
 type PanelUpsellsProps = {
@@ -187,6 +189,7 @@ export default function PanelUpsells({ config, onChange }: PanelUpsellsProps) {
         checked={u.hideInCart}
         onChange={(on) => handle({ hideInCart: on })}
       />
+      <UpsellGapFields upsells={u} onChange={handle} />
       {u.mode === 'manual' ? (
         <EditorField id="cu-up-discount" label={copy.discount} help={copy.discountHelp}>
           <Select value={u.discount?.method ?? 'none'} onValueChange={handleDiscountKind}>
@@ -230,7 +233,9 @@ export default function PanelUpsells({ config, onChange }: PanelUpsellsProps) {
             />
           ) : null}
         </EditorField>
-      ) : null}
+      ) : (
+        <AutoDiscountField upsells={u} onChange={handle} />
+      )}
     </div>
   )
 }

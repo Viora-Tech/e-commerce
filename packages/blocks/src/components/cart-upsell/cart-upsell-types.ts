@@ -45,6 +45,8 @@ export type DrawerLook = {
     buttonText: string
     emptyCart: boolean
     emptyTitle: string
+    /** The heading while `DrawerData.upsellGap` is set: `{remaining}` and `{reward}` filled in. */
+    gapTitle?: string | undefined
   }
   lineItems: { variantSwitch: boolean; compareAt: boolean; lineSavings: boolean }
   footer: {
@@ -59,6 +61,8 @@ export type DrawerLook = {
   notes: { title: string; placeholder: string }
   /** The merchant's own HTML and CSS, cleaned and scoped when drawn. */
   custom: { css: string; html: string }
+  /** "Get it by {date}" above the footer, while `DrawerData.deliveryBy` is set. */
+  delivery?: { enabled: boolean; text: string } | undefined
   /** The per-session countdown (section `timer`). */
   timer: { minutes: number; text: string; end: 'hide' | 'text'; endText: string }
 }
@@ -95,6 +99,11 @@ export type DrawerVariant = {
   available: boolean
   /** Sold ahead (nothing in stock): when it should ship (ISO) and the shop's pre-order note. */
   preorder?: { shipDate: string | null; note: string | null } | undefined
+  /**
+   * A suggested card the automatic picks' discount covers: what it takes off this variant when
+   * bought with the cart ("Add for ₹X less"). Absent: no discount on it.
+   */
+  lessPaise?: number | undefined
 }
 
 export type DrawerLine = {
@@ -115,6 +124,11 @@ export type DrawerLine = {
   available: number
   /** The product's variants for the inline switch (one or none: no switch). */
   variants: DrawerVariant[]
+  /**
+   * The free gift a reached tier put in (Automatic gift on): its tier's discount takes this one
+   * unit off, so the line says Free and always offers its variants.
+   */
+  gift?: true | undefined
 }
 
 export type DrawerUpsell = {
@@ -194,7 +208,17 @@ export type DrawerData = {
    * of it at random (`pickShownUpsells`). Absent: show `upsells` as sent, in order.
    */
   pickCount?: number | undefined
+  /**
+   * "Close the gap": the next reward still to reach and what is left to add (paise); the
+   * upsells are ordered for it and their heading says so. Absent: the usual heading.
+   */
+  upsellGap?: { remainingPaise: number; reward: string } | undefined
   addons: DrawerAddon[]
+  /**
+   * The latest day the store's delivery estimate promises for this cart (`date` ISO, `label`
+   * "Fri, 3 Jan"); absent while the setting is off or nothing can be promised (pre-orders).
+   */
+  deliveryBy?: { date: string; label: string } | undefined
   /** The theme editor's sample lines, not a cart: the drawer's buttons do nothing. */
   sample?: true | undefined
 }

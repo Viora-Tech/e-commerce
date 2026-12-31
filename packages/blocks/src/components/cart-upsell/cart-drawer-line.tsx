@@ -4,7 +4,7 @@ import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
 import { useFormatPaise } from '../../money-format'
 import Icon from '../icon'
 import CartDrawerSelect from './cart-drawer-select'
-import { ICON_BUTTON, MUTED_TEXT, SAVE_TEXT } from './cart-upsell-styles'
+import { CHIP, ICON_BUTTON, MUTED_TEXT, SAVE_TEXT } from './cart-upsell-styles'
 import type { DrawerLine, DrawerLook } from './cart-upsell-types'
 
 type CartDrawerLineProps = {
@@ -46,7 +46,8 @@ export default function CartDrawerLine({
   const compareLine =
     options.compareAt && line.compareAtPaise !== null ? line.compareAtPaise * line.quantity : null
   const saved = compareLine !== null ? compareLine - line.linePaise : 0
-  const canSwitch = options.variantSwitch && line.variants.length > 1
+  // The automatic gift always offers its variants: the shopper picks the one they want.
+  const canSwitch = (options.variantSwitch || line.gift === true) && line.variants.length > 1
   const href = `/products/${line.handle}`
 
   return (
@@ -97,11 +98,19 @@ export default function CartDrawerLine({
           <p className={`${MUTED_TEXT} m-0`}>{line.variantTitle}</p>
         ) : null}
         <p className="m-0 flex flex-wrap items-baseline gap-x-1.5 text-[0.8125rem] tabular-nums">
-          {compareLine !== null && saved > 0 ? (
+          {!line.gift && compareLine !== null && saved > 0 ? (
             <s className="text-(--cu-muted)">{formatPaise(compareLine)}</s>
           ) : null}
-          <span className="font-medium text-(--cu-ink)">{formatPaise(line.linePaise)}</span>
-          {options.lineSavings && saved > 0 ? (
+          {line.gift ? (
+            <>
+              <s className="text-(--cu-muted)">{formatPaise(line.linePaise)}</s>
+              <span className="font-medium text-(--cu-ink)">{copy.free}</span>
+              <span className={CHIP}>{copy.freeGift}</span>
+            </>
+          ) : (
+            <span className="font-medium text-(--cu-ink)">{formatPaise(line.linePaise)}</span>
+          )}
+          {!line.gift && options.lineSavings && saved > 0 ? (
             <span className={`${SAVE_TEXT} ${compact ? '' : 'basis-full'}`}>
               ({copy.save(formatPaise(saved))})
             </span>

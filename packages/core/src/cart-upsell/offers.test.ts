@@ -175,6 +175,7 @@ describe('highest tier only', () => {
     goal: 'amount',
     stacking: 'highest',
     showOnEmpty: true,
+    autoGift: false,
     doneText: '',
     tiers,
   }

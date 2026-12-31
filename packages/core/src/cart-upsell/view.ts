@@ -6,6 +6,8 @@ import { type CartView, getCart } from '../cart/cart'
 import type { StoreContext } from '../context'
 import type { DiscountRule } from '../discounts/evaluate'
 import { type DiscountShopper, resolveCartDiscount, withCollections } from '../discounts/resolve'
+import { markGiftLines } from './auto-gift'
+import { withAutoOffer } from './auto-upsell-offer'
 import {
   buildDrawerData,
   chooseUpsells,
@@ -19,6 +21,7 @@ import { CART_UPSELL_MANAGER } from './rewards'
 import type { CartDrawerConfig } from './schemas'
 import { sectionOn } from './schemas'
 import { buyableUpsells } from './upsell-candidates'
+import { cartGap, gapFirst, gapPool } from './upsell-gap'
 
 /** Products in the empty cart's automatic pool, and in the editor's preview. */
 const POOL = 12
@@ -41,6 +44,37 @@ async function tierRules(
     if (rule) out.set(t.id, rule)
   }
   return out
+}
+
+/**
+ * The cards the automatic picks' stored discount covers, marked with what it takes off (the
+ * row's own method and value: what checkout charges). Unchanged without one in force.
+ */
+async function withAutoDiscount(
+  ctx: StoreContext,
+  config: CartDrawerConfig,
+  upsells: DrawerUpsell[],
+): Promise<DrawerUpsell[]> {
+  const u = config.upsells
+  if (u.mode !== 'auto' || !u.autoDiscount || !u.autoDiscountId || upsells.length === 0) {
+    return upsells
+  }
+  const [row] = await ctx.tx
+    .select({
+      status: discount.status,
+      method: discount.method,
+      value: discount.value,
+      bxgy: discount.bxgy,
+    })
+    .from(discount)
+    .where(and(eq(discount.id, u.autoDiscountId), eq(discount.managedBy, CART_UPSELL_MANAGER)))
+  if (row?.status !== 'active' || row.method === 'free_shipping') return upsells
+  if (row.bxgy?.gets.appliesTo !== 'products') return upsells
+  return withAutoOffer(
+    upsells,
+    { method: row.method, value: row.value },
+    new Set(row.bxgy.gets.ids),
+  )
 }
 
 /**
@@ -108,7 +142,9 @@ export async function cartUpsellView(
   // The empty cart's automatic picks: send the whole pool and let each open show a random
   // `limit` of it (`pickShownUpsells`); otherwise the merchant's limit, in priority order.
   const pool = empty && config.upsells.mode === 'auto'
-  const limit = pool ? POOL : config.upsells.limit
+  // "Close the gap": more candidates are read, the ones near the gap go first, then the limit.
+  const gap = wantUpsells ? cartGap(config, dl, rules, shopper.now) : null
+  const limit = pool ? POOL : gap ? gapPool(config.upsells.limit) : config.upsells.limit
   const candidates = wantUpsells
     ? await buyableUpsells(ctx, {
         config,
@@ -127,10 +163,12 @@ export async function cartUpsellView(
         config.addons.map((a) => a.productId),
       )
     : []
-  const upsells = chooseUpsells(candidates.map(drawerUpsell), new Set(productIds), {
+  const chosen = chooseUpsells(candidates.map(drawerUpsell), new Set(productIds), {
     ...config.upsells,
     limit,
   })
+  const ordered = gap ? gapFirst(chosen, gap.remainingPaise).slice(0, config.upsells.limit) : chosen
+  const upsells = empty || draft ? ordered : await withAutoDiscount(ctx, config, ordered)
   const data = buildDrawerData({
     config,
     lines,
@@ -147,8 +185,10 @@ export async function cartUpsellView(
     collections,
     now: shopper.now,
     draft,
+    upsellGap: gap,
   })
-  return sample ? { ...data, sample: true } : data
+  const marked = markGiftLines(config, data)
+  return sample ? { ...marked, sample: true } : marked
 }
 
 /**

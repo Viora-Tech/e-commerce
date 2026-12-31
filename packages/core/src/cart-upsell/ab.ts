@@ -47,6 +47,8 @@ export function versionBLive(b: CartDrawerConfig, a: CartDrawerConfig): CartDraw
       ...b.upsells,
       discount: a.upsells.discount,
       discountId: a.upsells.discountId,
+      autoDiscount: a.upsells.autoDiscount,
+      autoDiscountId: a.upsells.autoDiscountId,
       // The upsell discount is on A's picked products: B shows those when A has a discount.
       ...(a.upsells.discount ? { mode: a.upsells.mode, productIds: a.upsells.productIds } : {}),
     },

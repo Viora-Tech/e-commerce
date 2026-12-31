@@ -17,6 +17,7 @@ import {
 } from '../discounts/evaluate'
 import { inputRule, rewardProgress, tierGoalBelow, tierRule, upsellDiscountInput } from './rewards'
 import { type CartDrawerConfig, type CartUpsells, sectionOn } from './schemas'
+import { cartGap, gapFirst, gapPool, type UpsellGap } from './upsell-gap'
 
 type Applied = Extract<DiscountOutcome, { ok: true }>
 
@@ -84,6 +85,8 @@ type BuildInput = {
   now?: Date | undefined
   /** The preview link's draft: its tiers have no discounts yet, so reached counts as applied. */
   draft?: boolean | undefined
+  /** "Close the gap" (`cartGap`): the upsells' heading names it while there are picks. */
+  upsellGap?: UpsellGap | null | undefined
 }
 
 /** What the drawer draws for this cart. Every amount comes from the lines and the outcome. */
@@ -146,6 +149,7 @@ export function buildDrawerData(input: BuildInput): DrawerData {
     rewards,
     upsells: input.upsells,
     ...(input.pickCount ? { pickCount: input.pickCount } : {}),
+    ...(input.upsellGap && input.upsells.length > 0 ? { upsellGap: input.upsellGap } : {}),
     addons: sectionOn(config, 'addons') ? (input.addons ?? []) : [],
   }
 }
@@ -202,6 +206,7 @@ export function previewDrawerData(
   config: CartDrawerConfig,
   lines: DrawerLine[],
   upsellCandidates: DrawerUpsell[],
+  now: Date = new Date(),
 ): DrawerData {
   const tierRules = configTierRules(config)
   const upsellInput = upsellDiscountInput(config.upsells)
@@ -217,14 +222,41 @@ export function previewDrawerData(
     lines.length === 0
       ? sectionOn(config, 'recommendations')
       : sectionOn(config, 'upsells') && upsellTriggered(config.upsells, cart.lines)
-  return buildDrawerData({
+  const gap = showUpsells ? cartGap(config, cart.lines, tierRules) : null
+  const chosen = showUpsells
+    ? chooseUpsells(upsellCandidates, inCart, {
+        ...config.upsells,
+        limit: gap ? gapPool(config.upsells.limit) : config.upsells.limit,
+      })
+    : []
+  const data = buildDrawerData({
     config,
     lines,
-    upsells: showUpsells ? chooseUpsells(upsellCandidates, inCart, config.upsells) : [],
+    upsells: gap ? gapFirst(chosen, gap.remainingPaise).slice(0, config.upsells.limit) : chosen,
+    upsellGap: gap,
     tierRules,
     outcome,
     code: null,
     codeRejected: false,
     addons: drawerAddons(config, upsellCandidates, lines),
   })
+  return config.delivery.enabled && lines.length > 0
+    ? { ...data, deliveryBy: sampleDeliveryBy(now) }
+    : data
+}
+
+/** Days ahead the preview's sample delivery date sits (the store's own days decide live). */
+const SAMPLE_DELIVERY_DAYS = 4
+
+/** The preview's "Get it by" date: a few days from today, as the drawer words it. */
+export function sampleDeliveryBy(now: Date): { date: string; label: string } {
+  const d = new Date(now.getTime() + SAMPLE_DELIVERY_DAYS * 86_400_000)
+  const date = d.toISOString().slice(0, 10)
+  const label = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(`${date}T00:00:00Z`))
+  return { date, label }
 }

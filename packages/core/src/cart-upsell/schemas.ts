@@ -134,6 +134,12 @@ const RewardsSchema = z
      */
     stacking: z.enum(['all', 'highest']).default('all'),
     showOnEmpty: z.boolean().default(true),
+    /**
+     * A reached gift tier's gift goes into the cart by itself (₹0, its variant switchable in the
+     * drawer) and comes out again when the cart drops below the tier: only a gift the drawer put
+     * in, and never again in that browser session once the shopper took it out. Off: "Add gift".
+     */
+    autoGift: z.boolean().default(false),
     doneText: text(160).default('Every reward unlocked'),
     tiers: z.array(TierSchema).max(MAX_REWARD_TIERS).default([]),
   })
@@ -194,6 +200,19 @@ const UpsellsSchema = z.object({
   discountId: z.uuid().nullable().default(null),
   /** Automatic mode: collection rules tried after a product's own picks. None: as before. */
   rules: z.array(SuggestionRuleSchema).max(MAX_SUGGESTION_RULES).default([]),
+  /**
+   * While a reward tier is not reached, picks whose price closes the gap come first, nearest
+   * the gap first, under `gapTitle` (`{remaining}` and `{reward}` filled in). Off: as before.
+   */
+  closeGap: z.boolean().default(false),
+  gapTitle: text(80).default('Add {remaining} more for {reward}'),
+  /**
+   * Automatic mode: off a suggested product when it is bought with something else ("Add for ₹X
+   * less"). Publish writes it over the products automatic mode suggests from the merchant's own
+   * picks (product picks, approved AI picks, the suggestion rules' collections); null: none.
+   */
+  autoDiscount: UpsellDiscountSchema.nullable().default(null),
+  autoDiscountId: z.uuid().nullable().default(null),
 })
 export type CartUpsells = z.infer<typeof UpsellsSchema>
 
@@ -210,6 +229,17 @@ const NotesSchema = z.object({
 const CustomCodeSchema = z.object({
   css: z.string().max(10_000).default(''),
   html: z.string().max(10_000).default(''),
+})
+
+/**
+ * "Get it by Fri, 3 Jan" above the footer: the store's own delivery estimate (its dispatch days
+ * and transit days, or a courier answer already cached for the shopper's saved PIN code). The
+ * drawer never asks a courier.
+ */
+const DeliverySchema = z.object({
+  enabled: z.boolean().default(false),
+  /** `{date}` is the latest day the estimate promises. */
+  text: text(80).default('Get it by {date}'),
 })
 
 const LineItemsSchema = z.object({
@@ -244,6 +274,7 @@ export const CartDrawerConfigSchema = z.object({
   notes: NotesSchema.default(NotesSchema.parse({})),
   custom: CustomCodeSchema.default(CustomCodeSchema.parse({})),
   footer: FooterSchema.default(FooterSchema.parse({})),
+  delivery: DeliverySchema.default(DeliverySchema.parse({})),
   timer: TimerSchema.default(TimerSchema.parse({})),
   addons: AddonsSchema,
   productOffers: ProductOffersSchema.default(ProductOffersSchema.parse({})),

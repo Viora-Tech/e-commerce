@@ -8,6 +8,8 @@ import { normaliseCode } from '../discounts/evaluate'
 import { type DiscountInput, DiscountInputSchema } from '../discounts/schemas'
 import { CommerceError } from '../errors'
 import { type DrawerArm, versionBLive } from './ab'
+import { autoUpsellDiscountInput } from './auto-upsell-offer'
+import { autoUpsellTargetIds } from './auto-upsell-targets'
 import { cleanCustomHtml } from './clean-custom'
 import { breakDiscountInputs, bundleDiscountInput } from './offers'
 import {
@@ -143,7 +145,11 @@ function keepServerIds(next: CartDrawerConfig, prev: CartDrawerConfig | null): C
       ...next.rewards,
       tiers: next.rewards.tiers.map((t) => ({ ...t, discountId: tierIds.get(t.id) ?? null })),
     },
-    upsells: { ...next.upsells, discountId: prev?.upsells.discountId ?? null },
+    upsells: {
+      ...next.upsells,
+      discountId: prev?.upsells.discountId ?? null,
+      autoDiscountId: prev?.upsells.autoDiscountId ?? null,
+    },
     productOffers: {
       ...next.productOffers,
       bundles: next.productOffers.bundles.map((b) => ({
@@ -300,6 +306,15 @@ async function writeOwnedDiscounts(
     upsellInput && on('upsells')
       ? await write(draft.upsells.discountId, upsellInput)
       : draft.upsells.discountId
+  // Automatic picks' discount: over the products automatic mode suggests from the merchant's
+  // own choices, read now (a new pick is covered at the next Publish).
+  const autoInput =
+    draft.upsells.mode === 'auto' && draft.upsells.autoDiscount && on('upsells')
+      ? autoUpsellDiscountInput(draft.upsells, await autoUpsellTargetIds(ctx.tx, draft.upsells))
+      : null
+  const autoUpsellId = autoInput
+    ? await write(draft.upsells.autoDiscountId, autoInput)
+    : draft.upsells.autoDiscountId
   const bundles = []
   for (const b of draft.productOffers.bundles) {
     const input = bundleDiscountInput(b)
@@ -318,7 +333,7 @@ async function writeOwnedDiscounts(
   const live: CartDrawerConfig = {
     ...draft,
     rewards: { ...draft.rewards, tiers },
-    upsells: { ...draft.upsells, discountId: upsellId },
+    upsells: { ...draft.upsells, discountId: upsellId, autoDiscountId: autoUpsellId },
     productOffers: { ...draft.productOffers, bundles, breaks },
   }
   return { live, keep }

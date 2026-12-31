@@ -115,6 +115,8 @@ export default function BlocksCardQuickAdd({
           type="button"
           className={classes}
           data-slot="button"
+          // The Rust page's plain script adds this variant (storefront-rs `card_script.rs`).
+          data-variant-id={sample ? undefined : (product.quickAddVariantId ?? undefined)}
           disabled={soldOut || state === 'adding'}
           onClick={sample ? undefined : handleAdd}
           aria-live="polite"
