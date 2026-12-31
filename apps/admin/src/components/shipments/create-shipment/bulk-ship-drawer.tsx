@@ -154,7 +154,7 @@ export default function BulkShipDrawer({
                     aria-pressed={b.rule === r}
                     onClick={() => b.setRule(r as BulkRule)}
                     className={cn(
-                      'motion-press flex h-8 items-center rounded-full border px-3 text-body',
+                      'motion-press flex h-8 items-center rounded-full border px-3 text-body whitespace-nowrap',
                       b.rule === r
                         ? 'border-foreground bg-foreground text-background'
                         : 'border-border text-ink-strong hover:bg-row-hover',
@@ -164,7 +164,7 @@ export default function BulkShipDrawer({
                   </button>
                 ))}
                 {b.rule === 'one' && totals.length > 0 ? (
-                  <div className="w-64">
+                  <div className="w-64 max-w-full">
                     <ChoiceField
                       id="bulk-one-courier"
                       label={copy.oneCourier}
