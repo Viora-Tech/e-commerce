@@ -314,13 +314,11 @@ fn columns(p: &Props, cx: Cx<'_>, out: &mut String) {
         Some(x) if x == 4.0 => "md:grid-cols-2 lg:grid-cols-4",
         _ => ratio(s(p, "ratio").unwrap_or("")).unwrap_or("md:grid-cols-2"),
     };
-    let gap = n(p, "gap").unwrap_or(f64::NAN);
-    if gap.is_nan() {
-        cx.skip("KitColumns:gap");
-        return;
-    }
+    // `Math.max(0, Math.min(gap, 96)) / 16`: any saved value, as JS reads it (NaN stays NaN).
+    let gap = super::html::js_to_number(p.get("gap"));
+    let kept = if gap.is_nan() { f64::NAN } else { gap.min(96.0).max(0.0) };
     let mut st = Style::new();
-    st.put("--kit-gap", &format!("{}rem", num(gap.clamp(0.0, 96.0) / 16.0)));
+    st.put("--kit-gap", &format!("{}rem", num(kept / 16.0)));
     let phone = if s(p, "phone") == Some("scroll") { SCROLL } else { STACK };
     out.push_str(&format!("<div{} data-slot=\"columns\" class=\"w-full min-w-0\">", attr("data-block-id", s(p, "id"))));
     slot(p.get("content"), "div", Some(&format!("{BASE} {phone} {tracks}")), Some(&st), cx, out);
@@ -329,8 +327,13 @@ fn columns(p: &Props, cx: Cx<'_>, out: &mut String) {
 
 // ---- Breadcrumb trail ----
 
-/// `KitProductTrail` on a collection page (`listing`), as `Breadcrumbs` writes it.
+/// `KitProductTrail`: a product page's product, a collection page's listing, a page's name.
 fn trail(cx: Cx<'_>, out: &mut String) {
+    // On a product page every trail is the product's (`meta.product`), inside a Product block
+    // or any other section too.
+    if let Some(l) = cx.page.product {
+        return super::product_parts::trail(&super::product::Pdp::first(l), out);
+    }
     let content = cx.page.content;
     let page_name = content.and_then(|c| c.page.as_ref().map(|p| p.title.as_str()).or(c.blog.as_ref().map(|b| b.title.as_str())));
     let steps: Vec<(&str, Option<&str>)> = match (cx.page.browse.filter(|v| v.kind == "collection"), page_name) {

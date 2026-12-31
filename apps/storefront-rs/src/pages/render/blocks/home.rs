@@ -448,13 +448,10 @@ fn image(p: &Props, cx: Cx<'_>, out: &mut String) {
     // `phone={phoneImage?.url ? …}`: any address that is not blank text.
     let phone_img = p.get("phoneImage").filter(|i| i.get("url").and_then(Json::as_str).is_some_and(|u| !u.is_empty()));
     let phone = phone_img.map(|i| Pic::of(Some(i), st(i.get("url"))));
-    let plain = img.and_then(|i| i.get("variants")).and_then(Json::as_object).is_none_or(|v| v.is_empty()) && phone.is_none();
-    if priority && plain {
-        // A bare eager `<img>`: React also hoists its preload `<link>` into the head, which this
-        // port's head does not write.
-        cx.skip("BlocksImage:priority-preload");
-        return;
-    }
+    // A "load first" picture with no copies and no phone picture is a bare eager `<img>`. React's
+    // server render asks for it early too, but on the page Next sends that request as an HTTP
+    // `Link` header (`onHeaders`, `reactMaxHeadersLength`), not as a `<link>` in the head, so the
+    // page's HTML is the same `<img>` either way (as for every other eager bare picture).
     let opts = PicOpts { alt, sizes: Some(sizes), no_blur: contain || tall.is_some(), eager: priority, high: priority, phone, ..Default::default() };
     let pic = pic_or_skip(&Pic::of(img, raw_url), &opts, cx, "BlocksImage:blur");
     let href = s(p, "href").filter(|h| !h.is_empty()).and_then(safe_href);

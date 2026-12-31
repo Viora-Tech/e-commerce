@@ -63,6 +63,74 @@ pub fn n(p: &Props, k: &str) -> Option<f64> {
     p.get(k).and_then(Json::as_f64)
 }
 
+/// JS `Number(v)` (`ToNumber`) of a saved value: null is 0, a boolean 0 or 1, text by the
+/// `StringNumericLiteral` grammar (blank is 0; `0x`/`0o`/`0b`; `Infinity`; never Rust's `inf` or
+/// `nan`), an array by its `join(',')` text, anything else (and a missing value) NaN.
+pub fn js_to_number(v: Option<&Json>) -> f64 {
+    fn text(v: &Json) -> Option<String> {
+        Some(match v {
+            Json::Null => String::new(),
+            Json::Bool(b) => b.to_string(),
+            Json::Number(x) => num(x.as_f64().unwrap_or(f64::NAN)),
+            Json::String(t) => t.clone(),
+            Json::Array(a) => a.iter().map(text).collect::<Option<Vec<_>>>()?.join(","),
+            Json::Object(_) => return None,
+        })
+    }
+    match v {
+        None => f64::NAN,
+        Some(Json::Null) => 0.0,
+        Some(Json::Bool(b)) => f64::from(u8::from(*b)),
+        Some(Json::Number(x)) => x.as_f64().unwrap_or(f64::NAN),
+        Some(Json::String(t)) => js_string_to_number(t),
+        Some(a @ Json::Array(_)) => text(a).map_or(f64::NAN, |t| js_string_to_number(&t)),
+        Some(Json::Object(_)) => f64::NAN,
+    }
+}
+
+/// JS `Number(text)`: trims JS white space and line ends (not U+0085, but U+FEFF).
+pub fn js_string_to_number(t: &str) -> f64 {
+    let js_space = |c: char| matches!(c, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}');
+    let t = t.trim_matches(js_space);
+    if t.is_empty() {
+        return 0.0;
+    }
+    for (prefix, radix) in [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)] {
+        if let Some(rest) = t.strip_prefix(prefix) {
+            if rest.is_empty() || !rest.chars().all(|c| c.is_digit(radix)) {
+                return f64::NAN;
+            }
+            return rest.chars().fold(0.0, |acc, c| acc * f64::from(radix) + f64::from(c.to_digit(radix).unwrap()));
+        }
+    }
+    let (sign, body) = match t.as_bytes()[0] {
+        b'+' => (1.0, &t[1..]),
+        b'-' => (-1.0, &t[1..]),
+        _ => (1.0, t),
+    };
+    if body == "Infinity" {
+        return sign * f64::INFINITY;
+    }
+    // Digits with at most one point and an optional exponent: what Rust's parser also reads.
+    let ok = {
+        let (mantissa, exp) = match body.find(['e', 'E']) {
+            Some(i) => (&body[..i], Some(&body[i + 1..])),
+            None => (body, None),
+        };
+        let (int, frac) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+        let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+        let exp_ok = exp.is_none_or(|e| {
+            let e = e.strip_prefix(['+', '-']).unwrap_or(e);
+            !e.is_empty() && digits(e)
+        });
+        digits(int) && digits(frac) && !(int.is_empty() && frac.is_empty()) && exp_ok
+    };
+    if !ok {
+        return f64::NAN;
+    }
+    body.parse::<f64>().map_or(f64::NAN, |x| sign * x)
+}
+
 /// A prop as a string (`typeof v === 'string'`).
 pub fn s<'a>(p: &'a Props, k: &str) -> Option<&'a str> {
     p.get(k).and_then(Json::as_str)
