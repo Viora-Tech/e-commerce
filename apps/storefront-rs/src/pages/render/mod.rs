@@ -65,6 +65,8 @@ const COLLECTION_PER_PAGE: i64 = 24;
 /// `PAYMENT_TYPES` (liquid-context.ts).
 const PAYMENT_TYPES: [&str; 5] = ["upi", "visa", "master", "rupay", "american_express"];
 const CART_COOKIE: &str = "wc_cart";
+/// The Cart drawer app's preview link cookie (`CART_PREVIEW_COOKIE`, cart-upsell-request.ts).
+const CART_PREVIEW_COOKIE: &str = "wc_cart_preview";
 const CONSENT_COOKIE: &str = "wc_consent";
 const THEME_COOKIE: &str = "theme";
 const NONCE_HEADER: &str = "x-nonce";
@@ -734,6 +736,18 @@ async fn render_in(
     if !ab.is_empty() {
         skip!("theme-ab-test");
     }
+    // The Cart drawer app (storefront `lib/cart-frame.ts`): its sticky button and a draft opened
+    // through the preview link are React's; a published Version A opens here in Next's cart frame
+    // (the shim's `cartFrame`). With none, an add on a Blocks page leaves the shopper on the page
+    // (`cartStay`, owner 31 Dec 2026); on an imported theme's page it opens the cart page.
+    let cart_app = store.parsed_apps.has("cart-upsell");
+    if store.parsed_apps.cart_sticky_on() {
+        skip!("cart-sticky");
+    }
+    if cart_app && cookie(req.headers, CART_PREVIEW_COOKIE).is_some() {
+        skip!("cart-preview");
+    }
+    let cart_frame = cart_app && !tx.query("select 1 from cart_drawer where role = 'a' and live is not null limit 1", &[]).await?.is_empty();
     // Local parity runs only (`force`): `x-rs-theme: <id>` draws another theme of the store, e.g.
     // the one-file sample theme (`tools/jinja_page/run.py`).
     let theme_rows = match header_str(req.headers, "x-rs-theme").filter(|_| force).and_then(|t| Uuid::parse_str(t).ok()) {
@@ -1620,6 +1634,7 @@ async fn render_in(
         own_page,
         blocks: blocks_parts,
         market_prefix: prefix,
+        cart_frame,
     };
     let body = doc.html();
 

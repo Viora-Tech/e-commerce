@@ -48,7 +48,7 @@ export default function ProductOffers({ data, look, theme, onAdd }: ProductOffer
       const failed = await onAdd(add)
       setMessage(failed ?? copy.added)
       // The cart drawer opens with the new lines (Settings › Open on add).
-      if (!failed) announceCartAdded()
+      if (!failed) announceCartAdded({ button: document.activeElement })
     })
 
   // Render logic
