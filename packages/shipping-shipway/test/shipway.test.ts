@@ -512,6 +512,25 @@ describe('Shipway tracking', () => {
     expect(unknown?.status).toBe('picked_up')
   })
 
+  it('reads statuses sent as words, like "Shipment Booked" (#2668)', () => {
+    expect(mapShipwayStatus('Shipment Booked')).toBe('created')
+    expect(mapShipwayStatus('Pickup Scheduled')).toBe('created')
+    expect(mapShipwayStatus('Pickup Cancelled')).toBe('created')
+    expect(mapShipwayStatus('In Transit')).toBe('in_transit')
+    expect(mapShipwayStatus('Out For Delivery')).toBe('out_for_delivery')
+    expect(mapShipwayStatus('Delivered')).toBe('delivered')
+    expect(mapShipwayStatus('Shipment Delivered')).toBe('delivered')
+    expect(mapShipwayStatus('RTO Delivered')).toBe('rto')
+    const booked = readTracking({
+      awb: 'X',
+      tracking_details: {
+        shipment_status: 'Shipment Booked',
+        tracking_history: [{ status: 'In transit', timestamp: '2026-12-31 10:00:00' }],
+      },
+    })
+    expect(booked?.status).toBe('created')
+  })
+
   it('keeps an unknown code with no scans as booked, not in transit (#2668)', () => {
     const none = readTracking({
       awb: 'X',
