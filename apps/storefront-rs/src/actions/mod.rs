@@ -15,6 +15,7 @@
 //! - `POST /rs/actions/checkout/contact` and `checkout/gst`: see checkout/mod.rs.
 //! - `POST /rs/actions/theme/delivery`: `estimateDeliveryAction` (delivery_estimate.rs).
 //! - `POST /rs/actions/forms/<slug>/submit`: a built form's post (`submitCustomForm`, forms.rs).
+//! - `GET  /rs/actions/theme/cart-drawer`: `cartUpsellDrawerAction`'s drawer data (drawer/).
 //!
 //! Adds read `wc_attr` / `wc_ref` / `wc_vid` and Buy it now / checkout-session carts (visitor.rs).
 //! Anything that needs a piece of Next not ported here answers `501` with
@@ -31,6 +32,7 @@ pub mod deals;
 pub mod delivery;
 pub mod delivery_estimate;
 pub mod discounts;
+pub mod drawer;
 pub mod forms;
 pub mod preorder;
 pub mod redis;
@@ -265,6 +267,8 @@ async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<
         ("POST", "theme/buy-now") => buy_now::buy_now(ctx, body).await,
         // The product page's PIN code check (Next's `theme-actions/island-delivery`).
         ("POST", "theme/delivery") => delivery_estimate::estimate(ctx, body).await,
+        // The Cart drawer & upsells app's drawer data (Next's `theme-actions/cart-drawer`).
+        ("GET", "theme/cart-drawer") => drawer::drawer(ctx).await,
         _ => Ok(text(StatusCode::NOT_FOUND, "text/plain", "Not found".into())),
     }
 }
