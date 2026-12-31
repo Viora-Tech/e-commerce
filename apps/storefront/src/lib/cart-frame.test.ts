@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-/** SOURCE OF TRUTH: tests for the cart frame loader and the add-to-cart animation on pages with no React — WHAT: with no drawer an add opens the cart page (as `ThemeCartAdded`); with a drawer the loader opens the frame, passes adds and bag clicks to it, shows it only while open, and falls back to the cart page when the frame has no drawer; the animation leaves the page alone when Off or under reduced motion / WHY: Rust pages added to the cart and nothing opened (owner, 31 Dec 2026) */
+/** SOURCE OF TRUTH: tests for the cart frame loader and the add-to-cart animation on pages with no React — WHAT: with no drawer an add opens the cart page (as `ThemeCartAdded`), except on a Blocks page (`cartStay`), where the shopper stays and a card Quick add's picture flies to the header's cart icon; with a drawer the loader opens the frame, passes adds and bag clicks to it, shows it only while open, and falls back to the cart page when the frame has no drawer; the animation leaves the page alone when Off or under reduced motion / WHY: Rust pages added to the cart and nothing opened (owner, 31 Dec 2026) */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CART_FRAME_LOADER, CART_FRAME_PATH } from './cart-frame'
 import { CART_MOTION_SCRIPT } from './cart-motion'
@@ -28,11 +28,11 @@ function recordListeners(target: Window | Document) {
 }
 
 /** Runs the loader as the shim does: inside its function, with `config` and `prefix`. */
-function boot(cartFrame: boolean, prefix = '') {
+function boot(cartFrame: boolean, prefix = '', cartStay = false) {
   recordListeners(window)
   recordListeners(document)
   new Function('config', 'prefix', 'location', CART_FRAME_LOADER)(
-    { cartFrame },
+    { cartFrame, cartStay },
     prefix,
     fakeLocation(),
   )
@@ -57,6 +57,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const off of undo.splice(0)) off()
   delete (window as Win).__commerceCartFrame
+  delete (window as Win).__commerceCartMotion
   document.querySelectorAll('style').forEach((el) => el.remove())
   document.getElementById('wc-cart-frame')?.remove()
   document.documentElement.className = ''
@@ -70,6 +71,19 @@ describe('no Cart drawer app (cartFrame false)', () => {
     added()
     expect(assigned).toEqual(['/ae/cart'])
     expect(document.getElementById('wc-cart-frame')).toBeNull()
+  })
+
+  it('keeps the shopper on a Blocks page (cartStay) after a product or card add', () => {
+    boot(false, '/ae', true)
+    added({ button: document.getElementById('add'), variantId: 'v1' })
+    added({ variantId: 'v2' })
+    expect(assigned).toEqual([])
+  })
+
+  it("still opens the cart page for the imported shell's own form on a Blocks page", () => {
+    boot(false, '', true)
+    added({ button: null, theme: true })
+    expect(assigned).toEqual(['/cart'])
   })
 })
 
@@ -132,6 +146,41 @@ describe('a published drawer (cartFrame true)', () => {
     vi.advanceTimersByTime(6000)
     expect(assigned).toEqual(['/cart'])
   })
+
+  it('keeps the shopper on a Blocks page when this shopper gets no drawer', () => {
+    boot(true, '', true)
+    added({ variantId: 'v1' })
+    fromFrame({ wcCart: 'ready', drawer: false, openOnAdd: false, motion: 'fly' })
+    expect(assigned).toEqual([])
+    // A shopper with no drawer keeps the default animation, not the drawer's setting.
+    expect((window as Win).__commerceCartMotion).toBeUndefined()
+    expect((window as Win).__commerceCartFrame?.owns()).toBe(false)
+  })
+
+  it('keeps the shopper on a Blocks page when the frame never answers', () => {
+    vi.useFakeTimers()
+    boot(true, '', true)
+    added({ variantId: 'v1' })
+    vi.advanceTimersByTime(6000)
+    expect(assigned).toEqual([])
+  })
+
+  it('passes a card Quick add on to the drawer', () => {
+    boot(true, '', true)
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<button data-slot="button" data-variant-id="v9" id="quick">Quick add</button>',
+    )
+    added({ button: document.getElementById('quick'), variantId: 'v9' })
+    const frame = document.getElementById('wc-cart-frame') as HTMLIFrameElement
+    const sent: unknown[] = []
+    vi.spyOn(frame.contentWindow as Window, 'postMessage').mockImplementation((m) => {
+      sent.push(m)
+    })
+    fromFrame({ wcCart: 'ready', drawer: true, openOnAdd: true, motion: 'simple' })
+    expect(sent).toEqual([{ wcCart: 'added', variantId: 'v9', rect: null, src: null }])
+    expect(assigned).toEqual([])
+  })
 })
 
 describe('the add-to-cart animation', () => {
@@ -160,6 +209,26 @@ describe('the add-to-cart animation', () => {
     window.matchMedia = vi.fn(() => ({ matches: true })) as unknown as typeof window.matchMedia
     added({ button: document.getElementById('add') })
     expect(animate).not.toHaveBeenCalled()
+  })
+
+  it("flies a card Quick add's picture to the header's cart icon when no drawer opens", async () => {
+    ;(window as Win).__commerceCartMotion = 'fly'
+    window.matchMedia = vi.fn(() => ({ matches: false })) as unknown as typeof window.matchMedia
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div class="card"><img src="/p.jpg" alt=""><div><button data-slot="button" data-variant-id="v9" id="quick">Quick add</button></div></div>',
+    )
+    const rect = { left: 10, top: 10, right: 110, bottom: 110, width: 100, height: 100, x: 10, y: 10 }
+    const boxes = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ ...rect, toJSON: () => rect } as DOMRect)
+    added({ button: document.getElementById('quick'), variantId: 'v9' })
+    await new Promise((done) => setTimeout(done, 0))
+    const flights = animate.mock.calls.filter((call) =>
+      JSON.stringify(call).includes('translate('),
+    )
+    expect(flights.length).toBeGreaterThan(0)
+    boxes.mockRestore()
   })
 })
 

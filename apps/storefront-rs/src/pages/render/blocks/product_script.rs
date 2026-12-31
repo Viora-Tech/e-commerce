@@ -14,8 +14,8 @@
 //!   straight so an imported shell without the drawer app does not jump to `/cart`), then the ticked Accessories add-ons
 //!   (`window.bkExtras`, product_below_script.rs), then the header's cart count from `/cart.js`
 //!   and the `commerce:cart-added` event with the button and variant (the shim's cart frame
-//!   opens the Cart drawer app's drawer on it, or the cart page when the store has none, as on the
-//!   React page; the add-to-cart animation plays from the button);
+//!   opens the Cart drawer app's drawer on it; with none the shopper stays on the page, the
+//!   shim's `cartStay`; the add-to-cart animation plays from the button);
 //! - Buy it now (`POST /theme-actions/buy-now`, then its `href`);
 //! - the gallery: arrows, thumbnails, dots, zoom into the lightbox, its arrows, close;
 //! - the UPI line's "How?" sheet;

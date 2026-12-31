@@ -95,6 +95,13 @@ export type LiquidShimConfig = {
    * app's drawer in a frame (`lib/cart-frame.ts`), `false` opens the cart page after an add.
    */
   cartFrame?: boolean | undefined
+  /**
+   * Set only by Rust on a Blocks theme page: with no drawer for this shopper an add from the
+   * Blocks scripts (product page, sticky bar, card Quick add) leaves the shopper on the page
+   * (animation and count only) instead of opening the cart page (`lib/cart-frame.ts`). The
+   * imported shell's own forms (`/cart/add.js`, detail `theme: true`) still open the cart page.
+   */
+  cartStay?: boolean | undefined
 }
 
 type LiquidShimPreview = { token: string; version?: string }
@@ -279,7 +286,7 @@ const SHIM = `(function () {
       method: 'POST', body: body, headers: Object.assign(headers, { accept: 'application/json' })
     }).then(function (res) {
       if (res.ok && (config.cartDrawer || config.cartFrame)) {
-        window.dispatchEvent(new CustomEvent('commerce:cart-added', { detail: { button: pressed } }));
+        window.dispatchEvent(new CustomEvent('commerce:cart-added', { detail: { button: pressed, theme: true } }));
         return res;
       }
       if (res.ok) { location.href = prefix + '/cart'; return pending(); }

@@ -165,7 +165,8 @@ pub struct Document<'a> {
     /// brings its own), the `MarketLinks` script.
     pub market_prefix: &'a str,
     /// The shim's `cartFrame`: the Cart drawer app's drawer opens in Next's frame (storefront
-    /// `lib/cart-frame.ts`); false sends an add to the cart page.
+    /// `lib/cart-frame.ts`); false sends an add to the cart page, except on a Blocks page (the
+    /// shim's `cartStay`, `blocks.is_some()`), where the shopper stays and the animation plays.
     pub cart_frame: bool,
 }
 
@@ -575,7 +576,7 @@ impl Document<'_> {
         let (current, effective) = consent_of(self.consent_cookie, version, region);
         let ask = region == "ask" && current.is_none();
         let (a, m) = effective.unwrap_or((false, false));
-        let config = format!("{{\"askConsent\":{ask},\"consentPending\":{},\"granted\":{{\"analytics\":{a},\"marketing\":{m}}},\"prefix\":{},\"cartFrame\":{}}}", region == "pending", js(self.market_prefix), self.cart_frame);
+        let config = format!("{{\"askConsent\":{ask},\"consentPending\":{},\"granted\":{{\"analytics\":{a},\"marketing\":{m}}},\"prefix\":{},\"cartFrame\":{},\"cartStay\":{}}}", region == "pending", js(self.market_prefix), self.cart_frame, self.blocks.is_some());
         SHIM.replacen(CONFIG_MARK, &config, 1)
     }
 

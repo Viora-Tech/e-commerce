@@ -14,9 +14,12 @@
  *   warms the frame on the first press of a button or the cart link, sends it every add and
  *   every click on a link to the cart page, and shows it while the drawer is open. The frame
  *   answers which drawer this shopper gets (`requestCartDrawer`: A/B arm, Open on add); when it
- *   has none, or does not answer in 6 s, an add opens the cart page.
+ *   has none, or does not answer in 6 s, the add is handled as with `false`.
  * - `false`: no drawer. An add opens the cart page, as `ThemeCartAdded` does on the React page
- *   under an imported theme.
+ *   under an imported theme; but with `cartStay` (set by Rust on a Blocks theme page, owner
+ *   31 Dec 2026) the shopper stays on the page: the add-to-cart animation plays and the page's
+ *   own script updates the header count (the imported shell's own forms, detail `theme: true`,
+ *   still open the cart page).
  * A store whose sticky cart button is on, or a browser holding the drawer's preview link, goes
  * to the React page instead (`x-plain-skip-reason` `cart-sticky` / `cart-preview`).
  */
@@ -75,8 +78,9 @@ const FRAME_CSS =
  * it (`[data-cart-count]`, the Blocks header's badge).
  */
 export const CART_FRAME_LOADER = `
+  function noDrawer(d) { if (!config.cartStay || (d && d.theme)) location.href = prefix + '/cart'; }
   if (config.cartFrame === false) {
-    window.addEventListener('commerce:cart-added', function () { location.href = prefix + '/cart'; });
+    window.addEventListener('commerce:cart-added', function (e) { noDrawer(e && e.detail); });
   } else if (config.cartFrame === true) (function () {
     var frame = null, state = null, queue = [], shown = false, back = null, timer = 0;
     var sheet = document.createElement('style');
@@ -142,7 +146,7 @@ export const CART_FRAME_LOADER = `
       var d = (e && e.detail) || {};
       var from = window.__commerceCartMotionSource ? window.__commerceCartMotionSource(d) : null;
       when(function () {
-        if (!state.drawer) { location.href = prefix + '/cart'; return; }
+        if (!state.drawer) { noDrawer(d); return; }
         post({ wcCart: 'added', variantId: d.variantId || null, rect: from ? from.rect : null, src: from ? from.src : null });
       });
     });

@@ -157,7 +157,7 @@
       method: 'POST', body: body, headers: Object.assign(headers, { accept: 'application/json' })
     }).then(function (res) {
       if (res.ok && (config.cartDrawer || config.cartFrame)) {
-        window.dispatchEvent(new CustomEvent('commerce:cart-added', { detail: { button: pressed } }));
+        window.dispatchEvent(new CustomEvent('commerce:cart-added', { detail: { button: pressed, theme: true } }));
         return res;
       }
       if (res.ok) { location.href = prefix + '/cart'; return pending(); }
@@ -300,8 +300,9 @@
     return runInOrder(now).then(function () { return whenNear(near, videos); });
   };
 
+  function noDrawer(d) { if (!config.cartStay || (d && d.theme)) location.href = prefix + '/cart'; }
   if (config.cartFrame === false) {
-    window.addEventListener('commerce:cart-added', function () { location.href = prefix + '/cart'; });
+    window.addEventListener('commerce:cart-added', function (e) { noDrawer(e && e.detail); });
   } else if (config.cartFrame === true) (function () {
     var frame = null, state = null, queue = [], shown = false, back = null, timer = 0;
     var sheet = document.createElement('style');
@@ -367,7 +368,7 @@
       var d = (e && e.detail) || {};
       var from = window.__commerceCartMotionSource ? window.__commerceCartMotionSource(d) : null;
       when(function () {
-        if (!state.drawer) { location.href = prefix + '/cart'; return; }
+        if (!state.drawer) { noDrawer(d); return; }
         post({ wcCart: 'added', variantId: d.variantId || null, rect: from ? from.rect : null, src: from ? from.src : null });
       });
     });

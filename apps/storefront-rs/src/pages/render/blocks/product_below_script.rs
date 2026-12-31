@@ -230,7 +230,7 @@ pub const SCRIPT: &str = r##"(function () {
       }, Promise.resolve()).then(function () {
         if (extras.length) window.bkExtras.taken(refused);
         // As the shim's `/cart/add.js` does on the React page: the cart frame opens the Cart drawer
-        // app's drawer, or the cart page when the store has none (storefront `lib/cart-frame.ts`).
+        // app's drawer; with none the shopper stays here (`cartStay`, storefront `lib/cart-frame.ts`).
         window.dispatchEvent(new CustomEvent('commerce:cart-added', { detail: { button: submit, variantId: variant.id } }));
         added = true;
         setTimeout(function () { added = false; paint(); }, 2000);

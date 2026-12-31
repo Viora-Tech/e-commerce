@@ -12,9 +12,20 @@ setting in the Cart & upsell app.
    lines, upsells, rewards, discount code, Open on add, checkout. Closing it updates the Blocks
    header's cart count.
 2. **Rust and plain HTML pages, store with no published drawer (Waimers today: its drawer is
-   unpublished on purpose):** after Add to cart the shopper lands on the cart page, as on the React
-   page under an imported theme (`ThemeCartAdded`). Before, a Rust page only changed the count
-   and stayed put. Waimers' live product pages drawn by Rust will now go to `/cart` after an add.
+   unpublished on purpose), or a published drawer that this shopper does not get (A/B arm) or
+   whose frame does not answer in 6 s:**
+   - **Blocks theme page drawn by Rust** (owner, 31 Dec, branch `feat/cart-motion-stay`): after
+     Add to cart (product page, sticky bar, a card's Quick add) the shopper **stays on the page**.
+     The animation plays (Simple: press and tick; Fly: the picture flies to the header's cart
+     icon) and the header count updates. The shim's config carries `"cartStay":true` (Rust:
+     `blocks.is_some()`). The imported shell's own forms (`/cart/add.js` through the shim) still
+     open the cart page.
+   - **Imported theme page** (Rust without Blocks, and every plain HTML page): the cart page
+     opens, as `ThemeCartAdded` does on Next.
+   - **Not the same as Next today:** on Next a Blocks theme inside its imported shell (the only
+     kind Rust draws) renders `ThemeCartAdded` when there is no drawer, so Next still opens the
+     cart page after an add (`app/-s/[storeId]/layout.tsx`, the `if (liquid)` branch). Only our
+     own themes without an imported shell stay put on Next.
 3. **Every storefront page, every store (Simple, the default):** after an add the button dips to
    0.97 and springs back, a tick draws itself over the button and fades away (about 1 second), and
    the header's cart badge pops when its number changes. Nothing else moves.
@@ -58,7 +69,11 @@ setting in the Cart & upsell app.
 
 ## Checks run
 
-- `cargo test` (storefront-rs): 351 passed, 6 ignored.
+- `cargo test` (storefront-rs): 351 passed, 6 ignored; after `cartStay` and the merge with dev:
+  355 passed, 6 ignored.
+- After `cartStay`: the same vitest files, 18 files, 216 tests passed (6 new: Blocks page stays
+  with no drawer, with no drawer for this shopper and on timeout; the shell's own form still opens
+  the cart page; a card Quick add reaches the drawer; Fly from a card lands on the header icon).
 - vitest (storefront): `cart-frame.test.ts` (new: no-drawer jump, frame load/ready/add, show and
   hide, bag click, no-drawer and timeout fallbacks, Off and reduced motion, routing),
   `cart-upsell-drawer.test.ts`, the `liquid-shim*` and `liquid-defer` tests, `routing.test.ts`,
@@ -77,7 +92,10 @@ setting in the Cart & upsell app.
   then answers "no drawer" and the add still opens the cart page).
 - After the drawer closes, only the Blocks header's count is refreshed; an imported theme's own
   badge keeps its number until the next page.
-- Rust's card Quick add was not looked at (no add script for it was found in storefront-rs).
+- Card Quick add (`blocks/card_script.rs`, on dev) sends `commerce:cart-added` with its button
+  and variant: the frame gets it (the drawer opens on it) and the animation plays from it.
+- Fly can only be chosen in a drawer version, so a store with no published drawer (Waimers) gets
+  Simple; a shopper who gets no drawer also keeps Simple.
 - The store layout (`app/-s/[storeId]/layout.tsx`) was already over the 500-line hard cap
   (501 lines on dev); this adds 2 lines (the animation script tag).
 - The animation script is about 11 kB unminified, inline on every page.

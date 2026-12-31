@@ -738,7 +738,8 @@ async fn render_in(
     }
     // The Cart drawer app (storefront `lib/cart-frame.ts`): its sticky button and a draft opened
     // through the preview link are React's; a published Version A opens here in Next's cart frame
-    // (the shim's `cartFrame`), else an add opens the cart page, as on the React page.
+    // (the shim's `cartFrame`). With none, an add on a Blocks page leaves the shopper on the page
+    // (`cartStay`, owner 31 Dec 2026); on an imported theme's page it opens the cart page.
     let cart_app = store.parsed_apps.has("cart-upsell");
     if store.parsed_apps.cart_sticky_on() {
         skip!("cart-sticky");
