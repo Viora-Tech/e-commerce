@@ -163,7 +163,7 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
     });
     // `</script>` and friends cannot end the script early.
     let data = data.to_string().replace('<', "\\u003c").replace("\u{2028}", "\\u2028").replace("\u{2029}", "\\u2029");
-    let script = SCRIPT.replace("__DATA__", &data).replace("  // __BREAKS__\n", super::product_breaks::SCRIPT).replace("  // __EMI__\n", super::product_emi::SCRIPT);
+    let script = SCRIPT.replace("__DATA__", &data).replace("  // __BREAKS__\n", super::product_breaks::SCRIPT).replace("  // __EMI__\n", super::product_emi::SCRIPT).replace("  // __COUNT__\n", CART_COUNT);
     // The plain page's EMI sheet script, after ours has given it the box and its data.
     match emi {
         Some(_) => format!("{script}\n{}", crate::pages::render::main_product::seo::EMI_ISLAND),
@@ -172,6 +172,24 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
 }
 
 /// The script; `__DATA__` is the variants' data.
+/// `post` and `count` (the header's cart count from `/cart.js`), shared with the card's Quick add
+/// (`card_script.rs`).
+pub const CART_COUNT: &str = r#"  function post(url, body) {
+    return fetch(url, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', accept: 'application/json' } });
+  }
+  function count() {
+    fetch('/cart.js', { headers: { accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (c) {
+      var n = c && typeof c.item_count === 'number' ? c.item_count : null;
+      if (n === null) return;
+      document.querySelectorAll('[data-cart-count]').forEach(function (el) { el.textContent = n > 0 ? String(n) : ''; });
+      document.querySelectorAll('a[href="/cart"] > span.absolute:not([data-cart-count])').forEach(function (el) {
+        el.textContent = n > 99 ? '99+' : String(n);
+        el.hidden = n <= 0;
+      });
+    }).catch(function () {});
+  }
+"#;
+
 pub const SCRIPT: &str = r#"(function () {
   var D = __DATA__;
   var root = document.querySelector('[data-slot="blocks-main-product"]');
@@ -450,20 +468,7 @@ pub const SCRIPT: &str = r#"(function () {
     p.textContent = text;
   }
   function busy(btn, on) { btn.disabled = on; btn.setAttribute('aria-busy', on ? 'true' : 'false'); }
-  function post(url, body) {
-    return fetch(url, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', accept: 'application/json' } });
-  }
-  function count() {
-    fetch('/cart.js', { headers: { accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (c) {
-      var n = c && typeof c.item_count === 'number' ? c.item_count : null;
-      if (n === null) return;
-      document.querySelectorAll('[data-cart-count]').forEach(function (el) { el.textContent = n > 0 ? String(n) : ''; });
-      document.querySelectorAll('a[href="/cart"] > span.absolute:not([data-cart-count])').forEach(function (el) {
-        el.textContent = n > 99 ? '99+' : String(n);
-        el.hidden = n <= 0;
-      });
-    }).catch(function () {});
-  }
+  // __COUNT__
   function add(btn) {
     if (!picked) return;
     refusal(null);

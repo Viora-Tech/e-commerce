@@ -67,6 +67,22 @@ describe('Card blocks, optional looks', () => {
     expect(gone).toContain('disabled')
   })
 
+  it('quick add names its variant for the Rust page’s plain script, as Rust draws it', () => {
+    // storefront-rs `card.rs` writes the same attribute in the same place (`card_script.rs` reads it).
+    expect(card('BlocksCardQuickAdd', {})).toContain(
+      'data-slot="button" data-variant-id="v1" aria-live="polite"',
+    )
+    expect(card('BlocksCardQuickAdd', {}, product({ available: 0 }))).toContain(
+      'data-slot="button" data-variant-id="v1" disabled="" aria-live="polite"',
+    )
+    const none = card(
+      'BlocksCardQuickAdd',
+      { preorderOpens: true },
+      product({ available: 0, quickAddVariantId: null }),
+    )
+    expect(none).not.toContain('data-variant-id')
+  })
+
   it('the percentage saved is never shown on a sold-out product', () => {
     expect(card('BlocksCardPrice', {})).not.toContain('25%')
     expect(card('BlocksCardPrice', { saving: true })).toContain('25%')

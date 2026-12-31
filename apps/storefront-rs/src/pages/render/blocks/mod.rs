@@ -16,6 +16,7 @@
 //! the box `leafBox` gives it, and `_showOn` wraps it in `onItsScreens`' div.
 pub mod browse;
 pub mod card;
+pub mod card_script;
 pub mod cart;
 pub mod card_data;
 pub mod chrome;
@@ -472,6 +473,8 @@ pub fn document_parts(
     scripts.push(home_script::script_body(&[template_items]));
     scripts.push(sections::script_body(&[template_items, header_items, footer_items]));
     scripts.push(more::script_body(&[template_items, header_items, footer_items]));
+    // A card's Quick add (`card_script.rs`), once for every grid on the page.
+    scripts.push(card_script::script_body(&[template_items, header_items, footer_items]));
     // The PIN code delivery check on a product page: the plain box's script answers it.
     if (product.is_some() || content.product_page) && template_items.iter().any(|i| i.to_string().contains("\"BlocksDeliveryEstimate\"")) {
         scripts.push(crate::pages::render::main_product::seo::DELIVERY_ISLAND.to_string());

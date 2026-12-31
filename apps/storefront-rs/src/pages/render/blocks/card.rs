@@ -831,7 +831,7 @@ fn card_swatches(_kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
     out.push_str("</div>");
 }
 
-/// `BlocksCardQuickAdd`, idle.
+/// `BlocksCardQuickAdd`, idle. Its click is `card_script.rs`.
 fn card_quick_add(_kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
     let Some(sc) = card_of(&cx) else { return };
     let product = sc.product;
@@ -873,8 +873,10 @@ fn card_quick_add(_kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
             words.to_string()
         };
         out.push_str(&format!(
-            "<button type=\"button\" class=\"{}\" data-slot=\"button\"{} aria-live=\"polite\">{}</button>",
+            "<button type=\"button\" class=\"{}\" data-slot=\"button\"{}{} aria-live=\"polite\">{}</button>",
             esc(&classes),
+            // What `card_script.rs` adds on a click (React's `quickAddVariantId`).
+            product.quick_add_variant_id.as_deref().map(|v| format!(" data-variant-id=\"{}\"", esc(v))).unwrap_or_default(),
             if sold_out { " disabled=\"\"" } else { "" },
             esc(&text)
         ));
