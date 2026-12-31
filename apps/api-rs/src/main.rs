@@ -484,6 +484,9 @@ async fn main() {
         .route("/api/apps/google-search-console/oauth/callback", get(next_routes::oauth::search_console))
         .route("/api/apps/razorpay/oauth/callback", get(next_routes::oauth::razorpay))
         .route("/api/platform/meta/deletion", get(next_routes::meta_deletion::get))
+        // An mp4 up to 100 MB: the handler reads the body itself and stops at the media's limit.
+        .route("/api/uploads", axum::routing::put(next_routes::uploads::put).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/uploads/{*key}", get(next_routes::uploads::get))
         // Development sign-in code readback (404 unless DEV_LOGIN_OTP=1, never in production).
         .route("/api/dev/otp", get(ba::devotp::handle))
         // axum's 2 MB default would answer 413 to a profile photo near its limit

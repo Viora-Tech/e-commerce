@@ -14,6 +14,7 @@
 pub mod label;
 pub mod meta_deletion;
 pub mod oauth;
+pub mod uploads;
 
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
