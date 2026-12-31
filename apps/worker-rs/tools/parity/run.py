@@ -21,11 +21,13 @@ import urllib.parse
 import uuid
 
 PG = ["docker", "exec", "-i", "main-postgres-1", "psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-q"]
-TEMPLATE = "commerce_test_core"
-DBS = {"ts": "commerce_test_wrs_ts", "rs": "commerce_test_wrs_rs"}
+# WRS_TEMPLATE / WRS_DB_SUFFIX let two sessions run the harness side by side on their own copies.
+TEMPLATE = os.environ.get("WRS_TEMPLATE", "commerce_test_core")
+_SUFFIX = os.environ.get("WRS_DB_SUFFIX", "")
+DBS = {"ts": "commerce_test_wrs_ts" + _SUFFIX, "rs": "commerce_test_wrs_rs" + _SUFFIX}
 # Fixtures go into this copy once; both run copies are cloned from it, so defaults such as
 # created_at = now() are byte-identical in both.
-BASE = "commerce_test_wrs_base"
+BASE = "commerce_test_wrs_base" + _SUFFIX
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "../../../.."))
 NOW = dt.datetime.now(dt.timezone.utc)
@@ -3768,6 +3770,198 @@ TABLES.update({k: [MONEY_TABLES[t] for t in v] for k, v in MONEY_CASES.items()})
 OUTGOING |= set(MONEY_CASES)
 
 
+# ---- loyalty points (31 Dec) ------------------------------------------------------------------
+
+LO = {k: u("store-lo-" + k) for k in ("a", "b", "c", "e")}
+LO_ZONE_B = "Etc/GMT+5"
+
+
+def u7(name, at):
+    """A uuidv7 for `at` (a store credit line: the ledger is read in id order), random part from `name`."""
+    ms = int(dt.datetime.fromisoformat(at).timestamp() * 1000)
+    b = bytearray(ms.to_bytes(6, "big") + uuid.uuid5(uuid.NAMESPACE_URL, "wrs-lo/" + name).bytes[6:])
+    b[6] = 0x70 | (b[6] & 0x0F)
+    b[8] = 0x80 | (b[8] & 0x3F)
+    return str(uuid.UUID(bytes=bytes(b)))
+
+
+def lo_day(offset_min):
+    return (LIVE_NOW + dt.timedelta(minutes=offset_min)).date()
+
+
+def loyalty_fixtures():
+    """The hourly loyalty sweep on four stores, frozen at LIVE_NOW.
+    LA (IST, points as store credit, Silver 50 / Gold 500 tiers, referrals on, staff excluded, no
+    rules yet): an order entry no whole rate explains (today's rule), one with saved terms (1.5x,
+    bonus, shipping in, GST out, a gift tag left out, store credit and a refund taken off), a
+    fractional saved rate, a review (credited the same run, Silver unlocked), a birthday today
+    (birthday email), points running out in 5 days (points expiring email, sent), a cancelled
+    order, a rule entry on an unpaid order, a future entry, a quiet visit entry taking a member to
+    Gold (free product code, reward email, tags swapped), a referral completed (points, tag) and one
+    rejected, an expired store credit loyalty line recorded, codes expired / reopened / expiring.
+    LB (UTC-5, ledger-only points, paused with one test account, reminders off, rules saved with a
+    gift tag, reviews off, anniversary on): today's rule on an old entry, an anniversary, ledger
+    points that ran out, a paused-out birthday, a queued email switched off.
+    LC (spend tiers over 12 months, the 7-day reminder off): Bronze with a store credit reward, an
+    old spender, a member already checked today, a switched-off and a sent queued email.
+    LE (bad settings, a time zone Intl refuses): the store fails on both sides."""
+    sql = []
+    fix = ago(60)  # every dumped default time set by hand: the two copies get the rows apart
+    la_settings = {"excludeTags": ["staff"], "referrals": {"enabled": True, "referrerTag": "referrer"}}
+    lb_settings = {"pointsAsStoreCredit": False, "programStatus": "paused", "testEmails": ["test@wrs.test"], "reminderDays": 0, "includeTaxes": False}
+    lc_settings = {"tierBasis": "spend", "tierWindow": "rolling_12m", "emailsOff": ["points_expiring:7"]}
+    app = lambda st: {"installed": ["loyalty"], "settings": {"loyalty": st}}
+    sql.append(insert("store", [
+        {"id": LO["a"], "slug": "wrs-lo-a", "name": "WRS Loyal A", "timezone": "Asia/Kolkata", "apps": app(la_settings)},
+        {"id": LO["b"], "slug": "wrs-lo-b", "name": "WRS Loyal B", "timezone": LO_ZONE_B, "apps": app(lb_settings)},
+        {"id": LO["c"], "slug": "wrs-lo-c", "name": "WRS Loyal C", "timezone": "Asia/Kolkata", "apps": app(lc_settings)},
+        {"id": LO["e"], "slug": "wrs-lo-e", "name": "WRS Loyal E", "timezone": "Mars/Base", "apps": app({"expiryMonths": 999})},
+    ]))
+    ist_today, b_today = lo_day(330), lo_day(-300)
+    A, B, C, E = LO["a"], LO["b"], LO["c"], LO["e"]
+    cust = lambda k, st, **kw: {"id": u("lo-" + k), "store_id": st, "email": f"{k}@wrs.test", "name": f"Name {k.upper()}", "created_at": fix, "updated_at": fix, **kw}
+    sql.append(insert("customer", [
+        cust("ca1", A, name="Asha Rao"), cust("ca2", A), cust("ca3", A, name="Chandra Iyer", birthday=ist_today.strftime("%m-%d")),
+        cust("ca4", A), cust("ca5", A, tags=pg_arr(["staff"])), cust("ca6", A), cust("ca7", A, tags=pg_arr(["silver", "vip"])),
+        cust("ca8", A), cust("cf1", A), cust("cf2", A),
+        cust("cb1", B, email="Test@WRS.test "), cust("cb2", B, birthday=b_today.strftime("%m-%d")),
+        cust("cc1", C, name=" Leading space"), cust("cc2", C), cust("cc3", C),
+        cust("ce1", E, birthday=ist_today.strftime("%m-%d")),
+    ]))
+    prod = lambda k, st, tags: {"id": u("lo-p-" + k), "store_id": st, "handle": "lo-" + k, "title": f"Product {k.upper()}", "status": "active", "tags": pg_arr(tags)}
+    sql.append(insert("product", [prod("pa", A, []), prod("pb", A, ["gift"]), prod("pc", B, []), prod("pd", B, ["gift"])]))
+    sql.append(insert("variant", [{"id": u("lo-v-" + k), "store_id": st, "product_id": u("lo-p-" + k), "title": "Default", "price_paise": 100}
+                                  for k, st in (("pa", A), ("pb", A), ("pc", B), ("pd", B))]))
+    n = iter(range(9601, 9700))
+
+    def order(k, st, c, total, **kw):
+        row = {"id": u("lo-o-" + k), "store_id": st, "customer_id": u("lo-" + c), "number": next(n), "subtotal_paise": total, "total_paise": total,
+               "status": "open", "payment_status": "paid", "payment_method": "razorpay", "fulfillment_status": "delivered", "placed_at": ago(30)}
+        row.update(kw)
+        return row
+    sql.append(insert("order", [
+        order("oa1", A, "ca1", 120000, discount_paise=5000), order("oa1b", A, "ca1", 73000, shipping_paise=4000, tax_paise=9000),
+        order("oa2", A, "ca2", 100000), order("oa4", A, "ca4", 50000, status="cancelled"), order("oa6", A, "ca6", 50000, payment_status="unpaid"),
+        order("of1", A, "cf1", 50000), order("of2", A, "cf2", 50000, status="cancelled"), order("orx", A, "ca2", 10000, status="cancelled"),
+        order("ob1", B, "cb1", 58000, tax_paise=7000, shipping_paise=1000, discount_paise=2000),
+        order("oc1", C, "cc1", 150000), order("oc2", C, "cc2", 200000, placed_at=ago(400)),
+    ]))
+    line = lambda k, o, st, v, price, qty=1: {"id": u("lo-ol-" + k), "store_id": st, "order_id": u("lo-o-" + o), "variant_id": u("lo-v-" + v), "quantity": qty, "unit_price_paise": price}
+    sql.append(insert("order_line", [
+        line("a1", "oa1", A, "pa", 100000), line("a1g", "oa1", A, "pb", 25000), line("a1b", "oa1b", A, "pa", 50000), line("a1bg", "oa1b", A, "pb", 10000),
+        line("a2", "oa2", A, "pa", 50000, 2), line("a4", "oa4", A, "pa", 50000), line("a6", "oa6", A, "pa", 50000), line("f1", "of1", A, "pa", 50000),
+        line("f2", "of2", A, "pa", 50000), line("b1", "ob1", B, "pc", 40000), line("b1g", "ob1", B, "pd", 10000),
+    ]))
+    sql.append(insert("payment", [
+        {"id": u("lo-pay-sc"), "store_id": A, "order_id": u("lo-o-oa1b"), "provider": "store_credit", "provider_ref": "lo-sc", "status": "captured", "amount_paise": 5000},
+        {"id": u("lo-pay-rz"), "store_id": A, "order_id": u("lo-o-oa1b"), "provider": "razorpay", "provider_ref": "lo-rz", "status": "captured", "amount_paise": 68000},
+    ]))
+    sql.append(insert("refund", [{"id": u("lo-rf"), "store_id": A, "order_id": u("lo-o-oa1b"), "payment_id": u("lo-pay-rz"), "amount_paise": 3000, "status": "processed"}]))
+    sql.append(insert("review", [
+        {"id": u("lo-rv-2"), "store_id": A, "product_id": u("lo-p-pa"), "customer_id": u("lo-ca2"), "rating": 5, "status": "published", "published_at": ago(2)},
+        {"id": u("lo-rv-5"), "store_id": A, "product_id": u("lo-p-pa"), "customer_id": u("lo-ca5"), "rating": 4, "status": "published", "published_at": ago(2)},
+        {"id": u("lo-rv-b"), "store_id": B, "product_id": u("lo-p-pc"), "customer_id": u("lo-cb1"), "rating": 4, "status": "published", "published_at": ago(1)},
+    ]))
+    sql.append(insert("order", [order("oa5", A, "ca5", 50000)]))
+    sql.append(insert("order_line", [line("a5", "oa5", A, "pa", 50000)]))
+    # Tiers, a reward, members.
+    sql.append(insert("loyalty_reward", [
+        {"id": u("lo-rw-gold"), "store_id": A, "type": "free_product", "title": "Free mouse pad", "points_cost": 0, "product_id": u("lo-p-pa"), "min_order_paise": 10000, "code_days": 30},
+        {"id": u("lo-rw-bronze"), "store_id": C, "type": "store_credit", "title": "Bronze welcome", "points_cost": 0, "value": 5000, "code_days": None},
+    ]))
+    sql.append(insert("loyalty_tier", [
+        {"id": u("lo-t-silver"), "store_id": A, "name": "Silver", "threshold": 50, "perks": ["Early sale"], "customer_tag": "silver", "position": 0},
+        {"id": u("lo-t-gold"), "store_id": A, "name": "Gold", "threshold": 500, "multiplier_bp": 15000, "reward_id": u("lo-rw-gold"), "customer_tag": "gold", "position": 1},
+        {"id": u("lo-t-bronze"), "store_id": C, "name": "Bronze", "threshold": 100000, "reward_id": u("lo-rw-bronze"), "customer_tag": "bronze"},
+    ]))
+    member = lambda c, st, **kw: {"id": u("lo-m-" + c), "store_id": st, "customer_id": u("lo-" + c), "referral_code": ("M" + c.upper() + "XXXXX")[:8], "joined_at": fix, "created_at": fix, **kw}
+    joined_b = dt.datetime(b_today.year - 2, b_today.month, b_today.day, 17, 0, tzinfo=dt.timezone.utc).isoformat()
+    sql.append(insert("loyalty_member", [
+        member("ca2", A), member("ca3", A), member("ca7", A, tier_id=u("lo-t-silver")), member("cb1", B, joined_at=joined_b),
+        member("cc1", C), member("cc2", C), member("cc3", C, tier_checked_day=ist_today.isoformat()),
+    ]))
+    # Earn rules of LB (LA and LC have none yet).
+    rule = lambda t, pts, on=True, st={}: {"id": u("lo-r-" + t), "store_id": B, "type": t, "key": "", "points": pts, "enabled": on, "settings": st, "created_at": fix, "updated_at": fix}
+    sql.append(insert("loyalty_earn_rule", [rule("order_spend", 3, st={"excludeProductTags": ["gift"]}), rule("product_review", 10, False), rule("birthday", 50), rule("anniversary", 20)]))
+    # Store credit: ca3 points running out in 5 days, ca7 600 points, ca8 a loyalty line the store credit sweep expired.
+    sc3, sc7, sc8, sc8x = u7("sc3", ago(20)), u7("sc7", ago(100)), u7("sc8", ago(300)), u7("sc8x", ago(10))
+    sql.append(insert("store_credit_account", [
+        {"id": u("lo-acc-3"), "store_id": A, "customer_id": u("lo-ca3"), "balance_paise": 3000, "updated_at": fix},
+        {"id": u("lo-acc-7"), "store_id": A, "customer_id": u("lo-ca7"), "balance_paise": 60000, "updated_at": fix},
+        {"id": u("lo-acc-8"), "store_id": A, "customer_id": u("lo-ca8"), "balance_paise": 0, "updated_at": fix},
+    ]))
+    sql.append(insert("store_credit_entry", [
+        {"id": sc3, "store_id": A, "customer_id": u("lo-ca3"), "amount_paise": 3000, "balance_after_paise": 3000, "kind": "loyalty", "reason": "Old points", "expires_at": ago(-5), "created_at": ago(20)},
+        {"id": sc7, "store_id": A, "customer_id": u("lo-ca7"), "amount_paise": 60000, "balance_after_paise": 60000, "kind": "loyalty", "reason": "Old points", "expires_at": ago(-200), "created_at": ago(100)},
+        {"id": sc8, "store_id": A, "customer_id": u("lo-ca8"), "amount_paise": 2000, "balance_after_paise": 2000, "kind": "loyalty", "reason": "Old points", "expires_at": ago(10), "created_at": ago(300)},
+        {"id": sc8x, "store_id": A, "customer_id": u("lo-ca8"), "amount_paise": -2000, "balance_after_paise": 0, "kind": "expiry", "reason": "Store credit expired", "expired_entry_id": sc8, "created_at": ago(10)},
+    ]))
+
+    def entry(k, st, c, source, status, points, **kw):
+        return {"id": u("lo-e-" + k), "store_id": st, "customer_id": u("lo-" + c), "source": source, "status": status, "points": points, "reason": f"Fixture {k}", "created_at": fix, **kw}
+    terms_b = {"pointsPer100": 2, "includeShipping": True, "includeTaxes": False, "excludeTags": ["gift"]}
+    sql.append(insert("loyalty_entry", [
+        entry("a1", A, "ca1", "order", "pending", 11, order_id=u("lo-o-oa1"), available_at=ago(1)),
+        entry("a1b", A, "ca1", "order", "pending", 99, order_id=u("lo-o-oa1b"), available_at=ago(0, 20), multiplier_bp=15000, bonus_points=5, earn_terms=terms_b),
+        entry("a2", A, "ca2", "order", "pending", 1, order_id=u("lo-o-oa2"), available_at=ago(0, 19), earn_terms={"pointsPer100": 1.5, "includeShipping": False, "includeTaxes": True, "excludeTags": []}),
+        entry("a2h", A, "ca2", "adjustment", "credited", 40, available_at=ago(50), credited_at=ago(50), created_at=ago(50)),
+        entry("a3", A, "ca3", "order", "credited", 30, available_at=ago(20), credited_at=ago(20), created_at=ago(20), store_credit_entry_id=sc3, expires_at=ago(-5)),
+        entry("a4", A, "ca4", "order", "pending", 5, order_id=u("lo-o-oa4"), available_at=ago(0, 18)),
+        entry("a6", A, "ca6", "rule", "pending", 50, order_id=u("lo-o-oa6"), earn_key="first_order", available_at=ago(0, 17)),
+        entry("a6f", A, "ca6", "rule", "pending", 10, earn_key="signup", available_at=ago(-3)),
+        entry("a7", A, "ca7", "order", "credited", 600, available_at=ago(100), credited_at=ago(100), created_at=ago(100), store_credit_entry_id=sc7, expires_at=ago(-200)),
+        entry("a7v", A, "ca7", "rule", "pending", 10, earn_key="visit:" + ist_today.isoformat(), available_at=ago(0, 16)),
+        entry("b1", B, "cb1", "order", "pending", 14, order_id=u("lo-o-ob1"), available_at=ago(0, 15), multiplier_bp=12500, bonus_points=0),
+        entry("b1old", B, "cb1", "import", "credited", 50, available_at=ago(400), credited_at=ago(400), created_at=ago(400), expires_at=ago(35)),
+        entry("b1red", B, "cb1", "redemption", "credited", -20, available_at=ago(380), credited_at=ago(380), created_at=ago(380)),
+        entry("b1keep", B, "cb1", "adjustment", "credited", 15, available_at=ago(10), credited_at=ago(10), created_at=ago(10), expires_at=ago(-100)),
+    ]))
+    sql.append(insert("loyalty_referral", [
+        {"id": u("lo-ref-1"), "store_id": A, "referrer_id": u("lo-ca1"), "friend_id": u("lo-cf1"), "code": "MCA1XXXX", "status": "friend_ordered", "friend_order_id": u("lo-o-of1"), "available_at": ago(1)},
+        {"id": u("lo-ref-2"), "store_id": A, "referrer_id": u("lo-ca2"), "friend_id": u("lo-cf2"), "code": "MCA2XXXX", "status": "friend_ordered", "friend_order_id": u("lo-o-of2"), "available_at": ago(1)},
+    ]))
+    disc = lambda k, code: {"id": u("lo-d-" + k), "store_id": A, "title": "Loyalty reward · fixture " + k, "kind": "code", "code": code, "method": "fixed", "value": 1000, "status": "active"}
+    sql.append(insert("discount", [disc("1", "REWARD-FIX1AAAA"), disc("2", "REWARD-FIX2AAAA"), disc("3", "REWARD-FIX3AAAA")]))
+    red = lambda k, c, status, exp, **kw: {"id": u("lo-rd-" + k), "store_id": A, "customer_id": u("lo-" + c), "reward_type": "amount_off", "title": "Rd " + k,
+                                           "points": 100, "value": 1000, "discount_id": u("lo-d-" + k), "code": f"REWARD-FIX{k}AAAA", "status": status, "expires_at": exp, "created_at": fix, **kw}
+    sql.append(insert("loyalty_redemption", [
+        red("1", "ca2", "issued", ago(1)), red("2", "ca3", "issued", ago(-2)), red("3", "ca2", "used", ago(-20), order_id=u("lo-o-orx")),
+    ]))
+    note = lambda k, st, c, template, data, **kw: {"id": u("lo-n-" + k), "store_id": st, "customer_id": u("lo-" + c), "template": template, "dedupe_key": "fixture:" + k, "data": data, "created_at": ago(1), **kw}
+    sql.append(insert("loyalty_notification", [
+        note("a-old", A, "ca2", "loyalty_points_earned", {"points": 5, "balancePoints": 5, "reason": "x"}),
+        note("b-off", B, "cb1", "points_expiring", {"expiringPoints": 10, "lastDay": "2027-01-10", "balancePoints": 20, "days": 30}),
+        note("c-off", C, "cc1", "points_expiring", {"expiringPoints": 10, "lastDay": "2027-01-05", "balancePoints": 20, "days": 7}),
+        note("c-on", C, "cc2", "points_expiring", {"expiringPoints": 12, "lastDay": "2027-01-25", "balancePoints": 40, "days": 30}),
+    ]))
+    return "\n".join(sql)
+
+
+LO_IDS = "regexp_replace({c}, '[0-9a-f]{{8}}-[0-9a-f]{{4}}-7[0-9a-f]{{3}}-[0-9a-f]{{4}}-[0-9a-f]{{12}}', '<new>', 'g')"
+LO_CODE = "regexp_replace({c}, 'REWARD-[A-Z0-9]{{8}}', 'REWARD-<code>', 'g')"
+LO_MS = "(extract(epoch from {c}) * 1000)::bigint"
+LO_STORES = "('" + "', '".join(LO.values()) + "')"
+LOYALTY_TABLES = [
+    ("loyalty_entry", f"select store_id, customer_id, source, status, points, order_id, product_id, year, reason, {LO_MS.format(c='available_at')}, {LO_MS.format(c='credited_at')}, "
+     f"store_credit_entry_id is not null, {LO_MS.format(c='expires_at')}, (select r.type from loyalty_earn_rule r where r.id = e.rule_id), earn_key, referral_id, multiplier_bp, bonus_points, earn_terms, created_at "
+     f"from loyalty_entry e order by store_id, customer_id, source, reason, points, available_at"),
+    ("store_credit_entry", f"select store_id, customer_id, amount_paise, balance_after_paise, kind, reason, order_id, {LO_MS.format(c='expires_at')}, expired_entry_id, created_at from store_credit_entry where store_id in {LO_STORES} order by customer_id, id"),
+    ("store_credit_account", f"select store_id, customer_id, balance_paise, updated_at from store_credit_account where store_id in {LO_STORES} order by store_id, customer_id"),
+    ("loyalty_member", "select store_id, customer_id, tier_id, tier_changed_at, length(referral_code), tier_checked_day, joined_at, created_at from loyalty_member order by store_id, customer_id"),
+    ("loyalty_tier_change", "select store_id, customer_id, from_tier_id, to_tier_id, created_at from loyalty_tier_change order by store_id, customer_id, created_at, to_tier_id"),
+    ("loyalty_earn_rule", "select store_id, type, key, points, enabled, position, settings, created_at, updated_at from loyalty_earn_rule order by store_id, type"),
+    ("loyalty_redemption", f"select store_id, customer_id, reward_id, reward_type, title, points, value, discount_id is not null, {LO_CODE.format(c='code')}, store_credit_entry_id is not null, status, order_id, via, {LO_MS.format(c='expires_at')}, created_at from loyalty_redemption order by store_id, customer_id, title"),
+    ("loyalty_referral", "select id, status, reject_reason, referrer_redemption_id is not null, completed_at from loyalty_referral order by id"),
+    ("loyalty_notification", f"select store_id, customer_id, template, {LO_IDS.format(c='dedupe_key')}, {LO_CODE.format(c='data::text')}, sent_at, created_at from loyalty_notification order by 1, 2, 3, 4"),
+    ("discount", f"select store_id, title, kind, {LO_CODE.format(c='code')}, type, method, value, bxgy, min_subtotal_paise, usage_limit, usage_per_customer, customer_eligibility, eligible_ids, starts_at, {LO_MS.format(c='ends_at')}, status from discount where store_id in {LO_STORES} order by store_id, title, 4"),
+    ("customer", f"select id, tags, updated_at from customer where store_id in {LO_STORES} order by id"),
+    NOTIFICATION_ROWS,
+]
+CASE_SQL["loyalty-points"] = lambda: loyalty_fixtures()
+TABLES["loyalty-points"] = LOYALTY_TABLES
+OUTGOING.add("loyalty-points")
+
+
 def qw_mask(sent):
     """Web Push: the VAPID JWT is signed afresh each time (ES256), so only its scheme is compared
     (the body is already its byte length, see the fake server)."""
@@ -3941,6 +4135,11 @@ def main():
             # TS's Date is frozen at WRS_NOW (ts-run.ts), Rust reads it as its clock.
             env["WRS_NOW"] = LIVE_NOW_ISO
         env.pop("WRS_FREEZE_DATE", None)
+        if sweep == "loyalty-points":
+            # The same frozen clock in TS, in Rust and in the render step building the emails.
+            env["WRS_NOW"] = LIVE_NOW_ISO
+            env["WRS_FREEZE_DATE"] = "1"
+            env["STOREFRONT_URL"] = "https://shop.wrs.test/"
         if sweep in ("automations-trigger", "automations-step"):
             # The same frozen clock on the TS side, in Rust, and in the render step Rust hands runs to.
             env["WRS_NOW"] = LIVE_NOW_ISO

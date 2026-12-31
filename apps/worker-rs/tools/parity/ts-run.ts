@@ -364,6 +364,97 @@ function freezeDate() {
 }
 
 /**
+ * `createLoyaltySweep(...).run` (apps/worker/src/loyalty.ts) step for step: the same store list,
+ * transactions and core calls, the Date frozen at WRS_NOW, and `deliverEmailTo` given the store's
+ * channels with the platform account on the fake SES (never AWS) in place of `registriesForStore`.
+ */
+async function loyaltyCase() {
+  freezeDate()
+  const platform = await fakePlatform()
+  const core = await import('../../../../packages/core/src/index.ts')
+  const { storeNotificationChannels } = await import('../../../../packages/core/src/sender-email/channels.ts')
+  const { builtInNotificationRegistry } = await import('../../../../packages/core/src/notifications/settings.ts')
+  const { dayStart, formatInZone } = await import('../../../../packages/dates/src/index.ts')
+  const { storesWithLoyaltyPoints, withStore } = await import('../../../../packages/db/src/index.ts')
+  const registry = await fakeChannelRegistry(builtInNotificationRegistry())
+  const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+  const storefrontUrl = process.env.STOREFRONT_URL
+  const runStore = async (storeId: string, now: Date) => {
+    const counts = { granted: 0, credited: 0, cancelled: 0, reminded: 0 }
+    const settings = await withStore(db, storeId, async (tx) => {
+      const state = await core.loyaltyState(tx, storeId)
+      if (!state.installed) return null
+      const ctx = { storeId, tx }
+      counts.granted += await core.grantReviewPoints(ctx, state.settings, now)
+      counts.granted += await core.grantBirthdayPoints(ctx, state.settings, now)
+      return state.settings
+    })
+    if (!settings) return counts
+    const ids = await withStore(db, storeId, (tx) => core.duePointEntryIds({ storeId, tx }, now))
+    for (const id of ids) {
+      try {
+        const done = await withStore(db, storeId, (tx) =>
+          core.creditDueEntry({ storeId, tx }, id, settings, now),
+        )
+        if (done === 'credited') counts.credited += 1
+        if (done === 'cancelled') counts.cancelled += 1
+      } catch (err) {
+        console.error('loyalty points credit failed', storeId, id, err)
+      }
+    }
+    await withStore(db, storeId, (tx) => core.runLoyaltySweepSteps({ storeId, tx }, settings, now))
+    counts.reminded += await withStore(db, storeId, async (tx) => {
+      const ctx = { storeId, tx }
+      const due = await core.unsentLoyaltyEmails(ctx, { templates: ['points_expiring'] })
+      if (due.length === 0) return 0
+      const base = (await core.storefrontOriginFor(tx, storeId, storefrontUrl ?? '')).replace(/\/+$/, '')
+      const channels = await storeNotificationChannels(tx, storeId, { registry, settingsSecret, platform })
+      let sent = 0
+      for (const r of due) {
+        const data = r.data as { expiringPoints: number; lastDay: string; balancePoints: number }
+        const on = core.loyaltyEmailOn(settings, core.loyaltyEmailKey(r.template, r.data))
+        if (r.email && on) {
+          await core.deliverEmailTo(
+            ctx,
+            'points_expiring',
+            r.email,
+            {
+              customerName: r.name?.split(' ')[0] || 'there',
+              actionUrl: base ? `${base}/account/points` : undefined,
+              points: {
+                expiringPoints: data.expiringPoints,
+                lastDay: formatInZone(dayStart(data.lastDay), { day: 'numeric', month: 'long', year: 'numeric' }),
+                balancePoints: data.balancePoints,
+              },
+            },
+            { registry, settingsSecret, channels } as never,
+          )
+          sent += 1
+        }
+        await core.markLoyaltyEmailsSent(ctx, [r.id], now)
+      }
+      return sent
+    })
+    return counts
+  }
+  const now = new Date()
+  const storeIds = await storesWithLoyaltyPoints(db)
+  const total = { granted: 0, credited: 0, cancelled: 0, reminded: 0 }
+  for (const storeId of storeIds) {
+    try {
+      const c = await runStore(storeId, now)
+      total.granted += c.granted
+      total.credited += c.credited
+      total.cancelled += c.cancelled
+      total.reminded += c.reminded
+    } catch (err) {
+      console.error('loyalty points sweep failed', storeId, String(err))
+    }
+  }
+  return { stores: storeIds.length, ...total }
+}
+
+/**
  * `createMarketingWorker().tick` (apps/worker/src/marketing.ts) step for step, its send queue under
  * the test prefix and `depsFor` with the built-in channels on the fake SES and WhatsApp (never AWS
  * or Meta) in place of `registriesForStore`.
@@ -965,6 +1056,7 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     (await import('../../../../packages/core/src/pixels/prune.ts')).runPixelPruneJob(db, new Date(), (m) =>
       console.error(m),
     ),
+  'loyalty-points': loyaltyCase,
   'store-credit-expiry': async () =>
     (await import('../../../worker/src/store-credit-expiry.ts')).createStoreCreditExpiry(db).run(),
   'media-video-backfill': async () => {
