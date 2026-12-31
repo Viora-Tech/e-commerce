@@ -84,7 +84,7 @@ export default function LiquidQuantityBreaks({
       valuePaise: pick.totalPaise,
       numItems: pick.count,
     })
-    announceCartAdded()
+    announceCartAdded({ button, variantId: form?.variantId })
   })
 
   useEffect(() => {

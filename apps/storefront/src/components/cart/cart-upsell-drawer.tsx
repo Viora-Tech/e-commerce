@@ -1,6 +1,6 @@
 'use client'
 
-import { CART_ADDED_EVENT } from '@commerce/blocks'
+import { CART_ADDED_EVENT, CART_OPEN_EVENT } from '@commerce/blocks'
 import {
   CartDrawerFrame,
   CartDrawerSide,
@@ -124,12 +124,21 @@ export default function CartUpsellDrawer({
     // Capture: an imported theme's own drawer script must not see the click first.
     document.addEventListener('click', onClick, true)
     window.addEventListener(CART_ADDED_EVENT, onAdded)
+    // The cart frame passes on a click on the page's bag this way (`lib/cart-frame.ts`).
+    window.addEventListener(CART_OPEN_EVENT, open)
     if (preview && firstPreviewOpen()) open()
     return () => {
       document.removeEventListener('click', onClick, true)
       window.removeEventListener(CART_ADDED_EVENT, onAdded)
+      window.removeEventListener(CART_OPEN_EVENT, open)
     }
   }, [look.settings.openOnAdd, prefix, preview])
+
+  // Design › Add-to-cart animation, for the page's animation script (`lib/cart-motion.ts`).
+  useEffect(() => {
+    ;(window as unknown as { __commerceCartMotion?: string }).__commerceCartMotion =
+      look.design.addAnimation ?? 'simple'
+  }, [look.design.addAnimation])
 
   useEffect(() => {
     if (!visible || viewed.current || preview || !data || data.sample || data.upsells.length === 0)

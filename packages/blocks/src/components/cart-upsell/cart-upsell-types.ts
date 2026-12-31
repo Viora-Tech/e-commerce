@@ -33,7 +33,11 @@ export type DrawerLook = {
     emptyButton: string
     emptyUrl: string
   }
-  design: { overlayOpacity: number }
+  design: {
+    overlayOpacity: number
+    /** The add-to-cart animation (`lib/cart-motion.ts` in the storefront); unset is Simple. */
+    addAnimation?: 'off' | 'simple' | 'fly' | undefined
+  }
   announcement: { text: string }
   rewards: { showOnEmpty: boolean }
   upsells: {

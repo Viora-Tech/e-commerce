@@ -279,5 +279,12 @@ export const cartUpsellContent = {
     layout: 'Layout',
     overlayOpacity: 'Page dimming',
     percent: (n: number) => `${n}%`,
+    addAnimation: 'Add-to-cart animation',
+    animations: { off: 'Off', simple: 'Simple', fly: 'Fly' },
+    animationHelp: {
+      off: 'No movement when a shopper adds to cart.',
+      simple: 'The button presses in with a tick and the cart count pops.',
+      fly: 'Also, the product picture flies into the cart and the numbers roll.',
+    },
   },
 }

@@ -95,6 +95,8 @@ export {
   announceCartAdded,
   type BuyNow,
   CART_ADDED_EVENT,
+  CART_OPEN_EVENT,
+  type CartAddedDetail,
   COMMERCE_TRACK_EVENT,
   type CommerceTrackDetail,
   pendingCommerceTracks,
