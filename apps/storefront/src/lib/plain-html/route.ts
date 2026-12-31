@@ -37,8 +37,11 @@ const MORE_KINDS: ReadonlySet<PlainKind> = new Set([
   'collections',
 ])
 
-/** Our own route under `/pages/` (`app/-s/[storeId]/pages/wishlist`), never a theme page. */
-const OWN_PAGES = new Set(['wishlist'])
+/**
+ * Our own routes under `/pages/` (`app/-s/[storeId]/pages/wishlist`, `pages/rewards`: the Loyalty
+ * app's landing page), never a theme page.
+ */
+const OWN_PAGES = new Set(['wishlist', 'rewards'])
 
 const PAGE = /^\/pages\/([^/]+)\/?$/
 

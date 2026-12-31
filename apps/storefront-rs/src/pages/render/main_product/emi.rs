@@ -430,6 +430,23 @@ pub fn cart_config(apps: Option<&Json>, payments_raw: Option<&Json>, installed: 
     Ok(Some(emi_of(&s, "", providers, None)))
 }
 
+/// The Help page's "EMI on product pages" fact: `storeEmiOffers(...).config !== null &&
+/// emiForBuyer(config, { staff: false }) !== null`, the app on with a ticked provider ready that an
+/// ordinary shopper may see (Velocity on its Sandbox keys is the store staff's only). Placements
+/// do not count. `help:emi` for settings the parse is unsure of.
+pub fn offered_to_buyers(apps: Option<&Json>, payments_raw: Option<&Json>, installed: &[String]) -> Result<bool, &'static str> {
+    if !installed.iter().any(|a| a == APP_ID) {
+        return Ok(false);
+    }
+    let raw = apps.and_then(|a| a.get("settings")).and_then(|s| s.get(APP_ID));
+    let s = settings(raw).map_err(|_| "help:emi")?;
+    if !s.enabled {
+        return Ok(false);
+    }
+    let payments = super::load::payments(payments_raw);
+    Ok(s.providers.iter().copied().filter(|id| ready(id, &payments)).any(|id| id != "velocity" || field(&payments, "velocity", "mode") == Some("live")))
+}
+
 // ---- Drawing (`emCards`) ----
 
 #[derive(Clone)]
