@@ -1,6 +1,7 @@
 'use client'
 
 import { type DiscountInput, describeDiscountValue } from '@commerce/core/discounts'
+import { cn } from '@commerce/ui/lib/utils'
 import DataCard from '@/components/layout/data-card'
 import { discountFormContent } from '@/data/discounts'
 import { useCopy } from '@/hooks/use-copy'
@@ -124,15 +125,22 @@ export default function SummaryCard({ form, discount }: SummaryCardProps) {
   const copy = all.summary
   const input = toInput(form)
   const title = form.title.trim() || copy.untitled
-  const code =
-    form.kind === 'automatic' ? copy.automatic : form.code.trim().toUpperCase() || copy.noCode
+  const typedCode = form.kind === 'automatic' ? '' : form.code.trim().toUpperCase()
+  const code = form.kind === 'automatic' ? copy.automatic : typedCode || copy.noCode
   const valueText = form.type === 'bxgy' || form.type === 'combo' ? null : describeValue(input)
 
   return (
     <DataCard title={copy.heading} bodyClassName="flex flex-col gap-4">
       <div className="flex flex-col gap-0.5">
         <p className="text-body-strong text-ink-strong">{title}</p>
-        <p className="text-caption text-muted-foreground">{code}</p>
+        <p
+          className={cn(
+            'text-caption text-muted-foreground',
+            typedCode && 'font-mono wrap-anywhere',
+          )}
+        >
+          {code}
+        </p>
       </div>
       {/* Label over value, like the Usage card: grey caption labels, body-size values. */}
       <dl className="flex flex-col gap-4">

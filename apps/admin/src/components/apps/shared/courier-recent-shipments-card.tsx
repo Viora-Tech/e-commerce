@@ -84,7 +84,7 @@ export default function CourierRecentShipmentsCard({
           ) : null}
           {(items ?? []).map((s) => (
             <TableRow key={s.id}>
-              <TableCell className={`${CELL} font-medium tabular-nums`}>
+              <TableCell className={`${CELL} font-mono font-medium tabular-nums`}>
                 <Link
                   href={routes.orders.shipment(s.orderId)}
                   className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

@@ -12,6 +12,7 @@ import ConfirmSheet from './confirm-sheet'
 import PillButton from './pill-button'
 import PriceInput from './price-input'
 import SegmentedTabs from './segmented-tabs'
+import StaggerItem from './stagger-item'
 import TextField from './text-field'
 import TrayCard from './tray-card'
 
@@ -104,37 +105,40 @@ export default function DraftDiscountSheet({
           setKind(next)
         }}
       />
-      <TrayCard gapClass="gap-4">
-        {kind === 'amount' ? (
-          <>
-            <View className="gap-2">
-              <Text className="font-body-medium text-note text-ink">{copy.amount}</Text>
-              <PriceInput
-                label={copy.amount}
-                text={amount}
-                placeholder="0"
-                invalid={error !== null}
-                onChange={typing(setAmount)}
+      {/* Keyed by the tab, so the fields of the one just picked come in again. */}
+      <StaggerItem key={kind} index={0}>
+        <TrayCard gapClass="gap-4">
+          {kind === 'amount' ? (
+            <>
+              <View className="gap-2">
+                <Text className="font-body-medium text-note text-ink">{copy.amount}</Text>
+                <PriceInput
+                  label={copy.amount}
+                  text={amount}
+                  placeholder="0"
+                  invalid={error !== null}
+                  onChange={typing(setAmount)}
+                />
+              </View>
+              <TextField
+                label={copy.reason}
+                value={label}
+                placeholder={copy.reasonPlaceholder}
+                maxLength={120}
+                onChangeText={setLabel}
               />
-            </View>
+            </>
+          ) : (
             <TextField
-              label={copy.reason}
-              value={label}
-              placeholder={copy.reasonPlaceholder}
-              maxLength={120}
-              onChangeText={setLabel}
+              label={copy.code}
+              value={code}
+              placeholder={copy.codePlaceholder}
+              maxLength={60}
+              onChangeText={(text) => typing(setCode)(text.toUpperCase())}
             />
-          </>
-        ) : (
-          <TextField
-            label={copy.code}
-            value={code}
-            placeholder={copy.codePlaceholder}
-            maxLength={60}
-            onChangeText={(text) => typing(setCode)(text.toUpperCase())}
-          />
-        )}
-      </TrayCard>
+          )}
+        </TrayCard>
+      </StaggerItem>
       {now.kind === 'none' ? null : (
         <PillButton
           label={copy.remove}

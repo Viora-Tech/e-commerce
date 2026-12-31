@@ -109,7 +109,10 @@ export default function QueryEditor({
   const caretLine = value.slice(0, caret).split('\n').length
 
   return (
-    <div className="relative flex min-h-56 font-mono text-caption font-normal leading-6">
+    <div
+      // The textarea draws no outline of its own, so the box shows where the focus is.
+      className="relative flex min-h-56 font-mono text-caption font-normal leading-6 focus-within:ring-2 focus-within:ring-ring/40 focus-within:ring-inset"
+    >
       <ol
         aria-hidden="true"
         className="select-none border-border border-r px-3 py-3 text-right text-muted-foreground tabular-nums"

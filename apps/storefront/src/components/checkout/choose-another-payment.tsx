@@ -13,21 +13,21 @@ export default function ChooseAnotherPayment({ action, href }: ChooseAnotherPaym
   // Early returns
   if (href) {
     return (
-      <a href={href} className={`${CK_BUTTON_SECONDARY} h-13! min-w-0 flex-1 no-underline`}>
+      <a href={href} className={`${CK_BUTTON_SECONDARY} h-13! min-w-fit flex-1 no-underline`}>
         {thankYouContent.chooseAnother}
       </a>
     )
   }
   if (!action) {
     return (
-      <a href="/checkout" className={`${CK_BUTTON_PRIMARY} min-w-0 flex-1 no-underline`}>
+      <a href="/checkout" className={`${CK_BUTTON_PRIMARY} min-w-fit flex-1 no-underline`}>
         {thankYouContent.chooseAnother}
       </a>
     )
   }
 
   return (
-    <form action={action} className="min-w-0 flex-1">
+    <form action={action} className="min-w-fit flex-1">
       <button type="submit" className={`${CK_BUTTON_SECONDARY} h-13! w-full`}>
         {thankYouContent.chooseAnother}
       </button>

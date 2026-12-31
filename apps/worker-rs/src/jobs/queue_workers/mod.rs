@@ -1,6 +1,6 @@
 //! Queue workers (Table 2 of docs/jobs.md) that `worker-rs run` can take over from apps/worker:
 //! `notifications`, `push`, `mobile-push`, `inbox-whatsapp-send`, `pixels-order`, `pixels-send`,
-//! `channel-sync` and `back-in-stock`. The switch is the one the marketing and automation queues
+//! `channel-sync`, `back-in-stock` and `store-export` (jobs/store_export). The switch is the one the marketing and automation queues
 //! use: the name on `RUST_WORKER_JOBS` (both workers) makes the TS Worker start unstarted
 //! (`autorun: false`) and Rust consume the queue with the same concurrency and per-store limits.
 //! Schedulers (channel sync's 6 h / 24 h sweeps) stay where TS puts them.
@@ -35,7 +35,7 @@ pub const CHANNEL_SYNC_QUEUE: &str = "{channels}-sync";
 pub const BACK_IN_STOCK_QUEUE: &str = "{back-in-stock}-restock";
 
 /// The `RUST_WORKER_JOBS` names of these queues.
-pub const NAMES: [&str; 8] = ["notifications", "push", "mobile-push", "inbox-whatsapp-send", "pixels-order", "pixels-send", "channel-sync", "back-in-stock"];
+pub const NAMES: [&str; 9] = ["notifications", "push", "mobile-push", "inbox-whatsapp-send", "pixels-order", "pixels-send", "channel-sync", "back-in-stock", "store-export"];
 
 /// What a run needs from the BullMQ job besides its data.
 #[derive(Clone, Debug)]
@@ -140,6 +140,8 @@ pub async fn run_job(ctx: &Ctx, render: &Arc<Renderer>, queue: &str, data: &Json
             let variant = s(data, "variantId").parse().map_err(|e: uuid::Error| JobError::Fail(e.to_string()))?;
             super::back_in_stock::restock(ctx, s(data, "storeId"), variant).await.map_err(fail)
         }
+        // `createStoreExportWorker`'s processor: the ported `runStoreExport`.
+        super::store_export::STORE_EXPORT_QUEUE => super::store_export::run(ctx, render, data).await.map_err(fail),
         other => Err(JobError::Fail(format!("worker-rs has no queue worker for {other}"))),
     }
 }
@@ -172,6 +174,7 @@ pub fn workers() -> Vec<(&'static str, &'static str, WorkerOpts)> {
         (PIXELS_SEND_QUEUE, "pixels-send", fair("pixelsSend", (10, 3))),
         (CHANNEL_SYNC_QUEUE, "channel-sync", plain(2)),
         (BACK_IN_STOCK_QUEUE, "back-in-stock", fair("backInStock", (2, 1))),
+        (super::store_export::STORE_EXPORT_QUEUE, "store-export", fair("storeExport", (2, 1))),
     ]
 }
 

@@ -19,6 +19,7 @@ import SegmentedTabs from './segmented-tabs'
 import ShipConfirmSheet from './ship-confirm-sheet'
 import ShipCouriers from './ship-couriers'
 import ShipPackageCard from './ship-package-card'
+import StaggerItem from './stagger-item'
 import SwitchRow from './switch-row'
 import TrayCard from './tray-card'
 
@@ -104,14 +105,16 @@ export default function ShipForm({ draft, order, beforeShipmentId, onBooked }: S
         />
       ) : null}
       <PackSerialsCard serials={serials} orderId={order.orderId} parcelId={parcel.id} />
-      <ShipPackageCard
-        key={parcelKey(parcel)}
-        draft={draft}
-        parcel={parcel}
-        form={form}
-        cod={cod}
-        onChange={ship.change}
-      />
+      {/* Keyed by the parcel: another parcel's box and couriers come in again, as on a tab. */}
+      <StaggerItem key={parcelKey(parcel)} index={0}>
+        <ShipPackageCard
+          draft={draft}
+          parcel={parcel}
+          form={form}
+          cod={cod}
+          onChange={ship.change}
+        />
+      </StaggerItem>
       <TrayCard>
         <SwitchRow
           label={copy.insurance}
@@ -121,6 +124,7 @@ export default function ShipForm({ draft, order, beforeShipmentId, onBooked }: S
         />
       </TrayCard>
       <ShipCouriers
+        key={parcelKey(parcel)}
         incomplete={!sized}
         loading={ship.pricing}
         failed={quote.isError}

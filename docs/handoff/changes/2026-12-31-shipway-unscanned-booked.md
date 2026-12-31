@@ -11,3 +11,12 @@ Now an unknown code with no scans keeps the parcel booked (`created`) and logs t
 unknown code with scans still takes the newest scan, as before. Test added (43 pass).
 
 Note: #2668 is already saved as in transit; it moves on with its first real scan.
+
+## Follow-up: the exact code (31 Dec, evening)
+
+After the release, a tracking refresh on #2668 logged Shipway's status: the words
+`"Shipment Booked"`, not a short code like `SCH`. Shipway sends some statuses as words. Now any
+status with a space or longer than five letters is read by its words (`wordStatus`): booked,
+pickup scheduled, manifested, pending pickup → booked; picked up; in transit; out for delivery;
+delivered; RTO; cancelled ("Pickup Cancelled" stays booked). A known word status wins over the
+scans, like a code does. Unclear words still fall back as before. Tests: 44 pass.

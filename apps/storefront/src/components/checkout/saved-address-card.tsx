@@ -24,7 +24,7 @@ type SavedAddressCardProps = {
 
 const book = content.addressBook
 const ICON_BUTTON =
-  'flex size-10 cursor-pointer items-center justify-center rounded-ck bg-transparent! p-0! text-ck-muted outline-none transition-colors duration-150 hover:bg-ck-soft! hover:text-ck-ink focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none'
+  'flex size-11 cursor-pointer items-center justify-center rounded-ck bg-transparent! p-0! text-ck-muted outline-none transition-colors duration-150 hover:bg-ck-soft! hover:text-ck-ink focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none'
 
 const stateName = (code: string): string => INDIAN_STATES.find(([c]) => c === code)?.[1] ?? code
 
@@ -125,7 +125,7 @@ export default function SavedAddressCard({
           </button>
         </div>
       ) : null}
-      <div className="absolute top-3.5 right-3.5 flex items-center">
+      <div className="absolute top-3 right-3 flex items-center">
         <button
           type="button"
           onClick={onEdit}

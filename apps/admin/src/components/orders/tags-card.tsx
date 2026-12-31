@@ -52,8 +52,8 @@ export default function TagsCard({ orderId, tags, onChanged }: TagsCardProps) {
           <ul className="flex flex-wrap gap-1.5">
             {tags.map((t) => (
               <li key={t}>
-                <StatusChip dot={false} className="pr-1">
-                  {t}
+                <StatusChip dot={false} className="max-w-full pr-1">
+                  <span className="min-w-0 truncate">{t}</span>
                   <button
                     type="button"
                     onClick={() => handleSave(tags.filter((x) => x !== t))}

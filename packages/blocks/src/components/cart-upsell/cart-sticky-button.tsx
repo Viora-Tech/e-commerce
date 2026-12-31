@@ -1,5 +1,5 @@
 import Icon from '../icon'
-import { scopedCss } from './cart-upsell-styles'
+import { drawerAccent, scopedCss } from './cart-upsell-styles'
 import type { DrawerTheme } from './cart-upsell-types'
 
 export type StickyCartLook = {
@@ -39,8 +39,9 @@ export default function CartStickyButton({
 }: CartStickyButtonProps) {
   // Render logic
   const side = look.position === 'bottomLeft' ? 'left-4' : 'right-4'
-  const bg = theme?.accent ?? 'var(--btn-bg, var(--color-brand, #16181d))'
-  const ink = theme?.accentText ?? 'var(--btn-text, var(--color-on-brand, #ffffff))'
+  const own = theme ? drawerAccent(theme) : null
+  const bg = own?.accent ?? 'var(--btn-bg, var(--color-brand, #16181d))'
+  const ink = own?.accentText ?? 'var(--btn-text, var(--color-on-brand, #ffffff))'
   const css = scopedCss('.cu-sticky', look.css)
   return (
     <>

@@ -159,8 +159,10 @@ export default function ProductCollectionsCard({
             {loaded.automatic.length > 0 ? (
               <ul className="flex flex-wrap gap-2">
                 {loaded.automatic.map((c) => (
-                  <li key={c.id}>
-                    <StatusChip dot={false}>{c.title}</StatusChip>
+                  <li key={c.id} className="max-w-full">
+                    <StatusChip dot={false} className="max-w-full">
+                      <span className="min-w-0 truncate">{c.title}</span>
+                    </StatusChip>
                   </li>
                 ))}
               </ul>

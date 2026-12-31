@@ -2,6 +2,7 @@
 
 import { type PurchaseCurrency, parseAmountMinor } from '@commerce/core/inventory'
 import { ExternalLink, Plus, Trash2 } from '@commerce/ui/icons'
+import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
@@ -163,7 +164,12 @@ export default function PoLinesCard({
                         </TooltipTrigger>
                         <TooltipContent className="max-w-sm">{variantLabel(line)}</TooltipContent>
                       </Tooltip>
-                      <span className="truncate text-caption text-muted-foreground">
+                      <span
+                        className={cn(
+                          'truncate text-caption text-muted-foreground',
+                          line.sku && 'font-mono',
+                        )}
+                      >
                         {line.sku ?? copy.noSku}
                       </span>
                     </span>

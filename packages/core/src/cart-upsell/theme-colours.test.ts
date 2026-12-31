@@ -1,9 +1,10 @@
 /** SOURCE OF TRUTH: cart drawer theme colours tests — WHAT: colours read from an imported theme's colour schemes / WHY: the drawer should match a Shopify theme without setup */
+import { drawerStyleVars } from '@commerce/blocks/cart-upsell'
 import { describe, expect, it } from 'vitest'
 import { defaultTheme } from '../theme/schema'
 import { applyLayout } from './presets'
 import { defaultCartDrawerConfig, parseCartDrawerConfig } from './schemas'
-import { drawerThemeFromLiquid, drawerThemeFromTheme } from './theme-colours'
+import { drawerThemeFromLiquid, drawerThemeFromTheme, setsPageColourVars } from './theme-colours'
 
 const own = drawerThemeFromTheme(defaultTheme)
 
@@ -90,5 +91,45 @@ describe('saved colours', () => {
   it('are dropped on read, so the theme wins', () => {
     const c = parseCartDrawerConfig({ design: { preset: 'night', background: '#000000' } })
     expect(c?.design).toEqual({ overlayOpacity: 40 })
+  })
+})
+
+describe('setsPageColourVars', () => {
+  it('is true for a theme declaring our colour variables (Zero Drift css-variables)', () => {
+    const snippet =
+      ':root {\n  --color-bg: #fff;\n  --color-ink: #171717;\n  --color-brand: #6c3baa;\n}'
+    expect(setsPageColourVars([null, snippet])).toBe(true)
+  })
+
+  it('is true when the variables are spread over the layout and a snippet', () => {
+    expect(setsPageColourVars(['--color-bg: #fff; --color-ink: #000', '--color-brand:#111'])).toBe(
+      true,
+    )
+  })
+
+  it('is false for a theme with its own names (Dawn) or only reading ours', () => {
+    const dawn = ':root { --color-background: 255,255,255; --color-foreground: 18,18,18; }'
+    const reads = '.btn { background: var(--color-brand); color: var(--color-bg); }'
+    expect(setsPageColourVars([dawn, reads])).toBe(false)
+  })
+})
+
+describe('drawerStyleVars on a theme that sets our page variables', () => {
+  const look = defaultCartDrawerConfig()
+  const theme = { ...own, accent: '#6c3baa', accentText: '#ffffff', background: '#ffffff' }
+
+  it('reads the page variables first, so the drawer follows dark mode', () => {
+    const vars = drawerStyleVars(look, { ...theme, pageVars: true }) as Record<string, string>
+    expect(vars['--cu-bg']).toBe('var(--color-bg, #ffffff)')
+    expect(vars['--cu-ink']).toBe(`var(--color-ink, ${own.text})`)
+    expect(vars['--cu-accent']).toBe('var(--btn-bg, var(--color-brand, #6c3baa))')
+    expect(vars['--cu-accent-ink']).toBe('var(--btn-text, var(--color-on-brand, #ffffff))')
+    expect(vars['--cu-save']).toBe(`var(--color-success, ${own.savings})`)
+  })
+
+  it('keeps the colours as they are without it (admin preview, own colours, other themes)', () => {
+    const vars = drawerStyleVars(look, theme) as Record<string, string>
+    expect(vars['--cu-bg']).toBe('#ffffff')
+    expect(vars['--cu-accent']).toBe('#6c3baa')
   })
 })

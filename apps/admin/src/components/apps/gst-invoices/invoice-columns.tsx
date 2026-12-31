@@ -69,7 +69,7 @@ export function invoiceColumns(copy: Copy): ResourceColumnSpec<InvoiceRow>[] {
         <span className="flex flex-col text-left">
           {r.buyerName}
           {r.buyerGstin ? (
-            <span className="text-caption text-muted-foreground">{r.buyerGstin}</span>
+            <span className="font-mono text-caption text-muted-foreground">{r.buyerGstin}</span>
           ) : null}
         </span>
       ),

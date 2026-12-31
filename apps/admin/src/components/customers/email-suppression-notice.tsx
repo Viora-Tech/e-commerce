@@ -60,7 +60,7 @@ export default function EmailSuppressionNotice({ customerId }: EmailSuppressionN
       <AlertTitle>{copy.title[reason]}</AlertTitle>
       <AlertDescription className="flex flex-col gap-2">
         <p>{copy.body[reason]}</p>
-        <p className="text-caption">
+        <p className="text-caption wrap-anywhere">
           {suppression.email} · {copy.since(formatDate(suppression.suppressedAt, locale))}
         </p>
         {suppression.detail ? (

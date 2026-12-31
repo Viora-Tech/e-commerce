@@ -14,6 +14,7 @@ import {
   Queue,
   Worker,
 } from '@commerce/queue'
+import { rustWorkerJobs } from './sweeps'
 
 /**
  * Builds a requested full-store export (Settings → General → "Your store's data"): every
@@ -48,7 +49,13 @@ export function createStoreExportWorker(
       })
       // The job's wide event records the finished export with its storeId and exportId.
     }),
-    { connection, concurrency: QUEUE_LIMITS.storeExport.concurrency, ...KEEP_FINISHED },
+    {
+      connection,
+      concurrency: QUEUE_LIMITS.storeExport.concurrency,
+      // worker-rs takes the queue over when RUST_WORKER_JOBS names `store-export`.
+      autorun: !rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('store-export'),
+      ...KEEP_FINISHED,
+    },
   )
   return { queue, worker }
 }

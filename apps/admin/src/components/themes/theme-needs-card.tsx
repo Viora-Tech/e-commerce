@@ -41,7 +41,7 @@ export default function ThemeNeedsCard({ copy, needs }: ThemeNeedsCardProps) {
     <DataCard title={copy.heading} bodyClassName="flex flex-col gap-2 text-body">
       {items.length === 0 ? <EmptyState variant="inline" body={copy.none} /> : null}
       {items.length ? (
-        <ScrollSection id="theme-needs" label={copy.heading} maxHeight="min(36rem, 70vh)">
+        <ScrollSection id="theme-needs" label={copy.heading} maxHeight="min(36rem, 70dvh)">
           <ul className="flex list-disc flex-col gap-1.5 pl-5 text-foreground">
             {items.map((item) => (
               <li key={item} className="wrap-anywhere">

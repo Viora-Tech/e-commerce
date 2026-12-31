@@ -45,7 +45,11 @@ export function discountColumns(
         <span className="flex flex-col text-left">
           <span className="text-ink-strong">{d.title}</span>
           <span className="text-caption text-muted-foreground">
-            {d.code ? <span className="uppercase">{d.code}</span> : copy.kind.automatic}
+            {d.code ? (
+              <span className="font-mono uppercase wrap-anywhere">{d.code}</span>
+            ) : (
+              copy.kind.automatic
+            )}
           </span>
           <span className="line-clamp-2 text-caption text-muted-foreground">
             {discountListSummary(d, copy, fmt.money)}

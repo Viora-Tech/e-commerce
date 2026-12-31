@@ -119,7 +119,7 @@ export default function PostPurchaseOffer({ data, onAdd, buttonClass }: PostPurc
         </p>
       ) : null}
       {failed ? (
-        <p className="m-0 text-[0.8125rem] text-red-700" role="alert">
+        <p className="m-0 text-[0.8125rem] text-(--color-danger,#b91c1c)" role="alert">
           {copy.failed}
         </p>
       ) : null}

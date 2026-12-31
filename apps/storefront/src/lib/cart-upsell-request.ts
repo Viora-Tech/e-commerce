@@ -47,7 +47,8 @@ type RequestCartDrawer = {
  */
 async function liquidDrawerTheme(storeId: string): Promise<DrawerTheme | null> {
   const look = await storeRead(storeId, 'cart-drawer-theme', (tx) => cartDrawerTheme(tx, storeId))
-  if (look.liquid) return look.theme
+  // A theme on our colour variables: the page's, so the drawer follows its dark mode.
+  if (look.liquid) return look.pageVars ? { ...look.theme, pageVars: true } : look.theme
   // Our theme with the merchant's own colours: the page already has the theme's font.
   return look.custom ? { ...look.theme, font: null } : null
 }

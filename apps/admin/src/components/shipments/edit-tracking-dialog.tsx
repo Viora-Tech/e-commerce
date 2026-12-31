@@ -136,6 +136,7 @@ export default function EditTrackingDialog({
             <Label htmlFor="edit-tracking-waybill">{copy.waybill}</Label>
             <Input
               id="edit-tracking-waybill"
+              className="font-mono"
               value={waybill}
               maxLength={500}
               aria-invalid={unreadableLink || undefined}

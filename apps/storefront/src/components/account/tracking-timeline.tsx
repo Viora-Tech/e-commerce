@@ -41,7 +41,7 @@ export default function TrackingTimeline({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 flex-col gap-1">
-          <span className="text-[0.8125rem] break-all text-ck-muted">
+          <span className="text-[0.8125rem] break-all text-ck-muted slashed-zero">
             {copy.waybill(tracking.waybill)}
           </span>
           {tracking.expectedDate ? (

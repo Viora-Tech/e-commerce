@@ -128,7 +128,7 @@ export default function PaymentRuleDialog({
           <DialogTitle>{rule ? copy.editTitle : copy.addTitle}</DialogTitle>
           <DialogDescription>{copy.description}</DialogDescription>
         </DialogHeader>
-        <div className="flex max-h-[60vh] min-w-0 flex-col gap-5 overflow-x-hidden overflow-y-auto pr-1">
+        <div className="flex max-h-[60dvh] min-w-0 flex-col gap-5 overflow-x-hidden overflow-y-auto pr-1">
           <Field>
             <FieldLabel htmlFor="payment-rule-name">{copy.name}</FieldLabel>
             <Input

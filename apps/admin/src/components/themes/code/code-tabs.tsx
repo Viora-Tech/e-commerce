@@ -28,6 +28,7 @@ function iconFor(tab: CodeTab) {
 export default function CodeTabs({ tabs, active, onSelect, onClose, action }: CodeTabsProps) {
   // Hooks
   const copy = useCopy(themeCodeContent.tabs)
+  const status = useCopy(themeCodeContent.status)
 
   // Render logic
   return (
@@ -57,7 +58,11 @@ export default function CodeTabs({ tabs, active, onSelect, onClose, action }: Co
                 <Icon aria-hidden className="size-3.5" />
                 {tab.label}
               </button>
-              {tab.dirty ? <span aria-hidden className="size-1.5 rounded-full bg-warning" /> : null}
+              {tab.dirty ? (
+                <span title={status.unsaved} className="size-1.5 rounded-full bg-warning">
+                  <span className="sr-only">{status.unsaved}</span>
+                </span>
+              ) : null}
               <button
                 type="button"
                 onClick={() => onClose(tab.path)}

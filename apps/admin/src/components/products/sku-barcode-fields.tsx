@@ -59,6 +59,7 @@ export default function SkuBarcodeFields({
               <Input
                 size="kit"
                 id="variant-sku"
+                className="font-mono"
                 value={sku}
                 onChange={(e) => onVariant({ sku: e.target.value })}
                 autoComplete="off"
@@ -80,6 +81,7 @@ export default function SkuBarcodeFields({
             <Input
               size="kit"
               id="variant-barcode"
+              className="font-mono"
               value={barcode}
               onChange={(e) => onVariant({ barcode: e.target.value })}
               autoComplete="off"

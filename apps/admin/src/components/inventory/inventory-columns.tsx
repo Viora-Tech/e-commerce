@@ -77,7 +77,7 @@ export function inventoryColumns({
       sortValue: (r) => r.sku ?? '',
       render: (r) =>
         r.variants ? null : r.sku ? (
-          <span className="block max-w-56 truncate text-muted-foreground" title={r.sku}>
+          <span className="block max-w-56 truncate font-mono text-muted-foreground" title={r.sku}>
             {r.sku}
           </span>
         ) : (

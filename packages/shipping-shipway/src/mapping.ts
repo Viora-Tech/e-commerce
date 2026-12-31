@@ -284,6 +284,26 @@ function knownShipwayStatus(code: string | null | undefined): ShipmentStatus | n
     return 'created'
   }
   if (c === 'INT' || c === 'UND') return 'in_transit'
+  // Shipway sometimes sends words instead of a code: "Shipment Booked" on #2668 (31 Dec 2026),
+  // a booked parcel with no scans that the old fallback showed as In transit.
+  // Codes are at most five letters (NFIDS); anything longer, or with a space, is words.
+  return /\s/.test(c) || c.length > 5 ? wordStatus(c) : null
+}
+
+/** A status sent as words ("Shipment Booked", "In Transit"), or null when the words are unclear. */
+function wordStatus(text: string): ShipmentStatus | null {
+  const s = text.toLowerCase()
+  if (/undelivered|not delivered|attempt/.test(s)) return 'in_transit'
+  if (/\brto\b|return(ed)? to (origin|shipper|seller)/.test(s)) return 'rto'
+  if (/out for delivery/.test(s)) return 'out_for_delivery'
+  if (/delivered/.test(s)) return 'delivered'
+  if (/pickup cancel/.test(s)) return 'created'
+  if (/cancel/.test(s)) return 'cancelled'
+  if (/picked up|pickup done|shipment picked/.test(s)) return 'picked_up'
+  if (/booked|manifest|pickup scheduled|pending pickup|not picked|ready to ship/.test(s)) {
+    return 'created'
+  }
+  if (/in transit|in-transit/.test(s)) return 'in_transit'
   return null
 }
 

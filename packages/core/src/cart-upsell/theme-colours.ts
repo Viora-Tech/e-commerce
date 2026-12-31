@@ -17,6 +17,27 @@ function hexOf(value: unknown): string | null {
 
 const mix = (a: string, b: string, percent: number) => `color-mix(in srgb, ${a} ${percent}%, ${b})`
 
+/** Our colour variables an imported theme must declare for the drawer to read them on the page. */
+const PAGE_COLOUR_VARS = [/--color-bg\s*:/, /--color-ink\s*:/, /--color-brand\s*:/] as const
+
+/**
+ * True when an imported theme's layout or snippets declare our colour variables (Zero Drift's
+ * `snippets/css-variables.liquid` does, and swaps them in dark mode). A theme with its own names
+ * (Dawn's `--color-background`...) gets false, so the drawer keeps the colours read from its
+ * settings rather than a page variable that does not exist or means something else.
+ */
+export function setsPageColourVars(sources: Iterable<string | null>): boolean {
+  const found = new Set<number>()
+  for (const text of sources) {
+    if (!text) continue
+    PAGE_COLOUR_VARS.forEach((re, i) => {
+      if (re.test(text)) found.add(i)
+    })
+    if (found.size === PAGE_COLOUR_VARS.length) return true
+  }
+  return false
+}
+
 /** One of our themes: its light scheme, its button colour choice, body font and button radius. */
 export function drawerThemeFromTheme(theme: Theme): DrawerTheme {
   const s = schemeFor(theme, 'light')

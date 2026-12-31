@@ -50,9 +50,9 @@ export default function InventoryStrip({
 
   return (
     <div className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex flex-col gap-1.5">
+      <div className="flex max-w-full min-w-0 flex-col gap-1.5">
         <FieldLabel htmlFor="inventory-location">{copy.location}</FieldLabel>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <LocationSelect
             id="inventory-location"
             locations={locations}

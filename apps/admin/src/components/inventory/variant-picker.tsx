@@ -82,7 +82,7 @@ export default function VariantPicker({
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate text-body">{variantLabel(r)}</span>
             {r.sku ? (
-              <span className="truncate text-caption text-muted-foreground">{r.sku}</span>
+              <span className="truncate font-mono text-caption text-muted-foreground">{r.sku}</span>
             ) : null}
           </span>
           <span className="text-caption text-muted-foreground tabular-nums">{r.available}</span>

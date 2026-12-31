@@ -79,11 +79,11 @@ export default function BulkWriteReview({ job, selected, onSelected }: BulkWrite
                         <StatusChip
                           key={k.keyword}
                           dot={false}
-                          className="[&>svg]:size-3"
+                          className="max-w-full [&>svg]:size-3"
                           tone={item.current.seoKeywords.includes(k.keyword) ? 'neutral' : 'info'}
                         >
                           {k.primary ? <StarIcon fill="currentColor" aria-hidden="true" /> : null}
-                          {k.keyword}
+                          <span className="min-w-0 truncate">{k.keyword}</span>
                         </StatusChip>
                       ))}
                     </dd>
@@ -108,8 +108,8 @@ export default function BulkWriteReview({ job, selected, onSelected }: BulkWrite
                     <dt className="text-muted-foreground">{copy.bulk.fields.tags}</dt>
                     <dd className="flex flex-wrap gap-1">
                       {added.map((tag) => (
-                        <StatusChip key={tag} dot={false}>
-                          +{tag}
+                        <StatusChip key={tag} dot={false} className="max-w-full">
+                          <span className="min-w-0 truncate">+{tag}</span>
                         </StatusChip>
                       ))}
                     </dd>

@@ -87,7 +87,7 @@ export default function CheckoutTextDialog({
             { value: 'hi' as const, label: copy.languages.hi },
           ]}
         />
-        <div className="flex max-h-[55vh] flex-col gap-5 overflow-y-auto pr-1">
+        <div className="flex max-h-[55dvh] flex-col gap-5 overflow-y-auto pr-1">
           {GROUPS.map((group) => (
             <section key={group} className="flex flex-col gap-3">
               <h3 className="text-eyebrow">{copy.groups[group]}</h3>

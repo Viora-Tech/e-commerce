@@ -103,7 +103,18 @@ export default function PillTabs<T extends string | null>({
             aria-hidden
           />
         ) : null}
-        {tab.label}
+        {variant === 'segmented' ? (
+          // The open tab is bolder: an unseen bold copy holds each tab at its bold width, so
+          // the tabs keep their place when the choice changes.
+          <span className="grid">
+            <span className="col-start-1 row-start-1">{tab.label}</span>
+            <span aria-hidden className="invisible col-start-1 row-start-1 font-semibold">
+              {tab.label}
+            </span>
+          </span>
+        ) : (
+          tab.label
+        )}
         {tab.count != null ? (
           variant === 'pill' ? (
             <span className="text-caption text-muted-foreground tabular-nums">{tab.count}</span>

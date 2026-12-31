@@ -107,7 +107,7 @@ export default function AvailableCell({
           if (e.key === 'Escape') setText(String(available))
         }}
         className={cn(
-          'h-7 w-11 rounded-md bg-transparent text-center text-kit-cell tabular-nums outline-none focus:bg-background',
+          'h-7 w-11 rounded-md bg-transparent text-center text-kit-cell tabular-nums outline-none focus:bg-background focus-visible:ring-2 focus-visible:ring-ring/50',
           available <= 0 && !changed && 'text-destructive',
           available > 0 && available <= lowAt && !changed && 'text-warning',
         )}

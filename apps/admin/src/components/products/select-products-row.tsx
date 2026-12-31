@@ -98,7 +98,7 @@ export default function SelectProductsRow({
         >
           {stock}
         </span>
-        <span className="w-32 shrink-0 text-right text-body font-medium text-foreground tabular-nums">
+        <span className="shrink-0 text-right text-body font-medium text-foreground tabular-nums sm:w-32">
           {priceText(row.pricePaiseMin, row.pricePaiseMax, fmt.money)}
         </span>
         {multi ? (
@@ -113,7 +113,10 @@ export default function SelectProductsRow({
             className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronRight
-              className={cn('size-4 transition-transform duration-150', open && 'rotate-90')}
+              className={cn(
+                'size-4 transition-transform duration-150 motion-reduce:transition-none',
+                open && 'rotate-90',
+              )}
               aria-hidden
             />
           </button>
@@ -140,11 +143,11 @@ export default function SelectProductsRow({
                 onChange={(on) => onToggleVariant(row, v.id, on)}
               />
               <span className="min-w-0 flex-1 truncate text-foreground">{v.title}</span>
-              <span className="text-muted-foreground">{v.sku}</span>
+              <span className="min-w-0 truncate font-mono text-muted-foreground">{v.sku}</span>
               <span className="text-muted-foreground">
                 {v.available > 0 ? copy.inStock(v.available) : copy.outOfStock}
               </span>
-              <span className="w-32 text-right text-foreground tabular-nums">
+              <span className="shrink-0 text-right text-foreground tabular-nums sm:w-32">
                 {v.pricePaise == null ? copy.noPrice : fmt.money(v.pricePaise)}
               </span>
               <span className="size-6 shrink-0" />

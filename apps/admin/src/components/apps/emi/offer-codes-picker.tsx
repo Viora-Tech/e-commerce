@@ -97,7 +97,7 @@ export default function OfferCodesPicker({
           <SelectContent>
             {left.map((c) => (
               <SelectItem key={c.id} value={c.id}>
-                {c.code} · {c.value}
+                <span className="font-mono">{c.code}</span> · {c.value}
               </SelectItem>
             ))}
           </SelectContent>

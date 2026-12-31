@@ -14,16 +14,32 @@ const PAGE_VARS = {
   '--cu-btn-radius': 'var(--radius-button, var(--cu-radius))',
 }
 
+/**
+ * The button colour and its text for a theme read on the server: the page's own variables
+ * first when it sets them (`pageVars`, they follow its dark mode), else the theme's colours.
+ */
+export function drawerAccent(t: DrawerTheme): { accent: string; accentText: string } {
+  return t.pageVars
+    ? {
+        accent: `var(--btn-bg, var(--color-brand, ${t.accent}))`,
+        accentText: `var(--btn-text, var(--color-on-brand, ${t.accentText}))`,
+      }
+    : { accent: t.accent, accentText: t.accentText }
+}
+
 /** A theme read on the server (an imported Liquid theme, the admin preview) as the same variables. */
 function themeVars(t: DrawerTheme): Record<string, string> {
+  const page = (name: string, fallback: string) =>
+    t.pageVars ? `var(${name}, ${fallback})` : fallback
+  const { accent, accentText } = drawerAccent(t)
   return {
-    '--cu-bg': t.background,
-    '--cu-ink': t.text,
-    '--cu-muted': t.muted,
-    '--cu-line': t.line,
-    '--cu-accent': t.accent,
-    '--cu-accent-ink': t.accentText,
-    '--cu-save': t.savings,
+    '--cu-bg': page('--color-bg', t.background),
+    '--cu-ink': page('--color-ink', t.text),
+    '--cu-muted': page('--color-muted', t.muted),
+    '--cu-line': page('--color-line', t.line),
+    '--cu-accent': accent,
+    '--cu-accent-ink': accentText,
+    '--cu-save': page('--color-success', t.savings),
     '--cu-btn-radius': t.buttonRadiusRem === null ? 'var(--cu-radius)' : `${t.buttonRadiusRem}rem`,
   }
 }

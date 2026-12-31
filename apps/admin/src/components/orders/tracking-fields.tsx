@@ -195,6 +195,7 @@ export default function TrackingFields({
       <FieldLabel htmlFor="fulfil-tracking">{c.tracking}</FieldLabel>
       <Input
         id="fulfil-tracking"
+        className="font-mono"
         value={value.trackingNumber}
         placeholder={placeholder ?? c.trackingPlaceholder}
         autoComplete="off"

@@ -76,7 +76,7 @@ export default function EmailOwnerOffer({
         checked={checked}
         onCheckedChange={(v) => onChange(v === true)}
       />
-      <div className="flex flex-col gap-0.5">
+      <div className="flex min-w-0 flex-col gap-0.5 wrap-anywhere">
         <FieldLabel htmlFor="order-contact-move-to-owner">
           {copy.emailOwner(owner.name || owner.email || '')}
         </FieldLabel>

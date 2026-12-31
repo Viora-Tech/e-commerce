@@ -67,6 +67,7 @@ export default function VariantInventoryFields({
             <Input
               size="kit"
               id="variant-sku"
+              className="font-mono"
               value={draft.sku}
               onChange={(e) => onPatch({ sku: e.target.value })}
               autoComplete="off"
@@ -87,6 +88,7 @@ export default function VariantInventoryFields({
           <Input
             size="kit"
             id="variant-barcode"
+            className="font-mono"
             value={draft.barcode}
             onChange={(e) => onPatch({ barcode: e.target.value })}
             autoComplete="off"

@@ -59,7 +59,7 @@ export default function InsuranceToggle({
         className={`relative h-[1.375rem] w-10 shrink-0 rounded-full transition-colors duration-150 peer-focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none ${on ? 'bg-ck-accent' : 'bg-ck-line-strong'}`}
       >
         <span
-          className={`absolute top-0.5 size-[1.125rem] rounded-full bg-white transition-[left] duration-150 motion-reduce:transition-none ${on ? 'left-5' : 'left-0.5'}`}
+          className={`absolute top-0.5 size-[1.125rem] left-0.5 rounded-full bg-white transition-[translate] duration-150 motion-reduce:transition-none ${on ? 'translate-x-[1.125rem]' : 'translate-x-0'}`}
         />
       </span>
     </label>

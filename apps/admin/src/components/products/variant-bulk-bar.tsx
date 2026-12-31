@@ -92,6 +92,7 @@ export default function VariantBulkBar({
               {f.id === 'skuPrefix' ? (
                 <Input
                   autoFocus
+                  className="font-mono"
                   aria-label={f.label}
                   placeholder={f.label}
                   value={value}

@@ -45,7 +45,10 @@ export default function PaymentTotals({ order }: PaymentTotalsProps) {
             {r.label}
             <ChevronDown
               aria-hidden="true"
-              className={cn('size-3.5 transition-transform ease-out', taxOpen && 'rotate-180')}
+              className={cn(
+                'size-3.5 transition-transform ease-out motion-reduce:transition-none',
+                taxOpen && 'rotate-180',
+              )}
             />
           </button>
         ) : r.tax === 'split' ? (

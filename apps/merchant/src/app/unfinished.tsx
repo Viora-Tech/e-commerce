@@ -127,7 +127,10 @@ export default function UnfinishedScreen() {
           onChange={setTyped}
         />
       ) : tab === 'left' && !refused ? (
-        <BasketsHeroCard days={days} />
+        // Comes in with the rows below when the tab is opened, instead of popping up at once.
+        <StaggerItem index={0}>
+          <BasketsHeroCard days={days} />
+        </StaggerItem>
       ) : null}
       {list.isPending ? (
         <SkeletonRows rows={5} />

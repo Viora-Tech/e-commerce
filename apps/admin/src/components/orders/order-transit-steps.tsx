@@ -71,7 +71,9 @@ export default function OrderTransitSteps({ shipment }: OrderTransitStepsProps) 
               >
                 {waiting && i === 0 ? copy.transit.awaitingPickup : copy.transit.steps[step]}
               </span>
-              {note ? <span className="text-caption text-muted-foreground">{note}</span> : null}
+              {note ? (
+                <span className="text-caption text-muted-foreground wrap-anywhere">{note}</span>
+              ) : null}
             </div>
           </li>
         )
