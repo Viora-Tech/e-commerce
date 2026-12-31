@@ -80,7 +80,7 @@ export default function HelpFaq({ items, topics, copy }: HelpFaqProps) {
             type="button"
             onClick={handleClear}
             aria-label={copy.clear}
-            className="absolute top-1/2 right-0.5 flex size-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-ck bg-transparent! text-ck-muted! outline-none hover:text-ck-ink! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]"
+            className="absolute top-1/2 right-0 flex size-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-ck bg-transparent! text-ck-muted! outline-none hover:text-ck-ink! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]"
           >
             <CheckoutIcon name="plus" className="size-4 rotate-45" />
           </button>
