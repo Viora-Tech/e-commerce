@@ -99,6 +99,11 @@ export type DrawerVariant = {
   available: boolean
   /** Sold ahead (nothing in stock): when it should ship (ISO) and the shop's pre-order note. */
   preorder?: { shipDate: string | null; note: string | null } | undefined
+  /**
+   * A suggested card the automatic picks' discount covers: what it takes off this variant when
+   * bought with the cart ("Add for ₹X less"). Absent: no discount on it.
+   */
+  lessPaise?: number | undefined
 }
 
 export type DrawerLine = {

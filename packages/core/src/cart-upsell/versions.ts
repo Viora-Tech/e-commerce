@@ -89,6 +89,8 @@ export async function endVersionB(ctx: StoreContext, keep: boolean): Promise<voi
           ...bDraft.upsells,
           discount: aDraft.upsells.discount,
           discountId: aDraft.upsells.discountId,
+          autoDiscount: aDraft.upsells.autoDiscount,
+          autoDiscountId: aDraft.upsells.autoDiscountId,
         },
         productOffers: aDraft.productOffers,
         postPurchase: aDraft.postPurchase,

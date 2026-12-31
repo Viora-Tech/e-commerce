@@ -6,7 +6,7 @@ import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
 import { useFormatPaise } from '../../money-format'
 import Icon from '../icon'
 import CartDrawerSelect from './cart-drawer-select'
-import { CHIP, ERROR_TEXT, MUTED_TEXT, SMALL_BUTTON } from './cart-upsell-styles'
+import { CHIP, ERROR_TEXT, MUTED_TEXT, SAVE_TEXT, SMALL_BUTTON } from './cart-upsell-styles'
 import type { DrawerData, DrawerLook, DrawerRefusal, DrawerUpsell } from './cart-upsell-types'
 
 type CartDrawerUpsellsProps = {
@@ -158,6 +158,9 @@ export default function CartDrawerUpsells({
                   ) : null}
                   {v?.preorder ? <span className={CHIP}>{copy.preorder}</span> : null}
                 </div>
+                {v?.lessPaise ? (
+                  <p className={`${SAVE_TEXT} m-0`}>{copy.addLess(formatPaise(v.lessPaise))}</p>
+                ) : null}
                 {ships ? (
                   <p className="m-0 line-clamp-2 text-[0.75rem] leading-snug text-(--cu-muted)">
                     {ships}

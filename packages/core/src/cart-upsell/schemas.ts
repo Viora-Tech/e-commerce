@@ -206,6 +206,13 @@ const UpsellsSchema = z.object({
    */
   closeGap: z.boolean().default(false),
   gapTitle: text(80).default('Add {remaining} more for {reward}'),
+  /**
+   * Automatic mode: off a suggested product when it is bought with something else ("Add for ₹X
+   * less"). Publish writes it over the products automatic mode suggests from the merchant's own
+   * picks (product picks, approved AI picks, the suggestion rules' collections); null: none.
+   */
+  autoDiscount: UpsellDiscountSchema.nullable().default(null),
+  autoDiscountId: z.uuid().nullable().default(null),
 })
 export type CartUpsells = z.infer<typeof UpsellsSchema>
 

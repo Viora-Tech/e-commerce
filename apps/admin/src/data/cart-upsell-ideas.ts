@@ -1,4 +1,4 @@
-/** Copy for the Cart drawer editor's 31 Dec 2026 settings: picks that close the reward gap, the automatic free gift and the delivery date. */
+/** Copy for the Cart drawer editor's 31 Dec 2026 settings: picks that close the reward gap, the automatic free gift, the delivery date and the discount on automatic picks. */
 
 export const cartUpsellIdeasContent = {
   gap: {
@@ -16,5 +16,10 @@ export const cartUpsellIdeasContent = {
     help: 'A line above Checkout with the latest day your delivery estimate promises: your dispatch days and transit days, or the courier’s saved answer for a signed-in shopper’s address. Hidden when the cart has a pre-order.',
     text: 'Delivery date words',
     textHelp: '{date} is the day, like Fri, 3 Jan.',
+  },
+  autoDiscount: {
+    label: 'Discount on suggested products',
+    help: 'Off a suggested product when it is bought with something else; its card says “Add for ₹X less”. It covers products your own picks suggest: product picks, approved AI picks and your suggestion rules’ collections.',
+    republish: 'Products are read when you publish. Publish again after you change picks or rules.',
   },
 }

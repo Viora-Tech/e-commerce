@@ -14,6 +14,7 @@ export const cartUpsellDrawerContent = {
   addGift: 'Add your gift',
   giftAdded: 'Gift in your cart',
   freeGift: 'Free gift',
+  addLess: (amount: string) => `Add for ${amount} less`,
   betterOffer: 'Another offer already gives you more',
   rewardsLabel: 'Rewards progress',
   previous: 'Previous',

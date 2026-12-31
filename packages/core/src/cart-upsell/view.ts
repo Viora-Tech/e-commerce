@@ -7,6 +7,7 @@ import type { StoreContext } from '../context'
 import type { DiscountRule } from '../discounts/evaluate'
 import { type DiscountShopper, resolveCartDiscount, withCollections } from '../discounts/resolve'
 import { markGiftLines } from './auto-gift'
+import { withAutoOffer } from './auto-upsell-offer'
 import {
   buildDrawerData,
   chooseUpsells,
@@ -43,6 +44,37 @@ async function tierRules(
     if (rule) out.set(t.id, rule)
   }
   return out
+}
+
+/**
+ * The cards the automatic picks' stored discount covers, marked with what it takes off (the
+ * row's own method and value: what checkout charges). Unchanged without one in force.
+ */
+async function withAutoDiscount(
+  ctx: StoreContext,
+  config: CartDrawerConfig,
+  upsells: DrawerUpsell[],
+): Promise<DrawerUpsell[]> {
+  const u = config.upsells
+  if (u.mode !== 'auto' || !u.autoDiscount || !u.autoDiscountId || upsells.length === 0) {
+    return upsells
+  }
+  const [row] = await ctx.tx
+    .select({
+      status: discount.status,
+      method: discount.method,
+      value: discount.value,
+      bxgy: discount.bxgy,
+    })
+    .from(discount)
+    .where(and(eq(discount.id, u.autoDiscountId), eq(discount.managedBy, CART_UPSELL_MANAGER)))
+  if (row?.status !== 'active' || row.method === 'free_shipping') return upsells
+  if (row.bxgy?.gets.appliesTo !== 'products') return upsells
+  return withAutoOffer(
+    upsells,
+    { method: row.method, value: row.value },
+    new Set(row.bxgy.gets.ids),
+  )
 }
 
 /**
@@ -135,9 +167,8 @@ export async function cartUpsellView(
     ...config.upsells,
     limit,
   })
-  const upsells = gap
-    ? gapFirst(chosen, gap.remainingPaise).slice(0, config.upsells.limit)
-    : chosen
+  const ordered = gap ? gapFirst(chosen, gap.remainingPaise).slice(0, config.upsells.limit) : chosen
+  const upsells = empty || draft ? ordered : await withAutoDiscount(ctx, config, ordered)
   const data = buildDrawerData({
     config,
     lines,
