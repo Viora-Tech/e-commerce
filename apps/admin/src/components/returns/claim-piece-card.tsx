@@ -74,6 +74,7 @@ export default function ClaimPieceCard({
           <FieldLabel htmlFor={`${id}-serial`}>{copy.serial}</FieldLabel>
           <Input
             id={`${id}-serial`}
+            className="font-mono"
             maxLength={100}
             value={piece.serial}
             onChange={(e) => onChange({ serial: e.target.value })}
