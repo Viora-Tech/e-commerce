@@ -59,7 +59,7 @@ export default function SegmentPreview({ rules }: SegmentPreviewProps) {
       {total === 0 && !loading ? (
         <EmptyState variant="inline" body={copy.previewEmpty} className="mt-3" />
       ) : (
-        <ul className="mt-4 flex flex-col gap-1">
+        <ul className="-mx-1.5 mt-4 flex flex-col gap-1">
           {(preview?.sample ?? []).map((c) => (
             <li key={c.id}>
               <Link
@@ -73,7 +73,9 @@ export default function SegmentPreview({ rules }: SegmentPreviewProps) {
                     {c.email ?? ''}
                   </span>
                 </span>
-                <span className="text-body tabular-nums">{formatPaiseWhole(c.spentPaise)}</span>
+                <span className="shrink-0 text-body tabular-nums">
+                  {formatPaiseWhole(c.spentPaise)}
+                </span>
               </Link>
             </li>
           ))}

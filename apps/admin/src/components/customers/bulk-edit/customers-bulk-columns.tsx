@@ -63,6 +63,7 @@ export function buildColumns(
       cellClass: (row) =>
         cn(
           'text-body',
+          key === 'gstin' && 'font-mono',
           canEdit(row, key) ? '' : 'bg-muted text-muted-foreground',
           isDirty(row, base.get(row.id), key) ? 'bg-primary-soft' : '',
           message(row) ? 'bg-danger-soft text-danger' : '',

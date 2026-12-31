@@ -126,7 +126,7 @@ export default function CustomerBusinessCard({
           maxLength={15}
           autoComplete="off"
           spellCheck={false}
-          className="uppercase placeholder:normal-case"
+          className="font-mono uppercase placeholder:font-sans placeholder:normal-case"
           placeholder={detail.business.gstinPlaceholder}
           aria-invalid={gstinError ? true : undefined}
           onChange={(e) => onChange({ gstin: e.target.value })}

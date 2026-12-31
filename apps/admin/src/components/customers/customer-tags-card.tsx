@@ -37,8 +37,8 @@ export default function CustomerTagsCard({ tags, onChange }: TagsCardProps) {
             {tags.map((t) => (
               <li key={t}>
                 {/* The one chip, as the product tags draw it. */}
-                <StatusChip dot={false} className="pr-1">
-                  {t}
+                <StatusChip dot={false} className="max-w-full pr-1">
+                  <span className="min-w-0 truncate">{t}</span>
                   <button
                     type="button"
                     onClick={() => onChange(tags.filter((x) => x !== t))}
