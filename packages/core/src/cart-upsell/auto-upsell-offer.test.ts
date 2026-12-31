@@ -73,9 +73,10 @@ describe('autoUpsellDiscountInput', () => {
 })
 
 describe('upsellOffPaise and withAutoOffer', () => {
-  it('never takes off more than the price', () => {
+  it('never takes off more than the price, and rounds a percent to the rupee', () => {
     expect(upsellOffPaise({ method: 'fixed', value: 50_000 }, 30_000)).toBe(30_000)
-    expect(upsellOffPaise({ method: 'percent', value: 1000 }, 99_900)).toBeLessThanOrEqual(9_990)
+    // 10% of ₹999 is ₹99.90: checkout rounds it to ₹100, and so does the card.
+    expect(upsellOffPaise({ method: 'percent', value: 1000 }, 99_900)).toBe(10_000)
   })
 
   it('marks only the cards the discount covers', () => {
