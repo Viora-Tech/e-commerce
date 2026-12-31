@@ -71,8 +71,26 @@ export type RustRouteInput = {
  */
 export function isRustPage(pathname: string, kinds: ReadonlySet<string> | undefined): boolean {
   if (!kinds || kinds.size === 0) return false
-  const kind = plainKind(pathname)
+  const kind = rustPageKind(pathname)
   return kind !== null && kinds.has(kind)
+}
+
+/**
+ * `/search` and `/cart`: Next's own pages, which only Rust draws without React (no plain kind).
+ * Exact paths, as Rust's `kind_of` reads them (`/cart/` is not its cart page).
+ */
+const OWN_RUST_PAGES: ReadonlyMap<string, string> = new Map([
+  ['/search', 'search'],
+  ['/cart', 'cart'],
+])
+
+/**
+ * The `STOREFRONT_RS_PAGES` name of a page: the plain path's kinds (`plainKind`), plus `search`
+ * and `cart`. Next's plain HTML route draws neither, so they stay out of `plainKind` (the store's
+ * Storefront speed switch never sends them there); Rust draws them or hands them back.
+ */
+export function rustPageKind(pathname: string): string | null {
+  return plainKind(pathname) ?? OWN_RUST_PAGES.get(pathname) ?? null
 }
 
 /** Whether this request goes to the Rust server. */

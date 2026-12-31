@@ -31,8 +31,9 @@ export function rustServiceUrl(raw: string | undefined): string | null {
 }
 
 /**
- * `STOREFRONT_RS_PAGES`: the page kinds Rust draws for shoppers (`plainKind` names, comma
- * separated, e.g. `collection,product`); unset or empty keeps every page on Next.
+ * `STOREFRONT_RS_PAGES`: the page kinds Rust draws for shoppers (`rustPageKind` names: the
+ * `plainKind` ones plus `search` and `cart`; comma separated, e.g. `collection,product`); unset or
+ * empty keeps every page on Next.
  */
 export function rustPageKinds(raw: string | undefined): ReadonlySet<string> {
   return new Set(
