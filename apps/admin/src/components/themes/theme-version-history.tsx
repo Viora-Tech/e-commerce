@@ -115,7 +115,7 @@ export default function ThemeVersionHistory({
           <DialogTitle>{copy.title}</DialogTitle>
           <DialogDescription>{copy.body(displayThemeName(theme.name))}</DialogDescription>
         </DialogHeader>
-        <ul className="-mx-2 flex max-h-[60vh] min-h-0 flex-col gap-1 overflow-y-auto">
+        <ul className="-mx-2 flex max-h-[60dvh] min-h-0 flex-col gap-1 overflow-y-auto">
           {showNow ? (
             <li className="flex items-center gap-3 rounded-lg px-2 py-2">
               <span className={AVATAR}>

@@ -55,7 +55,7 @@ export default function MarketActivityDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[60rem]">
+      <DialogContent className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-[60rem]">
         <DialogTitle className="flex items-center gap-2 border-b px-4 py-3 text-body font-semibold">
           <History aria-hidden="true" className="size-4 text-muted-foreground" />
           {a.title}

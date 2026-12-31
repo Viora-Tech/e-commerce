@@ -33,7 +33,7 @@ export default function ImportReportTodo({ copy, report }: ImportReportTodoProps
     <DataCard title={copy.todoHeading} bodyClassName="flex flex-col gap-2 text-body">
       {items.length === 0 ? <EmptyState variant="inline" body={copy.todoNone} /> : null}
       {items.length ? (
-        <ScrollSection id="theme-report-todo" label={copy.todoHeading} maxHeight="min(20rem, 50vh)">
+        <ScrollSection id="theme-report-todo" label={copy.todoHeading} maxHeight="min(20rem, 50dvh)">
           <ul className="flex list-disc flex-col gap-1.5 pl-5 text-foreground">
             {items.map((item) => (
               <li key={item}>{item}</li>

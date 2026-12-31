@@ -25,7 +25,7 @@ export default function ImportReportSections({ copy, sections }: ImportReportSec
         id="theme-report-sections"
         label={copy.sectionsHeading}
         count={sections.length}
-        maxHeight="min(36rem, 70vh)"
+        maxHeight="min(36rem, 70dvh)"
       >
         <SimpleTable
           columns={[

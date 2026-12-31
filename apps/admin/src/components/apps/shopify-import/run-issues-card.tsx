@@ -110,7 +110,7 @@ export default function RunIssuesCard({
             id="shopify-import-issues"
             label={copy.issuesHeading(count)}
             count={items.length}
-            maxHeight="min(32rem, 65vh)"
+            maxHeight="min(32rem, 65dvh)"
           >
             <Table>
               <TableHeader>

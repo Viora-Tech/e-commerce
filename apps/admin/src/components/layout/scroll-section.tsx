@@ -41,7 +41,7 @@ export default function ScrollSection({
   children,
   label,
   count,
-  maxHeight = 'min(28rem, 60vh)',
+  maxHeight = 'min(28rem, 60dvh)',
   id,
   header,
   className,

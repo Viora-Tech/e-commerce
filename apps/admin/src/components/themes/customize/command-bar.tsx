@@ -273,7 +273,7 @@ export default function CommandBar({
     >
       <Command loop shouldFilter={false}>
         <CommandInput placeholder={copy.placeholder} value={search} onValueChange={setSearch} />
-        <CommandList className="max-h-[min(26rem,60vh)]">
+        <CommandList className="max-h-[min(26rem,60dvh)]">
           <CommandEmpty>{copy.empty}</CommandEmpty>
           {groups.map(({ group, items }) =>
             items.length === 0 ? null : (
