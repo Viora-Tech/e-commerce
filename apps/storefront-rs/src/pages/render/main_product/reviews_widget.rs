@@ -560,6 +560,14 @@ mod tests {
         assert!(bad.is_empty(), "{} differ:\n{}", bad.len(), bad.join("\n\n"));
     }
 
+    /// Hidden, pending and rejected reviews never reach a page (`publicReviews`, `ratingSummaries`).
+    #[test]
+    fn only_published_reviews() {
+        for (_, q) in LISTS {
+            assert!(q.contains("status = 'published'"), "{q}");
+        }
+    }
+
     #[test]
     fn slots_and_words() {
         assert_eq!(app_block_slots("<div data-commerce-app-block=\"reviews\"></div><i data-commerce-app-block=\"product-offers\">"), vec!["reviews", "product-offers"]);

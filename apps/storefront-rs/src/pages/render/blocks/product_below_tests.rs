@@ -222,6 +222,7 @@ fn hands_back_what_is_not_ported() {
     case["item"] = json!({ "type": "KitSizeTable", "props": { "id": "t" } });
     assert_eq!(render_case(&case, false).1, vec!["blocks:KitSizeTable:rows"]);
     case["item"] = json!({ "type": "KitProductReviews", "props": { "id": "r", "text": "" } });
+    // The app on but its data not loaded.
     assert_eq!(render_case(&case, true).1, vec!["blocks:KitProductReviews:reviews"]);
     // Without the app and without copy: nothing, as React's hint is editor-only.
     assert_eq!(render_case(&case, false), (String::new(), vec![]));
@@ -310,4 +311,91 @@ fn accessories_on_pre_order() {
         add_ons_html("KitAddOns-preorder", "Complete your setup", &items, None, None, &mut html);
         assert_eq!(norm(&html), norm(case["html"].as_str().unwrap()), "{name}: html");
     }
+}
+
+fn reviews_cases() -> Vec<Json> {
+    let text = include_str!("testdata/product_below_reviews.json");
+    serde_json::from_str::<Json>(text).unwrap().as_array().unwrap().clone()
+}
+
+fn widget_of(c: &Json) -> crate::pages::render::main_product::reviews_widget::Widget {
+    serde_json::from_value(c["widget"].clone()).unwrap()
+}
+
+/// React's `KitProductReviews` over the Reviews app's widget data, byte for byte
+/// (`tools/page_parity/gen_blocks_reviews.tsx`).
+#[test]
+fn reviews_widget_as_react_draws_it() {
+    let (base, _) = fixture("sticky_plain");
+    let mut bad = vec![];
+    let cases = reviews_cases();
+    assert_eq!(cases.len(), 10);
+    for c in &cases {
+        let product = loaded(&base["product"]);
+        let mut chrome = Chrome::default();
+        chrome.below.reviews_app = true;
+        chrome.below.reviews = Some(Ok(widget_of(c)));
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: Some(&chrome), product: Some(&product), pricing: None, content: None };
+        let mut got = String::new();
+        // Saved copy is not said while the app is on.
+        draw(&json!({ "type": "KitProductReviews", "props": { "id": "r", "text": "<p>Old copy</p>" } }), Cx { page: &page, card: None }, &mut got);
+        assert!(page.skips.borrow().is_empty(), "{}: {:?}", c["name"], page.skips.borrow());
+        let want = c["html"].as_str().unwrap();
+        if got != want {
+            let at = got.bytes().zip(want.bytes()).position(|(a, b)| a != b).unwrap_or(got.len().min(want.len()));
+            let from = at.saturating_sub(60);
+            bad.push(format!("{}\n rust:  {}\n react: {}", c["name"], got.get(from..(at + 120).min(got.len())).unwrap_or(""), want.get(from..(at + 120).min(want.len())).unwrap_or("")));
+        }
+    }
+    assert!(bad.is_empty(), "{} differ:\n{}", bad.len(), bad.join("\n\n"));
+}
+
+#[test]
+fn reviews_hand_back_with_a_reason() {
+    let (case, _) = fixture("sticky_plain");
+    let product = loaded(&case["product"]);
+    let mut chrome = Chrome::default();
+    chrome.below.reviews_app = true;
+    chrome.below.reviews = Some(Err("KitProductReviews:link"));
+    let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: Some(&chrome), product: Some(&product), pricing: None, content: None };
+    let mut out = String::new();
+    draw(&json!({ "type": "KitProductReviews", "props": { "id": "r" } }), Cx { page: &page, card: None }, &mut out);
+    assert_eq!(out, "");
+    assert_eq!(page.skips.borrow().clone(), vec!["blocks:KitProductReviews:link"]);
+}
+
+/// Every card a chip or "Show more" adds is the same bytes React draws for it.
+#[test]
+fn reviews_script_has_every_card() {
+    let cases = reviews_cases();
+    let many = cases.iter().find(|c| c["name"] == "many pages").unwrap();
+    let w = widget_of(many);
+    let d = super::super::product_reviews::script_data(&w);
+    let cards = d["cards"].as_array().unwrap();
+    assert_eq!(cards.len(), 14);
+    let html = many["html"].as_str().unwrap();
+    for (i, c) in cards.iter().enumerate() {
+        assert_eq!(html.contains(c["html"].as_str().unwrap()), i < 6, "card {i}");
+    }
+    assert_eq!(d["chips"], json!(["all", "five", "four", "low"]));
+    let photos = cases.iter().find(|c| c["name"] == "photos").unwrap();
+    let d = super::super::product_reviews::script_data(&widget_of(photos));
+    assert_eq!(d["chips"], json!(["all", "photos", "five", "four", "low"]));
+    assert_eq!(d["cards"][0]["photos"], json!(true));
+    let off = cases.iter().find(|c| c["name"] == "photos off").unwrap();
+    assert_eq!(super::super::product_reviews::script_data(&widget_of(off))["chips"], json!(["all", "five", "four", "low"]));
+    // The page script: filled and closed against `</script>`.
+    let mut chrome = Chrome::default();
+    chrome.below.reviews_app = true;
+    let mut esc = widget_of(cases.iter().find(|c| c["name"] == "escaping").unwrap());
+    esc.reviews[0].body = "</script><script>alert(1)</script>".into();
+    chrome.below.reviews = Some(Ok(esc));
+    let (base, _) = fixture("sticky_plain");
+    let product = loaded(&base["product"]);
+    let item = json!({ "type": "KitProductReviews", "props": { "id": "r" } });
+    let body = script_body(&[std::slice::from_ref(&item)], &product, &chrome.below, None);
+    assert!(body.starts_with("(function () {"), "{}", &body[..80.min(body.len())]);
+    assert!(!body.contains("__DATA__") && !body.contains("</script"));
+    // No Reviews block, no script.
+    assert_eq!(script_body(&[&[]], &product, &chrome.below, None), "");
 }

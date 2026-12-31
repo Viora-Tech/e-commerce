@@ -11,6 +11,7 @@ use super::product_below_tabs as tabs;
 use super::{block_defaults, hidden, CardProduct, Props, Writer};
 use crate::pages::data::db::Tx;
 use crate::pages::render::main_product::load::Loaded;
+use crate::pages::render::main_product::reviews_widget::{self, Shopper, Widget};
 use crate::AnyErr;
 use serde_json::{json, Value as Json};
 use std::collections::HashMap;
@@ -24,6 +25,9 @@ pub struct Data {
     pub related: HashMap<String, Vec<CardProduct>>,
     /// The Reviews app is installed (`appBlockContext.reviews` is set).
     pub reviews_app: bool,
+    /// The app's widget data (`productReviews(…).widget`) when a Reviews block is drawn, or why
+    /// the page goes to Next.
+    pub reviews: Option<Result<Widget, &'static str>>,
 }
 
 fn d_tabs() -> Json {
@@ -153,13 +157,25 @@ fn add_ons_query(p: &Props, product: &Loaded) -> Option<data::Query> {
     })
 }
 
-pub async fn load(tx: &Tx<'_>, base: &Base, product: &Loaded, template: &[Json]) -> Result<Data, AnyErr> {
+/// `shopper`: the signed-in customer (the widget's write state, name and email).
+pub async fn load(tx: &Tx<'_>, base: &Base, product: &Loaded, template: &[Json], shopper: Option<&Shopper<'_>>) -> Result<Data, AnyErr> {
     let mut out = Data {
         reviews_app: base.apps.get("installed").and_then(Json::as_array).is_some_and(|a| a.iter().any(|x| x.as_str() == Some(crate::pages::render::main_product::reviews::APP_ID))),
         ..Data::default()
     };
     let mut found = vec![];
     walk(template, &mut found);
+    if out.reviews_app && found.iter().any(|i| kind(i) == "KitProductReviews") {
+        // A review request link (`?review=`) makes the shopper a verified buyer through a signed
+        // token: Next's page, as on the plain product page.
+        out.reviews = Some(if crate::pages::data::listing::listing_query(&base.query).iter().any(|(k, _)| k == "review") {
+            Err("KitProductReviews:link")
+        } else {
+            let pr = &product.input.product;
+            let facts = reviews_widget::ProductFacts { id: product.product_id, handle: &pr.handle, title: &pr.title, images: &pr.images };
+            reviews_widget::load(tx, &facts, &base.store_name, shopper).await?
+        });
+    }
     for item in found {
         match kind(item) {
             "KitAddOns" => {
@@ -229,11 +245,16 @@ pub fn script_body(items: &[&[Json]], product: &Loaded, data: &Data, money_forma
             "variants": pr.variants.iter().map(|v| json!({ "id": v.id, "title": v.title, "ok": v.purchasable, "price": parts::variant_price(product.input.pricing.as_ref(), &v.id, v.price_paise, v.mrp_paise, money_format, true, false) })).collect::<Vec<_>>(),
         })
     });
+    // The Reviews block's widget (`product_reviews_script.js`), once for the page.
+    let reviews = match &data.reviews {
+        Some(Ok(w)) if has("KitProductReviews") => super::product_reviews::SCRIPT.replace("__DATA__", &script_json(&super::product_reviews::script_data(w))),
+        _ => String::new(),
+    };
     if !tabs_on && add_ons.is_empty() && sticky.is_none() {
-        return String::new();
+        return reviews;
     }
     let d = json!({ "tabs": tabs_on, "product": product.input.product.id, "addOns": add_ons, "sticky": sticky });
-    SCRIPT.replace("__DATA__", &script_json(&d))
+    SCRIPT.replace("__DATA__", &script_json(&d)) + &reviews
 }
 
 use super::product_below_script::SCRIPT;

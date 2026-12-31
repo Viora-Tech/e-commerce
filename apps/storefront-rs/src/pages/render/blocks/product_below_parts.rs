@@ -5,8 +5,8 @@
 //!   page goes to Next (`ProductSizeGuide` / `ProductSizeTable`, not ported).
 //! - `KitProductWriteUp`: the description as an opening and numbered parts (`writeUp`,
 //!   write-up.ts), "in the box" from the `package_contents` field.
-//! - `KitProductReviews`: with the Reviews app the page goes to Next (its React widget is not
-//!   ported); without it, the block's own copy in its card, or nothing.
+//! - `KitProductReviews`: with the Reviews app, the app's widget (`product_reviews.rs`); without
+//!   it, the block's own copy in its card, or nothing.
 //! - `KitAddOns`: the ticks (`kit-add-ons.tsx`), from `product_below_data::accessories`.
 //! - `StickyAtc`: the hidden bar (`components/sticky-atc.tsx`) in its glass box.
 //! - `BlocksProductGrid` with `source: 'closest'` (other sources hand back).
@@ -382,8 +382,12 @@ pub(super) fn product_write_up(p: &Props, cx: Cx<'_>, out: &mut String) {
 const REVIEWS_CARD: &str = "w-full rounded-[calc(var(--radius)*2)] border border-solid border-(--border) bg-(--muted) p-[clamp(1rem,2.5vw,2rem)] text-(--foreground) shadow-[0_0.0625rem_0.125rem_rgb(10_10_10/0.04),0_0.75rem_2rem_-0.75rem_rgb(10_10_10/0.12)]";
 
 pub(super) fn product_reviews(p: &Props, cx: Cx<'_>, out: &mut String) {
-    if cx.page.chrome.is_some_and(|c| c.below.reviews_app) {
-        cx.skip("KitProductReviews:reviews");
+    if let Some(below) = cx.page.chrome.map(|c| &c.below).filter(|b| b.reviews_app) {
+        match &below.reviews {
+            Some(Ok(w)) => out.push_str(&format!("<div id=\"reviews\" class=\"scroll-mt-28 {}\">{}</div>", esc(REVIEWS_CARD), super::product_reviews::widget(w))),
+            Some(Err(why)) => cx.skip(why),
+            None => cx.skip("KitProductReviews:reviews"),
+        }
         return;
     }
     let text = match p.get("text") {
