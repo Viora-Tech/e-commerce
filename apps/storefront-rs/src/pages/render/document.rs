@@ -433,6 +433,8 @@ impl Document<'_> {
             Kind::Collections => Seo { title: named("Collections"), description: fallback_desc, canonical: "/collections".into(), json_ld: None, noindex: false, noindex_follow: false },
             // A 404 points nowhere: no canonical, no `og:url` (as Next's 404).
             Kind::NotFound => Seo { title: named("Page not found"), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
+            // The Help page brings its own (`own_page`, `pageShare`); this is never what shows.
+            Kind::Help => Seo { title: named("Help"), description: None, canonical: "/help".into(), json_ld: None, noindex: false, noindex_follow: false },
             // `policySeo` (render.ts): no store description to fall back on.
             Kind::Policy(t) => Seo {
                 title: named(if o.seo_title.is_empty() { &o.title } else { &o.seo_title }),

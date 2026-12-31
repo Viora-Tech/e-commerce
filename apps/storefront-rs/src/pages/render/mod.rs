@@ -23,6 +23,7 @@ pub const RS_PAGE_HEADER: &str = "x-rs-page";
 pub mod blocks;
 pub mod document;
 pub mod globals;
+pub mod help;
 pub mod html;
 pub mod islands;
 pub mod main_product;
@@ -133,6 +134,9 @@ fn page_kind_name(kind: &Kind) -> &'static str {
         Kind::NotFound => "not-found",
         // A policy is a content page as far as embeds go (render.ts).
         Kind::Policy(_) => "page",
+        // The Help page counts as a content page too: an embed that draws on content pages hands
+        // it back (React draws every embed on it).
+        Kind::Help => "page",
     }
 }
 
@@ -608,7 +612,7 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     let mut ignored: Vec<&'static str> = Vec::new();
     // A policy has no template of its own: only the header and footer groups are the theme's.
     // A policy and the collections list have no template of their own (`template_key` none).
-    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections);
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help);
     let Some(template_key) = kind.template_key().or(no_template.then_some("page")) else { return Ok(Err("own-section")) };
     // A market needs Next's market headers. One with a single country and language has no Liquid
     // market (`liquidMarketFor`'s NO_MARKET) but still prices in its currency. In a subfolder market
@@ -776,9 +780,14 @@ async fn render_in(
     // theme's shell it was converted from (`layout/theme.liquid`). Collection pages only for now.
     let blocks_theme = blocks::is_blocks_theme(&theme_settings);
     if blocks_theme {
-        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search | Kind::Policy(_)) {
+        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search | Kind::Policy(_) | Kind::Help) {
             return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
         }
+    }
+    // The Help page only on a Blocks theme: an imported theme's page links no sheet for its
+    // classes (React's `PageStyles page="page:help"`).
+    if kind == Kind::Help && !blocks_theme {
+        return Ok(Err("help:liquid"));
     }
     // An imported theme, else one of our own one-file section themes (`crate::jinja::store`).
     let bundle = match load_theme_bundle(&***client, theme_id).await? {
@@ -859,7 +868,7 @@ async fn render_in(
     // `/collections`: Next's own list (no theme template) between the theme's header and footer.
     let tiles = if kind == Kind::Collections { Some(own::pages::tiles(tx).await?) } else { None };
     // Templates: the page's, then the header and footer groups.
-    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections);
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help);
     let mut groups: Vec<Group> = Vec::new();
     for key in [template_key, "header", "footer"] {
         if no_template && key == template_key {
@@ -955,6 +964,16 @@ async fn render_in(
             }
         }
     }
+    // The Help page's questions, contact details and checkout look (`help::load`).
+    let help_view = if kind == Kind::Help {
+        let bits = help::StoreBits { preferences: &store.prefs, apps: &store.raw_apps, installed: &store.apps, email: store.email.as_deref(), phone: store.phone.as_deref() };
+        match help::load(tx, &bits, &theme_settings, header_str(req.headers, "x-market-locale"), Some(req.query)).await? {
+            Ok(v) => Some(v),
+            Err(why) => return Ok(Err(why)),
+        }
+    } else {
+        None
+    };
     // A Blocks theme's cart page: an empty cart, or the cart's lines (`blocks/cart.rs`) read as the
     // Liquid cart page reads them, handing back for the same reasons (`blocks:cart:...`).
     let blocks_cart = blocks_theme && kind == Kind::Cart;
@@ -1238,6 +1257,10 @@ async fn render_in(
             if let Some(q) = v.q.as_deref().filter(|q| !q.is_empty()) {
                 parts.scripts.push(own::search::island(q, Some(v.total)));
             }
+        }
+        // The Help page's FAQ chips and search (`HelpFaq`'s state).
+        if let (Some(parts), Some(js)) = (blocks_parts.as_mut(), help_view.as_ref().and_then(help::script)) {
+            parts.scripts.push(js);
         }
         // `MarketLinks`: our blocks' store paths move under the subfolder after load.
         if let Some(parts) = blocks_parts.as_mut().filter(|_| !market_prefix(req).is_empty()) {
@@ -1589,6 +1612,9 @@ async fn render_in(
             }
         }
         Some(seo)
+    } else if help_view.is_some() {
+        // `pageShare` with the Help page's title and description.
+        Some(plain_seo("Help", format!("Answers about {} orders, delivery, payments, returns and warranty, and how to reach us.", store.name), "/help", false))
     } else if tiles.is_some() {
         Some(plain_seo("Collections", format!("See every collection at {} and pick the one you want to shop.", store.name), "/collections", false))
     } else if kind == Kind::NotFound {
@@ -1636,6 +1662,7 @@ async fn render_in(
             (Some((body, updated)), _) if blocks_theme => policy::blocks_policy_main_html(&own.title, body, updated),
             (Some((body, updated)), _) => policy::policy_main_html(&own.title, body, updated),
             (_, Some(t)) => own::pages::collections_index_html(t),
+            _ if help_view.is_some() => help_view.as_ref().map(help::main_html).unwrap_or_default(),
             _ => draw(&main),
         },
         header: draw(&header_html),
@@ -1666,9 +1693,10 @@ async fn render_in(
         .status(status)
         .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
         // A cart with lines is this shopper's own page: never kept, whatever the edge asked.
-        .header(header::CACHE_CONTROL, if cart_page.is_some() { NO_STORE } else { header_str(req.headers, EDGE_CACHE_HEADER).unwrap_or(NO_STORE) })
+        .header(header::CACHE_CONTROL, if cart_page.is_some() || kind == Kind::Help { NO_STORE } else { header_str(req.headers, EDGE_CACHE_HEADER).unwrap_or(NO_STORE) })
         .header("x-rs-render-ms", format!("{:.1}", started.elapsed().as_secs_f64() * 1000.0));
-    if trace.keepable(cart_data.item_count == 0 && cart_page.is_none(), shopper.is_some()) {
+    // The Help page reads the request (its tab, the market's language): Next's answer is private.
+    if kind != Kind::Help && trace.keepable(cart_data.item_count == 0 && cart_page.is_none(), shopper.is_some()) {
         res = res.header("x-rs-cache-ttl", trace.ttl(Duration::from_secs(3600)).as_secs().to_string());
     }
     if doc.consent_pending {

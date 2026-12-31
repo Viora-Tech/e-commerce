@@ -195,6 +195,21 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     ).toBe(false)
   })
 
+  it('names the Help page for Rust only, and never a rewards page as a theme page', () => {
+    const help = rustPageKinds('help')
+    expect(rustPageKind('/help')).toBe('help')
+    expect(rustPageKind('/help/')).toBeNull()
+    expect(rustPageKind('/help/x')).toBeNull()
+    expect(plainKind('/help')).toBeNull()
+    expect(isRustPage('/help', help)).toBe(true)
+    expect(isRustPage('/help', kinds)).toBe(false)
+    expect(wantsRust({ ...base, pathname: '/help', pageKinds: help })).toBe(true)
+    expect(wantsRust({ ...base, pathname: '/help', method: 'POST', pageKinds: help })).toBe(false)
+    // The Loyalty landing page is Next's own route, whatever `page` says.
+    expect(rustPageKind('/pages/rewards')).toBeNull()
+    expect(isRustPage('/pages/rewards', rustPageKinds('page'))).toBe(false)
+  })
+
   it('sends listed pages to Rust, in a subfolder market too, never a preview or a client navigation', () => {
     const page = { ...base, pathname: '/collections/glasspads', pageKinds: kinds }
     expect(wantsRust(page)).toBe(true)
