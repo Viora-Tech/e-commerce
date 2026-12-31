@@ -206,6 +206,29 @@ describe('price calculation', () => {
     expect(sum(unset)).toBe(10_000)
   })
 
+  it('Shipway with free cover: its GST on freight is the GST, no "insurance GST ₹0" line', () => {
+    const shipway = row({
+      providerId: 'shipway',
+      charges: [
+        { kind: 'freight', pricePaise: 26_000 },
+        { kind: 'gst', pricePaise: 4680 },
+      ],
+      pricePaise: 30_680,
+      insurance: insurance({ rateBps: 75, estimate: true }),
+    })
+    const { displayed, calc } = shown(shipway, true)
+    expect(displayed.pricePaise).toBe(30_680)
+    expect(calc?.lines.filter((l) => l.kind === 'insuranceGst')).toHaveLength(0)
+    expect(calc?.lines.find((l) => l.kind === 'insuranceFee')?.paise).toBe(0)
+    expect(calc && summaryParts(calc)).toEqual({
+      freightPaise: 26_000,
+      codPaise: null,
+      insurancePaise: 0,
+      gstPaise: 4680,
+    })
+    expect(sum(calc)).toBe(30_680)
+  })
+
   it('no calculation for a row without a price or that cannot take the parcel', () => {
     expect(priceCalculation(row({ pricePaise: null }), { insured: false })).toBeNull()
     expect(priceCalculation(row({ problem: 'no_cod' }), { insured: false })).toBeNull()

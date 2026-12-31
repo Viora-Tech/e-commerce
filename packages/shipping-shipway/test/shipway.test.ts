@@ -81,11 +81,14 @@ describe('Shipway rates', () => {
         serviceId: '7377',
         serviceLabel: 'Bluedart Express (0.5kg)',
         carrier: 'Bluedart Express (0.5kg)',
-        pricePaise: 5000,
+        pricePaise: 5900,
         minTransitDays: null,
         maxTransitDays: null,
         codAvailable: null,
-        charges: [{ kind: 'freight', pricePaise: 5000 }],
+        charges: [
+          { kind: 'freight', pricePaise: 5000 },
+          { kind: 'gst', pricePaise: 900 },
+        ],
         chargeableWeightGrams: 1000,
       },
     ])
@@ -110,7 +113,7 @@ describe('Shipway rates', () => {
     expect(calls[0]?.url.searchParams.get('cummulativePrice')).toBe('3499')
   })
 
-  it('adds the cash on delivery fee, which Shipway sends apart from the delivery charge', async () => {
+  it('adds the COD fee and 18% GST on both, which the rate card leaves out', async () => {
     const row = {
       carrier_id: 79681,
       courier_name: 'Shadowfax',
@@ -119,13 +122,39 @@ describe('Shipway rates', () => {
     }
     const { p } = make({ '/api/getshipwaycarrierrates': () => json({ rate_card: [row] }) })
     const [cod] = await p.quoteOptions({ ...rateQuery, paymentMode: 'cod' })
-    expect(cod?.pricePaise).toBe(7900)
+    // ₹40 + ₹39 = ₹79; GST 18% = ₹14.22.
+    expect(cod?.pricePaise).toBe(9322)
     expect(cod?.charges).toEqual([
       { kind: 'freight', pricePaise: 4000 },
       { kind: 'cod', pricePaise: 3900 },
+      { kind: 'gst', pricePaise: 1422 },
     ])
     const [prepaid] = await p.quoteOptions(rateQuery)
-    expect(prepaid?.pricePaise).toBe(4000)
+    expect(prepaid?.pricePaise).toBe(4720)
+    expect(prepaid?.charges).toEqual([
+      { kind: 'freight', pricePaise: 4000 },
+      { kind: 'gst', pricePaise: 720 },
+    ])
+  })
+
+  it('rounds the GST to the paisa, as on the owner\'s 6.55 kg parcel to Noida', async () => {
+    const row = {
+      carrier_id: 1,
+      courier_name: 'Shipway Delhivery Surface (5kg)',
+      delivery_charge: 260,
+    }
+    const { p } = make({ '/api/getshipwaycarrierrates': () => json({ rate_card: [row] }) })
+    const [option] = await p.quoteOptions(rateQuery)
+    // ₹260 + 18% (₹46.80) = ₹306.80. ₹12.35 → GST ₹2.223, rounded to ₹2.22.
+    expect(option?.pricePaise).toBe(30680)
+    const odd = { ...row, delivery_charge: '12.35' }
+    const { p: q } = make({ '/api/getshipwaycarrierrates': () => json({ rate_card: [odd] }) })
+    const [cheap] = await q.quoteOptions(rateQuery)
+    expect(cheap?.charges).toEqual([
+      { kind: 'freight', pricePaise: 1235 },
+      { kind: 'gst', pricePaise: 222 },
+    ])
+    expect(cheap?.pricePaise).toBe(1457)
   })
 
   it("lists the merchant's own courier accounts once, and asks again after a failure", async () => {
@@ -168,8 +197,8 @@ describe('Shipway rates', () => {
         }),
     })
     const [a, b] = await Promise.all([p.quoteRate(rateQuery), p.quoteRate(rateQuery)])
-    expect(a?.pricePaise).toBe(6000)
-    expect(b?.pricePaise).toBe(6000)
+    expect(a?.pricePaise).toBe(7080)
+    expect(b?.pricePaise).toBe(7080)
     expect(calls).toHaveLength(1)
   })
 
@@ -185,7 +214,7 @@ describe('Shipway rates', () => {
         json({ success: 'success', rate_card: [{ carrier_id: 1, delivery_charge: 45 }] }),
     })
     const [option] = await p.quoteOptions({ ...rateQuery, weightGrams: 350 })
-    expect(option?.pricePaise).toBe(4500)
+    expect(option?.pricePaise).toBe(5310)
     expect(calls).toHaveLength(1)
     expect(calls[0]?.url.searchParams.get('weight')).toBe('0.35')
   })
@@ -199,8 +228,8 @@ describe('Shipway rates', () => {
     })
     const query = { ...rateQuery, weightGrams: 1350 }
     const [a, b] = await Promise.all([p.quoteOptions(query), p.quoteOptions(query)])
-    expect(a[0]?.pricePaise).toBe(12000)
-    expect(b[0]?.pricePaise).toBe(12000)
+    expect(a[0]?.pricePaise).toBe(14160)
+    expect(b[0]?.pricePaise).toBe(14160)
     expect(calls.map((c) => c.url.searchParams.get('weight'))).toEqual(['1.35', '2'])
   })
 
@@ -212,7 +241,7 @@ describe('Shipway rates', () => {
           : json({ message: 'Invalid weight' }, 400),
     })
     const [option] = await p.quoteOptions({ ...rateQuery, weightGrams: 350 })
-    expect(option?.pricePaise).toBe(6000)
+    expect(option?.pricePaise).toBe(7080)
     expect(calls.map((c) => c.url.searchParams.get('weight'))).toEqual(['0.35', '1'])
   })
 })
