@@ -52,6 +52,7 @@ fn policy_schema() -> Z {
         ("codAllowed", Z::Bool.def(|| J::Bool(true))),
         ("insuranceThresholdPaise", Z::int(0.0, f64::MAX).def(|| n(0.0))),
         ("insureByDefault", Z::Bool.def(|| J::Bool(true))),
+        ("sendToPanelOnFailure", Z::Bool.def(|| J::Bool(false))),
         ("lowWalletBalancePaise", Z::int(0.0, f64::MAX).def(|| n(50000.0))),
         (
             "warehouse",

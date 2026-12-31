@@ -394,10 +394,10 @@ export async function createShipmentForOrder(
   const typedAwb = options.trackingNumber?.trim()
   // The merchant's own number (India Post) on another order is refused, never booked twice.
   if (typedAwb) await assertWaybillFree(ctx, { provider: provider.id, waybill: typedAwb, orderId })
-  // Sent to this courier earlier as a pending order (order push): book that one when the
-  // whole order ships, so the courier's panel does not end up with two.
-  const pushed =
-    !named || named.id === sole ? await courierOrderFor(ctx, o.id, provider.id) : undefined
+  // Sent to this courier earlier as a pending order (order push, or left in its panel by a
+  // failed booking): book that one when the whole order ships, so its panel never has two.
+  const wholeOrder = !named || named.id === sole
+  const pushed = wholeOrder ? await courierOrderFor(ctx, o.id, provider.id) : undefined
   const invoice = await issuedInvoice(ctx, o.id, parcelId ?? null)
   // Abroad, customs is told what the GST invoice says the goods sold for; insurance is not.
   const declared = isDomesticCountry(to.country)
@@ -406,6 +406,9 @@ export async function createShipmentForOrder(
   // Continues an order this courier saved for this parcel on an earlier try, never a second one.
   const result = await bookWithMemory(ctx, provider, o.status, parcelId ?? null, {
     ...(pushed ? { pushed } : {}),
+    /* "Send to courier panel when booking fails": only for the whole order, the one booking that
+       finds such an order again (`courierOrderFor`). */
+    ...(wholeOrder && settings.policy.sendToPanelOnFailure ? { keepUnbookedOnFailure: true } : {}),
     orderId: o.id,
     orderNumber: o.number,
     ...(invoice ? { invoiceNumber: invoice.number } : {}),

@@ -124,7 +124,7 @@ export default function PickupDrawer({
       // A refusal is recorded, not thrown: read it so "booked" is never said falsely.
       const refused = pickups.find((p) => p.status === 'failed')
       if (refused) {
-        toastPickupRefusal(refused.error || copy.refused)
+        toastPickupRefusal(refused.error || copy.refused, copy)
         return
       }
       for (const p of pickups) {

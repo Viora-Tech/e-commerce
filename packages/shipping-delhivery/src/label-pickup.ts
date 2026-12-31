@@ -217,18 +217,22 @@ async function postPickup(wire: DelhiveryWire, body: unknown) {
  * Delhivery's public pickup API refuses a prepaid account whose wallet is under its minimum:
  * "prepaid: Client wallet balance is 81.32 which is less than 500.0". Its own Delhivery One site
  * books the same pickup anyway (Orders → Ready to ship → Add to pickup, checked 30 Dec 2026), so
- * the message says both ways out. The admin spots "Delhivery wallet" + "Delhivery One" in it to
- * add a button (pickup-refusal-toast.ts in apps/admin).
+ * the message says both ways out. The admin spots "Delhivery wallet" + "Delhivery One" in it and
+ * shows its own wording in the member's language, with a button (pickup-refusal-toast.ts in
+ * apps/admin, which also reads the older "Delhivery wallet has ₹81.32, under the ₹500" text).
  */
 export function lowWallet(said: string): { balance: string; minimum: string } | null {
   const m = /wallet balance is\s*(-?[\d.]+)\s*which is less than\s*([\d.]+)/i.exec(said)
   return m?.[1] && m[2] ? { balance: m[1], minimum: m[2] } : null
 }
 
-/** The merchant's words for a low-wallet refusal (rupees as Delhivery sent them, trimmed). */
+/**
+ * The merchant's words for a low-wallet refusal (rupees as Delhivery sent them, trimmed): the
+ * title the admin's toast shows in red, then what to do (owner's wording, 31 Dec 2026).
+ */
 export function walletRefusal(w: { balance: string; minimum: string }): string {
   const rupees = (v: string) => `₹${String(Number(v))}`
-  return `Delhivery wallet has ${rupees(w.balance)}, under the ${rupees(w.minimum)} Delhivery needs before it takes a pickup request from Koomerce. Top up the wallet and request again, or book this pickup in Delhivery One (Orders → Ready to ship → Add to pickup), which does not check the wallet.`
+  return `Pickup not booked: Delhivery wallet is low. The wallet has ${rupees(w.balance)}. Delhivery needs ${rupees(w.minimum)} before it takes a pickup from Koomerce. Top up the wallet and try again, or add this parcel to a pickup in Delhivery One (Orders → Ready to ship → Add to pickup). Delhivery One doesn't check the wallet.`
 }
 
 /**

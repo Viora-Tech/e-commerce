@@ -1,4 +1,5 @@
 import type { SavedOrderStep } from './saved-order'
+import type { PushOrderResult } from './types'
 
 export type CourierErrorKind =
   | 'auth'
@@ -25,6 +26,12 @@ export class CourierError extends Error {
    * body. Shown to staff only; a shopper never sees a courier's text.
    */
   readonly reason: string | undefined
+  /**
+   * The booking failed, but the order now waits in the courier's panel unbooked, under these ids
+   * (the store's "Send to courier panel when booking fails", `keepUnbookedOnFailure`). Core
+   * remembers it as a pending order (`courier_order`), so booking again books that one.
+   */
+  readonly held: PushOrderResult | undefined
 
   constructor(
     kind: CourierErrorKind,
@@ -35,6 +42,7 @@ export class CourierError extends Error {
       cause?: unknown
       detail?: CourierErrorDetail | undefined
       reason?: string | undefined
+      held?: PushOrderResult | undefined
     },
   ) {
     super(message, { cause: options?.cause })
@@ -44,6 +52,7 @@ export class CourierError extends Error {
     this.status = options?.status
     this.detail = options?.detail
     this.reason = options?.reason
+    this.held = options?.held
   }
 }
 
@@ -159,6 +168,30 @@ export type CourierErrorDetail =
   | { code: 'no_number'; invoice: string; fields: string; said?: string; orderId?: string }
   /** The courier did not answer, so the order may be there. */
   | { code: 'maybe_saved'; invoice: string }
+
+/**
+ * The courier answered and said no: a `rejected`, or a 4xx other than a login or rate limit
+ * (`courierFetch` calls those `unavailable`). A timeout or outage is not one: the courier may
+ * have booked, so nothing is left in its panel on the strength of it.
+ */
+export const isCourierRefusal = (error: unknown): error is CourierError =>
+  error instanceof CourierError &&
+  (error.kind === 'rejected' ||
+    (error.kind === 'unavailable' &&
+      error.status !== undefined &&
+      error.status >= 400 &&
+      error.status < 500))
+
+/** The same refusal, now saying its order waits unbooked in the courier's panel (`held`). */
+export function heldRefusal(error: CourierError, held: PushOrderResult): CourierError {
+  return new CourierError(error.kind, error.provider, error.message, {
+    status: error.status,
+    reason: error.reason,
+    detail: error.detail,
+    cause: error,
+    held,
+  })
+}
 
 /** A tracking call the courier answered with "no record of this waybill" (`no_record`). */
 export const courierHasNoRecord = (error: unknown): boolean =>

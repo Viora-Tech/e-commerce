@@ -155,6 +155,14 @@ export type CreateShipmentInput = SavedOrderMemory & {
   exporterGstin?: string | undefined
   /** Already a pending order at this courier (`pushOrder`): book that one, not a second. */
   pushed?: PushOrderResult | undefined
+  /**
+   * The store's "Send to courier panel when booking fails" (owner, 31 Dec 2026). When the courier
+   * refuses the booking and can hold an unbooked order, the adapter leaves (or sends) the order
+   * there with the real box and weight and throws its `CourierError` with `held`. Only set when
+   * the whole order ships, so booking again reuses that order (`pushed`). Couriers that cannot
+   * hold one ignore it.
+   */
+  keepUnbookedOnFailure?: boolean | undefined
 }
 
 /** The courier's ids for an order sent to it without booking. */

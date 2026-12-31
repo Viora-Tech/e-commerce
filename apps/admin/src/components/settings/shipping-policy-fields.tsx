@@ -177,6 +177,15 @@ export default function ShippingPolicyFields({
         weight="semibold"
         divided
       />
+      <SwitchRow
+        id="policy-send-to-panel"
+        label={p.sendToPanelOnFailure}
+        description={p.sendToPanelOnFailureHelp}
+        checked={value.sendToPanelOnFailure}
+        onChange={(on) => set('sendToPanelOnFailure', on)}
+        weight="semibold"
+        divided
+      />
       <Collapsible defaultOpen={focusAddress}>
         <CollapsibleTrigger className="group flex w-fit items-center gap-1.5 text-body font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <ChevronDown aria-hidden="true" className="hidden size-4 group-data-[panel-open]:block" />

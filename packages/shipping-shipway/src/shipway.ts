@@ -11,6 +11,8 @@
  *   GET  /getcarrier                 every carrier; the merchant's own accounts have no price
  *   GET  /pincodeserviceable         carriers serving a PIN, per payment type
  *   POST /v2orders                   with warehouse_id: order + AWB + label link, one call
+ *                                    (`./booking`); without it (GUESS) the order only, left in
+ *                                    the panel when booking fails and the store wants that
  *   POST /Createmanifest/            manifest booked orders (by our order ids)
  *   POST /createpickup/              a pickup per carrier and payment type
  *   POST /Cancel/                    cancel by AWB (at the courier for a few couriers only,
@@ -36,9 +38,9 @@ import {
   courierFetch,
   courierJson,
   courierLookupFetch,
-  courierOrderRef,
   type OwnCourierAccount,
   openCourierConnections,
+  type PushOrderResult,
   type RateOption,
   type RateQuery,
   type RateQuote,
@@ -56,8 +58,6 @@ import {
   type CancelResponse,
   type CarriersResponse,
   isYes,
-  type OrderResponse,
-  orderBody,
   type ReturnResponse,
   readOwnAccounts,
   readTracking,
@@ -67,6 +67,7 @@ import {
   type TrackingRow,
   type WarehouseRow,
 } from './mapping'
+import { bookShipwayParcel } from './booking'
 import { scheduleShipwayPickups } from './pickup'
 import { rateOptions, ShipwayRateCard } from './rate-card'
 import { parseShipwayWebhook } from './webhook'
@@ -75,33 +76,6 @@ export { SHIPWAY_BASE_URL }
 
 /** Shipway's docs: "Maximum recommended: 100 AWB numbers per request". */
 export const SHIPWAY_TRACK_BATCH = 100
-
-/** How many order ids a booking tries when Shipway already holds one (`2471`, `2471-1`, ...). */
-const ORDER_ID_TRIES = 3
-
-/**
- * Shipway's words in an `awb_response` that gave no AWB. The docs only show the success
- * shape; live it answered with no `message`, so look in the other usual places too.
- */
-const awbWords = (r: unknown): string => {
-  if (typeof r === 'string') return r.trim()
-  if (Array.isArray(r)) return r.map(awbWords).filter(Boolean).join('; ')
-  if (!r || typeof r !== 'object') return ''
-  const o = r as Record<string, unknown>
-  for (const key of ['message', 'msg', 'error_message', 'errors', 'error', 'reason']) {
-    const v = o[key]
-    if (typeof v === 'string' && v.trim() && !/^(0|1|true|false)$/i.test(v.trim())) return v.trim()
-    if (Array.isArray(v) || (v && typeof v === 'object')) {
-      const inner = awbWords(v)
-      if (inner) return inner
-    }
-  }
-  return ''
-}
-
-/** Said when Shipway saved the order but gave no courier answer (no `awb_response`). */
-const NO_AWB_ATTEMPT =
-  'Shipway saved the order but did not assign a courier or give an AWB. In Shipway, check the wallet balance, that the pickup warehouse is active, and that the chosen courier serves this PIN code and weight.'
 
 export type ShipwayConfig = {
   /** The email the Shipway account signs in with: Basic auth's username. */
@@ -239,71 +213,38 @@ export class ShipwayProvider implements ShippingProvider {
     await this.post<unknown>('/Cancelorders/', { order_ids: orderIds })
   }
 
-  /**
-   * One `v2orders` call books the parcel: the order, its AWB and a public label link. The chosen
-   * carrier (`serviceId`, the rate card's `carrier_id`) goes as `carrier_id`; empty lets Shipway
-   * pick. An order id Shipway already holds moves to the next (`courierOrderRef`). An order made
-   * without an AWB is cancelled again, so it never sits in Shipway waiting to be booked by hand.
-   */
+  /** One `v2orders` call books the parcel (`./booking`), reusing an order waiting in the panel. */
   async createShipment(input: CreateShipmentInput): Promise<CreateShipmentResult> {
-    const now = this.config.now?.() ?? new Date()
-    const warehouses = {
-      warehouseId: this.config.warehouseId,
-      returnWarehouseId: this.returnWarehouseId,
-    }
-    for (let skip = 0; skip < ORDER_ID_TRIES; skip += 1) {
-      const orderId = courierOrderRef(input, skip)
-      const data = await this.post<OrderResponse>(
-        '/v2orders',
-        orderBody(input, orderId, warehouses, now),
-      )
-      const awb = data.awb_response?.AWB
-      if (awb !== undefined && String(awb).trim()) {
-        const carrierId = data.awb_response?.carrier_id
-        const label = data.awb_response?.shipping_url
-        return {
-          waybill: String(awb).trim(),
-          providerRef: orderId,
-          labelUrl: label?.startsWith('https://') ? label : undefined,
-          ...(carrierId !== undefined && String(carrierId)
-            ? { bookedService: { id: String(carrierId) } }
-            : {}),
-          ...(skip > 0
-            ? { bookingNote: `Booked as ${orderId} on Shipway (an earlier order id was taken).` }
-            : {}),
-        }
-      }
-      // Saved but no AWB: either no `awb_response` at all, or one whose words are not in
-      // `message` (seen live 23 Dec 2026). Shipway's own words, wherever it put them, lead.
-      const said =
-        awbWords(data.awb_response) ||
-        (isYes(data.success) ? NO_AWB_ATTEMPT : data.message) ||
-        'no detail returned'
-      // GUESS: Shipway's wording for an order id it already has (docs show "craated already").
-      if (!isYes(data.success) && /already|duplicate/i.test(data.message ?? '')) continue
-      // Shipway does not refuse an order id it holds: it "updates" that order (seen live 23 Dec
-      // 2026), and an old cancelled order then never gets an AWB. Book under the next id.
-      if (isYes(data.success) && /updated/i.test(data.message ?? '')) continue
-      if (isYes(data.success)) {
-        // Kept in Shipway on purpose: its panel shows why no courier was assigned, and the
-        // merchant can assign one there. What Shipway answered goes with the error.
-        const answer = JSON.stringify(data).slice(0, 400)
-        throw new CourierError(
-          'rejected',
-          this.id,
-          `Shipway did not book the parcel: ${said} The order is in Shipway as ${orderId}. Shipway answered: ${answer}`,
-          { reason: said },
-        )
-      }
-      throw new CourierError('rejected', this.id, `Shipway did not book the parcel: ${said}`, {
-        reason: said,
-      })
-    }
-    throw new CourierError(
-      'rejected',
-      this.id,
-      'Shipway already holds every order id tried for this order. Cancel the old one in Shipway, then book again.',
+    return bookShipwayParcel(
+      {
+        id: this.id,
+        post: (path, body) => this.post(path, body),
+        cancelOrders: (orderIds) => this.cancelOrders(orderIds),
+        warehouses: {
+          warehouseId: this.config.warehouseId,
+          returnWarehouseId: this.returnWarehouseId,
+        },
+        now: this.config.now?.() ?? new Date(),
+      },
+      input,
     )
+  }
+
+  /**
+   * Take back an order left in Shipway's panel unbooked after a failed booking (`held`), once the
+   * order is cancelled here: `Cancelorders`, which takes orders without an AWB.
+   */
+  async cancelPushedOrder(pushed: PushOrderResult): Promise<void> {
+    const data = await this.post<{ success?: unknown; message?: string }>('/Cancelorders/', {
+      order_ids: [pushed.externalOrderId],
+    })
+    if (data && 'success' in data && !isYes(data.success)) {
+      throw new CourierError(
+        'rejected',
+        this.id,
+        `Shipway did not cancel order ${pushed.externalOrderId}: ${data.message || 'no detail returned'}`,
+      )
+    }
   }
 
   async trackMany(waybills: string[]): Promise<Map<string, Tracking | null>> {

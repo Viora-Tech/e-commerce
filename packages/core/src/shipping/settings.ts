@@ -56,6 +56,13 @@ export const ShippingPolicySchema = z.object({
    * switched on. The merchant still switches it per order.
    */
   insureByDefault: z.boolean().default(true),
+  /**
+   * "Send to courier panel when booking fails" (owner, 31 Dec 2026): a booking the courier turns
+   * down leaves the order waiting in that courier's panel, unbooked, for couriers that can hold
+   * one (Shipway, Shiprocket, RapidShyp), and booking again reuses it (`courier_order`). Off by
+   * default: Shipway's plain order push is read from its docs, not tried live.
+   */
+  sendToPanelOnFailure: z.boolean().default(false),
   /** Balance below which the wallet card in the Shipments workspace warns the merchant. */
   lowWalletBalancePaise: z.number().int().min(0).default(50000),
   /** Return address printed on labels; falls back to the pickup location. */

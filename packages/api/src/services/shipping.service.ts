@@ -279,11 +279,16 @@ const courierToRpc = (err: unknown): never => {
   if (err instanceof CourierError) {
     const detail = describeCourierFailureForStaff(err)
     logger.warn('courier booking failed', { ...err, detail }) // kind, provider, status, reason
-    /* A refusal the admin explains with facts (the pickup location name sent) carries them. */
-    if (err.detail) {
+    /* A refusal the admin explains with facts (the pickup location name sent) carries them, and
+       one whose order now waits in the courier's panel says so (`held`: the toast's button). */
+    if (err.detail || err.held) {
       throw new ORPCError('BAD_REQUEST', {
         message: detail,
-        data: { ...err.detail, provider: err.provider },
+        data: {
+          ...err.detail,
+          provider: err.provider,
+          ...(err.held ? { heldOrderRef: err.held.externalOrderId } : {}),
+        },
       })
     }
     throw new ORPCError('BAD_REQUEST', { message: detail })
