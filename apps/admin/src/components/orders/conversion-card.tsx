@@ -179,7 +179,9 @@ export default function ConversionCard({
         a.campaign
           ? { key: 'campaign', icon: Megaphone, label: copy.campaign, value: a.campaign }
           : null,
-        a.ref ? { key: 'ref', icon: Tag, label: copy.affiliate, value: a.ref } : null,
+        a.ref
+          ? { key: 'ref', icon: Tag, label: copy.affiliate, value: a.ref, className: 'font-mono' }
+          : null,
       ]
     : []
   const shown = top.filter((r): r is Row => r !== null)

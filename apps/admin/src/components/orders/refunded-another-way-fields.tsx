@@ -53,6 +53,7 @@ export default function RefundedAnotherWayFields({
         <FieldLabel htmlFor="cancel-refund-reference">{copy.anotherWayReference}</FieldLabel>
         <Input
           id="cancel-refund-reference"
+          className="font-mono"
           maxLength={80}
           autoComplete="off"
           value={reference}

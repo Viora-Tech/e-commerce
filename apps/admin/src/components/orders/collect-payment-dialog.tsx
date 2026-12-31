@@ -192,6 +192,7 @@ export default function CollectPaymentDialog({
               <FieldLabel htmlFor="collect-reference">{c.reference}</FieldLabel>
               <Input
                 id="collect-reference"
+                className="font-mono"
                 value={reference}
                 maxLength={80}
                 placeholder={c.referencePlaceholder[paidWith]}

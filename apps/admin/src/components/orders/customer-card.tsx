@@ -98,7 +98,7 @@ export default function CustomerCard({ order }: CustomerCardProps) {
           {profileHref ? (
             <Link
               href={profileHref}
-              className="w-fit truncate text-link underline-offset-2 hover:underline"
+              className="w-fit max-w-full truncate text-link underline-offset-2 hover:underline"
             >
               {name || order.email}
             </Link>
