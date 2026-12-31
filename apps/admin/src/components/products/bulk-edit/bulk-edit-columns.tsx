@@ -154,6 +154,7 @@ export function buildColumns(
       return cn(
         'text-body',
         NUMERIC.has(s.key) || s.key.startsWith(STOCK_PREFIX) ? 'text-end tabular-nums' : '',
+        s.key === 'sku' || s.key === 'barcode' ? 'font-mono' : '',
         s.readOnly || !isViewEditable(row, s.key) ? 'bg-muted text-muted-foreground' : '',
         !blank && dirty ? 'bg-primary-soft' : '',
         !blank && bad ? 'bg-danger-soft text-danger' : '',
@@ -195,7 +196,10 @@ function renderViewCell(copy: Copy, key: string, row: ViewRow, expand: ExpandCon
         >
           <ChevronRight
             aria-hidden="true"
-            className={cn('size-4 transition-[rotate] duration-150 ease-out', open && 'rotate-90')}
+            className={cn(
+              'size-4 transition-[rotate] duration-150 ease-out motion-reduce:transition-none',
+              open && 'rotate-90',
+            )}
           />
         </button>
         <span className="truncate">{row.title}</span>

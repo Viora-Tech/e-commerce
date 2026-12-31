@@ -228,7 +228,7 @@ function GiftCardsContent({ initial }: { initial: GiftCardsInitial }) {
     </Button>
   )
   const actions = (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {fresh ? null : productButton}
       <Button variant="outline" disabled={fresh} onClick={() => setExporting(true)}>
         {copy.export}
