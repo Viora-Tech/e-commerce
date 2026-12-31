@@ -191,7 +191,7 @@ export default function LiveView({ initial, globe, today: initialToday }: LiveVi
             { id: 'checkout', label: c.checkingOut, value: checkouts },
             { id: 'purchased', label: c.purchased, value: m.orders.value },
           ].map((s) => (
-            <div key={s.id} className="flex flex-col gap-1 px-2 first:pl-0 last:pr-0">
+            <div key={s.id} className="flex min-w-0 flex-col gap-1 px-2 first:pl-0 last:pr-0">
               <dt className="truncate text-caption text-muted-foreground">{s.label}</dt>
               <dd className="text-body-strong text-ink-strong tabular-nums">
                 {formatCompact(s.value)}
