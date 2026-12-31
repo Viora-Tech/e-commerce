@@ -73,7 +73,7 @@ export default function SalesGoalRow({ month }: SalesGoalRowProps) {
     return (
       <div className={SLIM_ROW}>
         <TargetIcon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-w-40 flex-1 flex-col gap-1">
           <Input
             inputMode="decimal"
             autoFocus
