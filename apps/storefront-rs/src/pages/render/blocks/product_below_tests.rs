@@ -251,3 +251,63 @@ fn script_has_the_page_data() {
     assert!(!js.contains("__DATA__") && !js.contains("<tape>"));
     assert_eq!(script_body(&[&[]], &product, &Data::default(), None), "");
 }
+
+/// Accessories that sell on pre-order (`testdata/product_below_addons_preorder.json`, from
+/// `tools/page_parity/gen_blocks_addons_preorder.ts`): each variant's `purchasable` as
+/// `accessoriesFor` works it out, which items it keeps, and React's `KitAddOns` over them.
+#[test]
+fn accessories_on_pre_order() {
+    use super::super::card_data::{campaign_from, Own, Variant};
+    use super::super::product_below_data::add_on_variant;
+    use super::super::product_below_parts::add_ons_html;
+    let path = format!("{}/src/pages/render/blocks/testdata/product_below_addons_preorder.json", env!("CARGO_MANIFEST_DIR"));
+    let cases: Json = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let cases = cases.as_array().unwrap();
+    assert_eq!(cases.len(), 6);
+    for case in cases {
+        let name = str_of(case, "name");
+        let mut all = vec![];
+        for p in case["products"].as_array().unwrap() {
+            let own = Own {
+                enabled: p["preorderEnabled"] == Json::Bool(true),
+                limit: p["preorderLimit"].as_i64(),
+                button: str_of(p, "preorderButtonLabel"),
+                keeps: p["preorderOwn"].as_array().unwrap().iter().map(|k| k.as_str().unwrap().to_string()).collect(),
+            };
+            let campaign = p.get("campaign").filter(|c| !c.is_null()).and_then(|c| {
+                let channels: Vec<String> = c["channels"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+                campaign_from(&str_of(c, "status"), &channels, c["limit"].as_i64(), c.get("content"))
+            });
+            let launched = p["launchAt"].as_str().is_none_or(|t| chrono::Utc::now() >= t.parse::<chrono::DateTime<chrono::Utc>>().unwrap());
+            let variants = p["variants"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| {
+                    let stock = Variant {
+                        id: str_of(v, "id"),
+                        price: paise(v, "pricePaise"),
+                        mrp: paise(v, "mrpPaise"),
+                        on_hand: v["onHand"].as_i64(),
+                        reserved: v["reserved"].as_i64(),
+                        track: v["trackInventory"] == Json::Bool(true),
+                        over: v.get("preorderOverride").filter(|o| !o.is_null()).cloned(),
+                    };
+                    add_on_variant(&own, campaign.as_ref(), &stock, str_of(v, "title"), p["soldHere"] == Json::Bool(true), launched)
+                })
+                .collect();
+            all.push(AddOn { id: str_of(p, "id"), title: str_of(p, "title"), image: None, variants });
+        }
+        let got: Vec<Vec<bool>> = all.iter().map(|i| i.variants.iter().map(|v| v.purchasable).collect()).collect();
+        let want: Vec<Vec<bool>> = serde_json::from_value(case["purchasable"].clone()).unwrap();
+        assert_eq!(got, want, "{name}: purchasable");
+        // `if (!product?.variants.some((v) => v.purchasable)) continue`.
+        let items: Vec<AddOn> = all.into_iter().filter(|i| i.variants.iter().any(|v| v.purchasable)).collect();
+        let kept: Vec<String> = items.iter().map(|i| i.id.clone()).collect();
+        let want: Vec<String> = serde_json::from_value(case["kept"].clone()).unwrap();
+        assert_eq!(kept, want, "{name}: kept");
+        let mut html = String::new();
+        add_ons_html("KitAddOns-preorder", "Complete your setup", &items, None, None, &mut html);
+        assert_eq!(norm(&html), norm(case["html"].as_str().unwrap()), "{name}: html");
+    }
+}
