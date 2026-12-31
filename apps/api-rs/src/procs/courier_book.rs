@@ -23,12 +23,18 @@
 //!   later throw does in TS. Like TS, a booking the courier took is not cancelled when a later
 //!   database write fails: the AWB stays with the courier (TS bug filed, see plan.md).
 //!
-//! Supported (else hand back before the courier): the whole order (no parcel named) with exactly
-//! one live parcel and nothing of it packed yet; no scanned serials; a domestic address; no order
-//! pushed to the courier earlier; couriers whose booking answer needs nothing api-rs lacks (demo,
-//! Delhivery, Shiprocket, RapidShyp, Shipway, Xpressbees, Ekart, Shadowfax, India Post). Blue
-//! Dart and DTDC (label document), DHL Express and FedEx (documents) and ShipGlobal (saved orders,
-//! abroad only) hand back.
+//! Supported (else hand back before the courier): the whole order or one named parcel
+//! (`loadParcel`, with `rebookableParcels`), a parcel part sent already split first
+//! (`separateShippedUnits`, written before the courier is asked as in TS), several live parcels
+//! with none named (the shipment then carries no parcel), and the packing after it
+//! (`fulfilParcelLines` / `fulfilRemainingLines`), 31 Dec, proven row by row on a scratch database
+//! (courier_parcels_fixtures.rs); scanned serials (courier_serials.rs, same proof); a domestic
+//! address; no order pushed to the courier earlier (looked for only when the whole order ships,
+//! as TS does); couriers whose booking answer needs nothing api-rs lacks (demo,
+//! Delhivery, Shiprocket, RapidShyp, Shipway, Xpressbees, Ekart, Shadowfax, India Post, and Blue
+//! Dart and DTDC, whose label PDF is kept as `storeShippingLabel` keeps it, 31 Dec; a store on
+//! local storage hands those two back). DHL Express and FedEx (documents joined into one PDF,
+//! abroad) and ShipGlobal (saved orders, abroad only) hand back.
 //!
 //! The Delivery options app (30 Dec): the route saved at checkout (`deliveryForParcel` for the
 //! order's only parcel) decides the service when none was picked (`withPlainService`:
@@ -54,11 +60,15 @@ use uuid::Uuid;
 const ASSUMED_WEIGHT_GRAMS: i64 = 500;
 
 /// Couriers whose `createShipment` answer [`book`] can take whole.
-const BOOKABLE: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway", "xpressbees", "ekart", "shadowfax", "india-post"];
+const BOOKABLE: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway", "xpressbees", "ekart", "shadowfax", "india-post", "bluedart", "dtdc"];
+
+/// Couriers that hand the label back as a PDF (`labelDocument`), kept in the store's private
+/// storage after booking (`storeShippingLabel`).
+const LABEL_DOCUMENT: &[&str] = &["bluedart", "dtdc"];
 
 /// Couriers whose booking with the Delivery options app, a saved route or insurance is proven
 /// byte-equal to TS (tools/courier_book_fixtures). Others still hand those bookings back.
-const PROVEN_ROUTED: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway"];
+const PROVEN_ROUTED: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway", "xpressbees", "ekart", "shadowfax", "india-post", "bluedart", "dtdc"];
 
 /// `AGGREGATOR_PROVIDERS`.
 const AGGREGATORS: &[&str] = &["shiprocket", "rapidshyp", "shipway"];
@@ -91,18 +101,24 @@ pub(super) struct Asked {
     pub tracking_number: Option<String>,
     pub box_preset_id: Option<String>,
     pub quoted_charge: Option<f64>,
+    /// `fulfillmentOrderId`: book this parcel alone (its unsent units, from its location).
+    pub parcel: Option<Uuid>,
+    /// `serials`: scanned for the lines (courier_serials.rs).
+    pub scans: Option<super::courier_serials::Scans>,
 }
 
 fn opt_str(v: &Value, k: &str) -> Option<String> {
     v.get(k).and_then(Value::as_str).map(str::to_string)
 }
 
-/// The booking options of an `orders.createShipment` input (already parsed by zod). A parcel
-/// named, scanned serials or anything Rust would read differently hands back.
+/// The booking options of an `orders.createShipment` input (already parsed by zod). Anything
+/// Rust would read differently hands back.
 pub(super) fn asked_from(input: &Value) -> R<Asked> {
-    if input.get("fulfillmentOrderId").is_some_and(|v| !v.is_null()) {
-        return Err(back("createShipment: one parcel named (loadParcel / separateShippedUnits not in api-rs)"));
-    }
+    let parcel = match input.get("fulfillmentOrderId") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(s)) => Some(plain_uuid(s).ok_or_else(|| back("createShipment: fulfillmentOrderId not a plain lower-case uuid (TS compares it as typed)"))?),
+        Some(_) => return Err(back("createShipment: fulfillmentOrderId")),
+    };
     let int = |k: &str| -> R<Option<i64>> {
         match input.get(k) {
             None | Some(Value::Null) => Ok(None),
@@ -138,7 +154,16 @@ pub(super) fn asked_from(input: &Value) -> R<Asked> {
         tracking_number: opt_str(input, "trackingNumber"),
         box_preset_id: opt_str(input, "boxPresetId"),
         quoted_charge: input.get("quotedChargePaise").and_then(Value::as_f64),
+        parcel,
+        scans: super::courier_serials::parse(input)?,
     })
+}
+
+/// A uuid as Postgres prints it (lower case, hyphens), so TS's string compares with column text
+/// (`s.fulfillmentOrderId === parcelOnly`, `held.find(p => p.id === ..)`) read it as Rust does.
+pub(super) fn plain_uuid(s: &str) -> Option<Uuid> {
+    let u = Uuid::parse_str(s).ok()?;
+    (u.to_string() == s).then_some(u)
 }
 
 /// Why a booking stopped before the courier was asked, the way TS throws it.
@@ -180,6 +205,10 @@ pub(super) struct Prepared {
     pack: Vec<Pack>,
     gift_lines: Vec<(Uuid, i32)>,
     pack_lines: Vec<(Uuid, i32)>,
+    /// `fulfilParcelLines`: units added to each order line (a named parcel).
+    add_lines: Vec<(Uuid, i32)>,
+    /// The parcel booked alone (`fulfilParcelLines`), where `recordPackedSerials` puts scans first.
+    named: Option<Uuid>,
 }
 
 /// One planned parcel-line pack: (fulfillment_order_line id, units, variant, location, parcel).
@@ -221,6 +250,8 @@ fn js_round(x: f64) -> f64 {
 /// `dims` (courier_quotes.rs builds lines with just those for a draft's parcel abroad).
 #[derive(Default)]
 pub(crate) struct Line {
+    /// The order line (Create shipment reads it to take a named parcel's units).
+    pub(crate) id: Uuid,
     pub(crate) title: String,
     pub(crate) variant_title: Option<String>,
     pub(crate) quantity: i32,
@@ -378,7 +409,7 @@ pub(crate) struct PlainCourier {
     pub services: Vec<(String, String)>,
 }
 
-fn plain_courier(p: &dyn Courier) -> PlainCourier {
+pub(crate) fn plain_courier(p: &dyn Courier) -> PlainCourier {
     let services = p
         .field("services")
         .and_then(|s| s.as_array().cloned())
@@ -494,8 +525,167 @@ pub(crate) fn awb_changed_note(courier: &str, from: &str, to: &str) -> String {
     format!("{courier} changed AWB from {from} to {to}. Tracking now follows {to}.")
 }
 
-/// Every read and check `createShipmentForOrder` does before the courier is asked.
-pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, requested: &Asked) -> Result<Plan, Stop> {
+/// One parcel of an order and the units it still has to send (`loadParcel`).
+struct Named {
+    id: Uuid,
+    location: Uuid,
+    status: String,
+    total: Option<i32>,
+    /// (order line, units still to send).
+    unpacked: Vec<(Uuid, i32)>,
+}
+
+/// `loadParcel`: the parcel (not cancelled) and its unpacked units by order line; everything
+/// packed but its label cancelled with nothing booked since (`rebookableParcels`), the packed
+/// units. None: TS throws "This parcel is not part of the order, or it was cancelled."
+async fn load_parcel(ctx: &Ctx<'_>, order: Uuid, id: Uuid) -> R<Option<Named>> {
+    let row = query_opt_c(
+        ctx,
+        r#"select "id", "location_id", "status", "total_paise" from "fulfillment_order" where ("fulfillment_order"."id" = $1 and "fulfillment_order"."order_id" = $2 and "fulfillment_order"."status" <> 'cancelled')"#,
+        &[&id, &order],
+    )
+    .await?;
+    let Some(row) = row else { return Ok(None) };
+    let units = query_c(ctx, r#"select "order_line_id", "quantity", "fulfilled_quantity" from "fulfillment_order_line" where "fulfillment_order_line"."fulfillment_order_id" = $1"#, &[&id]).await?;
+    fn add(to: &mut Vec<(Uuid, i32)>, line: Uuid, n: i32) {
+        match to.iter_mut().find(|u| u.0 == line) {
+            Some(u) => u.1 += n,
+            None => to.push((line, n)),
+        }
+    }
+    let mut unpacked: Vec<(Uuid, i32)> = Vec::new();
+    for u in &units {
+        let left = u.get::<_, i32>(1) - u.get::<_, i32>(2);
+        if left > 0 {
+            add(&mut unpacked, u.get(0), left);
+        }
+    }
+    if unpacked.is_empty() && rebookable(ctx, order).await?.contains(&Some(id)) {
+        for u in &units {
+            let f: i32 = u.get(2);
+            if f > 0 {
+                add(&mut unpacked, u.get(0), f);
+            }
+        }
+    }
+    Ok(Some(Named { id: row.get(0), location: row.get(1), status: row.get(2), total: row.get(3), unpacked }))
+}
+
+/// Whether JSON survives a JS round trip unchanged: only whole numbers within 2^53.
+fn js_safe(v: &Value) -> bool {
+    match v {
+        Value::Number(n) => n.as_i64().is_some_and(|i| i.abs() <= 9_007_199_254_740_991),
+        Value::Array(a) => a.iter().all(js_safe),
+        Value::Object(o) => o.values().all(js_safe),
+        _ => true,
+    }
+}
+
+/// `rebookableParcels`: parcels whose label was cancelled (or lost and sent again) and not
+/// booked again (None: a shipment from before parcels).
+async fn rebookable(ctx: &Ctx<'_>, order: Uuid) -> R<Vec<Option<Uuid>>> {
+    let rows = query_c(ctx, r#"select "status", "fulfillment_order_id", "reshipped_at" is not null from "shipment" where "shipment"."order_id" = $1"#, &[&order]).await?;
+    let dropped = |r: &tokio_postgres::Row| {
+        let st: String = r.get(0);
+        st == "cancelled" || (st == "lost" && r.get::<_, bool>(2))
+    };
+    let live: Vec<Option<Uuid>> = rows.iter().filter(|r| !dropped(r) && r.get::<_, String>(0) != "rto").map(|r| r.get(1)).collect();
+    Ok(rows.iter().filter(|r| dropped(r)).map(|r| r.get::<_, Option<Uuid>>(1)).filter(|f| !live.contains(f)).collect())
+}
+
+/// `soleFulfillmentOrder`: the order's only live parcel.
+async fn sole_parcel(ctx: &Ctx<'_>, order: Uuid) -> R<Option<Uuid>> {
+    let rows = query_c(ctx, r#"select "id" from "fulfillment_order" where ("fulfillment_order"."order_id" = $1 and "fulfillment_order"."status" <> 'cancelled') limit 2"#, &[&order]).await?;
+    Ok((rows.len() == 1).then(|| rows[0].get(0)))
+}
+
+/// Whether [`separate_shipped_units`] would split the parcel (bulk booking hands that back).
+async fn needs_separating(ctx: &Ctx<'_>, order: Uuid, parcel: Uuid) -> R<bool> {
+    let row = query_opt_c(
+        ctx,
+        r#"select 1 from "fulfillment_order" where ("fulfillment_order"."id" = $1 and "fulfillment_order"."order_id" = $2 and "fulfillment_order"."status" <> 'cancelled' and exists (select 1 from "fulfillment_order_line" l where l.fulfillment_order_id = "fulfillment_order"."id" and l.quantity > l.fulfilled_quantity) and exists (select 1 from "fulfillment_order_line" l where l.fulfillment_order_id = "fulfillment_order"."id" and l.fulfilled_quantity > 0))"#,
+        &[&parcel, &order],
+    )
+    .await?;
+    Ok(row.is_some())
+}
+
+/// `separateShippedUnits`: a parcel that already sent some units books its unsent units as a
+/// parcel of their own at the same location; the sent units stay behind as a fulfilled parcel
+/// (its money shares dropped), with a timeline line. The new parcel's id, or None.
+async fn separate_shipped_units(ctx: &Ctx<'_>, order: Uuid, parcel: Uuid) -> R<Option<Uuid>> {
+    let fo = query_opt_c(
+        ctx,
+        r#"select "location_id", "gst_registration_id", "position", "status", "needs_transfer", "tax_origin", "delivery_estimate" from "fulfillment_order" where ("fulfillment_order"."id" = $1 and "fulfillment_order"."order_id" = $2) for update"#,
+        &[&parcel, &order],
+    )
+    .await?;
+    let Some(fo) = fo else { return Ok(None) };
+    if fo.get::<_, String>(3) == "cancelled" {
+        return Ok(None);
+    }
+    let lines = query_c(ctx, r#"select "id", "order_line_id", "quantity", "fulfilled_quantity" from "fulfillment_order_line" where "fulfillment_order_line"."fulfillment_order_id" = $1 for update"#, &[&parcel]).await?;
+    let unsent: Vec<&tokio_postgres::Row> = lines.iter().filter(|l| l.get::<_, i32>(2) > l.get::<_, i32>(3)).collect();
+    if unsent.is_empty() || !lines.iter().any(|l| l.get::<_, i32>(3) > 0) {
+        return Ok(None);
+    }
+    let last: Option<i32> = query_opt_c(ctx, r#"select "position" from "fulfillment_order" where "fulfillment_order"."order_id" = $1 order by "fulfillment_order"."position" desc limit 1"#, &[&order]).await?.map(|r| r.get(0));
+    let position = last.unwrap_or_else(|| fo.get(2)) + 1;
+    let store = ctx.scope.member.store_id;
+    let (location, gst, transfer, origin, estimate): (Uuid, Option<Uuid>, bool, Option<Value>, Option<Value>) = (fo.get(0), fo.get(1), fo.get(4), fo.get(5), fo.get(6));
+    // TS copies these through JS (a fraction or a huge number may come back other than read).
+    if !origin.as_ref().is_none_or(js_safe) || !estimate.as_ref().is_none_or(js_safe) {
+        return Err(back("createShipment: a parcel field with a number JS would rewrite"));
+    }
+    let rest: Uuid = query_opt_c(
+        ctx,
+        // rust-api-ok: NEW_ID_SQL is a fixed fragment
+        &format!(
+            r#"insert into "fulfillment_order" ("id", "store_id", "order_id", "location_id", "gst_registration_id", "position", "status", "needs_transfer", "tax_origin", "delivery_estimate") values ({NEW_ID_SQL}, $1, $2, $3, $4, $5, 'open', $6, $7, $8) returning "id""#
+        ),
+        &[&store, &order, &location, &gst, &position, &transfer, &origin, &estimate],
+    )
+    .await?
+    .map(|r| r.get(0))
+    .ok_or_else(|| back("fulfilment order insert returned nothing"))?;
+    for l in &unsent {
+        let (line, q, f): (Uuid, i32, i32) = (l.get(1), l.get(2), l.get(3));
+        exec_c(
+            ctx,
+            // rust-api-ok: NEW_ID_SQL is a fixed fragment
+            &format!(r#"insert into "fulfillment_order_line" ("id", "store_id", "fulfillment_order_id", "order_line_id", "quantity") values ({NEW_ID_SQL}, $1, $2, $3, $4)"#),
+            &[&store, &rest, &line, &(q - f)],
+        )
+        .await?;
+    }
+    for l in &unsent {
+        let (id, f): (Uuid, i32) = (l.get(0), l.get(3));
+        if f == 0 {
+            exec_c(ctx, r#"delete from "fulfillment_order_line" where "fulfillment_order_line"."id" = $1"#, &[&id]).await?;
+        } else {
+            exec_c(ctx, r#"update "fulfillment_order_line" set "quantity" = $1 where "fulfillment_order_line"."id" = $2"#, &[&f, &id]).await?;
+        }
+    }
+    exec_c(
+        ctx,
+        r#"update "fulfillment_order" set "subtotal_paise" = null, "discount_paise" = null, "adjustment_paise" = null, "shipping_paise" = null, "total_paise" = null, "tax_paise" = null, "tax_breakdown" = null, "status" = 'fulfilled', "updated_at" = $1 where "fulfillment_order"."id" = $2"#,
+        &[&now(), &parcel],
+    )
+    .await?;
+    let moved: i32 = unsent.iter().map(|l| l.get::<_, i32>(2) - l.get::<_, i32>(3)).sum();
+    let body = format!(
+        "The {moved} item{} not shipped yet now ship as their own parcel; the items already shipped stay in theirs.",
+        if moved == 1 { "" } else { "s" }
+    );
+    note(ctx, order, &body, None).await?;
+    Ok(Some(rest))
+}
+
+/// Every read and check `createShipmentForOrder` does before the courier is asked. `bulk`: the
+/// plain bulk booking, which still hands back anything but one live parcel with nothing packed.
+/// Booking alone, a part-sent parcel is split here (`separateShippedUnits`), as in TS, before
+/// the courier is asked; a hand-back or refusal after it rolls that back with the rest.
+pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, requested: &Asked, bulk: bool) -> Result<Plan, Stop> {
     let o = query_opt_c(
         ctx,
         r#"select "number", "status", "shipping", "shipping_address_id", "total_paise", "payment_method", "email", "tax_origin", "balance_due_paise", "balance_paid_at" is not null, "deposit_paise" from "order" where "order"."id" = $1 for update"#,
@@ -524,17 +714,22 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
         }
     }
     let Some(address_id) = o.get::<_, Option<Uuid>>(3) else { return Err(Stop::Plain("order has no shipping address".into())) };
+    // A live booking is reused (for the parcel, when one was named).
+    let parcel_only = asked.parcel;
     let earlier = query_c(ctx, r#"select "id", "status", "fulfillment_order_id" from "shipment" where "shipment"."order_id" = $1"#, &[&order]).await?;
-    let live: Vec<Uuid> = earlier.iter().filter(|r| !matches!(r.get::<_, String>(1).as_str(), "cancelled" | "rto")).map(|r| r.get(0)).collect();
+    let mine = |r: &tokio_postgres::Row| parcel_only.is_none() || r.get::<_, Option<Uuid>>(2) == parcel_only;
+    let live: Vec<Uuid> = earlier.iter().filter(|r| !matches!(r.get::<_, String>(1).as_str(), "cancelled" | "rto") && mine(r)).map(|r| r.get(0)).collect();
     if live.len() > 1 {
         return Err(back("createShipment: several live bookings (TS returns the first in table order)").into());
     }
     if let Some(id) = live.first() {
         return Ok(Plan::Existing(*id));
     }
-    let replaces_cancelled = earlier.iter().any(|r| r.get::<_, String>(1) == "cancelled");
-    // `assertNotHeld` (the whole order: any held parcel).
-    super::kit_writes_orders7::not_held(ctx, order).await?;
+    let replaces_cancelled = earlier.iter().any(|r| r.get::<_, String>(1) == "cancelled" && mine(r));
+    // `assertNotHeld`: the named parcel, or (the whole order) any held parcel.
+    super::kit_writes_orders7::not_held_in(ctx, order, parcel_only).await?;
+    // `assertPackSerials`: a bad scan is refused before anything is booked.
+    super::courier_serials::assert_pack(ctx, order, asked.scans.as_ref(), parcel_only).await?;
     let to = query_opt_c(ctx, r#"select "name", "line1", "line2", "city", "state_code", "pincode", "country", "phone" from "address" where "address"."id" = $1"#, &[&address_id]).await?;
     let Some(to) = to else { return Err(Stop::Plain("shipping address not found".into())) };
     let store = ctx.scope.member.store_id;
@@ -553,6 +748,7 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     let lines: Vec<Line> = rows
         .iter()
         .map(|r| Line {
+            id: r.get(0),
             title: r.get(1),
             variant_title: r.get(2),
             quantity: r.get(3),
@@ -572,17 +768,56 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
             return Err(back("createShipment: order without parcels (TS plans them first)").into());
         }
     }
-    // `soleFulfillmentOrder`; then `separateShippedUnits` and a re-booked packed parcel hand back.
-    let parcels = query_c(ctx, r#"select "id", "location_id", "status" from "fulfillment_order" where ("fulfillment_order"."order_id" = $1 and "fulfillment_order"."status" <> 'cancelled') limit 2"#, &[&order]).await?;
-    if parcels.len() != 1 {
-        return Err(back("createShipment: the order is not exactly one live parcel").into());
+    if bulk && parcel_only.is_some() {
+        return Err(back("bulkBook: a parcel named").into());
     }
-    let parcel: Uuid = parcels[0].get(0);
-    let parcel_location: Option<Uuid> = parcels[0].get(1);
-    let parcel_status: String = parcels[0].get(2);
-    let packed = query_opt_c(ctx, r#"select 1 from "fulfillment_order_line" where ("fulfillment_order_line"."fulfillment_order_id" = $1 and "fulfillment_order_line"."fulfilled_quantity" > 0) limit 1"#, &[&parcel]).await?;
-    if packed.is_some() {
-        return Err(back("createShipment: part of the parcel is packed already (separateShippedUnits / re-booking)").into());
+    let mut named = match parcel_only {
+        Some(id) => Some(load_parcel(ctx, order, id).await?.ok_or_else(|| Stop::Plain("This parcel is not part of the order, or it was cancelled.".into()))?),
+        None => None,
+    };
+    let sole = sole_parcel(ctx, order).await?;
+    // Some of the parcel already left: its unsent units book as a parcel of their own
+    // (`separateShippedUnits`), written now as TS does before the courier is asked.
+    if let Some(target) = named.as_ref().map(|n| n.id).or(sole) {
+        if bulk {
+            if needs_separating(ctx, order, target).await? {
+                return Err(back("bulkBook: part of the parcel is packed already (separateShippedUnits)").into());
+            }
+        } else if let Some(fresh) = separate_shipped_units(ctx, order, target).await? {
+            named = Some(load_parcel(ctx, order, fresh).await?.ok_or_else(|| back("createShipment: the separated parcel is gone"))?);
+        }
+    }
+    let parcel_id = named.as_ref().map(|n| n.id).or(sole);
+    let parcel_row: Option<(Uuid, Uuid, String)> = match (&named, parcel_id) {
+        (Some(n), _) => Some((n.id, n.location, n.status.clone())),
+        (None, Some(id)) => query_opt_c(ctx, r#"select "id", "location_id", "status" from "fulfillment_order" where "fulfillment_order"."id" = $1"#, &[&id]).await?.map(|r| (r.get(0), r.get(1), r.get(2))),
+        (None, None) => None,
+    };
+    if bulk && parcel_row.is_none() {
+        return Err(back("bulkBook: the order is not exactly one live parcel").into());
+    }
+    if bulk {
+        let packed = query_opt_c(ctx, r#"select 1 from "fulfillment_order_line" where ("fulfillment_order_line"."fulfillment_order_id" = $1 and "fulfillment_order_line"."fulfilled_quantity" > 0) limit 1"#, &[&parcel_id]).await?;
+        if packed.is_some() {
+            return Err(back("bulkBook: part of the parcel is packed already (re-booking)").into());
+        }
+    }
+    // A named parcel carries only its own unpacked units; the whole order carries every line.
+    let lines: Vec<Line> = match &named {
+        None => lines,
+        Some(n) => lines
+            .into_iter()
+            .filter_map(|mut l| {
+                let q = n.unpacked.iter().find(|u| u.0 == l.id).map_or(0, |u| u.1);
+                (q > 0).then(|| {
+                    l.quantity = q;
+                    l
+                })
+            })
+            .collect(),
+    };
+    if named.is_some() && lines.is_empty() {
+        return Err(Stop::Plain("This parcel has nothing left to ship.".into()));
     }
     if lines.is_empty() {
         return Err(Stop::Plain("This order has nothing that needs shipping.".into()));
@@ -596,8 +831,8 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     let delivery: Option<Map<String, Value>> = match shipping.as_ref().and_then(|s| s.get("delivery")) {
         None | Some(Value::Null) => None,
         Some(Value::Object(d)) => {
-            let at = (parcel.to_string(), parcel_location.map(|l| l.to_string()).unwrap_or_default(), parcel_status.clone());
-            Some(super::ship_quotes::rate::delivery_for_parcel(d.clone(), Some(&at)))
+            let at = parcel_row.as_ref().map(|(id, location, status)| (id.to_string(), location.to_string(), status.clone()));
+            Some(super::ship_quotes::rate::delivery_for_parcel(d.clone(), at.as_ref()))
         }
         Some(_) => return Err(back("createShipment: the saved delivery route is not an object").into()),
     };
@@ -608,6 +843,11 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     };
     if !BOOKABLE.contains(&provider.id()) || provider.has("cancelSavedOrder") {
         return Err(back(format!("createShipment: booking with {} not taken in api-rs", provider.id())).into());
+    }
+    // `storeShippingLabel` writes the label PDF after booking; TS's own folder (local storage)
+    // is not written here, so that store hands back before the courier is asked.
+    if LABEL_DOCUMENT.contains(&provider.id()) && matches!(super::storage::provider_for(ctx).await?, super::storage::Provider::Local { .. }) {
+        return Err(back("createShipment: the label PDF would go to local storage (TS writes its own folder)").into());
     }
     let proven = PROVEN_ROUTED.contains(&provider.id());
     if !proven && super::kit::installed(ctx).await?.iter().any(|a| a == "delivery-options") {
@@ -622,7 +862,7 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
             tax_origin: o.get::<_, Option<Value>>(7).as_ref(),
             location_id: match asked.pickup_location {
                 Some(Some(id)) => Some(id),
-                _ => parcel_location,
+                _ => parcel_row.as_ref().map(|r| r.1),
             },
             store_address: asked.pickup_location == Some(None),
             settings: &settings,
@@ -658,7 +898,15 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
         }
     };
     let Some(weight) = whole(weight) else { return Err(back("createShipment: weight with a fraction").into()) };
-    let value = i64::from(o.get::<_, i32>(4));
+    // `declaredValuePaise`: the order's total when the whole order ships (no parcel named, or the
+    // order's only parcel), else the parcel's own total, else what its lines add up to.
+    let value = match &named {
+        Some(n) if Some(n.id) != sole => n.total.map_or_else(|| lines.iter().map(|l| i64::from(l.unit) * i64::from(l.quantity)).sum(), i64::from),
+        _ => i64::from(o.get::<_, i32>(4)),
+    };
+    if i32::try_from(value).is_err() {
+        return Err(back("createShipment: parcel value beyond an integer column").into());
+    }
     let method: Option<String> = o.get(5);
     let payment_mode = asked.payment_mode.clone().unwrap_or_else(|| if method.as_deref() == Some("cod") { "cod".into() } else { "prepaid".into() });
     let cod_amount = if payment_mode == "cod" { asked.cod_amount.unwrap_or(value) } else { 0 };
@@ -711,7 +959,8 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
         Some(0)
     } else {
         let config = super::ship_quotes::rate::delivery_config_value(ctx).await?;
-        let facts = super::ship_quotes::rate::insurance_facts(ctx, &config, order, None).await?;
+        let named_id = named.as_ref().map(|n| n.id.to_string());
+        let facts = super::ship_quotes::rate::insurance_facts(ctx, &config, order, named_id.as_deref()).await?;
         let row_carrier = if AGGREGATORS.contains(&provider.id()) { asked.carrier.as_deref() } else { None };
         let price = super::ship_quotes::rate::booking_insurance_price(&facts, provider.id(), provider.label(), asked.service_id.as_deref(), asked.service_label.as_deref(), row_carrier, value as f64);
         match price {
@@ -727,19 +976,25 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     if let Some(t) = &typed {
         super::kit_writes_orders7::waybill_free(ctx, provider.id(), t, order).await?;
     }
-    let pushed = query_opt_c(
-        ctx,
-        r#"select 1 from "courier_order" where ("courier_order"."order_id" = $1 and "courier_order"."provider" = $2 and "courier_order"."status" in ('pushed')) limit 1"#,
-        &[&order, &provider.id()],
-    )
-    .await?;
+    // `courierOrderFor`, read only when the whole order ships (or its only parcel).
+    let whole_order = named.as_ref().is_none_or(|n| Some(n.id) == sole);
+    let pushed = if whole_order {
+        query_opt_c(
+            ctx,
+            r#"select 1 from "courier_order" where ("courier_order"."order_id" = $1 and "courier_order"."provider" = $2 and "courier_order"."status" in ('pushed')) limit 1"#,
+            &[&order, &provider.id()],
+        )
+        .await?
+    } else {
+        None
+    };
     if pushed.is_some() {
         return Err(back("createShipment: an order pushed to this courier earlier (books that one)").into());
     }
     let invoice: Option<String> = query_opt_c(
         ctx,
         r#"select number from invoice where order_id = $1 and kind = 'tax_invoice' and status = 'issued' and number is not null order by (fulfillment_order_id is not distinct from $2) desc, created_at desc limit 1"#,
-        &[&order, &Some(parcel)],
+        &[&order, &parcel_id],
     )
     .await?
     .map(|r| r.get(0));
@@ -764,7 +1019,8 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
         }
     }
 
-    // `fulfilRemainingLines` planned now (written after the courier booked): every unpacked unit.
+    // `fulfilRemainingLines` / `fulfilParcelLines` planned now (written after the courier
+    // booked): every unpacked unit of the order, or of the named parcel.
     if status == "draft" || status == "cancelled" {
         return Err(back("createShipment: a draft or cancelled order (TS books it but packs nothing)").into());
     }
@@ -775,8 +1031,28 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     let all = query_c(ctx, r#"select "id", "quantity", "fulfilled_quantity", "gift_card", "variant_id" from "order_line" where "order_line"."order_id" = $1"#, &[&order]).await?;
     let mut pack_lines = Vec::new();
     let mut gift_lines = Vec::new();
+    let mut add_lines: Vec<(Uuid, i32)> = Vec::new();
     let mut picks: Vec<(Uuid, Uuid, i32)> = Vec::new();
-    for r in &all {
+    if let Some(n) = &named {
+        // `fulfilParcelLines`: per parcel line (one per order line, a unique index), the units
+        // both it and its order line still have to send.
+        let units = query_c(ctx, r#"select "order_line_id", "quantity", "fulfilled_quantity" from "fulfillment_order_line" where "fulfillment_order_line"."fulfillment_order_id" = $1"#, &[&n.id]).await?;
+        for u in &units {
+            let (line, uq, uf): (Uuid, i32, i32) = (u.get(0), u.get(1), u.get(2));
+            let Some(r) = all.iter().find(|r| r.get::<_, Uuid>(0) == line) else { continue };
+            let (q, f, gift, variant): (i32, i32, bool, Option<Uuid>) = (r.get(1), r.get(2), r.get(3), r.get(4));
+            let take = (uq - uf).min(q - f);
+            if take <= 0 {
+                continue;
+            }
+            add_lines.push((line, take));
+            if !gift {
+                let v = variant.ok_or_else(|| back("createShipment: a line to pack without a variant"))?;
+                picks.push((line, v, take));
+            }
+        }
+    }
+    for r in all.iter().filter(|_| named.is_none()) {
         let (id, q, f, gift, variant): (Uuid, i32, i32, bool, Option<Uuid>) = (r.get(0), r.get(1), r.get(2), r.get(3), r.get(4));
         let left = q - f;
         if left <= 0 {
@@ -805,6 +1081,9 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
                 break;
             }
             if r.get::<_, Uuid>(2) != *line || r.get::<_, String>(6) == "cancelled" {
+                continue;
+            }
+            if named.as_ref().is_some_and(|n| r.get::<_, Uuid>(1) != n.id) {
                 continue;
             }
             let take = remaining.min(room[k]);
@@ -911,7 +1190,7 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     Ok(Plan::Book(Box::new(Prepared {
         order,
         number,
-        parcel: Some(parcel),
+        parcel: parcel_id,
         input: Value::Object(m),
         asked,
         payment_mode,
@@ -930,6 +1209,8 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
         pack,
         gift_lines,
         pack_lines,
+        add_lines,
+        named: named.as_ref().map(|n| n.id),
     })))
 }
 
@@ -962,10 +1243,11 @@ pub(super) async fn book(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared) ->
 }
 
 async fn write_booking(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared, result: &Value) -> R<Booked> {
-    for k in ["labelDocument", "documents"] {
-        if result.get(k).is_some_and(|v| !v.is_null() && v != &json!([])) {
-            return Err(internal(&format!("booking answer has {k}")));
-        }
+    if result.get("documents").is_some_and(|v| !v.is_null() && v != &json!([])) {
+        return Err(internal("booking answer has documents"));
+    }
+    if result.get("labelDocument").is_some_and(|v| !v.is_null()) && !LABEL_DOCUMENT.contains(&provider.id()) {
+        return Err(internal("booking answer has labelDocument"));
     }
     let store = ctx.scope.member.store_id;
     let order = p.order;
@@ -1068,10 +1350,25 @@ async fn write_booking(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared, resu
     if result.get("pickupScheduled").and_then(Value::as_bool) == Some(true) {
         pickup_at_booking(ctx, provider.id(), id, &p.pickup_name).await?;
     }
+    // `storeShippingLabel`: a label PDF the courier handed back (Blue Dart, DTDC), when it sent
+    // no link, kept privately and linked by the shipment's id. A storage failure leaves the link
+    // empty and the booking stands (TS catches it), as the AWB is real.
+    let mut label_url = label_url;
+    let link_given = result.get("labelUrl").is_some_and(|u| !u.is_null() && u != &json!(""));
+    if let Some(doc) = result.get("labelDocument").filter(|d| !d.is_null() && !link_given) {
+        if store_label(ctx, id, doc).await {
+            let stored = format!("/api/shipments/{id}/label");
+            exec_c(ctx, r#"update "shipment" set "label_url" = $1 where "shipment"."id" = $2"#, &[&stored, &id]).await?;
+            label_url = Some(stored);
+        }
+    }
     // `fulfilRemainingLines` (planned in `prepare`): lines, parcel lines, stock, parcel status.
     exec_c(ctx, r#"select 1 from "order" where "order"."id" = $1 for update"#, &[&order]).await?;
     for (line, q) in p.pack_lines.iter().chain(p.gift_lines.iter()) {
         exec_c(ctx, r#"update "order_line" set "fulfilled_quantity" = $1 where "order_line"."id" = $2"#, &[q, line]).await?;
+    }
+    for (line, take) in &p.add_lines {
+        exec_c(ctx, r#"update "order_line" set "fulfilled_quantity" = "order_line"."fulfilled_quantity" + $1 where "order_line"."id" = $2"#, &[take, line]).await?;
     }
     let mut parcels: Vec<Uuid> = Vec::new();
     for k in &p.pack {
@@ -1092,6 +1389,8 @@ async fn write_booking(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared, resu
         )
         .await?;
     }
+    // `recordPackedSerials`, inside `fulfilParcelLines` / `fulfilRemainingLines`.
+    super::courier_serials::record_packed(ctx, order, p.asked.scans.as_ref(), p.named).await?;
     super::order_recompute::recompute(ctx, order).await?;
     super::order_recompute::recompute(ctx, order).await?;
     if p.replaces_cancelled {
@@ -1099,6 +1398,20 @@ async fn write_booking(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared, resu
     }
     let _ = p.number;
     Ok(Booked { id, waybill, label_url })
+}
+
+/// `storeShippingLabel`: the PDF to `stores/<store>/private/shipping-labels/<shipment>.pdf` in
+/// the store's document storage. False when it could not be kept (never an error, as in TS).
+async fn store_label(ctx: &Ctx<'_>, shipment: Uuid, doc: &Value) -> bool {
+    use base64::Engine;
+    let Some(body) = doc.get("bodyBase64").and_then(Value::as_str).and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok()) else { return false };
+    let content_type = doc.get("contentType").and_then(Value::as_str).unwrap_or("application/pdf");
+    let key = format!("stores/{}/private/shipping-labels/{shipment}.pdf", ctx.scope.member.store_id);
+    match super::storage::provider_for(ctx).await {
+        // `prepare` handed local storage back before the courier was asked.
+        Ok(super::storage::Provider::Local { .. }) | Err(_) => false,
+        Ok(storage) => storage.put(&key, &body, content_type).await.is_ok(),
+    }
 }
 
 /// An order timeline line (`orderNote`).
@@ -1201,14 +1514,26 @@ async fn keep_refusal(ctx: &Ctx<'_>, order: Uuid, err: &CourierErr, tried: &Aske
 
 /// `createShipmentForOrder` for Create shipment (`bookShipment`): the shipment row, or the
 /// refusal (`courierToRpc`) with its note kept after the rollback.
+/// A live booking asked for again: `recordPackedSerials` with its parcel, then it is handed back.
+pub(super) async fn record_on_live(ctx: &Ctx<'_>, order: Uuid, shipment: Uuid, scans: Option<&super::courier_serials::Scans>) -> R<()> {
+    if scans.is_none() {
+        return Ok(());
+    }
+    let fo: Option<Uuid> = query_opt_c(ctx, r#"select "fulfillment_order_id" from "shipment" where "shipment"."id" = $1"#, &[&shipment]).await?.and_then(|r| r.get(0));
+    super::courier_serials::record_packed(ctx, order, scans, fo).await
+}
+
 pub(super) async fn create_for_order(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, asked: &Asked) -> R<V> {
-    let plan = match prepare(ctx, provider, order, asked).await {
+    let plan = match prepare(ctx, provider, order, asked, false).await {
         Ok(p) => p,
         Err(Stop::Plain(m)) => return Err(back(format!("createShipment: {m} (a plain Error in TS)"))),
         Err(Stop::Out(o)) => return Err(o),
     };
     let p = match plan {
-        Plan::Existing(id) => return super::kit::table_one(ctx, &SHIPMENT, r#"where "shipment"."id" = $1"#, &[&id]).await,
+        Plan::Existing(id) => {
+            record_on_live(ctx, order, id, asked.scans.as_ref()).await?;
+            return super::kit::table_one(ctx, &SHIPMENT, r#"where "shipment"."id" = $1"#, &[&id]).await;
+        }
         Plan::Book(p) => p,
     };
     match book(ctx, provider, &p).await {
@@ -1291,7 +1616,7 @@ pub async fn shipments_bulk_book(ctx: &Ctx<'_>, i: super::In) -> R<V> {
     let mut plans: Vec<(Uuid, Result<Plan, String>)> = Vec::new();
     if let Some(provider) = providers.first() {
         for id in &ids {
-            let plan = match prepare(ctx, provider.as_ref(), *id, &asked).await {
+            let plan = match prepare(ctx, provider.as_ref(), *id, &asked, true).await {
                 Ok(p) => Ok(p),
                 Err(Stop::Plain(msg)) => Err(msg),
                 Err(Stop::Out(Out::Err(e))) if e.code != "INTERNAL_SERVER_ERROR" => Err(e.message.clone()),

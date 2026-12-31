@@ -1,0 +1,3402 @@
+[
+ [
+  "gallery-thumbs:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-stacked:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed-stacked:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true,
+       "layout": "stacked",
+       "ratio": "portrait"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-natural-nozoom:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "ratio": "natural",
+       "zoom": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked-lens:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked",
+       "lens": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-dropdown:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "dropdown"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches-fine:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons-fine:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-default:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-compact:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-dark:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-raised:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "raised"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-plain:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "default",
+       "showQuantity": false,
+       "showBuyNow": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-outline-notify:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "showNotify": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "mixed:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     },
+     {
+      "type": "BlocksProductTitle",
+      "props": {
+       "id": "BlocksProductTitle-t"
+      }
+     },
+     {
+      "type": "BlocksProductPrice",
+      "props": {
+       "id": "BlocksProductPrice-t"
+      }
+     },
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     },
+     {
+      "type": "BlocksStockNote",
+      "props": {
+       "id": "BlocksStockNote-t"
+      }
+     },
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-thumbs:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-stacked:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed-stacked:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true,
+       "layout": "stacked",
+       "ratio": "portrait"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-natural-nozoom:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "ratio": "natural",
+       "zoom": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked-lens:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked",
+       "lens": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-dropdown:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "dropdown"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches-fine:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons-fine:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-default:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-compact:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-dark:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-raised:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "raised"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-plain:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "default",
+       "showQuantity": false,
+       "showBuyNow": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-outline-notify:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "showNotify": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "mixed:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     },
+     {
+      "type": "BlocksProductTitle",
+      "props": {
+       "id": "BlocksProductTitle-t"
+      }
+     },
+     {
+      "type": "BlocksProductPrice",
+      "props": {
+       "id": "BlocksProductPrice-t"
+      }
+     },
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     },
+     {
+      "type": "BlocksStockNote",
+      "props": {
+       "id": "BlocksStockNote-t"
+      }
+     },
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-thumbs:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-stacked:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed-stacked:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true,
+       "layout": "stacked",
+       "ratio": "portrait"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-natural-nozoom:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "ratio": "natural",
+       "zoom": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked-lens:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked",
+       "lens": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-dropdown:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "dropdown"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches-fine:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons-fine:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-default:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-compact:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-dark:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-raised:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "raised"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-plain:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "default",
+       "showQuantity": false,
+       "showBuyNow": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-outline-notify:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "showNotify": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "mixed:page_preorder",
+  "page_preorder",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     },
+     {
+      "type": "BlocksProductTitle",
+      "props": {
+       "id": "BlocksProductTitle-t"
+      }
+     },
+     {
+      "type": "BlocksProductPrice",
+      "props": {
+       "id": "BlocksProductPrice-t"
+      }
+     },
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     },
+     {
+      "type": "BlocksStockNote",
+      "props": {
+       "id": "BlocksStockNote-t"
+      }
+     },
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-thumbs:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-stacked:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed-stacked:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true,
+       "layout": "stacked",
+       "ratio": "portrait"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-natural-nozoom:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "ratio": "natural",
+       "zoom": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked-lens:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked",
+       "lens": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-dropdown:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "dropdown"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches-fine:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons-fine:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-default:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-compact:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-dark:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-raised:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "raised"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-plain:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "default",
+       "showQuantity": false,
+       "showBuyNow": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-outline-notify:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "showNotify": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "mixed:page_unpriced",
+  "page_unpriced",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     },
+     {
+      "type": "BlocksProductTitle",
+      "props": {
+       "id": "BlocksProductTitle-t"
+      }
+     },
+     {
+      "type": "BlocksProductPrice",
+      "props": {
+       "id": "BlocksProductPrice-t"
+      }
+     },
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     },
+     {
+      "type": "BlocksStockNote",
+      "props": {
+       "id": "BlocksStockNote-t"
+      }
+     },
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-thumbs:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-stacked:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed-stacked:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true,
+       "layout": "stacked",
+       "ratio": "portrait"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-natural-nozoom:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "ratio": "natural",
+       "zoom": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked-lens:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked",
+       "lens": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-dropdown:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "dropdown"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches-fine:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons-fine:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-default:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-compact:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-dark:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-raised:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "raised"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-plain:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "default",
+       "showQuantity": false,
+       "showBuyNow": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-outline-notify:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "showNotify": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "mixed:page_notsold",
+  "page_notsold",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     },
+     {
+      "type": "BlocksProductTitle",
+      "props": {
+       "id": "BlocksProductTitle-t"
+      }
+     },
+     {
+      "type": "BlocksProductPrice",
+      "props": {
+       "id": "BlocksProductPrice-t"
+      }
+     },
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     },
+     {
+      "type": "BlocksStockNote",
+      "props": {
+       "id": "BlocksStockNote-t"
+      }
+     },
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-thumbs:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-stacked:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed-stacked:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true,
+       "layout": "stacked",
+       "ratio": "portrait"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-natural-nozoom:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "ratio": "natural",
+       "zoom": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked-lens:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked",
+       "lens": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-dropdown:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "dropdown"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches-fine:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons-fine:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-default:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-compact:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-dark:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-raised:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "raised"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-plain:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "default",
+       "showQuantity": false,
+       "showBuyNow": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-outline-notify:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "showNotify": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "mixed:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     },
+     {
+      "type": "BlocksProductTitle",
+      "props": {
+       "id": "BlocksProductTitle-t"
+      }
+     },
+     {
+      "type": "BlocksProductPrice",
+      "props": {
+       "id": "BlocksProductPrice-t"
+      }
+     },
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     },
+     {
+      "type": "BlocksStockNote",
+      "props": {
+       "id": "BlocksStockNote-t"
+      }
+     },
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-thumbs:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-stacked:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-framed-stacked:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true,
+       "layout": "stacked",
+       "ratio": "portrait"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-natural-nozoom:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "ratio": "natural",
+       "zoom": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "gallery-lit-stacked-lens:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "lit": true,
+       "layout": "stacked",
+       "lens": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-dropdown:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "dropdown"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-swatches-fine:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-buttons-fine:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "buttons",
+       "fine": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "picker-default:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-compact:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-dark:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-raised:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "raised"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-plain:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "default",
+       "showQuantity": false,
+       "showBuyNow": false
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "buy-outline-notify:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "showNotify": true
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "mixed:looks_novariant",
+  "looks_novariant",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "BlocksProductGallery",
+      "props": {
+       "id": "BlocksProductGallery-t",
+       "framed": true
+      }
+     },
+     {
+      "type": "BlocksProductTitle",
+      "props": {
+       "id": "BlocksProductTitle-t"
+      }
+     },
+     {
+      "type": "BlocksProductPrice",
+      "props": {
+       "id": "BlocksProductPrice-t"
+      }
+     },
+     {
+      "type": "BlocksVariantPicker",
+      "props": {
+       "id": "BlocksVariantPicker-t",
+       "look": "swatches"
+      }
+     },
+     {
+      "type": "BlocksStockNote",
+      "props": {
+       "id": "BlocksStockNote-t"
+      }
+     },
+     {
+      "type": "BlocksBuyButtons",
+      "props": {
+       "id": "BlocksBuyButtons-t",
+       "addStyle": "dark"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "top-trail:looks",
+  "looks",
+  {
+   "type": "KitProductTrail",
+   "props": {
+    "id": "KitProductTrail-t"
+   }
+  }
+ ],
+ [
+  "top-specs:looks",
+  "looks",
+  {
+   "type": "KitProductSpecs",
+   "props": {
+    "id": "KitProductSpecs-t"
+   }
+  }
+ ],
+ [
+  "top-folds:looks",
+  "looks",
+  {
+   "type": "KitProductFolds",
+   "props": {
+    "id": "KitProductFolds-t",
+    "rows": [
+     {
+      "title": "Specification",
+      "field": "specification",
+      "text": ""
+     },
+     {
+      "title": "Care",
+      "field": "",
+      "text": "<p>Wipe <b>dry</b>.</p>"
+     },
+     {
+      "title": "Empty",
+      "field": "",
+      "text": "<script>x</script>"
+     },
+     {
+      "title": "Num",
+      "field": "",
+      "text": 5
+     },
+     {
+      "title": "Shipping",
+      "field": "",
+      "text": "Fast."
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "top-folds-default:looks",
+  "looks",
+  {
+   "type": "KitProductFolds",
+   "props": {
+    "id": "KitProductFolds-t"
+   }
+  }
+ ],
+ [
+  "top-trust:looks",
+  "looks",
+  {
+   "type": "KitProductTrust",
+   "props": {
+    "id": "KitProductTrust-t",
+    "askNumber": "+91 90000 00000"
+   }
+  }
+ ],
+ [
+  "kit-inner:looks",
+  "looks",
+  {
+   "type": "KitProduct",
+   "props": {
+    "id": "kp-t",
+    "productHandle": "x",
+    "content": [
+     {
+      "type": "KitProductTrail",
+      "props": {
+       "id": "KitProductTrail-t"
+      }
+     },
+     {
+      "type": "KitProductSpecs",
+      "props": {
+       "id": "KitProductSpecs-t"
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-t",
+       "rows": [
+        {
+         "title": "Specification",
+         "field": "specification",
+         "text": ""
+        },
+        {
+         "title": "Care",
+         "field": "",
+         "text": "<p>Wipe <b>dry</b>.</p>"
+        },
+        {
+         "title": "Empty",
+         "field": "",
+         "text": "<script>x</script>"
+        },
+        {
+         "title": "Num",
+         "field": "",
+         "text": 5
+        },
+        {
+         "title": "Shipping",
+         "field": "",
+         "text": "Fast."
+        }
+       ]
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-t",
+       "policies": false
+      }
+     },
+     {
+      "type": "KitProductTrust",
+      "props": {
+       "id": "KitProductTrust-t"
+      }
+     },
+     {
+      "type": "BlocksProductTitle",
+      "props": {
+       "id": "BlocksProductTitle-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "in-section-folds-odd:looks",
+  "looks",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-t",
+       "rows": [
+        {
+         "title": "Specification",
+         "field": "specification",
+         "text": ""
+        },
+        {
+         "title": "Care",
+         "field": "",
+         "text": "<p>Wipe <b>dry</b>.</p>"
+        },
+        {
+         "title": "Empty",
+         "field": "",
+         "text": "<script>x</script>"
+        },
+        {
+         "title": "Num",
+         "field": "",
+         "text": 5
+        },
+        {
+         "title": "Shipping",
+         "field": "",
+         "text": "Fast."
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "top-trail:page_multi",
+  "page_multi",
+  {
+   "type": "KitProductTrail",
+   "props": {
+    "id": "KitProductTrail-t"
+   }
+  }
+ ],
+ [
+  "top-specs:page_multi",
+  "page_multi",
+  {
+   "type": "KitProductSpecs",
+   "props": {
+    "id": "KitProductSpecs-t"
+   }
+  }
+ ],
+ [
+  "top-folds:page_multi",
+  "page_multi",
+  {
+   "type": "KitProductFolds",
+   "props": {
+    "id": "KitProductFolds-t",
+    "rows": [
+     {
+      "title": "Specification",
+      "field": "specification",
+      "text": ""
+     },
+     {
+      "title": "Care",
+      "field": "",
+      "text": "<p>Wipe <b>dry</b>.</p>"
+     },
+     {
+      "title": "Empty",
+      "field": "",
+      "text": "<script>x</script>"
+     },
+     {
+      "title": "Num",
+      "field": "",
+      "text": 5
+     },
+     {
+      "title": "Shipping",
+      "field": "",
+      "text": "Fast."
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "top-folds-default:page_multi",
+  "page_multi",
+  {
+   "type": "KitProductFolds",
+   "props": {
+    "id": "KitProductFolds-t"
+   }
+  }
+ ],
+ [
+  "top-trust:page_multi",
+  "page_multi",
+  {
+   "type": "KitProductTrust",
+   "props": {
+    "id": "KitProductTrust-t",
+    "askNumber": "+91 90000 00000"
+   }
+  }
+ ],
+ [
+  "kit-inner:page_multi",
+  "page_multi",
+  {
+   "type": "KitProduct",
+   "props": {
+    "id": "kp-t",
+    "productHandle": "x",
+    "content": [
+     {
+      "type": "KitProductTrail",
+      "props": {
+       "id": "KitProductTrail-t"
+      }
+     },
+     {
+      "type": "KitProductSpecs",
+      "props": {
+       "id": "KitProductSpecs-t"
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-t",
+       "rows": [
+        {
+         "title": "Specification",
+         "field": "specification",
+         "text": ""
+        },
+        {
+         "title": "Care",
+         "field": "",
+         "text": "<p>Wipe <b>dry</b>.</p>"
+        },
+        {
+         "title": "Empty",
+         "field": "",
+         "text": "<script>x</script>"
+        },
+        {
+         "title": "Num",
+         "field": "",
+         "text": 5
+        },
+        {
+         "title": "Shipping",
+         "field": "",
+         "text": "Fast."
+        }
+       ]
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-t",
+       "policies": false
+      }
+     },
+     {
+      "type": "KitProductTrust",
+      "props": {
+       "id": "KitProductTrust-t"
+      }
+     },
+     {
+      "type": "BlocksProductTitle",
+      "props": {
+       "id": "BlocksProductTitle-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "in-section-folds-odd:page_multi",
+  "page_multi",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-t",
+       "rows": [
+        {
+         "title": "Specification",
+         "field": "specification",
+         "text": ""
+        },
+        {
+         "title": "Care",
+         "field": "",
+         "text": "<p>Wipe <b>dry</b>.</p>"
+        },
+        {
+         "title": "Empty",
+         "field": "",
+         "text": "<script>x</script>"
+        },
+        {
+         "title": "Num",
+         "field": "",
+         "text": 5
+        },
+        {
+         "title": "Shipping",
+         "field": "",
+         "text": "Fast."
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "top-trail:page_soldout",
+  "page_soldout",
+  {
+   "type": "KitProductTrail",
+   "props": {
+    "id": "KitProductTrail-t"
+   }
+  }
+ ],
+ [
+  "top-specs:page_soldout",
+  "page_soldout",
+  {
+   "type": "KitProductSpecs",
+   "props": {
+    "id": "KitProductSpecs-t"
+   }
+  }
+ ],
+ [
+  "top-folds:page_soldout",
+  "page_soldout",
+  {
+   "type": "KitProductFolds",
+   "props": {
+    "id": "KitProductFolds-t",
+    "rows": [
+     {
+      "title": "Specification",
+      "field": "specification",
+      "text": ""
+     },
+     {
+      "title": "Care",
+      "field": "",
+      "text": "<p>Wipe <b>dry</b>.</p>"
+     },
+     {
+      "title": "Empty",
+      "field": "",
+      "text": "<script>x</script>"
+     },
+     {
+      "title": "Num",
+      "field": "",
+      "text": 5
+     },
+     {
+      "title": "Shipping",
+      "field": "",
+      "text": "Fast."
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "top-folds-default:page_soldout",
+  "page_soldout",
+  {
+   "type": "KitProductFolds",
+   "props": {
+    "id": "KitProductFolds-t"
+   }
+  }
+ ],
+ [
+  "top-trust:page_soldout",
+  "page_soldout",
+  {
+   "type": "KitProductTrust",
+   "props": {
+    "id": "KitProductTrust-t",
+    "askNumber": "+91 90000 00000"
+   }
+  }
+ ],
+ [
+  "kit-inner:page_soldout",
+  "page_soldout",
+  {
+   "type": "KitProduct",
+   "props": {
+    "id": "kp-t",
+    "productHandle": "x",
+    "content": [
+     {
+      "type": "KitProductTrail",
+      "props": {
+       "id": "KitProductTrail-t"
+      }
+     },
+     {
+      "type": "KitProductSpecs",
+      "props": {
+       "id": "KitProductSpecs-t"
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-t",
+       "rows": [
+        {
+         "title": "Specification",
+         "field": "specification",
+         "text": ""
+        },
+        {
+         "title": "Care",
+         "field": "",
+         "text": "<p>Wipe <b>dry</b>.</p>"
+        },
+        {
+         "title": "Empty",
+         "field": "",
+         "text": "<script>x</script>"
+        },
+        {
+         "title": "Num",
+         "field": "",
+         "text": 5
+        },
+        {
+         "title": "Shipping",
+         "field": "",
+         "text": "Fast."
+        }
+       ]
+      }
+     },
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-t",
+       "policies": false
+      }
+     },
+     {
+      "type": "KitProductTrust",
+      "props": {
+       "id": "KitProductTrust-t"
+      }
+     },
+     {
+      "type": "BlocksProductTitle",
+      "props": {
+       "id": "BlocksProductTitle-t"
+      }
+     }
+    ]
+   }
+  }
+ ],
+ [
+  "in-section-folds-odd:page_soldout",
+  "page_soldout",
+  {
+   "type": "BlocksMainProduct",
+   "props": {
+    "id": "KitSection-t",
+    "content": [
+     {
+      "type": "KitProductFolds",
+      "props": {
+       "id": "KitProductFolds-t",
+       "rows": [
+        {
+         "title": "Specification",
+         "field": "specification",
+         "text": ""
+        },
+        {
+         "title": "Care",
+         "field": "",
+         "text": "<p>Wipe <b>dry</b>.</p>"
+        },
+        {
+         "title": "Empty",
+         "field": "",
+         "text": "<script>x</script>"
+        },
+        {
+         "title": "Num",
+         "field": "",
+         "text": 5
+        },
+        {
+         "title": "Shipping",
+         "field": "",
+         "text": "Fast."
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ ]
+]

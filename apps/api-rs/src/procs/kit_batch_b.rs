@@ -793,20 +793,25 @@ pub async fn serials_get(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---------------------------------------------------------------- serials.checkClaim
 
-struct Item {
-    line_id: Uuid,
-    variant_id: Uuid,
-    per_unit: i64,
-    packed: i64,
+pub(super) struct Item {
+    pub(super) line_id: Uuid,
+    pub(super) variant_id: Uuid,
+    pub(super) per_unit: i64,
+    pub(super) packed: i64,
     quantity: i64,
-    name: String,
+    pub(super) name: String,
     sku: Option<String>,
     /// (id, serial, serialKey, variant)
-    recorded: Vec<(Uuid, String, String, Uuid)>,
+    pub(super) recorded: Vec<(Uuid, String, String, Uuid)>,
+}
+
+/// `itemLabel` as `variantNames` uses it: the product, then the variant unless it is the default.
+pub(super) fn item_name(product: &str, variant: &str) -> String {
+    if default_title(variant) { product.to_string() } else { format!("{product} / {variant}") }
 }
 
 /// `serialLines`: tracked items of an order with the units recorded on them.
-async fn serial_lines(ctx: &Ctx<'_>, order_id: Uuid) -> R<Vec<Item>> {
+pub(super) async fn serial_lines(ctx: &Ctx<'_>, order_id: Uuid) -> R<Vec<Item>> {
     let sid = ctx.scope.member.store_id;
     let lines = query_c(
         ctx,
@@ -860,7 +865,7 @@ async fn serial_lines(ctx: &Ctx<'_>, order_id: Uuid) -> R<Vec<Item>> {
             let id: Uuid = r.get(0);
             let vt: String = r.get(1);
             let pt: String = r.get(3);
-            let name = if default_title(&vt) { pt } else { format!("{pt} / {vt}") };
+            let name = item_name(&pt, &vt);
             names.insert(id, (name, r.get(2)));
             if r.get::<_, bool>(4) {
                 tracks.insert(id);

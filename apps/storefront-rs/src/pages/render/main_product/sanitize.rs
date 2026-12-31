@@ -612,7 +612,10 @@ fn plain_to_html(text: &str) -> String {
 /// `richtextHtml` for a stored string; `None` when this port cannot be sure of Next's bytes.
 pub fn richtext_html(value: &str) -> Option<String> {
     // Lexical JSON (the retired field): Next converts it; not ported.
-    if value.trim_start().starts_with('{') && serde_json::from_str::<serde_json::Value>(value).is_ok_and(|v| v.is_object()) {
+    // `asLexical`: only an object whose `root` is a `type: "root"` node; other JSON is text.
+    if value.trim_start().starts_with('{')
+        && serde_json::from_str::<serde_json::Value>(value).is_ok_and(|v| v.pointer("/root/type").and_then(|t| t.as_str()) == Some("root"))
+    {
         return None;
     }
     if super::html::js_trim(value).is_empty() {
@@ -659,7 +662,10 @@ mod tests {
         assert_eq!(richtext_html("<p>A &unknownthing; b</p>"), None);
         assert_eq!(richtext_html("<p>&ampx</p>"), None);
         assert_eq!(richtext_html("<svg><a>x</a></svg>"), None);
-        assert_eq!(richtext_html("{\"root\":{}}"), None);
+        // Lexical JSON (`asLexical`: a `type: "root"` root) is Next's; other JSON is plain text
+        // (`odd_settings_match_react` holds React's bytes for it).
+        assert_eq!(richtext_html(r#"{"root":{"type":"root","children":[]}}"#), None);
+        assert!(richtext_html("{\"root\":{}}").is_some_and(|h| h.starts_with("<p>")));
         assert_eq!(richtext_html("<p>AT&T &amp; R&D</p>").as_deref(), Some("<p>AT&amp;T &amp; R&amp;D</p>"));
     }
 }

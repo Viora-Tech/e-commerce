@@ -56,7 +56,7 @@ pub struct Loaded {
 /// `parsePreorderStoreSettings` as the buy box reads it: the store's note and, where an unpaid
 /// balance forfeits the deposit (`cancel_keep`), the days to pay it. A field that breaks the
 /// schema gives the defaults (no note, refundable), as zod's `safeParse` does.
-fn store_preorder(raw: Option<&Json>) -> (Option<String>, Option<i64>) {
+pub(crate) fn store_preorder(raw: Option<&Json>) -> (Option<String>, Option<i64>) {
     let defaults = (None, None);
     let empty = serde_json::Map::new();
     let o = match raw {
@@ -115,7 +115,7 @@ struct Terms {
 
 /// `new Date(value)` for the override's ship date (ISO time or a plain date); None when blank or
 /// not a date.
-fn parse_date(v: &Json) -> Option<DateTime<Utc>> {
+pub(crate) fn parse_date(v: &Json) -> Option<DateTime<Utc>> {
     let t = v.as_str()?.trim();
     if let Ok(d) = DateTime::parse_from_rfc3339(t) {
         return Some(d.with_timezone(&Utc));
@@ -263,7 +263,7 @@ fn re(cell: &'static OnceLock<Regex>, src: &str) -> &'static Regex {
 }
 
 /// `isAbroad`: a two-letter country other than India.
-fn abroad(country: Option<&str>) -> bool {
+pub(crate) fn abroad(country: Option<&str>) -> bool {
     let c = country.map(|c| c.trim().to_uppercase()).unwrap_or_default();
     c.len() == 2 && c.bytes().all(|b| b.is_ascii_uppercase()) && c != "IN"
 }

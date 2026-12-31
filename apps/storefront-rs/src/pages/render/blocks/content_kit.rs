@@ -223,7 +223,9 @@ fn rich_node(v: Option<&Json>) -> Result<String, ()> {
             Some(h) => Ok(format!("<div>{h}</div>")),
             None => Err(()),
         },
-        None | Some(Json::Null) => Ok(String::new()),
+        None | Some(Json::Null) | Some(Json::Bool(_)) => Ok(String::new()),
+        // `richtextNode` hands a number on as it is: React writes its text.
+        Some(Json::Number(x)) => Ok(super::html::num(x.as_f64().unwrap_or(f64::NAN))),
         Some(_) => Err(()),
     }
 }

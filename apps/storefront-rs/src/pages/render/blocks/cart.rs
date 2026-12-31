@@ -13,7 +13,7 @@ use super::html::{esc, s, yes};
 use super::{block_defaults, Cx, Props, Writer};
 use crate::blocks_defaults;
 use crate::pages::render::main_product::emi;
-use crate::pages::render::main_product::html::{icon, store_money};
+use crate::pages::render::main_product::html::icon;
 use crate::pages::render::own::cart::{self as own, CartPage, PageLine};
 use serde_json::{json, Value as Json};
 
@@ -68,8 +68,10 @@ fn render(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
     }
 }
 
-fn money_of(c: &CartPage) -> impl Fn(i64) -> String + '_ {
-    move |p| store_money(p, c.money_format.as_deref())
+/// The cart's amounts as React's `Money` / `useFormatPaise` / `useFormatCart` draw them: the
+/// store's own format, or the market's currency where the page has its pricing.
+fn money_of(c: &CartPage) -> own::Money<'_> {
+    own::Money::of(c)
 }
 
 const FOCUS: &str = "outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background)";
@@ -121,6 +123,7 @@ struct LineStyles {
     image: &'static str,
     info: &'static str,
     title: &'static str,
+    badge: &'static str,
     note: &'static str,
     actions: &'static str,
     stepper: &'static str,
@@ -139,6 +142,7 @@ const PLAIN: LineStyles = LineStyles {
     image: IMAGE,
     info: "flex min-w-0 flex-1 flex-col gap-1",
     title: "text-sm font-medium text-(--foreground) no-underline hover:underline underline-offset-4",
+    badge: "w-fit rounded-full bg-(--muted) px-2 py-0.5 text-[0.6875rem] font-medium text-(--foreground)",
     note: "m-0 text-xs text-(--muted-foreground)",
     actions: "mt-2 flex flex-wrap items-center gap-x-4 gap-y-2",
     stepper: "inline-flex h-9 items-center rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--input)",
@@ -152,6 +156,7 @@ const SOFT: LineStyles = LineStyles {
     image: "relative shrink-0 overflow-hidden rounded-(--radius) bg-(--muted) [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover size-20! rounded-[calc(var(--radius)*1.15)]!",
     info: "flex min-w-0 flex-col gap-1.5",
     title: "line-clamp-2 text-[0.9375rem] leading-normal font-medium text-(--foreground)! no-underline hover:underline underline-offset-4",
+    badge: "my-0.5 w-fit rounded-full bg-(--primary) px-2 py-0.5 text-[0.6875rem] leading-normal font-semibold text-(--primary-foreground)",
     note: "m-0 text-[0.8125rem] leading-[1.45] text-(--foreground)",
     actions: "mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1",
     stepper: "inline-flex h-9 items-center overflow-hidden rounded-full border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! border-(--border)",
@@ -209,6 +214,13 @@ fn lines(p: &Props, c: &CartPage, out: &mut String) {
             out.push_str(&format!("<p class=\"{VARIANT}\">{}</p>", esc(&l.variant_title)));
         }
         out.push_str(&own::break_chip(l, tier, &money));
+        // `preorder: { badge: preorderBadge ?? cartContent.preorder, note }` (no colours here).
+        if let Some(pre) = &l.preorder {
+            out.push_str(&format!("<span class=\"{}\">{}</span>", esc(st.badge), esc(pre.badge.as_deref().unwrap_or(own::PREORDER_BADGE))));
+            if let Some(n) = pre.note.as_deref().filter(|n| !n.is_empty()) {
+                out.push_str(&format!("<p class=\"{}\">{}</p>", esc(st.note), esc(n)));
+            }
+        }
         if l.sale_ended {
             out.push_str(&format!("<p class=\"{}\" role=\"status\">{}</p>", esc(st.note), esc(&c.price_note)));
         }
@@ -260,7 +272,7 @@ fn free_html(c: &CartPage) -> Option<String> {
     let money = money_of(c);
     let remaining = (t - c.total_paise).max(0);
     let percent = if t > 0 { (100f64).min(c.total_paise as f64 / t as f64 * 100.0) } else { 100.0 };
-    let words = if remaining > 0 { format!("Add {} more for free shipping", money(remaining)) } else { "Your order ships free".into() };
+    let words = if remaining > 0 { format!("Add {} more for free shipping", money.paise(remaining)) } else { "Your order ships free".into() };
     Some(format!(
         "<div class=\"flex w-full flex-col gap-2\" data-slot=\"free-shipping\"><p class=\"m-0 text-sm text-(--foreground)\">{}</p><div class=\"h-1.5 w-full overflow-hidden rounded-full bg-(--muted)\" role=\"progressbar\" aria-label=\"Progress towards free shipping\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"{}\"><div class=\"h-full rounded-full bg-(--primary) transition-[width] duration-500 ease-(--ease-out)\" style=\"width:{}%\"></div></div></div>",
         esc(&words),
@@ -280,6 +292,8 @@ fn free(c: &CartPage, out: &mut String) {
 const SUMMARY_CODE: &str = r"w-full [&_.discount-field]:mt-0! [&_.discount-field]:mb-3! [&_.field\_\_label]:static! [&_.field\_\_label]:size-auto! [&_.field\_\_label]:overflow-visible! [&_.field\_\_label]:[clip-path:none]! [&_.field\_\_label]:text-sm! [&_.field\_\_label]:text-(--muted-foreground)! [&_input]:h-12! [&_input]:w-full! [&_input]:min-w-0! [&_input]:rounded-[calc(var(--radius)*0.85)]! [&_input]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&_input]:bg-(--muted)! [&_input]:text-base! [&_input]:text-(--foreground)! [&_label]:min-w-0 [&_.discount-field\_\_form]:items-end! [&_.discount-field\_\_apply]:h-12! [&_.discount-field\_\_apply]:rounded-(--radius)! [&_.discount-field\_\_apply]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&_.discount-field\_\_apply]:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)]! [&_.discount-field\_\_apply]:text-sm! [&_.discount-field\_\_apply]:font-semibold! [&_.discount-field\_\_apply]:text-(--foreground)! [&_.discount-field\_\_chip]:border-(--border)! [&_.discount-field\_\_chip]:min-h-12 [&_.discount-field\_\_chip]:rounded-(--radius)!";
 const SUMMARY_UPI: &str = "flex flex-wrap justify-between gap-2 rounded-(--radius) border border-solid border-[color-mix(in_srgb,var(--color-success,#1f9254)_45%,transparent)] bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] px-4 py-3 text-sm font-semibold text-(--foreground)";
 const TAX_NOTE: &str = "Taxes included. Shipping calculated at checkout.";
+/// `cartContent.taxesAtCheckoutAbroad`: the view's `taxNote` for a shopper abroad.
+const TAX_NOTE_ABROAD: &str = "Shipping calculated at checkout.";
 
 /// `BlocksCartPageSummary`; the code field is the route's `DiscountCodeField`, the EMI line is
 /// the app's `EmiOffersBlock` line (`emi::line`) for the cart's total.
@@ -301,16 +315,17 @@ fn summary(p: &Props, c: &CartPage, out: &mut String) {
         )
     };
     const ROW: &str = "flex items-baseline justify-between gap-4 text-(--muted-foreground)";
+    let tax_note = if c.abroad { TAX_NOTE_ABROAD } else { TAX_NOTE };
     let money = money_of(c);
     let (code, show_free, show_upi, show_emi) = (yes(p, "showCode"), yes(p, "showFree"), yes(p, "showUpi"), yes(p, "showEmi"));
     let extras = code || show_upi || show_emi;
     let mut rows = format!(
         "<dl class=\"{}\" data-slot=\"cart-summary\"><div class=\"{ROW}\"><dt>Subtotal</dt><dd class=\"m-0 {value}\">{}</dd></div>",
         esc(root),
-        esc(&money(c.subtotal_paise))
+        esc(&money.cart(c.subtotal_paise, &c.lines, c.subtotal_paise))
     );
     if let Some(d) = c.discount.as_ref().filter(|d| !d.label.is_empty() && d.amount_paise > 0.0) {
-        rows.push_str(&format!("<div class=\"{ROW}\"><dt>{}</dt><dd class=\"m-0 {value}\">−<!-- -->{}</dd></div>", esc(&d.label), esc(&money(d.amount_paise as i64))));
+        rows.push_str(&format!("<div class=\"{ROW}\"><dt>{}</dt><dd class=\"m-0 {value}\">−<!-- -->{}</dd></div>", esc(&d.label), esc(&money.paise(d.amount_paise as i64))));
     }
     rows.push_str(&format!("<div class=\"{ROW}\"><dt>Shipping</dt><dd class=\"m-0 {value}\">{}</dd></div>", esc(&c.shipping_label)));
     if show_free {
@@ -318,9 +333,9 @@ fn summary(p: &Props, c: &CartPage, out: &mut String) {
             rows.push_str(&format!("<div><dt class=\"sr-only\">Progress towards free shipping</dt><dd class=\"m-0\">{bar}</dd></div>"));
         }
     }
-    rows.push_str(&format!("<div class=\"{}\"><dt>Total</dt><dd class=\"m-0\">{}</dd></div>", esc(total), esc(&money(c.total_paise))));
+    rows.push_str(&format!("<div class=\"{}\"><dt>Total</dt><dd class=\"m-0\">{}</dd></div>", esc(total), esc(&money.cart(c.total_paise, &c.lines, c.subtotal_paise))));
     if !extras {
-        rows.push_str(&format!("<p class=\"{tax}\">{TAX_NOTE}</p>"));
+        rows.push_str(&format!("<p class=\"{tax}\">{tax_note}</p>"));
     }
     rows.push_str("</dl>");
     if !extras {
@@ -336,14 +351,14 @@ fn summary(p: &Props, c: &CartPage, out: &mut String) {
         out.push_str(&format!(
             "<p class=\"m-0 {}\"><span>Pay<!-- --> <!-- -->{}<!-- --> <!-- -->with UPI</span><span>Save<!-- --> <!-- -->{}</span></p>",
             esc(SUMMARY_UPI),
-            esc(&money(u.total_paise)),
-            esc(&money(u.save_paise))
+            esc(&money.paise(u.total_paise)),
+            esc(&money.paise(u.save_paise))
         ));
     }
     if let (true, Some(e)) = (show_emi, c.emi.as_ref()) {
         out.push_str(&emi::line(e, c.total_paise));
     }
-    out.push_str(&format!("<p class=\"{tax}\">{TAX_NOTE}</p></div>"));
+    out.push_str(&format!("<p class=\"{tax}\">{tax_note}</p></div>"));
 }
 
 // ---- Check out ----
@@ -424,7 +439,7 @@ fn checkout(p: &Props, c: &CartPage, out: &mut String) {
     if phone_bar {
         out.push_str(&format!(
             "<div class=\"cart-checkout-bar border-t-(--border)! bg-(--background)! text-(--foreground)!\" data-chat-tuck=\"\" data-slot=\"checkout-bar\"><div class=\"flex min-w-0 flex-col\"><span class=\"text-xs text-(--muted-foreground)\">Total</span><span class=\"font-bold whitespace-nowrap\">{}</span></div>{}</div>",
-            esc(&money_of(c)(c.total_paise)),
+            esc(&money_of(c).cart(c.total_paise, &c.lines, c.subtotal_paise)),
             checkout_link(raised, "min-w-0 flex-1", &words)
         ));
     }

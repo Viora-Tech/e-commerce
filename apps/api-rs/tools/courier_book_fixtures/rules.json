@@ -242,6 +242,450 @@
     "serviceLabel": "Delhivery Surface",
     "carrier": "Delhivery"
    }
+  },
+  {
+   "provider": {
+    "id": "xpressbees",
+    "label": "Xpressbees"
+   },
+   "route": null,
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "xpressbees",
+    "label": "Xpressbees"
+   },
+   "route": {
+    "key": "xpressbees:S1",
+    "providerId": "xpressbees",
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   },
+   "ruleDefault": null,
+   "answer": {
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   }
+  },
+  {
+   "provider": {
+    "id": "xpressbees",
+    "label": "Xpressbees"
+   },
+   "route": {
+    "key": "delhivery:E",
+    "providerId": "delhivery",
+    "serviceId": "E",
+    "serviceLabel": "Express",
+    "carrier": "Delhivery"
+   },
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "xpressbees",
+    "label": "Xpressbees"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "xpressbees",
+    "speed": "any",
+    "serviceId": "S9"
+   },
+   "answer": {
+    "serviceId": "S9",
+    "serviceLabel": null,
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "xpressbees",
+    "label": "Xpressbees"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "any",
+    "speed": "surface"
+   },
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "ekart",
+    "label": "Ekart"
+   },
+   "route": null,
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "ekart",
+    "label": "Ekart"
+   },
+   "route": {
+    "key": "ekart:S1",
+    "providerId": "ekart",
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   },
+   "ruleDefault": null,
+   "answer": {
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   }
+  },
+  {
+   "provider": {
+    "id": "ekart",
+    "label": "Ekart"
+   },
+   "route": {
+    "key": "delhivery:E",
+    "providerId": "delhivery",
+    "serviceId": "E",
+    "serviceLabel": "Express",
+    "carrier": "Delhivery"
+   },
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "ekart",
+    "label": "Ekart"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "ekart",
+    "speed": "any",
+    "serviceId": "S9"
+   },
+   "answer": {
+    "serviceId": "S9",
+    "serviceLabel": null,
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "ekart",
+    "label": "Ekart"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "any",
+    "speed": "surface"
+   },
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "shadowfax",
+    "label": "Shadowfax"
+   },
+   "route": null,
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "shadowfax",
+    "label": "Shadowfax"
+   },
+   "route": {
+    "key": "shadowfax:S1",
+    "providerId": "shadowfax",
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   },
+   "ruleDefault": null,
+   "answer": {
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   }
+  },
+  {
+   "provider": {
+    "id": "shadowfax",
+    "label": "Shadowfax"
+   },
+   "route": {
+    "key": "delhivery:E",
+    "providerId": "delhivery",
+    "serviceId": "E",
+    "serviceLabel": "Express",
+    "carrier": "Delhivery"
+   },
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "shadowfax",
+    "label": "Shadowfax"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "shadowfax",
+    "speed": "any",
+    "serviceId": "S9"
+   },
+   "answer": {
+    "serviceId": "S9",
+    "serviceLabel": null,
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "shadowfax",
+    "label": "Shadowfax"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "any",
+    "speed": "surface"
+   },
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "india-post",
+    "label": "India Post"
+   },
+   "route": null,
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "india-post",
+    "label": "India Post"
+   },
+   "route": {
+    "key": "india-post:S1",
+    "providerId": "india-post",
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   },
+   "ruleDefault": null,
+   "answer": {
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   }
+  },
+  {
+   "provider": {
+    "id": "india-post",
+    "label": "India Post"
+   },
+   "route": {
+    "key": "delhivery:E",
+    "providerId": "delhivery",
+    "serviceId": "E",
+    "serviceLabel": "Express",
+    "carrier": "Delhivery"
+   },
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "india-post",
+    "label": "India Post"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "india-post",
+    "speed": "any",
+    "serviceId": "S9"
+   },
+   "answer": {
+    "serviceId": "S9",
+    "serviceLabel": null,
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "india-post",
+    "label": "India Post"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "any",
+    "speed": "surface"
+   },
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "bluedart",
+    "label": "Blue Dart"
+   },
+   "route": null,
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "bluedart",
+    "label": "Blue Dart"
+   },
+   "route": {
+    "key": "bluedart:S1",
+    "providerId": "bluedart",
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   },
+   "ruleDefault": null,
+   "answer": {
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   }
+  },
+  {
+   "provider": {
+    "id": "bluedart",
+    "label": "Blue Dart"
+   },
+   "route": {
+    "key": "delhivery:E",
+    "providerId": "delhivery",
+    "serviceId": "E",
+    "serviceLabel": "Express",
+    "carrier": "Delhivery"
+   },
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "bluedart",
+    "label": "Blue Dart"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "bluedart",
+    "speed": "any",
+    "serviceId": "S9"
+   },
+   "answer": {
+    "serviceId": "S9",
+    "serviceLabel": null,
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "bluedart",
+    "label": "Blue Dart"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "any",
+    "speed": "surface"
+   },
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "dtdc",
+    "label": "DTDC"
+   },
+   "route": null,
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "dtdc",
+    "label": "DTDC"
+   },
+   "route": {
+    "key": "dtdc:S1",
+    "providerId": "dtdc",
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   },
+   "ruleDefault": null,
+   "answer": {
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   }
+  },
+  {
+   "provider": {
+    "id": "dtdc",
+    "label": "DTDC"
+   },
+   "route": {
+    "key": "delhivery:E",
+    "providerId": "delhivery",
+    "serviceId": "E",
+    "serviceLabel": "Express",
+    "carrier": "Delhivery"
+   },
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "dtdc",
+    "label": "DTDC"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "dtdc",
+    "speed": "any",
+    "serviceId": "S9"
+   },
+   "answer": {
+    "serviceId": "S9",
+    "serviceLabel": null,
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "dtdc",
+    "label": "DTDC"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "any",
+    "speed": "surface"
+   },
+   "answer": null
   }
  ],
  "insurance": [
@@ -348,6 +792,123 @@
     "bps": 40
    },
    "pricePaise": null
+  },
+  {
+   "providerId": "xpressbees",
+   "providerName": "Xpressbees",
+   "serviceId": "6",
+   "serviceLabel": "Air Xpressbees 0.5 K.G",
+   "carrier": null,
+   "value": 509700,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": null
+  },
+  {
+   "providerId": "ekart",
+   "providerName": "Ekart",
+   "serviceId": "Express",
+   "serviceLabel": "Ekart Express",
+   "carrier": null,
+   "value": 509700,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": null
+  },
+  {
+   "providerId": "ekart",
+   "providerName": "Ekart",
+   "serviceId": null,
+   "serviceLabel": null,
+   "carrier": null,
+   "value": 2899900,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": null
+  },
+  {
+   "providerId": "shadowfax",
+   "providerName": "Shadowfax",
+   "serviceId": "surface",
+   "serviceLabel": "Shadowfax Surface",
+   "carrier": null,
+   "value": 509700,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": null
+  },
+  {
+   "providerId": "india-post",
+   "providerName": "India Post",
+   "serviceId": "speed_post",
+   "serviceLabel": "India Post Speed Post",
+   "carrier": null,
+   "value": 509700,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": null
+  },
+  {
+   "providerId": "india-post",
+   "providerName": "India Post",
+   "serviceId": null,
+   "serviceLabel": null,
+   "carrier": null,
+   "value": 240000,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": null
+  },
+  {
+   "providerId": "bluedart",
+   "providerName": "Blue Dart",
+   "serviceId": "E",
+   "serviceLabel": "Blue Dart Surface",
+   "carrier": null,
+   "value": 509700,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": null
+  },
+  {
+   "providerId": "bluedart",
+   "providerName": "Blue Dart",
+   "serviceId": null,
+   "serviceLabel": null,
+   "carrier": null,
+   "value": 2899900,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": null
+  },
+  {
+   "providerId": "dtdc",
+   "providerName": "DTDC",
+   "serviceId": "B2C PRIORITY",
+   "serviceLabel": "DTDC Priority",
+   "carrier": null,
+   "value": 509700,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": null
   }
  ],
  "awb": [
@@ -394,6 +955,272 @@
    "bookedWith": "Shipway",
    "bookedService": "",
    "body": "Booked via Shipway instead of the route chosen at checkout: null null via shipway."
+  },
+  {
+   "route": {
+    "key": "delhivery:S",
+    "providerId": "delhivery",
+    "serviceId": "S",
+    "serviceLabel": "Surface",
+    "carrier": "Delhivery"
+   },
+   "bookedWith": "Xpressbees",
+   "bookedService": null,
+   "body": "Booked via Xpressbees instead of the route chosen at checkout: Delhivery Surface via delhivery."
+  },
+  {
+   "route": {
+    "key": "ekart:Express",
+    "providerId": "ekart",
+    "serviceId": "Express",
+    "serviceLabel": "Ekart Express",
+    "carrier": "Ekart"
+   },
+   "bookedWith": "Shadowfax",
+   "bookedService": "Shadowfax Surface",
+   "body": "Booked Shadowfax Surface via Shadowfax instead of the route chosen at checkout: Ekart Ekart Express via ekart."
+  },
+  {
+   "route": {
+    "key": "shiprocket:10",
+    "providerId": "shiprocket",
+    "serviceId": "10",
+    "serviceLabel": "Delhivery Surface",
+    "carrier": "Delhivery"
+   },
+   "bookedWith": "India Post",
+   "bookedService": "India Post Speed Post",
+   "body": "Booked India Post Speed Post via India Post instead of the route chosen at checkout: Delhivery Delhivery Surface via shiprocket."
+  }
+ ],
+ "facts": [
+  {
+   "courier": "delhivery",
+   "config": {
+    "apiToken": "test-token-not-real",
+    "clientName": "PARITY",
+    "pickupLocationName": "Parity WH",
+    "originPincode": "131028"
+   },
+   "id": "delhivery",
+   "label": "Delhivery",
+   "defaultServiceId": "S",
+   "services": [
+    {
+     "serviceId": "S",
+     "serviceLabel": "Surface"
+    },
+    {
+     "serviceId": "E",
+     "serviceLabel": "Express"
+    }
+   ],
+   "defaultPickupLocationName": "Parity WH",
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "shiprocket",
+   "config": {
+    "email": "parity@example.test",
+    "password": "not-a-real-password",
+    "pickupLocationName": "Parity WH",
+    "originPincode": "131028"
+   },
+   "id": "shiprocket",
+   "label": "Shiprocket",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "rapidshyp",
+   "config": {
+    "apiKey": "rs-fake-key",
+    "storeName": "DEFAULT",
+    "pickupAddressName": "Fake Warehouse",
+    "originPincode": "131028"
+   },
+   "id": "rapidshyp",
+   "label": "RapidShyp",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "shipway",
+   "config": {
+    "email": "parity@example.test",
+    "licenseKey": "sw-fake-licence",
+    "warehouseId": "1234",
+    "originPincode": "131028"
+   },
+   "id": "shipway",
+   "label": "Shipway",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "xpressbees",
+   "config": {
+    "email": "parity@example.test",
+    "password": "not-a-real-password",
+    "warehouseName": "Parity WH",
+    "originPincode": "131028"
+   },
+   "id": "xpressbees",
+   "label": "Xpressbees",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "xpressbees",
+   "config": {
+    "email": "expired@example.test",
+    "password": "not-a-real-password",
+    "warehouseName": "Parity WH",
+    "originPincode": "131028"
+   },
+   "id": "xpressbees",
+   "label": "Xpressbees",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "ekart",
+   "config": {
+    "clientId": "parity",
+    "username": "parity-user",
+    "password": "not-a-real-password",
+    "originPincode": "131028",
+    "pickupAlias": "Parity WH",
+    "sellerName": "Waimers",
+    "sellerAddress": "Plot 4, Sector 7, Sonipat",
+    "sellerGstin": "06abcde1234f1z5"
+   },
+   "id": "ekart",
+   "label": "Ekart",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "shadowfax",
+   "config": {
+    "apiToken": "sf-fake-key",
+    "originPincode": "131028",
+    "sellerGstin": "06ABCDE1234F1Z5"
+   },
+   "id": "shadowfax",
+   "label": "Shadowfax",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "india-post",
+   "config": {
+    "originPincode": "110001",
+    "dataGovApiKey": "fake-key",
+    "codEnabled": "true",
+    "codFeeRupees": "25"
+   },
+   "id": "india-post",
+   "label": "India Post",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "india-post",
+   "config": {
+    "originPincode": "110001"
+   },
+   "id": "india-post",
+   "label": "India Post",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "bluedart",
+   "config": {
+    "clientId": "book-client",
+    "clientSecret": "not-a-real-secret",
+    "loginId": "BOOKLOGIN",
+    "licenceKey": "not-a-real-licence",
+    "customerCode": "099960",
+    "originArea": "del",
+    "originPincode": "131028",
+    "pickupAddress": "Plot 4, Sector 7, Sonipat",
+    "pickupPhone": "9999900000"
+   },
+   "id": "bluedart",
+   "label": "Blue Dart",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "bluedart",
+   "config": {
+    "clientId": "book-client",
+    "clientSecret": "not-a-real-secret",
+    "loginId": "BOOKLOGIN",
+    "licenceKey": "not-a-real-licence",
+    "customerCode": "099960",
+    "originArea": "DEL",
+    "originPincode": "131028",
+    "surfaceMode": "true",
+    "registerPickup": "false"
+   },
+   "id": "bluedart",
+   "label": "Blue Dart",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "dtdc",
+   "config": {
+    "apiKey": "dtdc-fake-key",
+    "customerCode": "GL1234",
+    "originPincode": "131028"
+   },
+   "id": "dtdc",
+   "label": "DTDC",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "dtdc",
+   "config": {
+    "apiKey": "dtdc-fake-key",
+    "customerCode": "GL1234",
+    "originPincode": "131028",
+    "serviceType": "PRIORITY"
+   },
+   "id": "dtdc",
+   "label": "DTDC",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
   }
  ]
 }

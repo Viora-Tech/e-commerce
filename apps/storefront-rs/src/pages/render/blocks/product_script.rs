@@ -28,6 +28,11 @@
 //!   plain EMI sheet script (`EMI_ISLAND`) runs on it; its Buy with EMI sends the break buy-now
 //!   with `pay` while a tier is picked, else `POST /theme-actions/buy-now {id, quantity, pay}`.
 //!
+//! - the other looks, drawn as inside a Product block: the swipe-row gallery (its row, dots,
+//!   thumbnails or rail, arrows, zoom), the button, dropdown and swatch pickers (their own match,
+//!   `variantOf`), and the compact buttons (stepper, Add to cart with "Adding" / "Added to cart",
+//!   Buy it now; no add-ons, as React's compact buttons add only the item).
+//!
 //! Not here: the lens's magnifier on hover (the picture zooms in the lightbox instead).
 
 use super::product::{blocks_inside, Pdp};
@@ -78,14 +83,19 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
     // to the variant's picture.
     let mut galleries: Vec<(Vec<usize>, String)> = vec![];
     if let Some(p) = first("BlocksProductGallery") {
+        let lit = super::html::yes(p, "lit");
         for v in &product.variants {
             let order = Pdp::with(l, v).order();
             if !galleries.iter().any(|(o, _)| *o == order) {
                 let opener = if first_pdp.order() == order { Pdp { l, v: first_pdp.v } } else { Pdp::with(l, v) };
-                galleries.push((order, parts::gallery_inner(p, &opener)));
+                // The swipe-row looks: their inside, '' where a product has no pictures.
+                let inside = if lit { parts::gallery_inner(p, &opener) } else { super::product_kit::gallery_inside(p, &opener).unwrap_or_default() };
+                galleries.push((order, inside));
             }
         }
     }
+    let soft = first("BlocksVariantPicker").is_some_and(|p| super::html::s(p, "look") == Some("soft"));
+    let compact = first("BlocksBuyButtons").is_some_and(|p| !super::html::yes(p, "full"));
     for v in &product.variants {
         let pdp = Pdp::with(l, v);
         let part = |k: usize| -> Option<String> {
@@ -95,9 +105,11 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
                 1 => Some(parts::upi_inner(p, &pdp).ok().flatten().unwrap_or_default()),
                 2 => parts::stock_inner(p, &pdp),
                 3 => parts::note_inner(p, &pdp),
+                4 if compact => Some(super::product_kit::buy_inner(p, &pdp)),
                 4 => Some(parts::buy_inner(p, &pdp)),
                 5 => Some(parts::trust_inner(p, &pdp)),
-                6 => Some(parts::picker_html(product, Some(v))),
+                6 if soft => Some(parts::picker_html(product, Some(v))),
+                6 => Some(super::product_kit::picker_inner(p, &pdp)),
                 // The plain strip (with the sheet script's hooks), '' without a price.
                 8 => l.emi.as_ref().map(|e| v.price_paise.map(|p| super::product_emi::plain(e, p)).unwrap_or_default()),
                 9 => super::product_kit::picture_inner(p, &pdp),
@@ -110,12 +122,16 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
         };
         let ids: Vec<Json> = (0..KINDS.len()).map(|k| part(k).map(|s| json!(index(s))).unwrap_or(json!(-1))).collect();
         let order = pdp.order();
+        let (cap, blocked, pre) = super::product_kit::variant_facts(&pdp);
         variants.push(json!({
             "id": v.id,
             "o": v.option_value_ids,
             "a": v.purchasable,
             "s": pdp.slide(&order),
             "p": ids,
+            "cap": cap,
+            "b": blocked,
+            "pre": pre,
         }));
     }
     // The Quantity breaks cards (where a full Buy buttons block draws them) and the EMI sheet.
@@ -132,6 +148,11 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
         "f": first_at,
         "id": product.id,
         "share": shares.then(|| json!({ "h": product.handle, "t": product.title })),
+        // The button and dropdown pickers' options (their value ids in order), the pre-order
+        // button's words, and the swipe-row gallery's and compact buttons' classes.
+        "opts": product.options.iter().filter(|o| !o.values.is_empty()).map(|o| json!({ "id": o.id, "v": o.values.iter().map(|x| x.id.clone()).collect::<Vec<_>>() })).collect::<Vec<_>>(),
+        "pre": l.input.preorder.as_ref().map(|p| p.button_label.clone()).filter(|b| !b.is_empty()),
+        "k": super::product_kit::script_classes(),
         "c": {
             "upi": parts::upi_class(),
             "stock": parts::stock_class(),
@@ -237,7 +258,118 @@ pub const SCRIPT: &str = r#"(function () {
   }
   function unzoom(box) { box.classList.remove('is-visible'); if (box.open) box.close(); }
 
+  // ---- The swipe-row gallery (not lit; `BlocksPdpGallery`) ----
+  var K = D.k, kAt = picked ? picked.s || 0 : 0;
+  function ktrack(g) { return q('div', g).filter(function (e) { return e.className.indexOf(K.track) === 0; })[0]; }
+  function kslide(i, scroll) {
+    var g = gallery(), t = g && ktrack(g), n = t ? t.children.length : 0;
+    if (!n) return;
+    i = Math.max(0, Math.min(n - 1, i));
+    kAt = i;
+    q('button[aria-current]', g).forEach(function (b) {
+      var list = Array.prototype.slice.call(b.parentElement.children), on = list.indexOf(b) === i;
+      b.className = (b.className.indexOf('size-20') >= 0 ? K.rail : K.thumb)[on ? 0 : 1];
+      b.setAttribute('aria-current', on ? 'true' : 'false');
+    });
+    q('[aria-hidden="true"] > span', g).forEach(function (d, k) { if (d.parentElement.parentElement === g) d.className = K.dot[k === i ? 0 : 1]; });
+    q('button[class*="group-hover/stage"]', g).forEach(function (b, k) { var to = i + (k === 0 ? -1 : 1); b.disabled = to < 0 || to >= n; });
+    if (scroll !== false) {
+      var target = t.children[i];
+      if (t.scrollTo) t.scrollTo({ left: target.offsetLeft - t.offsetLeft, behavior: scroll === 'now' ? 'auto' : 'smooth' });
+    }
+  }
+  function kzoom(i) {
+    var g = gallery(), d = g && g.querySelector('dialog'), t = g && ktrack(g);
+    if (!d || !d.showModal || !t) return;
+    var old = d.querySelector('picture, img:not(button img)');
+    if (old) old.remove();
+    var pic = t.children[i] && t.children[i].querySelector('picture, img');
+    if (pic) {
+      var copy = pic.cloneNode(true);
+      q('[sizes]', copy).concat(copy.hasAttribute('sizes') ? [copy] : []).forEach(function (e) { e.setAttribute('sizes', '(min-width: 64rem) 100vw, 200vw'); });
+      var img = copy.tagName === 'IMG' ? copy : copy.querySelector('img');
+      if (img) { img.loading = 'eager'; img.removeAttribute('fetchpriority'); }
+      d.appendChild(copy);
+    }
+    d.showModal();
+  }
+
+  // ---- The compact buttons (`BlocksPdpBuy` without `full`) ----
+  var kn = 1, kState = 'idle', kBusy = false;
+  function kbox() { var b = one('[data-slot="buy-buttons"]'); return b && !b.querySelector('[data-buy-buttons]') ? b : null; }
+  function kadd() { var b = kbox(); return b ? b.querySelector(':scope > div > button') : null; }
+  function klabel(btn, text) {
+    var last = btn.lastChild;
+    if (last && last.nodeType === 3) last.nodeValue = text; else btn.appendChild(document.createTextNode(text));
+  }
+  function kidle() { return picked && picked.pre && D.pre ? D.pre : K.add; }
+  function kcount(n) {
+    var cap = picked && picked.cap != null ? picked.cap : null;
+    kn = Math.max(1, Math.min(cap === null ? 99 : cap, n));
+    var box = kbox(), f = box && box.querySelector('fieldset');
+    if (!f) return;
+    var b = q('button', f), out = f.querySelector('output');
+    if (out) out.textContent = String(kn);
+    if (b[0]) b[0].disabled = kn <= 1;
+    if (b[1]) b[1].disabled = cap !== null && kn >= cap;
+  }
+  function krefusal(text) {
+    var box = kbox();
+    if (!box) return;
+    var p = box.querySelector('p[role="alert"]');
+    if (!text) { if (p) p.remove(); return; }
+    if (!p) { p = document.createElement('p'); p.className = K.error; p.setAttribute('role', 'alert'); box.appendChild(p); }
+    p.textContent = text;
+  }
+  var FAILED = 'Could not add it. Try again.';
+  function kput(btn) {
+    if (!picked || picked.b || kBusy) return;
+    kBusy = true;
+    krefusal(null);
+    btn.disabled = true;
+    klabel(btn, 'Adding');
+    post('/theme-actions/cart-add', { items: [{ id: picked.id, quantity: kn }] }).then(function (res) {
+      if (res.ok) return null;
+      return res.json().then(function (b) { return (b && (b.description || b.message)) || FAILED; }, function () { return FAILED; });
+    }, function () { return FAILED; }).then(function (no) {
+      kBusy = false;
+      btn.disabled = false;
+      if (no) { kState = 'failed'; krefusal(no); klabel(btn, kidle()); return; }
+      kState = 'added';
+      klabel(btn, 'Added to cart');
+      count();
+      window.dispatchEvent(new Event('commerce:cart-added'));
+    });
+  }
+  function kbuy(btn) {
+    if (!picked || kBusy) return;
+    kBusy = true;
+    krefusal(null);
+    var add = kadd();
+    btn.disabled = true;
+    if (add) add.disabled = true;
+    post('/theme-actions/buy-now', { id: picked.id, quantity: kn }).then(function (res) { return res.json(); }).then(function (b) {
+      if (b && b.href) { location.assign(b.href); return; }
+      krefusal((b && (b.description || b.error)) || FAILED);
+    }, function () { krefusal(FAILED); }).then(function () {
+      kBusy = false;
+      btn.disabled = false;
+      if (add && picked && !picked.b) add.disabled = false;
+    });
+  }
+
   // ---- Picking a variant ----
+  // The button and dropdown pickers' match (`variantFor` in blocks-pdp-variant-match.ts).
+  function variantOf(optionId, valueId) {
+    var ids = D.opts.map(function (o) {
+      if (o.id === optionId) return valueId;
+      return o.v.filter(function (x) { return picked && has(picked.o, x); })[0] || '';
+    });
+    var exactly = V.filter(function (v) { return ids.every(function (id) { return !id || has(v.o, id); }); })[0];
+    if (exactly) return exactly;
+    var any = V.filter(function (v) { return has(v.o, valueId); });
+    return any.filter(function (v) { return !v.b; })[0] || any[0];
+  }
   function variantFor(valueId, optionIds) {
     var others = (picked ? picked.o : []).filter(function (id) { return !has(optionIds, id); });
     var want = others.concat([valueId]);
@@ -274,6 +406,10 @@ pub const SCRIPT: &str = r#"(function () {
       });
     }
     go(v.s || 0);
+    kslide(v.s || 0, 'now');
+    kcount(kn);
+    var kb = kadd();
+    if (kb && kState === 'added' && !v.b) klabel(kb, 'Added to cart');
     var input = field();
     if (input && qty > 1) step(input, qty - 1);
     if (qb) qb.variant(v.id);
@@ -392,7 +528,10 @@ pub const SCRIPT: &str = r#"(function () {
     var t = e.target;
     if (!t || !t.classList) return;
     if (qb && t.closest && qb.change(t)) return;
-    if (t.classList.contains('variant-picker__radio')) {
+    if (t.tagName === 'SELECT' && t.closest('[data-slot="variant-picker"]')) {
+      var o = D.opts[q('select', t.closest('[data-slot="variant-picker"]')).indexOf(t)];
+      if (o) pick(variantOf(o.id, t.value));
+    } else if (t.classList.contains('variant-picker__radio')) {
       var set = t.closest('.variant-picker__option');
       var ids = q('.variant-picker__radio', set).map(function (r) { return r.value; });
       pick(variantFor(t.value, ids));
@@ -408,6 +547,35 @@ pub const SCRIPT: &str = r#"(function () {
     if (D.share && t.closest('[data-slot="share"]')) {
       if (navigator.clipboard) navigator.clipboard.writeText(shareUrl).catch(function () {});
       t.textContent = 'Link copied';
+      return;
+    }
+    var picker = t.closest('[data-slot="variant-picker"]'), kb = kbox(), sw = t.closest('[data-slot="product-gallery"]');
+    if (picker && t.hasAttribute('aria-pressed')) {
+      var set = t.closest('fieldset'), o = D.opts[q('fieldset', picker).indexOf(set)];
+      var value = o && o.v[q('button[aria-pressed]', set).indexOf(t)];
+      if (value) pick(variantOf(o.id, value));
+      return;
+    }
+    if (kb && kb.contains(t)) {
+      var f = t.closest('fieldset');
+      if (f) {
+        kcount(kn + (t === q('button', f)[0] ? -1 : 1));
+        kState = 'idle';
+        var ab = kadd();
+        if (ab && picked && !picked.b && !kBusy) klabel(ab, kidle());
+      } else if (t === kadd()) kput(t);
+      else if (t.parentElement === kb) kbuy(t);
+      return;
+    }
+    if (sw && ktrack(sw)) {
+      var d = t.closest('dialog');
+      if (d) { d.close(); return; }
+      if (t.hasAttribute('aria-current')) kslide(Array.prototype.slice.call(t.parentElement.children).indexOf(t));
+      else if (t.className.indexOf('group-hover/stage') >= 0) kslide(kAt + (t.getAttribute('aria-label') === 'Previous picture' ? -1 : 1));
+      else if (t.getAttribute('aria-label') === 'Zoom picture') {
+        var slide = t.parentElement, tr = slide && slide.parentElement;
+        kzoom(tr ? Array.prototype.slice.call(tr.children).indexOf(slide) : 0);
+      }
       return;
     }
     var c = t.classList, g = t.closest('.product-gallery');
@@ -428,5 +596,12 @@ pub const SCRIPT: &str = r#"(function () {
     } else if (c.contains('buy-buttons__submit')) add(t);
     else if (c.contains('buy-buttons__buy-now')) buyNow(t);
   });
+  // A swipe on the swipe-row gallery moves its picture (dots, thumbnails, arrows).
+  root.addEventListener('scroll', function (e) {
+    var t = e.target;
+    if (!t || t.nodeType !== 1 || typeof t.className !== 'string' || t.className.indexOf(K.track) !== 0 || !t.clientWidth) return;
+    var i = Math.round(t.scrollLeft / t.clientWidth);
+    if (i !== kAt) kslide(i, false);
+  }, true);
 })();
 "#;

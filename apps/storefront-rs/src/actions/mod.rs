@@ -32,6 +32,7 @@ pub mod delivery_estimate;
 pub mod discounts;
 pub mod preorder;
 pub mod redis;
+pub mod segments;
 pub mod tier;
 pub mod visitor;
 pub mod webhooks;

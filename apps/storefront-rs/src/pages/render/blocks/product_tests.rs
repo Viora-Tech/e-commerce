@@ -104,10 +104,19 @@ fn hands_back_what_is_not_ported() {
     let l = loaded(&case);
     let leaf = |kind: &str, props: Json| json!({ "type": "BlocksMainProduct", "props": { "id": "m", "content": [{ "type": kind, "props": props }] } });
     let skips = |item: Json, l: &Loaded| render(&item, l).1;
-    assert_eq!(skips(leaf("BlocksProductGallery", json!({ "id": "g" })), &l), vec!["blocks:BlocksProductGallery:unlit"]);
-    assert_eq!(skips(leaf("BlocksVariantPicker", json!({ "id": "v", "look": "pills" })), &l), vec!["blocks:BlocksVariantPicker:pills"]);
-    assert_eq!(skips(leaf("BlocksBuyButtons", json!({ "id": "b" })), &l), vec!["blocks:BlocksBuyButtons:compact"]);
-    assert_eq!(skips(leaf("KitProductFolds", json!({ "id": "f", "rows": [{ "title": "A", "field": "", "text": "{\"root\":{}}" }] })), &l), vec!["blocks:KitProductFolds:richtext"]);
+    // The swipe-row gallery, the other pickers and the compact buttons draw (`page_cases_match_react`).
+    for item in [
+        leaf("BlocksProductGallery", json!({ "id": "g" })),
+        leaf("BlocksVariantPicker", json!({ "id": "v", "look": "pills" })),
+        leaf("BlocksBuyButtons", json!({ "id": "b" })),
+    ] {
+        let (out, skips) = render(&item, &l);
+        assert!(skips.is_empty() && out.len() > 200, "{skips:?}");
+    }
+    // Lexical JSON (the retired field) is still Next's; other JSON-looking text is text.
+    let lexical = r#"{"root":{"type":"root","children":[]}}"#;
+    assert_eq!(skips(leaf("KitProductFolds", json!({ "id": "f", "rows": [{ "title": "A", "field": "", "text": lexical }] })), &l), vec!["blocks:KitProductFolds:richtext"]);
+    assert!(skips(leaf("KitProductFolds", json!({ "id": "f", "rows": [{ "title": "A", "field": "", "text": "{\"root\":{}}" }] })), &l).is_empty());
     // Off a product page the section draws nothing.
     let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: None };
     let mut out = String::new();
@@ -181,4 +190,72 @@ fn share_and_pieces_draw_as_inside_a_product_block() {
     // Outside the section (no product scope) the pieces draw nothing.
     let (out, skips) = render(&json!({ "type": "KitProductPicture", "props": { "id": "pp" } }), &l);
     assert_eq!((out.as_str(), skips.len()), ("", 0));
+}
+
+/// React's server render of product page trees (`testdata/product_page_cases.json`, from
+/// `tools/page_parity/gen_blocks_product.tsx`) over the fixtures' product data: the swipe-row
+/// galleries, the button / dropdown / swatch pickers, the compact buttons, the lit stacked
+/// gallery, and the kit rows and trail outside the section and inside a Product block on a product
+/// page. Every case is drawn equal or handed back on purpose (listed).
+#[test]
+fn page_cases_match_react() {
+    let path = format!("{}/src/pages/render/blocks/testdata/product_page_cases.json", env!("CARGO_MANIFEST_DIR"));
+    let cases: Vec<Json> = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let (mut equal, mut handed, mut bad) = (0, vec![], vec![]);
+    for c in &cases {
+        let name = c["name"].as_str().unwrap();
+        let (head, fixture_html) = fixture(c["base"].as_str().unwrap());
+        // The generator's re-draw of each fixture is the fixture itself.
+        if name.starts_with("fixture-") {
+            assert_eq!(c["html"].as_str().unwrap(), fixture_html, "{name}: the generator no longer draws the fixture");
+        }
+        let l = loaded(&head);
+        let mut content = super::super::content::Content::default();
+        content.chosen.insert("kp-t".into(), loaded(&head));
+        let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: Some(&l), pricing: None, content: Some(&content) };
+        // A Product block sells the fixture's product (the generator's `resolved`).
+        let mut item = c["item"].clone();
+        if item["type"] == "KitProduct" {
+            item["props"]["resolved"] = json!({ "handle": "x" });
+        }
+        let mut got = String::new();
+        draw(&item, Cx { page: &page, card: None }, &mut got);
+        let skips = page.skips.borrow().clone();
+        if !skips.is_empty() {
+            handed.push(format!("{name}: {skips:?}"));
+            continue;
+        }
+        let want = c["html"].as_str().unwrap();
+        if norm(&got) == norm(want) {
+            equal += 1;
+        } else {
+            bad.push(format!("{name}: {}", diff(&norm(&got), &norm(want))));
+        }
+    }
+    println!("product page cases: {equal} of {} equal, {} handed back:\n{}", cases.len(), handed.len(), handed.join("\n"));
+    assert!(bad.is_empty(), "{} of {} differ:\n{}", bad.len(), cases.len(), bad.join("\n\n"));
+}
+
+/// With `PDP_DOM_OUT=<dir>`: writes a product section in the other looks (framed gallery, button
+/// and dropdown pickers, compact buttons) and its page script, for a DOM click-through outside
+/// cargo (happy-dom). Writes nothing otherwise.
+#[test]
+fn dump_other_looks_for_a_dom_check() {
+    let Ok(dir) = std::env::var("PDP_DOM_OUT") else { return };
+    let (case, _) = fixture("page_multi");
+    let l = loaded(&case);
+    let leaf = |t: &str, p: Json| json!({ "type": t, "props": p });
+    for (name, look) in [("buttons", "buttons"), ("dropdown", "dropdown")] {
+        let item = json!({ "type": "BlocksMainProduct", "props": { "id": "m", "content": [
+            leaf("BlocksProductGallery", json!({ "id": "g", "framed": true })),
+            leaf("BlocksProductPrice", json!({ "id": "p" })),
+            leaf("BlocksVariantPicker", json!({ "id": "v", "look": look })),
+            leaf("BlocksBuyButtons", json!({ "id": "b", "addStyle": "dark" })),
+        ] } });
+        let (html, skips) = render(&item, &l);
+        assert!(skips.is_empty(), "{skips:?}");
+        let body = script_body(&[&[item]], &l, &Data::default(), None);
+        std::fs::write(format!("{dir}/{name}.html"), html).unwrap();
+        std::fs::write(format!("{dir}/{name}.js"), body).unwrap();
+    }
 }

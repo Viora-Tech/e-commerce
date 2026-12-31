@@ -7,9 +7,9 @@
 //! Numbers follow JavaScript: every sum is an `f64` and rounding is `Math.round` (halves up),
 //! so the amounts come out exactly as Node computes them.
 //!
-//! Not ported: a rule limited to customer **segments** once the shopper's email is known
-//! (`evaluateSegment` + `segmentExtras`); that case errors with `NOT_PORTED_SEGMENTS` so the
-//! caller falls back to Next.
+//! Customer **segments** (`evaluateSegment` + `segmentExtras`) are in `segments.rs` (31 Dec);
+//! only a segment rule in a shape TypeScript would throw on still errors with
+//! `NOT_PORTED_SEGMENTS`, so the caller falls back to Next.
 use super::db::WTx;
 use super::deals::deal_arm_b;
 use crate::AnyErr;
@@ -989,20 +989,30 @@ fn clean_email(e: Option<&str>) -> Option<String> {
     e.map(|e| e.trim().to_lowercase()).filter(|e| !e.is_empty())
 }
 
-/// `shopperFor`: None before an email is known; segments are not ported (errors).
+/// `shopperFor`: None before an email is known; the shopper's segments (`segments.rs`) where a
+/// rule is limited to segments (a segment rule in a shape TypeScript would throw on errors with
+/// `NOT_PORTED_SEGMENTS`, so the caller hands back).
 pub async fn shopper_for(tx: &WTx<'_>, email: Option<&str>, rules: &[Rule]) -> Result<Option<Customer>, AnyErr> {
     let Some(address) = clean_email(email) else { return Ok(None) };
     let limited: Vec<&Rule> = rules.iter().filter(|r| !r.eligibility.is_empty() && r.eligibility != "all").collect();
     if limited.is_empty() {
         return Ok(Some(Customer::default()));
     }
-    let row = tx.query("select id from customer where lower(email) = $1 limit 1", &[&address]).await?;
-    let Some(row) = row.first() else { return Ok(Some(Customer::default())) };
-    let id: Uuid = row.get(0);
-    if limited.iter().any(|r| r.eligibility == "segments" && !r.eligible_ids.is_empty()) {
-        return Err(NOT_PORTED_SEGMENTS.into());
+    let Some((id, facts)) = super::segments::customer_facts(tx, &address).await? else { return Ok(Some(Customer::default())) };
+    // The segments the rules limited to segments name, in first-seen order without repeats.
+    let mut wanted: Vec<String> = vec![];
+    for r in limited.iter().filter(|r| r.eligibility == "segments") {
+        for s in &r.eligible_ids {
+            if !wanted.contains(s) {
+                wanted.push(s.clone());
+            }
+        }
     }
-    Ok(Some(Customer { id: Some(id.to_string()), segments: vec![] }))
+    if wanted.is_empty() {
+        return Ok(Some(Customer { id: Some(id.to_string()), segments: vec![] }));
+    }
+    let segments = super::segments::customer_segments(tx, id, facts, &wanted, Utc::now()).await?;
+    Ok(Some(Customer { id: Some(id.to_string()), segments }))
 }
 
 /// `firstOrderFor`.

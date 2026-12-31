@@ -23,7 +23,13 @@
  * Rust's `emi::cart_config` gives); the view's `emi` is `emiOfferFor` of the config it stands
  * for at the cart's total, as `blocksCartView` does with `storeKeptEmi`. Static plans only: no
  * provider is ever called.
+ *
+ * Market cases (`market-*`) draw the carts inside a market with its own pricing
+ * (`MoneyFormatProvider pricing`), as `gen_cart_page.tsx` does: the store's template for the
+ * carts with every kind of amount in each pricing, and the summary with all its parts and the
+ * phone bar for every cart in a few pricings.
  */
+import type { MarketPricing } from '@commerce/money'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolveAllData } from '@puckeditor/core'
 import { createElement } from 'react'
@@ -56,6 +62,8 @@ type RsLine = {
   saleEnded: boolean
   extra: 'gift' | 'addon' | null
   listPaise: number
+  /** `own::cart::LinePreorder`: a pre-order line's campaign badge, colours and note. */
+  preorder?: { badge: string | null; note: string | null; badgeBackground?: string | null; badgeText?: string | null } | null
 }
 
 type RsDiscount = {
@@ -84,6 +92,8 @@ type RsCart = {
   abroad: boolean
   priceNote: string
   moneyFormat: string | null
+  /** The page's market pricing (`own::cart::CartPage.pricing`); none for rupees. */
+  pricing?: MarketPricing | null
 }
 
 /** `lineThumb`: the WebP copy at least 360 wide (the widest when none is), else the picture. */
@@ -174,7 +184,9 @@ function toView(c: RsCart, emi: PlainEmi | null) {
       available: l.extra ? l.quantity : l.available,
       dealExtra: l.extra ? { kind: l.extra, dealId: 'd' } : null,
       listPricePaise: l.listPaise,
-      preorder: null,
+      preorder: l.preorder
+        ? { badge: l.preorder.badge ?? 'Pre-order', note: l.preorder.note ?? null }
+        : null,
       priceChanged: l.saleEnded,
       tier: d?.breaks?.[l.id] ?? null,
     })),
@@ -295,6 +307,38 @@ const CARTS: RsCart[] = [
     upi: { totalPaise: 300000, savePaise: 6163 },
     freeShippingPaise: 0,
     paymentLabels: ['UPI', 'Cards', 'Cash on delivery', 'EMI'],
+  }),
+  // Pre-order lines (`getCart`'s badge, colours and note): campaign words with both, one or no
+  // colours, the plain badge, a note with markup, no note, beside an ordinary line.
+  base({
+    lines: [
+      line(1, { preorder: { badge: null, note: 'Ships by 15 January 2027.' } }),
+      line(2, { preorder: { badge: 'Early bird', note: 'Ships <soon> & "fast"', badgeBackground: '#ff0', badgeText: '#112233' } }),
+      line(3, { preorder: { badge: 'Batch 2', note: null, badgeBackground: '#abcdef' } }),
+      line(4, { preorder: { badge: 'Batch 3', note: null, badgeText: '#000' }, saleEnded: true }),
+      line(5),
+    ],
+  }),
+  base({
+    lines: [line(1, { quantity: 2, preorder: { badge: 'Launch', note: 'Ships in March 2027', badgeBackground: null, badgeText: null } })],
+    discount: {
+      label: 'GLIDE10',
+      code: 'GLIDE10',
+      amountPaise: 69980,
+      freeShipping: false,
+      codeRejected: null,
+      breaks: { '0190a1b2-0000-7000-8000-000000000001': { items: 2, percent: 10, savedPaise: 69980, groupSavedPaise: 69980 } },
+    },
+    totalPaise: 629820,
+  }),
+  // Markets without their own currency: a subfolder market in rupees (the way back stays under
+  // `/in-hi`), and a shopper abroad (`/np`: no UPI, no free shipping hint, the abroad ways to pay).
+  base({ collections: '/in-hi/collections', freeShippingPaise: 499900, upi: { totalPaise: 342900, savePaise: 7000 } }),
+  base({
+    collections: '/np/collections',
+    abroad: true,
+    paymentLabels: ['Cards', 'UPI for Indian addresses'],
+    lines: [line(1, { quantity: 2 }), line(2, { preorder: { badge: null, note: 'Ships in March 2027' } })],
   }),
 ]
 
@@ -436,6 +480,61 @@ cases.push({
   emi: emiOf([SNAP]),
 })
 
+// Markets with their own pricing (the same as `gen_cart_page.tsx`'s).
+const v = (k: number) => `0190a1b2-1111-7000-8000-00000000000${k}`
+const PRICINGS: MarketPricing[] = [
+  { currency: 'AED', rate: 0.04412, adjustmentBp: 0, rounding: 'none' },
+  { currency: 'USD', rate: 0.01198, adjustmentBp: 500, rounding: 'x99' },
+  { currency: 'JPY', rate: 1.7731, adjustmentBp: 0, rounding: 'whole' },
+  { currency: 'JPY', rate: 1.7731, adjustmentBp: 250, rounding: 'x99' },
+  { currency: 'KWD', rate: 0.003689, adjustmentBp: -150, rounding: 'none' },
+  { currency: 'BHD', rate: 0.004511, adjustmentBp: 0, rounding: 'x99' },
+  { currency: 'EUR', rate: 0.01102, adjustmentBp: -250, rounding: 'whole' },
+  { currency: 'CHF', rate: 0.0105, adjustmentBp: 0, rounding: 'none' },
+  { currency: 'ZAR', rate: 0.2154, adjustmentBp: 1200, rounding: 'none' },
+  { currency: 'GBP', rate: 0.00945, adjustmentBp: 0, rounding: 'none', fixedMinor: { [v(1)]: 3499 }, compareAtFixedMinor: { [v(1)]: 3999 }, hideCompareAt: true },
+  { currency: 'USD', rate: 0.01198, adjustmentBp: 0, rounding: 'x99', fixedMinor: { [v(2)]: 1500, [v(3)]: 899, [v(5)]: 4250 } },
+  { currency: 'INR', rate: 1, adjustmentBp: 1000, rounding: 'none' },
+  { currency: 'XYZ', rate: 2, adjustmentBp: 0, rounding: 'none' },
+]
+const marketItems: [string, Record<string, unknown>][] = [
+  ['summary-large-all', one('BlocksCartSummary', { look: 'large', showCode: true, showFree: true, showUpi: true, showEmi: true })],
+  ['checkout-plain-bar', one('BlocksCheckoutButton', { phoneBar: true })],
+]
+PRICINGS.forEach((pricing, pi) => {
+  CARTS.forEach((c, i) => {
+    const cart = { ...c, pricing }
+    // The store's template for the carts with every kind of amount (free shipping and UPI,
+    // breaks and a nudge, gifts and add-ons, a percent break, pre-orders with a break).
+    if ([1, 2, 3, 7, 9].includes(i)) {
+      tpl.forEach((s, j) => cases.push({ name: `market-${pi}-template-${i}-${j}`, item: s, cart }))
+    }
+    if (pi === 1 || pi === 4 || pi === 9 || pi === 10) {
+      for (const [name, item] of marketItems) cases.push({ name: `market-${pi}-${name}-${i}`, item, cart })
+    }
+  })
+})
+// A catalog's fixed prices pulling the total's shift below zero.
+cases.push({
+  name: 'market-shift-below-zero-template',
+  item: tpl[0] as Record<string, unknown>,
+  cart: base({
+    lines: [line(1, { quantity: 2 }), line(2)],
+    discount: { label: 'BIG', code: 'BIG', amountPaise: 900000, freeShipping: false, codeRejected: null },
+    totalPaise: 149700,
+    freeShippingPaise: 499900,
+    upi: { totalPaise: 146700, savePaise: 3000 },
+    pricing: { currency: 'GBP', rate: 0.00945, adjustmentBp: 0, rounding: 'none', fixedMinor: { [v(1)]: 100 } },
+  }),
+})
+// The EMI line stays in rupees in a market.
+for (const total of [199900, 649900]) {
+  for (const pricing of [PRICINGS[0], PRICINGS[2], PRICINGS[9]]) {
+    const cart = base({ lines: [line(1, { unitPaise: total, listPaise: total })], upi: { totalPaise: total - 5000, savePaise: 5000 }, pricing })
+    cases.push({ name: `market-emi-${pricing?.currency}-${total}-summary`, item: marketItems[0]?.[1] as Record<string, unknown>, cart, emi: emiOf([RZP, SNAP, VEL, CF]) })
+  }
+}
+
 async function draw(
   item: Record<string, unknown>,
   cart: RsCart,
@@ -451,7 +550,8 @@ async function draw(
   const puck = { metadata, isEditing: false, renderDropZone: () => null, dragRef: null }
   const data = await resolveAllData({ root: { props: {} }, content: [item] } as never, config as never, metadata)
   const resolved = (data as { content: Record<string, unknown>[] }).content[0] as never
-  return renderToString(createElement(MoneyFormatProvider, { format: cart.moneyFormat }, renderBlock(resolved, components, puck) as never))
+  const provider = { format: cart.moneyFormat, pricing: cart.pricing ?? null }
+  return renderToString(createElement(MoneyFormatProvider, provider, renderBlock(resolved, components, puck) as never))
 }
 
 const results = []

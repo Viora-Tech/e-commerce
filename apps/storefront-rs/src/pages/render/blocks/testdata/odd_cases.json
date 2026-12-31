@@ -1,0 +1,1552 @@
+[
+ {
+  "name": "columns-gap-0",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": "24"
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:1.5rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-1",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": ""
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-2",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": " 12 "
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0.75rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-3",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": "abc"
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:NaNrem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-4",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": "1e1"
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0.625rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-5",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": "0x10"
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:1rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-6",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": "0b11"
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0.1875rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-7",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": "Infinity"
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:6rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-8",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": "-Infinity"
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-9",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": "inf"
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:NaNrem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-10",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": "NaN"
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:NaNrem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-11",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": ".5"
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0.03125rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-12",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": "5."
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0.3125rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-13",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": "+7"
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0.4375rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-14",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": " 8﻿"
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0.5rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-15",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": null
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-16",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": true
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0.0625rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-17",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": false
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-18",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": []
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-19",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": [
+     5
+    ]
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0.3125rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-20",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": [
+     "7"
+    ]
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0.4375rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-21",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": [
+     1,
+     2
+    ]
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:NaNrem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-22",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": [
+     null
+    ]
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-23",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": {}
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:NaNrem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-24",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": -5
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-25",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": 200
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:6rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-26",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": 0.333
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:0.0208125rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-27",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2,
+    "gap": 1e+21
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:6rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "columns-gap-28",
+  "item": {
+   "type": "KitColumns",
+   "props": {
+    "id": "KitColumns-t",
+    "content": [
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     },
+     {
+      "type": "BlocksGroup",
+      "props": {
+       "id": "g",
+       "content": [
+        {
+         "type": "BlocksText",
+         "props": {
+          "id": "BlocksText-t",
+          "body": "<p>A</p>"
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "columns": 2
+   }
+  },
+  "html": "<div data-block-id=\"KitColumns-t\" data-slot=\"columns\" class=\"w-full min-w-0\"><div class=\"grid w-full gap-(--kit-gap) [&amp;&gt;*]:min-w-0 max-md:grid-cols-1 md:grid-cols-2\" style=\"--kit-gap:1.5rem\"><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div><div data-block-id=\"g\" data-slot=\"group\" class=\"min-w-0\"><div class=\"flex min-w-0 flex-col flex-nowrap items-stretch justify-start\" style=\"gap:1rem\"><div data-block-id=\"BlocksText-t\" class=\"text-sm leading-relaxed font-normal text-(--muted-foreground) [&amp;_li]:ml-5! [&amp;_ol]:list-decimal! [&amp;_ul]:list-disc! [&amp;_a]:underline [&amp;_p]:m-0 [&amp;_p+p]:mt-2\"><div><p>A</p></div></div></div></div></div></div>"
+ },
+ {
+  "name": "timeline-text-0",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": 5,
+      "status": "done"
+     }
+    ],
+    "layout": "line"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! flex w-full max-w-[57.5rem] list-none flex-col p-0\" aria-label=\"Timeline\"><li class=\"group/entry relative grid grid-cols-[2.25rem_minmax(0,1fr)] pb-10 last:pb-0 md:grid-cols-[12.5rem_3rem_minmax(0,1fr)] md:pb-12 \"><span aria-hidden=\"true\" class=\"absolute top-[1.625rem] bottom-1.5 left-[1.0625rem] border-0 border-l-2 group-last/entry:hidden md:top-[1.9375rem] md:left-[13.9375rem] border-solid border-[color-mix(in_srgb,var(--color-success,#1f9254)_55%,var(--border))]\"></span><p class=\"col-start-2 m-0! wrap-anywhere mb-3! text-[1.375rem] leading-none font-bold tracking-[0.02em] uppercase md:sticky md:top-24 md:col-start-1 md:row-start-1 md:mb-0! md:self-start md:text-end md:text-[1.625rem] text-(--muted-foreground)!\">2026</p><span aria-hidden=\"true\" class=\"col-start-1 row-start-1 mt-0.5! inline-flex size-[1.125rem] items-center justify-center justify-self-center rounded-full border-2 border-solid md:col-start-2 md:mt-[0.1875rem]! md:size-[1.375rem] border-(--color-success,#1f9254) bg-(--color-success,#1f9254) text-(--background)\"><svg class=\"icon icon--check\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><div class=\"col-start-2 flex min-w-0 flex-col items-start rounded-(--radius) bg-(--background) p-6 hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] md:col-start-3 md:row-start-1 min-[61.875rem]:p-8 motion-safe:transition-[translate,border-color] motion-safe:hover:-translate-y-0.5 border-[length:var(--border-width,0.0625rem)] border-solid border-(--border) \"><span class=\"mb-3! flex\"><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span></span><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-xl! leading-[1.2]! font-semibold! tracking-[-0.015em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\">5</div></div></li></ol></div>"
+ },
+ {
+  "name": "timeline-text-1",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": 0,
+      "status": "done"
+     }
+    ],
+    "layout": "cards"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! grid w-full list-none grid-cols-1 gap-3 p-0 min-[61.875rem]:grid-cols-3\" aria-label=\"Timeline\"><li class=\"flex min-w-0 flex-col items-start gap-3 rounded-[calc(var(--radius)*2)] bg-(--muted) bg-[radial-gradient(60%_120%_at_100%_0%,color-mix(in_srgb,var(--primary)_15%,transparent),transparent_70%)] p-[clamp(1.25rem,2.2vw,2rem)] border-[length:var(--border-width,0.0625rem)] border-solid border-(--border)\"><p class=\"m-0! max-w-full wrap-anywhere text-[clamp(2.5rem,1.6rem+2.6vw,4.5rem)] leading-none font-bold tracking-[-0.04em] text-(--primary)\">2026</p><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span><div class=\"min-w-0\"><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-[1.375rem]! leading-[1.2]! font-bold! tracking-[-0.02em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\">0</div></div></li></ol></div>"
+ },
+ {
+  "name": "timeline-text-2",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": 2.5,
+      "status": "done"
+     }
+    ],
+    "layout": "line"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! flex w-full max-w-[57.5rem] list-none flex-col p-0\" aria-label=\"Timeline\"><li class=\"group/entry relative grid grid-cols-[2.25rem_minmax(0,1fr)] pb-10 last:pb-0 md:grid-cols-[12.5rem_3rem_minmax(0,1fr)] md:pb-12 \"><span aria-hidden=\"true\" class=\"absolute top-[1.625rem] bottom-1.5 left-[1.0625rem] border-0 border-l-2 group-last/entry:hidden md:top-[1.9375rem] md:left-[13.9375rem] border-solid border-[color-mix(in_srgb,var(--color-success,#1f9254)_55%,var(--border))]\"></span><p class=\"col-start-2 m-0! wrap-anywhere mb-3! text-[1.375rem] leading-none font-bold tracking-[0.02em] uppercase md:sticky md:top-24 md:col-start-1 md:row-start-1 md:mb-0! md:self-start md:text-end md:text-[1.625rem] text-(--muted-foreground)!\">2026</p><span aria-hidden=\"true\" class=\"col-start-1 row-start-1 mt-0.5! inline-flex size-[1.125rem] items-center justify-center justify-self-center rounded-full border-2 border-solid md:col-start-2 md:mt-[0.1875rem]! md:size-[1.375rem] border-(--color-success,#1f9254) bg-(--color-success,#1f9254) text-(--background)\"><svg class=\"icon icon--check\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><div class=\"col-start-2 flex min-w-0 flex-col items-start rounded-(--radius) bg-(--background) p-6 hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] md:col-start-3 md:row-start-1 min-[61.875rem]:p-8 motion-safe:transition-[translate,border-color] motion-safe:hover:-translate-y-0.5 border-[length:var(--border-width,0.0625rem)] border-solid border-(--border) \"><span class=\"mb-3! flex\"><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span></span><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-xl! leading-[1.2]! font-semibold! tracking-[-0.015em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\">2.5</div></div></li></ol></div>"
+ },
+ {
+  "name": "timeline-text-3",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": true,
+      "status": "done"
+     }
+    ],
+    "layout": "cards"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! grid w-full list-none grid-cols-1 gap-3 p-0 min-[61.875rem]:grid-cols-3\" aria-label=\"Timeline\"><li class=\"flex min-w-0 flex-col items-start gap-3 rounded-[calc(var(--radius)*2)] bg-(--muted) bg-[radial-gradient(60%_120%_at_100%_0%,color-mix(in_srgb,var(--primary)_15%,transparent),transparent_70%)] p-[clamp(1.25rem,2.2vw,2rem)] border-[length:var(--border-width,0.0625rem)] border-solid border-(--border)\"><p class=\"m-0! max-w-full wrap-anywhere text-[clamp(2.5rem,1.6rem+2.6vw,4.5rem)] leading-none font-bold tracking-[-0.04em] text-(--primary)\">2026</p><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span><div class=\"min-w-0\"><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-[1.375rem]! leading-[1.2]! font-bold! tracking-[-0.02em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\"></div></div></li></ol></div>"
+ },
+ {
+  "name": "timeline-text-4",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": false,
+      "status": "done"
+     }
+    ],
+    "layout": "line"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! flex w-full max-w-[57.5rem] list-none flex-col p-0\" aria-label=\"Timeline\"><li class=\"group/entry relative grid grid-cols-[2.25rem_minmax(0,1fr)] pb-10 last:pb-0 md:grid-cols-[12.5rem_3rem_minmax(0,1fr)] md:pb-12 \"><span aria-hidden=\"true\" class=\"absolute top-[1.625rem] bottom-1.5 left-[1.0625rem] border-0 border-l-2 group-last/entry:hidden md:top-[1.9375rem] md:left-[13.9375rem] border-solid border-[color-mix(in_srgb,var(--color-success,#1f9254)_55%,var(--border))]\"></span><p class=\"col-start-2 m-0! wrap-anywhere mb-3! text-[1.375rem] leading-none font-bold tracking-[0.02em] uppercase md:sticky md:top-24 md:col-start-1 md:row-start-1 md:mb-0! md:self-start md:text-end md:text-[1.625rem] text-(--muted-foreground)!\">2026</p><span aria-hidden=\"true\" class=\"col-start-1 row-start-1 mt-0.5! inline-flex size-[1.125rem] items-center justify-center justify-self-center rounded-full border-2 border-solid md:col-start-2 md:mt-[0.1875rem]! md:size-[1.375rem] border-(--color-success,#1f9254) bg-(--color-success,#1f9254) text-(--background)\"><svg class=\"icon icon--check\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><div class=\"col-start-2 flex min-w-0 flex-col items-start rounded-(--radius) bg-(--background) p-6 hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] md:col-start-3 md:row-start-1 min-[61.875rem]:p-8 motion-safe:transition-[translate,border-color] motion-safe:hover:-translate-y-0.5 border-[length:var(--border-width,0.0625rem)] border-solid border-(--border) \"><span class=\"mb-3! flex\"><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span></span><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-xl! leading-[1.2]! font-semibold! tracking-[-0.015em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\"></div></div></li></ol></div>"
+ },
+ {
+  "name": "timeline-text-5",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": null,
+      "status": "done"
+     }
+    ],
+    "layout": "cards"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! grid w-full list-none grid-cols-1 gap-3 p-0 min-[61.875rem]:grid-cols-3\" aria-label=\"Timeline\"><li class=\"flex min-w-0 flex-col items-start gap-3 rounded-[calc(var(--radius)*2)] bg-(--muted) bg-[radial-gradient(60%_120%_at_100%_0%,color-mix(in_srgb,var(--primary)_15%,transparent),transparent_70%)] p-[clamp(1.25rem,2.2vw,2rem)] border-[length:var(--border-width,0.0625rem)] border-solid border-(--border)\"><p class=\"m-0! max-w-full wrap-anywhere text-[clamp(2.5rem,1.6rem+2.6vw,4.5rem)] leading-none font-bold tracking-[-0.04em] text-(--primary)\">2026</p><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span><div class=\"min-w-0\"><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-[1.375rem]! leading-[1.2]! font-bold! tracking-[-0.02em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\"></div></div></li></ol></div>"
+ },
+ {
+  "name": "timeline-text-6",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": "",
+      "status": "done"
+     }
+    ],
+    "layout": "line"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! flex w-full max-w-[57.5rem] list-none flex-col p-0\" aria-label=\"Timeline\"><li class=\"group/entry relative grid grid-cols-[2.25rem_minmax(0,1fr)] pb-10 last:pb-0 md:grid-cols-[12.5rem_3rem_minmax(0,1fr)] md:pb-12 \"><span aria-hidden=\"true\" class=\"absolute top-[1.625rem] bottom-1.5 left-[1.0625rem] border-0 border-l-2 group-last/entry:hidden md:top-[1.9375rem] md:left-[13.9375rem] border-solid border-[color-mix(in_srgb,var(--color-success,#1f9254)_55%,var(--border))]\"></span><p class=\"col-start-2 m-0! wrap-anywhere mb-3! text-[1.375rem] leading-none font-bold tracking-[0.02em] uppercase md:sticky md:top-24 md:col-start-1 md:row-start-1 md:mb-0! md:self-start md:text-end md:text-[1.625rem] text-(--muted-foreground)!\">2026</p><span aria-hidden=\"true\" class=\"col-start-1 row-start-1 mt-0.5! inline-flex size-[1.125rem] items-center justify-center justify-self-center rounded-full border-2 border-solid md:col-start-2 md:mt-[0.1875rem]! md:size-[1.375rem] border-(--color-success,#1f9254) bg-(--color-success,#1f9254) text-(--background)\"><svg class=\"icon icon--check\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><div class=\"col-start-2 flex min-w-0 flex-col items-start rounded-(--radius) bg-(--background) p-6 hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] md:col-start-3 md:row-start-1 min-[61.875rem]:p-8 motion-safe:transition-[translate,border-color] motion-safe:hover:-translate-y-0.5 border-[length:var(--border-width,0.0625rem)] border-solid border-(--border) \"><span class=\"mb-3! flex\"><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span></span><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-xl! leading-[1.2]! font-semibold! tracking-[-0.015em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\"></div></div></li></ol></div>"
+ },
+ {
+  "name": "timeline-text-7",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": "  ",
+      "status": "done"
+     }
+    ],
+    "layout": "cards"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! grid w-full list-none grid-cols-1 gap-3 p-0 min-[61.875rem]:grid-cols-3\" aria-label=\"Timeline\"><li class=\"flex min-w-0 flex-col items-start gap-3 rounded-[calc(var(--radius)*2)] bg-(--muted) bg-[radial-gradient(60%_120%_at_100%_0%,color-mix(in_srgb,var(--primary)_15%,transparent),transparent_70%)] p-[clamp(1.25rem,2.2vw,2rem)] border-[length:var(--border-width,0.0625rem)] border-solid border-(--border)\"><p class=\"m-0! max-w-full wrap-anywhere text-[clamp(2.5rem,1.6rem+2.6vw,4.5rem)] leading-none font-bold tracking-[-0.04em] text-(--primary)\">2026</p><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span><div class=\"min-w-0\"><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-[1.375rem]! leading-[1.2]! font-bold! tracking-[-0.02em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\">  </div></div></li></ol></div>"
+ },
+ {
+  "name": "timeline-text-8",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": "{\"a\":1}",
+      "status": "done"
+     }
+    ],
+    "layout": "line"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! flex w-full max-w-[57.5rem] list-none flex-col p-0\" aria-label=\"Timeline\"><li class=\"group/entry relative grid grid-cols-[2.25rem_minmax(0,1fr)] pb-10 last:pb-0 md:grid-cols-[12.5rem_3rem_minmax(0,1fr)] md:pb-12 \"><span aria-hidden=\"true\" class=\"absolute top-[1.625rem] bottom-1.5 left-[1.0625rem] border-0 border-l-2 group-last/entry:hidden md:top-[1.9375rem] md:left-[13.9375rem] border-solid border-[color-mix(in_srgb,var(--color-success,#1f9254)_55%,var(--border))]\"></span><p class=\"col-start-2 m-0! wrap-anywhere mb-3! text-[1.375rem] leading-none font-bold tracking-[0.02em] uppercase md:sticky md:top-24 md:col-start-1 md:row-start-1 md:mb-0! md:self-start md:text-end md:text-[1.625rem] text-(--muted-foreground)!\">2026</p><span aria-hidden=\"true\" class=\"col-start-1 row-start-1 mt-0.5! inline-flex size-[1.125rem] items-center justify-center justify-self-center rounded-full border-2 border-solid md:col-start-2 md:mt-[0.1875rem]! md:size-[1.375rem] border-(--color-success,#1f9254) bg-(--color-success,#1f9254) text-(--background)\"><svg class=\"icon icon--check\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><div class=\"col-start-2 flex min-w-0 flex-col items-start rounded-(--radius) bg-(--background) p-6 hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] md:col-start-3 md:row-start-1 min-[61.875rem]:p-8 motion-safe:transition-[translate,border-color] motion-safe:hover:-translate-y-0.5 border-[length:var(--border-width,0.0625rem)] border-solid border-(--border) \"><span class=\"mb-3! flex\"><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span></span><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-xl! leading-[1.2]! font-semibold! tracking-[-0.015em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\"><div><p>{&quot;a&quot;:1}</p></div></div></div></li></ol></div>"
+ },
+ {
+  "name": "timeline-text-9",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": "{\"root\":{\"type\":\"x\"}}",
+      "status": "done"
+     }
+    ],
+    "layout": "cards"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! grid w-full list-none grid-cols-1 gap-3 p-0 min-[61.875rem]:grid-cols-3\" aria-label=\"Timeline\"><li class=\"flex min-w-0 flex-col items-start gap-3 rounded-[calc(var(--radius)*2)] bg-(--muted) bg-[radial-gradient(60%_120%_at_100%_0%,color-mix(in_srgb,var(--primary)_15%,transparent),transparent_70%)] p-[clamp(1.25rem,2.2vw,2rem)] border-[length:var(--border-width,0.0625rem)] border-solid border-(--border)\"><p class=\"m-0! max-w-full wrap-anywhere text-[clamp(2.5rem,1.6rem+2.6vw,4.5rem)] leading-none font-bold tracking-[-0.04em] text-(--primary)\">2026</p><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span><div class=\"min-w-0\"><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-[1.375rem]! leading-[1.2]! font-bold! tracking-[-0.02em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\"><div><p>{&quot;root&quot;:{&quot;type&quot;:&quot;x&quot;}}</p></div></div></div></li></ol></div>"
+ },
+ {
+  "name": "timeline-text-10",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": "{not json",
+      "status": "done"
+     }
+    ],
+    "layout": "line"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! flex w-full max-w-[57.5rem] list-none flex-col p-0\" aria-label=\"Timeline\"><li class=\"group/entry relative grid grid-cols-[2.25rem_minmax(0,1fr)] pb-10 last:pb-0 md:grid-cols-[12.5rem_3rem_minmax(0,1fr)] md:pb-12 \"><span aria-hidden=\"true\" class=\"absolute top-[1.625rem] bottom-1.5 left-[1.0625rem] border-0 border-l-2 group-last/entry:hidden md:top-[1.9375rem] md:left-[13.9375rem] border-solid border-[color-mix(in_srgb,var(--color-success,#1f9254)_55%,var(--border))]\"></span><p class=\"col-start-2 m-0! wrap-anywhere mb-3! text-[1.375rem] leading-none font-bold tracking-[0.02em] uppercase md:sticky md:top-24 md:col-start-1 md:row-start-1 md:mb-0! md:self-start md:text-end md:text-[1.625rem] text-(--muted-foreground)!\">2026</p><span aria-hidden=\"true\" class=\"col-start-1 row-start-1 mt-0.5! inline-flex size-[1.125rem] items-center justify-center justify-self-center rounded-full border-2 border-solid md:col-start-2 md:mt-[0.1875rem]! md:size-[1.375rem] border-(--color-success,#1f9254) bg-(--color-success,#1f9254) text-(--background)\"><svg class=\"icon icon--check\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><div class=\"col-start-2 flex min-w-0 flex-col items-start rounded-(--radius) bg-(--background) p-6 hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] md:col-start-3 md:row-start-1 min-[61.875rem]:p-8 motion-safe:transition-[translate,border-color] motion-safe:hover:-translate-y-0.5 border-[length:var(--border-width,0.0625rem)] border-solid border-(--border) \"><span class=\"mb-3! flex\"><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span></span><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-xl! leading-[1.2]! font-semibold! tracking-[-0.015em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\"><div><p>{not json</p></div></div></div></li></ol></div>"
+ },
+ {
+  "name": "timeline-text-11",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": "<script>x</script>",
+      "status": "done"
+     }
+    ],
+    "layout": "cards"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! grid w-full list-none grid-cols-1 gap-3 p-0 min-[61.875rem]:grid-cols-3\" aria-label=\"Timeline\"><li class=\"flex min-w-0 flex-col items-start gap-3 rounded-[calc(var(--radius)*2)] bg-(--muted) bg-[radial-gradient(60%_120%_at_100%_0%,color-mix(in_srgb,var(--primary)_15%,transparent),transparent_70%)] p-[clamp(1.25rem,2.2vw,2rem)] border-[length:var(--border-width,0.0625rem)] border-solid border-(--border)\"><p class=\"m-0! max-w-full wrap-anywhere text-[clamp(2.5rem,1.6rem+2.6vw,4.5rem)] leading-none font-bold tracking-[-0.04em] text-(--primary)\">2026</p><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span><div class=\"min-w-0\"><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-[1.375rem]! leading-[1.2]! font-bold! tracking-[-0.02em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\"></div></div></li></ol></div>"
+ },
+ {
+  "name": "timeline-text-12",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": "<p><b>Bold</b> and <a href=\"/x\">link</a></p>",
+      "status": "done"
+     }
+    ],
+    "layout": "line"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! flex w-full max-w-[57.5rem] list-none flex-col p-0\" aria-label=\"Timeline\"><li class=\"group/entry relative grid grid-cols-[2.25rem_minmax(0,1fr)] pb-10 last:pb-0 md:grid-cols-[12.5rem_3rem_minmax(0,1fr)] md:pb-12 \"><span aria-hidden=\"true\" class=\"absolute top-[1.625rem] bottom-1.5 left-[1.0625rem] border-0 border-l-2 group-last/entry:hidden md:top-[1.9375rem] md:left-[13.9375rem] border-solid border-[color-mix(in_srgb,var(--color-success,#1f9254)_55%,var(--border))]\"></span><p class=\"col-start-2 m-0! wrap-anywhere mb-3! text-[1.375rem] leading-none font-bold tracking-[0.02em] uppercase md:sticky md:top-24 md:col-start-1 md:row-start-1 md:mb-0! md:self-start md:text-end md:text-[1.625rem] text-(--muted-foreground)!\">2026</p><span aria-hidden=\"true\" class=\"col-start-1 row-start-1 mt-0.5! inline-flex size-[1.125rem] items-center justify-center justify-self-center rounded-full border-2 border-solid md:col-start-2 md:mt-[0.1875rem]! md:size-[1.375rem] border-(--color-success,#1f9254) bg-(--color-success,#1f9254) text-(--background)\"><svg class=\"icon icon--check\" width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span><div class=\"col-start-2 flex min-w-0 flex-col items-start rounded-(--radius) bg-(--background) p-6 hover:border-[color-mix(in_srgb,var(--foreground)_22%,var(--border))] md:col-start-3 md:row-start-1 min-[61.875rem]:p-8 motion-safe:transition-[translate,border-color] motion-safe:hover:-translate-y-0.5 border-[length:var(--border-width,0.0625rem)] border-solid border-(--border) \"><span class=\"mb-3! flex\"><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span></span><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-xl! leading-[1.2]! font-semibold! tracking-[-0.015em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\"><div><p><b>Bold</b> and <a href=\"/x\">link</a></p></div></div></div></li></ol></div>"
+ },
+ {
+  "name": "timeline-text-13",
+  "item": {
+   "type": "KitTimeline",
+   "props": {
+    "id": "KitTimeline-t",
+    "entries": [
+     {
+      "when": "2026",
+      "title": "Made",
+      "text": "Plain\nlines",
+      "status": "done"
+     }
+    ],
+    "layout": "cards"
+   }
+  },
+  "html": "<div data-slot=\"timeline\" class=\"w-full\"><ol class=\"m-0! grid w-full list-none grid-cols-1 gap-3 p-0 min-[61.875rem]:grid-cols-3\" aria-label=\"Timeline\"><li class=\"flex min-w-0 flex-col items-start gap-3 rounded-[calc(var(--radius)*2)] bg-(--muted) bg-[radial-gradient(60%_120%_at_100%_0%,color-mix(in_srgb,var(--primary)_15%,transparent),transparent_70%)] p-[clamp(1.25rem,2.2vw,2rem)] border-[length:var(--border-width,0.0625rem)] border-solid border-(--border)\"><p class=\"m-0! max-w-full wrap-anywhere text-[clamp(2.5rem,1.6rem+2.6vw,4.5rem)] leading-none font-bold tracking-[-0.04em] text-(--primary)\">2026</p><span class=\"inline-flex h-[1.375rem] w-fit items-center gap-1 rounded-full px-2 text-[0.6875rem] leading-none font-semibold tracking-[0.04em] uppercase bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] text-(--color-success,#1f9254)\"><svg class=\"icon icon--check\" width=\"10\" height=\"10\" viewBox=\"0 0 24 24\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M4.5 12.5L9.5 17.5L19.5 7\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>Shipped</span><div class=\"min-w-0\"><h3 class=\"m-0! mb-2! max-w-full wrap-anywhere text-[1.375rem]! leading-[1.2]! font-bold! tracking-[-0.02em]! normal-case! text-(--muted-foreground)! wrap-anywhere\">Made</h3><div class=\"max-w-full wrap-anywhere text-base leading-[1.7] text-(--muted-foreground) [&amp;_a]:text-(--primary)! [&amp;_p]:m-0! [&amp;_p+p]:mt-4!\"><div><p>Plain<br>lines</p></div></div></div></li></ol></div>"
+ }
+]
