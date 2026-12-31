@@ -167,7 +167,9 @@ export function priceCalculation(
       gstIncluded: added.gstIncluded,
       estimate: added.estimate,
     })
-    if (!added.gstIncluded) {
+    // No GST line for a free cover (Shipway insures up to ₹2,500 free): it read "GST ₹0" as
+    // though the courier price carried no tax (31 Dec 2026).
+    if (!added.gstIncluded && added.gstPaise > 0) {
       lines.push({
         kind: 'insuranceGst',
         paise: added.gstPaise,

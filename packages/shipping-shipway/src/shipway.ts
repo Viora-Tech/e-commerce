@@ -189,7 +189,8 @@ export class ShipwayProvider implements ShippingProvider {
 
   /** Every carrier on Shipway's rate card for the route, bookable by its `carrier_id`. Shipway
    *  gives no delivery days, so those stay null (the merchant's transit days fill in). On a COD
-   *  ask the fee for collecting the cash comes apart from the delivery charge: both are the price. */
+   *  ask the fee for collecting the cash comes apart from the delivery charge: both are the price,
+   *  with Shipway's 18% GST on them as its own line (`rateOptions`). */
   async quoteOptions(query: RateQuery): Promise<RateOption[]> {
     return rateOptions(await this.rates.ask(query), query.paymentMode === 'cod')
   }

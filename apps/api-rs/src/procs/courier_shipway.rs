@@ -637,7 +637,10 @@ fn courier_name(raw: Option<&str>) -> String {
     }
 }
 
-/// `rateOptions(rows, cod)`.
+/// GST Shipway adds on top of its rate card (`SHIPWAY_GST_PERCENT`).
+const SHIPWAY_GST_PERCENT: f64 = 18.0;
+
+/// `rateOptions(rows, cod)`: 18% GST on the delivery charge and COD fee is its own line.
 fn rate_options(rows: &[Value], cod: bool) -> CResult<Vec<Value>> {
     let mut out = Vec::new();
     for r in rows {
@@ -650,15 +653,17 @@ fn rate_options(rows: &[Value], cod: bool) -> CResult<Vec<Value>> {
         let cod_fee = if cod { paise_of(r.get("cod_charges"))?.unwrap_or(0.0).max(0.0) } else { 0.0 };
         let name = courier_name(str_opt(r.get("courier_name"), "courier_name")?);
         let weight = js_number(r.get("charged_weight"))?;
+        let gst = js_round(((freight + cod_fee) * SHIPWAY_GST_PERCENT) / 100.0);
         let mut charges = vec![json!({ "kind": "freight", "pricePaise": num_v(freight) })];
         if cod_fee > 0.0 {
             charges.push(json!({ "kind": "cod", "pricePaise": num_v(cod_fee) }));
         }
+        charges.push(json!({ "kind": "gst", "pricePaise": num_v(gst) }));
         let mut o = Map::new();
         o.insert("serviceId".into(), json!(id));
         o.insert("serviceLabel".into(), json!(name));
         o.insert("carrier".into(), json!(name));
-        o.insert("pricePaise".into(), num_v(freight + cod_fee));
+        o.insert("pricePaise".into(), num_v(freight + cod_fee + gst));
         o.insert("minTransitDays".into(), Value::Null);
         o.insert("maxTransitDays".into(), Value::Null);
         o.insert("codAvailable".into(), if cod { json!(true) } else { Value::Null });

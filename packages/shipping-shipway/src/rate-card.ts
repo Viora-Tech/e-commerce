@@ -1,4 +1,4 @@
-/** SOURCE OF TRUTH: Shipway's rate card: `ShipwayRateCard` (asks `/getshipwaycarrierrates` with the decimal weight first, then once in whole kilograms, sharing identical asks in flight) and `rateOptions` (its rows as bookable options, COD fee included) / WHY: pricing apart from booking, so each file stays small / WHERE: `shipway.ts` `quoteOptions` */
+/** SOURCE OF TRUTH: Shipway's rate card: `ShipwayRateCard` (asks `/getshipwaycarrierrates` with the decimal weight first, then once in whole kilograms, sharing identical asks in flight) and `rateOptions` (its rows as bookable options, COD fee and 18% GST included) / WHY: pricing apart from booking, so each file stays small / WHERE: `shipway.ts` `quoteOptions` */
 import { logger } from '@commerce/observability/logging'
 import { CourierError, type RateOption, type RateQuery } from '@commerce/shipping'
 import { courierName, paiseOf, type RateCardRow, type RatesResponse } from './mapping'
@@ -92,7 +92,19 @@ export class ShipwayRateCard {
   }
 }
 
-/** The rate card's rows as options, bookable by their `carrier_id`. */
+/**
+ * GST Shipway adds on top of its rate card. Its terms: "All fees shall be exclusive of taxes,
+ * and Goods and Service tax ... shall be levied on every purchase/Service"; its shipping FAQ:
+ * "applicable GST is added to shipping charges" (rate + COD fee + GST). The rate API's docs say
+ * nothing about tax and its answer has no GST field (read 31 Dec 2026).
+ */
+export const SHIPWAY_GST_PERCENT = 18
+
+/**
+ * The rate card's rows as options, bookable by their `carrier_id`. 18% GST on the delivery
+ * charge and COD fee is added as its own line, so the price is what the wallet pays and compares
+ * fairly with couriers that quote incl. GST (Delhivery, ShipGlobal's same rule).
+ */
 export function rateOptions(rows: RateCardRow[], cod: boolean): RateOption[] {
   return rows.flatMap((r) => {
     const freight = paiseOf(r.delivery_charge)
@@ -101,12 +113,13 @@ export function rateOptions(rows: RateCardRow[], cod: boolean): RateOption[] {
     const codFee = cod ? Math.max(paiseOf(r.cod_charges) ?? 0, 0) : 0
     const name = courierName(r.courier_name)
     const weight = Number(r.charged_weight)
+    const gst = Math.round(((freight + codFee) * SHIPWAY_GST_PERCENT) / 100)
     return [
       {
         serviceId: id,
         serviceLabel: name,
         carrier: name,
-        pricePaise: freight + codFee,
+        pricePaise: freight + codFee + gst,
         minTransitDays: null,
         maxTransitDays: null,
         // A COD ask lists only carriers that collect cash; a prepaid one does not say.
@@ -114,6 +127,7 @@ export function rateOptions(rows: RateCardRow[], cod: boolean): RateOption[] {
         charges: [
           { kind: 'freight' as const, pricePaise: freight },
           ...(codFee > 0 ? [{ kind: 'cod' as const, pricePaise: codFee }] : []),
+          { kind: 'gst' as const, pricePaise: gst },
         ],
         chargeableWeightGrams: Number.isFinite(weight) && weight > 0 ? weight * 1000 : null,
       },
