@@ -42,6 +42,7 @@ import PredictiveSearch from '@/components/search/predictive-search'
 import AfterShell from '@/components/theme/after-shell'
 import AppEmbeds from '@/components/theme/app-embeds'
 import BlocksShellStyle from '@/components/theme/blocks-shell-style'
+import CartMotionScript from '@/components/theme/cart-motion-script'
 import LiquidBoot from '@/components/theme/liquid-boot'
 import LiquidHtml from '@/components/theme/liquid-html'
 import LiquidReviewsCarousel from '@/components/theme/liquid-reviews-carousel'
@@ -457,6 +458,7 @@ export default async function StoreLayout({ children, params }: Props) {
         ) : null}
         {/* On checkout an imported theme's shell is skipped, not its favicon (owner, 1 Dec 2026). */}
         {pageFavicon ? <link rel="icon" href={pageFavicon} /> : null}
+        <CartMotionScript nonce={nonce} />
       </head>
       {/* A column at least the screen tall whose main area grows: on a short page the footer
           sits at the bottom of the screen, not under the header with blank space below it. */}

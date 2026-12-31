@@ -52,10 +52,12 @@ export default function CartDrawerLine({
 
   return (
     <li
+      data-cu-line={line.variantId}
       className={`flex gap-3 border-b border-(--cu-line) last:border-b-0 ${compact ? 'py-2.5' : 'py-3.5'}`}
     >
       <a
         href={href}
+        data-cu-thumb=""
         className={`block shrink-0 overflow-hidden rounded-[calc(var(--cu-radius)*0.75)] ${compact ? 'size-12' : 'size-16'}`}
       >
         {line.imageUrl ? (

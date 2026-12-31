@@ -12,7 +12,7 @@ export default function StoreActionsProvider({
   const add = addToCart
     ? async (variantId: string, quantity: number) => {
         const refused = await addToCart(variantId, quantity)
-        if (!refused) announceCartAdded()
+        if (!refused) announceCartAdded({ variantId })
         return refused
       }
     : undefined

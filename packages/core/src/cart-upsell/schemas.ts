@@ -84,8 +84,18 @@ const SettingsSchema = z.object({
  * Only how strongly the page dims. The colours a drawer saved before 29 Nov 2026 (its own
  * palette) are dropped on read, so the store's theme colours win (owner, 29 Nov 2026).
  */
+/** The add-to-cart animation on the store's pages (Design › Add-to-cart animation). */
+export const ADD_ANIMATIONS = ['off', 'simple', 'fly'] as const
+export type AddAnimation = (typeof ADD_ANIMATIONS)[number]
+
 const DesignSchema = z.object({
   overlayOpacity: z.number().int().min(0).max(90).default(40),
+  /**
+   * Simple (the default, what every store had): the button presses in and springs back with a
+   * tick, and the header's cart count pops. Fly adds the product picture flying into the drawer's
+   * new line, a shine where it lands and rolling numbers. Off: none.
+   */
+  addAnimation: z.enum(ADD_ANIMATIONS).default('simple'),
 })
 
 const AnnouncementSchema = z.object({

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useTransition } from 'react'
+import { type MouseEvent, useState, useTransition } from 'react'
 import { addWithBreak, buyNowWithBreak, useBreakPick } from '../../break-selection'
 import { blocksProductContent as copy } from '../../data/blocks-theme-product'
 import { quantityBreaksContent } from '../../data/quantity-breaks'
@@ -80,8 +80,10 @@ export default function BlocksPdpBuy({
   }
 
   // Event handlers
-  const handleAdd = () => {
+  const handleAdd = (e?: MouseEvent<HTMLElement>) => {
     if (!product || !variant || !addToCart) return
+    // Read now: React clears the event's target once the handler returns.
+    const button = e?.currentTarget ?? null
     const add = addWithBreak(product.id, addToCart)
     setError(null)
     const count = picked()
@@ -93,7 +95,7 @@ export default function BlocksPdpBuy({
         return
       }
       setState('added')
-      announceCartAdded()
+      announceCartAdded({ button, variantId: variant.id })
       track(count)
     })
   }

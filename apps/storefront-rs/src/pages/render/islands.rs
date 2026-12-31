@@ -76,6 +76,12 @@ impl Apps {
     fn settings_of(&self, id: &str) -> Option<&Json> {
         self.settings.get(id)
     }
+
+    /// The Cart drawer app's sticky cart button is on (`cartUpsellSettings(...).sticky.enabled`,
+    /// with the app installed): React draws it, so such a page goes to Next.
+    pub fn cart_sticky_on(&self) -> bool {
+        self.has("cart-upsell") && self.settings_of("cart-upsell").and_then(|s| s.pointer("/sticky/enabled")) == Some(&Json::Bool(true))
+    }
 }
 
 /// `InboxWidget`: the chat button's look.

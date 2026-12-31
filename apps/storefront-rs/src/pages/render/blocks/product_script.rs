@@ -13,7 +13,9 @@
 //! - Add to cart (`POST /theme-actions/cart-add`: the route the page shim sends `/cart/add.js` to, called
 //!   straight so an imported shell without the drawer app does not jump to `/cart`), then the ticked Accessories add-ons
 //!   (`window.bkExtras`, product_below_script.rs), then the header's cart count from `/cart.js`
-//!   and the `commerce:cart-added` event (the cart drawer opens on it);
+//!   and the `commerce:cart-added` event with the button and variant (the shim's cart frame
+//!   opens the Cart drawer app's drawer on it; with none the shopper stays on the page, the
+//!   shim's `cartStay`; the add-to-cart animation plays from the button);
 //! - Buy it now (`POST /theme-actions/buy-now`, then its `href`);
 //! - the gallery: arrows, thumbnails, dots, zoom into the lightbox, its arrows, close;
 //! - the UPI line's "How?" sheet;
@@ -356,7 +358,7 @@ pub const SCRIPT: &str = r#"(function () {
       kState = 'added';
       klabel(btn, 'Added to cart');
       count();
-      window.dispatchEvent(new Event('commerce:cart-added'));
+      window.dispatchEvent(new CustomEvent('commerce:cart-added', { detail: { button: btn, variantId: picked && picked.id } }));
     });
   }
   function kbuy(btn) {
@@ -493,7 +495,7 @@ pub const SCRIPT: &str = r#"(function () {
       }, Promise.resolve()).then(function () {
         if (extras.length && x.taken) x.taken(refused);
         count();
-        window.dispatchEvent(new Event('commerce:cart-added'));
+        window.dispatchEvent(new CustomEvent('commerce:cart-added', { detail: { button: btn, variantId: picked && picked.id } }));
       });
     }).catch(function () {}).then(function () { busy(btn, false); });
   }
