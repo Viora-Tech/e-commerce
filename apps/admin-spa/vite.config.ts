@@ -32,6 +32,9 @@ const serverSwaps: Record<string, string> = {
   'lib/active-store-name.ts': 'server/active-store-name.ts',
   'lib/platform-access.ts': 'server/platform-access.ts',
   'app/oauth/authorize/actions.ts': 'server/oauth-consent-actions.ts',
+  // Not a server module: the router calls shared screens make (apps/admin/src/lib/navigation.ts
+  // re-exports next/navigation in the Next admin). Here they run on TanStack Router.
+  'lib/navigation.ts': 'next-navigation.ts',
 }
 
 /**
