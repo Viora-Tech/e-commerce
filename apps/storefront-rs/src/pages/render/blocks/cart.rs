@@ -13,7 +13,7 @@ use super::html::{esc, s, yes};
 use super::{block_defaults, Cx, Props, Writer};
 use crate::blocks_defaults;
 use crate::pages::render::main_product::emi;
-use crate::pages::render::main_product::html::{icon, store_money};
+use crate::pages::render::main_product::html::icon;
 use crate::pages::render::own::cart::{self as own, CartPage, PageLine};
 use serde_json::{json, Value as Json};
 
@@ -68,8 +68,10 @@ fn render(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
     }
 }
 
-fn money_of(c: &CartPage) -> impl Fn(i64) -> String + '_ {
-    move |p| store_money(p, c.money_format.as_deref())
+/// The cart's amounts as React's `Money` / `useFormatPaise` / `useFormatCart` draw them: the
+/// store's own format, or the market's currency where the page has its pricing.
+fn money_of(c: &CartPage) -> own::Money<'_> {
+    own::Money::of(c)
 }
 
 const FOCUS: &str = "outline-none focus-visible:ring-2 focus-visible:ring-(--ring) focus-visible:ring-offset-2 focus-visible:ring-offset-(--background)";
@@ -270,7 +272,7 @@ fn free_html(c: &CartPage) -> Option<String> {
     let money = money_of(c);
     let remaining = (t - c.total_paise).max(0);
     let percent = if t > 0 { (100f64).min(c.total_paise as f64 / t as f64 * 100.0) } else { 100.0 };
-    let words = if remaining > 0 { format!("Add {} more for free shipping", money(remaining)) } else { "Your order ships free".into() };
+    let words = if remaining > 0 { format!("Add {} more for free shipping", money.paise(remaining)) } else { "Your order ships free".into() };
     Some(format!(
         "<div class=\"flex w-full flex-col gap-2\" data-slot=\"free-shipping\"><p class=\"m-0 text-sm text-(--foreground)\">{}</p><div class=\"h-1.5 w-full overflow-hidden rounded-full bg-(--muted)\" role=\"progressbar\" aria-label=\"Progress towards free shipping\" aria-valuemin=\"0\" aria-valuemax=\"100\" aria-valuenow=\"{}\"><div class=\"h-full rounded-full bg-(--primary) transition-[width] duration-500 ease-(--ease-out)\" style=\"width:{}%\"></div></div></div>",
         esc(&words),
@@ -320,10 +322,10 @@ fn summary(p: &Props, c: &CartPage, out: &mut String) {
     let mut rows = format!(
         "<dl class=\"{}\" data-slot=\"cart-summary\"><div class=\"{ROW}\"><dt>Subtotal</dt><dd class=\"m-0 {value}\">{}</dd></div>",
         esc(root),
-        esc(&money(c.subtotal_paise))
+        esc(&money.cart(c.subtotal_paise, &c.lines, c.subtotal_paise))
     );
     if let Some(d) = c.discount.as_ref().filter(|d| !d.label.is_empty() && d.amount_paise > 0.0) {
-        rows.push_str(&format!("<div class=\"{ROW}\"><dt>{}</dt><dd class=\"m-0 {value}\">−<!-- -->{}</dd></div>", esc(&d.label), esc(&money(d.amount_paise as i64))));
+        rows.push_str(&format!("<div class=\"{ROW}\"><dt>{}</dt><dd class=\"m-0 {value}\">−<!-- -->{}</dd></div>", esc(&d.label), esc(&money.paise(d.amount_paise as i64))));
     }
     rows.push_str(&format!("<div class=\"{ROW}\"><dt>Shipping</dt><dd class=\"m-0 {value}\">{}</dd></div>", esc(&c.shipping_label)));
     if show_free {
@@ -331,7 +333,7 @@ fn summary(p: &Props, c: &CartPage, out: &mut String) {
             rows.push_str(&format!("<div><dt class=\"sr-only\">Progress towards free shipping</dt><dd class=\"m-0\">{bar}</dd></div>"));
         }
     }
-    rows.push_str(&format!("<div class=\"{}\"><dt>Total</dt><dd class=\"m-0\">{}</dd></div>", esc(total), esc(&money(c.total_paise))));
+    rows.push_str(&format!("<div class=\"{}\"><dt>Total</dt><dd class=\"m-0\">{}</dd></div>", esc(total), esc(&money.cart(c.total_paise, &c.lines, c.subtotal_paise))));
     if !extras {
         rows.push_str(&format!("<p class=\"{tax}\">{tax_note}</p>"));
     }
@@ -349,8 +351,8 @@ fn summary(p: &Props, c: &CartPage, out: &mut String) {
         out.push_str(&format!(
             "<p class=\"m-0 {}\"><span>Pay<!-- --> <!-- -->{}<!-- --> <!-- -->with UPI</span><span>Save<!-- --> <!-- -->{}</span></p>",
             esc(SUMMARY_UPI),
-            esc(&money(u.total_paise)),
-            esc(&money(u.save_paise))
+            esc(&money.paise(u.total_paise)),
+            esc(&money.paise(u.save_paise))
         ));
     }
     if let (true, Some(e)) = (show_emi, c.emi.as_ref()) {
@@ -437,7 +439,7 @@ fn checkout(p: &Props, c: &CartPage, out: &mut String) {
     if phone_bar {
         out.push_str(&format!(
             "<div class=\"cart-checkout-bar border-t-(--border)! bg-(--background)! text-(--foreground)!\" data-chat-tuck=\"\" data-slot=\"checkout-bar\"><div class=\"flex min-w-0 flex-col\"><span class=\"text-xs text-(--muted-foreground)\">Total</span><span class=\"font-bold whitespace-nowrap\">{}</span></div>{}</div>",
-            esc(&money_of(c)(c.total_paise)),
+            esc(&money_of(c).cart(c.total_paise, &c.lines, c.subtotal_paise)),
             checkout_link(raised, "min-w-0 flex-1", &words)
         ));
     }

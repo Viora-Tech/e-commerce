@@ -23,7 +23,13 @@
  * Rust's `emi::cart_config` gives); the view's `emi` is `emiOfferFor` of the config it stands
  * for at the cart's total, as `blocksCartView` does with `storeKeptEmi`. Static plans only: no
  * provider is ever called.
+ *
+ * Market cases (`market-*`) draw the carts inside a market with its own pricing
+ * (`MoneyFormatProvider pricing`), as `gen_cart_page.tsx` does: the store's template for the
+ * carts with every kind of amount in each pricing, and the summary with all its parts and the
+ * phone bar for every cart in a few pricings.
  */
+import type { MarketPricing } from '@commerce/money'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { resolveAllData } from '@puckeditor/core'
 import { createElement } from 'react'
@@ -86,6 +92,8 @@ type RsCart = {
   abroad: boolean
   priceNote: string
   moneyFormat: string | null
+  /** The page's market pricing (`own::cart::CartPage.pricing`); none for rupees. */
+  pricing?: MarketPricing | null
 }
 
 /** `lineThumb`: the WebP copy at least 360 wide (the widest when none is), else the picture. */
@@ -472,6 +480,61 @@ cases.push({
   emi: emiOf([SNAP]),
 })
 
+// Markets with their own pricing (the same as `gen_cart_page.tsx`'s).
+const v = (k: number) => `0190a1b2-1111-7000-8000-00000000000${k}`
+const PRICINGS: MarketPricing[] = [
+  { currency: 'AED', rate: 0.04412, adjustmentBp: 0, rounding: 'none' },
+  { currency: 'USD', rate: 0.01198, adjustmentBp: 500, rounding: 'x99' },
+  { currency: 'JPY', rate: 1.7731, adjustmentBp: 0, rounding: 'whole' },
+  { currency: 'JPY', rate: 1.7731, adjustmentBp: 250, rounding: 'x99' },
+  { currency: 'KWD', rate: 0.003689, adjustmentBp: -150, rounding: 'none' },
+  { currency: 'BHD', rate: 0.004511, adjustmentBp: 0, rounding: 'x99' },
+  { currency: 'EUR', rate: 0.01102, adjustmentBp: -250, rounding: 'whole' },
+  { currency: 'CHF', rate: 0.0105, adjustmentBp: 0, rounding: 'none' },
+  { currency: 'ZAR', rate: 0.2154, adjustmentBp: 1200, rounding: 'none' },
+  { currency: 'GBP', rate: 0.00945, adjustmentBp: 0, rounding: 'none', fixedMinor: { [v(1)]: 3499 }, compareAtFixedMinor: { [v(1)]: 3999 }, hideCompareAt: true },
+  { currency: 'USD', rate: 0.01198, adjustmentBp: 0, rounding: 'x99', fixedMinor: { [v(2)]: 1500, [v(3)]: 899, [v(5)]: 4250 } },
+  { currency: 'INR', rate: 1, adjustmentBp: 1000, rounding: 'none' },
+  { currency: 'XYZ', rate: 2, adjustmentBp: 0, rounding: 'none' },
+]
+const marketItems: [string, Record<string, unknown>][] = [
+  ['summary-large-all', one('BlocksCartSummary', { look: 'large', showCode: true, showFree: true, showUpi: true, showEmi: true })],
+  ['checkout-plain-bar', one('BlocksCheckoutButton', { phoneBar: true })],
+]
+PRICINGS.forEach((pricing, pi) => {
+  CARTS.forEach((c, i) => {
+    const cart = { ...c, pricing }
+    // The store's template for the carts with every kind of amount (free shipping and UPI,
+    // breaks and a nudge, gifts and add-ons, a percent break, pre-orders with a break).
+    if ([1, 2, 3, 7, 9].includes(i)) {
+      tpl.forEach((s, j) => cases.push({ name: `market-${pi}-template-${i}-${j}`, item: s, cart }))
+    }
+    if (pi === 1 || pi === 4 || pi === 9 || pi === 10) {
+      for (const [name, item] of marketItems) cases.push({ name: `market-${pi}-${name}-${i}`, item, cart })
+    }
+  })
+})
+// A catalog's fixed prices pulling the total's shift below zero.
+cases.push({
+  name: 'market-shift-below-zero-template',
+  item: tpl[0] as Record<string, unknown>,
+  cart: base({
+    lines: [line(1, { quantity: 2 }), line(2)],
+    discount: { label: 'BIG', code: 'BIG', amountPaise: 900000, freeShipping: false, codeRejected: null },
+    totalPaise: 149700,
+    freeShippingPaise: 499900,
+    upi: { totalPaise: 146700, savePaise: 3000 },
+    pricing: { currency: 'GBP', rate: 0.00945, adjustmentBp: 0, rounding: 'none', fixedMinor: { [v(1)]: 100 } },
+  }),
+})
+// The EMI line stays in rupees in a market.
+for (const total of [199900, 649900]) {
+  for (const pricing of [PRICINGS[0], PRICINGS[2], PRICINGS[9]]) {
+    const cart = base({ lines: [line(1, { unitPaise: total, listPaise: total })], upi: { totalPaise: total - 5000, savePaise: 5000 }, pricing })
+    cases.push({ name: `market-emi-${pricing?.currency}-${total}-summary`, item: marketItems[0]?.[1] as Record<string, unknown>, cart, emi: emiOf([RZP, SNAP, VEL, CF]) })
+  }
+}
+
 async function draw(
   item: Record<string, unknown>,
   cart: RsCart,
@@ -487,7 +550,8 @@ async function draw(
   const puck = { metadata, isEditing: false, renderDropZone: () => null, dragRef: null }
   const data = await resolveAllData({ root: { props: {} }, content: [item] } as never, config as never, metadata)
   const resolved = (data as { content: Record<string, unknown>[] }).content[0] as never
-  return renderToString(createElement(MoneyFormatProvider, { format: cart.moneyFormat }, renderBlock(resolved, components, puck) as never))
+  const provider = { format: cart.moneyFormat, pricing: cart.pricing ?? null }
+  return renderToString(createElement(MoneyFormatProvider, provider, renderBlock(resolved, components, puck) as never))
 }
 
 const results = []

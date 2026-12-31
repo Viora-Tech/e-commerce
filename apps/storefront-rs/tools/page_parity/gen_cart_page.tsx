@@ -20,7 +20,13 @@
  *     <this file> > <dir>/gen-cart-page.tsx
  *   cd <dir> && bun --no-env-file gen-cart-page.tsx <cart_cases.json> <delivery_cases.json> \
  *     apps/storefront-rs/src/pages/render/generated
+ *
+ * Market cases (`pricing`) draw the same carts inside a market with its own pricing
+ * (`MoneyFormatProvider pricing`): currencies with 0, 2 and 3 decimals and odd separators, each
+ * rounding rule, adjustments, a catalog's fixed prices (with a sum the shift takes below zero),
+ * rupees with an adjustment and a currency code @commerce/money does not know.
  */
+import type { MarketPricing } from '@commerce/money'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createElement } from 'react'
@@ -83,6 +89,8 @@ type RsCart = {
   abroad: boolean
   priceNote: string
   moneyFormat: string | null
+  /** The page's market pricing (`own::cart::CartPage.pricing`); none for rupees. */
+  pricing?: MarketPricing | null
 }
 
 /** The app's config a `PlainEmi` stands for (`plainEmiOf` read backwards). */
@@ -411,11 +419,55 @@ EMI_CASES.push([
   emiOf([SNAP]),
 ])
 
+// Markets with their own pricing: each cart above in each, then a few EMI carts (the EMI line
+// stays in rupees) and a cart whose fixed prices pull the total's shift below zero.
+const v = (n: number) => `0190a1b2-1111-7000-8000-00000000000${n}`
+const PRICINGS: MarketPricing[] = [
+  { currency: 'AED', rate: 0.04412, adjustmentBp: 0, rounding: 'none' },
+  { currency: 'USD', rate: 0.01198, adjustmentBp: 500, rounding: 'x99' },
+  { currency: 'JPY', rate: 1.7731, adjustmentBp: 0, rounding: 'whole' },
+  { currency: 'JPY', rate: 1.7731, adjustmentBp: 250, rounding: 'x99' },
+  { currency: 'KWD', rate: 0.003689, adjustmentBp: -150, rounding: 'none' },
+  { currency: 'BHD', rate: 0.004511, adjustmentBp: 0, rounding: 'x99' },
+  { currency: 'EUR', rate: 0.01102, adjustmentBp: -250, rounding: 'whole' },
+  { currency: 'CHF', rate: 0.0105, adjustmentBp: 0, rounding: 'none' },
+  { currency: 'ZAR', rate: 0.2154, adjustmentBp: 1200, rounding: 'none' },
+  { currency: 'GBP', rate: 0.00945, adjustmentBp: 0, rounding: 'none', fixedMinor: { [v(1)]: 3499 }, compareAtFixedMinor: { [v(1)]: 3999 }, hideCompareAt: true },
+  { currency: 'USD', rate: 0.01198, adjustmentBp: 0, rounding: 'x99', fixedMinor: { [v(2)]: 1500, [v(3)]: 899, [v(5)]: 4250 } },
+  { currency: 'INR', rate: 1, adjustmentBp: 1000, rounding: 'none' },
+  { currency: 'XYZ', rate: 2, adjustmentBp: 0, rounding: 'none' },
+]
+const MARKET_CASES: RsCart[] = PRICINGS.flatMap((pricing) => CASES.map((c) => ({ ...c, pricing })))
+MARKET_CASES.push(
+  base({
+    lines: [line(1, { quantity: 2 }), line(2)],
+    discount: { label: 'BIG', code: 'BIG', amountPaise: 900000, freeShipping: false, codeRejected: null },
+    totalPaise: 149700,
+    freeShippingPaise: 499900,
+    upi: { totalPaise: 146700, savePaise: 3000 },
+    pricing: { currency: 'GBP', rate: 0.00945, adjustmentBp: 0, rounding: 'none', fixedMinor: { [v(1)]: 100 } },
+  }),
+)
+const MARKET_EMI: [RsCart, PlainEmi][] = [199900, 649900].flatMap((total) =>
+  [PRICINGS[0], PRICINGS[2], PRICINGS[9]].map((pricing): [RsCart, PlainEmi] => [
+    base({ lines: [line(1, { unitPaise: total, listPaise: total })], upi: { totalPaise: total - 5000, savePaise: 5000 }, pricing }),
+    emiOf([RZP, SNAP, VEL, CF]),
+  ]),
+)
+
 const draw = (c: RsCart, emi: PlainEmi | null) =>
-  renderToString(createElement(MoneyFormatProvider, { format: c.moneyFormat }, createElement(CartContentsView, toProps(c, emi) as never)))
+  renderToString(
+    createElement(
+      MoneyFormatProvider,
+      { format: c.moneyFormat, pricing: c.pricing ?? null },
+      createElement(CartContentsView, toProps(c, emi) as never),
+    ),
+  )
 const cartCases = [
   ...CASES.map((c) => ({ input: c, html: draw(c, null) })),
   ...EMI_CASES.map(([c, emi]) => ({ input: c, emi, html: draw(c, emi) })),
+  ...MARKET_CASES.map((c) => ({ input: c, html: draw(c, null) })),
+  ...MARKET_EMI.map(([c, emi]) => ({ input: c, emi, html: draw(c, emi) })),
 ]
 writeFileSync(cartOut, `${JSON.stringify(cartCases, null, 1)}\n`)
 

@@ -19,9 +19,11 @@
 //!   `emi::line`, is drawn on both pages);
 //!   `cart:emi-staff`: Velocity on its Sandbox keys (React shows it to staff only).
 //! - `cart:discount`: the discount view's own fallback (`cartDiscountView` parts not ported).
-//! - `cart:market`: a market that prices in its own currency (React converts every amount).
-//!   A subfolder market in rupees keeps "Continue shopping" in the market; a country abroad
-//!   draws React's abroad cart (no UPI or EMI, the abroad ways to pay, no free shipping hint).
+//! - Markets: a subfolder market in rupees keeps "Continue shopping" in the market; a country
+//!   abroad draws React's abroad cart (no UPI or EMI, the abroad ways to pay, no free shipping
+//!   hint). A market with its own pricing (`MarketPricing`: another currency, or rupees with an
+//!   adjustment) draws every amount as React's `useFormatPaise` / `useFormatCart` do (`Money`).
+//!   `cart:market` is left only for a currency the money writer cannot word as Node does.
 //! - `cart:settings`: Theme settings → Cart in a shape the theme schema would refuse.
 use super::super::main_product::html::{esc, icon, store_money};
 use crate::pages::data::db::Tx;
@@ -177,10 +179,22 @@ pub struct CartPage {
     pub abroad: bool,
     pub price_note: String,
     pub money_format: Option<String>,
+    /// The page's market pricing (`MarketPricingContext`): every amount converts. None: rupees in
+    /// the store's own format.
+    #[serde(default, deserialize_with = "pricing_json")]
+    pub pricing: Option<Pricing>,
     /// The EMI & pay later app's data for the line under the total (`storeKeptEmi`), where the
     /// page shows one; `emi::line` draws it for `total_paise` (nothing below the app's minimum).
     #[serde(skip)]
     pub emi: Option<super::super::main_product::emi::Emi>,
+}
+
+type Pricing = crate::pages::data::pricing::MarketPricing;
+
+/// `MarketPricing` as the generated cases write it (variant ids as keys).
+fn pricing_json<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Pricing>, D::Error> {
+    let p: Option<super::super::main_product::PricingJson> = Option::deserialize(d)?;
+    Ok(p.map(|p| p.pricing()))
 }
 
 /// What `load` reads from the request beside the cart.
@@ -191,8 +205,8 @@ pub struct LoadCtx<'a> {
     pub locale: Option<&'a str>,
     pub country: Option<&'a str>,
     pub prefix: Option<&'a str>,
-    /// The page prices in a market's currency.
-    pub market_pricing: bool,
+    /// The page's market pricing (`requestMarketPricing`), None for rupees.
+    pub pricing: Option<&'a Pricing>,
     pub installed: &'a [String],
     pub theme_settings: &'a Json,
     /// The signed-in shopper's email (`Some(None)` signed in without one), None for a guest.
@@ -285,7 +299,7 @@ fn adjustment(total: i64, kind: &str, value: f64) -> i64 {
 
 /// What the page shows for the cookie's open cart with lines, or why Next draws it.
 pub async fn load(tx: &Tx<'_>, cart: Uuid, c: &LoadCtx<'_>) -> Result<Result<CartPage, &'static str>, AnyErr> {
-    if c.market_pricing {
+    if c.pricing.is_some_and(|p| !super::super::main_product::html::market_money_known(p)) {
         return Ok(Err("cart:market"));
     }
     // `isAbroad(country ?? 'IN')`.
@@ -466,6 +480,7 @@ pub async fn load(tx: &Tx<'_>, cart: Uuid, c: &LoadCtx<'_>) -> Result<Result<Car
         abroad,
         price_note: if c.locale == Some("hi") { PRICE_CHANGED_HI } else { PRICE_CHANGED }.into(),
         money_format: c.money_format.map(String::from),
+        pricing: c.pricing.cloned(),
         emi,
     }))
 }
@@ -646,6 +661,66 @@ fn error_text(reason: &str) -> &'static str {
     ERRORS.iter().find(|(k, _)| *k == reason).map_or(ERRORS[0].1, |(_, v)| v)
 }
 
+/// How the cart's amounts read: in a market with its own pricing, @commerce/money's
+/// `formatPresentment` (`useFormatPaise`), `formatPresentmentLine` and `formatPresentmentCart`
+/// (`useFormatCart`, where a catalog's fixed unit prices decide the lines and the sums built on
+/// the subtotal); else the store's own format (`formatStoreMoney`).
+pub(crate) struct Money<'a> {
+    format: Option<&'a str>,
+    pricing: Option<&'a Pricing>,
+}
+
+impl<'a> Money<'a> {
+    pub(crate) fn of(c: &'a CartPage) -> Self {
+        Money { format: c.money_format.as_deref(), pricing: c.pricing.as_ref() }
+    }
+
+    /// `useFormatPaise()(paise)`: no variant, so no fixed price.
+    pub(crate) fn paise(&self, paise: i64) -> String {
+        match self.pricing {
+            Some(p) => super::super::main_product::html::format_presentment(paise, p, None),
+            None => store_money(paise, self.format),
+        }
+    }
+
+    /// `useFormatCart().line(line)`.
+    pub(crate) fn line(&self, l: &PageLine) -> String {
+        let Some(p) = self.pricing else { return store_money(l.line_paise(), self.format) };
+        if !crate::pages::data::pricing::is_currency(&p.currency) || fixed_of(l, p).is_none() {
+            return super::super::main_product::html::format_presentment(l.line_paise(), p, None);
+        }
+        super::super::main_product::html::format_currency(line_minor(l, p), &p.currency)
+    }
+
+    /// `useFormatCart().cart(paise, lines, subtotalPaise)`.
+    pub(crate) fn cart(&self, paise: i64, lines: &[PageLine], subtotal: i64) -> String {
+        use crate::pages::data::pricing::{is_currency, presentment_minor};
+        let Some(p) = self.pricing else { return store_money(paise, self.format) };
+        if !is_currency(&p.currency) || !lines.iter().any(|l| fixed_of(l, p).is_some()) {
+            return super::super::main_product::html::format_presentment(paise, p, None);
+        }
+        // `presentmentCartMinor`: the lines added up, the amount moved by as much as the subtotal.
+        let sum: i64 = lines.iter().map(|l| line_minor(l, p)).sum();
+        let shift = sum - presentment_minor(subtotal, p, None);
+        let minor = (presentment_minor(paise, p, None) + shift).max(0);
+        super::super::main_product::html::format_currency(minor, &p.currency)
+    }
+}
+
+/// `hasFixedPrice`: the line's variant id when the market's catalog fixes its price.
+fn fixed_of(l: &PageLine, p: &Pricing) -> Option<Uuid> {
+    Uuid::parse_str(&l.variant).ok().filter(|v| p.fixed_minor.contains_key(v))
+}
+
+/// `presentmentLineMinor`: the fixed unit price × quantity, else the line converted.
+fn line_minor(l: &PageLine, p: &Pricing) -> i64 {
+    use crate::pages::data::pricing::presentment_minor;
+    match fixed_of(l, p) {
+        Some(v) => presentment_minor(l.unit_paise, p, Some(v)) * l.quantity,
+        None => presentment_minor(l.line_paise(), p, None),
+    }
+}
+
 /// A JavaScript number as `String(n)` writes it.
 pub(crate) fn js_num(n: f64) -> String {
     super::num(n)
@@ -680,7 +755,7 @@ fn quantity_input(value: i64, max: i64) -> String {
 }
 
 /// `CartBreak` part `chip` (None draws nothing).
-pub(crate) fn break_chip(l: &PageLine, tier: Option<&Break>, money: &dyn Fn(i64) -> String) -> String {
+pub(crate) fn break_chip(l: &PageLine, tier: Option<&Break>, money: &Money<'_>) -> String {
     if let Some(kind) = l.extra.as_deref() {
         let gift = kind == "gift";
         return format!(
@@ -691,38 +766,38 @@ pub(crate) fn break_chip(l: &PageLine, tier: Option<&Break>, money: &dyn Fn(i64)
     }
     let Some(t) = tier else { return String::new() };
     let saved = match t.percent {
-        None => money(t.group_saved_paise as i64),
+        None => money.paise(t.group_saved_paise as i64),
         Some(p) => format!("{}%", js_num(p)),
     };
     format!("<span class=\"{CHIP} {CHIP_SAVE}\">{} items · Save {}</span>", js_num(t.items), esc(&saved))
 }
 
 /// `CartBreak` part `total`.
-pub(crate) fn break_total(l: &PageLine, tier: Option<&Break>, money: &dyn Fn(i64) -> String) -> String {
+pub(crate) fn break_total(l: &PageLine, tier: Option<&Break>, money: &Money<'_>) -> String {
     if let Some(kind) = l.extra.as_deref() {
         let gift = kind == "gift";
         let usual = l.list_paise * l.quantity;
         return format!(
             "<span class=\"flex flex-col items-end gap-0.5\"><span{}>{}</span>{}</span>",
             if gift { " class=\"uppercase\"" } else { "" },
-            if gift { "Free".to_string() } else { esc(&money(l.line_paise())) },
-            if usual > l.line_paise() { format!("{STRUCK}{}</s>", esc(&money(usual))) } else { String::new() }
+            if gift { "Free".to_string() } else { esc(&money.line(l)) },
+            if usual > l.line_paise() { format!("{STRUCK}{}</s>", esc(&money.paise(usual))) } else { String::new() }
         );
     }
     match tier {
-        None => esc(&money(l.line_paise())),
+        None => esc(&money.line(l)),
         Some(t) => format!(
             "<span class=\"flex flex-col items-end gap-0.5\"><span>{}</span>{STRUCK}{}</s></span>",
-            esc(&money(l.line_paise() - t.saved_paise as i64)),
-            esc(&money(l.line_paise()))
+            esc(&money.cart(l.line_paise() - t.saved_paise as i64, std::slice::from_ref(l), l.line_paise())),
+            esc(&money.line(l))
         ),
     }
 }
 
 /// `CartBreakNudge` with `mb-4!`.
-pub(crate) fn nudge_html(n: Option<&Nudge>, money: &dyn Fn(i64) -> String) -> String {
+pub(crate) fn nudge_html(n: Option<&Nudge>, money: &Money<'_>) -> String {
     let Some(n) = n else { return String::new() };
-    let amount = money(n.amount_paise as i64);
+    let amount = money.paise(n.amount_paise as i64);
     let product = n.product.as_deref().map(|p| format!(" {p}")).unwrap_or_default();
     let text = if n.needed < 1.0 {
         String::new()
@@ -771,8 +846,7 @@ const NOTE_ID: &str = "_R_aj_";
 
 /// `CartContentsView`: the section once the cart has lines.
 pub fn html(c: &CartPage) -> String {
-    let fmt = c.money_format.as_deref();
-    let money = |p: i64| store_money(p, fmt);
+    let money = Money::of(c);
     let d = c.discount.as_ref();
     let count: i64 = c.lines.iter().map(|l| l.quantity).sum();
     let mut out = String::with_capacity(8192);
@@ -830,31 +904,31 @@ pub fn html(c: &CartPage) -> String {
     }
     out.push_str("</ul></div><aside class=\"cart-layout__summary\"><div class=\"cart-summary\"><h2 class=\"cart-summary__heading\">Order summary</h2>");
     out.push_str(&discount_field(d));
-    out.push_str(&format!("<div class=\"cart-summary__row\"><span>Subtotal</span><span>{}</span></div>", esc(&money(c.subtotal_paise))));
+    out.push_str(&format!("<div class=\"cart-summary__row\"><span>Subtotal</span><span>{}</span></div>", esc(&money.cart(c.subtotal_paise, &c.lines, c.subtotal_paise))));
     if let Some(d) = d.filter(|d| !d.label.is_empty() && d.amount_paise > 0.0) {
         out.push_str(&format!(
             "<div class=\"cart-summary__row cart-summary__row--discount\"><span>{}</span><span>−<!-- -->{}</span></div>",
             esc(&d.label),
-            esc(&money(d.amount_paise as i64))
+            esc(&money.paise(d.amount_paise as i64))
         ));
     }
     out.push_str(&format!("<div class=\"cart-summary__row\"><span>Shipping</span><span>{}</span></div>", esc(&c.shipping_label)));
     if let Some(t) = c.free_shipping_paise {
         let remaining = (t - c.total_paise).max(0);
         let percent = if t > 0 { (100f64).min(c.total_paise as f64 / t as f64 * 100.0) } else { 100.0 };
-        let text = if remaining > 0 { format!("Add {} more for free shipping", money(remaining)) } else { "Your order ships free".into() };
+        let text = if remaining > 0 { format!("Add {} more for free shipping", money.paise(remaining)) } else { "Your order ships free".into() };
         out.push_str(&format!(
             "<div class=\"free-shipping\"><p class=\"free-shipping__text text-small\">{}</p><progress class=\"free-shipping__bar\" max=\"100\" value=\"{}\" aria-label=\"Progress towards free shipping\"></progress></div>",
             esc(&text),
             js_num(percent)
         ));
     }
-    out.push_str(&format!("<div class=\"cart-summary__row cart-summary__row--total\"><span>Total</span><span>{}</span></div>", esc(&money(c.total_paise))));
+    out.push_str(&format!("<div class=\"cart-summary__row cart-summary__row--total\"><span>Total</span><span>{}</span></div>", esc(&money.cart(c.total_paise, &c.lines, c.subtotal_paise))));
     if let Some(u) = &c.upi {
         out.push_str(&format!(
             "<div class=\"cart-summary__upi\"><span>Pay<!-- --> <!-- -->{}<!-- --> <!-- -->with UPI</span><span class=\"cart-summary__upi-save\">Save<!-- --> <!-- -->{}</span></div>",
-            esc(&money(u.total_paise)),
-            esc(&money(u.save_paise))
+            esc(&money.paise(u.total_paise)),
+            esc(&money.paise(u.save_paise))
         ));
     }
     // `EmiOffersBlock layout="line"` for the total, as the Blocks summary draws it.
@@ -876,7 +950,7 @@ pub fn html(c: &CartPage) -> String {
     }
     out.push_str(&format!(
         "</ul></div></aside></div><div class=\"cart-checkout-bar\" data-chat-tuck=\"\"><div class=\"cart-checkout-bar__total\"><span class=\"cart-checkout-bar__label\">Total</span><span class=\"cart-checkout-bar__amount\">{}</span></div><a href=\"/checkout/start\" class=\"btn btn--primary cart-checkout-bar__button\">Check out{arrow}</a></div></section>",
-        esc(&money(c.total_paise))
+        esc(&money.cart(c.total_paise, &c.lines, c.subtotal_paise))
     ));
     out
 }
