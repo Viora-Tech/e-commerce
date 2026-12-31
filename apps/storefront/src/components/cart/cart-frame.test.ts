@@ -38,6 +38,7 @@ const line = {
   handle: 'glass-pad',
   quantity: 1,
   priceText: 'Rs. 2,499',
+  variantTitle: 'Large',
 }
 
 it("turns the page's adding and failed messages into the drawer's events", () => {
@@ -46,7 +47,7 @@ it("turns the page's adding and failed messages into the drawer's events", () =>
   expect(heard).toEqual([
     {
       type: 'commerce:cart-adding',
-      detail: { ...line, variantTitle: null, linePaise: null },
+      detail: { ...line, linePaise: null },
     },
     { type: 'commerce:cart-add-failed', detail: { variantId: 'v9', error: 'Sold out' } },
   ])
