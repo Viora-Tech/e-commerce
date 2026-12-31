@@ -1,13 +1,13 @@
 'use client'
 
 import { permissions } from '@commerce/core/permissions'
-import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { orderDetailContent } from '@/data/order-detail'
 import { useCopy } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 /**

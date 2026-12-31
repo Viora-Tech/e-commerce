@@ -1,7 +1,6 @@
 'use client'
 
 import { Truck } from '@commerce/ui/icons'
-import { useRouter } from 'next/navigation'
 import { createElement, useState } from 'react'
 import { toast } from 'sonner'
 import { appIcon } from '@/apps/app-icons'
@@ -25,6 +24,7 @@ import type { ActionItem } from '@/components/layout/action-menu'
 import { orderAppActionsContent } from '@/data/order-app-actions'
 import { useCopy, useLocale } from '@/hooks/use-copy'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 import { useOrderAppStates } from './use-order-app-states'
 
 /** An app logo at a menu icon's size (1rem), its glyph or image scaled inside. */

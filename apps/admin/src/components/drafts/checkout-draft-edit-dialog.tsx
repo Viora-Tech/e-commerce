@@ -1,11 +1,11 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import { checkoutDraftEditContent } from '@/data/checkout-draft-edit'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
+import { useRouter } from '@/lib/navigation'
 import { takeOverRefusal } from './checkout-draft-take-over'
 
 type CheckoutDraftEditDialogProps = {

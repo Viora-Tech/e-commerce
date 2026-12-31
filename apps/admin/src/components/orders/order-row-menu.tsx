@@ -6,7 +6,6 @@ import {
   orderDeletable,
 } from '@commerce/core/order-edit-rules'
 import { permissions } from '@commerce/core/permissions'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import RunAutomationDialog from '@/components/automations/records/run-automation-dialog'
@@ -30,6 +29,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 import { ORDER_MENU_CLASS, orderActionItems } from '@/lib/order-action-menu'
 import {
   canRemindToPay,

@@ -1,8 +1,8 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { api } from '@/lib/api-client'
+import { useRouter } from '@/lib/navigation'
 
 type MarkDraftSeenProps = { id: string }
 

@@ -1,12 +1,12 @@
 'use client'
 
 import { Pencil } from '@commerce/ui/icons'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import CopyButton from '@/components/fields/copy-button'
 import DataCard from '@/components/layout/data-card'
 import { orderDetailContent } from '@/data/order-detail'
 import { useCopy } from '@/hooks/use-copy'
+import { useRouter } from '@/lib/navigation'
 import { phoneForDisplay } from '@/lib/phone-display'
 import EditOrderContactDialog from './edit-order-contact-dialog'
 import { addressLines, orderPhone, recipientName } from './order-address'

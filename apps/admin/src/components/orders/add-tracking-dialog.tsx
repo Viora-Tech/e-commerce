@@ -1,7 +1,6 @@
 'use client'
 
 import { Switch } from '@commerce/ui/shadcn/switch'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import FormDialog from '@/components/layout/form-dialog'
@@ -11,6 +10,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { awbClash } from '@/lib/awb-clash'
+import { useRouter } from '@/lib/navigation'
 import type { OrderDetail } from './order-detail-types'
 import TrackingFields, {
   EMPTY_TRACKING,
