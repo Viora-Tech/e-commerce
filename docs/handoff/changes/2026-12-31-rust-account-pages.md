@@ -30,7 +30,7 @@ name `account`.
   `$ACTION_ID_…`). Rust's posts to the new `POST /theme-actions/sign-out`
   (`app/-s/[storeId]/theme-actions/[action]/route.ts`): only from this host (`Origin` must match),
   revokes the session, clears `wc_customer` and `wc_staff_as`, `revalidatePath('/', 'layout')`,
-  then 303 to `/`. This is the one place the HTML differs from React's on purpose.
+  then 303 to `/`. The HTML differs from React's on purpose here and at Buy again (below).
 - Proxy: `isRustPage('/account', kinds)` is true when `kinds` has `account` (exact path; not
   `/account/`, not the sub-pages). Route tests in `lib/storefront-rs/route.test.ts`.
 
