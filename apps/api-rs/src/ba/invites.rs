@@ -97,9 +97,10 @@ pub async fn staff_invite(ctx: &Ctx<'_>, i: &In) -> R<V> {
             return Err(Out::Err(RpcError::new("FORBIDDEN", 403, "You cannot invite someone to a role with more access than yours")));
         }
     }
-    // staffSeats (ensureStorePlan writes when the row is missing: TS does that).
+    // staffSeats (`ensureStorePlan`: the trial row when missing).
+    crate::procs::store_plan_row::ensure(ctx).await?;
     let Some(plan) = query_opt_c(ctx, r#"select "plan", "unlimited" from "store_plan" where "store_plan"."store_id" = $1"#, &[&sid]).await? else {
-        return Err(fb("no store_plan row yet (TS creates it)"));
+        return Err(fb("store_plan missing after ensureStorePlan (TS throws)"));
     };
     let (plan_id, unlimited): (String, bool) = (plan.get(0), plan.get(1));
     let limit = if unlimited { None } else { Some(plan_staff(&plan_id).ok_or_else(|| fb("unknown plan"))?) };

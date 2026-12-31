@@ -41,12 +41,20 @@ browser / phone ──POST /api/rpc/... or /api/rpc/__batch__──▶ admin rou
   in-process call as before.
 - Rust validates the cookie (or the phone's `kmm_at_` token) and the member's permissions itself;
   the admin forwards only `cookie`, `authorization`, `user-agent` and the IP headers.
-- Rust falls back whenever TS would do something it does not: refresh a session, heal a
-  membership, queue a change for approval, refuse an input with a Zod error, a procedure not
-  ported. So the answer the merchant sees is always what TS would give, or TS's own.
+- Rust falls back whenever TS would do something it does not: heal a membership, queue a change
+  for approval, refuse an input with a Zod error, a procedure not ported. (Session refresh, the
+  expired-session delete and the phone's `last_used_at` bump are done in Rust since 31 Dec.) So the answer the merchant sees is always what TS would give, or TS's own.
 - Writes Rust takes write the same outbox events and `store_activity` row as TS.
 - Phone app: already calls `/api/rpc` over HTTP with `Authorization: Bearer kmm_at_…`, so it goes
   through the same hook with no app change.
+
+## The Inbox live stream
+
+api-rs also answers `GET /api/inbox/stream` (`procs/inbox_stream.rs`, same SSE frames, auth,
+`Last-Event-ID` replay and 20 s ping as the admin route). It is not an oRPC call, so the
+interceptor above never sends it there: it stays on the admin until a path rule (Traefik, or a
+forward in `app/api/inbox/stream/route.ts`) sends it to api-rs. A hand-back there answers
+`503 poll`, so the browser polls `inbox.sync` instead.
 
 ## What it does not cover yet
 

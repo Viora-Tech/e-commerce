@@ -494,6 +494,8 @@ async fn main() {
             "/api/rpc/purchaseDocuments/upload",
             post(rpc_upload).layer(axum::extract::DefaultBodyLimit::max(17 * 1024 * 1024)),
         )
+        // The admin Inbox's live stream (SSE), like `app/api/inbox/stream/route.ts`. Off until routed.
+        .route("/api/inbox/stream", get(procs::inbox_stream::serve))
         // Merchant sign-in (Better Auth compatible), `src/ba`; unported paths answer 501 fallback.
         .route("/api/auth/{*rest}", get(ba::handle).post(ba::handle))
         // The admin's plain Next routes, each off until its group is in API_RS_ROUTES (next_routes).

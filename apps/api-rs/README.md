@@ -27,8 +27,10 @@ calls it unless the admin's `API_RS_URL` and `API_RS_PATHS` are set (see `docs/p
    its Zod schema (trim, max, enums, defaults); anything Zod would refuse → fallback, so TS
    answers with its own validation error.
 3. Who: `src/auth.rs`, like `procedures/base.ts` — the phone app's `Bearer kmm_at_…`, else Better
-   Auth's signed session cookie checked against `session`/`user`. Where TS would write (refresh a
-   session older than a day, delete an expired one, bump a phone's `last_used_at`) → fallback.
+   Auth's signed session cookie checked against `session`/`user`. Better Auth's own writes are
+   repeated (31 Dec, with `ADMIN_URL` set): an expired session is deleted (then 401), one older
+   than a day is extended (unless `dont_remember` or a valid cookie cache would answer first),
+   and a phone's `last_used_at` is bumped every 5 minutes.
 4. Store: `src/scope.rs`, like `procedures/store.ts` — membership, `store_member` + role grants,
    the same `FORBIDDEN` / `no_store` errors. A member with no `store_member` row (TS heals it by
    writing) → fallback. A change whose permission the role ticks "Needs approval" → fallback

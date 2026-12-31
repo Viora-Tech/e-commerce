@@ -6,7 +6,7 @@
 use super::kit::{self, id};
 use super::kit_batch8::{coerce_date, day_key_ist, ist_only, js_round, ms, ties};
 use super::tables::{BACK_IN_STOCK_SIGNUP, BUG_REPORT, COMPANY, INVOICE, PIXEL_CONNECTION, PIXEL_EVENT_LOG};
-use super::zparse::{parse_or, safe_parse};
+use super::zparse::parse_or;
 use super::{query_c, query_opt_c, In, R};
 use crate::rpc::{Out, RpcError, V};
 use crate::{konst, zprog, Ctx};
@@ -1042,21 +1042,9 @@ pub async fn approvals_counts(ctx: &Ctx<'_>, _i: In) -> R<V> {
 
 // ---- GST documents of one order (api routers/gst-invoices.ts forOrder) -------------------
 
-/// `loadSettings` (plugin-gst-invoices issue.ts) for a store that saved its settings; one that
-/// never did (defaults drawn from the store row) hands back.
+/// `loadSettings` (`invoice_load.rs`): saved, or the defaults built from the store row.
 async fn invoice_settings(ctx: &Ctx<'_>) -> R<Value> {
-    let store = &ctx.scope.member.store_id;
-    let Some(row) = query_opt_c(ctx, r#"select "settings" from "invoice_settings" where "store_id" = $1"#, &[store]).await? else {
-        return Err(hand_back("no saved invoice settings: defaults come from the store row"));
-    };
-    let raw: Value = row.get::<_, Option<Value>>(0).unwrap_or(Value::Null);
-    let raw = if raw.is_null() { json!({}) } else { raw };
-    let prog = zprog!("invoice_settings");
-    match safe_parse(prog, &raw) {
-        Ok(Some(v)) => Ok(v),
-        Ok(None) => safe_parse(prog, &json!({})).map_err(hand_back)?.ok_or_else(|| hand_back("default settings")),
-        Err(why) => Err(hand_back(why)),
-    }
+    super::invoice_load::load(ctx).await
 }
 
 /// `gstInvoices.forOrder`: the order's documents, delivery challans, refunds and which document

@@ -21,7 +21,7 @@ use super::{exec_c, query_c, query_opt_c, In, Out, R};
 use crate::rpc::{RpcError, V};
 use crate::{konst, zprog, Ctx};
 use chrono::{DateTime, Duration, TimeZone, Utc};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 const BRAND: &str = "Koomerce";
 
@@ -157,15 +157,9 @@ pub async fn gst_settings_save(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 // ---------------------------------------------------------------- series.setNext
 
-/// `loadSettings` for a store that saved its settings; none saved (the seller block, which
-/// `gstToken` reads, comes from the store row) hands back.
+/// `loadSettings` (`invoice_load.rs`): saved, or the defaults built from the store row.
 async fn saved_settings(ctx: &Ctx<'_>) -> R<Value> {
-    let store = &ctx.scope.member.store_id;
-    let Some(row) = query_opt_c(ctx, r#"select "settings" from "invoice_settings" where "store_id" = $1"#, &[store]).await? else {
-        return Err(back("no saved invoice settings: defaults come from the store row"));
-    };
-    let raw: Value = row.get::<_, Option<Value>>(0).filter(|v| !v.is_null()).unwrap_or(json!({}));
-    super::zparse::parse_or(zprog!("invoice_settings"), &raw, &json!({})).map_err(back)
+    super::invoice_load::load(ctx).await
 }
 
 /// `documentIssuer(gst)` reduced to what `gstToken` reads (copied from kit_batch12).

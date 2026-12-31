@@ -299,14 +299,9 @@ async fn order_issuer(ctx: &Ctx<'_>, order_id: Uuid, preferred: Option<Uuid>) ->
     document_registration(ctx, gst).await
 }
 
-/// `loadSettings` for a store that saved its settings; none saved (the seller comes from the
-/// store row) hands back.
+/// `loadSettings` (`invoice_load.rs`): saved, or the defaults built from the store row.
 async fn saved_settings(ctx: &Ctx<'_>) -> R<Value> {
-    let Some(row) = query_opt_c(ctx, r#"select "settings" from "invoice_settings" where "store_id" = $1"#, &[&store(ctx)]).await? else {
-        return Err(back("no saved invoice settings: defaults come from the store row"));
-    };
-    let raw: Value = row.get::<_, Option<Value>>(0).filter(|v| !v.is_null()).unwrap_or(json!({}));
-    super::zparse::parse_or(zprog!("invoice_settings"), &raw, &json!({})).map_err(back)
+    super::invoice_load::load(ctx).await
 }
 
 /// `gstToken(issuer, settings)`.
