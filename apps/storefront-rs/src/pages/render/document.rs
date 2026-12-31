@@ -164,6 +164,9 @@ pub struct Document<'a> {
     /// canonical when no loader gave one (`marketCanonical`) and, outside a Blocks page (which
     /// brings its own), the `MarketLinks` script.
     pub market_prefix: &'a str,
+    /// The shim's `cartFrame`: the Cart drawer app's drawer opens in Next's frame (storefront
+    /// `lib/cart-frame.ts`); false sends an add to the cart page.
+    pub cart_frame: bool,
 }
 
 /// What a Blocks theme page adds to the document. Its blocks are drawn with the real stylesheet,
@@ -572,7 +575,7 @@ impl Document<'_> {
         let (current, effective) = consent_of(self.consent_cookie, version, region);
         let ask = region == "ask" && current.is_none();
         let (a, m) = effective.unwrap_or((false, false));
-        let config = format!("{{\"askConsent\":{ask},\"consentPending\":{},\"granted\":{{\"analytics\":{a},\"marketing\":{m}}},\"prefix\":{}}}", region == "pending", js(self.market_prefix));
+        let config = format!("{{\"askConsent\":{ask},\"consentPending\":{},\"granted\":{{\"analytics\":{a},\"marketing\":{m}}},\"prefix\":{},\"cartFrame\":{}}}", region == "pending", js(self.market_prefix), self.cart_frame);
         SHIM.replacen(CONFIG_MARK, &config, 1)
     }
 

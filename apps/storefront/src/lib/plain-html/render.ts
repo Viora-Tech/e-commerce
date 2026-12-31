@@ -18,6 +18,7 @@ import { parseRichText, richTextToPlainText } from '@commerce/richtext'
 import { and, eq } from 'drizzle-orm'
 import { cookies, headers } from 'next/headers'
 import { appEmbedData } from '../app-embed-data'
+import { CART_PREVIEW_COOKIE, liveCartDrawersCached } from '../cart-upsell-request'
 import { chatwootChatFor } from '../chatwoot'
 import { requestRegion, shimConsentOf, storedConsentOf } from '../consent-cookie'
 import { NONCE_HEADER } from '../csp'
@@ -267,6 +268,12 @@ async function drawPage(storeId: string, search: string, missing: boolean): Prom
   // The Inbox app's chat wins over Chatwoot's, as on the React page.
   const chatwoot = inboxChat ? null : await chatwootChatFor(storeId, current.apps)
   if (await abThemeId(storeId)) return skip('theme-ab-test')
+  // The Cart drawer app (`lib/cart-frame.ts`): its sticky button and a draft opened through the
+  // preview link are React's; a published drawer opens here in a frame.
+  const cartApp = await liveCartDrawersCached(storeId)
+  if (cartApp.sticky) return skip('cart-sticky')
+  if (cartApp.installed && (await cookies()).has(CART_PREVIEW_COOKIE)) return skip('cart-preview')
+  const cartFrame = cartApp.installed && cartApp.a !== null
   const themeId = await liveThemeId(storeId)
   if (!themeId) return skip('no-theme')
   const theme = await storeRead(storeId, 'live-theme-settings', (tx) =>
@@ -630,6 +637,7 @@ async function drawPage(storeId: string, search: string, missing: boolean): Prom
       `<script${n}>${liquidShim({
         ...shimConsentOf(consent, privacy.bannerVersion, consentRegionNow),
         prefix: '',
+        cartFrame,
       })}</script>`,
       layout.head,
     ].join('')

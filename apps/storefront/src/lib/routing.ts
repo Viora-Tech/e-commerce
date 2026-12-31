@@ -1,4 +1,5 @@
 import { indexNowKeyFromPath } from '@commerce/core/indexnow'
+import { CART_FRAME_PATH } from './cart-frame'
 import { CONTRACT_PREFIX, contractInternalPath } from './contract-routing'
 import { FORM_PREFIX, formInternalPath } from './form-routing'
 import { CHAT_FRAME_PATH } from './inbox-frame'
@@ -25,6 +26,8 @@ export const ACCOUNTS_PREFIX = '/-a'
 export const PLAIN_PREFIX = '/-h'
 /** Internal segment for the Inbox chat frame a plain HTML page opens (`lib/inbox-frame.ts`). */
 const CHAT_FRAME_PREFIX = '/-c'
+/** Internal segment for the Cart drawer frame a page with no React opens (`lib/cart-frame.ts`). */
+const CART_FRAME_PREFIX = '/-d'
 /** Internal segment for a product page forwarded to the Bun + Hono service (`lib/hono-island`). */
 export const HONO_PREFIX = '/-x'
 
@@ -123,6 +126,7 @@ export function routeForStore(storeId: string, pathname: string): Route {
     internal(pathname, ACCOUNTS_PREFIX) ||
     internal(pathname, PLAIN_PREFIX) ||
     internal(pathname, CHAT_FRAME_PREFIX) ||
+    internal(pathname, CART_FRAME_PREFIX) ||
     internal(pathname, HONO_PREFIX) ||
     internal(pathname, PORTAL_PREFIX) ||
     internal(pathname, CONTRACT_PREFIX) ||
@@ -150,6 +154,8 @@ export function routeForStore(storeId: string, pathname: string): Route {
   if (form !== null) return { kind: 'rewrite', path: form }
   if (pathname === CHAT_FRAME_PATH)
     return { kind: 'rewrite', path: `${CHAT_FRAME_PREFIX}/${storeId}` }
+  if (pathname === CART_FRAME_PATH)
+    return { kind: 'rewrite', path: `${CART_FRAME_PREFIX}/${storeId}` }
   // IndexNow's key file, `/<key>.txt` at the site root (`app/-s/[storeId]/indexnow/[key]`).
   const indexNowKey = indexNowKeyFromPath(pathname)
   if (indexNowKey) {

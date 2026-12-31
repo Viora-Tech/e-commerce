@@ -15,13 +15,8 @@ import { isRerender, RERENDER_COOKIE } from './themed-rerender'
  * layout so the layout file stays one component.
  */
 
-/**
- * An imported theme's own cart drawer, cart notification and free-shipping bar (Dawn and its
- * family, plus the common app slots): hidden while the Cart drawer app's drawer is live, so a
- * shopper never sees two carts or two different free-shipping messages.
- */
-export const THEME_CART_HIDE_CSS =
-  'cart-drawer,cart-notification,#CartDrawer,#cart-notification,.cart-notification-wrapper,.free-shipping-bar,.cart-drawer__free-shipping{display:none!important}'
+/** The theme's own cart parts, hidden while the Cart drawer app is live (`lib/cart-frame.ts`). */
+export { THEME_CART_HIDE_CSS } from './cart-frame'
 
 /** The theme preview the proxy verified and forwarded, if any. */
 export async function previewRequest(storeId: string) {

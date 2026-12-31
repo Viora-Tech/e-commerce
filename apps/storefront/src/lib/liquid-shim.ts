@@ -43,6 +43,8 @@
  * Inline, before any theme script, with the request's CSP nonce.
  */
 
+import { CART_FRAME_LOADER } from './cart-frame'
+import { CART_MOTION_SCRIPT } from './cart-motion'
 import { SCRIPT_FONT_SCRIPT } from './liquid-script-fonts'
 import { VIDEO_FALLBACK_SCRIPT } from './liquid-video-fallback'
 import { VIDEO_STOP_SCRIPT } from './liquid-video-stop'
@@ -88,6 +90,11 @@ export type LiquidShimConfig = {
    * (`commerce:cart-added`) and the theme's call completes, instead of a jump to the cart page.
    */
   cartDrawer?: boolean | undefined
+  /**
+   * Set only by the pages with no React (the plain HTML page, Rust): `true` loads the Cart drawer
+   * app's drawer in a frame (`lib/cart-frame.ts`), `false` opens the cart page after an add.
+   */
+  cartFrame?: boolean | undefined
 }
 
 type LiquidShimPreview = { token: string; version?: string }
@@ -108,7 +115,8 @@ export function liquidShim(config: LiquidShimConfig): string {
     ) +
     VIDEO_FALLBACK_SCRIPT +
     VIDEO_STOP_SCRIPT +
-    SCRIPT_FONT_SCRIPT
+    SCRIPT_FONT_SCRIPT +
+    CART_MOTION_SCRIPT
   )
 }
 
@@ -261,13 +269,19 @@ const SHIM = `(function () {
   }
   function addToCart(init) {
     clearRefusal();
+    // The button the shopper pressed, for the add-to-cart animation (\`lib/cart-motion.ts\`).
+    var pressed = document.activeElement;
+    if (!pressed || !pressed.matches || !pressed.matches('button,[type="submit"]')) pressed = null;
     var body = init && init.body;
     var headers = {};
     if (typeof body === 'string') headers['content-type'] = 'application/json';
     return nativeFetch('/theme-actions/cart-add', {
       method: 'POST', body: body, headers: Object.assign(headers, { accept: 'application/json' })
     }).then(function (res) {
-      if (res.ok && config.cartDrawer) { window.dispatchEvent(new CustomEvent('commerce:cart-added')); return res; }
+      if (res.ok && (config.cartDrawer || config.cartFrame)) {
+        window.dispatchEvent(new CustomEvent('commerce:cart-added', { detail: { button: pressed } }));
+        return res;
+      }
       if (res.ok) { location.href = prefix + '/cart'; return pending(); }
       if (res.status !== 422) return res;
       // Read before the theme is answered, so its form post a moment later finds the reason.
@@ -407,4 +421,4 @@ const SHIM = `(function () {
     var videos = Array.prototype.slice.call(document.querySelectorAll('video[data-theme-autoplay]'));
     return runInOrder(now).then(function () { return whenNear(near, videos); });
   };
-})();`
+${CART_FRAME_LOADER}})();`

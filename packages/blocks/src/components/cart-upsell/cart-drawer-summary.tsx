@@ -87,7 +87,9 @@ export default function CartDrawerSummary({
       <a className={PRIMARY_BUTTON} href={checkoutHref}>
         {footer.checkoutText}
         <span aria-hidden="true">•</span>
-        <span className="tabular-nums">{formatPaise(data.totalPaise)}</span>
+        <span className="tabular-nums" data-cu-total="">
+          {formatPaise(data.totalPaise)}
+        </span>
       </a>
     </div>
   )
