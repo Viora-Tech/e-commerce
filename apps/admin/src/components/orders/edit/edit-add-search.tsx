@@ -89,7 +89,7 @@ export default function EditAddSearch({ onAdd, onBrowse }: EditAddSearchProps) {
                   {lineName(r.title, r.variantTitle)}
                 </span>
                 {r.sku ? (
-                  <span className="hidden shrink-0 text-caption text-muted-foreground sm:inline">
+                  <span className="hidden shrink-0 font-mono text-caption text-muted-foreground sm:inline">
                     {r.sku}
                   </span>
                 ) : null}

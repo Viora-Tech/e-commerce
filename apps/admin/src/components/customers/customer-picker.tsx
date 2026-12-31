@@ -152,9 +152,9 @@ export default function CustomerPicker({
         onPick={handlePick}
         renderItem={(c) => (
           <span className="flex min-w-0 flex-col items-start">
-            <span className="text-body text-foreground">{c.name ?? c.email}</span>
+            <span className="text-body text-foreground wrap-anywhere">{c.name ?? c.email}</span>
             {c.name && c.email ? (
-              <span className="text-caption text-muted-foreground">{c.email}</span>
+              <span className="text-caption text-muted-foreground wrap-anywhere">{c.email}</span>
             ) : null}
           </span>
         )}

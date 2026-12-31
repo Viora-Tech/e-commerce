@@ -47,7 +47,12 @@ export default function HistoryDialog({
           <DialogTitle>{copy.title}</DialogTitle>
           <DialogDescription>
             {name}
-            {sku ? ` (${sku})` : ''}
+            {sku ? (
+              <>
+                {' ('}
+                <span className="font-mono">{sku}</span>)
+              </>
+            ) : null}
           </DialogDescription>
         </DialogHeader>
         <div>

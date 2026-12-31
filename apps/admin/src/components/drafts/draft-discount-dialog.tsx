@@ -123,7 +123,7 @@ export default function DraftDiscountDialog({
                 setCode(e.target.value)
                 setError(null)
               }}
-              className="uppercase placeholder:normal-case"
+              className="font-mono uppercase placeholder:font-sans placeholder:normal-case"
             />
             {error ? (
               <FieldError>{error}</FieldError>

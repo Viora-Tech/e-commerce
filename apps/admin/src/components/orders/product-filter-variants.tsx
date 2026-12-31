@@ -78,7 +78,9 @@ export default function ProductFilterVariants({
               />
               <span className="min-w-0 flex-1 truncate text-body text-foreground">{v.title}</span>
               {v.sku ? (
-                <span className="shrink-0 text-caption text-muted-foreground">{v.sku}</span>
+                <span className="shrink-0 font-mono text-caption text-muted-foreground">
+                  {v.sku}
+                </span>
               ) : null}
             </li>
           )
