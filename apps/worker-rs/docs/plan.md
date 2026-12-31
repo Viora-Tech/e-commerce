@@ -114,8 +114,8 @@ rollouts-tick, return / claim / refund / shipping-update / COD-confirm order mes
    `composeReport`). seo-weekly-email waits on the SEO audit.
 6. The outbox relay's sales-store billing side effects (mark plan / usage / app bills paid, AI
    top-ups, signup invites; half a day to a day). Until then that store stays on the TS relay.
-7. Deploy: a Rust image (it also needs bun + the repo for the render step) and a compose service,
-   only when the owner asks. Not done.
+7. Deploy: a Rust image and a compose service, only when the owner asks. The image carries the
+   render step since 31 Dec (bundled render.js + Bun, apps/worker-rs/Dockerfile); compose not done.
 
 ## Design note: per-store fairness (`fairProcessor`) in Rust
 
