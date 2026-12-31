@@ -75,3 +75,10 @@ other byte of `<main>` is compared as is.
   `render::token_pages::tests::*`, 8 tests, and `routes::tests::paths`).
 - `route.test.ts` (storefront-rs and plain-html) under `bun test`: 39 passed. Not run under vitest.
 - Not checked in a browser or against a running server (no dev servers on this machine).
+
+## Merging with `feat/rust-account-pages` (and `-2`)
+
+A trial merge conflicts in `render/mod.rs`, `render/document.rs`, `routes.rs`, `route.ts` and
+`route.test.ts`: both branches add a `Kind` variant and add it to the same `matches!` lists,
+`page_kind_name`, the document's `Seo` match, `OWN_RUST_PAGES` and the tests' end. Each conflict
+is "keep both sides" (add both variants to every list).
