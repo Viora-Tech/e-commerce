@@ -41,6 +41,7 @@ import cartUpsellDiscounts from './cart-upsell-discounts'
 import cartUpsellEditor from './cart-upsell-editor'
 import cartUpsellExtras from './cart-upsell-extras'
 import cartUpsellHelp from './cart-upsell-help'
+import cartUpsellIdeas from './cart-upsell-ideas'
 import cartUpsellSettings from './cart-upsell-settings'
 import cartUpsellSticky from './cart-upsell-sticky'
 import cartUpsellSuggestions from './cart-upsell-suggestions'
@@ -332,6 +333,7 @@ export const hindiCopy: readonly TranslationPair[] = [
   ...cartUpsellEditor,
   ...cartUpsellExtras,
   ...cartUpsellHelp,
+  ...cartUpsellIdeas,
   ...cartUpsellSettings,
   ...cartUpsellSticky,
   ...cartUpsellSuggestions,

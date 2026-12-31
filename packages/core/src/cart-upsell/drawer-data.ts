@@ -17,6 +17,7 @@ import {
 } from '../discounts/evaluate'
 import { inputRule, rewardProgress, tierGoalBelow, tierRule, upsellDiscountInput } from './rewards'
 import { type CartDrawerConfig, type CartUpsells, sectionOn } from './schemas'
+import { cartGap, gapFirst, gapPool, type UpsellGap } from './upsell-gap'
 
 type Applied = Extract<DiscountOutcome, { ok: true }>
 
@@ -84,6 +85,8 @@ type BuildInput = {
   now?: Date | undefined
   /** The preview link's draft: its tiers have no discounts yet, so reached counts as applied. */
   draft?: boolean | undefined
+  /** "Close the gap" (`cartGap`): the upsells' heading names it while there are picks. */
+  upsellGap?: UpsellGap | null | undefined
 }
 
 /** What the drawer draws for this cart. Every amount comes from the lines and the outcome. */
@@ -146,6 +149,7 @@ export function buildDrawerData(input: BuildInput): DrawerData {
     rewards,
     upsells: input.upsells,
     ...(input.pickCount ? { pickCount: input.pickCount } : {}),
+    ...(input.upsellGap && input.upsells.length > 0 ? { upsellGap: input.upsellGap } : {}),
     addons: sectionOn(config, 'addons') ? (input.addons ?? []) : [],
   }
 }
@@ -217,10 +221,18 @@ export function previewDrawerData(
     lines.length === 0
       ? sectionOn(config, 'recommendations')
       : sectionOn(config, 'upsells') && upsellTriggered(config.upsells, cart.lines)
+  const gap = showUpsells ? cartGap(config, cart.lines, tierRules) : null
+  const chosen = showUpsells
+    ? chooseUpsells(upsellCandidates, inCart, {
+        ...config.upsells,
+        limit: gap ? gapPool(config.upsells.limit) : config.upsells.limit,
+      })
+    : []
   return buildDrawerData({
     config,
     lines,
-    upsells: showUpsells ? chooseUpsells(upsellCandidates, inCart, config.upsells) : [],
+    upsells: gap ? gapFirst(chosen, gap.remainingPaise).slice(0, config.upsells.limit) : chosen,
+    upsellGap: gap,
     tierRules,
     outcome,
     code: null,

@@ -47,6 +47,7 @@ export default function CartDrawerSide({
         pending={pending}
         onAdd={onAdd}
         options={!empty}
+        gap={empty ? undefined : data.upsellGap}
         side
         refused={refused}
       />

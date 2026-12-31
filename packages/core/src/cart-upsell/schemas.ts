@@ -194,6 +194,12 @@ const UpsellsSchema = z.object({
   discountId: z.uuid().nullable().default(null),
   /** Automatic mode: collection rules tried after a product's own picks. None: as before. */
   rules: z.array(SuggestionRuleSchema).max(MAX_SUGGESTION_RULES).default([]),
+  /**
+   * While a reward tier is not reached, picks whose price closes the gap come first, nearest
+   * the gap first, under `gapTitle` (`{remaining}` and `{reward}` filled in). Off: as before.
+   */
+  closeGap: z.boolean().default(false),
+  gapTitle: text(80).default('Add {remaining} more for {reward}'),
 })
 export type CartUpsells = z.infer<typeof UpsellsSchema>
 

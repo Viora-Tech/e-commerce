@@ -190,6 +190,7 @@ export default function CartDrawerView({
                       upsells={data.upsells}
                       title={look.upsells.title}
                       look={look.upsells}
+                      gap={data.upsellGap}
                       size={upsellSize}
                       pending={pending}
                       onAdd={actions.onAdd}

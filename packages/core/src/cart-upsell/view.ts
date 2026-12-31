@@ -19,6 +19,7 @@ import { CART_UPSELL_MANAGER } from './rewards'
 import type { CartDrawerConfig } from './schemas'
 import { sectionOn } from './schemas'
 import { buyableUpsells } from './upsell-candidates'
+import { cartGap, gapFirst, gapPool } from './upsell-gap'
 
 /** Products in the empty cart's automatic pool, and in the editor's preview. */
 const POOL = 12
@@ -108,7 +109,9 @@ export async function cartUpsellView(
   // The empty cart's automatic picks: send the whole pool and let each open show a random
   // `limit` of it (`pickShownUpsells`); otherwise the merchant's limit, in priority order.
   const pool = empty && config.upsells.mode === 'auto'
-  const limit = pool ? POOL : config.upsells.limit
+  // "Close the gap": more candidates are read, the ones near the gap go first, then the limit.
+  const gap = wantUpsells ? cartGap(config, dl, rules, shopper.now) : null
+  const limit = pool ? POOL : gap ? gapPool(config.upsells.limit) : config.upsells.limit
   const candidates = wantUpsells
     ? await buyableUpsells(ctx, {
         config,
@@ -127,10 +130,13 @@ export async function cartUpsellView(
         config.addons.map((a) => a.productId),
       )
     : []
-  const upsells = chooseUpsells(candidates.map(drawerUpsell), new Set(productIds), {
+  const chosen = chooseUpsells(candidates.map(drawerUpsell), new Set(productIds), {
     ...config.upsells,
     limit,
   })
+  const upsells = gap
+    ? gapFirst(chosen, gap.remainingPaise).slice(0, config.upsells.limit)
+    : chosen
   const data = buildDrawerData({
     config,
     lines,
@@ -147,6 +153,7 @@ export async function cartUpsellView(
     collections,
     now: shopper.now,
     draft,
+    upsellGap: gap,
   })
   return sample ? { ...data, sample: true } : data
 }

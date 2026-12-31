@@ -45,6 +45,8 @@ export type DrawerLook = {
     buttonText: string
     emptyCart: boolean
     emptyTitle: string
+    /** The heading while `DrawerData.upsellGap` is set: `{remaining}` and `{reward}` filled in. */
+    gapTitle?: string | undefined
   }
   lineItems: { variantSwitch: boolean; compareAt: boolean; lineSavings: boolean }
   footer: {
@@ -194,6 +196,11 @@ export type DrawerData = {
    * of it at random (`pickShownUpsells`). Absent: show `upsells` as sent, in order.
    */
   pickCount?: number | undefined
+  /**
+   * "Close the gap": the next reward still to reach and what is left to add (paise); the
+   * upsells are ordered for it and their heading says so. Absent: the usual heading.
+   */
+  upsellGap?: { remainingPaise: number; reward: string } | undefined
   addons: DrawerAddon[]
   /** The theme editor's sample lines, not a cart: the drawer's buttons do nothing. */
   sample?: true | undefined

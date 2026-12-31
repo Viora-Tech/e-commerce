@@ -7,7 +7,7 @@ import { useFormatPaise } from '../../money-format'
 import Icon from '../icon'
 import CartDrawerSelect from './cart-drawer-select'
 import { CHIP, ERROR_TEXT, MUTED_TEXT, SMALL_BUTTON } from './cart-upsell-styles'
-import type { DrawerLook, DrawerRefusal, DrawerUpsell } from './cart-upsell-types'
+import type { DrawerData, DrawerLook, DrawerRefusal, DrawerUpsell } from './cart-upsell-types'
 
 type CartDrawerUpsellsProps = {
   upsells: DrawerUpsell[]
@@ -26,6 +26,8 @@ type CartDrawerUpsellsProps = {
   options?: boolean | undefined
   /** The last add the cart refused: its reason shows by the button pressed. */
   refused?: DrawerRefusal | null | undefined
+  /** "Close the gap": the heading becomes `look.gapTitle` with the amount and reward. */
+  gap?: DrawerData['upsellGap']
 }
 
 /** The carousel's small arrows, beside the heading. */
@@ -57,6 +59,7 @@ export default function CartDrawerUpsells({
   size,
   options = true,
   refused,
+  gap,
 }: CartDrawerUpsellsProps) {
   // Hooks
   const formatPaise = useFormatPaise()
@@ -78,12 +81,18 @@ export default function CartDrawerUpsells({
   const carousel = !side && look.layout === 'carousel' && upsells.length > 1
   const shown = carousel ? [upsells[index % upsells.length] as DrawerUpsell] : upsells
   const image = size === 'compact' ? 'size-12' : size === 'large' ? 'size-20' : 'size-14'
+  const heading =
+    gap && look.gapTitle
+      ? look.gapTitle
+          .replaceAll('{remaining}', formatPaise(gap.remainingPaise))
+          .replaceAll('{reward}', gap.reward)
+      : title
 
   return (
     <div className={`flex flex-col gap-2 px-4 ${side ? 'py-4' : 'pt-3 pb-4'}`}>
       <div className="flex items-center justify-between gap-2">
         <h3 className="m-0 text-[0.875rem]! font-semibold! normal-case! tracking-normal! text-(--cu-ink)!">
-          {title}
+          {heading}
         </h3>
         {carousel ? (
           <div className="flex items-center gap-1.5">
