@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { rememberOrderPage } from './order-view-cookie'
+import { sameOriginForm } from './same-origin-form'
 import {
   findReturnsOrder,
   leaveReturnsOrder,
@@ -41,22 +42,6 @@ export const PLAIN_FORM_ACTIONS = new Set([
 
 /** Tokens are short signed strings; anything longer is not one of ours. */
 const MAX_FIELD = 512
-
-/**
- * A plain form post is only taken from this shop's own pages: its `Origin` (sent by every current
- * browser on a POST), or failing that its `Referer`, must be this host. With neither it is
- * refused, as is `Origin: null` (a sandboxed or privacy-stripped cross-site post).
- */
-export function sameOriginForm(req: Request): boolean {
-  const host = req.headers.get('host')
-  const from = req.headers.get('origin') ?? req.headers.get('referer')
-  if (!host || !from) return false
-  try {
-    return new URL(from).host === host
-  } catch {
-    return false
-  }
-}
 
 const wantsJson = (req: Request) => (req.headers.get('accept') ?? '').includes('application/json')
 

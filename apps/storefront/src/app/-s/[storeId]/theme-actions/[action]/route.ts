@@ -1,9 +1,11 @@
 import type { NewsletterState } from '@commerce/blocks/puck'
-import { resolveThemeVariantId } from '@commerce/core'
+import { resolveThemeVariantId, revokeCustomerSession } from '@commerce/core'
+import { revalidatePath } from 'next/cache'
 import { openBuyNow } from '@/lib/buy-now'
 import { addLineAction, cartCountAction, setQuantityAction } from '@/lib/cart-actions'
 import { requestCartWords } from '@/lib/cart-refusal'
 import { submitContact } from '@/lib/contact-actions'
+import { clearCustomerToken, currentCustomer, readCustomerToken } from '@/lib/customer-session'
 import { applyDiscountAction, removeDiscountAction } from '@/lib/discount-actions'
 import { islandAction } from '@/lib/hono-island/actions'
 import { sameOrigin } from '@/lib/hono-island/route'
@@ -17,6 +19,8 @@ import { PLAIN_FORM_ACTIONS, plainFormAction } from '@/lib/plain-form-actions'
 import { recordConsentAction } from '@/lib/privacy-actions'
 import { addBreakAction, buyBreakNowAction } from '@/lib/quantity-break-actions'
 import { recommendationsResponse } from '@/lib/recommendations-route'
+import { reorderToCart } from '@/lib/reorder'
+import { sameOriginForm } from '@/lib/same-origin-form'
 import { withEvlog } from '@/lib/request-log'
 import { requestedSections, sectionPagePath, validSectionId } from '@/lib/section-rendering'
 import { inStore } from '@/lib/store-context'
@@ -199,6 +203,29 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     if (typeof email === 'string') data.set('email', email)
     const result = await subscribeAction({ status: 'idle' } as NewsletterState, data)
     return backTo(req, result.status === 'done' ? 'customer' : 'customer_error')
+  }
+  // Sign out on an account page the Rust storefront draws (`storefront-rs` `render/account/`):
+  // React's button is a server-action form (`signOutAction`), which plain HTML cannot post to.
+  // The same sign-out, then home with a 303 so the browser asks for it with GET.
+  if (action === 'sign-out') {
+    if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+    const token = await readCustomerToken()
+    if (token) await inStore(storeId, (tx) => revokeCustomerSession({ storeId, tx }, token))
+    await clearCustomerToken()
+    revalidatePath('/', 'layout')
+    return new Response(null, { status: 303, headers: { location: '/' } })
+  }
+  // Buy again on an account page the Rust storefront draws: React's button is a server action
+  // with the order number sealed in (`reorderAction`). The same work (`lib/reorder.ts`) for the
+  // session's shopper, who can only reorder their own orders; then a 303 to where it says.
+  if (action === 'reorder') {
+    if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+    const raw = (await req.formData().catch(() => null))?.get('number')
+    const number = typeof raw === 'string' && /^[1-9]\d{0,8}$/.test(raw) ? Number(raw) : 0
+    if (!number) return new Response('Choose an order', { status: 422 })
+    const me = await currentCustomer(storeId)
+    const to = me ? await reorderToCart(storeId, me.id, number) : '/account/login'
+    return new Response(null, { status: 303, headers: { location: to } })
   }
   if (action === 'contact') {
     const form = await req.formData().catch(() => null)

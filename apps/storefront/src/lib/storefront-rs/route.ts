@@ -76,14 +76,18 @@ export function isRustPage(pathname: string, kinds: ReadonlySet<string> | undefi
 }
 
 /**
- * `/search`, `/cart`, `/help`, `/reviews/unsubscribe` and `/track-order`: Next's own pages, which only Rust draws without React (no plain
+ * `/search`, `/cart`, `/help`, `/account`, `/reviews/unsubscribe` and `/track-order`: Next's own pages, which only Rust draws without React (no plain
  * kind). Exact paths, as Rust's `kind_of` reads them (`/cart/` is not its cart page). Rust draws
- * the Help page on a Blocks theme only and hands it back elsewhere (`help:liquid`).
+ * the Help page on a Blocks theme only and hands it back elsewhere (`help:liquid`). `/account`
+ * (the signed-in Orders page) it draws on a Blocks theme for the `wc_customer` session's shopper
+ * (private, never kept) and hands back the rest (`account:signed-out`, `account:liquid`,
+ * `account:buy-again`...).
  */
 const OWN_RUST_PAGES: ReadonlyMap<string, string> = new Map([
   ['/search', 'search'],
   ['/cart', 'cart'],
   ['/help', 'help'],
+  ['/account', 'account'],
   // Stop review emails (`?t=<token>`) and the guest order lookup (signed in: Next's).
   ['/reviews/unsubscribe', 'review-emails'],
   ['/track-order', 'track'],
@@ -91,7 +95,7 @@ const OWN_RUST_PAGES: ReadonlyMap<string, string> = new Map([
 
 /**
  * The `STOREFRONT_RS_PAGES` name of a page: the plain path's kinds (`plainKind`), plus `search`,
- * `cart` and `help`. Next's plain HTML route draws none of them, so they stay out of `plainKind`
+ * `cart`, `help` and `account`. Next's plain HTML route draws none of them, so they stay out of `plainKind`
  * (the store's Storefront speed switch never sends them there); Rust draws them or hands them back.
  */
 export function rustPageKind(pathname: string): string | null {

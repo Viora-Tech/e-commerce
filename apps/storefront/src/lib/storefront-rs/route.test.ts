@@ -231,6 +231,26 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     expect(wantsRust({ ...base, pathname: '/cod/x', pageKinds: cod })).toBe(true)
   })
 
+  it('names the account Orders page for Rust only, by its exact path', () => {
+    const account = rustPageKinds('account')
+    expect(isRustPage('/account', account)).toBe(true)
+    expect(isRustPage('/account/', account)).toBe(false)
+    expect(isRustPage('/account/orders', account)).toBe(false)
+    expect(isRustPage('/account/orders/1042', account)).toBe(false)
+    expect(isRustPage('/account/addresses', account)).toBe(false)
+    expect(isRustPage('/account/login', account)).toBe(false)
+    expect(isRustPage('/account', kinds)).toBe(false)
+    expect(isRustPage('/account', rustPageKinds('page,collection,product'))).toBe(false)
+    expect(plainKind('/account')).toBeNull()
+    const page = { ...base, pathname: '/account', pageKinds: account }
+    expect(wantsRust(page)).toBe(true)
+    expect(wantsRust({ ...page, searchParams: new URLSearchParams('tab=completed') })).toBe(true)
+    expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
+    expect(wantsRust({ ...page, rsc: true })).toBe(false)
+    expect(wantsRust({ ...page, handedBack: true })).toBe(false)
+    expect(wantsRust({ ...page, pathname: '/account/orders' })).toBe(false)
+  })
+
   it('sends listed pages to Rust, in a subfolder market too, never a preview or a client navigation', () => {
     const page = { ...base, pathname: '/collections/glasspads', pageKinds: kinds }
     expect(wantsRust(page)).toBe(true)

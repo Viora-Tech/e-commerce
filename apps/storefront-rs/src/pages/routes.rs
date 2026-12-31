@@ -32,6 +32,9 @@ pub enum Kind {
     /// `/unsubscribe/<t>`, `/reviews/unsubscribe`, `/track-order`): Next's own pages, drawn by Rust
     /// on a Blocks theme only (`render/token_pages.rs`); no theme template.
     Token(TokenPage),
+    /// `/account`: the signed-in Orders page (`render/account/`), drawn by Rust on a Blocks theme
+    /// only, inside the theme's `account` template when that is its plain `MainAccount`.
+    Account,
 }
 
 impl Kind {
@@ -42,7 +45,7 @@ impl Kind {
             Kind::Home => "home",
             Kind::Product(_) => "product",
             Kind::Collection(_) => "collection",
-            Kind::Collections | Kind::Policy(_) | Kind::Help | Kind::Token(_) => return None,
+            Kind::Collections | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account => return None,
             Kind::Page(_) => "page",
             Kind::Blog(_) => "blog",
             Kind::Article(..) => "article",
@@ -64,7 +67,7 @@ impl Kind {
             Kind::Article(..) => "article",
             Kind::Search => "search",
             Kind::Cart => "cart",
-            Kind::NotFound | Kind::Policy(_) | Kind::Help | Kind::Token(_) => "404",
+            Kind::NotFound | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account => "404",
         }
     }
 
@@ -128,6 +131,7 @@ pub fn kind_of(path: &str) -> Option<Kind> {
         "/search" => Some(Kind::Search),
         "/cart" => Some(Kind::Cart),
         "/help" => Some(Kind::Help),
+        "/account" => Some(Kind::Account),
         _ => TokenPage::of(path).map(Kind::Token),
     }
 }
@@ -152,7 +156,9 @@ mod tests {
         assert_eq!(kind_of("/reviews/unsubscribe"), Some(Kind::Token(TokenPage::ReviewStop)));
         assert_eq!(kind_of("/pages/privacy-policy"), None);
         assert_eq!(kind_of("/blogs/news/hello"), Some(Kind::Article("news".into(), "hello".into())));
-        assert_eq!(kind_of("/account"), None);
+        assert_eq!(kind_of("/account"), Some(Kind::Account));
+        assert_eq!(kind_of("/account/"), None);
+        assert_eq!(kind_of("/account/orders"), None);
         assert_eq!(kind_of("/products/a/b"), None);
         assert_eq!(kind_of("/policies/refund-policy"), Some(Kind::Policy("refund-policy".into())));
         assert_eq!(kind_of("/policies/other"), None);
