@@ -35,7 +35,7 @@ use crate::rpc::{self, Out, RpcError};
 use crate::scope::{self, Member};
 use crate::AppState;
 use axum::body::Bytes;
-use axum::extract::{Path, State};
+use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode};
 use axum::response::Response;
 use chrono::{DateTime, Utc};
@@ -54,6 +54,11 @@ const TOUCH_EVERY_MS: i64 = 60_000;
 const READ_COALESCE_MS: i64 = 10 * 60_000;
 /// The admin's default body limit; a bigger body hands back (Next has none of its own).
 const BODY_MAX: usize = 4 * 1024 * 1024;
+
+/// Listed reads whose TS handler asks Better Auth with the request's cookie
+/// (`context.auth.api.listInvitations` / `getFullOrganization`, routers/staff.ts): a token has
+/// none, so TS fails them; api-rs answers them only for a session, and hands these back.
+const SESSION_ONLY: &[&str] = &["staff.invitations", "staff.members"];
 
 const MISSING: &str = "Send an access token: Authorization: Bearer kmc_live_…";
 const UNKNOWN: &str = "Unknown access token";
@@ -104,7 +109,7 @@ fn refuse(status: u16, message: &str, retry_after: Option<i64>) -> Response {
 pub async fn handle(
     State(st): State<Arc<AppState>>,
     method: Method,
-    Path(rest): Path<String>,
+    uri: axum::http::Uri,
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
@@ -114,7 +119,10 @@ pub async fn handle(
     if method != Method::POST {
         return rpc::fallback("v1: only POST is answered here (oRPC's GET rules are TS's)");
     }
-    let Some(path) = listed_path(&rest) else {
+    // The raw path, as TS reads `new URL(request.url).pathname` (`Path` would decode `%2F`, and
+    // `orders%2Flist` is a different procedure name there: refused, not `orders.list`).
+    let rest = uri.path().strip_prefix("/api/v1/").unwrap_or("");
+    let Some(path) = listed_path(rest) else {
         return rpc::fallback("v1: not a listed read");
     };
     let Some(spec) = crate::procs::spec(&path) else {
@@ -122,6 +130,9 @@ pub async fn handle(
     };
     if spec.write {
         return rpc::fallback("v1: api-rs has it as a write");
+    }
+    if SESSION_ONLY.contains(&path.as_str()) {
+        return rpc::fallback("v1: TS reads it through Better Auth with the caller's cookie (a token gets an error there)");
     }
     if body.len() > BODY_MAX {
         return rpc::fallback("v1: body over 4 MiB");

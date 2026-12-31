@@ -149,9 +149,11 @@ async function setup() {
   console.log(`made ${TS_DB} and ${RS_DB} (warmed with ${warmed} TS calls)`)
 }
 
+/** Every rate-limit key (the API's and the store limits TS's warm-up used up) and the queue
+ *  markers TS leaves in this tool's Redis databases. */
 async function clearRedis(url: string) {
   const r = new IORedis(url, { maxRetriesPerRequest: 1 })
-  const keys: string[] = await r.keys('ratelimit:api:*')
+  const keys: string[] = [...(await r.keys('ratelimit:*')), ...(await r.keys('bull:*'))]
   if (keys.length) await r.del(...keys)
   r.disconnect()
   return keys.length
@@ -220,6 +222,7 @@ async function tsOn(side: 'ts' | 'rs', req: Request): Promise<Response> {
   return fn(req)
 }
 
+for (const url of [REDIS_TS, REDIS_RS]) await clearRedis(url)
 const health = await fetch(`${RS}/healthz`).then((r) => r.ok).catch(() => false)
 if (!health) throw new Error(`api-rs is not answering at ${RS}`)
 
@@ -281,7 +284,8 @@ const DAY = 86_400_000
 /**
  * What may differ between two calls made a moment apart, masked only when the raw answers
  * differ: a time within ten minutes of now or of now minus whole days (`from` = now - 90 days),
- * a multipart boundary (random per answer), the thank-you link's signed time token. And Bun's
+ * a multipart boundary (random per answer), signed time tokens (thank-you links, theme
+ * previews), ids made during the run (each copy makes its own). And Bun's
  * `Response.json` type (`application/json;charset=utf-8`; Node, which runs the admin, sends
  * `application/json`); a multipart body's type (Bun in process sets none).
  */
@@ -290,6 +294,10 @@ function masked(x: Seen): Seen {
   const body = x.body
     .replace(/-{2,}(?:WebKitFormBoundary|apirsFormBoundary|formdata-undici-)[A-Za-z0-9]+/g, '--<boundary>')
     .replace(/\.\d{13}\.[A-Za-z0-9_-]{43}/g, '.<time>.<sig>')
+    .replace(/\b\d{10}\.([0-9a-f-]{36})\.[A-Za-z0-9_-]{43}/g, '<time>.$1.<sig>')
+    // A uuidv7 made during this run (its first 48 bits are the time): each copy makes its own.
+    .replace(/\b([0-9a-f]{8})-([0-9a-f]{4})-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}\b/g, (id, a: string, b: string) =>
+      Math.abs(now - Number.parseInt(a + b, 16)) < 30 * 60_000 ? '<new id>' : id)
     .replace(/\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z/g, (iso) => {
       const t = Date.parse(iso)
       const ago = now - t
@@ -391,7 +399,12 @@ for (const path of answered) {
   const { ts } = await compare({ label: `${path} {}`, path: p, input: {} })
   if (ts.status !== 400) continue
   for (const k of idKeys) {
+    // A probe through TS alone: its activity row (a read that succeeded) is taken out again so
+    // the two copies stay the same.
+    const pre = new Set((await activityRows(sqlTs)).map((r) => r.id))
     const probe = await seen(await tsOn('ts', request({ label: '', path: p, input: { [k]: UNKNOWN } }, 'http://localhost:3200')))
+    const added = (await activityRows(sqlTs)).filter((r) => !pre.has(r.id)).map((r) => r.id as string)
+    if (added.length) await sqlTs`delete from api_activity where id = any(${added})`
     if (probe.status === 400) continue
     for (const id of idsFor(path)) await compare({ label: `${path} {${k}: ${id.slice(-6)}}`, path: p, input: { [k]: id } })
     // The same ids through store B's token: another store's rows are not found.
