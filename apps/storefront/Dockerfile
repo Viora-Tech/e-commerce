@@ -95,9 +95,11 @@ ENV HOSTNAME=0.0.0.0
 COPY --from=builder /repo/apps/storefront/public ./apps/storefront/public
 COPY --from=builder --chown=nextjs:nodejs /repo/apps/storefront/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /repo/apps/storefront/.next/static ./apps/storefront/.next/static
-# next/image keeps resized pictures in .next/cache; the server runs as nextjs, so it must own it
-# (without this every picture was resized again on each request: EACCES mkdir, 22 Dec 2026).
-RUN mkdir -p apps/storefront/.next/cache && chown -R nextjs:nodejs apps/storefront/.next
+# next/image keeps resized pictures in .next/cache (without it every picture is resized again on
+# each request: EACCES mkdir, 22 Dec 2026). The deploy platform runs the app as its own uid
+# (10001), never this image's nextjs user, so owning the folder is not enough: anyone may write
+# in it (31 Dec 2026, live logs still showed EACCES mkdir .next/cache/images).
+RUN mkdir -p apps/storefront/.next/cache && chown -R nextjs:nodejs apps/storefront/.next && chmod -R a+rwX apps/storefront/.next/cache
 
 USER nextjs
 EXPOSE 3100
