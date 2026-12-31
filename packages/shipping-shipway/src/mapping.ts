@@ -4,6 +4,7 @@
  * no test mode, so nothing here has been tried against a live account. Anything the docs do not
  * show, and is therefore our best reading, is marked GUESS; check those on the first real parcel.
  */
+import { logger } from '@commerce/observability/logging'
 import {
   ASSUMED_WEIGHT_GRAMS,
   type CreateShipmentInput,
@@ -320,8 +321,16 @@ export function readTracking(row: TrackingRow): Tracking | null {
     ]
   })
   events.sort((a, b) => a.at.localeCompare(b.at))
-  // An unknown code: the newest scan says where the parcel is, not a guess of "in transit".
-  const latest = known ? status : (events.at(-1)?.status ?? status)
+  // An unknown code: the newest scan says where the parcel is. With no scan at all the parcel
+  // has not been picked up, so it stays booked (`created`), never a guess of "in transit"
+  // (#2668, 31 Dec 2026: shown in transit before its pickup, with no scans). The code is
+  // logged so it can be added to the list above.
+  if (!known && events.length === 0) {
+    logger.warn('shipway: unknown shipment_status with no scans, kept as booked', {
+      code: details.shipment_status ?? '',
+    })
+  }
+  const latest = known ? status : (events.at(-1)?.status ?? 'created')
   return { waybill, status: latest, events, trackingUrl: details.track_url || undefined }
 }
 
