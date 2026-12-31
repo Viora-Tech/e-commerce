@@ -110,7 +110,9 @@ export default function CartDrawerLine({
               <span className={CHIP}>{copy.freeGift}</span>
             </>
           ) : (
-            <span className="font-medium text-(--cu-ink)">{formatPaise(line.linePaise)}</span>
+            <span className="font-medium text-(--cu-ink)">
+              {line.priceText ?? formatPaise(line.linePaise)}
+            </span>
           )}
           {!line.gift && options.lineSavings && saved > 0 ? (
             <span className={`${SAVE_TEXT} ${compact ? '' : 'basis-full'}`}>

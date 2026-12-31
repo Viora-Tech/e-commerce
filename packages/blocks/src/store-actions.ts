@@ -67,6 +67,49 @@ export function announceCartAdded(detail: CartAddedDetail = {}): void {
     window.dispatchEvent(new CustomEvent<CartAddedDetail>(CART_ADDED_EVENT, { detail }))
 }
 
+/**
+ * Fired on `window` the moment a shopper presses Add to cart, before the cart answers, so the
+ * Cart drawer can open at once with the line it already knows (owner, 31 Dec 2026: "a cart
+ * drawer should come asap"). Then `commerce:cart-added` follows when the cart took it, or
+ * `commerce:cart-add-failed` when it refused.
+ */
+export const CART_ADDING_EVENT = 'commerce:cart-adding'
+
+/** The cart refused an add announced with `announceCartAdding` (or the request failed). */
+export const CART_ADD_FAILED_EVENT = 'commerce:cart-add-failed'
+
+/** The line being added, as the page shows it: what the drawer draws until the cart answers. */
+export type CartAddingDetail = {
+  variantId: string
+  title: string
+  /** Null for a product's only variant. */
+  variantTitle?: string | null | undefined
+  imageUrl?: string | null | undefined
+  /** The product's handle, for the line's link. */
+  handle?: string | null | undefined
+  quantity: number
+  /** What the add costs (price times quantity, or a quantity break's total); null when unknown. */
+  linePaise?: number | null | undefined
+  /** The price as the page wrote it, when its paise are not known (a page Rust draws). */
+  priceText?: string | null | undefined
+}
+
+export type CartAddFailedDetail = {
+  variantId: string
+  /** The cart's reason, or empty when the request itself failed. */
+  error?: string | undefined
+}
+
+export function announceCartAdding(detail: CartAddingDetail): void {
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(new CustomEvent<CartAddingDetail>(CART_ADDING_EVENT, { detail }))
+}
+
+export function announceCartAddFailed(detail: CartAddFailedDetail): void {
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(new CustomEvent<CartAddFailedDetail>(CART_ADD_FAILED_EVENT, { detail }))
+}
+
 /** The storefront's actions, or none in the editor. */
 export function useStoreActions(): StoreActions {
   return use(StoreActionsContext)

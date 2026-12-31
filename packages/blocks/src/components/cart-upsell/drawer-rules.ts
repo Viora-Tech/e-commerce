@@ -1,5 +1,6 @@
 /** SOURCE OF TRUTH: what the Cart drawer shows — WHAT: the one rule for whether a section draws (`sectionShown`, `shownSections`) and the per-open pick from the empty cart's automatic pool (`pickShownUpsells`) / WHY: the storefront drawer, the side column and the editor's live preview must agree; a section the merchant switched off (the eye-slash in the editor's list) draws nowhere */
-import type { DrawerData, DrawerLook, DrawerSectionKey } from './cart-upsell-types'
+import type { CartAddingDetail } from '../../store-actions'
+import type { DrawerData, DrawerLine, DrawerLook, DrawerSectionKey } from './cart-upsell-types'
 
 /** Whether a section draws: in the merchant's list and switched on. One rule for every section. */
 export const sectionShown = (look: Pick<DrawerLook, 'sections'>, key: DrawerSectionKey): boolean =>
@@ -51,4 +52,63 @@ export function pickShownUpsells(data: DrawerData, random: () => number = Math.r
     pool[j] = a
   }
   return { ...data, upsells: pool.slice(0, count), pickCount: undefined }
+}
+
+/** The drawer line an add on its way draws (`CartAddingDetail`), until the cart answers. */
+export function addingDrawerLine(add: CartAddingDetail): DrawerLine {
+  return {
+    id: `adding:${add.variantId}`,
+    variantId: add.variantId,
+    productId: '',
+    handle: add.handle ?? '',
+    title: add.title,
+    variantTitle: add.variantTitle ?? null,
+    imageUrl: add.imageUrl ?? null,
+    quantity: add.quantity,
+    unitPricePaise: add.linePaise != null ? Math.round(add.linePaise / add.quantity) : 0,
+    linePaise: add.linePaise ?? 0,
+    compareAtPaise: null,
+    available: add.quantity,
+    variants: [],
+    ...(add.linePaise == null ? { priceText: add.priceText ?? '' } : {}),
+  }
+}
+
+/**
+ * The lines the drawer shows while adds are on their way: the ones it already knows, with each
+ * add folded into its variant's line (one more of it) or put at the end as a new line.
+ */
+export function withAddingLines(
+  known: readonly DrawerLine[],
+  adding: readonly CartAddingDetail[],
+): DrawerLine[] {
+  const lines = [...known]
+  for (const add of adding) {
+    const at = lines.findIndex((l) => l.variantId === add.variantId && !l.gift)
+    const line = lines[at]
+    if (!line) {
+      lines.push(addingDrawerLine(add))
+      continue
+    }
+    lines[at] = {
+      ...line,
+      quantity: line.quantity + add.quantity,
+      linePaise: line.linePaise + (add.linePaise ?? line.unitPricePaise * add.quantity),
+      available: Math.max(line.available, line.quantity + add.quantity),
+    }
+  }
+  return lines
+}
+
+/**
+ * Each line's React key: its variant for the first line of that variant, so the line an add
+ * drew and the cart's real line for it are one element (no flicker when the answer lands).
+ */
+export function lineKeys(lines: readonly DrawerLine[]): string[] {
+  const seen = new Set<string>()
+  return lines.map((l) => {
+    if (seen.has(l.variantId)) return l.id
+    seen.add(l.variantId)
+    return l.variantId
+  })
 }
