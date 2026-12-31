@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import type { ReactNode } from 'react'
 import CartMotionScript from '@/components/theme/cart-motion-script'
+import DocumentStyles from '@/components/theme/document-styles'
 import { NONCE_HEADER } from '@/lib/csp'
 
 type Props = { children: ReactNode }
@@ -20,6 +21,8 @@ export default async function CartFrameLayout({ children }: Props) {
   return (
     <html lang="en" className="overflow-hidden bg-transparent">
       <head>
+        {/* The production build takes `globals.css` out of layouts; this links the frame's own sheet. */}
+        <DocumentStyles page="cart" />
         <base target="_top" />
         <CartMotionScript nonce={nonce} />
       </head>
