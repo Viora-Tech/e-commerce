@@ -17,6 +17,7 @@
 pub mod browse;
 pub mod card;
 pub mod card_script;
+pub mod card_strip;
 pub mod cart;
 pub mod card_data;
 pub mod chrome;
@@ -475,6 +476,9 @@ pub fn document_parts(
     scripts.push(more::script_body(&[template_items, header_items, footer_items]));
     // A card's Quick add (`card_script.rs`), once for every grid on the page.
     scripts.push(card_script::script_body(&[template_items, header_items, footer_items]));
+    // Card pictures as a film strip (`card_strip.rs`): the other pictures and the pointer handlers.
+    let cards: Vec<&CardProduct> = view.map(|v| v.products.iter().collect::<Vec<_>>()).unwrap_or_default().into_iter().chain(content.grids.values().flatten()).collect();
+    scripts.push(card_strip::script_body(&[template_items, header_items, footer_items], &cards));
     // The PIN code delivery check on a product page: the plain box's script answers it.
     if (product.is_some() || content.product_page) && template_items.iter().any(|i| i.to_string().contains("\"BlocksDeliveryEstimate\"")) {
         scripts.push(crate::pages::render::main_product::seo::DELIVERY_ISLAND.to_string());

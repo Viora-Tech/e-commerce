@@ -78,10 +78,12 @@ fn boxed_media() -> String {
 const MEDIA_BLEND: &str = "bg-(--color-card-media,var(--muted))! [&_img]:size-full! [&_img]:max-w-none! [&_img]:[mix-blend-mode:var(--card-media-blend,multiply)]";
 const MEDIA_PLATE: &str = "size-11! shrink-0 rounded-xl! bg-white! md:size-13! in-data-film-corner:size-14! md:in-data-film-corner:size-14! [&_img]:object-contain!";
 
-mod strip {
+pub(super) mod strip {
     pub const FRAME: &str = "absolute inset-0 transition-transform duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none";
     pub const PILL: &str = "pointer-events-none absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-[rgb(17_17_19/0.72)] px-2.5 py-[0.4375rem]";
     pub const DOT: &str = "h-[0.4375rem] w-[0.4375rem] rounded-full bg-white/40 transition-[width,background-color] duration-200";
+    /// `STRIP.dotOn`: the picture showing (set by `card_strip.rs` as the pointer moves).
+    pub const DOT_ON: &str = "h-[0.4375rem] w-5 rounded-full bg-white transition-[width,background-color] duration-200";
 }
 
 mod media {
@@ -369,7 +371,7 @@ fn product_card(_kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
 }
 
 /// `Picture` for a card picture: lazy, so never a blur; `fill`.
-fn picture(img: &Media, alt: &str, sizes: &str, aria_hidden: bool, hover_only: bool) -> String {
+pub(super) fn picture(img: &Media, alt: &str, sizes: &str, aria_hidden: bool, hover_only: bool) -> String {
     let attr = super::html::attr;
     let tag = |src: &str| format!("<img{}{}{}{}{}/>", attr("src", Some(src)), attr("alt", Some(alt)), " loading=\"lazy\"", attr("sizes", Some(sizes)), if aria_hidden { " aria-hidden=\"true\"" } else { "" });
     let touch = if hover_only { "<source media=\"(hover: none), (pointer: coarse)\" srcSet=\"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7\"/>".to_string() } else { String::new() };
