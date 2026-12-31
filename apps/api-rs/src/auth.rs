@@ -2,12 +2,13 @@
 //!
 //! - **Phone app**: `Authorization: Bearer kmm_at_…` (`authenticateMobileAccess`): SHA-256 of the
 //!   token looked up in `mobile_session`, compared in constant time; revoked → `invalid_token`,
-//!   access expired → `access_expired`. TS writes `last_used_at` at most every 5 minutes; when
-//!   that write is due api-rs falls back, so the TS call makes it.
+//!   access expired → `access_expired`. `last_used_at` is written at most every 5 minutes, here
+//!   as in TS.
 //! - **Browser**: Better Auth's signed `better-auth.session_token` cookie (`__Secure-` prefix on
 //!   https): `<token>.<base64 HMAC-SHA256(AUTH_SECRET, token)>` (better-call `getSignedCookie`),
-//!   then the `session` row by token, joined to `user`. When Better Auth would write (refresh a
-//!   session older than `updateAge`, delete an expired one) api-rs falls back.
+//!   then the `session` row by token, joined to `user`. Better Auth's own writes are repeated
+//!   (with ADMIN_URL set): an expired row is deleted (then 401), a session past `updateAge` is
+//!   extended by 7 days unless `dont_remember` or a valid cookie cache would have answered.
 //!   The `session_data` cookie cache is ignored: the database answers every call, so a revoked
 //!   session stops at once here (TS may accept it for up to 5 minutes from the cache).
 use base64::Engine;
@@ -127,12 +128,40 @@ pub async fn session(
         return Err(RpcError::unauthorized("Sign in required").into());
     };
     let expires: DateTime<Utc> = r.get("expires_at");
+    // Better Auth's writes inside `getSession` are only repeated when the cookie names are known
+    // (ADMIN_URL set), so the cookies read here are the ones TS reads.
+    let cfg = crate::ba::config();
     if expires <= now {
-        // Better Auth deletes the row, then answers no session.
-        return Err(Out::Fallback("expired session (TS deletes it)".into()));
+        // Better Auth deletes the row, then answers no session (its cookie changes go nowhere:
+        // base.ts calls `auth.api.getSession` server-side and drops the headers).
+        if cfg.is_none() {
+            return Err(Out::Fallback("expired session (TS deletes it)".into()));
+        }
+        db.execute("delete from session where token = $1", &[&token])
+            .await
+            .map_err(|e| Out::Fallback(format!("db: {e}")))?;
+        return Err(RpcError::unauthorized("Sign in required").into());
     }
     if expires - EXPIRES_IN + UPDATE_AGE <= now {
-        return Err(Out::Fallback("session refresh due (TS writes it)".into()));
+        let Some(cfg) = cfg else {
+            return Err(Out::Fallback("session refresh due (TS writes it)".into()));
+        };
+        if refresh_due(cfg, headers, secret, &token, now) {
+            // `internalAdapter.updateSession(token, { expiresAt: now + expiresIn, updatedAt: now })`,
+            // JS dates (milliseconds).
+            let ms = js_ms(now);
+            let n = db
+                .execute(
+                    "update session set expires_at = $2, updated_at = $3 where token = $1",
+                    &[&token, &(ms + EXPIRES_IN), &ms],
+                )
+                .await
+                .map_err(|e| Out::Fallback(format!("db: {e}")))?;
+            if n == 0 {
+                // Deleted meanwhile: Better Auth throws FAILED_TO_GET_SESSION (nothing written).
+                return Err(Out::Fallback("session gone during refresh (TS answers)".into()));
+            }
+        }
     }
     Ok(Session {
         user_id: r.get("uid"),
@@ -182,10 +211,13 @@ async fn mobile(db: &Client, token: &str, now: DateTime<Utc>) -> Result<Session,
         ));
     }
     let last: DateTime<Utc> = r.get("last_used_at");
-    if now - last > LAST_USED_EVERY {
-        return Err(Out::Fallback("mobile last_used_at due (TS writes it)".into()));
-    }
     let id: String = r.get("id");
+    if now - last > LAST_USED_EVERY {
+        // `db.update(mobileSession).set({ lastUsedAt: now })`, outside any transaction, like TS.
+        db.execute("update mobile_session set last_used_at = $2 where id = $1", &[&id, &js_ms(now)])
+            .await
+            .map_err(|e| Out::Fallback(format!("db: {e}")))?;
+    }
     Ok(Session {
         user_id: r.get("uid"),
         email: r.get("email"),
@@ -193,6 +225,47 @@ async fn mobile(db: &Client, token: &str, now: DateTime<Utc>) -> Result<Session,
         active_organization_id: r.get("active_organization_id"),
         session_id: format!("mobile:{id}"),
     })
+}
+
+/// A JS `Date` of `now`: whole milliseconds.
+fn js_ms(now: DateTime<Utc>) -> DateTime<Utc> {
+    DateTime::from_timestamp_millis(now.timestamp_millis()).unwrap_or(now)
+}
+
+/// Whether Better Auth's `getSession` (cookie cache on, `deferSessionRefresh` off) would write the
+/// refresh: not when the signed `dont_remember` cookie is there, and not when a valid
+/// `session_data` cookie cache answers first (same token, version "1", cache and cached session
+/// both unexpired), since then TS never reads the row.
+fn refresh_due(cfg: &crate::ba::Config, headers: &axum::http::HeaderMap, secret: &str, token: &str, now: DateTime<Utc>) -> bool {
+    use crate::ba::cookies;
+    let req = crate::ba::Req {
+        method: axum::http::Method::GET,
+        path: String::new(),
+        query: Vec::new(),
+        headers: axum::http::HeaderMap::new(),
+        body: None,
+        cookies: cookies::parse(headers),
+    };
+    if cookies::get_signed(&req, &cookies::name(cfg, cookies::DONT_REMEMBER), secret).is_some() {
+        return false;
+    }
+    let now_ms = now.timestamp_millis();
+    let cached = cookies::get_chunked(&req, &cookies::name(cfg, cookies::SESSION_DATA)).and_then(|v| cookies::decode_cache(&v, secret));
+    if let Some(c) = cached {
+        let token_ok = c.session.get("token").and_then(|v| v.as_str()) == Some(token);
+        let version_ok = c.version.as_deref().unwrap_or("1") == "1";
+        let sess_exp = c
+            .session
+            .get("expiresAt")
+            .and_then(|v| v.as_str())
+            .and_then(|t| DateTime::parse_from_rfc3339(t).ok())
+            .map(|t| t.timestamp_millis());
+        let fresh = c.expires_at >= now_ms && sess_exp.map(|e| e >= now_ms).unwrap_or(false);
+        if token_ok && version_ok && fresh {
+            return false;
+        }
+    }
+    true
 }
 
 fn hex(b: &[u8]) -> String {

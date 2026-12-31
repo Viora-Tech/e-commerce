@@ -15,7 +15,7 @@
 //! session middleware → handler.
 pub mod account_more;
 mod cbor;
-mod cookies;
+pub(crate) mod cookies;
 pub mod devotp;
 mod google;
 pub mod invites;
