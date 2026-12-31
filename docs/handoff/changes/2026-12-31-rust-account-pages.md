@@ -41,12 +41,51 @@ name `account`.
 - `account:staff`: `wc_staff_as=1` (Next's layout draws the "Signed in as … by staff" bar).
 - `account:template`: the theme's `account` template is not its plain lone `MainAccount`
   (another section, section settings, a hidden main).
-- `account:loyalty`: the Loyalty points app is installed (Points nav entry and points card,
-  `loyaltyViewFor`, not ported).
-- `account:buy-again`: a card on the open tab would show Buy again (cancelled, or delivered with
-  nothing to review): a server-action form with encrypted bound arguments.
+- `account:loyalty-member`: the Loyalty points card would show (Loyalty status on, program live,
+  shopper in it) but the shopper has no `loyalty_member` row yet. React's page makes one
+  (`ensureMember` in `shopperLoyalty`); Rust never writes on a page view, so Next draws that first
+  visit.
 - `account:time-zone`, `account:branding`, `account:theme-colour`: a stored value Rust cannot read
   or is unsure of.
+
+## Added later on 31 Dec (branch `feat/rust-account-pages-2`, on top of d2e9a553d)
+
+`feat/rust-account-pages` was checked out in another worktree, so this work is on
+`feat/rust-account-pages-2` (it starts from that branch's d2e9a553d); fast-forward the first onto it.
+
+- **Sign out, checked against `signOutAction`** (`theme-actions/[action]/sign-out.test.ts`, 9
+  tests). Both run in the same fake Next request scope, with the real `readCustomerToken` /
+  `clearCustomerToken` on Next's own cookie classes, and the results are compared whole. They
+  match: the same session revoked in the same store (`revokeCustomerSession`, only when there is a
+  token), the same two Set-Cookie lines (`wc_customer=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00
+  GMT` and the same for `wc_staff_as`: host-only, path `/`, no other cookie touched), the same
+  `revalidatePath('/', 'layout')`, the same 303 to `/`. Differences, both on purpose: no `Origin`
+  is refused (Next's server actions only log a warning), and a GET answers 404. One difference
+  fixed: Next compares the `Origin` with `x-forwarded-host` when a proxy sets it, and the route
+  only looked at `host`. `fromThisHost` now takes either (a cross-site form can set neither). The
+  store is the route's `[storeId]` (the proxy's rewrite from the hostname; `/-s/...` asked for
+  directly is refused by `routeForStore`), the same store as the action's `x-store-id`.
+- **Loyalty points app** (`render/account/loyalty.rs`): the nav's Points entry
+  (installed and `pages.account`) and the points card (`LoyaltyStatusSummary`: `pages.accountStatus`,
+  program live, shopper in the program). Settings are checked field by field as
+  `LoyaltySettingsSchema` checks them; one refused field means the defaults, as
+  `parseLoyaltySettings` does. Points are `pointsSummary`'s: the `loyalty` store credit lines left
+  (the `openLots` replay, unexpired), the never-expiring ones, capped by the spendable balance,
+  plus ledger-only points (`replayLedgerLots`). "Rewards ready" is `nextRewardOf` over every
+  active reward with its `rewardBlock` (tier, sold out, once per customer, points). 8 new
+  byte-equal cases (zero points, some points with every block, one point left, 1,00,000 points,
+  card off, nav off, paused, not a member) and unit tests for the settings check, the two
+  replays, the ready count and the en-IN grouping.
+- **Buy again**: no longer hands back. The card's button is a plain form posting `number` to
+  `POST /theme-actions/reorder`, which runs the same work as `reorderAction`: that work moved
+  as is into `lib/reorder.ts` (`reorderToCart`), and both the action and the route call it.
+  The route takes only a same-origin post with a plain positive number (1 to 9 digits; 422
+  otherwise), uses the session's shopper (signed out: 303 to `/account/login`, as `me()`
+  redirects) and answers 303 to the place `reorderToCart` names. `reorderLines` only finds the
+  shopper's own orders, so a changed number reorders nothing. Tests: `reorder.test.ts`, 8 tests,
+  comparing the route with the action (new cart, open cart, a refused line named in the cart
+  address, nothing to add, signed out) plus the refusals (another site, no Origin, Origin null,
+  bad numbers, GET). New byte-equal case `completed-buy-again`.
 
 ## Pages checked and left on Next
 
@@ -57,6 +96,12 @@ name `account`.
 - `/account/orders` redirects to `/account` (Next).
 
 ## Will conflict with
+
+- `feat/plain-form-actions` (another helper): it also adds to
+  `app/-s/[storeId]/theme-actions/[action]/route.ts` (an import, a `plainFormAction` call before
+  `islandAction`, a 405 for its names in GET). This branch adds the `reorder` block before
+  `contact`, two imports and the `fromThisHost` change. Different lines, so keep both. Its
+  `sameOriginForm` also takes `Referer` when there is no `Origin`; `fromThisHost` does not.
 
 - `feat/rust-more-pages` / `feat/rust-system-pages` (not on `dev` yet): all three touch
   `render/mod.rs` (the Blocks kind list, `no_template`, the `main:` match, the Cache-Control and
@@ -71,9 +116,14 @@ name `account`.
   `pages::render::account::tests::*` and `pages::routes::tests::paths`).
 - `lib/storefront-rs/route.test.ts`: 20 passed under `bun test` in a scratch copy (Bun's
   vitest-compatible runner); not yet run under vitest itself.
-- Not run: the new `sign-out` theme action has no test (it needs Next's request scope for
-  `cookies()`); check on localhost that Sign out on a Rust-drawn `/account` signs out and lands on
-  `/`. Not checked in a real browser or against live yet.
+- Later on 31 Dec: `cargo test --bin storefront-rs` 366 passed, 0 failed, 6 ignored (11 in
+  `pages::render::account`); vitest (a scratch config like `tools/actions_parity`'s, main
+  checkout's node_modules read only): `theme-actions/[action]/sign-out.test.ts` 9 and
+  `reorder.test.ts` 8 passed, `components/account/account-*.test.ts` 27 passed. Also checked by
+  breaking the code: the tests failed.
+- Not run: the loyalty SQL against a database (the cases give the page its inputs; the queries
+  are only compiled). Sign out and Buy again not clicked in a real browser; check both on
+  localhost with `STOREFRONT_RS_PAGES=account`. Not checked against live.
 
 ## Regenerating the cases
 

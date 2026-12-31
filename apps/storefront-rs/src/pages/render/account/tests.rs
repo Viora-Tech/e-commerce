@@ -89,14 +89,27 @@ fn react(html: &str) -> (String, Vec<String>) {
         Some(at) => &rest[..at],
         None => rest,
     };
-    let page = rest.replace(REACT_ACTION, &format!("action=\"{SIGN_OUT_ACTION}\" method=\"post\""));
+    // A card's Buy again: its form posts the order number (the card's own link names it).
+    let buy_again = format!("<form class=\"relative z-10\" {REACT_ACTION}>");
+    let mut page = String::new();
+    let mut tail = rest;
+    while let Some(at) = tail.find(&buy_again) {
+        let before = &tail[..at];
+        let from = before.rfind("href=\"/account/orders/").unwrap() + "href=\"/account/orders/".len();
+        let number: String = before[from..].chars().take_while(char::is_ascii_digit).collect();
+        page.push_str(before);
+        page.push_str(&format!("<form class=\"relative z-10\" action=\"{REORDER_ACTION}\" method=\"post\"><input type=\"hidden\" name=\"number\" value=\"{number}\"/>"));
+        tail = &tail[at + buy_again.len()..];
+    }
+    page.push_str(tail);
+    let page = page.replace(REACT_ACTION, &format!("action=\"{SIGN_OUT_ACTION}\" method=\"post\""));
     (page, preloads)
 }
 
 #[test]
 fn orders_page_matches_react() {
     let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
-    assert!(cases.len() >= 13);
+    assert!(cases.len() >= 14);
     for c in &cases {
         let v = view(c);
         let name = c["name"].as_str().unwrap();
@@ -118,20 +131,17 @@ fn tab_reads_one_exact_word() {
 }
 
 #[test]
-fn buy_again_hands_back_only_where_shown() {
+fn buy_again_posts_the_order_number() {
     let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
-    let mut v = view(&cases[1]);
-    let mut cancelled = v.orders[0].clone();
-    cancelled.status = "cancelled".into();
-    v.orders.push(cancelled);
-    // Active tab: the cancelled order sits in Completed.
+    let c = cases.iter().find(|c| c["name"] == "completed-buy-again").unwrap();
+    let v = view(c);
+    let html = main_html(&v);
+    let shown: Vec<&Order> = v.orders.iter().filter(|o| completed(o) && card_action(o, v.reviewable.contains(&o.id)) == "buyAgain").collect();
+    assert_eq!(shown.len(), 2);
+    for o in shown {
+        assert!(html.contains(&format!("action=\"/theme-actions/reorder\" method=\"post\"><input type=\"hidden\" name=\"number\" value=\"{}\"/>", o.number)));
+    }
     assert_eq!(hand_back(&v), None);
-    v.completed_tab = true;
-    assert_eq!(hand_back(&v), Some("account:buy-again"));
-    // Delivered with nothing left to review is Buy again too.
-    let mut d = view(&cases[2]);
-    d.reviewable.clear();
-    assert_eq!(hand_back(&d), Some("account:buy-again"));
 }
 
 #[test]

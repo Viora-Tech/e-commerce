@@ -1,7 +1,4 @@
-import {
-  RequestCookies,
-  ResponseCookies,
-} from 'next/dist/compiled/@edge-runtime/cookies'
+import { RequestCookies, ResponseCookies } from 'next/dist/compiled/@edge-runtime/cookies'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /*
@@ -137,8 +134,13 @@ async function viaRoute(
     method,
     headers: { host: HOST, cookie, ...headers },
   })
-  const handler = (method === 'POST' ? POST : GET) as (r: Request, c: typeof ctx) => Promise<Response>
-  const res = await handler(req, { params: Promise.resolve({ storeId: STORE, action: 'sign-out' }) })
+  const handler = (method === 'POST' ? POST : GET) as (
+    r: Request,
+    c: typeof ctx,
+  ) => Promise<Response>
+  const res = await handler(req, {
+    params: Promise.resolve({ storeId: STORE, action: 'sign-out' }),
+  })
   return outcome(res.status, res.headers.get('location'))
 }
 

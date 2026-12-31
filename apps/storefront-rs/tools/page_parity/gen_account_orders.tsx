@@ -303,7 +303,11 @@ cases.push(
     name: 'loyalty-nav-off-card-on',
     creditPaise: 0,
     orders: [processing],
-    loyalty: loyalty({ account: false, member: { points: 7 }, rewards: [reward(5, null), reward(7, null)] }),
+    loyalty: loyalty({
+      account: false,
+      member: { points: 7 },
+      rewards: [reward(5, null), reward(7, null)],
+    }),
   },
   {
     ...plain,
@@ -321,6 +325,17 @@ cases.push(
     loyalty: loyalty({ member: null }),
   },
 )
+
+// Buy again: a cancelled order, and a delivered one with nothing left to review (Reviews off).
+const cancelled = order({ status: 'cancelled', payment: 'pending', paymentStatus: 'pending' })
+const deliveredDone = order({ shipment: 'delivered', fulfillmentStatus: 'delivered' })
+cases.push({
+  ...plain,
+  name: 'completed-buy-again',
+  tab: 'completed',
+  creditPaise: 0,
+  orders: [cancelled, deliveredDone, returned, processing],
+})
 
 const g = globalThis as { __acct?: Case }
 

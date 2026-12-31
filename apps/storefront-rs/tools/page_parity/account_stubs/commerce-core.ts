@@ -14,7 +14,10 @@ export const listCustomerOrders = async () => acct().orders
 export const loyaltyState = async () => {
   const l = acct().loyalty
   return l
-    ? { installed: true, settings: { pages: { account: l.account, accountStatus: l.accountStatus } } }
+    ? {
+        installed: true,
+        settings: { pages: { account: l.account, accountStatus: l.accountStatus } },
+      }
     : { installed: false, settings: { pages: {} } }
 }
 export const spendableStoreCredit = async () => acct().creditPaise

@@ -17,8 +17,7 @@
 //!
 //! Hands back (`x-plain-skip-reason`): `account:signed-out` (Next sends the shopper to sign in),
 //! `account:loyalty-member` (Loyalty points card on, the shopper in the program but without a
-//! member row yet: React's page makes it, Rust never writes), `account:buy-again` (a card's Buy again is a server-action form with bound arguments),
-//! `account:time-zone` (a store time zone Rust cannot read), `account:branding` /
+//! member row yet: React's page makes it, Rust never writes), `account:time-zone` (a store time zone Rust cannot read), `account:branding` /
 //! `account:theme-colour` (a stored branding Rust is unsure of), `account:template` (the
 //! `account` template holds more than its plain `MainAccount`), `account:liquid` (an imported
 //! theme: no Tailwind sheet for the page's classes on Rust's Liquid pages), `account:staff` (staff
@@ -158,9 +157,10 @@ fn shown(v: &View) -> impl Iterator<Item = &Order> {
     v.orders.iter().filter(move |o| completed(o) == v.completed_tab)
 }
 
-/// Why Next must draw this view, when it must.
-pub fn hand_back(v: &View) -> Option<&'static str> {
-    shown(v).any(|o| card_action(o, v.reviewable.contains(&o.id)) == "buyAgain").then_some("account:buy-again")
+/// Why Next must draw this view once it is loaded: nothing today (Buy again posts to
+/// `REORDER_ACTION`, which runs the server action's work).
+pub fn hand_back(_v: &View) -> Option<&'static str> {
+    None
 }
 
 // ---- Words (`data/account.ts`, `data/account-orders.ts`) ----
@@ -229,6 +229,10 @@ const TAB: &str = "relative flex min-h-11 items-center justify-center gap-2 whit
 
 /// Where the nav's Sign out posts (the theme-actions route runs `signOutAction`'s work).
 pub const SIGN_OUT_ACTION: &str = "/theme-actions/sign-out";
+
+/// Where a card's Buy again posts, with the order `number` (the theme-actions route runs
+/// `reorderAction`'s work, `lib/reorder.ts`).
+pub const REORDER_ACTION: &str = "/theme-actions/reorder";
 
 /// `CheckoutIcon`: a 24-unit line drawing in the current text colour.
 fn icon(name: &str, class: &str) -> String {
@@ -341,20 +345,27 @@ fn card_html(o: &Order, index: usize, tz: Tz, can_review: bool) -> String {
     let label = if o.status == "cancelled" { "Cancelled" } else { shipment_label(&o.shipment) };
     let action = card_action(o, can_review);
     let href = format!("/account/orders/{}", o.number);
-    let (class, to) = match action {
+    let button = if action == "buyAgain" {
+        format!(
+            "<form class=\"relative z-10\" action=\"{REORDER_ACTION}\" method=\"post\"><input type=\"hidden\" name=\"number\" value=\"{}\"/><button type=\"submit\" class=\"{ACTION_BASE} {ACTION_OUTLINE}\">Buy again</button></form>",
+            o.number
+        )
+    } else {
+        let (class, to) = match action {
         "review" => (ACTION_SOLID, format!("{href}#order-items")),
         "track" => (ACTION_SOLID, href.clone()),
         "help" => (ACTION_OUTLINE, format!("{href}#order-help")),
         _ => (ACTION_OUTLINE, href.clone()),
+        };
+        format!("<a class=\"{ACTION_BASE} {class}\" href=\"{to}\">{}</a>", action_label(action))
     };
     format!(
-        "<li style=\"--i:{index}\" class=\"{CK_CARD} {CK_LIFT} {ACCOUNT_STAGGER} relative flex gap-4 p-4 transition-[scale] duration-(--duration-press) ease-out focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-[a:active]:scale-(--motion-card-press-scale)\"><span class=\"grid size-20 shrink-0 place-items-center overflow-hidden rounded-ck bg-ck-soft text-ck-muted sm:size-24\">{pic}</span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><a class=\"text-[0.9375rem]! font-semibold! leading-snug text-ck-ink! no-underline outline-none after:absolute after:inset-0 after:rounded-ck after:content-[&#x27;&#x27;]\" href=\"{href}\">{}</a>{more}<span class=\"text-[0.8125rem] text-ck-muted\">{order_words}<!-- --> · <!-- -->Placed {}{}</span><span class=\"flex pt-1.5 pb-1\"><span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-[1.125rem] {}\">{label}</span></span><div class=\"mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2\"><span class=\"text-[1rem] font-bold tabular-nums\">{}</span><a class=\"{ACTION_BASE} {class}\" href=\"{to}\">{}</a></div></div></li>",
+        "<li style=\"--i:{index}\" class=\"{CK_CARD} {CK_LIFT} {ACCOUNT_STAGGER} relative flex gap-4 p-4 transition-[scale] duration-(--duration-press) ease-out focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-[a:active]:scale-(--motion-card-press-scale)\"><span class=\"grid size-20 shrink-0 place-items-center overflow-hidden rounded-ck bg-ck-soft text-ck-muted sm:size-24\">{pic}</span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><a class=\"text-[0.9375rem]! font-semibold! leading-snug text-ck-ink! no-underline outline-none after:absolute after:inset-0 after:rounded-ck after:content-[&#x27;&#x27;]\" href=\"{href}\">{}</a>{more}<span class=\"text-[0.8125rem] text-ck-muted\">{order_words}<!-- --> · <!-- -->Placed {}{}</span><span class=\"flex pt-1.5 pb-1\"><span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-[1.125rem] {}\">{label}</span></span><div class=\"mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2\"><span class=\"text-[1rem] font-bold tabular-nums\">{}</span>{button}</div></div></li>",
         esc(o.first_title.as_deref().unwrap_or(&order_words)),
         account_date(o.placed_at, tz),
         if pill { format!("<!-- --> · {}", payment_label(&o.payment)) } else { String::new() },
         chip_tone(o),
         esc(&store_money(o.total_paise, None)),
-        action_label(action)
     )
 }
 

@@ -5,7 +5,7 @@ import { openBuyNow } from '@/lib/buy-now'
 import { addLineAction, cartCountAction, setQuantityAction } from '@/lib/cart-actions'
 import { requestCartWords } from '@/lib/cart-refusal'
 import { submitContact } from '@/lib/contact-actions'
-import { clearCustomerToken, readCustomerToken } from '@/lib/customer-session'
+import { clearCustomerToken, currentCustomer, readCustomerToken } from '@/lib/customer-session'
 import { applyDiscountAction, removeDiscountAction } from '@/lib/discount-actions'
 import { islandAction } from '@/lib/hono-island/actions'
 import { sameOrigin } from '@/lib/hono-island/route'
@@ -18,6 +18,7 @@ import { subscribeAction } from '@/lib/newsletter-actions'
 import { recordConsentAction } from '@/lib/privacy-actions'
 import { addBreakAction, buyBreakNowAction } from '@/lib/quantity-break-actions'
 import { recommendationsResponse } from '@/lib/recommendations-route'
+import { reorderToCart } from '@/lib/reorder'
 import { withEvlog } from '@/lib/request-log'
 import { requestedSections, sectionPagePath, validSectionId } from '@/lib/section-rendering'
 import { inStore } from '@/lib/store-context'
@@ -228,6 +229,18 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     await clearCustomerToken()
     revalidatePath('/', 'layout')
     return new Response(null, { status: 303, headers: { location: '/' } })
+  }
+  // Buy again on an account page the Rust storefront draws: React's button is a server action
+  // with the order number sealed in (`reorderAction`). The same work (`lib/reorder.ts`) for the
+  // session's shopper, who can only reorder their own orders; then a 303 to where it says.
+  if (action === 'reorder') {
+    if (!fromThisHost(req)) return new Response('Forbidden', { status: 403 })
+    const raw = (await req.formData().catch(() => null))?.get('number')
+    const number = typeof raw === 'string' && /^[1-9]\d{0,8}$/.test(raw) ? Number(raw) : 0
+    if (!number) return new Response('Choose an order', { status: 422 })
+    const me = await currentCustomer(storeId)
+    const to = me ? await reorderToCart(storeId, me.id, number) : '/account/login'
+    return new Response(null, { status: 303, headers: { location: to } })
   }
   if (action === 'contact') {
     const form = await req.formData().catch(() => null)
