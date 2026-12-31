@@ -13,8 +13,8 @@
 //! - `cart:reprice`: `getCart` would re-price the cart (and write it); this page only reads.
 //! - `cart:preorder`: a pre-order line whose variant override has a ship date or days Rust
 //!   reads differently from JavaScript's `new Date` (anything but an ISO time or a plain date).
-//! - `cart:emi`: the EMI & pay later line could show on the Liquid page (the Blocks cart draws
-//!   it, `blocks/cart.rs`), or the app's settings are in a shape Rust is unsure of;
+//! - `cart:emi`: the EMI & pay later app's settings are in a shape Rust is unsure of (its line,
+//!   `emi::line`, is drawn on both pages);
 //!   `cart:emi-staff`: Velocity on its Sandbox keys (React shows it to staff only).
 //! - `cart:discount`: the discount view's own fallback (`cartDiscountView` parts not ported).
 //! - `cart:abroad`, `cart:market`: a market (another currency, a country abroad, a subfolder).
@@ -284,8 +284,6 @@ pub async fn load(tx: &Tx<'_>, cart: Uuid, c: &LoadCtx<'_>) -> Result<Result<Car
     let emi = if c.emi_shown {
         match super::super::main_product::emi::cart_config(apps.as_ref(), payments.as_ref(), c.installed) {
             Err(why) => return Ok(Err(why)),
-            // The Liquid page's line is not ported yet.
-            Ok(Some(_)) if !c.blocks => return Ok(Err("cart:emi")),
             Ok(e) => e,
         }
     } else {
@@ -826,6 +824,10 @@ pub fn html(c: &CartPage) -> String {
             esc(&money(u.save_paise))
         ));
     }
+    // `EmiOffersBlock layout="line"` for the total, as the Blocks summary draws it.
+    if let Some(e) = &c.emi {
+        out.push_str(&super::super::main_product::emi::line(e, c.total_paise));
+    }
     if c.order_note {
         out.push_str(&format!(
             "<div class=\"field\"><label for=\"{NOTE_ID}\" class=\"field__label\">Order note</label><textarea id=\"{NOTE_ID}\" rows=\"2\" maxLength=\"500\" placeholder=\"Anything we should know about this order?\" class=\"field__input h-auto! resize-none py-2\"></textarea></div>"
@@ -860,8 +862,14 @@ pub fn preloads(c: &CartPage) -> Vec<String> {
     out
 }
 
+/// Whether the summary draws the EMI line (its sheet's rules and script then come too).
+pub fn shows_emi_line(c: &CartPage) -> bool {
+    c.emi.as_ref().is_some_and(|e| !super::super::main_product::emi::line(e, c.total_paise).is_empty())
+}
+
 /// The script that makes the lines, the code field, the note and the checkout links work: the
-/// line ids and stepper caps in page order, then the shared body (`CART_ISLAND`).
+/// line ids and stepper caps in page order, then the shared body (`CART_ISLAND`); then the EMI
+/// line's sheet (`emi::line_script`, the plain page's sheet script), where the line shows.
 pub fn island(c: &CartPage) -> String {
     let lines: Vec<Json> = c
         .lines
@@ -871,7 +879,11 @@ pub fn island(c: &CartPage) -> String {
     let errors = error_words();
     let data = serde_json::to_string(&Json::Array(lines)).unwrap_or_else(|_| "[]".into()).replace('<', "\\u003c");
     let errors = serde_json::to_string(&errors).unwrap_or_else(|_| "{}".into());
-    format!("{}({data},{errors});", CART_ISLAND.trim_end().trim_end_matches(';'))
+    let emi = match &c.emi {
+        Some(e) if shows_emi_line(c) => format!("\n{}", super::super::main_product::emi::line_script(e, c.total_paise)),
+        _ => String::new(),
+    };
+    format!("{}({data},{errors});{emi}", CART_ISLAND.trim_end().trim_end_matches(';'))
 }
 
 /// Delegated from the cart section. `L`: [line id, stepper cap] per line in page order; `E`: the
@@ -1013,13 +1025,18 @@ mod tests {
         let cases: Vec<Json> = serde_json::from_str(include_str!("testdata/cart_cases.json")).unwrap();
         let mut failed = vec![];
         for (i, case) in cases.iter().enumerate() {
-            let page: CartPage = serde_json::from_value(case["input"].clone()).unwrap();
+            let mut page: CartPage = serde_json::from_value(case["input"].clone()).unwrap();
+            page.emi = case.get("emi").filter(|e| !e.is_null()).map(super::super::super::main_product::emi::from_json);
             let want_raw = case["html"].as_str().unwrap();
             let want = norm(want_raw);
             let got = norm(&html(&page));
             // React hoists one preload per picture, in line order.
             let pre = regex::Regex::new(r#"<link rel="preload" as="image" href="([^"]*)"/>"#).unwrap();
             let hoisted: Vec<String> = pre.captures_iter(want_raw).map(|c| c[1].replace("&amp;", "&")).collect();
+            // The EMI line's sheet script follows the cart's own, only where the line shows.
+            if island(&page).contains("data-emi-amount") != want_raw.contains("emi-offers--line") {
+                failed.push(format!("case {i}: EMI sheet script"));
+            }
             if hoisted != preloads(&page) {
                 failed.push(format!("case {i}: preloads {hoisted:?} vs {:?}", preloads(&page)));
             }

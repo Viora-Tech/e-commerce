@@ -33,6 +33,8 @@ pub struct Pieces {
     pub search: bool,
     /// The empty cart (Rust only: Next draws `/cart` with React).
     pub cart: bool,
+    /// The cart summary's EMI line: the EMI widget's rules (`main_product::seo::EMI_CSS`).
+    pub emi: bool,
 }
 
 /// The head of a page drawn by our own writer (an article, the collections list, the 404):
@@ -91,6 +93,9 @@ pub fn css(p: Pieces) -> String {
     }
     if p.cart {
         s.push_str(CART_CSS);
+    }
+    if p.emi {
+        s.push_str(super::main_product::seo::EMI_CSS);
     }
     if s.is_empty() {
         s

@@ -1415,6 +1415,7 @@ async fn render_in(
     }
     if let Some(i) = cart_main {
         own_pieces.cart = true;
+        own_pieces.emi = cart_page.as_ref().is_some_and(own::cart::shows_emi_line);
         let h = match &cart_page {
             // The lines, then their script (`own::cart::island`), as the search page adds its own.
             Some(c) => format!("{}<script nonce=\"{}\">{}</script>", own::cart::html(c), document::escape_html(&nonce), own::cart::island(c)),

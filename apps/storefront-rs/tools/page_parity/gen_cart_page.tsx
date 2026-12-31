@@ -26,6 +26,7 @@ import { join } from 'node:path'
 import { createElement } from 'react'
 import { renderToString } from 'react-dom/server'
 import MoneyFormatProvider from '../../../../packages/blocks/src/components/money-format-provider'
+import { type EmiOffersConfig, emiOfferFor } from '../../../../packages/plugin-emi/src/offer-for'
 import CartContentsView from '../../../storefront/src/app/-s/[storeId]/cart/cart-contents-view'
 import DeliveryEstimateWidget from '../../../storefront/src/components/product/delivery-estimate'
 import {
@@ -33,6 +34,7 @@ import {
   DELIVERY_ISLAND,
   deliveryEstimateHtml,
 } from '../../../storefront/src/lib/plain-html/main-product/delivery'
+import type { PlainEmi } from '../../../storefront/src/lib/plain-html/main-product/emi'
 
 const [cartOut, deliveryOut, generated] = process.argv.slice(2)
 if (!cartOut || !deliveryOut || !generated)
@@ -83,7 +85,65 @@ type RsCart = {
   moneyFormat: string | null
 }
 
-function toProps(c: RsCart) {
+/** The app's config a `PlainEmi` stands for (`plainEmiOf` read backwards). */
+function configOf(e: PlainEmi): EmiOffersConfig {
+  return {
+    minPricePaise: e.min,
+    providers: e.p.map((x) => {
+      if (x.id === 'razorpay') {
+        return {
+          id: 'razorpay' as const,
+          razorpayKeyId: x.key,
+          minPaise: x.min,
+          banks: x.banks
+            ? x.banks.map(([code, minAmountPaise, plans]) => ({
+                code,
+                minAmountPaise,
+                plans: plans.map(([months, ratePct]) => ({ months, ratePct })),
+              }))
+            : null,
+        }
+      }
+      if (x.id === 'snapmint') {
+        return {
+          id: 'snapmint' as const,
+          minPaise: x.min,
+          fee: x.fee,
+          terms: x.terms
+            ? x.terms.map(([months, downPaymentPercent, instalmentPercent, minRupees, maxRupees]) => ({
+                months,
+                downPaymentPercent,
+                instalmentPercent,
+                minRupees,
+                maxRupees,
+              }))
+            : null,
+        }
+      }
+      if (x.id === 'velocity') {
+        return {
+          id: 'velocity' as const,
+          parts: (x.parts ?? 3) as 3 | 4 | 6,
+          minPaise: x.min,
+          maxPaise: x.max,
+          fee: x.fee,
+        }
+      }
+      return { id: 'cashfree' as const }
+    }),
+    display: {
+      noCostMonths: e.d.noCostMonths,
+      offersText: e.d.offersText,
+      securedBy: e.d.securedBy,
+      showDownPayment: e.d.showDownPayment,
+      cardKinds: { credit: e.d.credit, debit: e.d.debit },
+      laterAtPayment: e.d.laterAtPayment,
+    },
+  }
+}
+
+/** `CartContentsView`'s props; `emi` is `emiOfferFor` of the app's config at the cart's total. */
+function toProps(c: RsCart, emi: PlainEmi | null = null) {
   return {
     lines: c.lines.map((l) => ({
       id: l.id,
@@ -123,7 +183,7 @@ function toProps(c: RsCart) {
     freeShippingPaise: c.freeShippingPaise,
     orderNote: c.orderNote,
     upi: c.upi,
-    emi: null,
+    emi: emi ? emiOfferFor(configOf(emi), c.totalPaise) : null,
     paymentLabels: c.paymentLabels,
     abroad: c.abroad,
     priceChangedNote: c.priceNote,
@@ -260,10 +320,94 @@ const CASES: RsCart[] = [
   }),
 ]
 
-const cartCases = CASES.map((c) => ({
-  input: c,
-  html: renderToString(createElement(MoneyFormatProvider, { format: c.moneyFormat }, createElement(CartContentsView, toProps(c) as never))),
-}))
+// The EMI line under the total (the same provider mixes as the Blocks cases), at totals around
+// the app's and the providers' minimums and Snapmint's plan ranges.
+const emiD = (o: Partial<PlainEmi['d']> = {}): PlainEmi['d'] => ({
+  offersText: null,
+  securedBy: true,
+  showDownPayment: true,
+  laterAtPayment: false,
+  noCostMonths: [],
+  credit: true,
+  debit: true,
+  ...o,
+})
+const SNAP: PlainEmi['p'][number] = {
+  id: 'snapmint',
+  min: 150000,
+  fee: false,
+  terms: [
+    [3, 25, 25, 1500, 200000],
+    [6, 0, 17.5, 1000, 200000],
+    [9, 10, 10.25, 5000, 150000],
+  ],
+}
+const RZP: PlainEmi['p'][number] = {
+  id: 'razorpay',
+  min: 300000,
+  key: 'rzp_live_ABCDEF123',
+  banks: [
+    ['YESB', 0, [[3, 16], [6, 16], [9, 16]]],
+    ['HDFC', 300000, [[3, 15], [6, 15], [12, 15.5]]],
+    ['HDFC_DC', 500000, [[3, 14], [6, 14]]],
+    ['ICIC', 0, [[3, 13.5], [6, 0]]],
+    ['KKBK', 250000, [[3, 15.99]]],
+  ],
+}
+const VEL: PlainEmi['p'][number] = {
+  id: 'velocity',
+  parts: 3,
+  min: 200000,
+  max: 5000000,
+  fee: false,
+}
+const CF: PlainEmi['p'][number] = { id: 'cashfree', parts: null, min: null, max: null, fee: false }
+const emiOf = (p: PlainEmi['p'], d = emiD(), min = 100000): PlainEmi => ({ t: '', min, p, d })
+const EMIS: [string, PlainEmi][] = [
+  ['snapmint', emiOf([SNAP])],
+  ['snapmint-estimate', emiOf([{ ...SNAP, terms: null }])],
+  ['snapmint-fee', emiOf([{ ...SNAP, fee: true }])],
+  ['razorpay', emiOf([RZP])],
+  ['razorpay-no-cost', emiOf([RZP], emiD({ noCostMonths: [3, 6], debit: false }))],
+  ['razorpay-estimate-no-cost', emiOf([{ ...RZP, banks: null }], emiD({ noCostMonths: [6] }))],
+  [
+    'razorpay-estimate+snapmint-estimate',
+    emiOf([
+      { ...RZP, banks: null },
+      { ...SNAP, terms: null },
+    ]),
+  ],
+  ['velocity', emiOf([VEL])],
+  ['velocity-fee+cashfree', emiOf([{ ...VEL, fee: true, parts: 4 }, CF])],
+  ['cashfree', emiOf([CF], emiD(), 0)],
+  ['all', emiOf([RZP, SNAP, VEL, CF])],
+]
+const EMI_TOTALS = [99900, 100000, 150000, 199900, 300000, 649900, 4999999, 25000000]
+const EMI_CASES: [RsCart, PlainEmi][] = []
+for (const [, emi] of EMIS) {
+  for (const total of EMI_TOTALS) {
+    EMI_CASES.push([
+      base({ lines: [line(1, { unitPaise: total, listPaise: total })], upi: { totalPaise: total - 5000, savePaise: 5000 }, orderNote: true }),
+      emi,
+    ])
+  }
+}
+// A discount lowers the total the line is worked out on.
+EMI_CASES.push([
+  base({
+    lines: [line(1, { unitPaise: 160000, listPaise: 160000 })],
+    discount: { label: 'TEN', code: 'TEN', amountPaise: 16000, freeShipping: false, codeRejected: null },
+    totalPaise: 144000,
+  }),
+  emiOf([SNAP]),
+])
+
+const draw = (c: RsCart, emi: PlainEmi | null) =>
+  renderToString(createElement(MoneyFormatProvider, { format: c.moneyFormat }, createElement(CartContentsView, toProps(c, emi) as never)))
+const cartCases = [
+  ...CASES.map((c) => ({ input: c, html: draw(c, null) })),
+  ...EMI_CASES.map(([c, emi]) => ({ input: c, emi, html: draw(c, emi) })),
+]
 writeFileSync(cartOut, `${JSON.stringify(cartCases, null, 1)}\n`)
 
 // The delivery checker: the plain box's widget for each heading, its rules and its script.

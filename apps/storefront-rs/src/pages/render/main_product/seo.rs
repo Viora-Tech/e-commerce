@@ -21,7 +21,7 @@ pub const ISLAND: &str = include_str!("../generated/main-product-island.js");
 const BREAKS_CSS: &str = include_str!("../generated/main-product-breaks.css");
 pub const BREAKS_ISLAND: &str = include_str!("../generated/main-product-breaks-island.js");
 /// The EMI widget's rules (`EMI_CSS`) and its sheet's script (`EMI_ISLAND`).
-const EMI_CSS: &str = include_str!("../generated/main-product-emi.css");
+pub(crate) const EMI_CSS: &str = include_str!("../generated/main-product-emi.css");
 pub const EMI_ISLAND: &str = include_str!("../generated/main-product-emi-island.js");
 /// The PIN code delivery check's button rules (`DELIVERY_CSS`) and its script (`DELIVERY_ISLAND`).
 const DELIVERY_CSS: &str = include_str!("../generated/main-product-delivery.css");

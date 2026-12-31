@@ -29804,6 +29804,2320 @@
    ]
   },
   {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 10,
+   "out": [
+    [
+     4596,
+     "fa15ebcf77713f59"
+    ],
+    [
+     4611,
+     "35d7dbeb3fdd6751"
+    ],
+    [
+     4596,
+     "1c8d2a468a579f9c"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 11,
+   "out": [
+    [
+     4604,
+     "f99c8d5b7118fa81"
+    ],
+    [
+     4619,
+     "da9712a7ba138f4d"
+    ],
+    [
+     4604,
+     "c1e2b77041a20f8e"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 12,
+   "out": [
+    [
+     5824,
+     "37ed8b44c3fc4211"
+    ],
+    [
+     5839,
+     "89e2dddfd48e0ad3"
+    ],
+    [
+     5824,
+     "3d9115ac5d5f3f00"
+    ],
+    [
+     5809,
+     "3d0c7bcbcf1faf0f"
+    ],
+    [
+     5809,
+     "3d0c7bcbcf1faf0f"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 13,
+   "out": [
+    [
+     5824,
+     "eb4dd8c393bbbceb"
+    ],
+    [
+     5839,
+     "fc8ecf91c1e6f441"
+    ],
+    [
+     5824,
+     "376384181735773f"
+    ],
+    [
+     5809,
+     "6918ca605ebe1487"
+    ],
+    [
+     5809,
+     "6918ca605ebe1487"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 14,
+   "out": [
+    [
+     5824,
+     "b4ed607f0b12b0e3"
+    ],
+    [
+     5839,
+     "3f74ad8abeb475d6"
+    ],
+    [
+     5824,
+     "46dc317717cf0b0a"
+    ],
+    [
+     5809,
+     "0708f6bd8a020ea5"
+    ],
+    [
+     5809,
+     "0708f6bd8a020ea5"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 15,
+   "out": [
+    [
+     5824,
+     "374552c48d3bf826"
+    ],
+    [
+     5839,
+     "e2aa349528ee2042"
+    ],
+    [
+     5824,
+     "9d7c57d960c8f1d5"
+    ],
+    [
+     5809,
+     "43d1282123a2258b"
+    ],
+    [
+     5809,
+     "43d1282123a2258b"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 16,
+   "out": [
+    [
+     5847,
+     "a849d7ba73e6a539"
+    ],
+    [
+     5862,
+     "7728c6f123128c34"
+    ],
+    [
+     5847,
+     "a0d383e82ae9845d"
+    ],
+    [
+     5832,
+     "7ad42d7f2a9b6444"
+    ],
+    [
+     5832,
+     "7ad42d7f2a9b6444"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 17,
+   "out": [
+    [
+     4621,
+     "2618ab71705a6997"
+    ],
+    [
+     4636,
+     "4142051e4559feef"
+    ],
+    [
+     4621,
+     "c962e48048021f7a"
+    ],
+    [
+     4606,
+     "a72ddc9eed3e8d78"
+    ],
+    [
+     4606,
+     "a72ddc9eed3e8d78"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 18,
+   "out": [
+    [
+     4596,
+     "fa15ebcf77713f59"
+    ],
+    [
+     4611,
+     "35d7dbeb3fdd6751"
+    ],
+    [
+     4596,
+     "1c8d2a468a579f9c"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 19,
+   "out": [
+    [
+     4604,
+     "f99c8d5b7118fa81"
+    ],
+    [
+     4619,
+     "da9712a7ba138f4d"
+    ],
+    [
+     4604,
+     "c1e2b77041a20f8e"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 20,
+   "out": [
+    [
+     5824,
+     "488cf25d55d8ab3b"
+    ],
+    [
+     5839,
+     "62d9fe2eb812faea"
+    ],
+    [
+     5824,
+     "8c5b685e55c7c68e"
+    ],
+    [
+     5809,
+     "a50711d64717f44a"
+    ],
+    [
+     5809,
+     "a50711d64717f44a"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 21,
+   "out": [
+    [
+     5824,
+     "379a1d3435bde651"
+    ],
+    [
+     5839,
+     "4012827da2446cdf"
+    ],
+    [
+     5824,
+     "b7193b5d02da10e9"
+    ],
+    [
+     5809,
+     "16e1a07fb3aee366"
+    ],
+    [
+     5809,
+     "16e1a07fb3aee366"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 22,
+   "out": [
+    [
+     5824,
+     "e0059eeb67ee2f59"
+    ],
+    [
+     5839,
+     "f0ef78f88fff3de2"
+    ],
+    [
+     5824,
+     "87ce1e6f07e92e1e"
+    ],
+    [
+     5809,
+     "a3091f977df3dd02"
+    ],
+    [
+     5809,
+     "a3091f977df3dd02"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 23,
+   "out": [
+    [
+     5826,
+     "7fe577b94842ef60"
+    ],
+    [
+     5841,
+     "db27d97d26bd874b"
+    ],
+    [
+     5826,
+     "52cdb9111fa59b05"
+    ],
+    [
+     5811,
+     "b5d3cc6d168cde7e"
+    ],
+    [
+     5811,
+     "b5d3cc6d168cde7e"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 24,
+   "out": [
+    [
+     5847,
+     "febd455044dac9d3"
+    ],
+    [
+     5862,
+     "ce574b24008f58a8"
+    ],
+    [
+     5847,
+     "aba42403912b83c8"
+    ],
+    [
+     5832,
+     "44c25cd299c1439d"
+    ],
+    [
+     5832,
+     "44c25cd299c1439d"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 25,
+   "out": [
+    [
+     5845,
+     "50d0b4b09a57a4ab"
+    ],
+    [
+     5860,
+     "a3bf910a737899b0"
+    ],
+    [
+     5845,
+     "530841b45aeebb56"
+    ],
+    [
+     5830,
+     "a2ebd712ceec6dc9"
+    ],
+    [
+     5830,
+     "a2ebd712ceec6dc9"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 26,
+   "out": [
+    [
+     4596,
+     "fa15ebcf77713f59"
+    ],
+    [
+     4611,
+     "35d7dbeb3fdd6751"
+    ],
+    [
+     4596,
+     "1c8d2a468a579f9c"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 27,
+   "out": [
+    [
+     4604,
+     "f99c8d5b7118fa81"
+    ],
+    [
+     4619,
+     "da9712a7ba138f4d"
+    ],
+    [
+     4604,
+     "c1e2b77041a20f8e"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 28,
+   "out": [
+    [
+     5824,
+     "37ed8b44c3fc4211"
+    ],
+    [
+     5839,
+     "89e2dddfd48e0ad3"
+    ],
+    [
+     5824,
+     "3d9115ac5d5f3f00"
+    ],
+    [
+     5809,
+     "3d0c7bcbcf1faf0f"
+    ],
+    [
+     5809,
+     "3d0c7bcbcf1faf0f"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 29,
+   "out": [
+    [
+     5824,
+     "eb4dd8c393bbbceb"
+    ],
+    [
+     5839,
+     "fc8ecf91c1e6f441"
+    ],
+    [
+     5824,
+     "376384181735773f"
+    ],
+    [
+     5809,
+     "6918ca605ebe1487"
+    ],
+    [
+     5809,
+     "6918ca605ebe1487"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 30,
+   "out": [
+    [
+     5824,
+     "b4ed607f0b12b0e3"
+    ],
+    [
+     5839,
+     "3f74ad8abeb475d6"
+    ],
+    [
+     5824,
+     "46dc317717cf0b0a"
+    ],
+    [
+     5809,
+     "0708f6bd8a020ea5"
+    ],
+    [
+     5809,
+     "0708f6bd8a020ea5"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 31,
+   "out": [
+    [
+     5824,
+     "374552c48d3bf826"
+    ],
+    [
+     5839,
+     "e2aa349528ee2042"
+    ],
+    [
+     5824,
+     "9d7c57d960c8f1d5"
+    ],
+    [
+     5809,
+     "43d1282123a2258b"
+    ],
+    [
+     5809,
+     "43d1282123a2258b"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 32,
+   "out": [
+    [
+     5847,
+     "a849d7ba73e6a539"
+    ],
+    [
+     5862,
+     "7728c6f123128c34"
+    ],
+    [
+     5847,
+     "a0d383e82ae9845d"
+    ],
+    [
+     5832,
+     "7ad42d7f2a9b6444"
+    ],
+    [
+     5832,
+     "7ad42d7f2a9b6444"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 33,
+   "out": [
+    [
+     4621,
+     "2618ab71705a6997"
+    ],
+    [
+     4636,
+     "4142051e4559feef"
+    ],
+    [
+     4621,
+     "c962e48048021f7a"
+    ],
+    [
+     4606,
+     "a72ddc9eed3e8d78"
+    ],
+    [
+     4606,
+     "a72ddc9eed3e8d78"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 34,
+   "out": [
+    [
+     4596,
+     "fa15ebcf77713f59"
+    ],
+    [
+     4611,
+     "35d7dbeb3fdd6751"
+    ],
+    [
+     4596,
+     "1c8d2a468a579f9c"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 35,
+   "out": [
+    [
+     4604,
+     "f99c8d5b7118fa81"
+    ],
+    [
+     4619,
+     "da9712a7ba138f4d"
+    ],
+    [
+     4604,
+     "c1e2b77041a20f8e"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 36,
+   "out": [
+    [
+     4606,
+     "b6ce683e2a4b2373"
+    ],
+    [
+     4621,
+     "2d5f02b553074a2d"
+    ],
+    [
+     4606,
+     "31a749ac06dd880e"
+    ],
+    [
+     4591,
+     "abc1debb33c7974d"
+    ],
+    [
+     4591,
+     "abc1debb33c7974d"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 37,
+   "out": [
+    [
+     4606,
+     "5ca34a927b337796"
+    ],
+    [
+     4621,
+     "e7fc1581bbeb7b63"
+    ],
+    [
+     4606,
+     "648bd2d1b494f53c"
+    ],
+    [
+     4591,
+     "3126c3ae3edbef57"
+    ],
+    [
+     4591,
+     "3126c3ae3edbef57"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 38,
+   "out": [
+    [
+     5832,
+     "3be13f7659ac1e9f"
+    ],
+    [
+     5847,
+     "257641eb3709fa7f"
+    ],
+    [
+     5832,
+     "313788d4592d04d5"
+    ],
+    [
+     5817,
+     "4171ede85d26279e"
+    ],
+    [
+     5817,
+     "4171ede85d26279e"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 39,
+   "out": [
+    [
+     5832,
+     "93af53da3495d687"
+    ],
+    [
+     5847,
+     "d40ace6ad32fdfd0"
+    ],
+    [
+     5832,
+     "cc51fa61cd425469"
+    ],
+    [
+     5817,
+     "95d860058eee9066"
+    ],
+    [
+     5817,
+     "95d860058eee9066"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 40,
+   "out": [
+    [
+     5855,
+     "4ae27c559dbbe62e"
+    ],
+    [
+     5870,
+     "d2386631653b9c53"
+    ],
+    [
+     5855,
+     "83fcd65c8d6e91c4"
+    ],
+    [
+     5840,
+     "b149d1009be65560"
+    ],
+    [
+     5840,
+     "b149d1009be65560"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 41,
+   "out": [
+    [
+     5853,
+     "cc363585f681a8d6"
+    ],
+    [
+     5868,
+     "827775b3812ffef4"
+    ],
+    [
+     5853,
+     "325e8b0d00226bf3"
+    ],
+    [
+     5838,
+     "40c7c5638e791eb2"
+    ],
+    [
+     5838,
+     "40c7c5638e791eb2"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 42,
+   "out": [
+    [
+     4596,
+     "fa15ebcf77713f59"
+    ],
+    [
+     4611,
+     "35d7dbeb3fdd6751"
+    ],
+    [
+     4596,
+     "1c8d2a468a579f9c"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 43,
+   "out": [
+    [
+     4604,
+     "f99c8d5b7118fa81"
+    ],
+    [
+     4619,
+     "da9712a7ba138f4d"
+    ],
+    [
+     4604,
+     "c1e2b77041a20f8e"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 44,
+   "out": [
+    [
+     4606,
+     "b6ce683e2a4b2373"
+    ],
+    [
+     4621,
+     "2d5f02b553074a2d"
+    ],
+    [
+     4606,
+     "31a749ac06dd880e"
+    ],
+    [
+     4591,
+     "abc1debb33c7974d"
+    ],
+    [
+     4591,
+     "abc1debb33c7974d"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 45,
+   "out": [
+    [
+     4606,
+     "5ca34a927b337796"
+    ],
+    [
+     4621,
+     "e7fc1581bbeb7b63"
+    ],
+    [
+     4606,
+     "648bd2d1b494f53c"
+    ],
+    [
+     4591,
+     "3126c3ae3edbef57"
+    ],
+    [
+     4591,
+     "3126c3ae3edbef57"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 46,
+   "out": [
+    [
+     5832,
+     "3be13f7659ac1e9f"
+    ],
+    [
+     5847,
+     "257641eb3709fa7f"
+    ],
+    [
+     5832,
+     "313788d4592d04d5"
+    ],
+    [
+     5817,
+     "4171ede85d26279e"
+    ],
+    [
+     5817,
+     "4171ede85d26279e"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 47,
+   "out": [
+    [
+     5832,
+     "93af53da3495d687"
+    ],
+    [
+     5847,
+     "d40ace6ad32fdfd0"
+    ],
+    [
+     5832,
+     "cc51fa61cd425469"
+    ],
+    [
+     5817,
+     "95d860058eee9066"
+    ],
+    [
+     5817,
+     "95d860058eee9066"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 48,
+   "out": [
+    [
+     5855,
+     "4ae27c559dbbe62e"
+    ],
+    [
+     5870,
+     "d2386631653b9c53"
+    ],
+    [
+     5855,
+     "83fcd65c8d6e91c4"
+    ],
+    [
+     5840,
+     "b149d1009be65560"
+    ],
+    [
+     5840,
+     "b149d1009be65560"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 49,
+   "out": [
+    [
+     5853,
+     "cc363585f681a8d6"
+    ],
+    [
+     5868,
+     "827775b3812ffef4"
+    ],
+    [
+     5853,
+     "325e8b0d00226bf3"
+    ],
+    [
+     5838,
+     "40c7c5638e791eb2"
+    ],
+    [
+     5838,
+     "40c7c5638e791eb2"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 50,
+   "out": [
+    [
+     4596,
+     "fa15ebcf77713f59"
+    ],
+    [
+     4611,
+     "35d7dbeb3fdd6751"
+    ],
+    [
+     4596,
+     "1c8d2a468a579f9c"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 51,
+   "out": [
+    [
+     4604,
+     "f99c8d5b7118fa81"
+    ],
+    [
+     4619,
+     "da9712a7ba138f4d"
+    ],
+    [
+     4604,
+     "c1e2b77041a20f8e"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 52,
+   "out": [
+    [
+     4606,
+     "b6ce683e2a4b2373"
+    ],
+    [
+     4621,
+     "2d5f02b553074a2d"
+    ],
+    [
+     4606,
+     "31a749ac06dd880e"
+    ],
+    [
+     4591,
+     "abc1debb33c7974d"
+    ],
+    [
+     4591,
+     "abc1debb33c7974d"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 53,
+   "out": [
+    [
+     4606,
+     "5ca34a927b337796"
+    ],
+    [
+     4621,
+     "e7fc1581bbeb7b63"
+    ],
+    [
+     4606,
+     "648bd2d1b494f53c"
+    ],
+    [
+     4591,
+     "3126c3ae3edbef57"
+    ],
+    [
+     4591,
+     "3126c3ae3edbef57"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 54,
+   "out": [
+    [
+     5832,
+     "7f66fab06a4489ce"
+    ],
+    [
+     5847,
+     "52bfb8b899d13590"
+    ],
+    [
+     5832,
+     "a0ed1f58eb3ca89c"
+    ],
+    [
+     5817,
+     "61c7ca6de32bfa67"
+    ],
+    [
+     5817,
+     "61c7ca6de32bfa67"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 55,
+   "out": [
+    [
+     5832,
+     "7353ffa7206fbc61"
+    ],
+    [
+     5847,
+     "b70070b5a8018bb1"
+    ],
+    [
+     5832,
+     "dbe65a19ee120084"
+    ],
+    [
+     5817,
+     "742fe16fc94faa78"
+    ],
+    [
+     5817,
+     "742fe16fc94faa78"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 56,
+   "out": [
+    [
+     5855,
+     "b80a8788d972a8a4"
+    ],
+    [
+     5870,
+     "b2b7513f101c842c"
+    ],
+    [
+     5855,
+     "cb72307b2e6bb67b"
+    ],
+    [
+     5840,
+     "c9b6782e99f3c273"
+    ],
+    [
+     5840,
+     "c9b6782e99f3c273"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 57,
+   "out": [
+    [
+     5853,
+     "af33e21d8ad63884"
+    ],
+    [
+     5868,
+     "27976cdb5d9e17d9"
+    ],
+    [
+     5853,
+     "d594da9ee08c2721"
+    ],
+    [
+     5838,
+     "06eecc8c42ca5f5f"
+    ],
+    [
+     5838,
+     "06eecc8c42ca5f5f"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 58,
+   "out": [
+    [
+     4596,
+     "fa15ebcf77713f59"
+    ],
+    [
+     4611,
+     "35d7dbeb3fdd6751"
+    ],
+    [
+     4596,
+     "1c8d2a468a579f9c"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 59,
+   "out": [
+    [
+     4604,
+     "f99c8d5b7118fa81"
+    ],
+    [
+     4619,
+     "da9712a7ba138f4d"
+    ],
+    [
+     4604,
+     "c1e2b77041a20f8e"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 60,
+   "out": [
+    [
+     5824,
+     "488cf25d55d8ab3b"
+    ],
+    [
+     5839,
+     "62d9fe2eb812faea"
+    ],
+    [
+     5824,
+     "8c5b685e55c7c68e"
+    ],
+    [
+     5809,
+     "a50711d64717f44a"
+    ],
+    [
+     5809,
+     "a50711d64717f44a"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 61,
+   "out": [
+    [
+     5824,
+     "379a1d3435bde651"
+    ],
+    [
+     5839,
+     "4012827da2446cdf"
+    ],
+    [
+     5824,
+     "b7193b5d02da10e9"
+    ],
+    [
+     5809,
+     "16e1a07fb3aee366"
+    ],
+    [
+     5809,
+     "16e1a07fb3aee366"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 62,
+   "out": [
+    [
+     5824,
+     "ffc8892e04932a08"
+    ],
+    [
+     5839,
+     "009d6c3e6bb1ed9c"
+    ],
+    [
+     5824,
+     "24af98dd4ca91d83"
+    ],
+    [
+     5809,
+     "952fada152a3f1e0"
+    ],
+    [
+     5809,
+     "952fada152a3f1e0"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 63,
+   "out": [
+    [
+     5824,
+     "37947811dbf28701"
+    ],
+    [
+     5839,
+     "31bb08a0295b754f"
+    ],
+    [
+     5824,
+     "ec9a838977be5576"
+    ],
+    [
+     5809,
+     "7db2a9290a918897"
+    ],
+    [
+     5809,
+     "7db2a9290a918897"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 64,
+   "out": [
+    [
+     5847,
+     "ef5c248e6b3e734d"
+    ],
+    [
+     5862,
+     "dacc47c45b8b7406"
+    ],
+    [
+     5847,
+     "7baed67d620cfdbc"
+    ],
+    [
+     5832,
+     "c04be9e29c969cc8"
+    ],
+    [
+     5832,
+     "c04be9e29c969cc8"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 65,
+   "out": [
+    [
+     5845,
+     "983320eef50c2cbe"
+    ],
+    [
+     5860,
+     "1cc18121a1bc0204"
+    ],
+    [
+     5845,
+     "dc4779e3527116cd"
+    ],
+    [
+     5830,
+     "711646b66f37b371"
+    ],
+    [
+     5830,
+     "711646b66f37b371"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 66,
+   "out": [
+    [
+     4596,
+     "fa15ebcf77713f59"
+    ],
+    [
+     4611,
+     "35d7dbeb3fdd6751"
+    ],
+    [
+     4596,
+     "1c8d2a468a579f9c"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 67,
+   "out": [
+    [
+     4604,
+     "f99c8d5b7118fa81"
+    ],
+    [
+     4619,
+     "da9712a7ba138f4d"
+    ],
+    [
+     4604,
+     "c1e2b77041a20f8e"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ],
+    [
+     4589,
+     "a7eff952d8378652"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 68,
+   "out": [
+    [
+     4606,
+     "b6ce683e2a4b2373"
+    ],
+    [
+     4621,
+     "2d5f02b553074a2d"
+    ],
+    [
+     4606,
+     "31a749ac06dd880e"
+    ],
+    [
+     4591,
+     "abc1debb33c7974d"
+    ],
+    [
+     4591,
+     "abc1debb33c7974d"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 69,
+   "out": [
+    [
+     4606,
+     "5ca34a927b337796"
+    ],
+    [
+     4621,
+     "e7fc1581bbeb7b63"
+    ],
+    [
+     4606,
+     "648bd2d1b494f53c"
+    ],
+    [
+     4591,
+     "3126c3ae3edbef57"
+    ],
+    [
+     4591,
+     "3126c3ae3edbef57"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 70,
+   "out": [
+    [
+     5837,
+     "c830bd0353a9df94"
+    ],
+    [
+     5852,
+     "7bc192b4536a070b"
+    ],
+    [
+     5837,
+     "b01b2bb52eca1b6c"
+    ],
+    [
+     5822,
+     "c6631fc312268985"
+    ],
+    [
+     5822,
+     "c6631fc312268985"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 71,
+   "out": [
+    [
+     5837,
+     "1fbaa78e25f627c4"
+    ],
+    [
+     5852,
+     "89551b4035190006"
+    ],
+    [
+     5837,
+     "c558fe077934a5b8"
+    ],
+    [
+     5822,
+     "ea90ff07f0a0fc5e"
+    ],
+    [
+     5822,
+     "ea90ff07f0a0fc5e"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 72,
+   "out": [
+    [
+     5859,
+     "59b678b9cf20abcc"
+    ],
+    [
+     5874,
+     "45f4cd1606d47e08"
+    ],
+    [
+     5859,
+     "74b4076d3abb5d0a"
+    ],
+    [
+     5844,
+     "26b8004222d15a88"
+    ],
+    [
+     5844,
+     "26b8004222d15a88"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 73,
+   "out": [
+    [
+     4621,
+     "2618ab71705a6997"
+    ],
+    [
+     4636,
+     "4142051e4559feef"
+    ],
+    [
+     4621,
+     "c962e48048021f7a"
+    ],
+    [
+     4606,
+     "a72ddc9eed3e8d78"
+    ],
+    [
+     4606,
+     "a72ddc9eed3e8d78"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 74,
+   "out": [
+    [
+     4596,
+     "fa15ebcf77713f59"
+    ],
+    [
+     4611,
+     "35d7dbeb3fdd6751"
+    ],
+    [
+     4596,
+     "1c8d2a468a579f9c"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 75,
+   "out": [
+    [
+     5821,
+     "2cef500a33d72b9b"
+    ],
+    [
+     5836,
+     "34cfbfb993a38c3f"
+    ],
+    [
+     5821,
+     "1be3e3b970dc2996"
+    ],
+    [
+     5806,
+     "484ec142f1ee916b"
+    ],
+    [
+     5806,
+     "484ec142f1ee916b"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 76,
+   "out": [
+    [
+     5824,
+     "9240855f5c509306"
+    ],
+    [
+     5839,
+     "59fa10cb0e9f83b8"
+    ],
+    [
+     5824,
+     "ef71e487343f8c64"
+    ],
+    [
+     5809,
+     "5b30368664113a45"
+    ],
+    [
+     5809,
+     "5b30368664113a45"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 77,
+   "out": [
+    [
+     5824,
+     "fbc1ed6a648019aa"
+    ],
+    [
+     5839,
+     "f35a91853dd9dad7"
+    ],
+    [
+     5824,
+     "da1f85c5ca68f3c3"
+    ],
+    [
+     5809,
+     "232bf1717cfc3d7c"
+    ],
+    [
+     5809,
+     "232bf1717cfc3d7c"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 78,
+   "out": [
+    [
+     5824,
+     "ffc8892e04932a08"
+    ],
+    [
+     5839,
+     "009d6c3e6bb1ed9c"
+    ],
+    [
+     5824,
+     "24af98dd4ca91d83"
+    ],
+    [
+     5809,
+     "952fada152a3f1e0"
+    ],
+    [
+     5809,
+     "952fada152a3f1e0"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 79,
+   "out": [
+    [
+     5824,
+     "37947811dbf28701"
+    ],
+    [
+     5839,
+     "31bb08a0295b754f"
+    ],
+    [
+     5824,
+     "ec9a838977be5576"
+    ],
+    [
+     5809,
+     "7db2a9290a918897"
+    ],
+    [
+     5809,
+     "7db2a9290a918897"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 80,
+   "out": [
+    [
+     5847,
+     "ef5c248e6b3e734d"
+    ],
+    [
+     5862,
+     "dacc47c45b8b7406"
+    ],
+    [
+     5847,
+     "7baed67d620cfdbc"
+    ],
+    [
+     5832,
+     "c04be9e29c969cc8"
+    ],
+    [
+     5832,
+     "c04be9e29c969cc8"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 81,
+   "out": [
+    [
+     5845,
+     "983320eef50c2cbe"
+    ],
+    [
+     5860,
+     "1cc18121a1bc0204"
+    ],
+    [
+     5845,
+     "dc4779e3527116cd"
+    ],
+    [
+     5830,
+     "711646b66f37b371"
+    ],
+    [
+     5830,
+     "711646b66f37b371"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 82,
+   "out": [
+    [
+     5811,
+     "29c88fbdb9b8827d"
+    ],
+    [
+     5826,
+     "83bdafe1f46d3fc0"
+    ],
+    [
+     5811,
+     "d4b14735876876b4"
+    ],
+    [
+     5796,
+     "987f940614e8ceac"
+    ],
+    [
+     5796,
+     "987f940614e8ceac"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 83,
+   "out": [
+    [
+     5821,
+     "2cef500a33d72b9b"
+    ],
+    [
+     5836,
+     "34cfbfb993a38c3f"
+    ],
+    [
+     5821,
+     "1be3e3b970dc2996"
+    ],
+    [
+     5806,
+     "484ec142f1ee916b"
+    ],
+    [
+     5806,
+     "484ec142f1ee916b"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 84,
+   "out": [
+    [
+     5824,
+     "9240855f5c509306"
+    ],
+    [
+     5839,
+     "59fa10cb0e9f83b8"
+    ],
+    [
+     5824,
+     "ef71e487343f8c64"
+    ],
+    [
+     5809,
+     "5b30368664113a45"
+    ],
+    [
+     5809,
+     "5b30368664113a45"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 85,
+   "out": [
+    [
+     5824,
+     "fbc1ed6a648019aa"
+    ],
+    [
+     5839,
+     "f35a91853dd9dad7"
+    ],
+    [
+     5824,
+     "da1f85c5ca68f3c3"
+    ],
+    [
+     5809,
+     "232bf1717cfc3d7c"
+    ],
+    [
+     5809,
+     "232bf1717cfc3d7c"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 86,
+   "out": [
+    [
+     5824,
+     "ffc8892e04932a08"
+    ],
+    [
+     5839,
+     "009d6c3e6bb1ed9c"
+    ],
+    [
+     5824,
+     "24af98dd4ca91d83"
+    ],
+    [
+     5809,
+     "952fada152a3f1e0"
+    ],
+    [
+     5809,
+     "952fada152a3f1e0"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 87,
+   "out": [
+    [
+     5824,
+     "37947811dbf28701"
+    ],
+    [
+     5839,
+     "31bb08a0295b754f"
+    ],
+    [
+     5824,
+     "ec9a838977be5576"
+    ],
+    [
+     5809,
+     "7db2a9290a918897"
+    ],
+    [
+     5809,
+     "7db2a9290a918897"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 88,
+   "out": [
+    [
+     5847,
+     "ef5c248e6b3e734d"
+    ],
+    [
+     5862,
+     "dacc47c45b8b7406"
+    ],
+    [
+     5847,
+     "7baed67d620cfdbc"
+    ],
+    [
+     5832,
+     "c04be9e29c969cc8"
+    ],
+    [
+     5832,
+     "c04be9e29c969cc8"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 89,
+   "out": [
+    [
+     5845,
+     "983320eef50c2cbe"
+    ],
+    [
+     5860,
+     "1cc18121a1bc0204"
+    ],
+    [
+     5845,
+     "dc4779e3527116cd"
+    ],
+    [
+     5830,
+     "711646b66f37b371"
+    ],
+    [
+     5830,
+     "711646b66f37b371"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 90,
+   "out": [
+    [
+     4596,
+     "fa15ebcf77713f59"
+    ],
+    [
+     4611,
+     "35d7dbeb3fdd6751"
+    ],
+    [
+     4596,
+     "1c8d2a468a579f9c"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ],
+    [
+     4581,
+     "9c34ee52aa69dbee"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 91,
+   "out": [
+    [
+     5821,
+     "2cef500a33d72b9b"
+    ],
+    [
+     5836,
+     "34cfbfb993a38c3f"
+    ],
+    [
+     5821,
+     "1be3e3b970dc2996"
+    ],
+    [
+     5806,
+     "484ec142f1ee916b"
+    ],
+    [
+     5806,
+     "484ec142f1ee916b"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 92,
+   "out": [
+    [
+     5824,
+     "9240855f5c509306"
+    ],
+    [
+     5839,
+     "59fa10cb0e9f83b8"
+    ],
+    [
+     5824,
+     "ef71e487343f8c64"
+    ],
+    [
+     5809,
+     "5b30368664113a45"
+    ],
+    [
+     5809,
+     "5b30368664113a45"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 93,
+   "out": [
+    [
+     5824,
+     "fbc1ed6a648019aa"
+    ],
+    [
+     5839,
+     "f35a91853dd9dad7"
+    ],
+    [
+     5824,
+     "da1f85c5ca68f3c3"
+    ],
+    [
+     5809,
+     "232bf1717cfc3d7c"
+    ],
+    [
+     5809,
+     "232bf1717cfc3d7c"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 94,
+   "out": [
+    [
+     5832,
+     "7f66fab06a4489ce"
+    ],
+    [
+     5847,
+     "52bfb8b899d13590"
+    ],
+    [
+     5832,
+     "a0ed1f58eb3ca89c"
+    ],
+    [
+     5817,
+     "61c7ca6de32bfa67"
+    ],
+    [
+     5817,
+     "61c7ca6de32bfa67"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 95,
+   "out": [
+    [
+     5832,
+     "7353ffa7206fbc61"
+    ],
+    [
+     5847,
+     "b70070b5a8018bb1"
+    ],
+    [
+     5832,
+     "dbe65a19ee120084"
+    ],
+    [
+     5817,
+     "742fe16fc94faa78"
+    ],
+    [
+     5817,
+     "742fe16fc94faa78"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 96,
+   "out": [
+    [
+     5855,
+     "b80a8788d972a8a4"
+    ],
+    [
+     5870,
+     "b2b7513f101c842c"
+    ],
+    [
+     5855,
+     "cb72307b2e6bb67b"
+    ],
+    [
+     5840,
+     "c9b6782e99f3c273"
+    ],
+    [
+     5840,
+     "c9b6782e99f3c273"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 97,
+   "out": [
+    [
+     5853,
+     "af33e21d8ad63884"
+    ],
+    [
+     5868,
+     "27976cdb5d9e17d9"
+    ],
+    [
+     5853,
+     "d594da9ee08c2721"
+    ],
+    [
+     5838,
+     "06eecc8c42ca5f5f"
+    ],
+    [
+     5838,
+     "06eecc8c42ca5f5f"
+    ]
+   ]
+  },
+  {
+   "path": "apps/storefront-rs/src/pages/render/own/testdata/cart_cases.json",
+   "index": 98,
+   "out": [
+    [
+     4047,
+     "86418cbc99992dbc"
+    ],
+    [
+     4062,
+     "514934bf7006f310"
+    ],
+    [
+     4047,
+     "7b3d853aafa88a9e"
+    ],
+    [
+     4032,
+     "0f7716b2dfe69c6c"
+    ],
+    [
+     4032,
+     "0f7716b2dfe69c6c"
+    ]
+   ]
+  },
+  {
    "path": "apps/storefront-rs/src/pages/render/blocks/testdata/announce_bar.html",
    "index": null,
    "out": [
