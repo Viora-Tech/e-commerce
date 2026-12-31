@@ -1,0 +1,115 @@
+[
+ {
+  "name": "empty",
+  "tiles": [],
+  "html": "<section class=\"section-collection page-width\"><header class=\"collection__header\"><h1 class=\"collection__title\">Collections</h1><p class=\"collection__description\">Browse the range by category.</p></header><p class=\"text-body\">No collections yet.</p></section>"
+ },
+ {
+  "name": "waimers-like",
+  "tiles": [
+   {
+    "handle": "atk",
+    "title": "ATK",
+    "imageUrl": "https://cdn.koomerce.app/stores/259813c5-2ef9-0198-7fd0-e760f4273725/media/01a12b59-6a86-77ad-816c-275d672c20c7-4b2ece56.jpg",
+    "productCount": 40
+   },
+   {
+    "handle": "abyssgaming",
+    "title": "AbyssGaming",
+    "imageUrl": "https://cdn.koomerce.app/stores/259813c5-2ef9-0198-7fd0-e760f4273725/media/01a12b5a-untitled-design-10.png",
+    "productCount": 1
+   },
+   {
+    "handle": "accessories",
+    "title": "Accessories",
+    "imageUrl": null,
+    "productCount": 0
+   }
+  ],
+  "html": "<section class=\"section-collection page-width\"><header class=\"collection__header\"><h1 class=\"collection__title\">Collections</h1><p class=\"collection__description\">Browse the range by category.</p></header><ul class=\"collection-list__grid collection__index-grid\"><li><a class=\"collection-list__card\" href=\"/collections/atk\"><span class=\"collection-list__media\"><img alt=\"\" loading=\"lazy\" width=\"480\" height=\"480\" decoding=\"async\" data-nimg=\"1\" style=\"color:transparent\" srcSet=\"/_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Fstores%2F259813c5-2ef9-0198-7fd0-e760f4273725%2Fmedia%2F01a12b59-6a86-77ad-816c-275d672c20c7-4b2ece56.jpg&amp;w=640&amp;q=75 1x, /_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Fstores%2F259813c5-2ef9-0198-7fd0-e760f4273725%2Fmedia%2F01a12b59-6a86-77ad-816c-275d672c20c7-4b2ece56.jpg&amp;w=1080&amp;q=75 2x\" src=\"/_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Fstores%2F259813c5-2ef9-0198-7fd0-e760f4273725%2Fmedia%2F01a12b59-6a86-77ad-816c-275d672c20c7-4b2ece56.jpg&amp;w=1080&amp;q=75\"/></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">ATK</span><span class=\"collection-list__count\">40 products</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li><li><a class=\"collection-list__card\" href=\"/collections/abyssgaming\"><span class=\"collection-list__media\"><img alt=\"\" loading=\"lazy\" width=\"480\" height=\"480\" decoding=\"async\" data-nimg=\"1\" style=\"color:transparent\" srcSet=\"/_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Fstores%2F259813c5-2ef9-0198-7fd0-e760f4273725%2Fmedia%2F01a12b5a-untitled-design-10.png&amp;w=640&amp;q=75 1x, /_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Fstores%2F259813c5-2ef9-0198-7fd0-e760f4273725%2Fmedia%2F01a12b5a-untitled-design-10.png&amp;w=1080&amp;q=75 2x\" src=\"/_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Fstores%2F259813c5-2ef9-0198-7fd0-e760f4273725%2Fmedia%2F01a12b5a-untitled-design-10.png&amp;w=1080&amp;q=75\"/></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">AbyssGaming</span><span class=\"collection-list__count\">1 product</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li><li><a class=\"collection-list__card\" href=\"/collections/accessories\"><span class=\"collection-list__media\"></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">Accessories</span><span class=\"collection-list__count\">0 products</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li></ul></section>"
+ },
+ {
+  "name": "odd-urls",
+  "tiles": [
+   {
+    "handle": "a",
+    "title": "Spaces",
+    "imageUrl": "https://cdn.shopify.com/s/files/1/x/my photo (1).jpg?v=12&w=3",
+    "productCount": 2
+   },
+   {
+    "handle": "b",
+    "title": "Quote's",
+    "imageUrl": "https://cdn.koomerce.app/it's ~ok!*.webp",
+    "productCount": 3
+   },
+   {
+    "handle": "c",
+    "title": "Unicode",
+    "imageUrl": "https://cdn.koomerce.app/कीबोर्ड-ü.png",
+    "productCount": 4
+   },
+   {
+    "handle": "d",
+    "title": "Relative",
+    "imageUrl": "/uploads/stores/s/media/m.png",
+    "productCount": 5
+   },
+   {
+    "handle": "e",
+    "title": "Svg",
+    "imageUrl": "https://cdn.koomerce.app/logo.svg",
+    "productCount": 6
+   },
+   {
+    "handle": "f",
+    "title": "Svg with query",
+    "imageUrl": "https://cdn.koomerce.app/logo.SVG?x=1",
+    "productCount": 7
+   },
+   {
+    "handle": "g",
+    "title": "Svg query only",
+    "imageUrl": "https://cdn.koomerce.app/logo.png?f=.svg",
+    "productCount": 8
+   },
+   {
+    "handle": "h",
+    "title": "Empty",
+    "imageUrl": "",
+    "productCount": 9
+   },
+   {
+    "handle": "i",
+    "title": "Data",
+    "imageUrl": "data:image/png;base64,iVBORw0KGgo=",
+    "productCount": 10
+   },
+   {
+    "handle": "j",
+    "title": "Blob",
+    "imageUrl": "blob:https://x/1",
+    "productCount": 11
+   }
+  ],
+  "html": "<link rel=\"preload\" as=\"image\" href=\"blob:https://x/1\"/><section class=\"section-collection page-width\"><header class=\"collection__header\"><h1 class=\"collection__title\">Collections</h1><p class=\"collection__description\">Browse the range by category.</p></header><ul class=\"collection-list__grid collection__index-grid\"><li><a class=\"collection-list__card\" href=\"/collections/a\"><span class=\"collection-list__media\"><img alt=\"\" loading=\"lazy\" width=\"480\" height=\"480\" decoding=\"async\" data-nimg=\"1\" style=\"color:transparent\" srcSet=\"/_next/image?url=https%3A%2F%2Fcdn.shopify.com%2Fs%2Ffiles%2F1%2Fx%2Fmy%20photo%20(1).jpg%3Fv%3D12%26w%3D3&amp;w=640&amp;q=75 1x, /_next/image?url=https%3A%2F%2Fcdn.shopify.com%2Fs%2Ffiles%2F1%2Fx%2Fmy%20photo%20(1).jpg%3Fv%3D12%26w%3D3&amp;w=1080&amp;q=75 2x\" src=\"/_next/image?url=https%3A%2F%2Fcdn.shopify.com%2Fs%2Ffiles%2F1%2Fx%2Fmy%20photo%20(1).jpg%3Fv%3D12%26w%3D3&amp;w=1080&amp;q=75\"/></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">Spaces</span><span class=\"collection-list__count\">2 products</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li><li><a class=\"collection-list__card\" href=\"/collections/b\"><span class=\"collection-list__media\"><img alt=\"\" loading=\"lazy\" width=\"480\" height=\"480\" decoding=\"async\" data-nimg=\"1\" style=\"color:transparent\" srcSet=\"/_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Fit&#x27;s%20~ok!*.webp&amp;w=640&amp;q=75 1x, /_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Fit&#x27;s%20~ok!*.webp&amp;w=1080&amp;q=75 2x\" src=\"/_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Fit&#x27;s%20~ok!*.webp&amp;w=1080&amp;q=75\"/></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">Quote&#x27;s</span><span class=\"collection-list__count\">3 products</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li><li><a class=\"collection-list__card\" href=\"/collections/c\"><span class=\"collection-list__media\"><img alt=\"\" loading=\"lazy\" width=\"480\" height=\"480\" decoding=\"async\" data-nimg=\"1\" style=\"color:transparent\" srcSet=\"/_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2F%E0%A4%95%E0%A5%80%E0%A4%AC%E0%A5%8B%E0%A4%B0%E0%A5%8D%E0%A4%A1-%C3%BC.png&amp;w=640&amp;q=75 1x, /_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2F%E0%A4%95%E0%A5%80%E0%A4%AC%E0%A5%8B%E0%A4%B0%E0%A5%8D%E0%A4%A1-%C3%BC.png&amp;w=1080&amp;q=75 2x\" src=\"/_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2F%E0%A4%95%E0%A5%80%E0%A4%AC%E0%A5%8B%E0%A4%B0%E0%A5%8D%E0%A4%A1-%C3%BC.png&amp;w=1080&amp;q=75\"/></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">Unicode</span><span class=\"collection-list__count\">4 products</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li><li><a class=\"collection-list__card\" href=\"/collections/d\"><span class=\"collection-list__media\"><img alt=\"\" loading=\"lazy\" width=\"480\" height=\"480\" decoding=\"async\" data-nimg=\"1\" style=\"color:transparent\" srcSet=\"/_next/image?url=%2Fuploads%2Fstores%2Fs%2Fmedia%2Fm.png&amp;w=640&amp;q=75 1x, /_next/image?url=%2Fuploads%2Fstores%2Fs%2Fmedia%2Fm.png&amp;w=1080&amp;q=75 2x\" src=\"/_next/image?url=%2Fuploads%2Fstores%2Fs%2Fmedia%2Fm.png&amp;w=1080&amp;q=75\"/></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">Relative</span><span class=\"collection-list__count\">5 products</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li><li><a class=\"collection-list__card\" href=\"/collections/e\"><span class=\"collection-list__media\"><img alt=\"\" loading=\"lazy\" width=\"480\" height=\"480\" decoding=\"async\" data-nimg=\"1\" style=\"color:transparent\" src=\"https://cdn.koomerce.app/logo.svg\"/></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">Svg</span><span class=\"collection-list__count\">6 products</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li><li><a class=\"collection-list__card\" href=\"/collections/f\"><span class=\"collection-list__media\"><img alt=\"\" loading=\"lazy\" width=\"480\" height=\"480\" decoding=\"async\" data-nimg=\"1\" style=\"color:transparent\" srcSet=\"/_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Flogo.SVG%3Fx%3D1&amp;w=640&amp;q=75 1x, /_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Flogo.SVG%3Fx%3D1&amp;w=1080&amp;q=75 2x\" src=\"/_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Flogo.SVG%3Fx%3D1&amp;w=1080&amp;q=75\"/></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">Svg with query</span><span class=\"collection-list__count\">7 products</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li><li><a class=\"collection-list__card\" href=\"/collections/g\"><span class=\"collection-list__media\"><img alt=\"\" loading=\"lazy\" width=\"480\" height=\"480\" decoding=\"async\" data-nimg=\"1\" style=\"color:transparent\" srcSet=\"/_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Flogo.png%3Ff%3D.svg&amp;w=640&amp;q=75 1x, /_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Flogo.png%3Ff%3D.svg&amp;w=1080&amp;q=75 2x\" src=\"/_next/image?url=https%3A%2F%2Fcdn.koomerce.app%2Flogo.png%3Ff%3D.svg&amp;w=1080&amp;q=75\"/></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">Svg query only</span><span class=\"collection-list__count\">8 products</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li><li><a class=\"collection-list__card\" href=\"/collections/h\"><span class=\"collection-list__media\"></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">Empty</span><span class=\"collection-list__count\">9 products</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li><li><a class=\"collection-list__card\" href=\"/collections/i\"><span class=\"collection-list__media\"><img alt=\"\" width=\"480\" height=\"480\" decoding=\"async\" data-nimg=\"1\" style=\"color:transparent\" src=\"data:image/png;base64,iVBORw0KGgo=\"/></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">Data</span><span class=\"collection-list__count\">10 products</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li><li><a class=\"collection-list__card\" href=\"/collections/j\"><span class=\"collection-list__media\"><img alt=\"\" width=\"480\" height=\"480\" decoding=\"async\" data-nimg=\"1\" style=\"color:transparent\" src=\"blob:https://x/1\"/></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">Blob</span><span class=\"collection-list__count\">11 products</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li></ul></section>"
+ },
+ {
+  "name": "odd-text",
+  "tiles": [
+   {
+    "handle": "tom-&-jerry",
+    "title": "Tom & Jerry <\"best\"> 's",
+    "imageUrl": null,
+    "productCount": 1
+   },
+   {
+    "handle": "ünï code",
+    "title": "कीबोर्ड",
+    "imageUrl": null,
+    "productCount": 1000
+   }
+  ],
+  "html": "<section class=\"section-collection page-width\"><header class=\"collection__header\"><h1 class=\"collection__title\">Collections</h1><p class=\"collection__description\">Browse the range by category.</p></header><ul class=\"collection-list__grid collection__index-grid\"><li><a class=\"collection-list__card\" href=\"/collections/tom-&amp;-jerry\"><span class=\"collection-list__media\"></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">Tom &amp; Jerry &lt;&quot;best&quot;&gt; &#x27;s</span><span class=\"collection-list__count\">1 product</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li><li><a class=\"collection-list__card\" href=\"/collections/ünï code\"><span class=\"collection-list__media\"></span><span class=\"collection-list__info\"><span class=\"collection-list__text\"><span class=\"collection-list__title\">कीबोर्ड</span><span class=\"collection-list__count\">1000 products</span></span><svg class=\"icon icon--arrow-right\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\" aria-hidden=\"true\" focusable=\"false\"><path d=\"M3 8h10M9 4l4 4-4 4\" stroke=\"currentColor\" stroke-width=\"1.25\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></span></a></li></ul></section>"
+ }
+]

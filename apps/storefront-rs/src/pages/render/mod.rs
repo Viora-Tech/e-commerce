@@ -772,7 +772,7 @@ async fn render_in(
     // theme's shell it was converted from (`layout/theme.liquid`). Collection pages only for now.
     let blocks_theme = blocks::is_blocks_theme(&theme_settings);
     if blocks_theme {
-        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search) {
+        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search | Kind::Collections) {
             return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
         }
     }
@@ -854,6 +854,14 @@ async fn render_in(
     };
     // `/collections`: Next's own list (no theme template) between the theme's header and footer.
     let tiles = if kind == Kind::Collections { Some(own::pages::tiles(tx).await?) } else { None };
+    // On a Blocks theme the list is React's page (`next/image` pictures), or Next's when it cannot be.
+    let blocks_tiles = match &tiles {
+        Some(t) if blocks_theme => match own::pages::blocks_collections_index_html(t) {
+            Some(h) => Some(h),
+            None => return Ok(Err("blocks:collections:inline-image")),
+        },
+        _ => None,
+    };
     // Templates: the page's, then the header and footer groups.
     let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections);
     let mut groups: Vec<Group> = Vec::new();
@@ -1613,6 +1621,7 @@ async fn render_in(
         page_title: g_title(&page),
         main: match (&own.policy, &tiles) {
             (Some((body, updated)), _) => policy::policy_main_html(&own.title, body, updated),
+            (_, Some(_)) if blocks_tiles.is_some() => blocks_tiles.unwrap_or_default(),
             (_, Some(t)) => own::pages::collections_index_html(t),
             _ => draw(&main),
         },
