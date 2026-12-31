@@ -250,10 +250,16 @@ const HOLD_WORDS: &[(&str, &str)] = &[
 
 /// `assertNotHeld`: a held parcel refuses packing by hand.
 pub(super) async fn not_held(ctx: &Ctx<'_>, order: Uuid) -> R<()> {
+    not_held_in(ctx, order, None).await
+}
+
+/// `assertNotHeld(ctx, orderId, fulfillmentOrderId)`: the named parcel when held, else (none
+/// named) any held parcel of the order.
+pub(super) async fn not_held_in(ctx: &Ctx<'_>, order: Uuid, parcel: Option<Uuid>) -> R<()> {
     let held = query_c(
         ctx,
-        r#"select "hold_reason", "hold_code" from "fulfillment_order" where ("fulfillment_order"."order_id" = $1 and "fulfillment_order"."status" in ('open', 'on_hold') and "fulfillment_order"."held_at" is not null)"#,
-        &[&order],
+        r#"select "hold_reason", "hold_code" from "fulfillment_order" where ("fulfillment_order"."order_id" = $1 and "fulfillment_order"."status" in ('open', 'on_hold') and "fulfillment_order"."held_at" is not null and ($2::uuid is null or "fulfillment_order"."id" = $2))"#,
+        &[&order, &parcel],
     )
     .await?;
     if held.is_empty() {

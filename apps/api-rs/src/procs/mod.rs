@@ -141,6 +141,8 @@ mod courier_booking;
 mod courier_book;
 #[cfg(test)]
 mod courier_book_fixtures;
+#[cfg(test)]
+mod courier_parcels_fixtures;
 mod courier_quotes;
 pub mod after_rollback;
 mod courier_fake;

@@ -8,9 +8,13 @@
 //! tracking number") is written after the rollback (procs/after_rollback.rs, TS `refusalWriter`
 //! through `context.afterRollback`).
 //!
-//! Handed back, always before any courier is asked: one named parcel, scanned serials, a missing
-//! order or shipping address (a plain `Error`, a 500 in TS), several live bookings or held
-//! parcels (TS takes the first in table order), and what courier_book.rs lists.
+//! One named parcel is booked too (31 Dec: `loadParcel`, `separateShippedUnits`,
+//! `fulfilParcelLines` in courier_book.rs).
+//!
+//! Handed back, always before any courier is asked: scanned serials, a missing order or shipping
+//! address (a plain `Error`, a 500 in TS), a parcel id not in the lower-case form Postgres prints,
+//! several live bookings or held parcels (TS takes the first in table order), and what
+//! courier_book.rs lists.
 
 use super::courier_core as cc;
 use super::kit_writes_a::back;
@@ -120,25 +124,17 @@ pub(super) async fn book_shipment(ctx: &Ctx<'_>, provider_id: Option<&str>, orde
         note_shipment_booked(ctx, &provider, order).await?;
         return Ok(row);
     }
-    // `assertNotHeld`: FulfillmentOnHold is a 412 through `courierToRpc`.
-    if parcel_only.is_some() {
-        let held = query_opt_c(
-            ctx,
-            r#"select 1 from "fulfillment_order" where ("fulfillment_order"."order_id" = $1 and "fulfillment_order"."status" in ('open', 'on_hold') and "fulfillment_order"."held_at" is not null) limit 1"#,
-            &[&order],
-        )
-        .await?;
-        if held.is_some() {
-            return Err(back("createShipment: a held parcel when one parcel is named (assertNotHeld)"));
-        }
-    } else if let Err(e) = super::kit_writes_orders7::not_held(ctx, order).await {
+    // `assertNotHeld`: FulfillmentOnHold is a 412 through `courierToRpc`. A named parcel is
+    // compared as typed in TS; only the lower-case form Postgres prints is read here.
+    let parcel = match parcel_only {
+        None => None,
+        Some(p) => Some(super::courier_book::plain_uuid(p).ok_or_else(|| back("createShipment: fulfillmentOrderId not a plain lower-case uuid"))?),
+    };
+    if let Err(e) = super::kit_writes_orders7::not_held_in(ctx, order, parcel).await {
         return Err(match e {
             Out::Err(RpcError { code: "BAD_REQUEST", message, .. }) => Out::Err(RpcError::new("PRECONDITION_FAILED", 412, message)),
             other => other,
         });
-    }
-    if parcel_only.is_some() {
-        return Err(back("createShipment: booking one named parcel (loadParcel / separateShippedUnits not in api-rs)"));
     }
     if has_scans(options) {
         return Err(back("createShipment: serials scanned (assertPackSerials / recordPackedSerials)"));

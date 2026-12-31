@@ -22,22 +22,22 @@ const RULES: &str = include_str!("../../tools/courier_book_fixtures/rules.json")
 const NOISE: &[&str] = &["x-courier-side", "user-agent", "accept-encoding", "connection", "host", "content-length", "x-courier-host", "accept"];
 
 #[derive(Debug, Clone, PartialEq)]
-struct Sent {
-    host: String,
-    method: String,
-    path: String,
-    query: String,
-    headers: BTreeMap<String, String>,
-    body: String,
+pub(super) struct Sent {
+    pub(super) host: String,
+    pub(super) method: String,
+    pub(super) path: String,
+    pub(super) query: String,
+    pub(super) headers: BTreeMap<String, String>,
+    pub(super) body: String,
 }
 
 #[derive(Default)]
-struct Replay {
+pub(super) struct Replay {
     /// The recorded answers for the case running now: (method, host, path, query) -> answer.
-    answers: Vec<(String, String, String, String, u16, String, Vec<u8>)>,
+    pub(super) answers: Vec<(String, String, String, String, u16, String, Vec<u8>)>,
     /// Which recorded answers were handed out already.
-    used: Vec<bool>,
-    sent: Vec<Sent>,
+    pub(super) used: Vec<bool>,
+    pub(super) sent: Vec<Sent>,
 }
 
 fn find_end(buf: &[u8]) -> Option<usize> {
@@ -102,7 +102,7 @@ async fn read_request(sock: &mut tokio::net::TcpStream) -> Option<(String, Strin
     Some((method, target, headers, body))
 }
 
-async fn serve(listener: tokio::net::TcpListener, state: Arc<Mutex<Replay>>) {
+pub(super) async fn serve(listener: tokio::net::TcpListener, state: Arc<Mutex<Replay>>) {
     loop {
         let Ok((mut sock, _)) = listener.accept().await else { return };
         let state = state.clone();
@@ -144,7 +144,7 @@ async fn serve(listener: tokio::net::TcpListener, state: Arc<Mutex<Replay>>) {
 /// Blue Dart stamps it twice: `PickupDate` (`/Date(ms)/`, the pickup slot from now) and the
 /// `CreditReferenceNo` suffix (`<order>-<now in base 36>`); its digits and letters go, the order
 /// number and the shape stay.
-fn clock(body: &str) -> String {
+pub(super) fn clock(body: &str) -> String {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     static CREDIT: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     // The digits go; the shape stays, so a different format (or zone suffix) still fails.
@@ -154,7 +154,7 @@ fn clock(body: &str) -> String {
     credit.replace_all(&body, |c: &regex::Captures| format!("{}{}", &c[1], "#".repeat(c[2].len()))).to_string()
 }
 
-fn s(v: &Value) -> String {
+pub(super) fn s(v: &Value) -> String {
     v.as_str().unwrap_or_default().to_string()
 }
 
@@ -177,7 +177,7 @@ fn rust_error(e: &CourierErr) -> Value {
 /// The same requests in the same order, except that requests to the same endpoint (method,
 /// host, path) may swap places: both sides send those at once (`Promise.all` / `tokio::join!`),
 /// so which reaches the server first is chance. Every request must still match one TS sent.
-fn same_requests(rs: &[Sent], ts: &[Sent]) -> bool {
+pub(super) fn same_requests(rs: &[Sent], ts: &[Sent]) -> bool {
     if rs == ts {
         return true;
     }
