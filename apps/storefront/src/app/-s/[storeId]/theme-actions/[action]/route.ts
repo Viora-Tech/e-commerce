@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { openBuyNow } from '@/lib/buy-now'
 import { addLineAction, cartCountAction, setQuantityAction } from '@/lib/cart-actions'
 import { requestCartWords } from '@/lib/cart-refusal'
+import { cartUpsellDrawerAction } from '@/lib/cart-upsell-actions'
 import { submitContact } from '@/lib/contact-actions'
 import { clearCustomerToken, currentCustomer, readCustomerToken } from '@/lib/customer-session'
 import { applyDiscountAction, removeDiscountAction } from '@/lib/discount-actions'
@@ -285,6 +286,16 @@ export const GET = withEvlog(async (req: Request, { params }: Params) => {
     return Response.json({
       ...cart,
       total_price: await requestPriceCents(storeId, cart.total_price),
+    })
+  }
+  // The Cart drawer & upsells app's drawer data, as `cartUpsellDrawerAction` answers it (null
+  // when the app is not live): from the Rust server while `STOREFRONT_RS_ACTIONS` names
+  // `drawer`, else here. A plain GET, so it never waits behind the page's server actions.
+  if (action === 'cart-drawer') {
+    const rust = await cartActionFromRust(req, 'theme/cart-drawer')
+    if (rust) return rust
+    return Response.json(await cartUpsellDrawerAction(), {
+      headers: { 'cache-control': 'private, no-store' },
     })
   }
   // The "Shopping from …?" banner: this visitor's market suggestion, never cached.

@@ -8,7 +8,8 @@ import { rustEnv } from './state'
 
 /**
  * The theme actions the Rust server does while `STOREFRONT_RS_ACTIONS` names `cart`, and the
- * product page's PIN code check (`theme/delivery`) while it names `delivery`.
+ * product page's PIN code check (`theme/delivery`) while it names `delivery`, and the Cart drawer &
+ * upsells app's drawer data (`theme/cart-drawer`) while it names `drawer`.
  */
 type RustCartAction =
   | 'theme/cart-add'
@@ -17,6 +18,14 @@ type RustCartAction =
   | 'theme/break-buy-now'
   | 'theme/cart'
   | 'theme/delivery'
+  | 'theme/cart-drawer'
+
+/** The `STOREFRONT_RS_ACTIONS` group that switches an action on. */
+function rustGroupOf(action: RustCartAction): string {
+  if (action === 'theme/delivery') return 'delivery'
+  if (action === 'theme/cart-drawer') return 'drawer'
+  return 'cart'
+}
 
 /** The ones that put something in the shopper's own cart (cached pages show the old one). */
 const ADDS: ReadonlySet<RustCartAction> = new Set(['theme/cart-add', 'theme/break-add'])
@@ -32,9 +41,9 @@ export async function cartActionFromRust(
   action: RustCartAction,
 ): Promise<Response | null> {
   const { url, timeoutMs, actions } = rustEnv()
-  if (!url || !actions.has(action === 'theme/delivery' ? 'delivery' : 'cart')) return null
+  if (!url || !actions.has(rustGroupOf(action))) return null
   const h = await headers()
-  const method = action === 'theme/cart' ? 'GET' : 'POST'
+  const method = action === 'theme/cart' || action === 'theme/cart-drawer' ? 'GET' : 'POST'
   // Read a copy: when Rust hands it back, Next's own route reads the original body.
   const body = method === 'POST' ? await req.clone().arrayBuffer() : null
   const result = await askRustAction({
