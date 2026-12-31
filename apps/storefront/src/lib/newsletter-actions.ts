@@ -3,14 +3,12 @@
 import 'server-only'
 
 import type { NewsletterState } from '@commerce/blocks/puck'
-import { settingsSecret } from '@commerce/config'
-import { confirmNewsletterSignup, enrolSubscriber, requestNewsletterSignup } from '@commerce/core'
-import { revalidatePath } from 'next/cache'
+import { requestNewsletterSignup } from '@commerce/core'
 import { headers } from 'next/headers'
 import { nudgeOutbox } from './outbox'
 import { clientIp, rateLimited } from './rate-limit'
-import { requestStoreId } from './request-store'
 import { inStore } from './store-context'
+import { confirmNewsletter } from './token-page-answers'
 
 /** Per IP: a person signs up once or twice, never dozens of addresses a minute. */
 const NEWSLETTER_IP_RULE = { limit: 10, windowMs: 10 * 60_000 }
@@ -51,17 +49,9 @@ export async function subscribeAction(
 }
 
 /**
- * The confirm page's button: consent, the newsletter and interest tags and the welcome automation. The
- * page then shows the confirmed state; a bad or expired token changes nothing.
+ * The confirm page's button. The body is `confirmNewsletter`, shared with the plain form post
+ * `/theme-actions/newsletter-confirm` (`plain-form-actions.ts`). The page re-renders in place.
  */
 export async function confirmNewsletterAction(token: string): Promise<void> {
-  const storeId = await requestStoreId()
-  const secret = settingsSecret()
-  await inStore(storeId, async (tx) => {
-    const confirmed = await confirmNewsletterSignup(tx, storeId, token, secret)
-    if (confirmed.ok && !confirmed.alreadyConfirmed) {
-      await enrolSubscriber(tx, storeId, confirmed.email, secret)
-    }
-  })
-  revalidatePath(`/newsletter/confirm/${token}`)
+  await confirmNewsletter(token)
 }
