@@ -209,13 +209,14 @@ async fn accept(st: &AppState, headers: &HeaderMap, input: Value) -> R<Out> {
     if headers.contains_key(axum::http::header::AUTHORIZATION) {
         return Err(fb("Bearer caller (TS)"));
     }
+    // protectedProcedure: the session is checked before oRPC validates the input.
+    let mut client = st.pool.get().await.map_err(|e| fb(store::internal("pool", e)))?;
+    let now = Utc::now();
+    let session = crate::auth::session(&client, headers, &st.secret, now).await?;
     let id = match input.get("id") {
         Some(Value::String(s)) if (1..=200).contains(&s.encode_utf16().count()) && input.is_object() => s.clone(),
         _ => return Err(fb("input: id (TS gives the Zod error)")),
     };
-    let mut client = st.pool.get().await.map_err(|e| fb(store::internal("pool", e)))?;
-    let now = Utc::now();
-    let session = crate::auth::session(&client, headers, &st.secret, now).await?;
     if session.session_id.starts_with("mobile:") {
         return Err(fb("app session (TS)"));
     }

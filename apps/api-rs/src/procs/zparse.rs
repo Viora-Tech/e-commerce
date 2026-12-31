@@ -657,6 +657,25 @@ fn email_design_ok(d: &serde_json::Map<String, Value>) -> Result<bool, ZErr> {
     Ok(len <= 64_000)
 }
 
+/// A refine predicate (`tools/zod.ts` / `tools/zod_issues.ts` expression) on a parsed value:
+/// true when it holds; `Err` when Rust cannot tell (hand back).
+pub fn refine_holds(expr: &Value, v: &Value) -> Result<bool, String> {
+    match eval(expr, v) {
+        Ok(r) => Ok(truthy(&r)),
+        Err(ZErr::Invalid) => Ok(false),
+        Err(ZErr::Unsupported(w)) => Err(w),
+    }
+}
+
+/// A hand-copied named-function refine (`check_hook`): true when TS's check passes.
+pub fn hook_holds(hook: &str, v: &Value) -> Result<bool, String> {
+    match check_hook(hook, v) {
+        Ok(b) => Ok(b),
+        Err(ZErr::Invalid) => Ok(false),
+        Err(ZErr::Unsupported(w)) => Err(w),
+    }
+}
+
 /// The checks tools/zod.ts ties to their TS source by hash; true when TS's check passes.
 fn check_hook(hook: &str, v: &Value) -> Result<bool, ZErr> {
     match (hook, v) {
