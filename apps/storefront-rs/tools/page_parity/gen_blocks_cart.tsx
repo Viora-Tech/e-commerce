@@ -323,6 +323,15 @@ const CARTS: RsCart[] = [
     },
     totalPaise: 629820,
   }),
+  // Markets without their own currency: a subfolder market in rupees (the way back stays under
+  // `/in-hi`), and a shopper abroad (`/np`: no UPI, no free shipping hint, the abroad ways to pay).
+  base({ collections: '/in-hi/collections', freeShippingPaise: 499900, upi: { totalPaise: 342900, savePaise: 7000 } }),
+  base({
+    collections: '/np/collections',
+    abroad: true,
+    paymentLabels: ['Cards', 'UPI for Indian addresses'],
+    lines: [line(1, { quantity: 2 }), line(2, { preorder: { badge: null, note: 'Ships in March 2027' } })],
+  }),
 ]
 
 let n = 0

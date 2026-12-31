@@ -619,7 +619,7 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     let client = st.pool.get().await?;
     let tx = Tx::begin(&client, req.store, req.catalog).await?;
     let mut visit = None;
-    let out = render_in(&tx, &client, req, kind, template_key, market, force, &mut ignored, started, &mut visit).await;
+    let out = render_in(&tx, &client, &st.pool, req, kind, template_key, market, force, &mut ignored, started, &mut visit).await;
     tx.end().await;
     // A deal's A/B test visit, noted only when this page goes out (Next's `after()`).
     if let (Ok(Ok(_)), Some(v)) = (&out, visit) {
@@ -672,6 +672,7 @@ async fn note_deal_visit(pool: deadpool_postgres::Pool, store: Uuid, v: main_pro
 async fn render_in(
     tx: &Tx<'_>,
     client: &deadpool_postgres::Client,
+    pool: &deadpool_postgres::Pool,
     req: &PageRequest<'_>,
     kind: Kind,
     template_key: &'static str,
@@ -911,13 +912,14 @@ async fn render_in(
                 money_format: money_format.as_deref(),
                 locale: header_str(req.headers, "x-market-locale"),
                 country: header_str(req.headers, "x-market-country"),
-                prefix: header_str(req.headers, "x-market-prefix"),
+                prefix: Some(market_prefix(req)),
                 market_pricing: pricing.is_some(),
                 installed: &store.apps,
                 theme_settings: &theme_settings,
                 me: shopper.as_ref().map(|c| c.email.clone()),
                 blocks: false,
                 emi_shown: true,
+                reprice: Some((pool, req.catalog)),
             };
             match own::cart::load(tx, id, &ctx).await? {
                 Ok(c) => cart_page = Some(c),
@@ -942,13 +944,14 @@ async fn render_in(
                 money_format: blocks_money.as_deref(),
                 locale: header_str(req.headers, "x-market-locale"),
                 country: header_str(req.headers, "x-market-country"),
-                prefix: header_str(req.headers, "x-market-prefix"),
+                prefix: Some(market_prefix(req)),
                 market_pricing: pricing.is_some(),
                 installed: &store.apps,
                 theme_settings: &theme_settings,
                 me: shopper.as_ref().map(|c| c.email.clone()),
                 blocks: true,
                 emi_shown: blocks::cart::shows_emi(&groups[0].items),
+                reprice: Some((pool, req.catalog)),
             };
             match own::cart::load(tx, id, &ctx).await? {
                 Ok(c) => blocks_cart_page = Some(c),

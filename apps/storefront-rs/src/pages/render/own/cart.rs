@@ -10,14 +10,18 @@
 //! the page after a change, as React's `revalidatePath('/cart')` redraws it.
 //!
 //! `load` reads what `CartContents` reads, or says why Next draws the page:
-//! - `cart:reprice`: `getCart` would re-price the cart (and write it); this page only reads.
+//! - `cart:reprice`: `getCart`'s re-price write (`repriceCartLines`, the same write the Rust cart
+//!   actions run, `actions::cart::get_cart`) failed or could not get a connection, or after it
+//!   the cart still reads as needing one (Rust's read of the re-price disagrees with the write).
 //! - `cart:preorder`: a pre-order line whose variant override has a ship date or days Rust
 //!   reads differently from JavaScript's `new Date` (anything but an ISO time or a plain date).
 //! - `cart:emi`: the EMI & pay later app's settings are in a shape Rust is unsure of (its line,
 //!   `emi::line`, is drawn on both pages);
 //!   `cart:emi-staff`: Velocity on its Sandbox keys (React shows it to staff only).
 //! - `cart:discount`: the discount view's own fallback (`cartDiscountView` parts not ported).
-//! - `cart:abroad`, `cart:market`: a market (another currency, a country abroad, a subfolder).
+//! - `cart:market`: a market that prices in its own currency (React converts every amount).
+//!   A subfolder market in rupees keeps "Continue shopping" in the market; a country abroad
+//!   draws React's abroad cart (no UPI or EMI, the abroad ways to pay, no free shipping hint).
 //! - `cart:settings`: Theme settings → Cart in a shape the theme schema would refuse.
 use super::super::main_product::html::{esc, icon, store_money};
 use crate::pages::data::db::Tx;
@@ -199,8 +203,26 @@ pub struct LoadCtx<'a> {
     /// The page could draw the EMI & pay later line (always on the Liquid page; on a Blocks
     /// theme only where a Cart summary block shows it).
     pub emi_shown: bool,
+    /// The pool and the request's catalog for `getCart`'s re-price, written in its own
+    /// transaction as Next's `inStore(getCart)` does. None: a cart it would change hands back.
+    pub reprice: Option<(&'a deadpool_postgres::Pool, Option<Uuid>)>,
 }
 
+/// `getCart`'s re-price of an open cart (`repriceCartLines`), committed in its own write
+/// transaction on another connection, as Next's `inStore(storeId, tx => getCart(...))` does
+/// before the page reads the cart. The page's read-only transaction is READ COMMITTED, so its
+/// next reads see the new prices.
+async fn reprice_write(pool: &deadpool_postgres::Pool, store: Uuid, catalog: Option<Uuid>, cart: Uuid) -> Result<(), AnyErr> {
+    // Never wait long on the pool while this page holds a connection of its own.
+    let c = match tokio::time::timeout(std::time::Duration::from_secs(2), pool.get()).await {
+        Ok(c) => c?,
+        Err(_) => return Err("no connection for the cart re-price".into()),
+    };
+    crate::actions::db::write_tx!(&c, store, catalog, |w| async { crate::actions::cart::get_cart(w, cart).await.map(|_| ()) })
+}
+
+/// `cartContent.paymentsAbroad`.
+const PAYMENTS_ABROAD: [&str; 2] = ["Cards", "UPI for Indian addresses"];
 const PRICE_CHANGED: &str = "The price of this item has changed since you added it.";
 const PRICE_CHANGED_HI: &str = "आपके जोड़ने के बाद इस सामान की कीमत बदल गई है।";
 
@@ -266,22 +288,23 @@ pub async fn load(tx: &Tx<'_>, cart: Uuid, c: &LoadCtx<'_>) -> Result<Result<Car
     if c.market_pricing {
         return Ok(Err("cart:market"));
     }
-    if c.prefix.is_some_and(|p| !p.is_empty()) {
-        return Ok(Err("cart:market"));
-    }
-    // `isAbroad(country ?? 'IN')`; anything but India is Next's.
-    if c.country.is_some_and(|k| k != "IN") {
-        return Ok(Err("cart:abroad"));
-    }
+    // `isAbroad(country ?? 'IN')`.
+    let abroad = super::super::main_product::load::abroad(Some(c.country.unwrap_or("IN")));
     let settings = if c.blocks { Some((true, false)) } else { cart_settings(c.theme_settings) };
     let Some((bar, order_note)) = settings else { return Ok(Err("cart:settings")) };
+    // `getCart` re-prices an open cart on every read (a write). Rust writes the same when the
+    // cart needs it, then checks its own read agrees nothing is left to change.
     if crate::pages::data::cart::reprice_changes(tx, cart).await? {
-        return Ok(Err("cart:reprice"));
+        let Some((pool, catalog)) = c.reprice else { return Ok(Err("cart:reprice")) };
+        if reprice_write(pool, tx.store, catalog, cart).await.is_err() || crate::pages::data::cart::reprice_changes(tx, cart).await? {
+            return Ok(Err("cart:reprice"));
+        }
     }
     let store = tx.query("select apps, payments, preorder from store where id = $1", &[&tx.store]).await?;
     let (apps, payments): (Option<Json>, Option<Json>) = store.first().map(|r| (r.get(0), r.get(1))).unwrap_or((None, None));
     let store_preorder: Option<Json> = store.first().and_then(|r| r.get(2));
-    let emi = if c.emi_shown {
+    // EMI & pay later: India only.
+    let emi = if c.emi_shown && !abroad {
         match super::super::main_product::emi::cart_config(apps.as_ref(), payments.as_ref(), c.installed) {
             Err(why) => return Ok(Err(why)),
             Ok(e) => e,
@@ -395,19 +418,27 @@ pub async fn load(tx: &Tx<'_>, cart: Uuid, c: &LoadCtx<'_>) -> Result<Result<Car
     let subtotal: i64 = lines.iter().map(PageLine::line_paise).sum();
     let discount_paise = discount.as_ref().map_or(0, |d| d.amount_paise as i64);
     let total = (subtotal - discount_paise).max(0);
-    // `cartShippingHint`: nothing promised under the Delivery options app.
-    let (charged, free_above) = super::super::main_product::deals::shipping_hint(tx, c.installed, super::super::main_product::deals::HintFor::Cart(cart))
-        .await?
-        .map_or((true, None), |(charged, free)| (charged, free.map(|f| f as i64)));
+    // `cartShippingHint`: nothing promised under the Delivery options app. A market abroad ships
+    // on its own zone's rates, priced at checkout.
+    let (charged, free_above) = if abroad {
+        (true, None)
+    } else {
+        super::super::main_product::deals::shipping_hint(tx, c.installed, super::super::main_product::deals::HintFor::Cart(cart))
+            .await?
+            .map_or((true, None), |(charged, free)| (charged, free.map(|f| f as i64)))
+    };
     let free_shipping = discount.as_ref().is_some_and(|d| d.free_shipping);
     let threshold = if free_shipping { None } else { free_above };
     let free_now = free_shipping || threshold.is_some_and(|t| total >= t);
     let (methods, upi) = super::super::main_product::load::cart_payments(payments.as_ref());
-    let upi = upi.and_then(|(kind, value)| {
+    let upi = upi.filter(|_| !abroad).and_then(|(kind, value)| {
         let adj = adjustment(total, &kind, value);
         (adj < 0).then(|| Upi { total_paise: (total + adj).max(0), save_paise: -adj })
     });
-    let payment_labels = methods
+    let payment_labels = if abroad {
+        PAYMENTS_ABROAD.iter().map(|s| s.to_string()).collect()
+    } else {
+        methods
         .iter()
         .filter_map(|m| match m.as_str() {
             "upi" => Some("UPI"),
@@ -417,11 +448,13 @@ pub async fn load(tx: &Tx<'_>, cart: Uuid, c: &LoadCtx<'_>) -> Result<Result<Car
             _ => None,
         })
         .map(String::from)
-        .collect();
+        .collect()
+    };
     Ok(Ok(CartPage {
         lines,
         subtotal_paise: subtotal,
-        collections: "/collections".into(),
+        // `marketPath(prefix, '/collections')`: the way back stays in the shopper's market.
+        collections: super::super::market_path(c.prefix.unwrap_or(""), "/collections"),
         skipped: skipped_of(c.query),
         discount,
         total_paise: total,
@@ -430,7 +463,7 @@ pub async fn load(tx: &Tx<'_>, cart: Uuid, c: &LoadCtx<'_>) -> Result<Result<Car
         order_note,
         upi,
         payment_labels,
-        abroad: false,
+        abroad,
         price_note: if c.locale == Some("hi") { PRICE_CHANGED_HI } else { PRICE_CHANGED }.into(),
         money_format: c.money_format.map(String::from),
         emi,

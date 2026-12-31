@@ -290,6 +290,8 @@ fn free(c: &CartPage, out: &mut String) {
 const SUMMARY_CODE: &str = r"w-full [&_.discount-field]:mt-0! [&_.discount-field]:mb-3! [&_.field\_\_label]:static! [&_.field\_\_label]:size-auto! [&_.field\_\_label]:overflow-visible! [&_.field\_\_label]:[clip-path:none]! [&_.field\_\_label]:text-sm! [&_.field\_\_label]:text-(--muted-foreground)! [&_input]:h-12! [&_input]:w-full! [&_input]:min-w-0! [&_input]:rounded-[calc(var(--radius)*0.85)]! [&_input]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&_input]:bg-(--muted)! [&_input]:text-base! [&_input]:text-(--foreground)! [&_label]:min-w-0 [&_.discount-field\_\_form]:items-end! [&_.discount-field\_\_apply]:h-12! [&_.discount-field\_\_apply]:rounded-(--radius)! [&_.discount-field\_\_apply]:border-[color-mix(in_srgb,var(--foreground)_15%,transparent)]! [&_.discount-field\_\_apply]:bg-[color-mix(in_srgb,var(--foreground)_5%,transparent)]! [&_.discount-field\_\_apply]:text-sm! [&_.discount-field\_\_apply]:font-semibold! [&_.discount-field\_\_apply]:text-(--foreground)! [&_.discount-field\_\_chip]:border-(--border)! [&_.discount-field\_\_chip]:min-h-12 [&_.discount-field\_\_chip]:rounded-(--radius)!";
 const SUMMARY_UPI: &str = "flex flex-wrap justify-between gap-2 rounded-(--radius) border border-solid border-[color-mix(in_srgb,var(--color-success,#1f9254)_45%,transparent)] bg-[color-mix(in_srgb,var(--color-success,#1f9254)_12%,transparent)] px-4 py-3 text-sm font-semibold text-(--foreground)";
 const TAX_NOTE: &str = "Taxes included. Shipping calculated at checkout.";
+/// `cartContent.taxesAtCheckoutAbroad`: the view's `taxNote` for a shopper abroad.
+const TAX_NOTE_ABROAD: &str = "Shipping calculated at checkout.";
 
 /// `BlocksCartPageSummary`; the code field is the route's `DiscountCodeField`, the EMI line is
 /// the app's `EmiOffersBlock` line (`emi::line`) for the cart's total.
@@ -311,6 +313,7 @@ fn summary(p: &Props, c: &CartPage, out: &mut String) {
         )
     };
     const ROW: &str = "flex items-baseline justify-between gap-4 text-(--muted-foreground)";
+    let tax_note = if c.abroad { TAX_NOTE_ABROAD } else { TAX_NOTE };
     let money = money_of(c);
     let (code, show_free, show_upi, show_emi) = (yes(p, "showCode"), yes(p, "showFree"), yes(p, "showUpi"), yes(p, "showEmi"));
     let extras = code || show_upi || show_emi;
@@ -330,7 +333,7 @@ fn summary(p: &Props, c: &CartPage, out: &mut String) {
     }
     rows.push_str(&format!("<div class=\"{}\"><dt>Total</dt><dd class=\"m-0\">{}</dd></div>", esc(total), esc(&money(c.total_paise))));
     if !extras {
-        rows.push_str(&format!("<p class=\"{tax}\">{TAX_NOTE}</p>"));
+        rows.push_str(&format!("<p class=\"{tax}\">{tax_note}</p>"));
     }
     rows.push_str("</dl>");
     if !extras {
@@ -353,7 +356,7 @@ fn summary(p: &Props, c: &CartPage, out: &mut String) {
     if let (true, Some(e)) = (show_emi, c.emi.as_ref()) {
         out.push_str(&emi::line(e, c.total_paise));
     }
-    out.push_str(&format!("<p class=\"{tax}\">{TAX_NOTE}</p></div>"));
+    out.push_str(&format!("<p class=\"{tax}\">{tax_note}</p></div>"));
 }
 
 // ---- Check out ----

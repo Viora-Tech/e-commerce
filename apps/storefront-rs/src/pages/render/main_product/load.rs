@@ -263,7 +263,7 @@ fn re(cell: &'static OnceLock<Regex>, src: &str) -> &'static Regex {
 }
 
 /// `isAbroad`: a two-letter country other than India.
-fn abroad(country: Option<&str>) -> bool {
+pub(crate) fn abroad(country: Option<&str>) -> bool {
     let c = country.map(|c| c.trim().to_uppercase()).unwrap_or_default();
     c.len() == 2 && c.bytes().all(|b| b.is_ascii_uppercase()) && c != "IN"
 }
