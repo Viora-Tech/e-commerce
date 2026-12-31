@@ -421,6 +421,9 @@ export default [
       created: 'पिकअप बुक हो गया। पार्सल To be picked up में चले गए।',
       joined: (n) => `${n} पार्सल पिकअप में जुड़ गए। उसका मैनिफ़ेस्ट अपडेट हो गया।`,
       openDelhiveryOne: 'Delhivery One खोलें',
+      walletLowTitle: 'पिकअप बुक नहीं हुआ: Delhivery वॉलेट में बैलेंस कम है',
+      walletLowText: (balance, minimum) =>
+        `वॉलेट में ${balance} हैं। Koomerce से पिकअप लेने से पहले Delhivery को ${minimum} चाहिए। वॉलेट टॉप अप करके फिर कोशिश करें, या Delhivery One में इस पार्सल को पिकअप में जोड़ें (Orders → Ready to ship → Add to pickup)। Delhivery One वॉलेट नहीं देखता।`,
       refused: 'कूरियर ने पिकअप अनुरोध नहीं लिया। फिर कोशिश करें, या उनके डैशबोर्ड पर बुक करें।',
       nextPlace: 'हो गया। अब अगली पिकअप जगह के पार्सल।',
     },

@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation'
 import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { hasOwnHeading, layoutContent, pagePrefixFor, pageTitleFor } from '@/data/layout'
 import { useCopy, useLocale } from '@/hooks/use-copy'
+import { installErrorToast } from '@/lib/error-toast'
 import { pageName } from '@/lib/page-names'
 import { SIDEBAR_WIDTH, SIDEBAR_WIDTH_ICON } from '@/lib/sidebar-motion'
 import AdminSidebar from './admin-sidebar'
@@ -48,6 +49,9 @@ type AdminFrameProps = {
   /** "Orders this month · 142 of 200" above the user row; left out when unknown. */
   usage?: SidebarUsage | undefined
 }
+
+// Every `toast.error` gets a short red title and stays while it has a button (lib/error-toast).
+installErrorToast()
 
 /**
  * Shell (Figma Home frame): the sidebar and the top bar share the shell colour; the content

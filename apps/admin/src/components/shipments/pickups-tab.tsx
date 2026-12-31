@@ -17,6 +17,7 @@ import InlineState from '@/components/states/inline-state'
 import SimpleTable from '@/components/table/simple-table'
 import TableEmptyRow from '@/components/table/table-empty-row'
 import TableSkeletonRows from '@/components/table/table-skeleton-rows'
+import { createShipmentContent } from '@/data/create-shipment'
 import { shipmentActionsContent, shipmentsContent } from '@/data/shipments'
 import { shipmentDetailsContent } from '@/data/shipping'
 import { statesContent } from '@/data/states'
@@ -47,6 +48,7 @@ export default function PickupsTab({ provider }: PickupsTabProps = {}) {
   const details = useCopy(shipmentDetailsContent)
   const actions = useCopy(shipmentActionsContent)
   const states = useCopy(statesContent)
+  const pickupCopy = useCopy(createShipmentContent.pickupDrawer)
   const [unpicked, setUnpicked] = useState<Unpicked>([])
   const [pickups, setPickups] = useState<Pickups>([])
   const [manifests, setManifests] = useState<Manifests>([])
@@ -116,7 +118,7 @@ export default function PickupsTab({ provider }: PickupsTabProps = {}) {
       // A refusal comes back as a failed pickup, not an error: say so, in the courier's words.
       const refused = pickupRefusal(made, actions.pickupRefused)
       if (refused) {
-        toastPickupRefusal(refused)
+        toastPickupRefusal(refused, pickupCopy)
         return
       }
       setSelected([])

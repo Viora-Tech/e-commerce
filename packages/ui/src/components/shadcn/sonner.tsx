@@ -56,10 +56,20 @@ const Toaster = ({ ...props }: ToasterProps) => {
           /* Proofly toast: glass for plain toasts; success/error/warning/info are tinted (rich colours). */
           toast:
             'cn-toast !rounded-lg !shadow-glass !px-4 !py-3 !gap-3 !text-body [&:not([data-type=success]):not([data-type=error]):not([data-type=warning]):not([data-type=info])]:!border-glass-border [&:not([data-type=success]):not([data-type=error]):not([data-type=warning]):not([data-type=info])]:!bg-glass-popover [@media(prefers-reduced-transparency:reduce)]:[&:not([data-type=success]):not([data-type=error]):not([data-type=warning]):not([data-type=info])]:!bg-raised',
+          /* An error (owner, 31 Dec 2026): only the icon and its short title are red, the
+             explanation is muted text, buttons get their own row under it, and a long message
+             widens the toast to 26rem. Phones keep Sonner's full-width toast. */
+          error:
+            '!flex-wrap !items-start !gap-y-2 !w-max !min-w-(--width) !max-w-[min(26rem,calc(100vw-2rem))] max-[37.5rem]:!w-[calc(100%-var(--mobile-offset-left)*2)] max-[37.5rem]:!min-w-0 max-[37.5rem]:!max-w-none',
+          icon: '[[data-type=error]_&]:!m-0 [[data-type=error]_&]:!h-[1.5em]',
+          content: '[[data-type=error]_&]:!basis-[calc(100%-1.75rem)]',
           title: '!font-medium',
-          description: '!text-caption !text-current !opacity-80',
-          actionButton: '!bg-primary-soft !text-link !rounded-md !text-caption !font-medium',
-          cancelButton: '!bg-muted !text-muted-foreground !rounded-md !text-caption',
+          description:
+            '!text-caption !text-current !opacity-80 [[data-type=error]_&]:!text-muted-foreground [[data-type=error]_&]:!opacity-100',
+          actionButton:
+            '!bg-primary-soft !text-link !rounded-md !text-caption !font-medium [[data-type=error]_&]:!ms-7 [[data-type=error]_[data-cancel]+&]:!ms-0',
+          cancelButton:
+            '!bg-muted !text-muted-foreground !rounded-md !text-caption [[data-type=error]_&]:!ms-7',
           closeButton: '!border-hairline !bg-raised !text-muted-foreground hover:!text-foreground',
         },
       }}
