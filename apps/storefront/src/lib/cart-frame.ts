@@ -91,10 +91,12 @@ export function cartMessageOf(data: unknown): CartPageMessage | CartFrameMessage
 
 /**
  * What makes a page one with Add to cart, for warming the frame early: an imported theme's
- * product form, a Blocks product page's buy buttons, a card's Quick add (`card_script.rs`).
+ * product or card form (the renderer writes its `/cart/add` as `/theme-actions/cart-add`, local
+ * end-to-end check 1 Jan 2027: Glide's card Quick add forms never warmed it), a Blocks product
+ * page's buy buttons, a card's Quick add (`card_script.rs`).
  */
 export const ADD_TO_CART_SELECTOR =
-  'form[action*="/cart/add"],[data-slot="buy-buttons"],button[data-variant-id],button[name="add"]'
+  'form[action*="/cart/add"],form[action*="/theme-actions/cart-add"],[data-slot="buy-buttons"],button[data-variant-id],button[name="add"]'
 
 /** How long an idle callback may wait, and the wait where the browser has none (Safari). */
 const WARM_IDLE_TIMEOUT_MS = 3000

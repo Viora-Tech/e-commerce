@@ -374,6 +374,10 @@ describe('warming the frame after the page loads', () => {
   it.each([
     ['a product form', '<form action="/cart/add" method="post"><button name="add">Add</button></form>'],
     ['Blocks buy buttons', '<div data-slot="buy-buttons"><button>Add to cart</button></div>'],
+    [
+      "an imported theme's card form, as the renderer writes it",
+      '<form method="post" action="/theme-actions/cart-add"><button type="submit">Add</button></form>',
+    ],
   ])('warms on a page with %s', (_, html) => {
     document.body.innerHTML = html
     boot(true)

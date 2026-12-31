@@ -421,7 +421,7 @@
       }
       var c = navigator.connection;
       if (c && (c.saveData || /2g$/.test(c.effectiveType || ''))) return;
-      if (document.querySelector("form[action*=\"/cart/add\"],[data-slot=\"buy-buttons\"],button[data-variant-id],button[name=\"add\"]")) ensure();
+      if (document.querySelector("form[action*=\"/cart/add\"],form[action*=\"/theme-actions/cart-add\"],[data-slot=\"buy-buttons\"],button[data-variant-id],button[name=\"add\"]")) ensure();
     }
     function idle() {
       if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 3000 });

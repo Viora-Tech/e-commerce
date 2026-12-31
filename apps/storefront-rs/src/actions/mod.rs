@@ -666,7 +666,7 @@ async fn price_cents(ctx: &Ctx, paise: i64) -> Result<i64, AnyErr> {
 }
 
 /// The theme form's lines: `id` + `quantity`, or `items[]` (JSON or `items[0][id]` form fields).
-fn theme_lines(ctype: &str, body: &[u8]) -> Vec<(String, f64)> {
+fn theme_lines(ctype: &str, body: &[u8]) -> Option<Vec<(String, f64)>> {
     let qty = |v: Option<&Value>| -> f64 {
         let n = match v {
             Some(Value::Number(n)) => n.as_f64().unwrap_or(0.0),
@@ -681,28 +681,30 @@ fn theme_lines(ctype: &str, body: &[u8]) -> Vec<(String, f64)> {
         }
     };
     if ctype.contains("application/json") {
-        let Some(b) = parse_json(body) else { return vec![] };
+        let Some(b) = parse_json(body) else { return Some(vec![]) };
         if b.is_null() {
-            return vec![];
+            return Some(vec![]);
         }
         let items: Vec<Value> = match b.get("items") {
             None | Some(Value::Null) => vec![b.clone()],
             Some(Value::Array(a)) => a.clone(),
             Some(_) => vec![],
         };
-        return items
-            .iter()
-            .filter_map(|i| {
-                let id = match i.get("id") {
-                    Some(Value::String(s)) => s.clone(),
-                    Some(Value::Number(n)) => js_num_string(n),
-                    _ => return None,
-                };
-                Some((id, qty(i.get("quantity"))))
-            })
-            .collect();
+        return Some(
+            items
+                .iter()
+                .filter_map(|i| {
+                    let id = match i.get("id") {
+                        Some(Value::String(s)) => s.clone(),
+                        Some(Value::Number(n)) => js_num_string(n),
+                        _ => return None,
+                    };
+                    Some((id, qty(i.get("quantity"))))
+                })
+                .collect(),
+        );
     }
-    let fields: Vec<(String, String)> = form_urlencoded::parse(body).into_owned().collect();
+    let fields = form_fields(ctype, body)?;
     let get = |k: &str| fields.iter().find(|(f, _)| f == k).map(|(_, v)| v.clone());
     let mut items = vec![];
     for (k, v) in &fields {
@@ -714,12 +716,32 @@ fn theme_lines(ctype: &str, body: &[u8]) -> Vec<(String, f64)> {
         items.push((v.clone(), qty(q.as_ref())));
     }
     if !items.is_empty() {
-        return items;
+        return Some(items);
     }
-    match get("id").filter(|v| !v.is_empty()) {
+    Some(match get("id").filter(|v| !v.is_empty()) {
         Some(id) => vec![(id, qty(get("quantity").map(Value::String).as_ref()))],
         None => vec![],
+    })
+}
+
+/// `req.formData()`'s text fields: a urlencoded body, or a browser `FormData` post (an imported
+/// theme's card Quick add posts `new FormData(form)`, local end-to-end check 1 Jan 2027: Rust
+/// answered "Choose a product"). A file part is not a string to `formData().get`, so it is left
+/// out. None for a multipart body Rust does not read: Next does it.
+fn form_fields(ctype: &str, body: &[u8]) -> Option<Vec<(String, String)>> {
+    if !ctype.trim_start().to_ascii_lowercase().starts_with("multipart/form-data") {
+        return Some(form_urlencoded::parse(body).into_owned().collect());
     }
+    let parts = forms::parse_multipart(ctype, body).ok()?;
+    Some(
+        parts
+            .into_iter()
+            .filter_map(|(k, v)| match v {
+                forms::PartValue::Text(t) => Some((k, t)),
+                forms::PartValue::File { .. } => None,
+            })
+            .collect(),
+    )
 }
 
 /// `Number(s)` for a form value.
@@ -781,7 +803,7 @@ fn uuid_prefix_of(raw: &str) -> Option<String> {
 async fn theme_cart_add(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     let ctype = ctx.headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     let wants_json = ctx.headers.get(header::ACCEPT).and_then(|v| v.to_str().ok()).unwrap_or("").contains("application/json");
-    let lines = theme_lines(&ctype, body);
+    let Some(lines) = theme_lines(&ctype, body) else { return Ok(fallback("cart:multipart")) };
     if lines.is_empty() {
         return Ok(text(StatusCode::UNPROCESSABLE_ENTITY, "text/plain", "Choose a product".into()));
     }
@@ -892,6 +914,7 @@ mod tests {
 
     #[test]
     fn theme_lines_shapes() {
+        let theme_lines = |c: &str, b: &[u8]| theme_lines(c, b).expect("read");
         assert_eq!(theme_lines("application/json", br#"{"id":123,"quantity":"2"}"#), vec![("123".into(), 2.0)]);
         assert_eq!(
             theme_lines("application/json", br#"{"items":[{"id":"a","quantity":0},{"id":null}]}"#),
@@ -903,6 +926,19 @@ mod tests {
         );
         assert_eq!(theme_lines("application/x-www-form-urlencoded", b"id=9&quantity=x"), vec![("9".into(), 1.0)]);
         assert!(theme_lines("application/json", b"null").is_empty());
+    }
+
+    #[test]
+    fn theme_lines_from_a_browser_form_data_post() {
+        // An imported theme's card Quick add: `fetch(form.action, { body: new FormData(form) })`.
+        let ct = "multipart/form-data; boundary=----WebKitFormBoundaryAbC123";
+        let body = "------WebKitFormBoundaryAbC123\r\nContent-Disposition: form-data; name=\"form_type\"\r\n\r\nproduct\r\n\
+            ------WebKitFormBoundaryAbC123\r\nContent-Disposition: form-data; name=\"id\"\r\n\r\n900734524809216\r\n\
+            ------WebKitFormBoundaryAbC123\r\nContent-Disposition: form-data; name=\"quantity\"\r\n\r\n2\r\n\
+            ------WebKitFormBoundaryAbC123--\r\n";
+        assert_eq!(theme_lines(ct, body.as_bytes()), Some(vec![("900734524809216".into(), 2.0)]));
+        // Not one Rust reads (no boundary): handed to Next, never "Choose a product".
+        assert_eq!(theme_lines("multipart/form-data", body.as_bytes()), None);
     }
 
     #[test]
