@@ -326,6 +326,19 @@ const REMOVE = [
   'main cart-remove-button a',
 ]
 
+/**
+ * Click a cart page control and, when the page reloads itself after the change (the Rust cart
+ * page does: `own/cart.rs`, `blocks/cart_script.js`), wait for the new page before going on.
+ */
+async function clickMaybeReload(page: Page, control: Locator) {
+  const reloaded = page
+    .waitForEvent('framenavigated', { predicate: (f) => f === page.mainFrame(), timeout: 4000 })
+    .then(() => page.waitForLoadState('load', { timeout: 15_000 }))
+    .catch(() => {})
+  await control.click({ timeout: 5000 })
+  await reloaded
+}
+
 async function waitTotals(page: Page, from: string, ms = 6000) {
   const until = Date.now() + ms
   let now = await totalsText(page)
@@ -354,7 +367,7 @@ export async function cartPage(ctx: BrowserContext, page: Page, o: Options, f: F
     notes.push('+ is disabled on every line (stock or per-order limit), so +/- were not tried')
   else if (!plus) problems.push('no + button')
   else {
-    await plus.click({ timeout: 5000 })
+    await clickMaybeReload(page, plus)
     const s1 = await waitCartChange(ctx, o.base, s0.count)
     const t1 = await waitTotals(page, t0)
     f.totals1 = t1
@@ -366,7 +379,7 @@ export async function cartPage(ctx: BrowserContext, page: Page, o: Options, f: F
     if (!minus || minus === 'disabled') problems.push('no usable − button after +')
     else {
       const before = (await cartState(ctx, o.base)).count
-      await minus.click({ timeout: 5000 })
+      await clickMaybeReload(page, minus)
       const s2 = await waitCartChange(ctx, o.base, before)
       const t2 = await waitTotals(page, t1)
       if (s2.count !== before - 1) problems.push(`− changed count ${before} -> ${s2.count}`)
@@ -386,7 +399,7 @@ export async function cartPage(ctx: BrowserContext, page: Page, o: Options, f: F
   else {
     const before = await cartState(ctx, o.base)
     const tb = await totalsText(page)
-    await visible[0].click({ timeout: 5000 })
+    await clickMaybeReload(page, visible[0])
     const after = await waitCartChange(ctx, o.base, before.count)
     const ta = await waitTotals(page, tb)
     if (after.count >= before.count) problems.push('Remove did not lower the count')

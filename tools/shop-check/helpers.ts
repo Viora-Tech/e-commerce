@@ -36,8 +36,24 @@ export async function go(page: Page, url: string) {
   return res
 }
 
-/** The text around the cart's subtotal / total, to see that totals change. */
+/**
+ * The text around the cart's subtotal / total, to see that totals change. The Rust cart page
+ * reloads itself after each change (`own/cart.rs`, `blocks/cart_script.js`), so a read that lands
+ * during that reload waits for the new page and reads again.
+ */
 export async function totalsText(page: Page): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await readTotals(page)
+    } catch (err) {
+      const navigating = /context was destroyed|navigation/i.test((err as Error).message)
+      if (!navigating || attempt >= 3) throw err
+      await page.waitForLoadState('domcontentloaded', { timeout: 15_000 }).catch(() => {})
+    }
+  }
+}
+
+function readTotals(page: Page): Promise<string> {
   return page.evaluate(() => {
     const els = [...document.querySelectorAll<HTMLElement>('main *')].filter((e) => {
       const own = [...e.childNodes]
