@@ -2,36 +2,17 @@
 
 import 'server-only'
 
-import { settingsSecret } from '@commerce/config'
-import { resubscribeCustomer, unsubscribeCustomer, verifyUnsubscribeToken } from '@commerce/core'
-import { revalidatePath } from 'next/cache'
-import { requestStoreId } from './request-store'
-import { inStore } from './store-context'
+import { changeSubscription } from './token-page-answers'
 
 /**
- * The unsubscribe page's buttons. The token names the store and customer and
- * is checked against the store the request's hostname resolves to, so a link
- * from one store can never change a customer of another.
+ * The unsubscribe page's buttons. The body is `changeSubscription`, shared with the plain form
+ * posts `/theme-actions/unsubscribe` and `/theme-actions/resubscribe` (`plain-form-actions.ts`).
+ * The React page re-renders in place, so the page path it returns is not used here.
  */
-async function withToken(
-  token: string,
-  fn: (storeId: string, customerId: string) => Promise<unknown>,
-) {
-  const storeId = await requestStoreId()
-  const v = verifyUnsubscribeToken(token, settingsSecret())
-  if (!v || v.storeId !== storeId) return
-  await fn(storeId, v.customerId)
-  revalidatePath(`/unsubscribe/${token}`)
-}
-
 export async function unsubscribeAction(token: string) {
-  await withToken(token, (storeId, customerId) =>
-    inStore(storeId, (tx) => unsubscribeCustomer(tx, customerId)),
-  )
+  await changeSubscription(token, 'unsubscribe')
 }
 
 export async function resubscribeAction(token: string) {
-  await withToken(token, (storeId, customerId) =>
-    inStore(storeId, (tx) => resubscribeCustomer(tx, customerId)),
-  )
+  await changeSubscription(token, 'resubscribe')
 }
