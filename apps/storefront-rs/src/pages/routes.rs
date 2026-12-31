@@ -24,6 +24,9 @@ pub enum Kind {
     /// `/policies/<type>`: our own policy page between the theme's header and footer
     /// (`policy-page.ts`); no theme template.
     Policy(String),
+    /// `/account`: the signed-in Orders page (`render/account/`), drawn by Rust on a Blocks theme
+    /// only, inside the theme's `account` template when that is its plain `MainAccount`.
+    Account,
 }
 
 impl Kind {
@@ -34,7 +37,7 @@ impl Kind {
             Kind::Home => "home",
             Kind::Product(_) => "product",
             Kind::Collection(_) => "collection",
-            Kind::Collections | Kind::Policy(_) => return None,
+            Kind::Collections | Kind::Policy(_) | Kind::Account => return None,
             Kind::Page(_) => "page",
             Kind::Blog(_) => "blog",
             Kind::Article(..) => "article",
@@ -56,7 +59,7 @@ impl Kind {
             Kind::Article(..) => "article",
             Kind::Search => "search",
             Kind::Cart => "cart",
-            Kind::NotFound | Kind::Policy(_) => "404",
+            Kind::NotFound | Kind::Policy(_) | Kind::Account => "404",
         }
     }
 
@@ -118,6 +121,7 @@ pub fn kind_of(path: &str) -> Option<Kind> {
     match path {
         "/search" => Some(Kind::Search),
         "/cart" => Some(Kind::Cart),
+        "/account" => Some(Kind::Account),
         _ => None,
     }
 }
@@ -135,7 +139,9 @@ mod tests {
         assert_eq!(kind_of("/pages/wishlist"), None);
         assert_eq!(kind_of("/pages/privacy-policy"), None);
         assert_eq!(kind_of("/blogs/news/hello"), Some(Kind::Article("news".into(), "hello".into())));
-        assert_eq!(kind_of("/account"), None);
+        assert_eq!(kind_of("/account"), Some(Kind::Account));
+        assert_eq!(kind_of("/account/"), None);
+        assert_eq!(kind_of("/account/orders"), None);
         assert_eq!(kind_of("/products/a/b"), None);
         assert_eq!(kind_of("/policies/refund-policy"), Some(Kind::Policy("refund-policy".into())));
         assert_eq!(kind_of("/policies/other"), None);

@@ -71,9 +71,17 @@ export type RustRouteInput = {
  */
 export function isRustPage(pathname: string, kinds: ReadonlySet<string> | undefined): boolean {
   if (!kinds || kinds.size === 0) return false
-  const kind = plainKind(pathname)
+  const kind = pathname === ACCOUNT_PAGE ? 'account' : plainKind(pathname)
   return kind !== null && kinds.has(kind)
 }
+
+/**
+ * `/account` (the signed-in Orders page), named `account` in `STOREFRONT_RS_PAGES`: Next's own
+ * page, which the plain path never draws. The exact path, as Rust's `kind_of` reads it. Rust draws
+ * it on a Blocks theme for the `wc_customer` session's shopper (private, never kept) and hands back
+ * the rest (`account:signed-out`, `account:liquid`, `account:buy-again`...).
+ */
+const ACCOUNT_PAGE = '/account'
 
 /** Whether this request goes to the Rust server. */
 export function wantsRust(input: RustRouteInput): boolean {

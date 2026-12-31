@@ -20,6 +20,7 @@
 /// Set by Next's proxy on a page `STOREFRONT_RS_PAGES` sends to Rust: the plain HTML switch is not asked.
 pub const RS_PAGE_HEADER: &str = "x-rs-page";
 
+pub mod account;
 pub mod blocks;
 pub mod document;
 pub mod globals;
@@ -133,6 +134,8 @@ fn page_kind_name(kind: &Kind) -> &'static str {
         Kind::NotFound => "not-found",
         // A policy is a content page as far as embeds go (render.ts).
         Kind::Policy(_) => "page",
+        // The Orders page too: React draws every embed on the account pages.
+        Kind::Account => "page",
     }
 }
 
@@ -604,7 +607,7 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     let mut ignored: Vec<&'static str> = Vec::new();
     // A policy has no template of its own: only the header and footer groups are the theme's.
     // A policy and the collections list have no template of their own (`template_key` none).
-    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections);
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Account);
     let Some(template_key) = kind.template_key().or(no_template.then_some("page")) else { return Ok(Err("own-section")) };
     // A market needs Next's market headers. One with a single country and language has no Liquid
     // market (`liquidMarketFor`'s NO_MARKET) but still prices in its currency. In a subfolder market
@@ -772,7 +775,7 @@ async fn render_in(
     // theme's shell it was converted from (`layout/theme.liquid`). Collection pages only for now.
     let blocks_theme = blocks::is_blocks_theme(&theme_settings);
     if blocks_theme {
-        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search) {
+        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search | Kind::Account) {
             return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
         }
     }
@@ -855,7 +858,39 @@ async fn render_in(
     // `/collections`: Next's own list (no theme template) between the theme's header and footer.
     let tiles = if kind == Kind::Collections { Some(own::pages::tiles(tx).await?) } else { None };
     // Templates: the page's, then the header and footer groups.
-    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections);
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Account);
+    // The Orders page (`account::`): on a Blocks theme only (an imported theme's page links no
+    // sheet for its classes), and only while the `account` template is its plain `MainAccount`
+    // (none saved is that default); its main is drawn in place of the template.
+    let account_view = if kind == Kind::Account {
+        if !blocks_theme {
+            return Ok(Err("account:liquid"));
+        }
+        // Staff signed in as this shopper: Next's layout draws its "Signed in as … by staff" bar.
+        if cookie(req.headers, "wc_staff_as") == Some("1") {
+            return Ok(Err("account:staff"));
+        }
+        if let Some(row) = template_row(tx, theme_id, "account", "").await? {
+            let items = template_items(&row);
+            let plain = items.len() == 1
+                && item_type(&items[0]) == "MainAccount"
+                && items[0].get("props").and_then(Json::as_object).is_some_and(|p| p.iter().all(|(k, v)| k == "id" || (k == "settings" && falsy(v))));
+            if !plain {
+                skip!("account:template");
+            }
+        }
+        let bits = account::StoreBits { preferences: &store.prefs, installed: &store.apps };
+        // `requireCustomer`: the `wc_customer` session's shopper, already read for the page.
+        match account::load(tx, shopper.as_ref(), &bits, &theme_settings, req.query).await? {
+            Ok(v) => match account::hand_back(&v) {
+                Some(why) => return Ok(Err(why)),
+                None => Some(v),
+            },
+            Err(why) => return Ok(Err(why)),
+        }
+    } else {
+        None
+    };
     let mut groups: Vec<Group> = Vec::new();
     for key in [template_key, "header", "footer"] {
         if no_template && key == template_key {
@@ -1560,6 +1595,13 @@ async fn render_in(
     } else if blocks_search.is_some() {
         // `generateMetadata` with no words: "Search", kept out of the index, links followed.
         Some(own::OwnSeo { title: "Search".into(), description: None, canonical: String::new(), json_ld: None, og_type: "website", extra_head: String::new(), images: None, noindex: false, noindex_follow: true })
+    } else if let Some(v) = &account_view {
+        // The account layout's `robots: noindex, nofollow`; React hoists each card picture's preload.
+        let mut seo = own::OwnSeo { title: "Orders".into(), description: None, canonical: String::new(), json_ld: None, og_type: "website", extra_head: String::new(), images: None, noindex: true, noindex_follow: false };
+        for href in account::preloads(v) {
+            seo.extra_head.push_str(&format!("<link rel=\"preload\" as=\"image\" href=\"{}\"/>", document::escape_html(&href)));
+        }
+        Some(seo)
     } else if cart_main.is_some() || blocks_cart {
         // The lines' pictures: React hoists a preload for each into the head.
         let mut seo = own::cart::seo();
@@ -1614,6 +1656,7 @@ async fn render_in(
         main: match (&own.policy, &tiles) {
             (Some((body, updated)), _) => policy::policy_main_html(&own.title, body, updated),
             (_, Some(t)) => own::pages::collections_index_html(t),
+            _ if account_view.is_some() => account_view.as_ref().map(account::main_html).unwrap_or_default(),
             _ => draw(&main),
         },
         header: draw(&header_html),
@@ -1644,9 +1687,10 @@ async fn render_in(
         .status(status)
         .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
         // A cart with lines is this shopper's own page: never kept, whatever the edge asked.
-        .header(header::CACHE_CONTROL, if cart_page.is_some() { NO_STORE } else { header_str(req.headers, EDGE_CACHE_HEADER).unwrap_or(NO_STORE) })
+        // So is the signed-in shopper's account page.
+        .header(header::CACHE_CONTROL, if cart_page.is_some() || kind == Kind::Account { NO_STORE } else { header_str(req.headers, EDGE_CACHE_HEADER).unwrap_or(NO_STORE) })
         .header("x-rs-render-ms", format!("{:.1}", started.elapsed().as_secs_f64() * 1000.0));
-    if trace.keepable(cart_data.item_count == 0 && cart_page.is_none(), shopper.is_some()) {
+    if kind != Kind::Account && trace.keepable(cart_data.item_count == 0 && cart_page.is_none(), shopper.is_some()) {
         res = res.header("x-rs-cache-ttl", trace.ttl(Duration::from_secs(3600)).as_secs().to_string());
     }
     if doc.consent_pending {

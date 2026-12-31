@@ -1,9 +1,11 @@
 import type { NewsletterState } from '@commerce/blocks/puck'
-import { resolveThemeVariantId } from '@commerce/core'
+import { resolveThemeVariantId, revokeCustomerSession } from '@commerce/core'
+import { revalidatePath } from 'next/cache'
 import { openBuyNow } from '@/lib/buy-now'
 import { addLineAction, cartCountAction, setQuantityAction } from '@/lib/cart-actions'
 import { requestCartWords } from '@/lib/cart-refusal'
 import { submitContact } from '@/lib/contact-actions'
+import { clearCustomerToken, readCustomerToken } from '@/lib/customer-session'
 import { applyDiscountAction, removeDiscountAction } from '@/lib/discount-actions'
 import { islandAction } from '@/lib/hono-island/actions'
 import { sameOrigin } from '@/lib/hono-island/route'
@@ -43,6 +45,17 @@ function backTo(req: Request, posted: string | null): Response {
   }
   if (posted) target.searchParams.set('form_posted', posted)
   return new Response(null, { status: 303, headers: { location: target.pathname + target.search } })
+}
+
+/** A browser form post from this store's own pages: its `Origin` is this host (never missing). */
+function fromThisHost(req: Request): boolean {
+  const origin = req.headers.get('origin')
+  if (!origin) return false
+  try {
+    return new URL(origin).host === req.headers.get('host')
+  } catch {
+    return false
+  }
 }
 
 const wantsJson = (req: Request) => (req.headers.get('accept') ?? '').includes('application/json')
@@ -198,6 +211,17 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     if (typeof email === 'string') data.set('email', email)
     const result = await subscribeAction({ status: 'idle' } as NewsletterState, data)
     return backTo(req, result.status === 'done' ? 'customer' : 'customer_error')
+  }
+  // Sign out on an account page the Rust storefront draws (`storefront-rs` `render/account/`):
+  // React's button is a server-action form (`signOutAction`), which plain HTML cannot post to.
+  // The same sign-out, then home with a 303 so the browser asks for it with GET.
+  if (action === 'sign-out') {
+    if (!fromThisHost(req)) return new Response('Forbidden', { status: 403 })
+    const token = await readCustomerToken()
+    if (token) await inStore(storeId, (tx) => revokeCustomerSession({ storeId, tx }, token))
+    await clearCustomerToken()
+    revalidatePath('/', 'layout')
+    return new Response(null, { status: 303, headers: { location: '/' } })
   }
   if (action === 'contact') {
     const form = await req.formData().catch(() => null)

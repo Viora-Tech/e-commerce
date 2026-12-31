@@ -1,0 +1,520 @@
+[
+ {
+  "name": "empty",
+  "tab": null,
+  "me": {
+   "id": "c1",
+   "email": "asha@shop.in",
+   "name": "Asha Rao",
+   "phone": null
+  },
+  "branding": {
+   "logo": null,
+   "accent": "#6C3BAA",
+   "button": "#6C3BAA",
+   "font": "plus-jakarta-sans",
+   "corners": "soft",
+   "summary": {
+    "kind": "solid",
+    "colour": "#FFFFFF",
+    "image": null
+   },
+   "trustBadges": true
+  },
+  "timeZone": "Asia/Kolkata",
+  "creditPaise": 0,
+  "reviewsOn": false,
+  "written": [],
+  "orders": [],
+  "html": "<div class=\"ck ck-account bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [--color-bg:var(--ck-canvas)] [--color-ink:var(--ck-ink)] [--color-muted:var(--ck-muted)] [--color-line:var(--ck-line)] [--color-surface:var(--ck-bg)] [--color-success:var(--ck-success)] [--color-danger:var(--ck-danger)] [--font-heading:var(--ck-font)] [--font-body:var(--ck-font)]\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"page-width py-8 md:py-14\"><div class=\"account-layout max-lg:grid-cols-[minmax(0,1fr)]! lg:gap-10!\"><aside class=\"flex min-w-0 flex-col gap-3 lg:sticky lg:top-6 lg:gap-5\"><div class=\"flex min-w-0 flex-col gap-0.5\"><p class=\"text-[0.75rem] font-medium text-ck-muted\">Signed in as</p><p class=\"truncate text-[0.9375rem] font-semibold text-ck-ink\">Asha Rao</p><p class=\"truncate text-[0.8125rem] text-ck-muted\">asha@shop.in</p></div><nav class=\"-mb-1 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] lg:mb-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0\" aria-label=\"Account\"><a aria-current=\"page\" class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-button bg-ck-button text-ck-button-ink! lg:bg-ck-bg lg:text-ck-ink! lg:[box-shadow:var(--ck-section-shadow)]\" href=\"/account\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M5.5 8h13l-1 12h-11z\"></path><path d=\"M9 10V7a3 3 0 0 1 6 0v3\"></path></svg>Orders</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/addresses\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle></svg>Addresses</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/profile\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><circle cx=\"12\" cy=\"8.5\" r=\"3.5\"></circle><path d=\"M5 19.5c1.2-3.2 3.8-5 7-5s5.8 1.8 7 5\"></path></svg>Profile</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/store-credit\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"1.5\"></rect><path d=\"M12 9v11M4 13h16M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9zm0 0c1.5-3.5 5-4 5-1.5S14 9 12 9z\"></path></svg>Store credit</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/privacy\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M12 3.5l7 2.75v5.25c0 4.25-2.9 7.6-7 9-4.1-1.4-7-4.75-7-9V6.25z\"></path><path d=\"M9 12l2.25 2.25L15.5 10\"></path></svg>Your data</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/help\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M4 12a8 8 0 1 1 3.1 6.3L4 19.5l1.1-3.3A7.9 7.9 0 0 1 4 12Z\"></path></svg>Help</a><form class=\"shrink-0 lg:mt-2 lg:border-t lg:border-ck-line lg:pt-2\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border! border-ck-line! bg-ck-bg! text-ck-danger! hover:text-ck-danger! lg:border-transparent! lg:bg-transparent!\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M15 5l-7 7 7 7\"></path></svg>Sign out</button></form></nav></aside><div class=\"account-layout__main min-w-0\"><header class=\"mb-5! flex flex-col gap-3 sm:mb-6! sm:flex-row sm:items-end sm:justify-between\"><div class=\"flex min-w-0 flex-col gap-1.5\"><h1 class=\"font-ck! normal-case! tracking-normal! text-ck-ink! opacity-100! translate-none! [text-wrap:balance] text-[1.75rem]! leading-[1.15]! font-bold!\">Orders</h1><p class=\"max-w-[36rem] text-[0.9375rem] leading-normal text-ck-muted\">Track what is on its way, or review and buy again what has arrived.</p></div></header><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] flex flex-col items-center gap-3 px-6 py-10 text-center\"><span class=\"grid size-12 place-items-center rounded-full bg-ck-soft text-ck-muted\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-5\"><path d=\"M5.5 8h13l-1 12h-11z\"></path><path d=\"M9 10V7a3 3 0 0 1 6 0v3\"></path></svg></span><h2 class=\"font-ck! normal-case! tracking-normal! text-ck-ink! opacity-100! translate-none! [text-wrap:balance] text-[1.0625rem]! leading-snug! font-semibold!\">No orders yet</h2><p class=\"max-w-[22rem] text-[0.9375rem] text-ck-muted\">When you place an order it will show up here with its delivery status.</p><a class=\"inline-flex h-13 w-full items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! bg-ck-button! px-6 text-[0.9375rem]! font-semibold! tracking-normal! text-ck-button-ink! [box-shadow:0_1px_2px_rgb(0_0_0/0.3),inset_0_1px_0_rgb(255_255_255/0.2)] outline-none touch-manipulation transition-[filter,scale,box-shadow] duration-(--duration-press) ease-out hover:brightness-[1.08] active:scale-(--motion-press-scale) focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:brightness-100 disabled:active:scale-100 mt-2 w-auto!\" href=\"/collections\">Start shopping</a></div></div></div></div></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "active-mixed",
+  "tab": null,
+  "me": {
+   "id": "c1",
+   "email": "asha@shop.in",
+   "name": null,
+   "phone": null
+  },
+  "branding": {
+   "logo": null,
+   "accent": "#6C3BAA",
+   "button": "#6C3BAA",
+   "font": "plus-jakarta-sans",
+   "corners": "soft",
+   "summary": {
+    "kind": "solid",
+    "colour": "#FFFFFF",
+    "image": null
+   },
+   "trustBadges": true
+  },
+  "timeZone": "Asia/Kolkata",
+  "creditPaise": 0,
+  "reviewsOn": true,
+  "written": [],
+  "orders": [
+   {
+    "id": "o1",
+    "number": 1001,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "paid",
+    "fulfillmentStatus": "unfulfilled",
+    "totalPaise": 250901,
+    "itemCount": 1,
+    "payment": "paid",
+    "shipment": "unfulfilled",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/1.jpg?w=400&h=400",
+     "alt": "Mouse \"1\" & pad"
+    },
+    "thumbnails": [
+     {
+      "url": "https://cdn.shop.in/p/1.jpg?w=400&h=400",
+      "alt": "Mouse \"1\" & pad"
+     }
+    ],
+    "firstTitle": "Claw Aquila 1",
+    "productCount": 1,
+    "openRequest": false
+   },
+   {
+    "id": "o2",
+    "number": 1002,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "paid",
+    "fulfillmentStatus": "shipped",
+    "totalPaise": 251902,
+    "itemCount": 1,
+    "payment": "paid",
+    "shipment": "in_transit",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/2.jpg?w=400&h=400",
+     "alt": null
+    },
+    "thumbnails": [
+     {
+      "url": "https://cdn.shop.in/p/2.jpg?w=400&h=400",
+      "alt": null
+     }
+    ],
+    "firstTitle": "Claw Aquila 2",
+    "productCount": 3,
+    "openRequest": false
+   },
+   {
+    "id": "o3",
+    "number": 1003,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "pending",
+    "fulfillmentStatus": "unfulfilled",
+    "totalPaise": 252903,
+    "itemCount": 1,
+    "payment": "cod",
+    "shipment": "out_for_delivery",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/3.jpg?w=400&h=400",
+     "alt": "Mouse \"3\" & pad"
+    },
+    "thumbnails": [],
+    "firstTitle": "Claw Aquila 3",
+    "productCount": 2,
+    "openRequest": false
+   },
+   {
+    "id": "o4",
+    "number": 1004,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "pending",
+    "fulfillmentStatus": "unfulfilled",
+    "totalPaise": 253904,
+    "itemCount": 1,
+    "payment": "pending",
+    "shipment": "unfulfilled",
+    "firstImage": null,
+    "thumbnails": [],
+    "firstTitle": "Claw Aquila 4",
+    "productCount": 1,
+    "openRequest": false
+   },
+   {
+    "id": "o5",
+    "number": 1005,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "pending",
+    "fulfillmentStatus": "unfulfilled",
+    "totalPaise": 254905,
+    "itemCount": 1,
+    "payment": "failed",
+    "shipment": "unfulfilled",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/5.jpg?w=400&h=400",
+     "alt": "Mouse \"5\" & pad"
+    },
+    "thumbnails": [
+     {
+      "url": "https://cdn.shop.in/p/5.jpg?w=400&h=400",
+      "alt": "Mouse \"5\" & pad"
+     }
+    ],
+    "firstTitle": null,
+    "productCount": 1,
+    "openRequest": false
+   },
+   {
+    "id": "o6",
+    "number": 1006,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "paid",
+    "fulfillmentStatus": "delivered",
+    "totalPaise": 255906,
+    "itemCount": 1,
+    "payment": "paid",
+    "shipment": "delivered",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/6.jpg?w=400&h=400",
+     "alt": null
+    },
+    "thumbnails": [
+     {
+      "url": "https://cdn.shop.in/p/6.jpg?w=400&h=400",
+      "alt": null
+     }
+    ],
+    "firstTitle": "Claw Aquila 6",
+    "productCount": 1,
+    "openRequest": true
+   },
+   {
+    "id": "o7",
+    "number": 1007,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "paid",
+    "fulfillmentStatus": "shipped",
+    "totalPaise": 256907,
+    "itemCount": 1,
+    "payment": "paid",
+    "shipment": "rto",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/7.jpg?w=400&h=400",
+     "alt": "Mouse \"7\" & pad"
+    },
+    "thumbnails": [
+     {
+      "url": "https://cdn.shop.in/p/7.jpg?w=400&h=400",
+      "alt": "Mouse \"7\" & pad"
+     }
+    ],
+    "firstTitle": "Claw Aquila 7",
+    "productCount": 1,
+    "openRequest": false
+   },
+   {
+    "id": "o10",
+    "number": 1010,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "paid",
+    "fulfillmentStatus": "fulfilled",
+    "totalPaise": 259910,
+    "itemCount": 1,
+    "payment": "partly_refunded",
+    "shipment": "created",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/10.jpg?w=400&h=400",
+     "alt": null
+    },
+    "thumbnails": [
+     {
+      "url": "https://cdn.shop.in/p/10.jpg?w=400&h=400",
+      "alt": null
+     }
+    ],
+    "firstTitle": "Claw Aquila 10",
+    "productCount": 1,
+    "openRequest": false
+   }
+  ],
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/p/1.jpg?w=400&amp;h=400\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/p/2.jpg?w=400&amp;h=400\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/p/3.jpg?w=400&amp;h=400\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/p/5.jpg?w=400&amp;h=400\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/p/6.jpg?w=400&amp;h=400\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/p/7.jpg?w=400&amp;h=400\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/p/10.jpg?w=400&amp;h=400\"/><div class=\"ck ck-account bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [--color-bg:var(--ck-canvas)] [--color-ink:var(--ck-ink)] [--color-muted:var(--ck-muted)] [--color-line:var(--ck-line)] [--color-surface:var(--ck-bg)] [--color-success:var(--ck-success)] [--color-danger:var(--ck-danger)] [--font-heading:var(--ck-font)] [--font-body:var(--ck-font)]\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"page-width py-8 md:py-14\"><div class=\"account-layout max-lg:grid-cols-[minmax(0,1fr)]! lg:gap-10!\"><aside class=\"flex min-w-0 flex-col gap-3 lg:sticky lg:top-6 lg:gap-5\"><div class=\"flex min-w-0 flex-col gap-0.5\"><p class=\"text-[0.75rem] font-medium text-ck-muted\">Signed in as</p><p class=\"truncate text-[0.9375rem] font-semibold text-ck-ink\">asha@shop.in</p></div><nav class=\"-mb-1 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] lg:mb-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0\" aria-label=\"Account\"><a aria-current=\"page\" class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-button bg-ck-button text-ck-button-ink! lg:bg-ck-bg lg:text-ck-ink! lg:[box-shadow:var(--ck-section-shadow)]\" href=\"/account\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M5.5 8h13l-1 12h-11z\"></path><path d=\"M9 10V7a3 3 0 0 1 6 0v3\"></path></svg>Orders</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/addresses\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle></svg>Addresses</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/profile\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><circle cx=\"12\" cy=\"8.5\" r=\"3.5\"></circle><path d=\"M5 19.5c1.2-3.2 3.8-5 7-5s5.8 1.8 7 5\"></path></svg>Profile</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/store-credit\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"1.5\"></rect><path d=\"M12 9v11M4 13h16M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9zm0 0c1.5-3.5 5-4 5-1.5S14 9 12 9z\"></path></svg>Store credit</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/privacy\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M12 3.5l7 2.75v5.25c0 4.25-2.9 7.6-7 9-4.1-1.4-7-4.75-7-9V6.25z\"></path><path d=\"M9 12l2.25 2.25L15.5 10\"></path></svg>Your data</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/help\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M4 12a8 8 0 1 1 3.1 6.3L4 19.5l1.1-3.3A7.9 7.9 0 0 1 4 12Z\"></path></svg>Help</a><form class=\"shrink-0 lg:mt-2 lg:border-t lg:border-ck-line lg:pt-2\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border! border-ck-line! bg-ck-bg! text-ck-danger! hover:text-ck-danger! lg:border-transparent! lg:bg-transparent!\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M15 5l-7 7 7 7\"></path></svg>Sign out</button></form></nav></aside><div class=\"account-layout__main min-w-0\"><header class=\"mb-5! flex flex-col gap-3 sm:mb-6! sm:flex-row sm:items-end sm:justify-between\"><div class=\"flex min-w-0 flex-col gap-1.5\"><h1 class=\"font-ck! normal-case! tracking-normal! text-ck-ink! opacity-100! translate-none! [text-wrap:balance] text-[1.75rem]! leading-[1.15]! font-bold!\">Orders</h1><p class=\"max-w-[36rem] text-[0.9375rem] leading-normal text-ck-muted\">Track what is on its way, or review and buy again what has arrived.</p></div></header><div class=\"flex flex-col gap-4 sm:gap-6\"><nav aria-label=\"Orders\" class=\"border-b border-ck-line\"><ul class=\"flex gap-2\"><li class=\"flex-1 sm:flex-none\"><a aria-current=\"page\" class=\"relative flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-t-ck px-5 pb-3 pt-2 text-[0.9375rem]! no-underline outline-none touch-manipulation focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] font-semibold! text-ck-ink!\" href=\"/account\">Active<span class=\"rounded-full px-2 text-[0.75rem] font-semibold leading-[1.125rem] tabular-nums bg-ck-accent text-ck-accent-ink\">8</span><span aria-hidden=\"true\" class=\"absolute inset-x-0 -bottom-px h-0.5 bg-ck-accent\"></span></a></li><li class=\"flex-1 sm:flex-none\"><a class=\"relative flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-t-ck px-5 pb-3 pt-2 text-[0.9375rem]! no-underline outline-none touch-manipulation focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] font-medium! text-ck-muted! hover:text-ck-ink!\" href=\"/account?tab=completed\">Completed<span class=\"rounded-full px-2 text-[0.75rem] font-semibold leading-[1.125rem] tabular-nums bg-ck-line text-ck-muted\">0</span></a></li></ul></nav><ul class=\"grid gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-6\"><li style=\"--i:0\" class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] [animation-delay:calc(min(var(--i),6)*40ms)] relative flex gap-4 p-4 transition-[scale] duration-(--duration-press) ease-out focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-[a:active]:scale-(--motion-card-press-scale)\"><span class=\"grid size-20 shrink-0 place-items-center overflow-hidden rounded-ck bg-ck-soft text-ck-muted sm:size-24\"><img src=\"https://cdn.shop.in/p/1.jpg?w=400&amp;h=400\" alt=\"Mouse &quot;1&quot; &amp; pad\" class=\"size-full! object-cover\"/></span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><a class=\"text-[0.9375rem]! font-semibold! leading-snug text-ck-ink! no-underline outline-none after:absolute after:inset-0 after:rounded-ck after:content-[&#x27;&#x27;]\" href=\"/account/orders/1001\">Claw Aquila 1</a><span class=\"text-[0.8125rem] text-ck-muted\">Order #1001<!-- --> · <!-- -->Placed 21 Dec 2026</span><span class=\"flex pt-1.5 pb-1\"><span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-[1.125rem] bg-ck-line text-ck-muted\">Processing</span></span><div class=\"mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2\"><span class=\"text-[1rem] font-bold tabular-nums\">₹2,509.01</span><a class=\"relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-ck-button! px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-[filter,background-color] duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none border! border-ck-ink! bg-transparent! text-ck-ink! hover:bg-ck-soft!\" href=\"/account/orders/1001\">View order</a></div></div></li><li style=\"--i:1\" class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] [animation-delay:calc(min(var(--i),6)*40ms)] relative flex gap-4 p-4 transition-[scale] duration-(--duration-press) ease-out focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-[a:active]:scale-(--motion-card-press-scale)\"><span class=\"grid size-20 shrink-0 place-items-center overflow-hidden rounded-ck bg-ck-soft text-ck-muted sm:size-24\"><img src=\"https://cdn.shop.in/p/2.jpg?w=400&amp;h=400\" alt=\"\" class=\"size-full! object-cover\"/></span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><a class=\"text-[0.9375rem]! font-semibold! leading-snug text-ck-ink! no-underline outline-none after:absolute after:inset-0 after:rounded-ck after:content-[&#x27;&#x27;]\" href=\"/account/orders/1002\">Claw Aquila 2</a><span class=\"text-[0.8125rem] text-ck-muted\">and 2 more items</span><span class=\"text-[0.8125rem] text-ck-muted\">Order #1002<!-- --> · <!-- -->Placed 21 Dec 2026</span><span class=\"flex pt-1.5 pb-1\"><span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-[1.125rem] bg-ck-accent/25 text-ck-accent-lift\">In transit</span></span><div class=\"mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2\"><span class=\"text-[1rem] font-bold tabular-nums\">₹2,519.02</span><a class=\"relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-ck-button! px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-[filter,background-color] duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none bg-ck-button! text-ck-button-ink! hover:brightness-[1.08]\" href=\"/account/orders/1002\">Track order</a></div></div></li><li style=\"--i:2\" class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] [animation-delay:calc(min(var(--i),6)*40ms)] relative flex gap-4 p-4 transition-[scale] duration-(--duration-press) ease-out focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-[a:active]:scale-(--motion-card-press-scale)\"><span class=\"grid size-20 shrink-0 place-items-center overflow-hidden rounded-ck bg-ck-soft text-ck-muted sm:size-24\"><img src=\"https://cdn.shop.in/p/3.jpg?w=400&amp;h=400\" alt=\"Mouse &quot;3&quot; &amp; pad\" class=\"size-full! object-cover\"/></span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><a class=\"text-[0.9375rem]! font-semibold! leading-snug text-ck-ink! no-underline outline-none after:absolute after:inset-0 after:rounded-ck after:content-[&#x27;&#x27;]\" href=\"/account/orders/1003\">Claw Aquila 3</a><span class=\"text-[0.8125rem] text-ck-muted\">and 1 more item</span><span class=\"text-[0.8125rem] text-ck-muted\">Order #1003<!-- --> · <!-- -->Placed 21 Dec 2026<!-- --> · Cash on delivery</span><span class=\"flex pt-1.5 pb-1\"><span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-[1.125rem] bg-ck-accent/25 text-ck-accent-lift\">Out for delivery</span></span><div class=\"mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2\"><span class=\"text-[1rem] font-bold tabular-nums\">₹2,529.03</span><a class=\"relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-ck-button! px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-[filter,background-color] duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none bg-ck-button! text-ck-button-ink! hover:brightness-[1.08]\" href=\"/account/orders/1003\">Track order</a></div></div></li><li style=\"--i:3\" class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] [animation-delay:calc(min(var(--i),6)*40ms)] relative flex gap-4 p-4 transition-[scale] duration-(--duration-press) ease-out focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-[a:active]:scale-(--motion-card-press-scale)\"><span class=\"grid size-20 shrink-0 place-items-center overflow-hidden rounded-ck bg-ck-soft text-ck-muted sm:size-24\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-6\"><path d=\"M5.5 8h13l-1 12h-11z\"></path><path d=\"M9 10V7a3 3 0 0 1 6 0v3\"></path></svg></span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><a class=\"text-[0.9375rem]! font-semibold! leading-snug text-ck-ink! no-underline outline-none after:absolute after:inset-0 after:rounded-ck after:content-[&#x27;&#x27;]\" href=\"/account/orders/1004\">Claw Aquila 4</a><span class=\"text-[0.8125rem] text-ck-muted\">Order #1004<!-- --> · <!-- -->Placed 21 Dec 2026<!-- --> · Payment pending</span><span class=\"flex pt-1.5 pb-1\"><span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-[1.125rem] bg-ck-line text-ck-muted\">Processing</span></span><div class=\"mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2\"><span class=\"text-[1rem] font-bold tabular-nums\">₹2,539.04</span><a class=\"relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-ck-button! px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-[filter,background-color] duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none border! border-ck-ink! bg-transparent! text-ck-ink! hover:bg-ck-soft!\" href=\"/account/orders/1004\">View order</a></div></div></li><li style=\"--i:4\" class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] [animation-delay:calc(min(var(--i),6)*40ms)] relative flex gap-4 p-4 transition-[scale] duration-(--duration-press) ease-out focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-[a:active]:scale-(--motion-card-press-scale)\"><span class=\"grid size-20 shrink-0 place-items-center overflow-hidden rounded-ck bg-ck-soft text-ck-muted sm:size-24\"><img src=\"https://cdn.shop.in/p/5.jpg?w=400&amp;h=400\" alt=\"Mouse &quot;5&quot; &amp; pad\" class=\"size-full! object-cover\"/></span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><a class=\"text-[0.9375rem]! font-semibold! leading-snug text-ck-ink! no-underline outline-none after:absolute after:inset-0 after:rounded-ck after:content-[&#x27;&#x27;]\" href=\"/account/orders/1005\">Order #1005</a><span class=\"text-[0.8125rem] text-ck-muted\">Order #1005<!-- --> · <!-- -->Placed 21 Dec 2026<!-- --> · Payment failed</span><span class=\"flex pt-1.5 pb-1\"><span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-[1.125rem] bg-ck-line text-ck-muted\">Processing</span></span><div class=\"mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2\"><span class=\"text-[1rem] font-bold tabular-nums\">₹2,549.05</span><a class=\"relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-ck-button! px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-[filter,background-color] duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none border! border-ck-ink! bg-transparent! text-ck-ink! hover:bg-ck-soft!\" href=\"/account/orders/1005\">View order</a></div></div></li><li style=\"--i:5\" class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] [animation-delay:calc(min(var(--i),6)*40ms)] relative flex gap-4 p-4 transition-[scale] duration-(--duration-press) ease-out focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-[a:active]:scale-(--motion-card-press-scale)\"><span class=\"grid size-20 shrink-0 place-items-center overflow-hidden rounded-ck bg-ck-soft text-ck-muted sm:size-24\"><img src=\"https://cdn.shop.in/p/6.jpg?w=400&amp;h=400\" alt=\"\" class=\"size-full! object-cover\"/></span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><a class=\"text-[0.9375rem]! font-semibold! leading-snug text-ck-ink! no-underline outline-none after:absolute after:inset-0 after:rounded-ck after:content-[&#x27;&#x27;]\" href=\"/account/orders/1006\">Claw Aquila 6</a><span class=\"text-[0.8125rem] text-ck-muted\">Order #1006<!-- --> · <!-- -->Placed 21 Dec 2026</span><span class=\"flex pt-1.5 pb-1\"><span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-[1.125rem] bg-ck-success/15 text-ck-success\">Delivered</span></span><div class=\"mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2\"><span class=\"text-[1rem] font-bold tabular-nums\">₹2,559.06</span><a class=\"relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-ck-button! px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-[filter,background-color] duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none border! border-ck-ink! bg-transparent! text-ck-ink! hover:bg-ck-soft!\" href=\"/account/orders/1006#order-help\">Get help</a></div></div></li><li style=\"--i:6\" class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] [animation-delay:calc(min(var(--i),6)*40ms)] relative flex gap-4 p-4 transition-[scale] duration-(--duration-press) ease-out focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-[a:active]:scale-(--motion-card-press-scale)\"><span class=\"grid size-20 shrink-0 place-items-center overflow-hidden rounded-ck bg-ck-soft text-ck-muted sm:size-24\"><img src=\"https://cdn.shop.in/p/7.jpg?w=400&amp;h=400\" alt=\"Mouse &quot;7&quot; &amp; pad\" class=\"size-full! object-cover\"/></span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><a class=\"text-[0.9375rem]! font-semibold! leading-snug text-ck-ink! no-underline outline-none after:absolute after:inset-0 after:rounded-ck after:content-[&#x27;&#x27;]\" href=\"/account/orders/1007\">Claw Aquila 7</a><span class=\"text-[0.8125rem] text-ck-muted\">Order #1007<!-- --> · <!-- -->Placed 21 Dec 2026</span><span class=\"flex pt-1.5 pb-1\"><span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-[1.125rem] bg-ck-danger/15 text-ck-danger\">Returning to seller</span></span><div class=\"mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2\"><span class=\"text-[1rem] font-bold tabular-nums\">₹2,569.07</span><a class=\"relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-ck-button! px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-[filter,background-color] duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none border! border-ck-ink! bg-transparent! text-ck-ink! hover:bg-ck-soft!\" href=\"/account/orders/1007#order-help\">Get help</a></div></div></li><li style=\"--i:7\" class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] [animation-delay:calc(min(var(--i),6)*40ms)] relative flex gap-4 p-4 transition-[scale] duration-(--duration-press) ease-out focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-[a:active]:scale-(--motion-card-press-scale)\"><span class=\"grid size-20 shrink-0 place-items-center overflow-hidden rounded-ck bg-ck-soft text-ck-muted sm:size-24\"><img src=\"https://cdn.shop.in/p/10.jpg?w=400&amp;h=400\" alt=\"\" class=\"size-full! object-cover\"/></span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><a class=\"text-[0.9375rem]! font-semibold! leading-snug text-ck-ink! no-underline outline-none after:absolute after:inset-0 after:rounded-ck after:content-[&#x27;&#x27;]\" href=\"/account/orders/1010\">Claw Aquila 10</a><span class=\"text-[0.8125rem] text-ck-muted\">Order #1010<!-- --> · <!-- -->Placed 21 Dec 2026<!-- --> · Partly refunded</span><span class=\"flex pt-1.5 pb-1\"><span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-[1.125rem] bg-ck-line text-ck-muted\">Ready to ship</span></span><div class=\"mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2\"><span class=\"text-[1rem] font-bold tabular-nums\">₹2,599.10</span><a class=\"relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-ck-button! px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-[filter,background-color] duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none border! border-ck-ink! bg-transparent! text-ck-ink! hover:bg-ck-soft!\" href=\"/account/orders/1010\">View order</a></div></div></li></ul></div></div></div></div></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "completed-review-and-credit",
+  "tab": "completed",
+  "me": {
+   "id": "c1",
+   "email": "asha@shop.in",
+   "name": "Asha Rao",
+   "phone": null
+  },
+  "branding": {
+   "logo": null,
+   "accent": "#FFE600",
+   "button": "#0A0A0A",
+   "font": "inter",
+   "corners": "round",
+   "summary": {
+    "kind": "solid",
+    "colour": "#FFFFFF",
+    "image": null
+   },
+   "trustBadges": true
+  },
+  "timeZone": "Asia/Kolkata",
+  "creditPaise": 123456,
+  "reviewsOn": true,
+  "written": [
+   {
+    "orderId": "o8",
+    "productId": "p1"
+   }
+  ],
+  "orders": [
+   {
+    "id": "o8",
+    "number": 1008,
+    "placedAt": "2026-09-03T20:10:00.000Z",
+    "status": "open",
+    "paymentStatus": "paid",
+    "fulfillmentStatus": "delivered",
+    "totalPaise": 257908,
+    "itemCount": 1,
+    "payment": "paid",
+    "shipment": "delivered",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/8.jpg?w=400&h=400",
+     "alt": null
+    },
+    "thumbnails": [
+     {
+      "url": "https://cdn.shop.in/p/8.jpg?w=400&h=400",
+      "alt": null
+     }
+    ],
+    "firstTitle": "Claw Aquila 8",
+    "productCount": 2,
+    "openRequest": false
+   },
+   {
+    "id": "o9",
+    "number": 1009,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "refunded",
+    "fulfillmentStatus": "returned",
+    "totalPaise": 258909,
+    "itemCount": 1,
+    "payment": "refunded",
+    "shipment": "rto",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/9.jpg?w=400&h=400",
+     "alt": "Mouse \"9\" & pad"
+    },
+    "thumbnails": [
+     {
+      "url": "https://cdn.shop.in/p/9.jpg?w=400&h=400",
+      "alt": "Mouse \"9\" & pad"
+     }
+    ],
+    "firstTitle": "Claw Aquila 9",
+    "productCount": 1,
+    "openRequest": false
+   },
+   {
+    "id": "o1",
+    "number": 1001,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "paid",
+    "fulfillmentStatus": "unfulfilled",
+    "totalPaise": 250901,
+    "itemCount": 1,
+    "payment": "paid",
+    "shipment": "unfulfilled",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/1.jpg?w=400&h=400",
+     "alt": "Mouse \"1\" & pad"
+    },
+    "thumbnails": [
+     {
+      "url": "https://cdn.shop.in/p/1.jpg?w=400&h=400",
+      "alt": "Mouse \"1\" & pad"
+     }
+    ],
+    "firstTitle": "Claw Aquila 1",
+    "productCount": 1,
+    "openRequest": false
+   }
+  ],
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/p/8.jpg?w=400&amp;h=400\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/p/9.jpg?w=400&amp;h=400\"/><div class=\"ck ck-account bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [--color-bg:var(--ck-canvas)] [--color-ink:var(--ck-ink)] [--color-muted:var(--ck-muted)] [--color-line:var(--ck-line)] [--color-surface:var(--ck-bg)] [--color-success:var(--ck-success)] [--color-danger:var(--ck-danger)] [--font-heading:var(--ck-font)] [--font-body:var(--ck-font)]\" style=\"--ck-accent:#FFE600;--ck-accent-ink:#111111;--ck-button:#0A0A0A;--ck-button-ink:#FFFFFF;--ck-radius:0.875rem;--ck-radius-button:62.5rem;--ck-font:var(--font-inter, &quot;Inter&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"page-width py-8 md:py-14\"><div class=\"account-layout max-lg:grid-cols-[minmax(0,1fr)]! lg:gap-10!\"><aside class=\"flex min-w-0 flex-col gap-3 lg:sticky lg:top-6 lg:gap-5\"><div class=\"flex min-w-0 flex-col gap-0.5\"><p class=\"text-[0.75rem] font-medium text-ck-muted\">Signed in as</p><p class=\"truncate text-[0.9375rem] font-semibold text-ck-ink\">Asha Rao</p><p class=\"truncate text-[0.8125rem] text-ck-muted\">asha@shop.in</p></div><nav class=\"-mb-1 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] lg:mb-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0\" aria-label=\"Account\"><a aria-current=\"page\" class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-button bg-ck-button text-ck-button-ink! lg:bg-ck-bg lg:text-ck-ink! lg:[box-shadow:var(--ck-section-shadow)]\" href=\"/account\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M5.5 8h13l-1 12h-11z\"></path><path d=\"M9 10V7a3 3 0 0 1 6 0v3\"></path></svg>Orders</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/addresses\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle></svg>Addresses</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/profile\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><circle cx=\"12\" cy=\"8.5\" r=\"3.5\"></circle><path d=\"M5 19.5c1.2-3.2 3.8-5 7-5s5.8 1.8 7 5\"></path></svg>Profile</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/store-credit\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"1.5\"></rect><path d=\"M12 9v11M4 13h16M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9zm0 0c1.5-3.5 5-4 5-1.5S14 9 12 9z\"></path></svg>Store credit</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/privacy\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M12 3.5l7 2.75v5.25c0 4.25-2.9 7.6-7 9-4.1-1.4-7-4.75-7-9V6.25z\"></path><path d=\"M9 12l2.25 2.25L15.5 10\"></path></svg>Your data</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/help\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M4 12a8 8 0 1 1 3.1 6.3L4 19.5l1.1-3.3A7.9 7.9 0 0 1 4 12Z\"></path></svg>Help</a><form class=\"shrink-0 lg:mt-2 lg:border-t lg:border-ck-line lg:pt-2\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border! border-ck-line! bg-ck-bg! text-ck-danger! hover:text-ck-danger! lg:border-transparent! lg:bg-transparent!\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M15 5l-7 7 7 7\"></path></svg>Sign out</button></form></nav></aside><div class=\"account-layout__main min-w-0\"><header class=\"mb-5! flex flex-col gap-3 sm:mb-6! sm:flex-row sm:items-end sm:justify-between\"><div class=\"flex min-w-0 flex-col gap-1.5\"><h1 class=\"font-ck! normal-case! tracking-normal! text-ck-ink! opacity-100! translate-none! [text-wrap:balance] text-[1.75rem]! leading-[1.15]! font-bold!\">Orders</h1><p class=\"max-w-[36rem] text-[0.9375rem] leading-normal text-ck-muted\">Track what is on its way, or review and buy again what has arrived.</p></div></header><section class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] flex flex-col gap-4 p-5 sm:p-6 mb-4! flex-row! items-center gap-3! sm:mb-5!\" aria-labelledby=\"credit-summary\"><span class=\"grid size-10 shrink-0 place-items-center rounded-full bg-ck-accent-soft text-ck-accent\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-5\"><rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"1.5\"></rect><path d=\"M12 9v11M4 13h16M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9zm0 0c1.5-3.5 5-4 5-1.5S14 9 12 9z\"></path></svg></span><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\"><p id=\"credit-summary\" class=\"text-[0.8125rem] font-medium text-ck-muted\">Store credit to spend</p><p class=\"text-[1.25rem] font-bold leading-tight tabular-nums text-ck-ink\">₹1,234.56</p><p class=\"text-[0.8125rem] text-ck-muted\">It comes off your next order at checkout.</p></div><a class=\"inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-sm bg-transparent! p-0! text-[0.875rem]! font-medium! text-ck-ink! no-underline outline-none touch-manipulation hover:underline underline-offset-4 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-50 shrink-0\" href=\"/account/store-credit\">See history<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-3.5\"><path d=\"M5 12h14M13 6l6 6-6 6\"></path></svg></a></section><div class=\"flex flex-col gap-4 sm:gap-6\"><nav aria-label=\"Orders\" class=\"border-b border-ck-line\"><ul class=\"flex gap-2\"><li class=\"flex-1 sm:flex-none\"><a class=\"relative flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-t-ck px-5 pb-3 pt-2 text-[0.9375rem]! no-underline outline-none touch-manipulation focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] font-medium! text-ck-muted! hover:text-ck-ink!\" href=\"/account\">Active<span class=\"rounded-full px-2 text-[0.75rem] font-semibold leading-[1.125rem] tabular-nums bg-ck-line text-ck-muted\">1</span></a></li><li class=\"flex-1 sm:flex-none\"><a aria-current=\"page\" class=\"relative flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-t-ck px-5 pb-3 pt-2 text-[0.9375rem]! no-underline outline-none touch-manipulation focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] font-semibold! text-ck-ink!\" href=\"/account?tab=completed\">Completed<span class=\"rounded-full px-2 text-[0.75rem] font-semibold leading-[1.125rem] tabular-nums bg-ck-accent text-ck-accent-ink\">2</span><span aria-hidden=\"true\" class=\"absolute inset-x-0 -bottom-px h-0.5 bg-ck-accent\"></span></a></li></ul></nav><ul class=\"grid gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-6\"><li style=\"--i:0\" class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] [animation-delay:calc(min(var(--i),6)*40ms)] relative flex gap-4 p-4 transition-[scale] duration-(--duration-press) ease-out focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-[a:active]:scale-(--motion-card-press-scale)\"><span class=\"grid size-20 shrink-0 place-items-center overflow-hidden rounded-ck bg-ck-soft text-ck-muted sm:size-24\"><img src=\"https://cdn.shop.in/p/8.jpg?w=400&amp;h=400\" alt=\"\" class=\"size-full! object-cover\"/></span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><a class=\"text-[0.9375rem]! font-semibold! leading-snug text-ck-ink! no-underline outline-none after:absolute after:inset-0 after:rounded-ck after:content-[&#x27;&#x27;]\" href=\"/account/orders/1008\">Claw Aquila 8</a><span class=\"text-[0.8125rem] text-ck-muted\">and 1 more item</span><span class=\"text-[0.8125rem] text-ck-muted\">Order #1008<!-- --> · <!-- -->Placed 4 Sept 2026</span><span class=\"flex pt-1.5 pb-1\"><span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-[1.125rem] bg-ck-success/15 text-ck-success\">Delivered</span></span><div class=\"mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2\"><span class=\"text-[1rem] font-bold tabular-nums\">₹2,579.08</span><a class=\"relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-ck-button! px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-[filter,background-color] duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none bg-ck-button! text-ck-button-ink! hover:brightness-[1.08]\" href=\"/account/orders/1008#order-items\">Leave review</a></div></div></li><li style=\"--i:1\" class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] [animation-delay:calc(min(var(--i),6)*40ms)] relative flex gap-4 p-4 transition-[scale] duration-(--duration-press) ease-out focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-[a:active]:scale-(--motion-card-press-scale)\"><span class=\"grid size-20 shrink-0 place-items-center overflow-hidden rounded-ck bg-ck-soft text-ck-muted sm:size-24\"><img src=\"https://cdn.shop.in/p/9.jpg?w=400&amp;h=400\" alt=\"Mouse &quot;9&quot; &amp; pad\" class=\"size-full! object-cover\"/></span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><a class=\"text-[0.9375rem]! font-semibold! leading-snug text-ck-ink! no-underline outline-none after:absolute after:inset-0 after:rounded-ck after:content-[&#x27;&#x27;]\" href=\"/account/orders/1009\">Claw Aquila 9</a><span class=\"text-[0.8125rem] text-ck-muted\">Order #1009<!-- --> · <!-- -->Placed 21 Dec 2026<!-- --> · Refunded</span><span class=\"flex pt-1.5 pb-1\"><span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-[1.125rem] bg-ck-danger/15 text-ck-danger\">Returning to seller</span></span><div class=\"mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2\"><span class=\"text-[1rem] font-bold tabular-nums\">₹2,589.09</span><a class=\"relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-ck-button! px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-[filter,background-color] duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none border! border-ck-ink! bg-transparent! text-ck-ink! hover:bg-ck-soft!\" href=\"/account/orders/1009\">View order</a></div></div></li></ul></div></div></div></div></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "completed-tab-empty",
+  "tab": "completed",
+  "me": {
+   "id": "c2",
+   "email": null,
+   "name": "<Ravi> & \"co\"",
+   "phone": "+91 98765 43210"
+  },
+  "branding": {
+   "logo": null,
+   "accent": "#6C3BAA",
+   "button": "#6C3BAA",
+   "font": "plus-jakarta-sans",
+   "corners": "sharp",
+   "summary": {
+    "kind": "image",
+    "colour": "#F4F4F4",
+    "image": {
+     "url": "https://cdn.shop.in/b.jpg"
+    }
+   },
+   "trustBadges": true
+  },
+  "timeZone": "America/New_York",
+  "creditPaise": 5,
+  "reviewsOn": false,
+  "written": [],
+  "orders": [
+   {
+    "id": "o2",
+    "number": 1002,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "paid",
+    "fulfillmentStatus": "shipped",
+    "totalPaise": 251902,
+    "itemCount": 1,
+    "payment": "paid",
+    "shipment": "in_transit",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/2.jpg?w=400&h=400",
+     "alt": null
+    },
+    "thumbnails": [
+     {
+      "url": "https://cdn.shop.in/p/2.jpg?w=400&h=400",
+      "alt": null
+     }
+    ],
+    "firstTitle": "Claw Aquila 2",
+    "productCount": 3,
+    "openRequest": false
+   },
+   {
+    "id": "o10",
+    "number": 1010,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "paid",
+    "fulfillmentStatus": "fulfilled",
+    "totalPaise": 259910,
+    "itemCount": 1,
+    "payment": "partly_refunded",
+    "shipment": "created",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/10.jpg?w=400&h=400",
+     "alt": null
+    },
+    "thumbnails": [
+     {
+      "url": "https://cdn.shop.in/p/10.jpg?w=400&h=400",
+      "alt": null
+     }
+    ],
+    "firstTitle": "Claw Aquila 10",
+    "productCount": 1,
+    "openRequest": false
+   }
+  ],
+  "html": "<div class=\"ck ck-account bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [--color-bg:var(--ck-canvas)] [--color-ink:var(--ck-ink)] [--color-muted:var(--ck-muted)] [--color-line:var(--ck-line)] [--color-surface:var(--ck-bg)] [--color-success:var(--ck-success)] [--color-danger:var(--ck-danger)] [--font-heading:var(--ck-font)] [--font-body:var(--ck-font)]\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.25rem;--ck-radius-button:0.25rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#F4F4F4;--ck-summary-ink-light:#111111;--ck-summary-image:url(&quot;https://cdn.shop.in/b.jpg&quot;)\"><div class=\"page-width py-8 md:py-14\"><div class=\"account-layout max-lg:grid-cols-[minmax(0,1fr)]! lg:gap-10!\"><aside class=\"flex min-w-0 flex-col gap-3 lg:sticky lg:top-6 lg:gap-5\"><div class=\"flex min-w-0 flex-col gap-0.5\"><p class=\"text-[0.75rem] font-medium text-ck-muted\">Signed in as</p><p class=\"truncate text-[0.9375rem] font-semibold text-ck-ink\">&lt;Ravi&gt; &amp; &quot;co&quot;</p><p class=\"truncate text-[0.8125rem] text-ck-muted\">+91 98765 43210</p></div><nav class=\"-mb-1 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] lg:mb-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0\" aria-label=\"Account\"><a aria-current=\"page\" class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-button bg-ck-button text-ck-button-ink! lg:bg-ck-bg lg:text-ck-ink! lg:[box-shadow:var(--ck-section-shadow)]\" href=\"/account\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M5.5 8h13l-1 12h-11z\"></path><path d=\"M9 10V7a3 3 0 0 1 6 0v3\"></path></svg>Orders</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/addresses\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle></svg>Addresses</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/profile\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><circle cx=\"12\" cy=\"8.5\" r=\"3.5\"></circle><path d=\"M5 19.5c1.2-3.2 3.8-5 7-5s5.8 1.8 7 5\"></path></svg>Profile</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/store-credit\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"1.5\"></rect><path d=\"M12 9v11M4 13h16M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9zm0 0c1.5-3.5 5-4 5-1.5S14 9 12 9z\"></path></svg>Store credit</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/privacy\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M12 3.5l7 2.75v5.25c0 4.25-2.9 7.6-7 9-4.1-1.4-7-4.75-7-9V6.25z\"></path><path d=\"M9 12l2.25 2.25L15.5 10\"></path></svg>Your data</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/help\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M4 12a8 8 0 1 1 3.1 6.3L4 19.5l1.1-3.3A7.9 7.9 0 0 1 4 12Z\"></path></svg>Help</a><form class=\"shrink-0 lg:mt-2 lg:border-t lg:border-ck-line lg:pt-2\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border! border-ck-line! bg-ck-bg! text-ck-danger! hover:text-ck-danger! lg:border-transparent! lg:bg-transparent!\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M15 5l-7 7 7 7\"></path></svg>Sign out</button></form></nav></aside><div class=\"account-layout__main min-w-0\"><header class=\"mb-5! flex flex-col gap-3 sm:mb-6! sm:flex-row sm:items-end sm:justify-between\"><div class=\"flex min-w-0 flex-col gap-1.5\"><h1 class=\"font-ck! normal-case! tracking-normal! text-ck-ink! opacity-100! translate-none! [text-wrap:balance] text-[1.75rem]! leading-[1.15]! font-bold!\">Orders</h1><p class=\"max-w-[36rem] text-[0.9375rem] leading-normal text-ck-muted\">Track what is on its way, or review and buy again what has arrived.</p></div></header><section class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] flex flex-col gap-4 p-5 sm:p-6 mb-4! flex-row! items-center gap-3! sm:mb-5!\" aria-labelledby=\"credit-summary\"><span class=\"grid size-10 shrink-0 place-items-center rounded-full bg-ck-accent-soft text-ck-accent\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-5\"><rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"1.5\"></rect><path d=\"M12 9v11M4 13h16M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9zm0 0c1.5-3.5 5-4 5-1.5S14 9 12 9z\"></path></svg></span><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\"><p id=\"credit-summary\" class=\"text-[0.8125rem] font-medium text-ck-muted\">Store credit to spend</p><p class=\"text-[1.25rem] font-bold leading-tight tabular-nums text-ck-ink\">₹0.05</p><p class=\"text-[0.8125rem] text-ck-muted\">It comes off your next order at checkout.</p></div><a class=\"inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-sm bg-transparent! p-0! text-[0.875rem]! font-medium! text-ck-ink! no-underline outline-none touch-manipulation hover:underline underline-offset-4 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-50 shrink-0\" href=\"/account/store-credit\">See history<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-3.5\"><path d=\"M5 12h14M13 6l6 6-6 6\"></path></svg></a></section><div class=\"flex flex-col gap-4 sm:gap-6\"><nav aria-label=\"Orders\" class=\"border-b border-ck-line\"><ul class=\"flex gap-2\"><li class=\"flex-1 sm:flex-none\"><a class=\"relative flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-t-ck px-5 pb-3 pt-2 text-[0.9375rem]! no-underline outline-none touch-manipulation focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] font-medium! text-ck-muted! hover:text-ck-ink!\" href=\"/account\">Active<span class=\"rounded-full px-2 text-[0.75rem] font-semibold leading-[1.125rem] tabular-nums bg-ck-line text-ck-muted\">2</span></a></li><li class=\"flex-1 sm:flex-none\"><a aria-current=\"page\" class=\"relative flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-t-ck px-5 pb-3 pt-2 text-[0.9375rem]! no-underline outline-none touch-manipulation focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] font-semibold! text-ck-ink!\" href=\"/account?tab=completed\">Completed<span class=\"rounded-full px-2 text-[0.75rem] font-semibold leading-[1.125rem] tabular-nums bg-ck-accent text-ck-accent-ink\">0</span><span aria-hidden=\"true\" class=\"absolute inset-x-0 -bottom-px h-0.5 bg-ck-accent\"></span></a></li></ul></nav><p class=\"py-6 text-center text-[0.9375rem] text-ck-muted\">Orders show here once they are delivered.</p></div></div></div></div></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "tab-other-word",
+  "tab": "Completed",
+  "me": {
+   "id": "c1",
+   "email": "asha@shop.in",
+   "name": "Asha Rao",
+   "phone": null
+  },
+  "branding": {
+   "logo": null,
+   "accent": "#6C3BAA",
+   "button": "#6C3BAA",
+   "font": "plus-jakarta-sans",
+   "corners": "soft",
+   "summary": {
+    "kind": "solid",
+    "colour": "#FFFFFF",
+    "image": null
+   },
+   "trustBadges": true
+  },
+  "timeZone": "Asia/Kolkata",
+  "creditPaise": 0,
+  "reviewsOn": false,
+  "written": [],
+  "orders": [
+   {
+    "id": "o9",
+    "number": 1009,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "refunded",
+    "fulfillmentStatus": "returned",
+    "totalPaise": 258909,
+    "itemCount": 1,
+    "payment": "refunded",
+    "shipment": "rto",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/9.jpg?w=400&h=400",
+     "alt": "Mouse \"9\" & pad"
+    },
+    "thumbnails": [
+     {
+      "url": "https://cdn.shop.in/p/9.jpg?w=400&h=400",
+      "alt": "Mouse \"9\" & pad"
+     }
+    ],
+    "firstTitle": "Claw Aquila 9",
+    "productCount": 1,
+    "openRequest": false
+   },
+   {
+    "id": "o2",
+    "number": 1002,
+    "placedAt": "2026-12-20T18:45:00.000Z",
+    "status": "open",
+    "paymentStatus": "paid",
+    "fulfillmentStatus": "shipped",
+    "totalPaise": 251902,
+    "itemCount": 1,
+    "payment": "paid",
+    "shipment": "in_transit",
+    "firstImage": {
+     "url": "https://cdn.shop.in/p/2.jpg?w=400&h=400",
+     "alt": null
+    },
+    "thumbnails": [
+     {
+      "url": "https://cdn.shop.in/p/2.jpg?w=400&h=400",
+      "alt": null
+     }
+    ],
+    "firstTitle": "Claw Aquila 2",
+    "productCount": 3,
+    "openRequest": false
+   }
+  ],
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/p/2.jpg?w=400&amp;h=400\"/><div class=\"ck ck-account bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [--color-bg:var(--ck-canvas)] [--color-ink:var(--ck-ink)] [--color-muted:var(--ck-muted)] [--color-line:var(--ck-line)] [--color-surface:var(--ck-bg)] [--color-success:var(--ck-success)] [--color-danger:var(--ck-danger)] [--font-heading:var(--ck-font)] [--font-body:var(--ck-font)]\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"page-width py-8 md:py-14\"><div class=\"account-layout max-lg:grid-cols-[minmax(0,1fr)]! lg:gap-10!\"><aside class=\"flex min-w-0 flex-col gap-3 lg:sticky lg:top-6 lg:gap-5\"><div class=\"flex min-w-0 flex-col gap-0.5\"><p class=\"text-[0.75rem] font-medium text-ck-muted\">Signed in as</p><p class=\"truncate text-[0.9375rem] font-semibold text-ck-ink\">Asha Rao</p><p class=\"truncate text-[0.8125rem] text-ck-muted\">asha@shop.in</p></div><nav class=\"-mb-1 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] lg:mb-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0\" aria-label=\"Account\"><a aria-current=\"page\" class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-button bg-ck-button text-ck-button-ink! lg:bg-ck-bg lg:text-ck-ink! lg:[box-shadow:var(--ck-section-shadow)]\" href=\"/account\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M5.5 8h13l-1 12h-11z\"></path><path d=\"M9 10V7a3 3 0 0 1 6 0v3\"></path></svg>Orders</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/addresses\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle></svg>Addresses</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/profile\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><circle cx=\"12\" cy=\"8.5\" r=\"3.5\"></circle><path d=\"M5 19.5c1.2-3.2 3.8-5 7-5s5.8 1.8 7 5\"></path></svg>Profile</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/store-credit\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"1.5\"></rect><path d=\"M12 9v11M4 13h16M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9zm0 0c1.5-3.5 5-4 5-1.5S14 9 12 9z\"></path></svg>Store credit</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/account/privacy\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M12 3.5l7 2.75v5.25c0 4.25-2.9 7.6-7 9-4.1-1.4-7-4.75-7-9V6.25z\"></path><path d=\"M9 12l2.25 2.25L15.5 10\"></path></svg>Your data</a><a class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border-ck-line bg-ck-bg text-ck-muted! hover:text-ck-ink! lg:bg-transparent\" href=\"/help\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M4 12a8 8 0 1 1 3.1 6.3L4 19.5l1.1-3.3A7.9 7.9 0 0 1 4 12Z\"></path></svg>Help</a><form class=\"shrink-0 lg:mt-2 lg:border-t lg:border-ck-line lg:pt-2\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-full border px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none lg:w-full lg:rounded-ck lg:border-transparent lg:px-3 border! border-ck-line! bg-ck-bg! text-ck-danger! hover:text-ck-danger! lg:border-transparent! lg:bg-transparent!\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 shrink-0\"><path d=\"M15 5l-7 7 7 7\"></path></svg>Sign out</button></form></nav></aside><div class=\"account-layout__main min-w-0\"><header class=\"mb-5! flex flex-col gap-3 sm:mb-6! sm:flex-row sm:items-end sm:justify-between\"><div class=\"flex min-w-0 flex-col gap-1.5\"><h1 class=\"font-ck! normal-case! tracking-normal! text-ck-ink! opacity-100! translate-none! [text-wrap:balance] text-[1.75rem]! leading-[1.15]! font-bold!\">Orders</h1><p class=\"max-w-[36rem] text-[0.9375rem] leading-normal text-ck-muted\">Track what is on its way, or review and buy again what has arrived.</p></div></header><div class=\"flex flex-col gap-4 sm:gap-6\"><nav aria-label=\"Orders\" class=\"border-b border-ck-line\"><ul class=\"flex gap-2\"><li class=\"flex-1 sm:flex-none\"><a aria-current=\"page\" class=\"relative flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-t-ck px-5 pb-3 pt-2 text-[0.9375rem]! no-underline outline-none touch-manipulation focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] font-semibold! text-ck-ink!\" href=\"/account\">Active<span class=\"rounded-full px-2 text-[0.75rem] font-semibold leading-[1.125rem] tabular-nums bg-ck-accent text-ck-accent-ink\">1</span><span aria-hidden=\"true\" class=\"absolute inset-x-0 -bottom-px h-0.5 bg-ck-accent\"></span></a></li><li class=\"flex-1 sm:flex-none\"><a class=\"relative flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-t-ck px-5 pb-3 pt-2 text-[0.9375rem]! no-underline outline-none touch-manipulation focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] font-medium! text-ck-muted! hover:text-ck-ink!\" href=\"/account?tab=completed\">Completed<span class=\"rounded-full px-2 text-[0.75rem] font-semibold leading-[1.125rem] tabular-nums bg-ck-line text-ck-muted\">1</span></a></li></ul></nav><ul class=\"grid gap-3 sm:gap-4 lg:grid-cols-2 lg:gap-6\"><li style=\"--i:0\" class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] motion-safe:animate-[ck-lift_280ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] [animation-delay:calc(min(var(--i),6)*40ms)] relative flex gap-4 p-4 transition-[scale] duration-(--duration-press) ease-out focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-[a:active]:scale-(--motion-card-press-scale)\"><span class=\"grid size-20 shrink-0 place-items-center overflow-hidden rounded-ck bg-ck-soft text-ck-muted sm:size-24\"><img src=\"https://cdn.shop.in/p/2.jpg?w=400&amp;h=400\" alt=\"\" class=\"size-full! object-cover\"/></span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><a class=\"text-[0.9375rem]! font-semibold! leading-snug text-ck-ink! no-underline outline-none after:absolute after:inset-0 after:rounded-ck after:content-[&#x27;&#x27;]\" href=\"/account/orders/1002\">Claw Aquila 2</a><span class=\"text-[0.8125rem] text-ck-muted\">and 2 more items</span><span class=\"text-[0.8125rem] text-ck-muted\">Order #1002<!-- --> · <!-- -->Placed 21 Dec 2026</span><span class=\"flex pt-1.5 pb-1\"><span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-[1.125rem] bg-ck-accent/25 text-ck-accent-lift\">In transit</span></span><div class=\"mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2\"><span class=\"text-[1rem] font-bold tabular-nums\">₹2,519.02</span><a class=\"relative z-10 inline-flex h-10 shrink-0 cursor-pointer items-center justify-center whitespace-nowrap rounded-ck-button! px-4 text-[0.875rem]! font-medium! no-underline outline-none touch-manipulation transition-[filter,background-color] duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none bg-ck-button! text-ck-button-ink! hover:brightness-[1.08]\" href=\"/account/orders/1002\">Track order</a></div></div></li></ul></div></div></div></div></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ }
+]
