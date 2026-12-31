@@ -6,7 +6,7 @@ import { HONO_PREFIX } from '../routing'
 /**
  * Which requests the proxy sends to the Rust storefront server (`apps/storefront-rs`), and whether
  * its answer can go to the shopper. Pure; `proxy.ts` asks once per request and the forward route
- * (`app/-x/[storeId]/rs/[...path]/route.ts`) judges the answer.
+ * (`app/-x/[storeId]/rs/[[...path]]/route.ts`) judges the answer.
  *
  * Side by side with Next, like the Hono product page (`lib/hono-island`): only the SEO files,
  * Shopify's JSON and the product feeds, only while `STOREFRONT_RS_URL` is set, in every market
