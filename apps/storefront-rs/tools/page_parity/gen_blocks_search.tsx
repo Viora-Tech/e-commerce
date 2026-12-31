@@ -19,21 +19,29 @@ import { createBlocksConfig } from '../../../../packages/blocks/src/puck-config'
 import { renderBlock } from '../../../../packages/blocks/src/slots'
 
 const [out, kit] = process.argv.slice(2)
-if (!out || !kit) throw new Error('usage: gen_blocks_search.tsx <out.json> <content_kit_cases.json>')
+if (!out || !kit)
+  throw new Error('usage: gen_blocks_search.tsx <out.json> <content_kit_cases.json>')
 
 const config = createBlocksConfig(async () => [], {} as never, [], new Set<string>())
 const components = config.components as never
 
-async function draw(item: Record<string, unknown>, metadata: Record<string, unknown>): Promise<string> {
+async function draw(
+  item: Record<string, unknown>,
+  metadata: Record<string, unknown>,
+): Promise<string> {
   const puck = { metadata, isEditing: false, renderDropZone: () => null, dragRef: null }
-  const data = await resolveAllData({ root: { props: {} }, content: [item] } as never, config as never, metadata)
+  const data = await resolveAllData(
+    { root: { props: {} }, content: [item] } as never,
+    config as never,
+    metadata,
+  )
   const resolved = (data as { content: Record<string, unknown>[] }).content[0] as never
   return renderToString(renderBlock(resolved, components, puck) as never)
 }
 
-const template = (JSON.parse(readFileSync(kit, 'utf8')) as { name: string; item: Record<string, unknown> }[]).find(
-  (c) => c.name === 'search-0',
-)?.item
+const template = (
+  JSON.parse(readFileSync(kit, 'utf8')) as { name: string; item: Record<string, unknown> }[]
+).find((c) => c.name === 'search-0')?.item
 if (!template) throw new Error('no search-0 case')
 
 const SORTS = [
@@ -52,7 +60,13 @@ const product = (n: number, extra: Record<string, unknown> = {}) => ({
   pricePaise: 349900 + n * 10000,
   mrpPaise: n === 1 ? 499900 : null,
   available: n === 3 ? 0 : 4,
-  images: n === 2 ? [] : [{ url: `/m/pad-${n}.jpg`, alt: n === 1 ? 'Pad one' : null }, { url: `/m/pad-${n}b.jpg`, alt: null }],
+  images:
+    n === 2
+      ? []
+      : [
+          { url: `/m/pad-${n}.jpg`, alt: n === 1 ? 'Pad one' : null },
+          { url: `/m/pad-${n}b.jpg`, alt: null },
+        ],
   quickAddVariantId: n === 1 ? `var-${n}` : null,
   createdAt: '2026-12-01T10:00:00.000Z',
   ...extra,
@@ -121,21 +135,46 @@ const cases: { name: string; view: Record<string, unknown> }[] = [
   },
   {
     name: 'nothing-found',
-    view: view({ q: 'zzz <b>', title: 'Search: zzz <b>', products: [], total: 0, groups: [], clearHref: '/search?q=zzz+%3Cb%3E', pageHref: '/search?q=zzz+%3Cb%3E&page={page}' }),
+    view: view({
+      q: 'zzz <b>',
+      title: 'Search: zzz <b>',
+      products: [],
+      total: 0,
+      groups: [],
+      clearHref: '/search?q=zzz+%3Cb%3E',
+      pageHref: '/search?q=zzz+%3Cb%3E&page={page}',
+    }),
   },
   {
     name: 'filters-leave-nothing',
     view: view({
       products: [],
       total: 0,
-      groups: [{ ...groups[1], values: [{ value: 'Hachiware', label: 'Hachiware', count: 0, checked: true }], open: true }],
+      groups: [
+        {
+          ...groups[1],
+          values: [{ value: 'Hachiware', label: 'Hachiware', count: 0, checked: true }],
+          open: true,
+        },
+      ],
       active: [{ label: 'Hachiware', href: '/search?q=glass+pad' }],
       pageHref: '/search?q=glass+pad&filter.p.vendor=Hachiware&page={page}',
     }),
   },
 ]
 
-const results: { name: string; item: Record<string, unknown>; view: Record<string, unknown>; html: string }[] = []
-for (const c of cases) results.push({ name: c.name, item: template, view: c.view, html: await draw(template, { browseView: c.view }) })
+const results: {
+  name: string
+  item: Record<string, unknown>
+  view: Record<string, unknown>
+  html: string
+}[] = []
+for (const c of cases)
+  results.push({
+    name: c.name,
+    item: template,
+    view: c.view,
+    html: await draw(template, { browseView: c.view }),
+  })
 writeFileSync(out, JSON.stringify(results, null, 1))
 console.log(`${results.length} cases`)
