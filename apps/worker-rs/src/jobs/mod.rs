@@ -45,6 +45,7 @@ pub mod preorder_balance;
 pub mod billing_sweep;
 pub mod order_push;
 pub mod loyalty;
+pub mod store_export;
 
 /// `siteConfig.brand.name` (packages/config/src/site.ts).
 pub const BRAND_NAME: &str = "Koomerce";
@@ -82,7 +83,7 @@ pub fn names() -> Vec<&'static str> {
 pub fn queue_jobs() -> Vec<&'static str> {
     let mut v = vec!["heartbeat", "theme-convert", "automations-trigger", "automations-step", "marketing-send"];
     // `jobs/queue_workers`: notifications, push, mobile-push, inbox-whatsapp-send, pixels-order,
-    // pixels-send, channel-sync, back-in-stock.
+    // pixels-send, channel-sync, back-in-stock, store-export.
     v.extend(queue_workers::NAMES);
     v
 }

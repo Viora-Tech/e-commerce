@@ -49,6 +49,8 @@
  *   { id, op: 'pixelSend', data, attempt, maxAttempts } -> { id, ok, outcome } (`runPixelSendJob`)
  *   { id, op: 'channelSync', data }                 -> { id, ok, result } (`syncChannelProvider` / `syncMetaAds`)
  *   Outside calls of the last two go to WRS_OUTSIDE_FAKE (tests: the parity fake server) when set.
+ *   { id, op: 'storagePut', storeId, key, file, contentType } / { id, op: 'storageDelete', storeId, key }
+ *     -> { id, ok } (render/storage.ts: the store's own storage, for the store export's zip)
  * Money steps of the money sweeps (render/money.ts: `money:unpaidExpire`, `money:draftRecover`,
  *   `money:manualFollowUp`, `money:codSweep`, `money:payOnline`, `money:balanceRequest`, `money:balanceExpire`,
  *   `money:orderPush`, `money:savedOrders`, `money:billing`): the exact TS core call, so stock, money and
@@ -66,6 +68,7 @@ import { designableTemplate } from '../../../packages/notifications/src/template
 import type { TemplateData, TemplateId } from '../../../packages/notifications/src/types.ts'
 import { buildPayload } from '../../../packages/notifications-whatsapp/src/whatsapp.ts'
 import { moneyOp } from './money.ts'
+import { storageOp } from './storage.ts'
 
 // The parity harness only (tools/parity, the automation cases): the clock stands at WRS_NOW, as
 // worker-rs and the TS side read it, so a run TS walks here writes the same times.
@@ -90,7 +93,7 @@ const db = createDb(url, { max: 2 })
 
 type Request = {
   id: number
-  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert' | 'marketingMessage' | 'automationSteps' | 'automationFacts' | 'marketingEmail' | 'marketingWhatsapp' | 'notificationJob' | 'giftCards' | 'notificationDeliver' | 'pushMessage' | 'webPushRequest' | 'inboxTemplate' | 'pixelSend' | 'channelSync'
+  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert' | 'marketingMessage' | 'automationSteps' | 'automationFacts' | 'marketingEmail' | 'marketingWhatsapp' | 'notificationJob' | 'giftCards' | 'notificationDeliver' | 'pushMessage' | 'webPushRequest' | 'inboxTemplate' | 'pixelSend' | 'channelSync' | 'storagePut' | 'storageDelete'
   runId?: string
   outboxId?: string
   period?: unknown
@@ -556,6 +559,7 @@ async function answer(req: Request): Promise<Record<string, unknown>> {
   if (req.op === 'inboxTemplate') return inboxTemplate(req as never)
   if (req.op === 'pixelSend') return pixelSend(req as never)
   if (req.op === 'channelSync') return channelSync(req as never)
+  if (req.op === 'storagePut' || req.op === 'storageDelete') return storageOp(db, req as never)
   if (req.op === 'switchable') {
     return { ok: true, templates: MESSAGE_CATALOGUE.map((m) => m.id).filter((id) => messageSwitchable(id)) }
   }

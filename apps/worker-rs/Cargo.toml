@@ -23,6 +23,8 @@ hex = "0.4"
 base64 = "0.22"
 aes-gcm = "0.10"
 regex = "1"
+# The store export zip (jobs/store_export): deflate only, pinned (9.9.0, 28 Nov 2026).
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 commerce-rules = { path = "../../crates/commerce-rules" }
 
 [profile.release]

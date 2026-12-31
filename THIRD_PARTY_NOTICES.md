@@ -44,6 +44,8 @@ after common patterns; no code is copied. The Add panel's section pictures are m
 nothing of it ships).
 
 Libraries installed from npm are not listed here; their licences ship inside `node_modules`.
+The Rust worker's store export writes its zip with the [`zip`](https://github.com/zip-rs/zip2) crate 9.9.0
+(MIT, with flate2 and zlib-rs for deflate; `apps/worker-rs/Cargo.toml`), used as a library, no code copied.
 Two are worth naming because the upload-time image pipeline (`packages/core/src/media/pipeline.ts`,
 run in `apps/worker`) depends on them directly rather than adapting any of their code:
 [sharp](https://github.com/lovell/sharp) (Apache License 2.0) for image decode/resize/encode, and
