@@ -1,0 +1,831 @@
+[
+ {
+  "name": "cod-invalid",
+  "page": "cod",
+  "token": "x",
+  "query": {},
+  "view": null,
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\">This link is not valid any more. If you need help with an order, contact the shop.</p><a href=\"/\" class=\"btn btn--primary\">Continue shopping</a></section></div>"
+ },
+ {
+  "name": "cod-ask",
+  "page": "cod",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 129900,
+   "items": 2,
+   "status": "pending",
+   "canCancel": true
+  },
+  "forms": [
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "confirm"
+     ]
+    ]
+   },
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "cancel"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\">You chose cash on delivery for order #1042: 2 items, ₹1,299 to pay at the door. Is this order yours?</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary w-full\">Yes, confirm my order</button></form><form class=\"flex flex-col gap-2\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--secondary w-full\">No, cancel this order</button><span class=\"text-small text-muted\">Only cancel if you did not mean to place it. Nothing is charged.</span></form></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "cod-ask-one-item",
+  "page": "cod",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 123456789,
+   "items": 1,
+   "status": "pending",
+   "canCancel": true
+  },
+  "forms": [
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "confirm"
+     ]
+    ]
+   },
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "cancel"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\">You chose cash on delivery for order #1042: 1 item, ₹12,34,567.89 to pay at the door. Is this order yours?</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary w-full\">Yes, confirm my order</button></form><form class=\"flex flex-col gap-2\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--secondary w-full\">No, cancel this order</button><span class=\"text-small text-muted\">Only cancel if you did not mean to place it. Nothing is charged.</span></form></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "cod-ask-paise",
+  "page": "cod",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 129950,
+   "items": 2,
+   "status": null,
+   "canCancel": true
+  },
+  "forms": [
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "confirm"
+     ]
+    ]
+   },
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "cancel"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\">You chose cash on delivery for order #1042: 2 items, ₹1,299.50 to pay at the door. Is this order yours?</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary w-full\">Yes, confirm my order</button></form><form class=\"flex flex-col gap-2\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--secondary w-full\">No, cancel this order</button><span class=\"text-small text-muted\">Only cancel if you did not mean to place it. Nothing is charged.</span></form></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "cod-ask-no-cancel",
+  "page": "cod",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 129900,
+   "items": 2,
+   "status": "unconfirmed",
+   "canCancel": false
+  },
+  "forms": [
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "confirm"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\">You chose cash on delivery for order #1042: 2 items, ₹1,299 to pay at the door. Is this order yours?</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary w-full\">Yes, confirm my order</button></form></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "cod-ask-zero",
+  "page": "cod",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 0,
+   "items": 0,
+   "status": "pending",
+   "canCancel": true
+  },
+  "forms": [
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "confirm"
+     ]
+    ]
+   },
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "cancel"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\">You chose cash on delivery for order #1042: 0 items, ₹0 to pay at the door. Is this order yours?</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary w-full\">Yes, confirm my order</button></form><form class=\"flex flex-col gap-2\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--secondary w-full\">No, cancel this order</button><span class=\"text-small text-muted\">Only cancel if you did not mean to place it. Nothing is charged.</span></form></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "cod-confirmed",
+  "page": "cod",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {
+   "done": "confirmed"
+  },
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 129900,
+   "items": 2,
+   "status": "confirmed",
+   "canCancel": true
+  },
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\" role=\"status\">Thank you. Order #1042 is confirmed and will be packed soon.</p><a href=\"/\" class=\"btn btn--primary\">Continue shopping</a></section></div>"
+ },
+ {
+  "name": "cod-confirmed-no-done",
+  "page": "cod",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 129900,
+   "items": 2,
+   "status": "confirmed",
+   "canCancel": true
+  },
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\">Thank you. Order #1042 is confirmed and will be packed soon.</p><a href=\"/\" class=\"btn btn--primary\">Continue shopping</a></section></div>"
+ },
+ {
+  "name": "cod-cancelled",
+  "page": "cod",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {
+   "done": "cancelled"
+  },
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 129900,
+   "items": 2,
+   "status": "cancelled",
+   "canCancel": false
+  },
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\" role=\"status\">Order #1042 is cancelled. You will not be charged.</p><a href=\"/\" class=\"btn btn--primary\">Continue shopping</a></section></div>"
+ },
+ {
+  "name": "cod-shipped",
+  "page": "cod",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {
+   "done": "shipped"
+  },
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 129900,
+   "items": 2,
+   "status": "pending",
+   "canCancel": false
+  },
+  "forms": [
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "confirm"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\" role=\"status\">This order has already been sent, so it can not be cancelled here. Please contact the shop.</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary w-full\">Yes, confirm my order</button></form></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "cod-shipped-answered",
+  "page": "cod",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {
+   "done": "shipped"
+  },
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 129900,
+   "items": 2,
+   "status": "confirmed",
+   "canCancel": true
+  },
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\" role=\"status\">This order has already been sent, so it can not be cancelled here. Please contact the shop.</p><a href=\"/\" class=\"btn btn--primary\">Continue shopping</a></section></div>"
+ },
+ {
+  "name": "cod-done-invalid",
+  "page": "cod",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {
+   "done": "invalid"
+  },
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 129900,
+   "items": 2,
+   "status": "pending",
+   "canCancel": true
+  },
+  "forms": [
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "confirm"
+     ]
+    ]
+   },
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "cancel"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\" role=\"status\">You chose cash on delivery for order #1042: 2 items, ₹1,299 to pay at the door. Is this order yours?</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary w-full\">Yes, confirm my order</button></form><form class=\"flex flex-col gap-2\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--secondary w-full\">No, cancel this order</button><span class=\"text-small text-muted\">Only cancel if you did not mean to place it. Nothing is charged.</span></form></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "cod-done-twice",
+  "page": "cod",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {
+   "done": [
+    "shipped",
+    "x"
+   ]
+  },
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 129900,
+   "items": 2,
+   "status": "pending",
+   "canCancel": true
+  },
+  "forms": [
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "confirm"
+     ]
+    ]
+   },
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "cancel"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\" role=\"status\">You chose cash on delivery for order #1042: 2 items, ₹1,299 to pay at the door. Is this order yours?</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary w-full\">Yes, confirm my order</button></form><form class=\"flex flex-col gap-2\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--secondary w-full\">No, cancel this order</button><span class=\"text-small text-muted\">Only cancel if you did not mean to place it. Nothing is charged.</span></form></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "cod-done-empty",
+  "page": "cod",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {
+   "done": ""
+  },
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 129900,
+   "items": 2,
+   "status": "pending",
+   "canCancel": true
+  },
+  "forms": [
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "confirm"
+     ]
+    ]
+   },
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ],
+     [
+      "answer",
+      "cancel"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\">You chose cash on delivery for order #1042: 2 items, ₹1,299 to pay at the door. Is this order yours?</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary w-full\">Yes, confirm my order</button></form><form class=\"flex flex-col gap-2\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--secondary w-full\">No, cancel this order</button><span class=\"text-small text-muted\">Only cancel if you did not mean to place it. Nothing is charged.</span></form></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "cod-token-escaped",
+  "page": "cod",
+  "token": "a\"b<c>&d",
+  "query": {},
+  "view": {
+   "orderNumber": 1042,
+   "totalPaise": 129900,
+   "items": 2,
+   "status": "pending",
+   "canCancel": true
+  },
+  "forms": [
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "a\"b<c>&d"
+     ],
+     [
+      "answer",
+      "confirm"
+     ]
+    ]
+   },
+   {
+    "action": "cod-answer",
+    "fields": [
+     [
+      "token",
+      "a\"b<c>&d"
+     ],
+     [
+      "answer",
+      "cancel"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your order</h1><p class=\"text-body text-muted\">You chose cash on delivery for order #1042: 2 items, ₹1,299 to pay at the door. Is this order yours?</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary w-full\">Yes, confirm my order</button></form><form class=\"flex flex-col gap-2\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--secondary w-full\">No, cancel this order</button><span class=\"text-small text-muted\">Only cancel if you did not mean to place it. Nothing is charged.</span></form></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "newsletter-invalid",
+  "page": "newsletter",
+  "token": "x",
+  "query": {},
+  "signup": null,
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your email</h1><p class=\"text-body text-muted\">This link has expired or is not valid. Sign up again from the store to get a new one.</p><a href=\"/\" class=\"btn btn--primary\">Back to the store</a></section></div>"
+ },
+ {
+  "name": "newsletter-ask",
+  "page": "newsletter",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "signup": {
+   "email": "a&b@shop.in",
+   "status": "pending"
+  },
+  "forms": [
+   {
+    "action": "newsletter-confirm",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your email</h1><p class=\"text-body text-muted\">Tap the button to start getting news and offers at a&amp;b@shop.in.</p><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary\">Yes, subscribe me</button></form></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "newsletter-done",
+  "page": "newsletter",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "signup": {
+   "email": "me@shop.in",
+   "status": "confirmed"
+  },
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Confirm your email</h1><p class=\"text-body text-muted\">Thanks, me@shop.in is subscribed. You can unsubscribe from any email we send.</p><a href=\"/\" class=\"btn btn--primary\">Back to the store</a></section></div>"
+ },
+ {
+  "name": "unsubscribe-invalid",
+  "page": "unsubscribe",
+  "token": "x",
+  "query": {},
+  "verified": null,
+  "sub": null,
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Email preferences</h1><p class=\"text-body text-muted\">This link is not valid any more.</p><a href=\"/\" class=\"btn btn--primary\">Back to the store</a></section></div>"
+ },
+ {
+  "name": "unsubscribe-other-store",
+  "page": "unsubscribe",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "verified": {
+   "storeId": "other",
+   "customerId": "c1"
+  },
+  "sub": {
+   "email": "a@b.in",
+   "acceptsMarketing": true,
+   "unsubscribedAt": null
+  },
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Email preferences</h1><p class=\"text-body text-muted\">This link is not valid any more.</p><a href=\"/\" class=\"btn btn--primary\">Back to the store</a></section></div>"
+ },
+ {
+  "name": "unsubscribe-no-customer",
+  "page": "unsubscribe",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "verified": {
+   "storeId": "store",
+   "customerId": "c1"
+  },
+  "sub": null,
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Email preferences</h1><p class=\"text-body text-muted\">This link is not valid any more.</p><a href=\"/\" class=\"btn btn--primary\">Back to the store</a></section></div>"
+ },
+ {
+  "name": "unsubscribe-no-email",
+  "page": "unsubscribe",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "verified": {
+   "storeId": "store",
+   "customerId": "c1"
+  },
+  "sub": {
+   "email": null,
+   "acceptsMarketing": true,
+   "unsubscribedAt": null
+  },
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Email preferences</h1><p class=\"text-body text-muted\">This link is not valid any more.</p><a href=\"/\" class=\"btn btn--primary\">Back to the store</a></section></div>"
+ },
+ {
+  "name": "unsubscribe-empty-email",
+  "page": "unsubscribe",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "verified": {
+   "storeId": "store",
+   "customerId": "c1"
+  },
+  "sub": {
+   "email": "",
+   "acceptsMarketing": true,
+   "unsubscribedAt": null
+  },
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Email preferences</h1><p class=\"text-body text-muted\">This link is not valid any more.</p><a href=\"/\" class=\"btn btn--primary\">Back to the store</a></section></div>"
+ },
+ {
+  "name": "unsubscribe-subscribed",
+  "page": "unsubscribe",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "verified": {
+   "storeId": "store",
+   "customerId": "c1"
+  },
+  "sub": {
+   "email": "<me>@shop.in",
+   "acceptsMarketing": true,
+   "unsubscribedAt": null
+  },
+  "forms": [
+   {
+    "action": "unsubscribe",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Email preferences</h1><p class=\"text-body text-muted\">&lt;me&gt;@shop.in gets news and offers from us.</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary\">Unsubscribe from marketing emails</button></form><a href=\"/\" class=\"btn btn--secondary\">Keep me subscribed</a></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "unsubscribe-out",
+  "page": "unsubscribe",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "verified": {
+   "storeId": "store",
+   "customerId": "c1"
+  },
+  "sub": {
+   "email": "me@shop.in",
+   "acceptsMarketing": false,
+   "unsubscribedAt": null
+  },
+  "forms": [
+   {
+    "action": "resubscribe",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Email preferences</h1><p class=\"text-body text-muted\">me@shop.in is unsubscribed. You will still get emails about your orders.</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--secondary\">Subscribe again</button></form><a href=\"/\" class=\"btn btn--primary\">Back to the store</a></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "unsubscribe-out-dated",
+  "page": "unsubscribe",
+  "token": "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x",
+  "query": {},
+  "verified": {
+   "storeId": "store",
+   "customerId": "c1"
+  },
+  "sub": {
+   "email": "me@shop.in",
+   "acceptsMarketing": true,
+   "unsubscribedAt": "2026-12-01T00:00:00Z"
+  },
+  "forms": [
+   {
+    "action": "resubscribe",
+    "fields": [
+     [
+      "token",
+      "f0f0f0f0-0000-4000-8000-000000000001.1799999999999.mac_-x"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Email preferences</h1><p class=\"text-body text-muted\">me@shop.in is unsubscribed. You will still get emails about your orders.</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--secondary\">Subscribe again</button></form><a href=\"/\" class=\"btn btn--primary\">Back to the store</a></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "review-invalid",
+  "page": "review",
+  "token": "x",
+  "query": {
+   "t": "x"
+  },
+  "valid": false,
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Review emails</h1><p class=\"text-body text-muted\">This link is not valid any more. You can still write a review on any product page.</p><a href=\"/\" class=\"btn btn--primary\">Back to the store</a></section></div>"
+ },
+ {
+  "name": "review-invalid-done",
+  "page": "review",
+  "token": "x",
+  "query": {
+   "t": "x",
+   "done": "1"
+  },
+  "valid": false,
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Review emails</h1><p class=\"text-body text-muted\">This link is not valid any more. You can still write a review on any product page.</p><a href=\"/\" class=\"btn btn--primary\">Back to the store</a></section></div>"
+ },
+ {
+  "name": "review-ask",
+  "page": "review",
+  "token": "eyJr.sig",
+  "query": {
+   "t": "eyJr.sig"
+  },
+  "valid": true,
+  "forms": [
+   {
+    "action": "review-stop",
+    "fields": [
+     [
+      "token",
+      "eyJr.sig"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Review emails</h1><p class=\"text-body text-muted\">Stop emails asking you to review your orders from this store?</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary\">Stop review emails</button></form><a href=\"/\" class=\"btn btn--secondary\">Keep them</a></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "review-done",
+  "page": "review",
+  "token": "eyJr.sig",
+  "query": {
+   "t": "eyJr.sig",
+   "done": "1"
+  },
+  "valid": true,
+  "forms": [],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Review emails</h1><p class=\"text-body text-muted\">Done. We will not ask you for reviews by email again.</p><a href=\"/\" class=\"btn btn--primary\">Back to the store</a></section></div>"
+ },
+ {
+  "name": "review-done-empty",
+  "page": "review",
+  "token": "eyJr.sig",
+  "query": {
+   "t": "eyJr.sig",
+   "done": ""
+  },
+  "valid": true,
+  "forms": [
+   {
+    "action": "review-stop",
+    "fields": [
+     [
+      "token",
+      "eyJr.sig"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Review emails</h1><p class=\"text-body text-muted\">Stop emails asking you to review your orders from this store?</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary\">Stop review emails</button></form><a href=\"/\" class=\"btn btn--secondary\">Keep them</a></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "review-token-escaped",
+  "page": "review",
+  "token": "\"&<>",
+  "query": {
+   "t": "\"&<>"
+  },
+  "valid": true,
+  "forms": [
+   {
+    "action": "review-stop",
+    "fields": [
+     [
+      "token",
+      "\"&<>"
+     ]
+    ]
+   }
+  ],
+  "html": "<div class=\"page-width flex justify-center py-16 md:py-24\"><section class=\"flex w-full max-w-[28rem] flex-col gap-4 rounded-[var(--radius-card,var(--radius-m,0.5rem))] bg-surface p-6 md:p-8\"><h1 class=\"h3\">Review emails</h1><p class=\"text-body text-muted\">Stop emails asking you to review your orders from this store?</p><div class=\"flex flex-col gap-3\"><form action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><button type=\"submit\" class=\"btn btn--primary\">Stop review emails</button></form><a href=\"/\" class=\"btn btn--secondary\">Keep them</a></div></section></div><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "track-idle",
+  "page": "track",
+  "token": "",
+  "query": {},
+  "state": {
+   "status": "idle"
+  },
+  "forms": [
+   {
+    "action": "track-order",
+    "fields": []
+   }
+  ],
+  "html": "<section class=\"page-width track-order-page\"><form class=\"track-order\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><div class=\"track-order__head\"><h1 class=\"track-order__title\">Track your order</h1><p class=\"track-order__body\">Enter your order number and the email or mobile number you used at checkout.</p></div><label class=\"track-order__field\" for=\"_R_2_-number\"><span class=\"track-order__label\">Order number</span><input id=\"_R_2_-number\" class=\"track-order__input\" inputMode=\"numeric\" autoComplete=\"off\" placeholder=\"#1042\" required=\"\" name=\"number\"/></label><label class=\"track-order__field\" for=\"_R_2_-contact\"><span class=\"track-order__label\">Email or mobile number</span><input id=\"_R_2_-contact\" class=\"track-order__input\" autoComplete=\"email\" placeholder=\"you@email.com or 98765 43210\" required=\"\" name=\"contact\"/></label><button type=\"submit\" class=\"btn btn--primary track-order__submit\">Track order</button><p class=\"track-order__account\">Have an account?<!-- --> <a href=\"/account\">Sign in to see all orders</a></p></form></section><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "track-not-found",
+  "page": "track",
+  "token": "",
+  "query": {
+   "error": "not-found"
+  },
+  "state": {
+   "status": "not-found"
+  },
+  "forms": [
+   {
+    "action": "track-order",
+    "fields": []
+   }
+  ],
+  "html": "<section class=\"page-width track-order-page\"><form class=\"track-order\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><div class=\"track-order__head\"><h1 class=\"track-order__title\">Track your order</h1><p class=\"track-order__body\">Enter your order number and the email or mobile number you used at checkout.</p></div><label class=\"track-order__field\" for=\"_R_2_-number\"><span class=\"track-order__label\">Order number</span><input id=\"_R_2_-number\" class=\"track-order__input\" inputMode=\"numeric\" autoComplete=\"off\" placeholder=\"#1042\" required=\"\" name=\"number\"/></label><label class=\"track-order__field\" for=\"_R_2_-contact\"><span class=\"track-order__label\">Email or mobile number</span><input id=\"_R_2_-contact\" class=\"track-order__input\" autoComplete=\"email\" placeholder=\"you@email.com or 98765 43210\" required=\"\" name=\"contact\"/></label><p class=\"track-order__error\" role=\"alert\">We could not find an order with those details. Check the number on your confirmation email and try again.</p><button type=\"submit\" class=\"btn btn--primary track-order__submit\">Track order</button><p class=\"track-order__account\">Have an account?<!-- --> <a href=\"/account\">Sign in to see all orders</a></p></form></section><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ },
+ {
+  "name": "track-limited",
+  "page": "track",
+  "token": "",
+  "query": {
+   "error": "limited"
+  },
+  "state": {
+   "status": "limited"
+  },
+  "forms": [
+   {
+    "action": "track-order",
+    "fields": []
+   }
+  ],
+  "html": "<section class=\"page-width track-order-page\"><form class=\"track-order\" action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"><div class=\"track-order__head\"><h1 class=\"track-order__title\">Track your order</h1><p class=\"track-order__body\">Enter your order number and the email or mobile number you used at checkout.</p></div><label class=\"track-order__field\" for=\"_R_2_-number\"><span class=\"track-order__label\">Order number</span><input id=\"_R_2_-number\" class=\"track-order__input\" inputMode=\"numeric\" autoComplete=\"off\" placeholder=\"#1042\" required=\"\" name=\"number\"/></label><label class=\"track-order__field\" for=\"_R_2_-contact\"><span class=\"track-order__label\">Email or mobile number</span><input id=\"_R_2_-contact\" class=\"track-order__input\" autoComplete=\"email\" placeholder=\"you@email.com or 98765 43210\" required=\"\" name=\"contact\"/></label><p class=\"track-order__error\" role=\"alert\">Too many tries. Wait a minute and try again.</p><button type=\"submit\" class=\"btn btn--primary track-order__submit\">Track order</button><p class=\"track-order__account\">Have an account?<!-- --> <a href=\"/account\">Sign in to see all orders</a></p></form></section><script>addEventListener(\"submit\",function(a){if(!a.defaultPrevented){var b=a.target,d=a.submitter,c=b.action,e=d;if(d){var f=d.getAttribute(\"formAction\");null!=f&&(c=f,e=null)}\"javascript:throw new Error('React form unexpectedly submitted.')\"===c&&(a.preventDefault(),a=new FormData(b,e),c=b.ownerDocument||b,(c.$$reactFormReplay=c.$$reactFormReplay||[]).push(b,d,a))}});</script>"
+ }
+]

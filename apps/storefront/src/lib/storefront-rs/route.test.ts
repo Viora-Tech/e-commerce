@@ -210,6 +210,27 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     expect(isRustPage('/pages/rewards', rustPageKinds('page'))).toBe(false)
   })
 
+  it('names the emailed-link pages and the order lookup, each under its own kind', () => {
+    expect(rustPageKind('/cod/abc.123.mac')).toBe('cod')
+    expect(rustPageKind('/cod/')).toBeNull()
+    expect(rustPageKind('/cod/a/b')).toBeNull()
+    expect(rustPageKind('/cod/a/')).toBeNull()
+    expect(rustPageKind('/newsletter/confirm/t.s')).toBe('newsletter')
+    expect(rustPageKind('/newsletter/confirm')).toBeNull()
+    expect(rustPageKind('/unsubscribe/a.b.c')).toBe('unsubscribe')
+    expect(rustPageKind('/reviews/unsubscribe')).toBe('review-emails')
+    expect(rustPageKind('/reviews/unsubscribe/')).toBeNull()
+    expect(rustPageKind('/track-order')).toBe('track')
+    expect(rustPageKind('/track-order/')).toBeNull()
+    const cod = rustPageKinds('cod')
+    expect(isRustPage('/cod/x', cod)).toBe(true)
+    expect(isRustPage('/unsubscribe/x', cod)).toBe(false)
+    expect(isRustPage('/cod/x', kinds)).toBe(false)
+    // Opening a link never posts: the buttons' plain POSTs stay on Next's theme-actions route.
+    expect(wantsRust({ ...base, pathname: '/cod/x', method: 'POST', pageKinds: cod })).toBe(false)
+    expect(wantsRust({ ...base, pathname: '/cod/x', pageKinds: cod })).toBe(true)
+  })
+
   it('sends listed pages to Rust, in a subfolder market too, never a preview or a client navigation', () => {
     const page = { ...base, pathname: '/collections/glasspads', pageKinds: kinds }
     expect(wantsRust(page)).toBe(true)
