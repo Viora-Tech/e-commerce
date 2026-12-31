@@ -220,6 +220,10 @@ pub async fn route(st: &AppState, req: &PageRequest<'_>) -> Option<Result<Respon
     if is_wishlist(req.path) {
         return Some(Ok(skipped("own:wishlist")));
     }
+    // The Loyalty app's landing page (`/pages/rewards`): Next's own page, its member view React's.
+    if req.path.strip_suffix('/').unwrap_or(req.path).eq_ignore_ascii_case("/pages/rewards") {
+        return Some(Ok(skipped("own:rewards")));
+    }
     let kind = kind_of(req.path)?;
     Some(match render(st, req, kind).await {
         // A path whose page does not exist gets the theme's 404 page with status 404, counted

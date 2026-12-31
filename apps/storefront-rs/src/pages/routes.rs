@@ -66,8 +66,9 @@ impl Kind {
     }
 }
 
-/// Our own routes under `/pages/` (`OWN_PAGES` in plain-html/route.ts).
-const OWN_PAGES: [&str; 1] = ["wishlist"];
+/// Our own routes under `/pages/` (`OWN_PAGES` in plain-html/route.ts): the wishlist and the
+/// Loyalty app's landing page, never a theme page of that handle.
+const OWN_PAGES: [&str; 2] = ["wishlist", "rewards"];
 
 /// Policy pages live at `/policies/<type>`; a page with that handle redirects there (Next).
 pub const POLICY_TYPES: [&str; 5] = ["refund-policy", "privacy-policy", "terms-of-service", "shipping-policy", "contact-information"];
@@ -133,6 +134,8 @@ mod tests {
         assert_eq!(kind_of("/collections"), Some(Kind::Collections));
         assert_eq!(kind_of("/collections/mice/"), Some(Kind::Collection("mice".into())));
         assert_eq!(kind_of("/pages/wishlist"), None);
+        assert_eq!(kind_of("/pages/rewards"), None);
+        assert_eq!(kind_of("/pages/Rewards"), None);
         assert_eq!(kind_of("/pages/privacy-policy"), None);
         assert_eq!(kind_of("/blogs/news/hello"), Some(Kind::Article("news".into(), "hello".into())));
         assert_eq!(kind_of("/account"), None);
