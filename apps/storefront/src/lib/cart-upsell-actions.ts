@@ -12,13 +12,17 @@ import {
 } from '@commerce/core'
 import { ratingSummaries, reviewsState } from '@commerce/plugin-reviews/server'
 import { revalidatePath } from 'next/cache'
+import { headers } from 'next/headers'
 import { addLineAction } from './cart-actions'
 import { readCartId } from './cart-cookie'
+import { drawerDeliveryBy } from './cart-upsell-delivery'
 import { syncAutoGift } from './cart-upsell-gift'
 import { requestCartDrawer } from './cart-upsell-request'
+import { ownCountries } from './checkout-market'
 import { currentCustomer } from './customer-session'
 import { editorSampleCart } from './editor-sample-cart'
 import { requestMarketId } from './market-catalog'
+import { MARKET_HEADERS } from './markets'
 import { requestStoreId } from './request-store'
 import { inStore } from './store-context'
 
@@ -42,7 +46,9 @@ export async function cartUpsellDrawerAction(): Promise<DrawerData | null> {
   const me = await currentCustomer(storeId)
   const sample = await editorSampleCart(storeId)
   const marketId = await requestMarketId()
-  const read = () => readDrawer(storeId, drawer, cartId, me?.email, sample, marketId)
+  const abroad = await marketAbroad()
+  const who = { email: me?.email, id: me?.id ?? null }
+  const read = () => readDrawer(storeId, drawer, cartId, who, sample, marketId, abroad)
   const data = await read()
   // Automatic gift: a reached gift tier's gift goes in (and a lost one's comes out), then the
   // drawer is read again. Never for the preview link's draft or the theme editor's sample.
@@ -51,26 +57,49 @@ export async function cartUpsellDrawerAction(): Promise<DrawerData | null> {
   return synced ? read() : data
 }
 
-/** The drawer data for a cart, with the upsell cards' stars. */
+/** The page's market sells abroad only (`/us`): no Indian delivery date there. */
+async function marketAbroad(): Promise<boolean> {
+  try {
+    const own = ownCountries((await headers()).get(MARKET_HEADERS.ownCountries))
+    return own.length > 0 && !own.includes('IN')
+  } catch {
+    return false
+  }
+}
+
+/** The drawer data for a cart, with the delivery date and the upsell cards' stars. */
 async function readDrawer(
   storeId: string,
   drawer: NonNullable<Awaited<ReturnType<typeof requestCartDrawer>>>,
   cartId: string | null,
-  email: string | null | undefined,
+  me: { email: string | null | undefined; id: string | null },
   sample: Awaited<ReturnType<typeof editorSampleCart>>,
   marketId: string | null,
+  abroad: boolean,
 ): Promise<DrawerData> {
   return inStore(storeId, async (tx) => {
     // The preview link's draft draws its bar from its own tiers (display only).
-    const data = await cartUpsellView(
+    const view = await cartUpsellView(
       { storeId, tx },
       drawer.config,
       cartId,
-      { email },
+      { email: me.email },
       drawer.preview,
       sample,
       marketId,
     )
+    // "Get it by …": the store's own estimate, never a courier call.
+    const deliveryBy =
+      drawer.config.delivery.enabled && view.lines.length > 0
+        ? await drawerDeliveryBy(
+            tx,
+            storeId,
+            sample ?? (cartId ? await getCart({ storeId, tx }, cartId) : null),
+            me.id,
+            abroad,
+          )
+        : null
+    const data = deliveryBy ? { ...view, deliveryBy } : view
     if (!drawer.config.upsells.showRating || data.upsells.length === 0) return data
     // Stars on the upsell cards: the Reviews app's published reviews, when it is installed.
     if (!(await reviewsState(tx, storeId)).installed) return data

@@ -5,6 +5,7 @@ import Icon from '../icon'
 import CartDrawerAddons from './cart-drawer-addons'
 import CartDrawerCode from './cart-drawer-code'
 import CartDrawerCustom from './cart-drawer-custom'
+import CartDrawerDelivery from './cart-drawer-delivery'
 import CartDrawerLine from './cart-drawer-line'
 import CartDrawerNotes from './cart-drawer-notes'
 import CartDrawerRewards from './cart-drawer-rewards'
@@ -218,6 +219,7 @@ export default function CartDrawerView({
 
       {data && !empty ? (
         <div className="flex flex-col gap-2.5 border-t border-(--cu-line) px-4 py-3">
+          <CartDrawerDelivery delivery={look.delivery} deliveryBy={data.deliveryBy} />
           {footer.keys.map((k) =>
             k === 'discountCode' ? (
               <CartDrawerCode

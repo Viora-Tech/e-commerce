@@ -61,6 +61,8 @@ export type DrawerLook = {
   notes: { title: string; placeholder: string }
   /** The merchant's own HTML and CSS, cleaned and scoped when drawn. */
   custom: { css: string; html: string }
+  /** "Get it by {date}" above the footer, while `DrawerData.deliveryBy` is set. */
+  delivery?: { enabled: boolean; text: string } | undefined
   /** The per-session countdown (section `timer`). */
   timer: { minutes: number; text: string; end: 'hide' | 'text'; endText: string }
 }
@@ -207,6 +209,11 @@ export type DrawerData = {
    */
   upsellGap?: { remainingPaise: number; reward: string } | undefined
   addons: DrawerAddon[]
+  /**
+   * The latest day the store's delivery estimate promises for this cart (`date` ISO, `label`
+   * "Fri, 3 Jan"); absent while the setting is off or nothing can be promised (pre-orders).
+   */
+  deliveryBy?: { date: string; label: string } | undefined
   /** The theme editor's sample lines, not a cart: the drawer's buttons do nothing. */
   sample?: true | undefined
 }

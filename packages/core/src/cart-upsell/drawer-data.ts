@@ -206,6 +206,7 @@ export function previewDrawerData(
   config: CartDrawerConfig,
   lines: DrawerLine[],
   upsellCandidates: DrawerUpsell[],
+  now: Date = new Date(),
 ): DrawerData {
   const tierRules = configTierRules(config)
   const upsellInput = upsellDiscountInput(config.upsells)
@@ -228,7 +229,7 @@ export function previewDrawerData(
         limit: gap ? gapPool(config.upsells.limit) : config.upsells.limit,
       })
     : []
-  return buildDrawerData({
+  const data = buildDrawerData({
     config,
     lines,
     upsells: gap ? gapFirst(chosen, gap.remainingPaise).slice(0, config.upsells.limit) : chosen,
@@ -239,4 +240,23 @@ export function previewDrawerData(
     codeRejected: false,
     addons: drawerAddons(config, upsellCandidates, lines),
   })
+  return config.delivery.enabled && lines.length > 0
+    ? { ...data, deliveryBy: sampleDeliveryBy(now) }
+    : data
+}
+
+/** Days ahead the preview's sample delivery date sits (the store's own days decide live). */
+const SAMPLE_DELIVERY_DAYS = 4
+
+/** The preview's "Get it by" date: a few days from today, as the drawer words it. */
+export function sampleDeliveryBy(now: Date): { date: string; label: string } {
+  const d = new Date(now.getTime() + SAMPLE_DELIVERY_DAYS * 86_400_000)
+  const date = d.toISOString().slice(0, 10)
+  const label = new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }).format(new Date(`${date}T00:00:00Z`))
+  return { date, label }
 }

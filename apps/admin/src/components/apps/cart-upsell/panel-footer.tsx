@@ -5,6 +5,7 @@ import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Input } from '@commerce/ui/shadcn/input'
 import { cartUpsellContent } from '@/data/cart-upsell'
 import { useCopy } from '@/hooks/use-copy'
+import DeliveryDateFields from './delivery-date-fields'
 import EditorField from './editor-field'
 import type { ConfigPatch } from './editor-state'
 
@@ -86,6 +87,9 @@ export default function PanelFooter({ section, config, onChange }: PanelFooterPr
       ) : null}
       {section === 'checkout' ? (
         <p className="text-caption text-muted-foreground">{copy.alwaysOn}</p>
+      ) : null}
+      {section === 'checkout' ? (
+        <DeliveryDateFields delivery={config.delivery} onChange={onChange} />
       ) : null}
     </div>
   )

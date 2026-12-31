@@ -224,6 +224,17 @@ const CustomCodeSchema = z.object({
   html: z.string().max(10_000).default(''),
 })
 
+/**
+ * "Get it by Fri, 3 Jan" above the footer: the store's own delivery estimate (its dispatch days
+ * and transit days, or a courier answer already cached for the shopper's saved PIN code). The
+ * drawer never asks a courier.
+ */
+const DeliverySchema = z.object({
+  enabled: z.boolean().default(false),
+  /** `{date}` is the latest day the estimate promises. */
+  text: text(80).default('Get it by {date}'),
+})
+
 const LineItemsSchema = z.object({
   variantSwitch: z.boolean().default(true),
   compareAt: z.boolean().default(true),
@@ -256,6 +267,7 @@ export const CartDrawerConfigSchema = z.object({
   notes: NotesSchema.default(NotesSchema.parse({})),
   custom: CustomCodeSchema.default(CustomCodeSchema.parse({})),
   footer: FooterSchema.default(FooterSchema.parse({})),
+  delivery: DeliverySchema.default(DeliverySchema.parse({})),
   timer: TimerSchema.default(TimerSchema.parse({})),
   addons: AddonsSchema,
   productOffers: ProductOffersSchema.default(ProductOffersSchema.parse({})),

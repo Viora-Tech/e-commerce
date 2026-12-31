@@ -83,13 +83,15 @@ export function storeCourierQuoter(storeId: string): CourierQuoter {
  * Delivery estimate for a pincode, with the courier's serviceability answer
  * cached per store and courier settings for a day. The date maths always runs fresh - it depends
  * on the clock; the cache only remembers what the courier said. `originPincode`
- * is where the parcel leaves from (a warehouse's PIN code); omitted, the store's.
+ * is where the parcel leaves from (a warehouse's PIN code); omitted, the store's. `cachedOnly`:
+ * never ask the courier; without a cached answer the configured days are used (the cart drawer).
  */
 export async function estimateForPincode(
   tx: StoreTx,
   storeId: string,
   pincode: string,
   originPincode?: string | null,
+  opts: { cachedOnly?: boolean } = {},
 ): Promise<DeliveryEstimate> {
   const settings = await loadShippingSettings(tx, storeId)
   const secret = env().SETTINGS_SECRET
@@ -116,7 +118,10 @@ export async function estimateForPincode(
   )
   let answer = await cacheGet<Serviceability>(redis, key)
   let reachable = true
-  if (!answer) {
+  if (!answer && opts.cachedOnly) {
+    // Never the courier here: the configured days answer instead (marked as a fallback).
+    reachable = false
+  } else if (!answer) {
     try {
       answer = await provider.checkServiceability({
         originPincode: policy.originPincode,
