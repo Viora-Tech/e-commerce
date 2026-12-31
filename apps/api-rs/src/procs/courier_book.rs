@@ -823,8 +823,9 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
         return Err(Stop::Plain("This order has nothing that needs shipping.".into()));
     }
     let country: String = to.get(6);
-    if !is_domestic(&country) {
-        return Err(back("createShipment: a parcel going abroad (customs values not in api-rs)").into());
+    let abroad = !is_domestic(&country);
+    if abroad && !super::courier_abroad::books_abroad(provider.id()) {
+        return Err(back(format!("createShipment: a parcel going abroad with {} (not proven in api-rs)", provider.id())).into());
     }
     // The Delivery options app's route (`deliveryForParcel`): what the shopper paid for, for the
     // order's only parcel.
@@ -991,13 +992,15 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     if pushed.is_some() {
         return Err(back("createShipment: an order pushed to this courier earlier (books that one)").into());
     }
-    let invoice: Option<String> = query_opt_c(
-        ctx,
-        r#"select number from invoice where order_id = $1 and kind = 'tax_invoice' and status = 'issued' and number is not null order by (fulfillment_order_id is not distinct from $2) desc, created_at desc limit 1"#,
-        &[&order, &parcel_id],
-    )
-    .await?
-    .map(|r| r.get(0));
+    let issued = super::courier_abroad::issued_invoice(ctx, order, parcel_id).await?;
+    // Abroad, customs is told what the GST invoice says the goods sold for (`customsValues`).
+    let declared = if abroad {
+        let booked: Vec<(Uuid, i32)> = lines.iter().map(|l| (l.id, l.quantity)).collect();
+        super::courier_abroad::customs_values(ctx, order, parcel_id, issued.as_ref(), &booked).await?
+    } else {
+        std::collections::HashMap::new()
+    };
+    let invoice: Option<String> = issued.map(|i| i.number);
     // `courierShipmentNumber` (not reusing a pushed order) and `courierOrderRefsUsed`.
     let count: i64 = query_opt_c(ctx, r#"select count(*) from "shipment" where "shipment"."order_id" = $1"#, &[&order]).await?.map_or(0, |r| r.get(0));
     let held = query_opt_c(
@@ -1131,7 +1134,7 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     }
     let out_lines: Vec<Value> = lines
         .iter()
-        .map(|l| {
+        .map(|l| -> R<Value> {
             let mut x = Map::new();
             x.insert("title".into(), json!(line_title(&l.title, l.variant_title.as_deref())));
             x.insert("quantity".into(), json!(l.quantity));
@@ -1145,12 +1148,15 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
             if let Some(s) = l.sku.as_deref().filter(|s| !s.is_empty()) {
                 x.insert("sku".into(), json!(s));
             }
+            if let Some(v) = declared.get(&l.id) {
+                x.insert("customsPaise".into(), cc::js_num_value(*v).map_err(|_| back("createShipment: a customs value JSON would print differently"))?);
+            }
             if let Some(w) = l.weight.filter(|w| *w != 0) {
                 x.insert("unitWeightGrams".into(), json!(w));
             }
-            Value::Object(x)
+            Ok(Value::Object(x))
         })
-        .collect();
+        .collect::<R<Vec<Value>>>()?;
     m.insert("lines".into(), Value::Array(out_lines));
     m.insert("paymentMode".into(), json!(payment_mode));
     m.insert("codAmountPaise".into(), json!(cod_amount));

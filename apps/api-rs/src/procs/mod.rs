@@ -140,6 +140,9 @@ mod courier_flows3;
 mod courier_booking;
 mod courier_book;
 mod courier_serials;
+mod courier_abroad;
+#[cfg(test)]
+mod courier_abroad_fixtures;
 #[cfg(test)]
 mod courier_book_fixtures;
 #[cfg(test)]
