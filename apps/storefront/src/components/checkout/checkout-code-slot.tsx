@@ -25,7 +25,7 @@ export default function CheckoutCodeSlot({
 
   return (
     <div
-      className={`relative grid ${fluid ? 'h-13 w-full min-w-0' : 'size-13'} place-items-center rounded-ck border bg-ck-field text-[1.125rem] font-semibold text-ck-ink tabular-nums transition-[border-color,box-shadow] duration-150 ease-out motion-reduce:transition-none ${invalid ? 'border-ck-danger' : slot?.isActive ? 'border-ck-accent-lift [box-shadow:0_0_0_1px_var(--ck-accent-lift)]' : 'border-ck-line'}`}
+      className={`relative grid ${fluid ? 'h-13 w-full min-w-0' : 'size-13'} place-items-center rounded-ck border bg-ck-field text-[1.125rem] font-semibold text-ck-ink tabular-nums slashed-zero transition-[border-color,box-shadow] duration-150 ease-out motion-reduce:transition-none ${invalid ? 'border-ck-danger' : slot?.isActive ? 'border-ck-accent-lift [box-shadow:0_0_0_1px_var(--ck-accent-lift)]' : 'border-ck-line'}`}
     >
       {slot?.char}
       {slot?.hasFakeCaret ? (

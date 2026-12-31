@@ -55,7 +55,7 @@ export default function CheckoutDiscount({ discount }: CheckoutDiscountProps) {
     <div className="flex items-center justify-between gap-3 text-[0.875rem] transition-[opacity,scale] duration-200 ease-out starting:scale-[0.97] starting:opacity-0 motion-reduce:starting:scale-100">
       <span className="inline-flex min-w-0 items-center gap-2 rounded-full bg-ck-summary-line px-3 py-1 font-medium">
         <CheckoutIcon name="tag" className="size-3.5" />
-        <span className="truncate">
+        <span className="truncate slashed-zero">
           {applied.code ? content.applied(applied.code) : content.automatic}
         </span>
       </span>
