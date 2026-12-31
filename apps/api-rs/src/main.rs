@@ -437,7 +437,7 @@ async fn note_fallback(req: axum::extract::Request, next: axum::middleware::Next
 async fn rls_gate(State(st): State<Arc<AppState>>, req: axum::extract::Request, next: axum::middleware::Next) -> Response {
     let path = req.uri().path();
     // The plain routes that read the database (next_routes) wait for it too.
-    let db_route = path.starts_with("/api/shipments/") || path.starts_with("/api/apps/") || path == "/api/uploads" || path.starts_with("/api/v1/");
+    let db_route = path.starts_with("/api/shipments/") || path.starts_with("/api/apps/") || path == "/api/uploads" || path.starts_with("/api/v1/") || path.starts_with("/api/mcp/");
     if (path.starts_with("/api/rpc/") || path.starts_with("/api/auth/") || db_route) && !RLS.ok(&st.pool).await {
         return rpc::fallback(rls::REASON);
     }
@@ -490,6 +490,8 @@ async fn main() {
         // The store API for access tokens, reads only (group `v1-read`); the handler checks the
         // body size itself and hands a bigger one back (Next sets no limit there).
         .route("/api/v1/{*rest}", axum::routing::any(next_routes::v1::handle).layer(axum::extract::DefaultBodyLimit::disable()))
+        // The store's MCP server (group `mcp`); the handler checks the body size itself.
+        .route("/api/mcp/{store}", axum::routing::any(next_routes::mcp::handle).layer(axum::extract::DefaultBodyLimit::disable()))
         // Development sign-in code readback (404 unless DEV_LOGIN_OTP=1, never in production).
         .route("/api/dev/otp", get(ba::devotp::handle))
         // axum's 2 MB default would answer 413 to a profile photo near its limit

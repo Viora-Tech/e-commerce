@@ -75,14 +75,18 @@ const AREAS: &[(&str, &[&str], &[&str])] = &[
 
 /// Who a token acts for (`ApiPrincipal`), the parts the procedures and the log use.
 #[derive(Debug, Clone)]
-struct Principal {
-    grant_id: uuid::Uuid,
-    name: String,
-    organization_id: String,
-    user_id: String,
-    email: String,
-    user_name: String,
-    permissions: Vec<String>,
+pub(super) struct Principal {
+    pub grant_id: uuid::Uuid,
+    pub name: String,
+    pub organization_id: String,
+    pub user_id: String,
+    pub email: String,
+    pub user_name: String,
+    pub permissions: Vec<String>,
+    /// The grant's store, its slug and the grant's areas as stored (MCP reads them).
+    pub store_id: uuid::Uuid,
+    pub store_slug: String,
+    pub scopes: Value,
 }
 
 /// The answer the route itself gives: `Response.json({ error }, { status, headers })`.
@@ -191,7 +195,7 @@ fn js_space(b: u8) -> bool {
 }
 
 /// `authorization?.match(/^Bearer\s+(\S+)$/i)?.[1]`.
-fn bearer(h: Option<&str>) -> Option<String> {
+pub(super) fn bearer(h: Option<&str>) -> Option<String> {
     let h = h?;
     let b = h.as_bytes();
     if b.len() < 7 || !b[..6].eq_ignore_ascii_case(b"bearer") || !js_space(b[6]) {
@@ -207,7 +211,7 @@ fn bearer(h: Option<&str>) -> Option<String> {
 
 /// `clientIp` in packages/api/src/mcp/server.ts: the first `x-forwarded-for` entry, else
 /// `x-real-ip`; an empty value counts as none.
-fn client_ip(headers: &HeaderMap) -> Option<String> {
+pub(super) fn client_ip(headers: &HeaderMap) -> Option<String> {
     let first = super::header(headers, "x-forwarded-for").map(|v| v.split(',').next().unwrap_or("").trim().to_string());
     if let Some(f) = first.filter(|f| !f.is_empty()) {
         return Some(f);
@@ -227,12 +231,12 @@ fn mask_ip(ip: Option<&str>) -> Option<String> {
 }
 
 /// `new Date()`: milliseconds, like the timestamps TS writes.
-fn now_ms() -> DateTime<Utc> {
+pub(super) fn now_ms() -> DateTime<Utc> {
     DateTime::from_timestamp_millis(Utc::now().timestamp_millis()).unwrap_or_else(Utc::now)
 }
 
 /// JavaScript truthiness of a JSON value (`if (!access) continue`).
-fn truthy(v: &Value) -> bool {
+pub(super) fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,
@@ -272,7 +276,7 @@ fn scope_permissions(scopes: &Value) -> Option<Vec<&'static str>> {
 }
 
 /// `authenticateApiToken`: Ok(None) for "invalid", Err to hand back (expired: TS writes a row).
-async fn authenticate(st: &AppState, token: &str, ip: Option<&str>, now: DateTime<Utc>) -> Result<Option<Principal>, String> {
+pub(super) async fn authenticate(st: &AppState, token: &str, ip: Option<&str>, now: DateTime<Utc>) -> Result<Option<Principal>, String> {
     if !token.starts_with("kmc_live_") && !token.starts_with("kmo_") {
         return Ok(None);
     }
@@ -332,7 +336,7 @@ async fn authenticate(st: &AppState, token: &str, ip: Option<&str>, now: DateTim
     let Some(who) = tx.query_opt(r#"select email, name from "user" where id = $1"#, &[&user_id]).await.map_err(db)? else {
         return Ok(None);
     };
-    let Some(s) = tx.query_opt("select organization_id from store where id = $1", &[&store_id]).await.map_err(db)? else {
+    let Some(s) = tx.query_opt("select organization_id, slug from store where id = $1", &[&store_id]).await.map_err(db)? else {
         return Ok(None);
     };
     let Some(org) = s.get::<_, Option<String>>(0) else { return Ok(None) };
@@ -356,6 +360,9 @@ async fn authenticate(st: &AppState, token: &str, ip: Option<&str>, now: DateTim
         email: who.get(0),
         user_name: who.get(1),
         permissions,
+        store_id,
+        store_slug: s.get(1),
+        scopes,
     }))
 }
 
@@ -363,14 +370,14 @@ fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
 }
 
-struct Hit {
-    ok: bool,
-    retry_after_s: i64,
-    member: String,
+pub(super) struct Hit {
+    pub ok: bool,
+    pub retry_after_s: i64,
+    pub member: String,
 }
 
 /// `checkRateLimit(createRedisRateLimitStore(redis), key, API_RATE_LIMIT)`: the same pipeline.
-async fn rate_hit(redis: &crate::redis::Redis, key: &str, now: i64) -> Result<Hit, String> {
+pub(super) async fn rate_hit(redis: &crate::redis::Redis, key: &str, now: i64) -> Result<Hit, String> {
     use aes_gcm::aead::rand_core::RngCore;
     // `${now}-${Math.random().toString(36).slice(2, 8)}`: six base-36 characters.
     let mut raw = [0u8; 6];
@@ -410,12 +417,12 @@ async fn rate_hit(redis: &crate::redis::Redis, key: &str, now: i64) -> Result<Hi
 }
 
 /// A hit api-rs counted for a call it then handed back: TS counts the replay itself.
-async fn unhit(redis: &crate::redis::Redis, key: &str, member: &str) {
+pub(super) async fn unhit(redis: &crate::redis::Redis, key: &str, member: &str) {
     let _ = redis.pipeline(&[vec!["ZREM".to_string(), key.to_string(), member.to_string()]]).await;
 }
 
 /// `str.slice(0, n)` in UTF-16 units; None when the cut would split a surrogate pair.
-fn js_slice(s: &str, n: usize) -> Option<String> {
+pub(super) fn js_slice(s: &str, n: usize) -> Option<String> {
     let mut units = 0usize;
     let mut out = String::new();
     for c in s.chars() {
@@ -430,7 +437,7 @@ fn js_slice(s: &str, n: usize) -> Option<String> {
 }
 
 /// The store procedure as the token's member: `memberProcedure` + `storeProcedureWith`.
-async fn run(st: &AppState, path: &str, spec: crate::procs::Spec, p: &Principal, headers: &HeaderMap, input: Value) -> Out {
+pub(super) async fn run(st: &AppState, path: &str, spec: crate::procs::Spec, p: &Principal, headers: &HeaderMap, input: Value) -> Out {
     let session = Session {
         user_id: p.user_id.clone(),
         email: p.email.clone(),

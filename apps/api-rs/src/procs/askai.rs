@@ -60,6 +60,46 @@ pub fn assistant_permissions() -> Vec<&'static str> {
     out
 }
 
+/// The store's MCP server (`next_routes::mcp`): `read.input.safeParse(args)` with the read tool's
+/// zod program. `Ok(None)`: zod refuses it; `Err`: not expressible here (hand back).
+pub fn mcp_parse_read(name: &str, raw: &Value) -> Result<Option<Value>, String> {
+    let Some(prog) = tool_prog(name) else { return Err(format!("no zod program for {name}")) };
+    super::zparse::safe_parse(prog, raw)
+}
+
+/// The store's MCP server: one read tool's `run(parsed)` with a fresh taint, as
+/// `callMcpTool` builds its `ToolEnv` (the store's facts, the grant's `customers.read`). The
+/// output is the tool's own, table included (MCP gets it whole). None: not a read tool here.
+#[allow(clippy::too_many_arguments)]
+pub async fn mcp_run_read(
+    name: &str,
+    ctx: &Ctx<'_>,
+    store: (String, String, String, String),
+    user_id: String,
+    email: String,
+    read_customers: bool,
+    input: &Value,
+) -> Option<R<Value>> {
+    let env = ToolEnv {
+        store_id: ctx.scope.member.store_id,
+        user_id,
+        email,
+        store_name: store.0,
+        store_slug: store.1,
+        currency: store.2,
+        timezone: store.3,
+        flagged: AtomicBool::new(false),
+        proposals: AtomicU32::new(0),
+        step_base: AtomicU32::new(0),
+        read_inbox: false,
+        read_customers,
+    };
+    if let Some(r) = super::askai_reads_a::run(name, ctx, &env, input).await {
+        return Some(r);
+    }
+    super::askai_reads_b::run(name, ctx, &env, input).await
+}
+
 /// The tool names in ACTIONS (every propose tool, offered or not).
 fn is_action(name: &str) -> bool {
     consts()["tools"].as_array().into_iter().flatten().any(|t| t["kind"] == "propose" && t["name"] == name)
