@@ -12,6 +12,7 @@
 //! hand-back (`501`, `x-api-rs: fallback`): the admin-spa server (`apps/admin-spa/scripts/serve.ts`)
 //! replays it on the Next admin with the same body, and nothing was done here.
 pub mod label;
+pub mod oauth;
 
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
