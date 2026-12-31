@@ -10,7 +10,9 @@
  * Both answers go through JSON (`JSON.parse(JSON.stringify(...))`) and must be deep-equal; a
  * Rust `501` (`x-rs-fallback`) is counted, and expected only where the case says so.
  *
- * Run like cart.parity.test.ts (RS_BIN=..., bunx vitest ... drawer).
+ * Run (repo root; see drawer.vitest.config.mts): RS_BIN=<built storefront-rs> TEST_WORKERS=1
+ *   node <main>/node_modules/vitest/vitest.mjs run --silent=false
+ *   --config apps/storefront-rs/tools/actions_parity/drawer.vitest.config.mts
  */
 import { type ChildProcess, spawn } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
@@ -88,7 +90,7 @@ const BASE = `http://127.0.0.1:${PORT}/rs/actions`
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
 
 let rust: ChildProcess | null = null
-const tally = { steps: 0, answers: 0, fallbacks: 0, expectedFallbacks: 0, mismatches: 0, withUpsells: 0, withRewards: 0, withGap: 0, withDelivery: 0, withRating: 0, withDiscount: 0 }
+const tally = { steps: 0, answers: 0, fallbacks: 0, expectedFallbacks: 0, mismatches: 0, withUpsells: 0, withRewards: 0, withGap: 0, withDelivery: 0, withRating: 0, withDiscount: 0, versionB: 0 }
 const failed: string[] = []
 
 beforeAll(async () => {
@@ -137,6 +139,19 @@ type Req = {
   headers?: Record<string, string>
   /** The Rust side is expected to hand this one to Next (its reason). */
   fallback?: string
+}
+
+/** The paths where two JSON values differ (Rust value vs Next value). */
+function diffOf(a: unknown, b: unknown, at = ''): string {
+  if (JSON.stringify(a) === JSON.stringify(b)) return ''
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    const keys = new Set([...Object.keys(a as object), ...Object.keys(b as object)])
+    return [...keys]
+      .map((k) => diffOf((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], `${at}.${k}`))
+      .filter(Boolean)
+      .join('; ')
+  }
+  return `${at}: rs ${JSON.stringify(a)?.slice(0, 300)} ts ${JSON.stringify(b)?.slice(0, 300)}`
 }
 
 const plain = (v: unknown) => JSON.parse(JSON.stringify(v ?? null))
@@ -190,16 +205,18 @@ async function step(name: string, r: Req) {
   if (ts?.deliveryBy) tally.withDelivery++
   if (ts?.upsells?.some((u: { rating?: unknown }) => u.rating)) tally.withRating++
   if (ts?.discounts?.length) tally.withDiscount++
+  // Version B shows one upsell card (its own limit), Version A three.
+  if (name.startsWith('A/B') && ts?.upsells?.length === 1) tally.versionB++
   if (r.fallback) {
     tally.mismatches++
-    failed.push(`${name}: expected fallback ${r.fallback}, got an answer`)
+    failed.push(`${name}: expected fallback ${r.fallback}, got an answer; rs ${JSON.stringify({ l: rs?.lines?.map((x: { productId: string; quantity: number }) => [x.productId, x.quantity]), r: rs?.rewards })}; ts ${JSON.stringify({ l: ts?.lines?.map((x: { productId: string; quantity: number }) => [x.productId, x.quantity]), r: ts?.rewards, set: h.set })}`)
     return
   }
   try {
     expect(rs, name).toEqual(ts)
   } catch (e) {
     tally.mismatches++
-    failed.push(`${name}: ${String(e).slice(0, 1500)}`)
+    failed.push(`${name}: ${diffOf(rs, ts).slice(0, 2500)}`)
   }
 }
 
@@ -254,7 +271,7 @@ describe('cart drawer data', () => {
       { storeId, productId: glass.productId, recommendedId: mouse.productId, intent: 'complementary', position: 1 },
       { storeId, productId: glass.productId, recommendedId: keyboard.productId, intent: 'related', position: 0 },
     ])
-    await owner.execute(sql`insert into review (store_id, product_id, rating, status) values (${storeId}, ${skates.productId}, 5, 'published'), (${storeId}, ${skates.productId}, 4, 'published'), (${storeId}, ${skates.productId}, 1, 'pending')`)
+    await owner.execute(sql`insert into review (id, store_id, product_id, rating, status) values (gen_random_uuid(), ${storeId}, ${skates.productId}, 5, 'published'), (gen_random_uuid(), ${storeId}, ${skates.productId}, 4, 'published'), (gen_random_uuid(), ${storeId}, ${skates.productId}, 1, 'pending')`)
     await owner.insert(discount).values({ storeId, kind: 'code', title: 'Ten off', code: 'SAVE10', type: 'order', method: 'percent', value: 1000 } as typeof discount.$inferInsert)
 
     const tiers = [
@@ -349,7 +366,7 @@ describe('cart drawer data', () => {
     await publish(autoConfig)
     const [a] = await owner.execute<{ live: unknown }>(sql`select live from cart_drawer where role = 'a'`)
     const bLive = { ...(a?.live as Record<string, unknown>), upsells: { ...((a?.live as { upsells: object }).upsells), limit: 1, closeGap: false } }
-    await owner.execute(sql`insert into cart_drawer (store_id, name, draft, live, role, traffic_percent) values (${storeId}, 'B', ${JSON.stringify(bLive)}::jsonb, ${JSON.stringify(bLive)}::jsonb, 'b', 50)`)
+    await owner.execute(sql`insert into cart_drawer (id, store_id, name, draft, live, role, traffic_percent) values (gen_random_uuid(), ${storeId}, 'B', ${JSON.stringify(bLive)}::jsonb, ${JSON.stringify(bLive)}::jsonb, 'b', 50)`)
     for (let i = 0; i < 6; i++) {
       const vid = `0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a${String(i).padStart(2, '0')}`
       await step(`A/B visitor ${i}`, { cartId: one, cookies: { wc_vid: vid } })

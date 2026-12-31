@@ -38,5 +38,11 @@ Known differences:
 Turning it on: add `drawer` to `STOREFRONT_RS_ACTIONS` on the storefront. That is a restart: ask
 the owner first and do it in quiet hours.
 
-Checks: `cargo test --bin storefront-rs drawer` (8 tests). Parity test:
-`apps/storefront-rs/tools/actions_parity/drawer.parity.test.ts`, run like `cart.parity.test.ts`.
+Checks:
+
+- `cargo test --bin storefront-rs drawer`: 8 tests pass.
+- Parity test `apps/storefront-rs/tools/actions_parity/drawer.parity.test.ts`. It runs with
+  `drawer.vitest.config.mts` on its own test database (`commerce_test_rsdrawer`); the command is
+  in the file header. It compares the real `cartUpsellDrawerAction` with Rust over 31 steps.
+  31 Dec result:
+  `DRAWER PARITY {"steps":31,"answers":28,"fallbacks":3,"expectedFallbacks":3,"mismatches":0,"withUpsells":27,"withRewards":27,"withGap":14,"withDelivery":17,"withRating":21,"withDiscount":7,"versionB":3}`
