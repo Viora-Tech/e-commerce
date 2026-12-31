@@ -1086,6 +1086,9 @@ async fn render_in(
             )
             .await?
             {
+                // The plain MainProduct box does not draw Back in stock's form yet (the Blocks
+                // theme's buy buttons do, `blocks/product_parts.rs`).
+                Ok(l) if !blocks_theme && l.notify.is_some() && !force => return Ok(Err("main-product:notify")),
                 Ok(l) => {
                     visit_out.clone_from(&l.visit);
                     buy_box = Some(l);

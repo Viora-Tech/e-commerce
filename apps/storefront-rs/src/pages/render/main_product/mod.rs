@@ -15,6 +15,7 @@ pub mod reviews_widget;
 pub mod reviews;
 pub mod html;
 pub mod load;
+pub mod notify;
 pub mod seo;
 pub mod sanitize;
 pub mod settings;

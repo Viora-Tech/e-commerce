@@ -20,6 +20,9 @@
 //! - the gallery: arrows, thumbnails, dots, zoom into the lightbox, its arrows, close;
 //! - the UPI line's "How?" sheet;
 //! - Share (`BlocksPdpShare`): the links get the page's address, Copy link copies it.
+//! - Back in stock (data `D.nt`, `main_product/notify.rs`): a sold-out variant's Notify me button
+//!   opens its pop-up; the form checks the address, then `POST /theme-actions/island-notify`
+//!   (`{variantId, email}`, `notifyMeAction`) and shows the thank-you lines or the error.
 //! - Quantity breaks (`product_breaks::SCRIPT`, data `D.qb`): picking a tier sets the stepper,
 //!   the button reads "Add N to cart · total" (React's `ProductBuyButtons` with `breakFor`), the
 //!   per-item and gift pickers and add-on ticks redraw the cards; while a tier is picked, Add to
@@ -150,6 +153,8 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
         "f": first_at,
         "id": product.id,
         "share": shares.then(|| json!({ "h": product.handle, "t": product.title })),
+        // Back in stock's sign-up words (`notify.rs`), where its campaign shows.
+        "nt": l.notify.as_ref().map(crate::pages::render::main_product::notify::client_words),
         // The button and dropdown pickers' options (their value ids in order), the pre-order
         // button's words, and the swipe-row gallery's and compact buttons' classes.
         "opts": product.options.iter().filter(|o| !o.values.is_empty()).map(|o| json!({ "id": o.id, "v": o.values.iter().map(|x| x.id.clone()).collect::<Vec<_>>() })).collect::<Vec<_>>(),
@@ -546,6 +551,8 @@ pub const SCRIPT: &str = r#"(function () {
   });
   root.addEventListener('click', function (e) {
     if (e.target && e.target.tagName === 'DIALOG') {
+      // Back in stock's pop-up closes only by its button or Escape, as React's does.
+      if (e.target.closest('.product-notify')) return;
       if (e.target.classList.contains('product-gallery__lightbox')) unzoom(e.target); else e.target.close();
       return;
     }
@@ -586,7 +593,10 @@ pub const SCRIPT: &str = r#"(function () {
       return;
     }
     var c = t.classList, g = t.closest('.product-gallery');
-    if (c.contains('product-gallery__nav')) go(slideNow() + (c.contains('product-gallery__nav--prev') ? -1 : 1));
+    if (t.getAttribute('aria-haspopup') === 'dialog' && t.closest('.product-notify')) {
+      var nd = t.nextElementSibling;
+      if (nd && nd.tagName === 'DIALOG' && nd.showModal) nd.showModal();
+    } else if (c.contains('product-gallery__nav')) go(slideNow() + (c.contains('product-gallery__nav--prev') ? -1 : 1));
     else if (c.contains('product-gallery__thumb') || c.contains('product-gallery__dot')) {
       var list = q(c.contains('product-gallery__thumb') ? '.product-gallery__thumb' : '.product-gallery__dot', g);
       go(list.indexOf(t));
@@ -602,6 +612,59 @@ pub const SCRIPT: &str = r#"(function () {
       if (input) step(input, t === t.parentElement.firstElementChild ? -1 : 1);
     } else if (c.contains('buy-buttons__submit')) add(t);
     else if (c.contains('buy-buttons__buy-now')) buyNow(t);
+  });
+  // Back in stock's sign-up (`NotifyMeFields`): the address checked as Essential does, then
+  // `notifyMeAction` through `/theme-actions/island-notify`; done swaps in the thank-you lines.
+  var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  function nline(popup, text) {
+    var p = document.createElement('p');
+    p.className = popup ? 'm-0 text-sm text-red-500' : 'product-notify__error';
+    p.setAttribute('role', 'alert');
+    p.textContent = text;
+    return p;
+  }
+  root.addEventListener('submit', function (e) {
+    var form = e.target, N = D.nt;
+    if (!N || !form || !form.closest || !form.closest('.product-notify')) return;
+    e.preventDefault();
+    var popup = form.className.indexOf('product-notify__form') < 0;
+    var input = form.querySelector('input[name="email"]'), button = form.querySelector('button[type="submit"]');
+    if (!input || !button || button.disabled) return;
+    var field = input.parentElement, bad = field.querySelector('p[role="alert"]'), email = input.value;
+    if (!EMAIL.test(email.trim())) {
+      input.setAttribute('aria-invalid', 'true');
+      if (!bad) field.appendChild(nline(popup, N.e));
+      return;
+    }
+    input.removeAttribute('aria-invalid');
+    if (bad) bad.remove();
+    var label = button.querySelector('span'), idle = label ? label.textContent : '';
+    button.disabled = true;
+    if (label) label.textContent = N.s;
+    post('/theme-actions/island-notify', { variantId: input.id.replace('notify-me-email-', ''), email: email })
+      .then(function (r) { return r.json(); })
+      .then(function (s) { return s || {}; }, function () { return { status: 'error', error: 'unknown' }; })
+      .then(function (s) {
+        button.disabled = false;
+        if (label) label.textContent = idle;
+        var last = form.lastElementChild;
+        if (last && last.tagName === 'P' && last.getAttribute('role') === 'alert') last.remove();
+        if (s.status !== 'done') {
+          form.appendChild(nline(popup, typeof s.error === 'string' && s.error.indexOf('rate_limited') === 0 ? N.r : N.g));
+          return;
+        }
+        var done = document.createElement('div');
+        done.className = popup ? 'grid gap-1' : 'product-notify__success grid gap-1';
+        done.setAttribute('role', 'status');
+        done.setAttribute('data-done', '');
+        [['m-0 text-xl font-medium', N.h], ['m-0 font-normal', N.m]].forEach(function (x) {
+          var p = document.createElement('p');
+          p.className = x[0];
+          p.textContent = x[1];
+          done.appendChild(p);
+        });
+        form.parentNode.replaceChild(done, form);
+      });
   });
   // A swipe on the swipe-row gallery moves its picture (dots, thumbnails, arrows).
   root.addEventListener('scroll', function (e) {
