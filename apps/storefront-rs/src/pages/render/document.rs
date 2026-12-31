@@ -748,8 +748,8 @@ impl Document<'_> {
             meta("og:type", Some(if self.product.is_some() { "product" } else { self.own_page.as_ref().map_or("website", |o| o.og_type) }), "property"),
             // A Blocks page is React's page: its own `openGraph` replaces the layout's (no site name)
             // and its share title is the page's own, without the store name.
-            // The 404's `pageShare` names the store again.
-            if self.blocks.is_some() && !matches!(self.kind, Kind::NotFound) { String::new() } else { meta("og:site_name", Some(self.store_name), "property") },
+            // The 404's and the collections list's `pageShare` name the store again.
+            if self.blocks.is_some() && !matches!(self.kind, Kind::NotFound | Kind::Collections) { String::new() } else { meta("og:site_name", Some(self.store_name), "property") },
             meta("og:title", Some(share_title), "property"),
             meta("og:description", desc, "property"),
             if seo.canonical.is_empty() { String::new() } else { meta("og:url", Some(&format!("{origin}{}", seo.canonical)), "property") },
