@@ -11,7 +11,10 @@
 //! One named parcel is booked too (31 Dec: `loadParcel`, `separateShippedUnits`,
 //! `fulfilParcelLines` in courier_book.rs).
 //!
-//! Handed back, always before any courier is asked: scanned serials, a missing order or shipping
+//! Scanned serials are checked before the courier is asked and recorded once the lines are packed
+//! (courier_serials.rs, also on a live booking asked for again).
+//!
+//! Handed back, always before any courier is asked: a missing order or shipping
 //! address (a plain `Error`, a 500 in TS), a parcel id not in the lower-case form Postgres prints,
 //! several live bookings or held parcels (TS takes the first in table order), and what
 //! courier_book.rs lists.
@@ -25,15 +28,6 @@ use crate::rpc::{Out, RpcError, V};
 use crate::Ctx;
 use serde_json::Value;
 use uuid::Uuid;
-
-/// Whether the call carries a scan (`packSerials` then `recordPackedSerials` writes only then).
-fn has_scans(options: &Value) -> bool {
-    match options.get("serials") {
-        None | Some(Value::Null) => false,
-        Some(Value::Array(lines)) => !lines.is_empty(),
-        Some(_) => true,
-    }
-}
 
 /// `primaryShippingProvider`: the first active courier that serves India, else the first.
 async fn primary_id(ctx: &Ctx<'_>) -> R<Option<String>> {
@@ -113,9 +107,9 @@ pub(super) async fn book_shipment(ctx: &Ctx<'_>, provider_id: Option<&str>, orde
         return Err(back("createShipment: several live bookings (TS returns the first in table order)"));
     }
     if let Some((id, _)) = live.first() {
-        if has_scans(options) {
-            return Err(back("createShipment: serials scanned for a live booking (recordPackedSerials)"));
-        }
+        // `recordPackedSerials` with the live booking's parcel.
+        let scans = super::courier_serials::parse(options)?;
+        super::courier_book::record_on_live(ctx, order, *id, scans.as_ref()).await?;
         let row = super::kit::table_one(ctx, &SHIPMENT, r#"where "shipment"."id" = $1"#, &[id]).await?;
         let provider = match provider_id {
             Some(p) => p.to_string(),
@@ -135,9 +129,6 @@ pub(super) async fn book_shipment(ctx: &Ctx<'_>, provider_id: Option<&str>, orde
             Out::Err(RpcError { code: "BAD_REQUEST", message, .. }) => Out::Err(RpcError::new("PRECONDITION_FAILED", 412, message)),
             other => other,
         });
-    }
-    if has_scans(options) {
-        return Err(back("createShipment: serials scanned (assertPackSerials / recordPackedSerials)"));
     }
     // The booking itself (courier_book.rs); a refusal's note is kept after the rollback.
     let asked = super::courier_book::asked_from(options)?;

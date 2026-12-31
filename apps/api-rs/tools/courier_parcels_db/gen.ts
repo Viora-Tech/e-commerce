@@ -114,6 +114,26 @@ const delivery = {
 const saveDelivery = `update "order" set shipping = jsonb_set(coalesce(shipping, '{}'::jsonb), '{delivery}', '${JSON.stringify(delivery)}'::jsonb) where id = '${ORDER}'`
 
 type Scenario = { name: string; setup: string[]; options: Record<string, unknown> }
+/** Both products track serials (or only line B's); units of their variants with fixed ids. */
+const VARIANT_A = '01a291d0-7f6a-74d9-8a76-81a06f35ca86'
+const VARIANT_B = '01a291d0-826d-7782-984b-12b45b4c0139'
+const unit = (n: number, variant: string, serial: string, rest = '') =>
+  `insert into serial_unit (id, store_id, variant_id, serial, serial_key, status, location_id${rest ? ', order_id, order_line_id, fulfillment_order_id, sold_at' : ''}) values ('01a29999-0000-7000-8000-0000000007${String(n).padStart(2, '0')}', '${STORE}', '${variant}', '${serial}', '${serial.replace(/\s+/g, '').toUpperCase()}', ${rest ? `'sold'` : `'in_stock'`}, '${LOCATION}'${rest})`
+const track = (variants: string[]) =>
+  `update product set track_serials = true where id in (select product_id from variant where id in (${variants.map((v) => `'${v}'`).join(', ')}))`
+const units = [
+  unit(1, VARIANT_A, 'PARITY-A1'),
+  unit(2, VARIANT_B, 'PARITY-B1'),
+  unit(3, VARIANT_B, 'PARITY-B2'),
+  unit(7, VARIANT_A, 'PARITY-A2'),
+  `insert into serial_unit (id, store_id, variant_id, serial, serial_key, status) values ('01a29999-0000-7000-8000-000000000704', '${STORE}', '${VARIANT_B}', 'PARITY-W1', 'PARITY-W1', 'written_off')`,
+  `insert into serial_unit (id, store_id, variant_id, serial, serial_key, status, order_id, sold_at) values ('01a29999-0000-7000-8000-000000000705', '${STORE}', '${VARIANT_B}', 'PARITY-X1', 'PARITY-X1', 'sold', (select id from "order" where store_id = '${STORE}' and id <> '${ORDER}' order by number limit 1), now())`,
+]
+const tracked = [track([VARIANT_A, VARIANT_B]), ...units]
+const scan = (lines: [string, string[]][]) => ({
+  serials: lines.map(([lineId, serials]) => ({ lineId, serials })),
+})
+
 const scenarios: Scenario[] = [
   { name: 'whole order, its only parcel part packed', setup: [...base, ...packB], options: {} },
   { name: 'named second parcel', setup: split, options: { fulfillmentOrderId: P2 } },
@@ -199,6 +219,108 @@ const scenarios: Scenario[] = [
     setup: [...split, ...packB, appOn, saveDelivery],
     options: { fulfillmentOrderId: P1 },
   },
+  {
+    name: 'serials: whole order, both lines scanned',
+    setup: [...base, ...tracked],
+    options: scan([
+      [LINE_A, ['parity-a1']],
+      [LINE_B, ['PARITY-B1', ' parity-b2 ']],
+    ]),
+  },
+  {
+    name: 'serials: named second parcel, its line scanned',
+    setup: [...split, ...tracked],
+    options: { fulfillmentOrderId: P2, ...scan([[LINE_A, ['PARITY-A1']]]) },
+  },
+  {
+    name: 'serials: named second parcel, the other parcel scanned too',
+    setup: [...split, ...tracked],
+    options: {
+      fulfillmentOrderId: P2,
+      ...scan([
+        [LINE_A, ['PARITY-A1']],
+        [LINE_B, ['PARITY-B1']],
+      ]),
+    },
+  },
+  {
+    name: 'serials: named parcel part packed, split first',
+    setup: [...split, ...packB, ...tracked],
+    options: { fulfillmentOrderId: P1, ...scan([[LINE_B, ['PARITY-B2']]]) },
+  },
+  {
+    name: 'serials: one already packed on its line, scanned again',
+    setup: [
+      ...base,
+      ...packB,
+      ...tracked,
+      unit(6, VARIANT_B, 'PARITY-S1', `, '${ORDER}', '${LINE_B}', '${P1}', now()`),
+    ],
+    options: scan([[LINE_B, ['PARITY-S1', 'PARITY-B1']]]),
+  },
+  {
+    name: 'serials: a live booking asked for again',
+    setup: [
+      ...split,
+      `update order_line set fulfilled_quantity = 1 where id = '${LINE_A}'`,
+      `update fulfillment_order_line set fulfilled_quantity = 1 where id = '${FOL_A2}'`,
+      `update fulfillment_order set status = 'fulfilled' where id = '${P2}'`,
+      label(SHIP_LIVE, P2, 'created', 'LIVE59', '59'),
+      ...tracked,
+    ],
+    options: { fulfillmentOrderId: P2, ...scan([[LINE_A, ['PARITY-A1']]]) },
+  },
+  {
+    name: 'serials: only blanks',
+    setup: [...base, ...tracked],
+    options: scan([[LINE_A, ['  ', '']]]),
+  },
+  {
+    name: 'serials: a line whose product does not track them',
+    setup: [...base, track([VARIANT_B]), ...units],
+    options: scan([
+      [LINE_A, ['ANYTHING']],
+      [LINE_B, ['PARITY-B1']],
+    ]),
+  },
+  {
+    name: 'serials: unknown',
+    setup: [...base, ...tracked],
+    options: scan([[LINE_B, ['PARITY-NONE']]]),
+  },
+  {
+    name: 'serials: wrong product',
+    setup: [...base, ...tracked],
+    options: scan([[LINE_B, ['PARITY-A1']]]),
+  },
+  {
+    name: 'serials: one scanned for two items',
+    setup: [...base, ...tracked],
+    options: scan([
+      [LINE_A, ['PARITY-A1']],
+      [LINE_B, ['parity-a1']],
+    ]),
+  },
+  {
+    name: 'serials: written off',
+    setup: [...base, ...tracked],
+    options: scan([[LINE_B, ['PARITY-W1']]]),
+  },
+  {
+    name: 'serials: sold with another order',
+    setup: [...base, ...tracked],
+    options: scan([[LINE_B, ['PARITY-X1']]]),
+  },
+  {
+    name: 'serials: too many for the line',
+    setup: [...base, ...tracked],
+    options: scan([[LINE_A, ['PARITY-A1', 'PARITY-A2']]]),
+  },
+  {
+    name: 'serials: a line not on the order',
+    setup: [...base, ...tracked],
+    options: scan([['01a29999-0000-7000-8000-0000000000ff', ['PARITY-A1']]]),
+  },
 ]
 
 /** Every row the booking may write, as JSON; `$ORDER` and `$STORE` are filled in by each side. */
@@ -231,7 +353,14 @@ const snapshots: { table: string; sql: string }[] = [
     table: 'shipment_pickup',
     sql: `select to_jsonb(t) as j from shipment_pickup t where t.store_id = '$STORE'`,
   },
-  { table: 'serial_unit', sql: `select to_jsonb(t) as j from serial_unit t where t.order_id = '$ORDER'` },
+  {
+    table: 'serial_unit',
+    sql: `select to_jsonb(t) as j from serial_unit t where t.order_id = '$ORDER' or t.serial like 'PARITY-%'`,
+  },
+  {
+    table: 'serial_event',
+    sql: `select to_jsonb(t) as j from serial_event t where t.serial_unit_id in (select id from serial_unit where order_id = '$ORDER' or serial like 'PARITY-%')`,
+  },
   {
     table: 'courier_order',
     sql: `select to_jsonb(t) as j from courier_order t where t.order_id = '$ORDER'`,
@@ -290,12 +419,25 @@ for (const sc of scenarios) {
           { storeId: STORE, tx } as never,
           provider,
           ORDER,
-          sc.options,
+          // `packSerials`: the scans and who made them, none without lines.
+          Array.isArray(sc.options.serials)
+            ? {
+                ...sc.options,
+                serials: sc.options.serials.length
+                  ? { lines: sc.options.serials, by: 'fixture@example.test' }
+                  : undefined,
+              }
+            : sc.options,
         )) as { id: string; waybill: string }
         result = { id: row.id, waybill: row.waybill }
       } catch (e) {
-        const err = e as Error & { code?: string }
-        error = { name: err.name, code: err.code ?? null, message: err.message }
+        const err = e as Error & { code?: string; serial?: string }
+        error = {
+          name: err.name,
+          code: err.code ?? null,
+          message: err.message,
+          ...(err.name === 'SerialError' ? { serial: err.serial ?? null } : {}),
+        }
       }
       // A failed booking rolls everything back in TS; only what it said is kept.
       const after = error ? null : await snap(tx)

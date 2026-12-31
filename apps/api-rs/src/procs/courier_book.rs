@@ -28,8 +28,9 @@
 //! (`separateShippedUnits`, written before the courier is asked as in TS), several live parcels
 //! with none named (the shipment then carries no parcel), and the packing after it
 //! (`fulfilParcelLines` / `fulfilRemainingLines`), 31 Dec, proven row by row on a scratch database
-//! (courier_parcels_fixtures.rs); no scanned serials; a domestic address; no order pushed to the
-//! courier earlier (looked for only when the whole order ships, as TS does); couriers whose booking answer needs nothing api-rs lacks (demo,
+//! (courier_parcels_fixtures.rs); scanned serials (courier_serials.rs, same proof); a domestic
+//! address; no order pushed to the courier earlier (looked for only when the whole order ships,
+//! as TS does); couriers whose booking answer needs nothing api-rs lacks (demo,
 //! Delhivery, Shiprocket, RapidShyp, Shipway, Xpressbees, Ekart, Shadowfax, India Post, and Blue
 //! Dart and DTDC, whose label PDF is kept as `storeShippingLabel` keeps it, 31 Dec; a store on
 //! local storage hands those two back). DHL Express and FedEx (documents joined into one PDF,
@@ -102,6 +103,8 @@ pub(super) struct Asked {
     pub quoted_charge: Option<f64>,
     /// `fulfillmentOrderId`: book this parcel alone (its unsent units, from its location).
     pub parcel: Option<Uuid>,
+    /// `serials`: scanned for the lines (courier_serials.rs).
+    pub scans: Option<super::courier_serials::Scans>,
 }
 
 fn opt_str(v: &Value, k: &str) -> Option<String> {
@@ -109,7 +112,7 @@ fn opt_str(v: &Value, k: &str) -> Option<String> {
 }
 
 /// The booking options of an `orders.createShipment` input (already parsed by zod). Anything
-/// Rust would read differently hands back (scanned serials are refused by the caller).
+/// Rust would read differently hands back.
 pub(super) fn asked_from(input: &Value) -> R<Asked> {
     let parcel = match input.get("fulfillmentOrderId") {
         None | Some(Value::Null) => None,
@@ -152,6 +155,7 @@ pub(super) fn asked_from(input: &Value) -> R<Asked> {
         box_preset_id: opt_str(input, "boxPresetId"),
         quoted_charge: input.get("quotedChargePaise").and_then(Value::as_f64),
         parcel,
+        scans: super::courier_serials::parse(input)?,
     })
 }
 
@@ -203,6 +207,8 @@ pub(super) struct Prepared {
     pack_lines: Vec<(Uuid, i32)>,
     /// `fulfilParcelLines`: units added to each order line (a named parcel).
     add_lines: Vec<(Uuid, i32)>,
+    /// The parcel booked alone (`fulfilParcelLines`), where `recordPackedSerials` puts scans first.
+    named: Option<Uuid>,
 }
 
 /// One planned parcel-line pack: (fulfillment_order_line id, units, variant, location, parcel).
@@ -722,6 +728,8 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     let replaces_cancelled = earlier.iter().any(|r| r.get::<_, String>(1) == "cancelled" && mine(r));
     // `assertNotHeld`: the named parcel, or (the whole order) any held parcel.
     super::kit_writes_orders7::not_held_in(ctx, order, parcel_only).await?;
+    // `assertPackSerials`: a bad scan is refused before anything is booked.
+    super::courier_serials::assert_pack(ctx, order, asked.scans.as_ref(), parcel_only).await?;
     let to = query_opt_c(ctx, r#"select "name", "line1", "line2", "city", "state_code", "pincode", "country", "phone" from "address" where "address"."id" = $1"#, &[&address_id]).await?;
     let Some(to) = to else { return Err(Stop::Plain("shipping address not found".into())) };
     let store = ctx.scope.member.store_id;
@@ -1202,6 +1210,7 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
         gift_lines,
         pack_lines,
         add_lines,
+        named: named.as_ref().map(|n| n.id),
     })))
 }
 
@@ -1380,6 +1389,8 @@ async fn write_booking(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared, resu
         )
         .await?;
     }
+    // `recordPackedSerials`, inside `fulfilParcelLines` / `fulfilRemainingLines`.
+    super::courier_serials::record_packed(ctx, order, p.asked.scans.as_ref(), p.named).await?;
     super::order_recompute::recompute(ctx, order).await?;
     super::order_recompute::recompute(ctx, order).await?;
     if p.replaces_cancelled {
@@ -1503,6 +1514,15 @@ async fn keep_refusal(ctx: &Ctx<'_>, order: Uuid, err: &CourierErr, tried: &Aske
 
 /// `createShipmentForOrder` for Create shipment (`bookShipment`): the shipment row, or the
 /// refusal (`courierToRpc`) with its note kept after the rollback.
+/// A live booking asked for again: `recordPackedSerials` with its parcel, then it is handed back.
+pub(super) async fn record_on_live(ctx: &Ctx<'_>, order: Uuid, shipment: Uuid, scans: Option<&super::courier_serials::Scans>) -> R<()> {
+    if scans.is_none() {
+        return Ok(());
+    }
+    let fo: Option<Uuid> = query_opt_c(ctx, r#"select "fulfillment_order_id" from "shipment" where "shipment"."id" = $1"#, &[&shipment]).await?.and_then(|r| r.get(0));
+    super::courier_serials::record_packed(ctx, order, scans, fo).await
+}
+
 pub(super) async fn create_for_order(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, asked: &Asked) -> R<V> {
     let plan = match prepare(ctx, provider, order, asked, false).await {
         Ok(p) => p,
@@ -1510,7 +1530,10 @@ pub(super) async fn create_for_order(ctx: &Ctx<'_>, provider: &dyn Courier, orde
         Err(Stop::Out(o)) => return Err(o),
     };
     let p = match plan {
-        Plan::Existing(id) => return super::kit::table_one(ctx, &SHIPMENT, r#"where "shipment"."id" = $1"#, &[&id]).await,
+        Plan::Existing(id) => {
+            record_on_live(ctx, order, id, asked.scans.as_ref()).await?;
+            return super::kit::table_one(ctx, &SHIPMENT, r#"where "shipment"."id" = $1"#, &[&id]).await;
+        }
         Plan::Book(p) => p,
     };
     match book(ctx, provider, &p).await {

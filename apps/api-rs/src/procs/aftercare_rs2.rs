@@ -543,7 +543,7 @@ fn send_out(order: Uuid, number: i32, created: bool) -> V {
 
 /// `linkReplacementUnits(ctx, newOrderId)`: each replaced unit still waiting points at a unit
 /// packed in the new order, the same variant first, then the same product.
-async fn link_replacement_units(ctx: &Ctx<'_>, new_order: Uuid) -> R<()> {
+pub(super) async fn link_replacement_units(ctx: &Ctx<'_>, new_order: Uuid) -> R<()> {
     let Some(link) = super::kit_writes_orders5::link_before(ctx, new_order).await? else { return Ok(()) };
     let sid = ctx.scope.member.store_id;
     let request: Option<Uuid> = query_opt_c(ctx, r#"select "id" from "return_request" where "return_request"."exchange_order_id" = $1 limit 1"#, &[&new_order]).await?.map(|r| r.get(0));

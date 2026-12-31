@@ -11,7 +11,8 @@
 //! Scenarios: a named parcel, a part-packed parcel split before booking
 //! (`separateShippedUnits`), several live parcels with none named, packed parcels whose label was
 //! cancelled (`rebookableParcels`), a named parcel already booked, held, cancelled or with
-//! nothing left, and a named parcel on its own saved route (Delivery options on).
+//! nothing left, a named parcel on its own saved route (Delivery options on), and scanned serials
+//! (recorded in the right parcel, a live booking asked again, and every `SerialError` refusal).
 use super::courier_book_fixtures::{clock, s, same_requests, serve, Replay, Sent};
 use super::courier_core as cc;
 use base64::Engine;
@@ -158,7 +159,7 @@ fn field(v: &crate::rpc::V, key: &str) -> Option<String> {
 fn parcels_fixtures_are_there() {
     let file: Value = serde_json::from_str(PARCELS).unwrap();
     let scenarios = file["scenarios"].as_array().unwrap();
-    assert!(scenarios.len() >= 15, "parcels.json lost scenarios");
+    assert!(scenarios.len() >= 30, "parcels.json lost scenarios");
     assert!(scenarios.iter().filter(|c| c["error"].is_null()).count() >= 12);
 }
 
@@ -299,6 +300,13 @@ async fn parcels_on_a_scratch_database() {
             (Err(crate::rpc::Out::Err(e)), false) => {
                 if e.message != s(&sc["error"]["message"]) {
                     failures.push(format!("{name}: refusal differs: rs {} / ts {}", e.message, sc["error"]["message"]));
+                }
+                // `serialRefusal`: 400 with `{ code, serial }` (404 only for SERIAL_NOT_FOUND).
+                if sc["error"]["name"] == "SerialError" {
+                    let want = json!({ "code": sc["error"]["code"], "serial": sc["error"]["serial"] });
+                    if e.data.as_ref() != Some(&want) || e.status != 400 {
+                        failures.push(format!("{name}: refusal data differs: rs {} {:?} / ts {want}", e.status, e.data));
+                    }
                 }
             }
             (Err(crate::rpc::Out::Fallback(why)), _) => failures.push(format!("{name}: handed back: {why}")),
