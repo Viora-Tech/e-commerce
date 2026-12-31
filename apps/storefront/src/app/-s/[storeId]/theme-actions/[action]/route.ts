@@ -47,12 +47,18 @@ function backTo(req: Request, posted: string | null): Response {
   return new Response(null, { status: 303, headers: { location: target.pathname + target.search } })
 }
 
-/** A browser form post from this store's own pages: its `Origin` is this host (never missing). */
+/**
+ * A browser form post from this store's own pages: its `Origin` is this host (never missing,
+ * where Next's server actions only warn). The host is `x-forwarded-host` or `host`, the ones
+ * Next compares a server action's `Origin` with; a cross-site form can set neither.
+ */
 function fromThisHost(req: Request): boolean {
   const origin = req.headers.get('origin')
   if (!origin) return false
   try {
-    return new URL(origin).host === req.headers.get('host')
+    const from = new URL(origin).host
+    const forwarded = req.headers.get('x-forwarded-host')?.split(',')[0]?.trim()
+    return from === req.headers.get('host') || (!!forwarded && from === forwarded)
   } catch {
     return false
   }
