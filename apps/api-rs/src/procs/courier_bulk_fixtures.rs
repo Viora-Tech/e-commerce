@@ -66,7 +66,7 @@ fn keyed(v: &Value) -> String {
 fn bulk_fixtures_are_there() {
     let file: Value = serde_json::from_str(BULK).unwrap();
     let scenarios = file["scenarios"].as_array().unwrap();
-    assert!(scenarios.len() >= 19, "bulk.json lost scenarios");
+    assert!(scenarios.len() >= 23, "bulk.json lost scenarios");
     assert!(scenarios.iter().filter(|c| c["rsHandsBack"].is_null() && c["error"].is_null()).count() >= 12);
 }
 
@@ -207,5 +207,5 @@ async fn bulk_on_a_scratch_database() {
     }
     std::env::remove_var("API_RS_COURIER_FAKE");
     assert!(failures.is_empty(), "{} differences over {} scenarios:\n{}", failures.len(), scenarios.len(), failures.join("\n"));
-    assert!(booked >= 13 && handed >= 5, "only {booked} bulk bookings compared, {handed} hand-backs");
+    assert!(booked >= 15 && handed >= 7, "only {booked} bulk bookings compared, {handed} hand-backs");
 }

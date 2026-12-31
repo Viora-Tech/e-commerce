@@ -29,7 +29,7 @@
 use super::after_rollback::{Arg, Stmt};
 use super::courier_book::{self as cb, Asked, Plan, Stop};
 use super::courier_core::{self as cc, Courier, CourierErr};
-use super::courier_js::js_trim;
+use super::courier_js::{js_trim, truthy};
 use super::courier_serials::{self as cs, Scans};
 use super::kit_writes_a::{back, now};
 use super::writes::NEW_ID_SQL;
@@ -216,6 +216,8 @@ pub(super) fn parse(raw: &Value) -> R<Input> {
 /// An order of `loadOrderShippingContexts` (only what the loop reads here).
 struct Context {
     order: Uuid,
+    /// `order.shipping` (the checkout courier pick, the Delivery options route).
+    shipping: Option<Value>,
 }
 
 /// `loadOrderShippingContexts`: the drizzle query as TS sends it, so Postgres returns the orders
@@ -228,7 +230,7 @@ async fn contexts(ctx: &Ctx<'_>, ids: &[Uuid]) -> R<Vec<Context>> {
     );
     let params: Vec<&(dyn tokio_postgres::types::ToSql + Sync)> = ids.iter().map(|u| u as &(dyn tokio_postgres::types::ToSql + Sync)).collect();
     // rust-api-ok: the IN list is placeholders only, every id is bound
-    Ok(query_c(ctx, &sql, &params).await?.iter().map(|r| Context { order: r.get(0) }).collect())
+    Ok(query_c(ctx, &sql, &params).await?.iter().map(|r| Context { order: r.get(0), shipping: r.get(8) }).collect())
 }
 
 /// `parcelsToBook`: the quoted parcel; else, for a cart split across places at checkout (its saved
@@ -590,11 +592,18 @@ pub(super) async fn run(ctx: &Ctx<'_>, input: &Input, heavy: bool) -> R<V> {
         }
         return Err(Out::Err(RpcError::new("PRECONDITION_FAILED", 412, "Connect a courier in Apps, or switch one on, first.")));
     }
+    // `activeDeliveryConfig(...) !== null`: the Delivery options app installed with an option on.
+    let app_on = super::ship_quotes::sf_delivery_db::active_delivery_config(&super::ship_quotes::sf_delivery_db::WTx::of(ctx))
+        .await
+        .map_err(|e| back(format!("bulkBook: delivery config ({e})")))?
+        .is_some();
     let plain = input.services.is_none() && input.parcels.is_none() && input.per_order.as_ref().is_none_or(HashMap::is_empty);
-    if providers.len() == 1 && plain {
+    let list = contexts(ctx, &input.ids).await?;
+    // `contexts.some((c) => c.shipping?.courier)`: JS truthiness of the checkout courier pick.
+    let picked = list.iter().any(|c| c.shipping.as_ref().and_then(|s| s.get("courier")).is_some_and(|v| truthy(Some(v))));
+    if providers.len() == 1 && plain && !app_on && !picked {
         return Err(back("bulkBook: one courier and nothing else picked (bulkCreateShipments, which reads no courier pick)"));
     }
-    let list = contexts(ctx, &input.ids).await?;
     if list.iter().any(|c| input.couriers.as_ref().is_none_or(|m| !m.contains_key(&c.order))) {
         return Err(back("bulkBook: an order with no courier picked (rate comparison or the saved route, not in api-rs)"));
     }

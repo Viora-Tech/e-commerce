@@ -34,6 +34,9 @@ const { bulkBookShipments } = await import(
   `${WT}/packages/api/src/services/shipments-workspace.service.ts`
 )
 const { storeRegistries } = await import(`${WT}/packages/api/src/services/apps.service.ts`)
+const { activeDeliveryConfig } = await import(
+  `${WT}/packages/core/src/shipping/delivery-options/service.ts`
+)
 const { startCourierFake } = await import(`${WT}/apps/api-rs/tools/courier_fake.ts`)
 const { installCourierFetchShim } = await import(`${WT}/apps/api-rs/tools/courier_fetch_shim.ts`)
 
@@ -158,12 +161,39 @@ const tracked = [
 const label = (id: string, order: string, parcel: string, status: string, waybill: string) =>
   `insert into shipment (id, store_id, order_id, fulfillment_order_id, provider, waybill, provider_ref, status, label_url) values ('${id}', '${STORE}', '${order}', '${parcel}', 'xpressbees', '${waybill}', '${waybill}', '${status}', 'https://example.test/label/${waybill}.pdf')`
 
+/** The Delivery options app on: installed with one option switched on (`activeDeliveryConfig`). */
+const OPTION = '01a29999-0000-7000-8000-00000000d001'
+const appOn = [
+  install(['delivery-options']),
+  `insert into delivery_option (id, store_id, name, position, config) values ('${OPTION}', '${STORE}', 'Standard', 0, '{"enabled": true}'::jsonb)`,
+]
+const optionOff = `update delivery_option set config = '{"enabled": false}'::jsonb where id = '${OPTION}'`
+/** A Delhivery Surface route saved at checkout through the app. */
+const savedRoute = (order: string) =>
+  `update "order" set shipping = jsonb_set(coalesce(shipping, '{}'::jsonb), '{delivery}', '${JSON.stringify(
+    {
+      optionId: OPTION,
+      optionName: 'Standard',
+      route: route('S', 'Delhivery Surface'),
+      pickedBy: 'strategy',
+      insured: false,
+      insurancePaise: null,
+      markupPaise: 0,
+      courierCostPaise: 9000,
+      promisedEarliest: null,
+      promisedLatest: null,
+      quoteSource: 'live',
+    },
+  )}'::jsonb) where id = '${order}'`
 type Scenario = {
   name: string
   setup: string[]
   input: Record<string, unknown>
   /** api-rs hands this call back to TS (before any courier is asked): why, in its words. */
   rsHandsBack?: string
+  /** Whether TS sees the Delivery options app on after the setup (checked, so a setup that
+      silently fails to switch it on cannot pass). */
+  appOn?: boolean
 }
 const picks = (m: Record<string, string>) => ({ courierOverrides: m })
 
@@ -351,6 +381,41 @@ const scenarios: Scenario[] = [
     setup: [...base, label(SHIP_LIVE, B, B_P, 'created', 'XBLIVE72')],
     input: { orderIds: [B], ...picks({ [B]: 'rapidshyp' }), perOrder: { [B]: { insured: false } } },
   },
+  // The Delivery options app on: TS skips its one-courier shortcut and books per order; a
+  // courier picked for the order wins over the route saved at checkout.
+  {
+    name: 'Delivery options on, one courier, only the pick',
+    setup: [...couriers, shipping(['xpressbees']), ...resetA, ...appOn],
+    input: { orderIds: [B, C], ...picks({ [B]: 'xpressbees', [C]: 'xpressbees' }) },
+    appOn: true,
+  },
+  {
+    name: 'Delivery options on, a Delhivery route saved at checkout, Xpressbees picked',
+    setup: [...base, ...appOn, savedRoute(B)],
+    input: {
+      orderIds: [B],
+      ...picks({ [B]: 'xpressbees' }),
+      perOrder: { [B]: { insured: true, weightGrams: 900 } },
+    },
+    appOn: true,
+  },
+  {
+    name: 'Delivery options on with an option switched off only (the shortcut stays)',
+    setup: [...couriers, shipping(['xpressbees']), ...resetA, ...appOn, optionOff],
+    input: { orderIds: [B], ...picks({ [B]: 'xpressbees' }) },
+    rsHandsBack: 'one courier and nothing else picked',
+  },
+  {
+    name: 'hands back: Delivery options on, a saved route and no courier picked',
+    setup: [...base, ...appOn, savedRoute(B)],
+    input: {
+      orderIds: [A, B],
+      ...picks({ [A]: 'xpressbees' }),
+      perOrder: { [A]: { insured: false } },
+    },
+    rsHandsBack: 'no courier picked',
+    appOn: true,
+  },
   {
     name: 'no courier on',
     setup: [...couriers, shipping([]), ...resetA],
@@ -493,6 +558,8 @@ for (const sc of scenarios) {
         sql`select set_config('app.store_id', ${STORE}, true), set_config('app.actor_name', 'fixture', true)`,
       )
       for (const st of sc.setup) await tx.execute(sql.raw(st))
+      const on = (await activeDeliveryConfig(tx as never, STORE)) !== null
+      if (on !== (sc.appOn ?? false)) throw new Error(`${sc.name}: Delivery options app on = ${on}`)
       const before = await snap(tx)
       let result: unknown = null
       let error: unknown = null

@@ -47,21 +47,23 @@ hand-back becomes a 500, never a second booking (as courier_book.rs already did)
 
 | Case | Before | After |
 |---|---|---|
-| `bulkBook`, one courier, nothing picked (`bulkCreateShipments`) | Rust | Rust (unchanged) |
+| `bulkBook`, one courier, nothing picked, app off (`bulkCreateShipments`) | Rust | Rust (unchanged) |
 | `bulkBook` with a courier picked per order (the drawer), one or several couriers | TS | **Rust** |
+| ... with the Delivery options app on (the pick wins over the route saved at checkout) | TS | **Rust** |
+| ... one courier and only the pick, app on (TS skips its shortcut) | TS | **Rust** |
 | ... with service and service name per order | TS | **Rust** |
-| ... with `perOrder` weight / box / payment / insurance / quoted charge / cash to collect | TS | **Rust** |
+| ... `perOrder` weight / box / payment / insurance / quoted charge / cash to collect | TS | **Rust** |
 | ... with a quoted parcel (`parcelIds`) | TS | **Rust** |
 | ... part of the parcel ships now (split first) | TS | **Rust** |
 | ... a cart split at checkout (`parcelsToBook`, several labels per order) | TS | **Rust** |
 | ... scanned serials, also per parcel (`serialsForParcel`) | TS | **Rust** |
 | ... a courier switched off / not installed, no courier on, no address | TS | **Rust** |
 | ... courier refusal (note + 24-hour mark), partial failures across orders | TS | **Rust** |
-| An order with no courier picked (rate comparison `compareCourierRates` + `chooseCourier`, or the Delivery options saved route `bookSavedRoute`) | TS | TS (hands back) |
-| One courier and only `courierOverrides` sent (TS takes `bulkCreateShipments`) | TS | TS (hands back) |
+| An order with no courier picked: rate comparison (`compareCourierRates` + `chooseCourier`) or the Delivery options saved route (`bookSavedRoute`) | TS | TS (hands back) |
+| One courier, only `courierOverrides`, app off (TS takes `bulkCreateShipments`) | TS | TS (hands back) |
 | An imported order (`takeOverImportedForBooking`) | TS | TS (hands back) |
-| An order without parcels yet, going abroad, or anything else Create shipment hands back | TS | TS (hands back, found in the dry run) |
-| Parcel going abroad (customs values), ShipGlobal, DHL Express, FedEx | TS | TS (unchanged; another helper) |
+| An order without parcels, going abroad, or anything else Create shipment hands back | TS | TS (hands back, dry run) |
+| Parcel going abroad (customs values), ShipGlobal, DHL Express, FedEx | TS | TS (another helper) |
 
 ## Proof (no real courier)
 
@@ -78,19 +80,22 @@ hand-back becomes a 500, never a second booking (as courier_book.rs already did)
   compares the requests byte for byte (booking clock masked; the item lists as sets, since TS
   reads the lines with no ORDER BY), the results as JSON text with key order (made ids numbered
   alike), and every row added, changed or deleted.
-- **19 scenarios**: 13 bulk answers compared row by row (two couriers; four orders with a refusal
+- **23 scenarios**: 15 bulk answers compared row by row (two couriers; four orders with a refusal
   second; Xpressbees refusal with service and name; switched off and not installed; service,
   weight, box, prepaid, quoted charge; split with cash to collect and the customer told; three
   split refusals; split then refusal; serials with one refused; cart split with per-parcel scans
   on RapidShyp; cart split with one parcel live and one held; live booking + held + no address;
-  a live Xpressbees booking asked again with RapidShyp picked, whose app
-  activity goes to Xpressbees),
-  1 thrown error (no courier on), 5 hand-backs that must send no courier request (no courier
-  picked, one courier and only the pick, third order has no parcels, an imported order, last
-  order abroad).
+  a live Xpressbees booking asked again with RapidShyp picked, whose app activity goes to
+  Xpressbees; Delivery options on with one courier and only the pick; Delivery options on with a
+  Delhivery route saved at checkout and Xpressbees picked), 1 thrown error (no courier on), 7
+  hand-backs that must send no courier request (no courier picked, one courier and only the pick,
+  the same with the app installed but no option on, a saved route with no courier picked, third
+  order has no parcels, an imported order, last order abroad). gen.ts checks after each setup
+  that TS itself sees the app on or off as the scenario says.
 - Mutation checks, each made the test fail: dropping the refusal note, skipping the dry run, a
   changed split note, walking the orders in the order sent, not splitting scans per parcel, the
-  live booking's app activity put on the picked courier.
+  live booking's app activity put on the picked courier, ignoring the app in the one-courier
+  shortcut, dropping the shortcut's "nothing else picked" test.
 
 ```
 API_RS_BOOK_TEST_DB=postgres://app:app@localhost:5432/commerce_bulk_book \

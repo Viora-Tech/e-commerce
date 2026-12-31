@@ -1611,7 +1611,7 @@ pub async fn shipments_bulk_book(ctx: &Ctx<'_>, i: super::In) -> R<V> {
         return Err(back("bulkBook: an imported order (taken over first)"));
     }
     if super::kit::installed(ctx).await?.iter().any(|a| a == "delivery-options") {
-        return Err(back("bulkBook: Delivery options app installed"));
+        return super::courier_bulk::bulk_book(ctx, i).await;
     }
     let providers = cc::providers(ctx, true).await?;
     // `loadOrderShippingContexts` (orders with an address): a checkout courier pick books per order.
@@ -1622,7 +1622,7 @@ pub async fn shipments_bulk_book(ctx: &Ctx<'_>, i: super::In) -> R<V> {
     )
     .await?;
     if !providers.is_empty() && (providers.len() != 1 || picked.is_some()) {
-        return Err(back("bulkBook: several couriers or a checkout pick (rate comparison not in api-rs)"));
+        return super::courier_bulk::bulk_book(ctx, i).await;
     }
     let asked = Asked { weight_grams: weight, dimensions, insured, ..Asked::default() };
     // Every hand-back is decided before the rate budget is spent and before any courier is asked.
