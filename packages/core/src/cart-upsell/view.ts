@@ -6,6 +6,7 @@ import { type CartView, getCart } from '../cart/cart'
 import type { StoreContext } from '../context'
 import type { DiscountRule } from '../discounts/evaluate'
 import { type DiscountShopper, resolveCartDiscount, withCollections } from '../discounts/resolve'
+import { markGiftLines } from './auto-gift'
 import {
   buildDrawerData,
   chooseUpsells,
@@ -155,7 +156,8 @@ export async function cartUpsellView(
     draft,
     upsellGap: gap,
   })
-  return sample ? { ...data, sample: true } : data
+  const marked = markGiftLines(config, data)
+  return sample ? { ...marked, sample: true } : marked
 }
 
 /**

@@ -117,6 +117,11 @@ export type DrawerLine = {
   available: number
   /** The product's variants for the inline switch (one or none: no switch). */
   variants: DrawerVariant[]
+  /**
+   * The free gift a reached tier put in (Automatic gift on): its tier's discount takes this one
+   * unit off, so the line says Free and always offers its variants.
+   */
+  gift?: true | undefined
 }
 
 export type DrawerUpsell = {

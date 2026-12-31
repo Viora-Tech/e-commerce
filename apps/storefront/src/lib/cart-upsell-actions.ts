@@ -14,6 +14,7 @@ import { ratingSummaries, reviewsState } from '@commerce/plugin-reviews/server'
 import { revalidatePath } from 'next/cache'
 import { addLineAction } from './cart-actions'
 import { readCartId } from './cart-cookie'
+import { syncAutoGift } from './cart-upsell-gift'
 import { requestCartDrawer } from './cart-upsell-request'
 import { currentCustomer } from './customer-session'
 import { editorSampleCart } from './editor-sample-cart'
@@ -41,13 +42,31 @@ export async function cartUpsellDrawerAction(): Promise<DrawerData | null> {
   const me = await currentCustomer(storeId)
   const sample = await editorSampleCart(storeId)
   const marketId = await requestMarketId()
+  const read = () => readDrawer(storeId, drawer, cartId, me?.email, sample, marketId)
+  const data = await read()
+  // Automatic gift: a reached gift tier's gift goes in (and a lost one's comes out), then the
+  // drawer is read again. Never for the preview link's draft or the theme editor's sample.
+  if (drawer.preview || sample || !cartId) return data
+  const synced = await syncAutoGift(drawer.config, data, (v) => cartUpsellAddAction(v, 'gift'))
+  return synced ? read() : data
+}
+
+/** The drawer data for a cart, with the upsell cards' stars. */
+async function readDrawer(
+  storeId: string,
+  drawer: NonNullable<Awaited<ReturnType<typeof requestCartDrawer>>>,
+  cartId: string | null,
+  email: string | undefined,
+  sample: Awaited<ReturnType<typeof editorSampleCart>>,
+  marketId: string | null,
+): Promise<DrawerData> {
   return inStore(storeId, async (tx) => {
     // The preview link's draft draws its bar from its own tiers (display only).
     const data = await cartUpsellView(
       { storeId, tx },
       drawer.config,
       cartId,
-      { email: me?.email },
+      { email },
       drawer.preview,
       sample,
       marketId,

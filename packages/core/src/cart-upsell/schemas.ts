@@ -134,6 +134,12 @@ const RewardsSchema = z
      */
     stacking: z.enum(['all', 'highest']).default('all'),
     showOnEmpty: z.boolean().default(true),
+    /**
+     * A reached gift tier's gift goes into the cart by itself (₹0, its variant switchable in the
+     * drawer) and comes out again when the cart drops below the tier: only a gift the drawer put
+     * in, and never again in that browser session once the shopper took it out. Off: "Add gift".
+     */
+    autoGift: z.boolean().default(false),
     doneText: text(160).default('Every reward unlocked'),
     tiers: z.array(TierSchema).max(MAX_REWARD_TIERS).default([]),
   })

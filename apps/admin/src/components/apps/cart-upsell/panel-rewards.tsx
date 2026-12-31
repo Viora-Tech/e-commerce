@@ -15,6 +15,7 @@ import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
 import SwitchRow from '@/components/fields/switch-row'
 import { cartUpsellContent } from '@/data/cart-upsell'
 import { cartUpsellExtrasContent } from '@/data/cart-upsell-extras'
+import { cartUpsellIdeasContent } from '@/data/cart-upsell-ideas'
 import { useCopy } from '@/hooks/use-copy'
 import EditorField from './editor-field'
 import type { ConfigPatch } from './editor-state'
@@ -35,6 +36,7 @@ export default function PanelRewards({ config, onChange }: PanelRewardsProps) {
   // Hooks
   const { rewards: copy } = useCopy(cartUpsellContent)
   const { stacking } = useCopy(cartUpsellExtrasContent)
+  const ideas = useCopy(cartUpsellIdeasContent)
 
   // Event handlers
   const handleRewards = (patch: Partial<Rewards>) =>
@@ -136,6 +138,14 @@ export default function PanelRewards({ config, onChange }: PanelRewardsProps) {
         checked={r.showOnEmpty}
         onChange={(on) => handleRewards({ showOnEmpty: on })}
       />
+      {r.tiers.some((t) => t.reward.kind === 'gift') ? (
+        <SwitchRow
+          label={ideas.autoGift.label}
+          description={ideas.autoGift.help}
+          checked={r.autoGift}
+          onChange={(on) => handleRewards({ autoGift: on })}
+        />
+      ) : null}
       <EditorField id="cu-done" label={copy.doneText}>
         <Input
           id="cu-done"
