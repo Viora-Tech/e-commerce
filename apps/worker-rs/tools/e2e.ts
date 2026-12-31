@@ -101,7 +101,8 @@ check((await shared.getJobCounts('completed')).completed === 0, 'nothing ran on 
 await shared.close()
 await rustQ.close()
 await wipe(P)
-psql('postgres', `drop database if exists ${DB} with (force);`)
+// The database stays until the end: `worker-rs run` checks its login (row-level security) at
+// start, so the heartbeat run below needs it too.
 
 const sortKeys = (v: unknown): unknown =>
   Array.isArray(v)
@@ -170,6 +171,7 @@ const b = JSON.stringify(rsBeat)
 check(a === b, `heartbeat job TS vs Rust identical${a === b ? '' : `\n  TS   ${a}\n  Rust ${b}`}`)
 console.log(`  heartbeat job: ${a}`)
 
+psql('postgres', `drop database if exists ${DB} with (force);`)
 conn.disconnect()
 if (failures.length) {
   console.log(`e2e: ${failures.length} failed`)
