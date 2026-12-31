@@ -619,7 +619,7 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     let client = st.pool.get().await?;
     let tx = Tx::begin(&client, req.store, req.catalog).await?;
     let mut visit = None;
-    let out = render_in(&tx, &client, &st.pool, req, kind, template_key, market, force, &mut ignored, started, &mut visit).await;
+    let out = render_in(&tx, &client, &st.pool, &st.secret, req, kind, template_key, market, force, &mut ignored, started, &mut visit).await;
     tx.end().await;
     // A deal's A/B test visit, noted only when this page goes out (Next's `after()`).
     if let (Ok(Ok(_)), Some(v)) = (&out, visit) {
@@ -668,11 +668,18 @@ async fn note_deal_visit(pool: deadpool_postgres::Pool, store: Uuid, v: main_pro
     }
 }
 
+/// `decryptCustomerPhone(value, SETTINGS_SECRET)` for an encrypted `customer.phone`: the number,
+/// or None when no key (this secret or `SETTINGS_SECRET_PREVIOUS`) opens it, as TypeScript reads it.
+fn phone_decryptor(secret: &str) -> impl Fn(&str) -> Option<String> + Send + Sync + '_ {
+    move |blob| crate::webhooks_pay::secrets::decrypt(blob, secret, &[]).ok()
+}
+
 #[allow(clippy::too_many_arguments)]
 async fn render_in(
     tx: &Tx<'_>,
     client: &deadpool_postgres::Client,
     pool: &deadpool_postgres::Pool,
+    secret: &str,
     req: &PageRequest<'_>,
     kind: Kind,
     template_key: &'static str,
@@ -784,11 +791,14 @@ async fn render_in(
     let host = header_str(req.headers, "host").unwrap_or("");
     let cart_id = cookie(req.headers, CART_COOKIE).and_then(|v| Uuid::parse_str(v).ok());
     let token = header_str(req.headers, "cookie").and_then(customer::token_from_cookie);
+    // Every phone checkout saves is encrypted: without a decryptor a signed-in shopper's page
+    // was an error (500), which Next counts against the Rust breaker.
+    let decrypt_phone = phone_decryptor(secret);
     let (shop, cart_data, collections, shopper) = tokio::try_join!(
         source::shop(tx, host, req.origin, &shop_currency),
         cart::cart(tx, cart_id, pricing.as_ref()),
         collection_list(tx),
-        customer::load(tx, token.as_deref(), pricing.as_ref(), None),
+        customer::load(tx, token.as_deref(), pricing.as_ref(), Some(&decrypt_phone as customer::PhoneDecrypt)),
     )?;
     let cache = Arc::new(DataCache::new(collections, pricing.clone()));
     let set = Arc::new(LazySettingData::new(cache.clone() as Arc<dyn LazyData>));
@@ -1688,6 +1698,18 @@ pub fn prop_key(id: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// Encrypted shopper phones open with the store's secret (TS `encryptSecret` blobs), and a
+    /// secret that does not fit reads as no phone instead of an error.
+    #[test]
+    fn phone_decryptor_reads_ts_blobs() {
+        let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!("../../../tools/actions_parity/secret-cases.json")).unwrap();
+        let c = cases.iter().find(|c| c["previous"].as_array().is_some_and(|p| p.is_empty()) && c["plain"].is_string()).expect("a case without previous secrets");
+        let blob = c["blob"].as_str().unwrap();
+        assert_eq!(super::phone_decryptor(c["secret"].as_str().unwrap())(blob).as_deref(), c["plain"].as_str());
+        assert_eq!(super::phone_decryptor("not-the-secret")(blob), None);
+        assert_eq!(super::phone_decryptor("")(blob), None);
+    }
+
     use super::*;
 
     #[test]
