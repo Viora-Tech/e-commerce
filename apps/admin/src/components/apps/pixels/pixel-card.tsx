@@ -175,7 +175,9 @@ export default function PixelCard({ pixel, onChanged }: PixelCardProps) {
         </div>
         <div className="flex flex-col gap-1">
           <dt className="text-eyebrow text-muted-foreground">{c.testCode}</dt>
-          <dd>{pixel.testEventCode || c.testCodeNone}</dd>
+          <dd className={pixel.testEventCode ? 'font-mono' : undefined}>
+            {pixel.testEventCode || c.testCodeNone}
+          </dd>
         </div>
       </dl>
       <fieldset className="flex flex-col gap-2">

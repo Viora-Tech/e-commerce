@@ -102,7 +102,7 @@ export default function InvoiceLinesCard({ snapshot: s }: InvoiceLinesCardProps)
                 <TableCell className={CELL}>
                   <span className="block max-w-[22rem] truncate">{l.description}</span>
                   {l.sku ? (
-                    <span className="block text-caption text-muted-foreground">
+                    <span className="block font-mono text-caption text-muted-foreground">
                       {copy.sku(l.sku)}
                     </span>
                   ) : null}

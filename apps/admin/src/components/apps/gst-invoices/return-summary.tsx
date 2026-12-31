@@ -114,7 +114,7 @@ export default function ReturnSummary({ gst, period }: ReturnSummaryProps) {
     <div className="flex flex-col gap-4">
       <p className="text-caption text-muted-foreground">
         {summary.legalName ? `${summary.legalName} · ` : ''}
-        {summary.gstin} ·{' '}
+        <span className="font-mono">{summary.gstin}</span> ·{' '}
         {summary.filedAt ? copy.filedOn(formatDate(summary.filedAt, locale)) : copy.notFiled}
       </p>
       <ReturnWarnings warnings={summary.warnings} />

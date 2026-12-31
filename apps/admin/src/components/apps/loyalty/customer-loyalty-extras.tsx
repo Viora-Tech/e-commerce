@@ -125,7 +125,11 @@ export default function CustomerLoyaltyExtras({ customerId }: CustomerLoyaltyExt
                   <span className="min-w-0">
                     <span className="block truncate text-body text-foreground">{r.title}</span>
                     <span className="block text-caption text-muted-foreground">
-                      {r.code ? `${r.code} · ` : ''}
+                      {r.code ? (
+                        <>
+                          <span className="font-mono">{r.code}</span> ·{' '}
+                        </>
+                      ) : null}
                       {copy.points(r.points)} · {formatDay(r.createdAt, new Date(), locale)}
                       {copy.via[r.via] ? ` · ${copy.via[r.via]}` : ''}
                     </span>
