@@ -1,0 +1,1590 @@
+{
+ "store": "01a291d0-7db4-7741-8351-91fff6736828",
+ "order": "01a291d0-8f59-70a5-b4fc-0d8db306a541",
+ "scenarios": [
+  {
+   "name": "the parcel's real issued invoice",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": "INV/26-27/0002",
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     299900
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1199800
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "the parcel's real issued invoice, booked as the whole order",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'"
+   ],
+   "parcel": null,
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": "INV/26-27/0002",
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     299900
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1199800
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "rupees, no invoice, the order parcel",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     299900
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1199800
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "rupees, no invoice, no parcel",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'"
+   ],
+   "parcel": null,
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     299900
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1199800
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "rupees, a discount and delivery",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set total_paise = 1519700, shipping_paise = 30000, discount_paise = 15000, payment_adjustment_paise = 4900 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     296900
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1187800
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "rupees, a prepaid discount (negative fee)",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set total_paise = 1474700, shipping_paise = 0, discount_paise = 10000, payment_adjustment_paise = -15000 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     294901
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1179799
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "rupees, two GST rates",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set gst_rate_percent = 5 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set gst_rate_percent = 12 where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'",
+    "update \"order\" set total_paise = 1509700, shipping_paise = 20000, discount_paise = 7777, payment_adjustment_paise = 0 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     298345
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1193578
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "rupees, one line rated, the store rate for the other",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set gst_rate_percent = 28 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update \"order\" set total_paise = 1498701, shipping_paise = 0, discount_paise = 999, payment_adjustment_paise = 0 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'"
+   ],
+   "parcel": null,
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     299700
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1199001
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "rupees, the parcel has its own money",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update fulfillment_order set total_paise = 1400000, shipping_paise = 5000, discount_paise = 105000, adjustment_paise = null where id = '01a2992a-fed8-73a8-a386-a553e33d8bc5'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     278963
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1116037
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "rupees, two parcels, the second booked",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values ('01a29999-0000-7000-8000-000000000002', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'ae7abfbd-d154-4452-a9e2-223b67059660', 2, 'open')",
+    "delete from fulfillment_order_line where id = '01a2992a-fedb-70ee-bec5-5a80e1affc66'",
+    "insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity) values ('01a29999-0000-7000-8000-0000000000a2', '01a291d0-7db4-7741-8351-91fff6736828', '01a29999-0000-7000-8000-000000000002', '01a291d0-8f5c-7244-9cd5-a58bac614a7b', 1)",
+    "update \"order\" set total_paise = 1534700, shipping_paise = 30000, discount_paise = 0, payment_adjustment_paise = 4900 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'"
+   ],
+   "parcel": "01a29999-0000-7000-8000-000000000002",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     299900
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "rupees, two parcels, the first booked",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values ('01a29999-0000-7000-8000-000000000002', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'ae7abfbd-d154-4452-a9e2-223b67059660', 2, 'open')",
+    "delete from fulfillment_order_line where id = '01a2992a-fedb-70ee-bec5-5a80e1affc66'",
+    "insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity) values ('01a29999-0000-7000-8000-0000000000a2', '01a291d0-7db4-7741-8351-91fff6736828', '01a29999-0000-7000-8000-000000000002', '01a291d0-8f5c-7244-9cd5-a58bac614a7b', 1)",
+    "update \"order\" set total_paise = 1534700, shipping_paise = 30000, discount_paise = 3333, payment_adjustment_paise = 4900 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1197134
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "rupees, two parcels, one with its own money",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values ('01a29999-0000-7000-8000-000000000002', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'ae7abfbd-d154-4452-a9e2-223b67059660', 2, 'open')",
+    "delete from fulfillment_order_line where id = '01a2992a-fedb-70ee-bec5-5a80e1affc66'",
+    "insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity) values ('01a29999-0000-7000-8000-0000000000a2', '01a291d0-7db4-7741-8351-91fff6736828', '01a29999-0000-7000-8000-000000000002', '01a291d0-8f5c-7244-9cd5-a58bac614a7b', 1)",
+    "update fulfillment_order set total_paise = 250000, shipping_paise = 1000, discount_paise = null, adjustment_paise = null where id = '01a29999-0000-7000-8000-000000000002'"
+   ],
+   "parcel": "01a29999-0000-7000-8000-000000000002",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     249000
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "rupees, part of a line booked",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set total_paise = 1500000, shipping_paise = 0, discount_paise = 4600, payment_adjustment_paise = 4900 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 1
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     598060
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "rupees, a booked line not in the parcel",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values ('01a29999-0000-7000-8000-000000000002', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'ae7abfbd-d154-4452-a9e2-223b67059660', 2, 'open')",
+    "delete from fulfillment_order_line where id = '01a2992a-fedb-70ee-bec5-5a80e1affc66'",
+    "insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity) values ('01a29999-0000-7000-8000-0000000000a2', '01a291d0-7db4-7741-8351-91fff6736828', '01a29999-0000-7000-8000-000000000002', '01a291d0-8f5c-7244-9cd5-a58bac614a7b', 1)"
+   ],
+   "parcel": "01a29999-0000-7000-8000-000000000002",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 1
+    }
+   ],
+   "invoice": null,
+   "values": [],
+   "error": null
+  },
+  {
+   "name": "free replacement: nothing to declare",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set unit_price_paise = 0 where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set total_paise = 0, shipping_paise = 0, discount_paise = 0, payment_adjustment_paise = 0 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [],
+   "error": null
+  },
+  {
+   "name": "issued invoice for the order, every line",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', null, 'tax_invoice', 'VI/EXP/26-27/001', 'issued', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":280000},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a23c356d2e76\",\"quantity\":2,\"totalPaise\":1150001},{\"charge\":\"shipping\",\"totalPaise\":7000}]}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-21T10:00:00Z')"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": "VI/EXP/26-27/001",
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     280000
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1150001
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "issued invoice, a line in two rows, part booked",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', null, 'tax_invoice', 'VI/EXP/26-27/001', 'issued', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a23c356d2e76\",\"quantity\":1,\"totalPaise\":500001},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a23c356d2e76\",\"quantity\":2,\"totalPaise\":1000000}]}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-21T10:00:00Z')"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": "VI/EXP/26-27/001",
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1000001
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "issued invoice missing a line: worked out again",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', null, 'tax_invoice', 'VI/EXP/26-27/001', 'issued', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":280000}]}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-21T10:00:00Z')"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": "VI/EXP/26-27/001",
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     299900
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1199800
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "issued invoice of another parcel, and an older one of the order",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values ('01a29999-0000-7000-8000-000000000002', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'ae7abfbd-d154-4452-a9e2-223b67059660', 2, 'open')",
+    "delete from fulfillment_order_line where id = '01a2992a-fedb-70ee-bec5-5a80e1affc66'",
+    "insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity) values ('01a29999-0000-7000-8000-0000000000a2', '01a291d0-7db4-7741-8351-91fff6736828', '01a29999-0000-7000-8000-000000000002', '01a291d0-8f5c-7244-9cd5-a58bac614a7b', 1)",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', '01a29999-0000-7000-8000-000000000002', 'tax_invoice', 'VI/EXP/26-27/001', 'issued', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":111100}]}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-25T10:00:00Z')",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c2', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', null, 'tax_invoice', 'VI/EXP/26-27/002', 'issued', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":222200},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a23c356d2e76\",\"quantity\":2,\"totalPaise\":333300}]}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-21T10:00:00Z')"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": "VI/EXP/26-27/001",
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1199800
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "issued invoice of the parcel wins",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values ('01a29999-0000-7000-8000-000000000002', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'ae7abfbd-d154-4452-a9e2-223b67059660', 2, 'open')",
+    "delete from fulfillment_order_line where id = '01a2992a-fedb-70ee-bec5-5a80e1affc66'",
+    "insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity) values ('01a29999-0000-7000-8000-0000000000a2', '01a291d0-7db4-7741-8351-91fff6736828', '01a29999-0000-7000-8000-000000000002', '01a291d0-8f5c-7244-9cd5-a58bac614a7b', 1)",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', '01a29999-0000-7000-8000-000000000002', 'tax_invoice', 'VI/EXP/26-27/001', 'issued', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":111100}]}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-20T10:00:00Z')",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c2', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', null, 'tax_invoice', 'VI/EXP/26-27/002', 'issued', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":222200}]}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-26T10:00:00Z')"
+   ],
+   "parcel": "01a29999-0000-7000-8000-000000000002",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    }
+   ],
+   "invoice": "VI/EXP/26-27/001",
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     111100
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "only a cancelled invoice, a draft and a credit note",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', null, 'tax_invoice', 'VI/EXP/26-27/001', 'cancelled', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":1},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a23c356d2e76\",\"quantity\":2,\"totalPaise\":1}]}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-21T10:00:00Z')",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c2', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', null, 'tax_invoice', null, 'issued', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":2},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a23c356d2e76\",\"quantity\":2,\"totalPaise\":2}]}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-22T10:00:00Z')",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c3', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', null, 'credit_note', 'VI/EXP/26-27/003', 'issued', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":3},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a23c356d2e76\",\"quantity\":2,\"totalPaise\":3}]}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-23T10:00:00Z')"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     299900
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1199800
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "issued invoice in the customer currency",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', null, 'tax_invoice', 'VI/EXP/26-27/001', 'issued', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":999}],\"totals\":{\"totalPaise\":1504600},\"inCurrency\":{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":2650},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a23c356d2e76\",\"quantity\":2,\"totalPaise\":10651},{\"charge\":\"shipping\",\"totalPaise\":1}],\"totals\":{\"totalPaise\":13302}}}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-21T10:00:00Z')"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": "VI/EXP/26-27/001",
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     299744
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1204743
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "issued invoice in another currency with no totals: worked out again",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', null, 'tax_invoice', 'VI/EXP/26-27/001', 'issued', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":999},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a23c356d2e76\",\"quantity\":2,\"totalPaise\":999}],\"totals\":{\"totalPaise\":0},\"inCurrency\":{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":2650},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a23c356d2e76\",\"quantity\":2,\"totalPaise\":10651}],\"totals\":{\"totalPaise\":13302}}}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-21T10:00:00Z')"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": "VI/EXP/26-27/001",
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     299900
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1199800
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "issued invoice whose goods come to nothing",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', null, 'tax_invoice', 'VI/EXP/26-27/001', 'issued', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":0},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a23c356d2e76\",\"quantity\":2,\"totalPaise\":0}]}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-21T10:00:00Z')"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": "VI/EXP/26-27/001",
+   "values": [],
+   "error": null
+  },
+  {
+   "name": "issued invoice with odd rows (no id, text numbers, upper-case id)",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', null, 'tax_invoice', 'VI/EXP/26-27/001', 'issued', '{\"lines\":[{\"quantity\":1,\"totalPaise\":5},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":\"1\",\"totalPaise\":280000},\"text\",{\"orderLineId\":\"01A291D0-8F5C-7244-9CD5-A58BAC614A7B\",\"quantity\":1,\"totalPaise\":7},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":1,\"totalPaise\":290000},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a23c356d2e76\",\"quantity\":2,\"totalPaise\":1100000,\"charge\":false}]}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-21T10:00:00Z')"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": "VI/EXP/26-27/001",
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     290000
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1100000
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "issued invoice with a quantity of zero",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into invoice (id, store_id, order_id, fulfillment_order_id, kind, number, status, snapshot, buyer_name, taxable_paise, cgst_paise, sgst_paise, igst_paise, total_paise, created_at) values ('01a29999-0000-7000-8000-0000000000c1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', null, 'tax_invoice', 'VI/EXP/26-27/001', 'issued', '{\"lines\":[{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a58bac614a7b\",\"quantity\":0,\"totalPaise\":280000},{\"orderLineId\":\"01a291d0-8f5c-7244-9cd5-a23c356d2e76\",\"quantity\":2,\"totalPaise\":1100000}]}'::jsonb, 'Parity Buyer', 0, 0, 0, 0, 0, '2026-12-21T10:00:00Z')"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": "VI/EXP/26-27/001",
+   "values": [],
+   "error": null
+  },
+  {
+   "name": "paid in pounds before 22 Dec, settled",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'GBP', 13299, 1490000, false, false)"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     296980
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1188120
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "paid in pounds before 22 Dec, not settled yet",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'GBP', 13299, null, false, false)"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     299900
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1199800
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "paid in pounds, delivery takes the difference",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set total_paise = 1534700, shipping_paise = 30000, discount_paise = 0, payment_adjustment_paise = 4900 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1534700, 'GBP', 13500, 1560000, false, false)"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     299900
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1199800
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "paid in pounds, less came in than the goods",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set total_paise = 1534700, shipping_paise = 30000, discount_paise = 0, payment_adjustment_paise = 4900 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1534700, 'GBP', 13500, 1200000, false, false)"
+   ],
+   "parcel": null,
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     239968
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     960032
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "paid in pounds and a rupee gift card",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1404600, 'GBP', 13299, 1390000, false, false)",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b2', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'gift_card', '01a29999-0000-7000-8000-0000000000b2', 'captured', 100000, 'INR', null, null, false, false)"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     296980
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1188120
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "pounds, flagged to give back",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'GBP', 13299, 1490000, true, false)"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     299900
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1199800
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, pounds, as placed",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'GBP', 13299, 1490000, false, false)",
+    "update \"order\" set presentment_currency = 'gbp', presentment_total_minor = 13299, presentment_shipping_minor = null, presentment_discount_minor = null where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set presentment_unit_price_minor = 2650 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set presentment_unit_price_minor = 5300 where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     297574
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1187608
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, pounds, as placed, no parcel",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'GBP', 13299, 1490000, false, false)",
+    "update \"order\" set presentment_currency = 'GBP', presentment_total_minor = 13299, presentment_shipping_minor = null, presentment_discount_minor = null where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set presentment_unit_price_minor = 2650 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set presentment_unit_price_minor = 5300 where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'"
+   ],
+   "parcel": null,
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     297574
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1187608
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, pounds, edited since (other total)",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'GBP', 13299, 1490000, false, false)",
+    "update \"order\" set presentment_currency = 'GBP', presentment_total_minor = 13000, presentment_shipping_minor = null, presentment_discount_minor = null where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set presentment_unit_price_minor = 2650 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set presentment_unit_price_minor = 5300 where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     297126
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1188056
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, pounds, a price not shown",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'GBP', 13299, 1490000, false, false)",
+    "update \"order\" set presentment_currency = 'GBP', presentment_total_minor = 13299, presentment_shipping_minor = null, presentment_discount_minor = null where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set presentment_unit_price_minor = 2650 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set presentment_unit_price_minor = null where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     297126
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1188056
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, pounds, delivery and discount shown",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set total_paise = 1519700, shipping_paise = 30000, discount_paise = 15000, payment_adjustment_paise = 4900 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1519700, 'GBP', 13450, 1500000, false, false)",
+    "update \"order\" set presentment_currency = 'GBP', presentment_total_minor = 13450, presentment_shipping_minor = 265, presentment_discount_minor = 133 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set presentment_unit_price_minor = 2650 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set presentment_unit_price_minor = 5300 where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     292509
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1170257
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, pounds, rounding onto the goods (no delivery)",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set total_paise = 1499700, shipping_paise = 0, discount_paise = 0, payment_adjustment_paise = 0 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1499700, 'GBP', 13260, 1480000, false, false)",
+    "update \"order\" set presentment_currency = 'GBP', presentment_total_minor = 13260, presentment_shipping_minor = null, presentment_discount_minor = null where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set presentment_unit_price_minor = 2649 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set presentment_unit_price_minor = 5299 where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     297116
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1182884
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, pounds, two parcels",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values ('01a29999-0000-7000-8000-000000000002', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'ae7abfbd-d154-4452-a9e2-223b67059660', 2, 'open')",
+    "delete from fulfillment_order_line where id = '01a2992a-fedb-70ee-bec5-5a80e1affc66'",
+    "insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity) values ('01a29999-0000-7000-8000-0000000000a2', '01a291d0-7db4-7741-8351-91fff6736828', '01a29999-0000-7000-8000-000000000002', '01a291d0-8f5c-7244-9cd5-a58bac614a7b', 1)",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set total_paise = 1534700, shipping_paise = 30000, discount_paise = 0, payment_adjustment_paise = 4900 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1534700, 'GBP', 13560, 1520000, false, false)",
+    "update \"order\" set presentment_currency = 'GBP', presentment_total_minor = 13560, presentment_shipping_minor = 265, presentment_discount_minor = null where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set presentment_unit_price_minor = 2650 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set presentment_unit_price_minor = 5300 where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'"
+   ],
+   "parcel": "01a29999-0000-7000-8000-000000000002",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     296992
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, pounds, two parcels, the first, part booked",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into fulfillment_order (id, store_id, order_id, location_id, position, status) values ('01a29999-0000-7000-8000-000000000002', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'ae7abfbd-d154-4452-a9e2-223b67059660', 2, 'open')",
+    "delete from fulfillment_order_line where id = '01a2992a-fedb-70ee-bec5-5a80e1affc66'",
+    "insert into fulfillment_order_line (id, store_id, fulfillment_order_id, order_line_id, quantity) values ('01a29999-0000-7000-8000-0000000000a2', '01a291d0-7db4-7741-8351-91fff6736828', '01a29999-0000-7000-8000-000000000002', '01a291d0-8f5c-7244-9cd5-a58bac614a7b', 1)",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set total_paise = 1534700, shipping_paise = 30000, discount_paise = 2000, payment_adjustment_paise = 6900 where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1534700, 'GBP', 13560, null, false, false)",
+    "update \"order\" set presentment_currency = 'GBP', presentment_total_minor = 13560, presentment_shipping_minor = 265, presentment_discount_minor = null where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set presentment_unit_price_minor = 2650 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set presentment_unit_price_minor = 5300 where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 1
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     599035
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, yen",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'JPY', 27003, 1490000, false, false)",
+    "update \"order\" set presentment_currency = 'JPY', presentment_total_minor = 27003, presentment_shipping_minor = null, presentment_discount_minor = null where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set presentment_unit_price_minor = 5400 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set presentment_unit_price_minor = 10780 where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     297029
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1188115
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, dinars",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'KWD', 55123, 1490000, false, false)"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     296984
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1188151
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, a currency we do not format",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'XYZ', 13299, 1490000, false, false)"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     296980
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1188120
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, two foreign payments",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1000000, 'GBP', 8800, 990000, false, true)",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b2', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b2', 'captured', 504600, 'GBP', 4499, 500000, false, true)"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     297126
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1188056
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, paid less than the order",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1404600, 'GBP', 13299, 1490000, false, false)"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     318194
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1272986
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, the amounts do not add up",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'GBP', 13299, 1490000, false, false)",
+    "update \"order\" set presentment_currency = 'GBP', presentment_total_minor = 13299, presentment_shipping_minor = null, presentment_discount_minor = null where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set presentment_unit_price_minor = 9650 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set presentment_unit_price_minor = 1300 where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     297126
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1188056
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, pounds, delivered in India",
+   "setup": [
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'GBP', 13299, 1490000, false, false)"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     296980
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1188120
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "after 22 Dec, pounds, a refunded payment counts",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'refunded', 1504600, 'GBP', 13299, 1490000, false, false)",
+    "update \"order\" set presentment_currency = 'GBP', presentment_total_minor = 13299, presentment_shipping_minor = null, presentment_discount_minor = null where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set presentment_unit_price_minor = 2650 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set presentment_unit_price_minor = 5300 where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     297574
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1187608
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "just before 22 Dec IST, pounds",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-21T18:29:59.999Z' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'GBP', 13299, 1490000, false, false)",
+    "update \"order\" set presentment_currency = 'GBP', presentment_total_minor = 13299, presentment_shipping_minor = null, presentment_discount_minor = null where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set presentment_unit_price_minor = 2650 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set presentment_unit_price_minor = 5300 where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     296980
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1188120
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "exactly 22 Dec 00:00 IST, pounds",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-21T18:30:00.000Z' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'GBP', 13299, 1490000, false, false)",
+    "update \"order\" set presentment_currency = 'GBP', presentment_total_minor = 13299, presentment_shipping_minor = null, presentment_discount_minor = null where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update order_line set presentment_unit_price_minor = 2650 where id = '01a291d0-8f5c-7244-9cd5-a58bac614a7b'",
+    "update order_line set presentment_unit_price_minor = 5300 where id = '01a291d0-8f5c-7244-9cd5-a23c356d2e76'"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     297574
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1187608
+    ]
+   ],
+   "error": null
+  },
+  {
+   "name": "pounds, an amount in pounds missing",
+   "setup": [
+    "update address set country = 'GB', state_code = 'LND', pincode = 'SW1A 1AA' where id = '01a291d0-8f57-7517-9074-84f7985de3e9'",
+    "update invoice set status = 'cancelled' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update payment set status = 'failed' where order_id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "update \"order\" set placed_at = '2026-12-23T10:00:00+05:30' where id = '01a291d0-8f59-70a5-b4fc-0d8db306a541'",
+    "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, currency, amount_minor, settled_base_paise, refund_needed, multi_capture) values ('01a29999-0000-7000-8000-0000000000b1', '01a291d0-7db4-7741-8351-91fff6736828', '01a291d0-8f59-70a5-b4fc-0d8db306a541', 'stripe', '01a29999-0000-7000-8000-0000000000b1', 'captured', 1504600, 'GBP', null, 1490000, false, false)"
+   ],
+   "parcel": "01a2992a-fed8-73a8-a386-a553e33d8bc5",
+   "booked": [
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     "quantity": 1
+    },
+    {
+     "id": "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     "quantity": 2
+    }
+   ],
+   "invoice": null,
+   "values": [
+    [
+     "01a291d0-8f5c-7244-9cd5-a58bac614a7b",
+     296980
+    ],
+    [
+     "01a291d0-8f5c-7244-9cd5-a23c356d2e76",
+     1188120
+    ]
+   ],
+   "error": null
+  }
+ ]
+}

@@ -823,8 +823,9 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
         return Err(Stop::Plain("This order has nothing that needs shipping.".into()));
     }
     let country: String = to.get(6);
-    if !is_domestic(&country) {
-        return Err(back("createShipment: a parcel going abroad (customs values not in api-rs)").into());
+    let abroad = !is_domestic(&country);
+    if abroad && !super::courier_abroad::books_abroad(provider.id()) {
+        return Err(back(format!("createShipment: a parcel going abroad with {} (not proven in api-rs)", provider.id())).into());
     }
     // The Delivery options app's route (`deliveryForParcel`): what the shopper paid for, for the
     // order's only parcel.
@@ -991,13 +992,15 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     if pushed.is_some() {
         return Err(back("createShipment: an order pushed to this courier earlier (books that one)").into());
     }
-    let invoice: Option<String> = query_opt_c(
-        ctx,
-        r#"select number from invoice where order_id = $1 and kind = 'tax_invoice' and status = 'issued' and number is not null order by (fulfillment_order_id is not distinct from $2) desc, created_at desc limit 1"#,
-        &[&order, &parcel_id],
-    )
-    .await?
-    .map(|r| r.get(0));
+    let issued = super::courier_abroad::issued_invoice(ctx, order, parcel_id).await?;
+    // Abroad, customs is told what the GST invoice says the goods sold for (`customsValues`).
+    let declared = if abroad {
+        let booked: Vec<(Uuid, i32)> = lines.iter().map(|l| (l.id, l.quantity)).collect();
+        super::courier_abroad::customs_values(ctx, order, parcel_id, issued.as_ref(), &booked).await?
+    } else {
+        std::collections::HashMap::new()
+    };
+    let invoice: Option<String> = issued.map(|i| i.number);
     // `courierShipmentNumber` (not reusing a pushed order) and `courierOrderRefsUsed`.
     let count: i64 = query_opt_c(ctx, r#"select count(*) from "shipment" where "shipment"."order_id" = $1"#, &[&order]).await?.map_or(0, |r| r.get(0));
     let held = query_opt_c(
@@ -1131,7 +1134,7 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     }
     let out_lines: Vec<Value> = lines
         .iter()
-        .map(|l| {
+        .map(|l| -> R<Value> {
             let mut x = Map::new();
             x.insert("title".into(), json!(line_title(&l.title, l.variant_title.as_deref())));
             x.insert("quantity".into(), json!(l.quantity));
@@ -1145,12 +1148,15 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
             if let Some(s) = l.sku.as_deref().filter(|s| !s.is_empty()) {
                 x.insert("sku".into(), json!(s));
             }
+            if let Some(v) = declared.get(&l.id) {
+                x.insert("customsPaise".into(), cc::js_num_value(*v).map_err(|_| back("createShipment: a customs value JSON would print differently"))?);
+            }
             if let Some(w) = l.weight.filter(|w| *w != 0) {
                 x.insert("unitWeightGrams".into(), json!(w));
             }
-            Value::Object(x)
+            Ok(Value::Object(x))
         })
-        .collect();
+        .collect::<R<Vec<Value>>>()?;
     m.insert("lines".into(), Value::Array(out_lines));
     m.insert("paymentMode".into(), json!(payment_mode));
     m.insert("codAmountPaise".into(), json!(cod_amount));
@@ -1470,7 +1476,14 @@ async fn pickup_at_booking(ctx: &Ctx<'_>, provider: &str, shipment: Uuid, place:
 /// `refusalNote` + `refusalWriter`: for a courier's refusal, the timeline line and (for "no
 /// tracking number") the 24-hour mark, as after-rollback work. `tried`: the caller's own service.
 async fn keep_refusal(ctx: &Ctx<'_>, order: Uuid, err: &CourierErr, tried: &Asked) -> R<()> {
-    let CourierErr::Courier { provider, message, status, reason, .. } = err else { return Ok(()) };
+    after_rollback(refusal_work(ctx, order, err, tried).await?);
+    Ok(())
+}
+
+/// What `refusalWriter` writes for a courier's refusal (nothing for any other error): the bulk
+/// booking runs it in its own transaction, Create shipment after the rollback.
+pub(super) async fn refusal_work(ctx: &Ctx<'_>, order: Uuid, err: &CourierErr, tried: &Asked) -> R<Vec<Stmt>> {
+    let CourierErr::Courier { provider, message, status, reason, .. } = err else { return Ok(vec![]) };
     let (label, _) = cc::capabilities(ctx, provider).await?;
     let label = label.unwrap_or_else(|| provider.clone());
     let said = cc::describe_for_staff(err);
@@ -1508,8 +1521,7 @@ async fn keep_refusal(ctx: &Ctx<'_>, order: Uuid, err: &CourierErr, tried: &Aske
             ],
         });
     }
-    after_rollback(work);
-    Ok(())
+    Ok(work)
 }
 
 /// `createShipmentForOrder` for Create shipment (`bookShipment`): the shipment row, or the
@@ -1556,8 +1568,9 @@ pub(super) async fn create_for_order(ctx: &Ctx<'_>, provider: &dyn Courier, orde
 pub async fn shipments_bulk_book(ctx: &Ctx<'_>, i: super::In) -> R<V> {
     let input = i.raw().clone();
     let Value::Object(m) = &input else { return Err(back("bulkBook: input")) };
-    if let Some(k) = m.keys().find(|k| !matches!(k.as_str(), "orderIds" | "weightGrams" | "dimensionsCm" | "insured")) {
-        return Err(back(format!("bulkBook: {k} (rate comparison and per-order picks not in api-rs)")));
+    // Per-order picks (the bulk drawer's): courier_bulk.rs.
+    if m.keys().any(|k| !matches!(k.as_str(), "orderIds" | "weightGrams" | "dimensionsCm" | "insured")) {
+        return super::courier_bulk::bulk_book(ctx, i).await;
     }
     let ids_in = m.get("orderIds").and_then(Value::as_array).ok_or_else(|| back("bulkBook: orderIds"))?;
     if ids_in.is_empty() || ids_in.len() > 200 {
@@ -1598,7 +1611,7 @@ pub async fn shipments_bulk_book(ctx: &Ctx<'_>, i: super::In) -> R<V> {
         return Err(back("bulkBook: an imported order (taken over first)"));
     }
     if super::kit::installed(ctx).await?.iter().any(|a| a == "delivery-options") {
-        return Err(back("bulkBook: Delivery options app installed"));
+        return super::courier_bulk::bulk_book(ctx, i).await;
     }
     let providers = cc::providers(ctx, true).await?;
     // `loadOrderShippingContexts` (orders with an address): a checkout courier pick books per order.
@@ -1609,7 +1622,7 @@ pub async fn shipments_bulk_book(ctx: &Ctx<'_>, i: super::In) -> R<V> {
     )
     .await?;
     if !providers.is_empty() && (providers.len() != 1 || picked.is_some()) {
-        return Err(back("bulkBook: several couriers or a checkout pick (rate comparison not in api-rs)"));
+        return super::courier_bulk::bulk_book(ctx, i).await;
     }
     let asked = Asked { weight_grams: weight, dimensions, insured, ..Asked::default() };
     // Every hand-back is decided before the rate budget is spent and before any courier is asked.

@@ -20,6 +20,7 @@ mod deliver;
 mod secrets;
 mod order_notify;
 mod payment_settings;
+mod rls;
 
 use bull::{Job, JobError, Processor, Worker, WorkerOpts};
 use futures_util::FutureExt;
@@ -162,6 +163,14 @@ async fn main() -> anyhow::Result<()> {
         }
         "run" => {
             let ctx = Arc::new(jobs::Ctx::from_env().await?);
+            // Store jobs lean on row-level security: refuse to start on a login it does not hold.
+            let verdict = rls::check(&ctx.pool).await?;
+            if !verdict.held {
+                anyhow::bail!(
+                    "worker-rs: ERROR the DATABASE_URL login is not held by row-level security ({}): no job is taken. Use the `app` role.",
+                    verdict.detail
+                );
+            }
             let allow = jobs::allow_list(env("RUST_WORKER_JOBS").as_deref());
             println!("worker-rs: running sweeps {:?} from {SWEEPS_RS_QUEUE}", allow);
             let client = redis::Client::open(redis_url)?;

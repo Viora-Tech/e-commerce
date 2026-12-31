@@ -48,7 +48,7 @@ async fn primary(ctx: &Ctx<'_>) -> R<Option<Box<dyn cc::Courier>>> {
 
 /// `noteShipmentBooked` → `recordProviderActivity` → `recordAppActivity`: "Booked shipment for
 /// #1187" as the courier app's last activity (core couriers have no app row).
-async fn note_shipment_booked(ctx: &Ctx<'_>, provider: &str, order: Uuid) -> R<()> {
+pub(super) async fn note_shipment_booked(ctx: &Ctx<'_>, provider: &str, order: Uuid) -> R<()> {
     let Some(plugin) = SHIPPING.iter().find(|(p, _, _, _)| *p == provider).map(|(_, plugin, _, _)| *plugin) else {
         return Ok(());
     };

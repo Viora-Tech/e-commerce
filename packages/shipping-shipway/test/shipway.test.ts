@@ -511,6 +511,15 @@ describe('Shipway tracking', () => {
     })
     expect(unknown?.status).toBe('picked_up')
   })
+
+  it('keeps an unknown code with no scans as booked, not in transit (#2668)', () => {
+    const none = readTracking({
+      awb: 'X',
+      tracking_details: { shipment_status: 'XYZ', tracking_history: [] },
+    })
+    expect(none?.status).toBe('created')
+    expect(none?.events).toEqual([])
+  })
 })
 
 const webhookBody = JSON.stringify({

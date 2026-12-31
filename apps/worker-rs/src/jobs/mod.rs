@@ -44,6 +44,7 @@ pub mod unpaid_expiry;
 pub mod preorder_balance;
 pub mod billing_sweep;
 pub mod order_push;
+pub mod loyalty;
 
 /// `siteConfig.brand.name` (packages/config/src/site.ts).
 pub const BRAND_NAME: &str = "Koomerce";
@@ -71,7 +72,7 @@ impl Ctx {
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions", "rollouts-tick", "sender-email-verify", "shopify-token-sweep", "import-snapshot-cleanup", "member-daily-summary", "member-reports", "inbox-chat-emails", "whatsapp-app-sync", "shipping-tracker", "seo-weekly-email", "automations-tick", "bug-report-sync", "marketing-tick", "social-routines", "payment-fees", "refund-sync", "courier-charges", "unpaid-order-expiry", "preorder-balance", "billing-sweep", "order-push"]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions", "rollouts-tick", "sender-email-verify", "shopify-token-sweep", "import-snapshot-cleanup", "member-daily-summary", "member-reports", "inbox-chat-emails", "whatsapp-app-sync", "shipping-tracker", "seo-weekly-email", "automations-tick", "bug-report-sync", "marketing-tick", "social-routines", "payment-fees", "refund-sync", "courier-charges", "unpaid-order-expiry", "preorder-balance", "billing-sweep", "order-push", "loyalty-points"]
 }
 
 /// Queue workers (not sweeps) this build can take over; listed in `RUST_WORKER_JOBS` like sweeps.
@@ -124,6 +125,7 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         "preorder-balance" => preorder_balance::run(ctx).await,
         "billing-sweep" => billing_sweep::run(ctx).await,
         "order-push" => order_push::run(ctx).await,
+        "loyalty-points" => loyalty::run(ctx).await,
         // Its own queue in TS (`{outbox}-relay`, every 5 s and nudged by the apps), not a sweep:
         // runnable here with `once outbox-relay`, not listed in `names()`.
         "outbox-relay" => outbox_relay::run(ctx).await,

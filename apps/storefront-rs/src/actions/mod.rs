@@ -14,6 +14,7 @@
 //! - `POST /rs/actions/quantity-breaks/add`: `addBreakAction` (a tier, its gift and add-ons).
 //! - `POST /rs/actions/checkout/contact` and `checkout/gst`: see checkout/mod.rs.
 //! - `POST /rs/actions/theme/delivery`: `estimateDeliveryAction` (delivery_estimate.rs).
+//! - `POST /rs/actions/forms/<slug>/submit`: a built form's post (`submitCustomForm`, forms.rs).
 //!
 //! Adds read `wc_attr` / `wc_ref` / `wc_vid` and Buy it now / checkout-session carts (visitor.rs).
 //! Anything that needs a piece of Next not ported here answers `501` with
@@ -30,6 +31,7 @@ pub mod deals;
 pub mod delivery;
 pub mod delivery_estimate;
 pub mod discounts;
+pub mod forms;
 pub mod preorder;
 pub mod redis;
 pub mod segments;
@@ -194,8 +196,13 @@ pub async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>)
         Check::Direct => None,
         Check::Refused => return (text(StatusCode::FORBIDDEN, "text/plain", "Forbidden".into()), None),
     };
-    let body = match to_bytes(req.into_body(), MAX_BODY).await {
+    // A built form's post may carry a drawn signature and long answers (`forms.rs`); one too
+    // big for Rust (files) is Next's, never a 413.
+    let form_post = path[PREFIX.len()..].starts_with("forms/");
+    let limit = if form_post { forms::MAX_BODY } else { MAX_BODY };
+    let body = match to_bytes(req.into_body(), limit).await {
         Ok(b) => b,
+        Err(_) if form_post => return (fallback("forms:large"), forwarded),
         Err(_) => return (text(StatusCode::PAYLOAD_TOO_LARGE, "text/plain", "Too large".into()), forwarded),
     };
     // Its own task: a client hanging up never leaves a transaction open on a pooled connection.
@@ -236,6 +243,12 @@ pub async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>)
 async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<Response, AnyErr> {
     if let Some(r) = checkout::route(ctx, method.as_str(), action, body).await {
         return r;
+    }
+    // A form the merchant built (Next's `forms/<slug>/submit`, `forms.rs`).
+    if let Some(slug) = action.strip_prefix("forms/").and_then(|r| r.strip_suffix("/submit")) {
+        if method == Method::POST {
+            return forms::submit(ctx, slug, body).await;
+        }
     }
     match (method.as_str(), action) {
         ("POST", "discount/apply") => apply_discount(ctx, body).await,
