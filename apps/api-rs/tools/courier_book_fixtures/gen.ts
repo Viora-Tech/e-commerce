@@ -28,7 +28,9 @@ import type {
   CreateShipmentInput,
   ShippingProviderFactory,
 } from '../../../../packages/shipping/src/types'
+import { bluedartFactory } from '../../../../packages/shipping-bluedart/src/bluedart'
 import { delhiveryFactory } from '../../../../packages/shipping-delhivery/src/factory'
+import { dtdcFactory } from '../../../../packages/shipping-dtdc/src/dtdc'
 import { ekartFactory } from '../../../../packages/shipping-ekart/src/ekart'
 import { indiaPostFactory } from '../../../../packages/shipping-indiapost/src/india-post'
 import { rapidshypFactory } from '../../../../packages/shipping-rapidshyp/src/rapidshyp'
@@ -129,6 +131,40 @@ const configs: Record<string, Record<string, string>> = {
   'india-post-plain': {
     originPincode: '110001',
   },
+  // An account no other fixture uses: Blue Dart keeps its token per account, per process.
+  bluedart: {
+    clientId: 'book-client',
+    clientSecret: 'not-a-real-secret',
+    loginId: 'BOOKLOGIN',
+    licenceKey: 'not-a-real-licence',
+    customerCode: '099960',
+    originArea: 'del',
+    originPincode: '131028',
+    pickupAddress: 'Plot 4, Sector 7, Sonipat',
+    pickupPhone: '9999900000',
+  },
+  'bluedart-surface': {
+    clientId: 'book-client',
+    clientSecret: 'not-a-real-secret',
+    loginId: 'BOOKLOGIN',
+    licenceKey: 'not-a-real-licence',
+    customerCode: '099960',
+    originArea: 'DEL',
+    originPincode: '131028',
+    surfaceMode: 'true',
+    registerPickup: 'false',
+  },
+  dtdc: {
+    apiKey: 'dtdc-fake-key',
+    customerCode: 'GL1234',
+    originPincode: '131028',
+  },
+  'dtdc-service': {
+    apiKey: 'dtdc-fake-key',
+    customerCode: 'GL1234',
+    originPincode: '131028',
+    serviceType: 'PRIORITY',
+  },
 }
 
 const factories: Record<string, ShippingProviderFactory<unknown>> = {
@@ -140,6 +176,8 @@ const factories: Record<string, ShippingProviderFactory<unknown>> = {
   ekart: ekartFactory as ShippingProviderFactory<unknown>,
   shadowfax: shadowfaxFactory as ShippingProviderFactory<unknown>,
   'india-post': indiaPostFactory as ShippingProviderFactory<unknown>,
+  bluedart: bluedartFactory as ShippingProviderFactory<unknown>,
+  dtdc: dtdcFactory as ShippingProviderFactory<unknown>,
 }
 
 /** A booking as Create shipment builds it (courier_book.rs `prepare`): whole order, domestic. */
@@ -350,6 +388,45 @@ const cases: { name: string; courier: string; config?: string; input: CreateShip
     courier: 'india-post',
     input: input('Asha Rao'),
   },
+  // Blue Dart and DTDC (31 Dec): the label comes back as a PDF (`labelDocument`), which Create
+  // shipment stores; here its bytes are compared (base64).
+  { name: 'bluedart, plain', courier: 'bluedart', input: input('Asha Rao') },
+  {
+    name: 'bluedart, surface account, routed, cod, insured',
+    courier: 'bluedart',
+    config: 'bluedart-surface',
+    input: input('Asha Rao', {
+      serviceId: 'E',
+      serviceLabel: 'Blue Dart Surface',
+      paymentMode: 'cod',
+      codAmountPaise: 509700,
+      insured: true,
+    }),
+  },
+  { name: 'bluedart, label as bytes', courier: 'bluedart', input: input('Bytes Rao') },
+  { name: 'bluedart, no label', courier: 'bluedart', input: input('Nolabel Rao') },
+  { name: 'bluedart, IsError', courier: 'bluedart', input: input('Iserror Rao') },
+  { name: 'bluedart, origin area', courier: 'bluedart', input: input('Area Rao') },
+  { name: 'bluedart, no awb', courier: 'bluedart', input: input('Noawb Rao') },
+  { name: 'bluedart, down', courier: 'bluedart', input: input('Down Rao') },
+  { name: 'dtdc, plain', courier: 'dtdc', input: input('Asha Rao') },
+  {
+    name: 'dtdc, own service type, cod, insured',
+    courier: 'dtdc',
+    config: 'dtdc-service',
+    input: input('Asha Rao', {
+      serviceId: 'B2C PRIORITY',
+      serviceLabel: 'DTDC Priority',
+      paymentMode: 'cod',
+      codAmountPaise: 509700,
+      insured: true,
+    }),
+  },
+  { name: 'dtdc, label as json', courier: 'dtdc', input: input('Jsonlabel Rao') },
+  { name: 'dtdc, no label', courier: 'dtdc', input: input('Nolabel Rao') },
+  { name: 'dtdc, refused', courier: 'dtdc', input: input('Refuse Rao') },
+  { name: 'dtdc, refused without a reason', courier: 'dtdc', input: input('Noreason Rao') },
+  { name: 'dtdc, down', courier: 'dtdc', input: input('Down Rao') },
 ]
 
 const out = []
@@ -365,6 +442,16 @@ for (const c of cases) {
   let error: unknown = null
   try {
     result = await provider.createShipment(c.input)
+    // The label PDF as api-rs carries it (`{ contentType, bodyBase64 }`), bytes unchanged.
+    const doc = (result as { labelDocument?: { contentType: string; body: Uint8Array } })
+      .labelDocument
+    if (doc) {
+      const { body, ...rest } = doc
+      result = {
+        ...(result as object),
+        labelDocument: { ...rest, bodyBase64: Buffer.from(body).toString('base64') },
+      }
+    }
   } catch (e) {
     const err = e as Record<string, unknown> & Error
     error = {
@@ -413,7 +500,7 @@ fake.stop()
 /** What Create shipment reads off each provider before booking (`plainRowService`'s
  *  `PlainCourier`, the pickup name, `cancelSavedOrder`), as TS has it. */
 const facts = Object.entries(configs).map(([key, config]) => {
-  const courier = key in factories ? key : key.replace(/-(expired|plain)$/, '')
+  const courier = key in factories ? key : key.replace(/-(expired|plain|surface|service)$/, '')
   const factory = factories[courier] as ShippingProviderFactory<unknown>
   const made = factory.validateConfig(config)
   if (!made.ok) throw new Error(`config ${key}`)
@@ -493,7 +580,9 @@ const plain = [
     ruleDefault: null,
   },
   ...facts
-    .filter((f) => ['xpressbees', 'ekart', 'shadowfax', 'india-post'].includes(f.courier))
+    .filter((f) =>
+      ['xpressbees', 'ekart', 'shadowfax', 'india-post', 'bluedart', 'dtdc'].includes(f.courier),
+    )
     .filter((f, k, all) => all.findIndex((g) => g.courier === f.courier) === k)
     .flatMap((f) => {
       const provider = {
@@ -548,6 +637,9 @@ const insurance = [
   booked('shadowfax', 'Shadowfax', 'surface', 'Shadowfax Surface', null, 509700),
   booked('india-post', 'India Post', 'speed_post', 'India Post Speed Post', null, 509700),
   booked('india-post', 'India Post', null, null, null, 240000),
+  booked('bluedart', 'Blue Dart', 'E', 'Blue Dart Surface', null, 509700),
+  booked('bluedart', 'Blue Dart', null, null, null, 2899900),
+  booked('dtdc', 'DTDC', 'B2C PRIORITY', 'DTDC Priority', null, 509700),
 ].map((r) => {
   const protect = parcelProtect(glass as never, DEFAULT_PROTECT_CARD)
   const found = rowInsurance(

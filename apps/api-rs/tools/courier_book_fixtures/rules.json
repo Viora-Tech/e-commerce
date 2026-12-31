@@ -538,6 +538,154 @@
     "speed": "surface"
    },
    "answer": null
+  },
+  {
+   "provider": {
+    "id": "bluedart",
+    "label": "Blue Dart"
+   },
+   "route": null,
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "bluedart",
+    "label": "Blue Dart"
+   },
+   "route": {
+    "key": "bluedart:S1",
+    "providerId": "bluedart",
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   },
+   "ruleDefault": null,
+   "answer": {
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   }
+  },
+  {
+   "provider": {
+    "id": "bluedart",
+    "label": "Blue Dart"
+   },
+   "route": {
+    "key": "delhivery:E",
+    "providerId": "delhivery",
+    "serviceId": "E",
+    "serviceLabel": "Express",
+    "carrier": "Delhivery"
+   },
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "bluedart",
+    "label": "Blue Dart"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "bluedart",
+    "speed": "any",
+    "serviceId": "S9"
+   },
+   "answer": {
+    "serviceId": "S9",
+    "serviceLabel": null,
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "bluedart",
+    "label": "Blue Dart"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "any",
+    "speed": "surface"
+   },
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "dtdc",
+    "label": "DTDC"
+   },
+   "route": null,
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "dtdc",
+    "label": "DTDC"
+   },
+   "route": {
+    "key": "dtdc:S1",
+    "providerId": "dtdc",
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   },
+   "ruleDefault": null,
+   "answer": {
+    "serviceId": "S1",
+    "serviceLabel": "Surface",
+    "carrier": "Own"
+   }
+  },
+  {
+   "provider": {
+    "id": "dtdc",
+    "label": "DTDC"
+   },
+   "route": {
+    "key": "delhivery:E",
+    "providerId": "delhivery",
+    "serviceId": "E",
+    "serviceLabel": "Express",
+    "carrier": "Delhivery"
+   },
+   "ruleDefault": null,
+   "answer": null
+  },
+  {
+   "provider": {
+    "id": "dtdc",
+    "label": "DTDC"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "dtdc",
+    "speed": "any",
+    "serviceId": "S9"
+   },
+   "answer": {
+    "serviceId": "S9",
+    "serviceLabel": null,
+    "carrier": null
+   }
+  },
+  {
+   "provider": {
+    "id": "dtdc",
+    "label": "DTDC"
+   },
+   "route": null,
+   "ruleDefault": {
+    "carrier": "any",
+    "channel": "any",
+    "speed": "surface"
+   },
+   "answer": null
   }
  ],
  "insurance": [
@@ -717,6 +865,45 @@
    "serviceLabel": null,
    "carrier": null,
    "value": 240000,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": null
+  },
+  {
+   "providerId": "bluedart",
+   "providerName": "Blue Dart",
+   "serviceId": "E",
+   "serviceLabel": "Blue Dart Surface",
+   "carrier": null,
+   "value": 509700,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": null
+  },
+  {
+   "providerId": "bluedart",
+   "providerName": "Blue Dart",
+   "serviceId": null,
+   "serviceLabel": null,
+   "carrier": null,
+   "value": 2899900,
+   "protect": {
+    "category": "computers",
+    "bps": 40
+   },
+   "pricePaise": null
+  },
+  {
+   "providerId": "dtdc",
+   "providerName": "DTDC",
+   "serviceId": "B2C PRIORITY",
+   "serviceLabel": "DTDC Priority",
+   "carrier": null,
+   "value": 509700,
    "protect": {
     "category": "computers",
     "bps": 40
@@ -961,6 +1148,75 @@
    },
    "id": "india-post",
    "label": "India Post",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "bluedart",
+   "config": {
+    "clientId": "book-client",
+    "clientSecret": "not-a-real-secret",
+    "loginId": "BOOKLOGIN",
+    "licenceKey": "not-a-real-licence",
+    "customerCode": "099960",
+    "originArea": "del",
+    "originPincode": "131028",
+    "pickupAddress": "Plot 4, Sector 7, Sonipat",
+    "pickupPhone": "9999900000"
+   },
+   "id": "bluedart",
+   "label": "Blue Dart",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "bluedart",
+   "config": {
+    "clientId": "book-client",
+    "clientSecret": "not-a-real-secret",
+    "loginId": "BOOKLOGIN",
+    "licenceKey": "not-a-real-licence",
+    "customerCode": "099960",
+    "originArea": "DEL",
+    "originPincode": "131028",
+    "surfaceMode": "true",
+    "registerPickup": "false"
+   },
+   "id": "bluedart",
+   "label": "Blue Dart",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "dtdc",
+   "config": {
+    "apiKey": "dtdc-fake-key",
+    "customerCode": "GL1234",
+    "originPincode": "131028"
+   },
+   "id": "dtdc",
+   "label": "DTDC",
+   "defaultServiceId": null,
+   "services": null,
+   "defaultPickupLocationName": null,
+   "cancelSavedOrder": false
+  },
+  {
+   "courier": "dtdc",
+   "config": {
+    "apiKey": "dtdc-fake-key",
+    "customerCode": "GL1234",
+    "originPincode": "131028",
+    "serviceType": "PRIORITY"
+   },
+   "id": "dtdc",
+   "label": "DTDC",
    "defaultServiceId": null,
    "services": null,
    "defaultPickupLocationName": null,

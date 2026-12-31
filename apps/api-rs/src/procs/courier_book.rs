@@ -26,9 +26,10 @@
 //! Supported (else hand back before the courier): the whole order (no parcel named) with exactly
 //! one live parcel and nothing of it packed yet; no scanned serials; a domestic address; no order
 //! pushed to the courier earlier; couriers whose booking answer needs nothing api-rs lacks (demo,
-//! Delhivery, Shiprocket, RapidShyp, Shipway, Xpressbees, Ekart, Shadowfax, India Post). Blue
-//! Dart and DTDC (label document), DHL Express and FedEx (documents) and ShipGlobal (saved orders,
-//! abroad only) hand back.
+//! Delhivery, Shiprocket, RapidShyp, Shipway, Xpressbees, Ekart, Shadowfax, India Post, and Blue
+//! Dart and DTDC, whose label PDF is kept as `storeShippingLabel` keeps it, 31 Dec; a store on
+//! local storage hands those two back). DHL Express and FedEx (documents joined into one PDF,
+//! abroad) and ShipGlobal (saved orders, abroad only) hand back.
 //!
 //! The Delivery options app (30 Dec): the route saved at checkout (`deliveryForParcel` for the
 //! order's only parcel) decides the service when none was picked (`withPlainService`:
@@ -54,11 +55,15 @@ use uuid::Uuid;
 const ASSUMED_WEIGHT_GRAMS: i64 = 500;
 
 /// Couriers whose `createShipment` answer [`book`] can take whole.
-const BOOKABLE: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway", "xpressbees", "ekart", "shadowfax", "india-post"];
+const BOOKABLE: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway", "xpressbees", "ekart", "shadowfax", "india-post", "bluedart", "dtdc"];
+
+/// Couriers that hand the label back as a PDF (`labelDocument`), kept in the store's private
+/// storage after booking (`storeShippingLabel`).
+const LABEL_DOCUMENT: &[&str] = &["bluedart", "dtdc"];
 
 /// Couriers whose booking with the Delivery options app, a saved route or insurance is proven
 /// byte-equal to TS (tools/courier_book_fixtures). Others still hand those bookings back.
-const PROVEN_ROUTED: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway", "xpressbees", "ekart", "shadowfax", "india-post"];
+const PROVEN_ROUTED: &[&str] = &["fake", "delhivery", "shiprocket", "rapidshyp", "shipway", "xpressbees", "ekart", "shadowfax", "india-post", "bluedart", "dtdc"];
 
 /// `AGGREGATOR_PROVIDERS`.
 const AGGREGATORS: &[&str] = &["shiprocket", "rapidshyp", "shipway"];
@@ -609,6 +614,11 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     if !BOOKABLE.contains(&provider.id()) || provider.has("cancelSavedOrder") {
         return Err(back(format!("createShipment: booking with {} not taken in api-rs", provider.id())).into());
     }
+    // `storeShippingLabel` writes the label PDF after booking; TS's own folder (local storage)
+    // is not written here, so that store hands back before the courier is asked.
+    if LABEL_DOCUMENT.contains(&provider.id()) && matches!(super::storage::provider_for(ctx).await?, super::storage::Provider::Local { .. }) {
+        return Err(back("createShipment: the label PDF would go to local storage (TS writes its own folder)").into());
+    }
     let proven = PROVEN_ROUTED.contains(&provider.id());
     if !proven && super::kit::installed(ctx).await?.iter().any(|a| a == "delivery-options") {
         return Err(back("createShipment: Delivery options app installed (booking rules)").into());
@@ -962,10 +972,11 @@ pub(super) async fn book(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared) ->
 }
 
 async fn write_booking(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared, result: &Value) -> R<Booked> {
-    for k in ["labelDocument", "documents"] {
-        if result.get(k).is_some_and(|v| !v.is_null() && v != &json!([])) {
-            return Err(internal(&format!("booking answer has {k}")));
-        }
+    if result.get("documents").is_some_and(|v| !v.is_null() && v != &json!([])) {
+        return Err(internal("booking answer has documents"));
+    }
+    if result.get("labelDocument").is_some_and(|v| !v.is_null()) && !LABEL_DOCUMENT.contains(&provider.id()) {
+        return Err(internal("booking answer has labelDocument"));
     }
     let store = ctx.scope.member.store_id;
     let order = p.order;
@@ -1068,6 +1079,18 @@ async fn write_booking(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared, resu
     if result.get("pickupScheduled").and_then(Value::as_bool) == Some(true) {
         pickup_at_booking(ctx, provider.id(), id, &p.pickup_name).await?;
     }
+    // `storeShippingLabel`: a label PDF the courier handed back (Blue Dart, DTDC), when it sent
+    // no link, kept privately and linked by the shipment's id. A storage failure leaves the link
+    // empty and the booking stands (TS catches it), as the AWB is real.
+    let mut label_url = label_url;
+    let link_given = result.get("labelUrl").is_some_and(|u| !u.is_null() && u != &json!(""));
+    if let Some(doc) = result.get("labelDocument").filter(|d| !d.is_null() && !link_given) {
+        if store_label(ctx, id, doc).await {
+            let stored = format!("/api/shipments/{id}/label");
+            exec_c(ctx, r#"update "shipment" set "label_url" = $1 where "shipment"."id" = $2"#, &[&stored, &id]).await?;
+            label_url = Some(stored);
+        }
+    }
     // `fulfilRemainingLines` (planned in `prepare`): lines, parcel lines, stock, parcel status.
     exec_c(ctx, r#"select 1 from "order" where "order"."id" = $1 for update"#, &[&order]).await?;
     for (line, q) in p.pack_lines.iter().chain(p.gift_lines.iter()) {
@@ -1099,6 +1122,20 @@ async fn write_booking(ctx: &Ctx<'_>, provider: &dyn Courier, p: &Prepared, resu
     }
     let _ = p.number;
     Ok(Booked { id, waybill, label_url })
+}
+
+/// `storeShippingLabel`: the PDF to `stores/<store>/private/shipping-labels/<shipment>.pdf` in
+/// the store's document storage. False when it could not be kept (never an error, as in TS).
+async fn store_label(ctx: &Ctx<'_>, shipment: Uuid, doc: &Value) -> bool {
+    use base64::Engine;
+    let Some(body) = doc.get("bodyBase64").and_then(Value::as_str).and_then(|b| base64::engine::general_purpose::STANDARD.decode(b).ok()) else { return false };
+    let content_type = doc.get("contentType").and_then(Value::as_str).unwrap_or("application/pdf");
+    let key = format!("stores/{}/private/shipping-labels/{shipment}.pdf", ctx.scope.member.store_id);
+    match super::storage::provider_for(ctx).await {
+        // `prepare` handed local storage back before the courier was asked.
+        Ok(super::storage::Provider::Local { .. }) | Err(_) => false,
+        Ok(storage) => storage.put(&key, &body, content_type).await.is_ok(),
+    }
 }
 
 /// An order timeline line (`orderNote`).
