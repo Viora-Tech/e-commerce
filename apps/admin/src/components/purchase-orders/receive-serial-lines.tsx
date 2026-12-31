@@ -60,7 +60,13 @@ export default function ReceiveSerialLines({
                     {variantLabel(l)}
                   </span>
                   <span className="text-caption text-muted-foreground tabular-nums">
-                    {[l.sku, copy.outstanding(left)].filter(Boolean).join(' · ')}
+                    {l.sku ? (
+                      <>
+                        <span className="font-mono">{l.sku}</span>
+                        {' · '}
+                      </>
+                    ) : null}
+                    {copy.outstanding(left)}
                   </span>
                   {cost === null ? null : (
                     <span className="text-caption text-muted-foreground tabular-nums">{cost}</span>
