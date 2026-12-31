@@ -97,6 +97,7 @@ fn loaded(p: &Json) -> Loaded {
         emi: None,
         preorder_on: false,
         preorder_ship_iso: None,
+        notify: None,
     }
 }
 

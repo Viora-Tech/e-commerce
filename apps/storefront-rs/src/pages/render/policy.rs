@@ -65,6 +65,20 @@ pub fn policy_main_html(title: &str, body: &Value, updated_at: &DateTime<Utc>) -
     )
 }
 
+/// A policy on a Blocks theme: React's own page (`components/policies/policy-page.tsx`, in the
+/// layout's `<main>`), as `renderToString` writes it. Next's plain route cannot draw a Blocks
+/// theme, so the reference is the React page itself; the page's Tailwind sheet is the one every
+/// Blocks page links (`blocks::document_parts`), so no scoped stylesheet here.
+pub fn blocks_policy_main_html(title: &str, body: &Value, updated_at: &DateTime<Utc>) -> String {
+    use super::main_product::html::esc;
+    format!(
+        "<article class=\"page-width flex flex-col gap-2 py-12\"><h1 class=\"section-title\">{}</h1><p class=\"pb-6 text-small text-muted\">{}</p>{}</article>",
+        esc(title),
+        esc(&format!("Last updated {}", long_date_ist(updated_at))),
+        super::own::richtext::block_html(body, "rte")
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -73,6 +87,18 @@ mod tests {
     fn dates_in_india_time() {
         let at = DateTime::parse_from_rfc3339("2026-09-05T20:00:00Z").unwrap().with_timezone(&Utc);
         assert_eq!(long_date_ist(&at), "6 September 2026");
+    }
+
+    /// React's `PolicyPage` cases (`tools/page_parity/gen_blocks_policy.tsx`): byte-equal.
+    #[test]
+    fn blocks_policy_is_the_react_page() {
+        let cases: Vec<Value> = serde_json::from_str(include_str!("testdata/blocks_policy_cases.json")).unwrap();
+        assert!(cases.len() >= 5);
+        for c in &cases {
+            let at = DateTime::parse_from_rfc3339(c["updatedAt"].as_str().unwrap()).unwrap().with_timezone(&Utc);
+            let got = blocks_policy_main_html(c["title"].as_str().unwrap(), &c["body"], &at);
+            assert_eq!(got, c["html"].as_str().unwrap(), "{}", c["name"]);
+        }
     }
 
     #[test]

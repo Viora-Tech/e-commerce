@@ -50,6 +50,7 @@ fn loaded(c: &Json) -> Loaded {
         emi: None,
         preorder_on: false,
         preorder_ship_iso: None,
+        notify: None,
     }
 }
 
@@ -257,5 +258,126 @@ fn dump_other_looks_for_a_dom_check() {
         let body = script_body(&[&[item]], &l, &Data::default(), None);
         std::fs::write(format!("{dir}/{name}.html"), html).unwrap();
         std::fs::write(format!("{dir}/{name}.js"), body).unwrap();
+    }
+}
+
+/// A case's `NotifyWidget` (as `notifyWidgetOf` gives it) as the Rust widget.
+fn notify_of(w: &Json) -> crate::pages::render::main_product::notify::Notify {
+    use crate::pages::render::main_product::notify::{widget_of, Notify, Settings};
+    let t = |k: &str| w[k].as_str().unwrap().to_string();
+    let s = Settings {
+        enabled: true,
+        whatsapp_enabled: false,
+        ask_phone: true,
+        button_text: t("buttonText"),
+        button_style: t("buttonStyle"),
+        button_background: t("buttonBackground"),
+        button_text_color: t("buttonTextColor"),
+        button_radius: t("buttonRadius"),
+        display: t("display"),
+        popup_heading: t("popupHeading"),
+        popup_description: t("popupDescription"),
+        email_placeholder: t("emailPlaceholder"),
+        email_error: t("emailError"),
+        submit_text: t("submitText"),
+        disclaimer: t("disclaimer"),
+        success_heading: t("successHeading"),
+        success_message: t("successMessage"),
+        newsletter: if w["newsletter"] == Json::Bool(true) { "ask".into() } else { "off".into() },
+        newsletter_text: t("newsletterText"),
+        newsletter_prechecked: w["newsletterPrechecked"] == Json::Bool(true),
+        show_on: "all".into(),
+        collection_ids: vec![],
+        product_ids: vec![],
+    };
+    Notify { whatsapp: false, widget: widget_of(&s) }
+}
+
+/// Back in stock's sign-up in the full buy buttons against React's server render with the
+/// storefront's real `NotifyMeForm` (`testdata/product_notify_cases.json`, from
+/// `tools/page_parity/gen_blocks_notify.tsx`): a sold-out product gets the pop-up's button and
+/// dialog (theme or custom colours) or the inline form, with the "Leave your details" words; a
+/// product whose shown variant is in stock draws exactly what it draws without the app.
+#[test]
+fn notify_cases_match_react() {
+    let path = format!("{}/src/pages/render/blocks/testdata/product_notify_cases.json", env!("CARGO_MANIFEST_DIR"));
+    let cases: Vec<Json> = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(cases.len() >= 6);
+    let mut bad = vec![];
+    for c in &cases {
+        let name = c["name"].as_str().unwrap();
+        let (head, plain) = fixture(c["base"].as_str().unwrap());
+        let mut l = loaded(&head);
+        l.notify = Some(notify_of(&c["widget"]));
+        let (got, skips) = render(&head["item"], &l);
+        assert!(skips.is_empty(), "{name}: {skips:?}");
+        // React adds its form-replay script (`addEventListener("submit", …)`, which hands a
+        // submit made before hydration to React) after the first form with a function action;
+        // the page without React has its own submit handler (`product_script.rs`) instead.
+        let html = c["html"].as_str().unwrap();
+        let want = html.split("<script>addEventListener(\"submit\"").next().unwrap();
+        if want.len() != html.len() {
+            assert!(html.ends_with("</script>") && !html[want.len()..].contains("</section>"), "{name}: React's script is not last");
+        }
+        if norm(&got) != norm(want) {
+            bad.push(format!("{name}: {}", diff(&norm(&got), &norm(want))));
+        }
+        // In stock on arrival: nothing of the app in the page.
+        if name.starts_with("multi-") {
+            assert_eq!(norm(&got), norm(&plain), "{name}: an in-stock page changed");
+            assert!(!got.contains("notify-me-email-"));
+        } else {
+            assert!(got.contains("notify-me-email-var-1"), "{name}");
+        }
+    }
+    assert!(bad.is_empty(), "\n{}", bad.join("\n\n"));
+}
+
+/// Picking a variant: each sold-out variant's buttons part carries its own form (its id, the
+/// "Product - Variant" line), the in-stock ones none, and the script gets the sign-up words.
+#[test]
+fn script_carries_the_notify_form_per_variant() {
+    let (case, _) = fixture("page_multi");
+    let mut l = loaded(&case);
+    let cases: Vec<Json> = serde_json::from_str(&std::fs::read_to_string(format!("{}/src/pages/render/blocks/testdata/product_notify_cases.json", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap();
+    l.notify = Some(notify_of(&cases[0]["widget"]));
+    let items = vec![case["item"].clone()];
+    let body = script_body(&[&items], &l, &Data::default(), None);
+    let data: Json = serde_json::from_str(body.split("var D = ").nth(1).unwrap().split(";\n").next().unwrap()).unwrap();
+    let table = data["s"].as_array().unwrap();
+    let buy = |i: usize| table[data["v"][i]["p"][4].as_u64().unwrap() as usize].as_str().unwrap().to_string();
+    let white = buy(0);
+    assert_eq!(data["v"][0]["id"], "var-white");
+    assert!(white.contains("<input id=\"notify-me-email-var-white\""), "{white}");
+    assert!(white.contains(" - var-white becomes available?"), "{white}");
+    assert!(white.contains("This option is gone. Leave your details and we&#x27;ll let you know when it&#x27;s back."));
+    assert!(!buy(1).contains("notify-me") && !buy(2).contains("notify-me"));
+    assert_eq!(data["nt"]["e"], "Enter a valid email address");
+    assert_eq!(data["nt"]["h"], "Thank you!");
+    assert!(body.contains("'/theme-actions/island-notify'"));
+    // Without the app: no words, no form.
+    l.notify = None;
+    let plain = script_body(&[&items], &l, &Data::default(), None);
+    let data: Json = serde_json::from_str(plain.split("var D = ").nth(1).unwrap().split(";\n").next().unwrap()).unwrap();
+    assert!(data["s"].as_array().unwrap().iter().all(|h| !h.as_str().unwrap().contains("notify-me-email-")));
+    assert!(data["nt"].is_null());
+}
+
+/// With `NOTIFY_DOM_OUT=<dir>`: writes the multi-variant product section with Back in stock's
+/// pop-up and its page script, for a DOM click-through outside cargo (happy-dom). Writes nothing
+/// otherwise.
+#[test]
+fn dump_notify_for_a_dom_check() {
+    let Ok(dir) = std::env::var("NOTIFY_DOM_OUT") else { return };
+    let cases: Vec<Json> = serde_json::from_str(&std::fs::read_to_string(format!("{}/src/pages/render/blocks/testdata/product_notify_cases.json", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap();
+    for (name, at) in [("popup", 0), ("inline", 2)] {
+        let (case, _) = fixture("page_multi");
+        let mut l = loaded(&case);
+        l.notify = Some(notify_of(&cases[at]["widget"]));
+        let items = vec![case["item"].clone()];
+        let (html, skips) = render(&case["item"], &l);
+        assert!(skips.is_empty(), "{skips:?}");
+        std::fs::write(format!("{dir}/{name}.html"), html).unwrap();
+        std::fs::write(format!("{dir}/{name}.js"), script_body(&[&items], &l, &Data::default(), None)).unwrap();
     }
 }

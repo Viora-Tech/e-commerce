@@ -92,11 +92,17 @@ export {
 export { footerSettings } from './sections/zero-drift/footer'
 export { headerSettings } from './sections/zero-drift/header'
 export {
+  announceCartAddFailed,
   announceCartAdded,
+  announceCartAdding,
   type BuyNow,
+  CART_ADD_FAILED_EVENT,
   CART_ADDED_EVENT,
+  CART_ADDING_EVENT,
   CART_OPEN_EVENT,
   type CartAddedDetail,
+  type CartAddFailedDetail,
+  type CartAddingDetail,
   COMMERCE_TRACK_EVENT,
   type CommerceTrackDetail,
   pendingCommerceTracks,

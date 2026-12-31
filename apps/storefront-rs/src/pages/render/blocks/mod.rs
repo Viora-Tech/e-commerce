@@ -63,6 +63,8 @@ pub mod product_script;
 mod scan_tests;
 pub mod scheme;
 pub mod search;
+#[cfg(test)]
+mod search_tests;
 pub mod sections;
 #[cfg(test)]
 mod sections_tests;

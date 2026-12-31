@@ -1,0 +1,111 @@
+[
+ {
+  "name": "lexical",
+  "title": "Refund policy",
+  "body": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "Refunds within 7 days & more <words>.",
+        "format": 0
+       }
+      ]
+     },
+     {
+      "type": "heading",
+      "tag": "h2",
+      "children": [
+       {
+        "type": "text",
+        "text": "Damaged items",
+        "format": 0
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "Bold",
+        "format": 1
+       },
+       {
+        "type": "text",
+        "text": " then plain",
+        "format": 0
+       }
+      ]
+     },
+     {
+      "type": "list",
+      "listType": "bullet",
+      "children": [
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "One",
+          "format": 0
+         }
+        ]
+       },
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "link",
+          "url": "mailto:help@shop.in",
+          "children": [
+           {
+            "type": "text",
+            "text": "Mail us",
+            "format": 0
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "updatedAt": "2026-12-30T19:00:00Z",
+  "html": "<article class=\"page-width flex flex-col gap-2 py-12\"><h1 class=\"section-title\">Refund policy</h1><p class=\"pb-6 text-small text-muted\">Last updated 31 December 2026</p><div class=\"rte\"><p>Refunds within 7 days &amp; more &lt;words&gt;.</p><h2>Damaged items</h2><p><strong>Bold</strong> then plain</p><ul><li>One</li><li><a href=\"mailto:help@shop.in\">Mail us</a></li></ul></div></article>"
+ },
+ {
+  "name": "lexical-string",
+  "title": "Shipping",
+  "body": "{\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"Refunds within 7 days & more <words>.\",\"format\":0}]},{\"type\":\"heading\",\"tag\":\"h2\",\"children\":[{\"type\":\"text\",\"text\":\"Damaged items\",\"format\":0}]},{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"Bold\",\"format\":1},{\"type\":\"text\",\"text\":\" then plain\",\"format\":0}]},{\"type\":\"list\",\"listType\":\"bullet\",\"children\":[{\"type\":\"listitem\",\"children\":[{\"type\":\"text\",\"text\":\"One\",\"format\":0}]},{\"type\":\"listitem\",\"children\":[{\"type\":\"link\",\"url\":\"mailto:help@shop.in\",\"children\":[{\"type\":\"text\",\"text\":\"Mail us\",\"format\":0}]}]}]}]}}",
+  "updatedAt": "2026-09-05T20:00:00Z",
+  "html": "<article class=\"page-width flex flex-col gap-2 py-12\"><h1 class=\"section-title\">Shipping</h1><p class=\"pb-6 text-small text-muted\">Last updated 6 September 2026</p><div class=\"rte\"><p>Refunds within 7 days &amp; more &lt;words&gt;.</p><h2>Damaged items</h2><p><strong>Bold</strong> then plain</p><ul><li>One</li><li><a href=\"mailto:help@shop.in\">Mail us</a></li></ul></div></article>"
+ },
+ {
+  "name": "plain-text",
+  "title": "Shop's \"terms\" <now>",
+  "body": "Line one\r\n\nLine & two",
+  "updatedAt": "2026-01-01T00:00:00Z",
+  "html": "<article class=\"page-width flex flex-col gap-2 py-12\"><h1 class=\"section-title\">Shop&#x27;s &quot;terms&quot; &lt;now&gt;</h1><p class=\"pb-6 text-small text-muted\">Last updated 1 January 2026</p><div class=\"rte\"><p>Line one</p><p><br/></p><p>Line &amp; two</p></div></article>"
+ },
+ {
+  "name": "empty",
+  "title": "Privacy",
+  "body": "",
+  "updatedAt": "2026-06-15T12:30:00Z",
+  "html": "<article class=\"page-width flex flex-col gap-2 py-12\"><h1 class=\"section-title\">Privacy</h1><p class=\"pb-6 text-small text-muted\">Last updated 15 June 2026</p></article>"
+ },
+ {
+  "name": "null",
+  "title": "Contact",
+  "body": null,
+  "updatedAt": "2026-03-31T18:29:59Z",
+  "html": "<article class=\"page-width flex flex-col gap-2 py-12\"><h1 class=\"section-title\">Contact</h1><p class=\"pb-6 text-small text-muted\">Last updated 31 March 2026</p></article>"
+ }
+]

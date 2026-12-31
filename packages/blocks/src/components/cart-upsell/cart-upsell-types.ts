@@ -133,6 +133,11 @@ export type DrawerLine = {
    * unit off, so the line says Free and always offers its variants.
    */
   gift?: true | undefined
+  /**
+   * The price as the page wrote it, shown in place of `linePaise` while an add is on its way
+   * and its paise are not known (a card on a page Rust draws, `CartAddingDetail.priceText`).
+   */
+  priceText?: string | undefined
 }
 
 export type DrawerUpsell = {

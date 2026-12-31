@@ -51,6 +51,9 @@ pub struct Loaded {
     pub preorder_on: bool,
     /// The expected ship date as `toISOString` writes it, for `availabilityStarts`.
     pub preorder_ship_iso: Option<String>,
+    /// Back in stock's sign-up for a sold-out variant (`notify.rs`); None where the app's
+    /// campaign does not show on this product.
+    pub notify: Option<super::notify::Notify>,
 }
 
 /// `parsePreorderStoreSettings` as the buy box reads it: the store's note and, where an unpaid
@@ -249,11 +252,22 @@ impl Campaign {
     }
 }
 
-/// Apps whose parts in the box are not drawn plain yet.
-const APPS_NOT_YET: [(&str, &str); 2] = [
-    ("back-in-stock", "main-product:notify"),
-    ("cart-upsell", "main-product:cart-offers"),
-];
+/// The Cart drawer app's id in `store.apps`.
+const CART_APP: &str = "cart-upsell";
+
+/// `productCartOffers(storeId, productId) != null`, read wide: a live drawer version (A or B)
+/// whose product offers name this product (a bundle with items, or a quantity bar). Its offer
+/// cards under the buttons are not drawn here, so such a page is Next's
+/// (`main-product:cart-offers`); without any, the app adds nothing to the buy box.
+fn drawer_offers_name(live: &Json, product: &str) -> bool {
+    let po = live.get("productOffers");
+    let list = |k: &str| po.and_then(|p| p.get(k)).and_then(Json::as_array).cloned().unwrap_or_default();
+    let bundle = list("bundles").iter().any(|b| {
+        b.get("productId").and_then(Json::as_str) == Some(product) && b.get("itemIds").and_then(Json::as_array).is_some_and(|i| !i.is_empty())
+    });
+    let bars = list("breaks").iter().any(|o| o.get("productIds").and_then(Json::as_array).is_some_and(|ids| ids.iter().any(|i| i.as_str() == Some(product))));
+    bundle || bars
+}
 
 /// Merchandising lists the breadcrumb skips (`CATCH_ALL` in product-fields.ts).
 const CATCH_ALL: [&str; 7] = ["all", "frontpage", "best-sellers", "new-arrivals", "sale", "holidays-sale", "preorder"];
@@ -595,11 +609,15 @@ async fn load_as(
     if found_handle != handle {
         return Ok(Err("main-product:handle"));
     }
-    for (app, reason) in APPS_NOT_YET {
-        if installed.iter().any(|a| a == app) {
-            return Ok(Err(reason));
+    // The Cart drawer app's offer cards for this product (`belowBuy`) are React's.
+    if installed.iter().any(|a| a == CART_APP) {
+        let live = tx.query("select live from cart_drawer where role in ('a', 'b') and live is not null", &[]).await?;
+        if live.iter().any(|r| drawer_offers_name(&r.get::<_, Json>(0), &id.to_string())) {
+            return Ok(Err("main-product:cart-offers"));
         }
     }
+    // Back in stock: its campaign on this product (`backInStockContext`), for the sold-out form.
+    let notify = if installed.iter().any(|a| a == super::notify::APP_ID) { super::notify::load(tx, store, id).await? } else { None };
     let title: String = p.get(2);
     let vendor: Option<String> = p.get(3);
     let product_type: Option<String> = p.get(4);
@@ -986,6 +1004,12 @@ async fn load_as(
             return Ok(Err("main-product:rust-currency"));
         }
     }
+    // A sold-out variant's form with a part this port does not draw (WhatsApp, newsletter).
+    if let Some(why) = notify.as_ref().and_then(super::notify::Notify::unsupported) {
+        if product.variants.iter().any(|v| !v.purchasable) {
+            return Ok(Err(why));
+        }
+    }
     Ok(Ok(Loaded {
         input: Input {
             product,
@@ -1010,11 +1034,24 @@ async fn load_as(
         emi,
         preorder_on: preorder,
         preorder_ship_iso: ship_iso,
+        notify,
     }))
 }
 
 #[cfg(test)]
 mod tests {
+    /// The Cart drawer app hands back only a product its live offers name.
+    #[test]
+    fn drawer_offers_name_the_product() {
+        use serde_json::json;
+        let p = "01a1a2b9-56cc-751c-964a-3256fe14ec7b";
+        assert!(!drawer_offers_name(&json!({}), p));
+        assert!(!drawer_offers_name(&json!({ "productOffers": { "bundles": [{ "productId": p, "itemIds": [] }], "breaks": [] } }), p));
+        assert!(drawer_offers_name(&json!({ "productOffers": { "bundles": [{ "productId": p, "itemIds": ["x"] }] } }), p));
+        assert!(drawer_offers_name(&json!({ "productOffers": { "breaks": [{ "productIds": ["y", p] }] } }), p));
+        assert!(!drawer_offers_name(&json!({ "productOffers": { "breaks": [{ "productIds": ["y"] }] } }), p));
+    }
+
     use super::*;
     use serde_json::json;
 

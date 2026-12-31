@@ -1,6 +1,13 @@
 'use client'
 
-import { CART_ADDED_EVENT, CART_OPEN_EVENT } from '@commerce/blocks'
+import {
+  CART_ADD_FAILED_EVENT,
+  CART_ADDED_EVENT,
+  CART_ADDING_EVENT,
+  CART_OPEN_EVENT,
+  type CartAddFailedDetail,
+  type CartAddingDetail,
+} from '@commerce/blocks'
 import {
   CartDrawerFrame,
   CartDrawerSide,
@@ -14,12 +21,13 @@ import {
   type DrawerTheme,
   pickShownUpsells,
 } from '@commerce/blocks/cart-upsell'
+import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { addLineAction, setQuantityAction } from '@/lib/cart-actions'
+import { sendCartSeen } from '@/lib/cart-seen'
 import {
   cartUpsellAddAction,
   cartUpsellDrawerAction,
-  cartUpsellSeenAction,
   swapLineVariantAction,
 } from '@/lib/cart-upsell-actions'
 import { applyDiscountAction, removeDiscountAction } from '@/lib/discount-actions'
@@ -41,6 +49,13 @@ type CartUpsellDrawerProps = {
 
 /** How long the slide-out runs before the dialog really closes. */
 const CLOSE_MS = 300
+
+/**
+ * How long the drawer waits for the cart's contents before it stops showing placeholders: the
+ * line just added stays, with Checkout and the cart page under it (owner, 31 Dec 2026: "even if
+ * server doesn't respond user should see cart"). A later answer still fills it in.
+ */
+const READ_TIMEOUT_MS = 4000
 
 /** The preview opens by itself once per browser session. */
 const PREVIEW_SEEN = 'cu-preview-opened'
@@ -89,31 +104,99 @@ export default function CartUpsellDrawer({
   const [visible, setVisible] = useState(false)
   // The last add the cart refused, shown by the button pressed.
   const [refused, setRefused] = useState<DrawerRefusal | null>(null)
+  // Adds pressed on the page whose lines show before the cart's answer (`CART_ADDING_EVENT`).
+  const [adding, setAdding] = useState<CartAddingDetail[]>([])
+  // Why the cart refused a page's add, while the drawer stays open on other lines.
+  const [notice, setNotice] = useState<string | null>(null)
   const [pending, startTransition] = useTransition()
   // Upsell cards counted once per open (the analytics' "upsell views").
   const viewed = useRef(false)
+  // The drawer's state as the window's listeners read it (they are set up once).
+  const live = useRef({ data: null as DrawerData | null, adding: [] as CartAddingDetail[] })
+  // Only the newest read counts: an older one may predate the add.
+  const reads = useRef(0)
+  // Adds announced and not yet answered; their lines stay until a read after the last one.
+  const inFlight = useRef(0)
+  // This open came from an add (closing on a refusal then leaves the page as it was).
+  const byAdd = useRef(false)
 
   useEffect(() => {
-    const load = () =>
-      cartUpsellDrawerAction()
+    live.current.data = data
+  }, [data])
+
+  useEffect(() => {
+    const putAdding = (next: CartAddingDetail[]) => {
+      live.current.adding = next
+      setAdding(next)
+    }
+    const load = () => {
+      const id = ++reads.current
+      // Only while an add's line shows: the drawer then stops waiting and offers Checkout.
+      const timer = setTimeout(() => {
+        if (id === reads.current && live.current.adding.length > 0) setFailed(true)
+      }, READ_TIMEOUT_MS)
+      return cartUpsellDrawerAction()
         .then((d) => {
+          if (id !== reads.current) return
           setFailed(d === null)
           // The empty cart's automatic picks: a fresh random few of the pool on every open.
           setData(d && pickShownUpsells(d))
+          if (d && inFlight.current === 0) putAdding([])
         })
-        .catch(() => setFailed(true))
-    const open = () => {
-      const el = dialog.current
-      if (el && !el.open) {
-        el.showModal()
-        document.documentElement.classList.add('cart-drawer-open')
-        requestAnimationFrame(() => setVisible(true))
-        viewed.current = false
-        if (!preview) void cartUpsellSeenAction('drawer_open')
-      }
-      void load()
+        .catch(() => {
+          if (id === reads.current) setFailed(true)
+        })
+        .finally(() => clearTimeout(timer))
     }
-    const onAdded = () => (look.settings.openOnAdd ? open() : void load())
+    // Shows the dialog at once (no network wait); true when it was closed.
+    const show = () => {
+      const el = dialog.current
+      if (!el || el.open) return false
+      el.showModal()
+      document.documentElement.classList.add('cart-drawer-open')
+      requestAnimationFrame(() => setVisible(true))
+      viewed.current = false
+      return true
+    }
+    const open = () => {
+      const opened = show()
+      if (opened) byAdd.current = false
+      // The read is sent first; the stats go by beacon, never through the action queue.
+      void load()
+      if (opened && !preview) sendCartSeen('drawer_open')
+    }
+    const onAdding = (e: Event) => {
+      const add = (e as CustomEvent<CartAddingDetail>).detail
+      if (!look.settings.openOnAdd || !add?.variantId) return
+      inFlight.current++
+      setNotice(null)
+      setFailed(false)
+      putAdding([...live.current.adding, add])
+      if (show()) {
+        byAdd.current = true
+        if (!preview) sendCartSeen('drawer_open')
+      }
+    }
+    const onAdded = () => {
+      const announced = inFlight.current > 0
+      if (announced) inFlight.current--
+      // Opened at the press: read now. Closed since by the shopper: only keep the data fresh.
+      if (!look.settings.openOnAdd || (announced && !dialog.current?.open)) void load()
+      else open()
+    }
+    const onFailed = (e: Event) => {
+      const { variantId, error } = (e as CustomEvent<CartAddFailedDetail>).detail ?? {}
+      if (inFlight.current > 0) inFlight.current--
+      const left = [...live.current.adding]
+      const at = left.findIndex((a) => a.variantId === variantId)
+      if (at < 0) return
+      left.splice(at, 1)
+      putAdding(left)
+      const known = live.current.data?.lines.length ?? 0
+      // Nothing else to show: close, so the page is as it was and its button says why.
+      if (byAdd.current && known === 0 && left.length === 0) closeDialog()
+      else setNotice(error || copy.offers.failed)
+    }
     const onClick = (e: MouseEvent) => {
       if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return
       if (!cartLinkOf(e.target, prefix)) return
@@ -123,13 +206,17 @@ export default function CartUpsellDrawer({
     }
     // Capture: an imported theme's own drawer script must not see the click first.
     document.addEventListener('click', onClick, true)
+    window.addEventListener(CART_ADDING_EVENT, onAdding)
     window.addEventListener(CART_ADDED_EVENT, onAdded)
+    window.addEventListener(CART_ADD_FAILED_EVENT, onFailed)
     // The cart frame passes on a click on the page's bag this way (`lib/cart-frame.ts`).
     window.addEventListener(CART_OPEN_EVENT, open)
     if (preview && firstPreviewOpen()) open()
     return () => {
       document.removeEventListener('click', onClick, true)
+      window.removeEventListener(CART_ADDING_EVENT, onAdding)
       window.removeEventListener(CART_ADDED_EVENT, onAdded)
+      window.removeEventListener(CART_ADD_FAILED_EVENT, onFailed)
       window.removeEventListener(CART_OPEN_EVENT, open)
     }
   }, [look.settings.openOnAdd, prefix, preview])
@@ -144,10 +231,23 @@ export default function CartUpsellDrawer({
     if (!visible || viewed.current || preview || !data || data.sample || data.upsells.length === 0)
       return
     viewed.current = true
-    void cartUpsellSeenAction('upsell_view')
+    sendCartSeen('upsell_view')
   }, [visible, data, preview])
 
   // Helpers
+  const closeDialog = () => {
+    setVisible(false)
+    setRefused(null)
+    setNotice(null)
+    byAdd.current = false
+    // A refused or unanswered add's line does not come back on the next open.
+    if (inFlight.current === 0) {
+      live.current.adding = []
+      setAdding([])
+    }
+    document.documentElement.classList.remove('cart-drawer-open')
+    setTimeout(() => dialog.current?.close(), CLOSE_MS)
+  }
   const refresh = async () => {
     const d = await cartUpsellDrawerAction()
     setData(d && pickShownUpsells(d))
@@ -178,12 +278,7 @@ export default function CartUpsellDrawer({
     })
   }
 
-  const handleClose = () => {
-    setVisible(false)
-    setRefused(null)
-    document.documentElement.classList.remove('cart-drawer-open')
-    setTimeout(() => dialog.current?.close(), CLOSE_MS)
-  }
+  const handleClose = () => closeDialog()
 
   const handleCancel = (e: React.SyntheticEvent<HTMLDialogElement>) => {
     e.preventDefault()
@@ -240,6 +335,9 @@ export default function CartUpsellDrawer({
           actions={actions}
           prefix={prefix}
           refused={refused}
+          adding={adding}
+          Skeleton={Skeleton}
+          notice={notice}
         />
       </CartDrawerFrame>
     </dialog>

@@ -1,6 +1,14 @@
 'use client'
 
-import { CART_ADDED_EVENT, CART_OPEN_EVENT, type CartAddedDetail } from '@commerce/blocks'
+import {
+  CART_ADD_FAILED_EVENT,
+  CART_ADDED_EVENT,
+  CART_ADDING_EVENT,
+  CART_OPEN_EVENT,
+  type CartAddedDetail,
+  type CartAddFailedDetail,
+  type CartAddingDetail,
+} from '@commerce/blocks'
 import { type ComponentProps, useEffect } from 'react'
 import { type CartFrameMessage, cartMessageOf } from '@/lib/cart-frame'
 import { adoptPageLook } from '@/lib/inbox-frame-look'
@@ -34,7 +42,8 @@ const post = (message: CartFrameMessage) => {
 /**
  * The Cart drawer app's drawer inside a page's cart frame (`lib/cart-frame.ts`). It draws the same
  * `CartUpsellDrawer` the React pages mount, takes on the page's colours and fonts, and passes
- * the page's adds (with the picture's box, for the flight) and cart-link clicks to it. It tells
+ * the page's adds (the line at the press, then the answer with the picture's box, for the
+ * flight, or the refusal) and cart-link clicks to it. It tells
  * the page which drawer this shopper gets, and when the drawer opens and has closed, so the page
  * shows the frame only while it is open.
  */
@@ -55,6 +64,12 @@ export default function CartFrame({ drawer, prefix }: CartFrameProps) {
           src: message.src ?? undefined,
         }
         window.dispatchEvent(new CustomEvent(CART_ADDED_EVENT, { detail }))
+      } else if (message?.wcCart === 'adding') {
+        const detail: CartAddingDetail = { ...message.line, variantTitle: null, linePaise: null }
+        window.dispatchEvent(new CustomEvent(CART_ADDING_EVENT, { detail }))
+      } else if (message?.wcCart === 'failed') {
+        const detail: CartAddFailedDetail = { variantId: message.variantId, error: message.error }
+        window.dispatchEvent(new CustomEvent(CART_ADD_FAILED_EVENT, { detail }))
       } else if (message?.wcCart === 'open') window.dispatchEvent(new Event(CART_OPEN_EVENT))
     }
     // The drawer's own dialog opening and closing (`CartUpsellDrawer`).

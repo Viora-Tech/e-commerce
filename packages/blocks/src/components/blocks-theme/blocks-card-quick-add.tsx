@@ -2,7 +2,13 @@
 
 import { type MouseEvent, useState } from 'react'
 import { blocksCardContent as copy } from '../../data/blocks-theme-card'
-import { announceCartAdded, trackCommerce, useStoreActions } from '../../store-actions'
+import {
+  announceCartAddFailed,
+  announceCartAdded,
+  announceCartAdding,
+  trackCommerce,
+  useStoreActions,
+} from '../../store-actions'
 import BlocksCardHint from './blocks-card-hint'
 import { cardProductOf, useCardScope } from './blocks-card-scope'
 import { BOXED, QUICK_ADD } from './blocks-card-styles'
@@ -66,11 +72,22 @@ export default function BlocksCardQuickAdd({
     const button = e.currentTarget
     setState('adding')
     setRefusal(null)
+    // The Cart drawer opens now with this line; the cart's answer fills in the rest.
+    announceCartAdding({
+      variantId,
+      title: product.title,
+      variantTitle: null,
+      imageUrl: product.images?.[0]?.url ?? null,
+      handle: product.handle,
+      quantity: 1,
+      linePaise: product.pricePaise,
+    })
     try {
       // `addLine` is the same add without the announcement, so this one can carry the button.
       const refused = await (addLine ?? addToCart)(variantId, 1)
       setState(refused ? 'failed' : 'added')
       setRefusal(refused?.error || null)
+      if (refused) announceCartAddFailed({ variantId, error: refused.error })
       if (!refused && addLine) announceCartAdded({ button, variantId })
       if (!refused)
         trackCommerce({
@@ -82,6 +99,7 @@ export default function BlocksCardQuickAdd({
         })
     } catch {
       setState('failed')
+      announceCartAddFailed({ variantId })
     }
   }
 

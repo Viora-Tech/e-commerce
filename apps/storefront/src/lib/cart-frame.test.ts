@@ -183,6 +183,72 @@ describe('a published drawer (cartFrame true)', () => {
   })
 })
 
+describe('the drawer opens at the press (cart-adding)', () => {
+  const adding = (detail: Record<string, unknown>) =>
+    window.dispatchEvent(new CustomEvent('commerce:cart-adding', { detail }))
+  const failedAdd = (detail: Record<string, unknown>) =>
+    window.dispatchEvent(new CustomEvent('commerce:cart-add-failed', { detail }))
+  const line = {
+    variantId: 'v9',
+    title: 'Glass pad',
+    imageUrl: 'https://cdn.test/pad.png',
+    handle: 'glass-pad',
+    quantity: 1,
+    priceText: 'Rs. 2,499',
+  }
+
+  it('passes the line on before the answer, then the answer, in that order', () => {
+    boot(true, '', true)
+    adding({ ...line, variantTitle: null, linePaise: null })
+    added({ variantId: 'v9' })
+    const frame = document.getElementById('wc-cart-frame') as HTMLIFrameElement
+    const sent: unknown[] = []
+    vi.spyOn(frame.contentWindow as Window, 'postMessage').mockImplementation((m) => {
+      sent.push(m)
+    })
+    fromFrame({ wcCart: 'ready', drawer: true, openOnAdd: true, motion: 'fly' })
+    expect(sent).toEqual([
+      { wcCart: 'adding', line },
+      { wcCart: 'added', variantId: 'v9', rect: null, src: null },
+    ])
+  })
+
+  it('passes a refusal on, so the drawer drops the line', () => {
+    boot(true)
+    adding(line)
+    failedAdd({ variantId: 'v9', error: 'Sold out' })
+    const frame = document.getElementById('wc-cart-frame') as HTMLIFrameElement
+    const sent: unknown[] = []
+    vi.spyOn(frame.contentWindow as Window, 'postMessage').mockImplementation((m) => {
+      sent.push(m)
+    })
+    fromFrame({ wcCart: 'ready', drawer: true, openOnAdd: true, motion: 'simple' })
+    expect(sent).toEqual([
+      { wcCart: 'adding', line },
+      { wcCart: 'failed', variantId: 'v9', error: 'Sold out' },
+    ])
+    expect(assigned).toEqual([])
+  })
+
+  it('sends nothing early when the drawer does not open on add, or there is none', () => {
+    boot(true)
+    adding(line)
+    const frame = document.getElementById('wc-cart-frame') as HTMLIFrameElement
+    const sent: unknown[] = []
+    vi.spyOn(frame.contentWindow as Window, 'postMessage').mockImplementation((m) => {
+      sent.push(m)
+    })
+    fromFrame({ wcCart: 'ready', drawer: true, openOnAdd: false, motion: 'simple' })
+    expect(sent).toEqual([])
+    for (const off of undo.splice(0)) off()
+    document.getElementById('wc-cart-frame')?.remove()
+    boot(false, '', true)
+    adding(line)
+    expect(assigned).toEqual([])
+    expect(document.getElementById('wc-cart-frame')).toBeNull()
+  })
+})
+
 describe('the add-to-cart animation', () => {
   const animate = vi.fn(() => ({ onfinish: null, oncancel: null, cancel: vi.fn() }))
   beforeEach(() => {

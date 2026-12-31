@@ -8,7 +8,7 @@ import { NEXT_RENDER, RUST_FALLBACK_HEADER } from './route'
 import { noteRust, rustEnv } from './state'
 
 /**
- * The forward route's work (`app/-x/[storeId]/rs/[...path]/route.ts`): Rust's answer when it is a
+ * The forward route's work (`app/-x/[storeId]/rs/[[...path]]/route.ts`): Rust's answer when it is a
  * good one, else Next's own route for the same path through the signed hand-back
  * (`lib/plain-html/forward.ts`), marked `x-storefront-render: next` with the reason.
  */

@@ -6,6 +6,9 @@ import { answerFromRust } from '@/lib/storefront-rs/forward'
  * (`apps/storefront-rs`, `lib/storefront-rs`): the proxy rewrites them here only while
  * `STOREFRONT_RS_URL` is set. Anything Rust does not answer well is answered by Next's own
  * route, with `x-storefront-render: next` and the reason in `x-rust-fallback`.
+ *
+ * Optional catch-all: the home page (`/`) is rewritten to `/-x/<store>/rs` with no segment, which
+ * `[...path]` does not match (it answered 404 for every Rust home page).
  */
 export const GET = withEvlog(answerFromRust)
 export const HEAD = withEvlog(answerFromRust)
