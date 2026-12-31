@@ -143,6 +143,9 @@ mod courier_serials;
 mod courier_abroad;
 #[cfg(test)]
 mod courier_abroad_fixtures;
+mod courier_bulk;
+#[cfg(test)]
+mod courier_bulk_fixtures;
 #[cfg(test)]
 mod courier_book_fixtures;
 #[cfg(test)]

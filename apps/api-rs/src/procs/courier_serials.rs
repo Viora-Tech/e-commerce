@@ -65,7 +65,7 @@ pub(super) fn parse(input: &Value) -> R<Option<Scans>> {
 }
 
 /// `uniqueSerials`: [key, as scanned] in scan order, blanks dropped.
-fn unique_serials(serials: &[String]) -> Vec<(String, String)> {
+pub(super) fn unique_serials(serials: &[String]) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = Vec::new();
     for s in serials {
         let key = serial_key(s);
@@ -215,7 +215,7 @@ async fn resolve(ctx: &Ctx<'_>, order: Uuid, scans: &Scans, packing: &HashMap<Uu
 }
 
 /// `leftToPack`: units of each line still to pack, of one parcel or of the whole order.
-async fn left_to_pack(ctx: &Ctx<'_>, order: Uuid, parcel: Option<Uuid>) -> R<HashMap<Uuid, i64>> {
+pub(super) async fn left_to_pack(ctx: &Ctx<'_>, order: Uuid, parcel: Option<Uuid>) -> R<HashMap<Uuid, i64>> {
     let rows = match parcel {
         Some(p) => {
             query_c(

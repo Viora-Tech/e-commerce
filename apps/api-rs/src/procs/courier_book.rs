@@ -1476,7 +1476,14 @@ async fn pickup_at_booking(ctx: &Ctx<'_>, provider: &str, shipment: Uuid, place:
 /// `refusalNote` + `refusalWriter`: for a courier's refusal, the timeline line and (for "no
 /// tracking number") the 24-hour mark, as after-rollback work. `tried`: the caller's own service.
 async fn keep_refusal(ctx: &Ctx<'_>, order: Uuid, err: &CourierErr, tried: &Asked) -> R<()> {
-    let CourierErr::Courier { provider, message, status, reason, .. } = err else { return Ok(()) };
+    after_rollback(refusal_work(ctx, order, err, tried).await?);
+    Ok(())
+}
+
+/// What `refusalWriter` writes for a courier's refusal (nothing for any other error): the bulk
+/// booking runs it in its own transaction, Create shipment after the rollback.
+pub(super) async fn refusal_work(ctx: &Ctx<'_>, order: Uuid, err: &CourierErr, tried: &Asked) -> R<Vec<Stmt>> {
+    let CourierErr::Courier { provider, message, status, reason, .. } = err else { return Ok(vec![]) };
     let (label, _) = cc::capabilities(ctx, provider).await?;
     let label = label.unwrap_or_else(|| provider.clone());
     let said = cc::describe_for_staff(err);
@@ -1514,8 +1521,7 @@ async fn keep_refusal(ctx: &Ctx<'_>, order: Uuid, err: &CourierErr, tried: &Aske
             ],
         });
     }
-    after_rollback(work);
-    Ok(())
+    Ok(work)
 }
 
 /// `createShipmentForOrder` for Create shipment (`bookShipment`): the shipment row, or the
@@ -1562,8 +1568,9 @@ pub(super) async fn create_for_order(ctx: &Ctx<'_>, provider: &dyn Courier, orde
 pub async fn shipments_bulk_book(ctx: &Ctx<'_>, i: super::In) -> R<V> {
     let input = i.raw().clone();
     let Value::Object(m) = &input else { return Err(back("bulkBook: input")) };
-    if let Some(k) = m.keys().find(|k| !matches!(k.as_str(), "orderIds" | "weightGrams" | "dimensionsCm" | "insured")) {
-        return Err(back(format!("bulkBook: {k} (rate comparison and per-order picks not in api-rs)")));
+    // Per-order picks (the bulk drawer's): courier_bulk.rs.
+    if m.keys().any(|k| !matches!(k.as_str(), "orderIds" | "weightGrams" | "dimensionsCm" | "insured")) {
+        return super::courier_bulk::bulk_book(ctx, i).await;
     }
     let ids_in = m.get("orderIds").and_then(Value::as_array).ok_or_else(|| back("bulkBook: orderIds"))?;
     if ids_in.is_empty() || ids_in.len() > 200 {

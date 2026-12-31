@@ -28,7 +28,7 @@ fn uuid_re() -> &'static regex::Regex {
 }
 
 /// Every uuid written anywhere in a value.
-fn uuids_in(v: &Value, out: &mut HashSet<String>) {
+pub(super) fn uuids_in(v: &Value, out: &mut HashSet<String>) {
     match v {
         Value::String(t) => {
             for m in uuid_re().find_iter(t) {
@@ -42,7 +42,7 @@ fn uuids_in(v: &Value, out: &mut HashSet<String>) {
 }
 
 /// Ids not in `known` (made by the booking) become `<new>` (or `label(id)` when given).
-fn rename(v: &Value, known: &HashSet<String>, label: &mut dyn FnMut(&str) -> String) -> Value {
+pub(super) fn rename(v: &Value, known: &HashSet<String>, label: &mut dyn FnMut(&str) -> String) -> Value {
     match v {
         Value::String(t) => Value::String(uuid_re().replace_all(t, |c: &regex::Captures| if known.contains(&c[0]) { c[0].to_string() } else { label(&c[0]) }).to_string()),
         Value::Array(a) => Value::Array(a.iter().map(|x| rename(x, known, label)).collect()),
@@ -58,7 +58,7 @@ fn is_time(key: &str) -> bool {
 
 /// Rows in id order: a snapshot query has no ORDER BY, and two runs leave the rows at other
 /// places in the table (each rolled-back setup leaves dead rows behind).
-fn by_id(rows: &Value) -> Vec<Value> {
+pub(super) fn by_id(rows: &Value) -> Vec<Value> {
     let mut r = rows.as_array().cloned().unwrap_or_default();
     r.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
     r
@@ -66,7 +66,7 @@ fn by_id(rows: &Value) -> Vec<Value> {
 
 /// Delhivery's `products_desc` lists the order's lines in table order: TS reads them with no
 /// ORDER BY, so two runs of TS itself may list them differently. Compared as a set.
-fn unordered_lines(body: &str) -> String {
+pub(super) fn unordered_lines(body: &str) -> String {
     let Some(data) = body.strip_prefix("format=json&data=") else { return body.to_string() };
     let Ok(text) = percent_encoding::percent_decode_str(data).decode_utf8() else { return body.to_string() };
     let Ok(mut v) = serde_json::from_str::<Value>(&text) else { return body.to_string() };
@@ -80,7 +80,7 @@ fn unordered_lines(body: &str) -> String {
     format!("format=json&data={v}")
 }
 
-fn mask_row(row: &Value) -> Value {
+pub(super) fn mask_row(row: &Value) -> Value {
     match row {
         Value::Object(o) => Value::Object(o.iter().map(|(k, v)| (k.clone(), if is_time(k) && !v.is_null() { json!("<time>") } else { v.clone() })).collect()),
         other => other.clone(),
@@ -89,7 +89,7 @@ fn mask_row(row: &Value) -> Value {
 
 /// What the booking did to the snapshot: rows added, changed (only the keys that changed) and
 /// deleted, times masked, the ids it made numbered in a fixed order. Also each made id's number.
-fn changes(tables: &[String], before: &Value, after: &Value) -> (Vec<Value>, std::collections::HashMap<String, String>) {
+pub(super) fn changes(tables: &[String], before: &Value, after: &Value) -> (Vec<Value>, std::collections::HashMap<String, String>) {
     let mut known = HashSet::new();
     uuids_in(before, &mut known);
     let mut out: Vec<Value> = Vec::new();
@@ -136,7 +136,7 @@ fn changes(tables: &[String], before: &Value, after: &Value) -> (Vec<Value>, std
 }
 
 /// Every snapshot table's rows, as JSON.
-async fn snap(tx: &tokio_postgres::Transaction<'_>, snapshots: &[(String, String)]) -> Value {
+pub(super) async fn snap(tx: &tokio_postgres::Transaction<'_>, snapshots: &[(String, String)]) -> Value {
     let mut out = Map::new();
     for (t, q) in snapshots {
         let rows = tx.query(q.as_str(), &[]).await.unwrap_or_else(|e| panic!("snapshot {t}: {e:?}"));
