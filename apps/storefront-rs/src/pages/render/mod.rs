@@ -32,6 +32,7 @@ pub mod own;
 pub mod merchant_ld;
 pub mod broken_links;
 pub mod policy;
+pub mod token_pages;
 pub mod product_ld;
 
 use crate::liquid::runtime::ThemeRuntime;
@@ -137,6 +138,8 @@ fn page_kind_name(kind: &Kind) -> &'static str {
         // The Help page counts as a content page too: an embed that draws on content pages hands
         // it back (React draws every embed on it).
         Kind::Help => "page",
+        // So do the emailed-link pages and the order lookup (React draws every embed on them).
+        Kind::Token(_) => "page",
     }
 }
 
@@ -612,7 +615,7 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     let mut ignored: Vec<&'static str> = Vec::new();
     // A policy has no template of its own: only the header and footer groups are the theme's.
     // A policy and the collections list have no template of their own (`template_key` none).
-    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help);
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help | Kind::Token(_));
     let Some(template_key) = kind.template_key().or(no_template.then_some("page")) else { return Ok(Err("own-section")) };
     // A market needs Next's market headers. One with a single country and language has no Liquid
     // market (`liquidMarketFor`'s NO_MARKET) but still prices in its currency. In a subfolder market
@@ -780,7 +783,7 @@ async fn render_in(
     // theme's shell it was converted from (`layout/theme.liquid`). Collection pages only for now.
     let blocks_theme = blocks::is_blocks_theme(&theme_settings);
     if blocks_theme {
-        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search | Kind::Policy(_) | Kind::Help) {
+        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search | Kind::Policy(_) | Kind::Help | Kind::Token(_)) {
             return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
         }
     }
@@ -788,6 +791,10 @@ async fn render_in(
     // classes (React's `PageStyles page="page:help"`).
     if kind == Kind::Help && !blocks_theme {
         return Ok(Err("help:liquid"));
+    }
+    // The same for the emailed-link pages (`PageStyles page="page:system"`) and the lookup.
+    if let (Kind::Token(page), false) = (&kind, blocks_theme) {
+        return Ok(Err(page.liquid_reason()));
     }
     // An imported theme, else one of our own one-file section themes (`crate::jinja::store`).
     let bundle = match load_theme_bundle(&***client, theme_id).await? {
@@ -868,7 +875,7 @@ async fn render_in(
     // `/collections`: Next's own list (no theme template) between the theme's header and footer.
     let tiles = if kind == Kind::Collections { Some(own::pages::tiles(tx).await?) } else { None };
     // Templates: the page's, then the header and footer groups.
-    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help);
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help | Kind::Token(_));
     let mut groups: Vec<Group> = Vec::new();
     for key in [template_key, "header", "footer"] {
         if no_template && key == template_key {
@@ -968,6 +975,15 @@ async fn render_in(
     let help_view = if kind == Kind::Help {
         let bits = help::StoreBits { preferences: &store.prefs, apps: &store.raw_apps, installed: &store.apps, email: store.email.as_deref(), phone: store.phone.as_deref() };
         match help::load(tx, &bits, &theme_settings, header_str(req.headers, "x-market-locale"), Some(req.query)).await? {
+            Ok(v) => Some(v),
+            Err(why) => return Ok(Err(why)),
+        }
+    } else {
+        None
+    };
+    // An emailed-link page's token checked and its row read, or the lookup's form state.
+    let token_view = if let Kind::Token(page) = &kind {
+        match token_pages::load(tx, secret, page, req.query, token.is_some()).await? {
             Ok(v) => Some(v),
             Err(why) => return Ok(Err(why)),
         }
@@ -1612,6 +1628,9 @@ async fn render_in(
             }
         }
         Some(seo)
+    } else if let Some(v) = &token_view {
+        let (title, description, canonical, noindex) = token_pages::seo(v, &store.name);
+        Some(own::OwnSeo { title: title.to_string(), description, canonical: canonical.to_string(), json_ld: None, og_type: "website", extra_head: String::new(), images: None, noindex, noindex_follow: false })
     } else if help_view.is_some() {
         // `pageShare` with the Help page's title and description.
         Some(plain_seo("Help", format!("Answers about {} orders, delivery, payments, returns and warranty, and how to reach us.", store.name), "/help", false))
@@ -1663,6 +1682,7 @@ async fn render_in(
             (Some((body, updated)), _) => policy::policy_main_html(&own.title, body, updated),
             (_, Some(t)) => own::pages::collections_index_html(t),
             _ if help_view.is_some() => help_view.as_ref().map(help::main_html).unwrap_or_default(),
+            _ if token_view.is_some() => token_view.as_ref().map(token_pages::main_html).unwrap_or_default(),
             _ => draw(&main),
         },
         header: draw(&header_html),
@@ -1693,10 +1713,11 @@ async fn render_in(
         .status(status)
         .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
         // A cart with lines is this shopper's own page: never kept, whatever the edge asked.
-        .header(header::CACHE_CONTROL, if cart_page.is_some() || kind == Kind::Help { NO_STORE } else { header_str(req.headers, EDGE_CACHE_HEADER).unwrap_or(NO_STORE) })
+        .header(header::CACHE_CONTROL, if cart_page.is_some() || matches!(kind, Kind::Help | Kind::Token(_)) { NO_STORE } else { header_str(req.headers, EDGE_CACHE_HEADER).unwrap_or(NO_STORE) })
         .header("x-rs-render-ms", format!("{:.1}", started.elapsed().as_secs_f64() * 1000.0));
     // The Help page reads the request (its tab, the market's language): Next's answer is private.
-    if kind != Kind::Help && trace.keepable(cart_data.item_count == 0 && cart_page.is_none(), shopper.is_some()) {
+    // So do the emailed-link pages (a token, a shopper's own order or subscription): never kept.
+    if !matches!(kind, Kind::Help | Kind::Token(_)) && trace.keepable(cart_data.item_count == 0 && cart_page.is_none(), shopper.is_some()) {
         res = res.header("x-rs-cache-ttl", trace.ttl(Duration::from_secs(3600)).as_secs().to_string());
     }
     if doc.consent_pending {

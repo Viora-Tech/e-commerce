@@ -76,7 +76,7 @@ export function isRustPage(pathname: string, kinds: ReadonlySet<string> | undefi
 }
 
 /**
- * `/search`, `/cart` and `/help`: Next's own pages, which only Rust draws without React (no plain
+ * `/search`, `/cart`, `/help`, `/reviews/unsubscribe` and `/track-order`: Next's own pages, which only Rust draws without React (no plain
  * kind). Exact paths, as Rust's `kind_of` reads them (`/cart/` is not its cart page). Rust draws
  * the Help page on a Blocks theme only and hands it back elsewhere (`help:liquid`).
  */
@@ -84,6 +84,9 @@ const OWN_RUST_PAGES: ReadonlyMap<string, string> = new Map([
   ['/search', 'search'],
   ['/cart', 'cart'],
   ['/help', 'help'],
+  // Stop review emails (`?t=<token>`) and the guest order lookup (signed in: Next's).
+  ['/reviews/unsubscribe', 'review-emails'],
+  ['/track-order', 'track'],
 ])
 
 /**
@@ -92,7 +95,22 @@ const OWN_RUST_PAGES: ReadonlyMap<string, string> = new Map([
  * (the store's Storefront speed switch never sends them there); Rust draws them or hands them back.
  */
 export function rustPageKind(pathname: string): string | null {
-  return plainKind(pathname) ?? OWN_RUST_PAGES.get(pathname) ?? null
+  return plainKind(pathname) ?? OWN_RUST_PAGES.get(pathname) ?? tokenPageKind(pathname)
+}
+
+/**
+ * The emailed-link pages, one token segment after a fixed start (`TokenPage::of` in
+ * storefront-rs `render/token_pages.rs`): `cod`, `newsletter`, `unsubscribe`. Their buttons post
+ * to the plain `/theme-actions/<name>` endpoints. Rust draws them on a Blocks theme only.
+ */
+const TOKEN_RUST_PAGES: readonly (readonly [RegExp, string])[] = [
+  [/^\/cod\/[^/]+$/, 'cod'],
+  [/^\/newsletter\/confirm\/[^/]+$/, 'newsletter'],
+  [/^\/unsubscribe\/[^/]+$/, 'unsubscribe'],
+]
+
+function tokenPageKind(pathname: string): string | null {
+  return TOKEN_RUST_PAGES.find(([p]) => p.test(pathname))?.[1] ?? null
 }
 
 /** Whether this request goes to the Rust server. */
