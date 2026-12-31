@@ -82,7 +82,7 @@ export default async function LatestOrders({ orders }: LatestOrdersProps) {
                 key={order.id}
                 className={cn(
                   ORDER_ROW,
-                  'group transition-colors duration-300 ease-out hover:bg-row-hover',
+                  'group transition-colors duration-200 ease-out hover:bg-row-hover',
                 )}
               >
                 <Link
@@ -104,12 +104,12 @@ export default async function LatestOrders({ orders }: LatestOrdersProps) {
                 </Link>
                 {/* A fixed slot so every chip sits centred on the same line, whatever its length. */}
                 <span className="relative flex w-28 shrink-0 justify-center">
-                  <span className="transition-opacity duration-300 ease-out group-focus-within:opacity-0 group-hover:opacity-0">
+                  <span className="transition-opacity duration-200 ease-out group-focus-within:opacity-0 group-hover:opacity-0">
                     <StatusChip tone={chip.tone}>{chip.label}</StatusChip>
                   </span>
                   {/* Figma "Home · Polished" row actions (hover): two small buttons take the chip's
                         place on the row itself, no panel behind them. */}
-                  <span className="pointer-events-none absolute inset-0 flex items-center justify-center gap-1.5 opacity-0 transition-opacity duration-300 ease-out group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
+                  <span className="pointer-events-none absolute inset-0 flex items-center justify-center gap-1.5 opacity-0 transition-opacity duration-200 ease-out group-focus-within:pointer-events-auto group-focus-within:opacity-100 group-hover:pointer-events-auto group-hover:opacity-100">
                     {canShip(order) ? (
                       <Link href={detail} className={buttonVariants({ size: 'xs' })}>
                         {c.ship}
