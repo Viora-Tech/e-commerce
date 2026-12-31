@@ -103,6 +103,7 @@ async fn bulk_on_a_scratch_database() {
         is_owner: true,
         permissions: vec![],
         needs_approval: vec![],
+        token: None,
     };
     let session = crate::auth::Session { user_id: who.get(0), email: "fixture@example.test".into(), name: "Fixture".into(), active_organization_id: None, session_id: "fixture".into() };
     let headers = axum::http::HeaderMap::new();
