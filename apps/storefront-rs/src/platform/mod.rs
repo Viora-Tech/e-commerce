@@ -3,6 +3,7 @@
 //! plus the health check, request log and graceful shutdown helpers here.
 pub mod forward;
 pub mod rate_limit;
+pub mod rls;
 pub mod store_changes;
 
 use std::time::Duration;

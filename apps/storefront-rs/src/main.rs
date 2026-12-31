@@ -62,6 +62,9 @@ pub struct AppState {
     allow_unsigned: bool,
     trusted_proxy: TrustedProxy,
     limiter: Limiter,
+    /// Whether row-level security holds the database login (`platform::rls`); store requests
+    /// are handed back to Next while it does not.
+    rls: platform::rls::Guard,
 }
 
 const HOST_TTL: Duration = Duration::from_secs(60);
@@ -211,6 +214,14 @@ async fn dispatch(State(st): State<Arc<AppState>>, req: Request) -> Response {
     res
 }
 
+/// A store request handed back to Next because RLS does not hold the login: `404` +
+/// `x-plain-skip-reason` for pages and files, `501` + `x-rs-fallback` for shopper actions.
+fn rls_handback(status: StatusCode, header_name: &'static str) -> Response {
+    let mut r = text(status, "text/plain", "Not found".into());
+    r.headers_mut().insert(header_name, HeaderValue::from_static(platform::rls::REASON));
+    r
+}
+
 fn too_many(retry_after: u64) -> Response {
     Response::builder()
         .status(StatusCode::TOO_MANY_REQUESTS)
@@ -233,6 +244,9 @@ async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>) {
     }
     // Shopper actions (cart writes): their own trust check and methods (`actions`).
     if actions::is_action(&path) {
+        if !st.rls.ok(&st.pool).await {
+            return (rls_handback(StatusCode::NOT_IMPLEMENTED, "x-rs-fallback"), None);
+        }
         return actions::handle(st, req).await;
     }
     if method != Method::GET && !head {
@@ -246,6 +260,10 @@ async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>) {
             text(StatusCode::SERVICE_UNAVAILABLE, "text/plain", "db down".into())
         };
         return (res, None);
+    }
+    // A login row-level security does not hold would draw other stores' rows (`platform::rls`).
+    if !st.rls.ok(&st.pool).await {
+        return (rls_handback(StatusCode::NOT_FOUND, "x-plain-skip-reason"), None);
     }
     // Only Next's signed forward is trusted (lib/hono-island scheme); its store and host win.
     let (forwarded, peer) = match forward::check(&st.secret, st.allow_unsigned, &mut headers) {
@@ -427,6 +445,7 @@ async fn main() {
         allow_unsigned,
         trusted_proxy: TrustedProxy::from_env(env("TRUSTED_PROXY").as_deref()),
         limiter: Limiter::default(),
+        rls: platform::rls::Guard::new(),
     });
     let st = state.clone();
     tokio::spawn(store_changes::run(listen_cfg, move |ev| match ev {
