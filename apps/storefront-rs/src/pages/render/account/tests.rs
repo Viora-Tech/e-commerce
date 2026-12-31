@@ -41,6 +41,24 @@ fn view(c: &Json) -> View {
             }
         }
     }
+    // The Loyalty points app: the nav entry, and the card as `OrdersPage` decides it.
+    let l = &c["loyalty"];
+    let points_nav = l["account"].as_bool().unwrap_or(false);
+    let card = l.is_object() && l["accountStatus"].as_bool().unwrap() && l["live"].as_bool().unwrap() && l["member"].is_object();
+    let loyalty = card.then(|| loyalty::Status {
+        points: l["member"]["points"].as_i64().unwrap(),
+        rewards: l["rewards"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|r| loyalty::Offer {
+                kind: r["type"].as_str().unwrap().to_string(),
+                points_cost: r["pointsCost"].as_i64().unwrap(),
+                min_points: r["minPoints"].as_i64(),
+                block: r["block"].as_str().map(str::to_string),
+            })
+            .collect(),
+    });
     let me = &c["me"];
     let tab = c["tab"].as_str().map(|t| format!("tab={t}")).unwrap_or_default();
     View {
@@ -52,6 +70,8 @@ fn view(c: &Json) -> View {
         credit_paise: c["creditPaise"].as_i64().unwrap(),
         orders,
         reviewable,
+        points_nav,
+        loyalty,
     }
 }
 
@@ -76,7 +96,7 @@ fn react(html: &str) -> (String, Vec<String>) {
 #[test]
 fn orders_page_matches_react() {
     let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
-    assert!(cases.len() >= 5);
+    assert!(cases.len() >= 13);
     for c in &cases {
         let v = view(c);
         let name = c["name"].as_str().unwrap();
@@ -131,4 +151,114 @@ fn text_is_escaped() {
     assert!(html.contains("&lt;b&gt;"));
     assert!(html.contains("&quot;x&quot; &amp; &lt;y&gt;"));
     assert!(!html.contains("<b>"));
+}
+
+#[test]
+fn loyalty_cases_cover_every_part() {
+    let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
+    let drawn: Vec<View> = cases.iter().map(view).collect();
+    assert!(drawn.iter().any(|v| v.points_nav && v.loyalty.is_some()));
+    assert!(drawn.iter().any(|v| v.points_nav && v.loyalty.is_none()));
+    assert!(drawn.iter().any(|v| !v.points_nav && v.loyalty.is_some()));
+    assert!(drawn.iter().any(|v| v.loyalty.as_ref().is_some_and(|l| l.points == 0)));
+    assert!(drawn.iter().any(|v| v.loyalty.as_ref().is_some_and(|l| loyalty::ready_count(&l.rewards, l.points) > 1)));
+}
+
+#[test]
+fn loyalty_settings_as_zod_reads_them() {
+    use loyalty::settings;
+    let on = settings(None);
+    assert!(on.account && on.account_status && on.live && on.exclude_tags.is_empty());
+    let s = settings(Some(&serde_json::json!({"pages": {"account": false}, "programStatus": "paused", "excludeTags": [" vip "]})));
+    assert!(!s.account && s.account_status && !s.live);
+    assert_eq!(s.exclude_tags, vec!["vip".to_string()]);
+    // One refused field anywhere: all defaults, as `parseLoyaltySettings` falls back.
+    for bad in [
+        serde_json::json!({"pages": {"account": false}, "pointsPer100": 101}),
+        serde_json::json!({"pages": {"account": false}, "pointsPer100": 1.5}),
+        serde_json::json!({"pages": {"account": false}, "pointsNamePlural": "   "}),
+        serde_json::json!({"pages": {"account": false}, "programStatus": "off"}),
+        serde_json::json!({"pages": {"account": false}, "referrals": {"friendReward": {"kind": "percent", "value": 95}}}),
+        serde_json::json!({"pages": {"account": false}, "referrals": {"shareChannels": ["sms"]}}),
+        serde_json::json!({"pages": {"account": false}, "emailsOff": [""]}),
+        serde_json::json!({"pages": {"account": "no"}}),
+        serde_json::json!({"pages": {"account": false}, "excludeTags": null}),
+        serde_json::json!("loyalty"),
+    ] {
+        assert_eq!(settings(Some(&bad)), on, "{bad}");
+    }
+    // Unknown keys are dropped, not refused; whole-number floats are numbers.
+    let s = settings(Some(&serde_json::json!({"pages": {"account": false}, "somethingNew": 1, "pointsPer100": 2.0})));
+    assert!(!s.account);
+}
+
+#[test]
+fn en_in_grouping() {
+    assert_eq!(loyalty::en_in(0), "0");
+    assert_eq!(loyalty::en_in(999), "999");
+    assert_eq!(loyalty::en_in(1234), "1,234");
+    assert_eq!(loyalty::en_in(100000), "1,00,000");
+    assert_eq!(loyalty::en_in(12345678), "1,23,45,678");
+}
+
+fn credit(id: u128, amount: i64, kind: &str, expires_ms: Option<i64>, expired: Option<u128>) -> loyalty::CreditLine {
+    loyalty::CreditLine { id: Uuid::from_u128(id), amount, kind: kind.into(), expires_ms, expired_entry: expired.map(Uuid::from_u128) }
+}
+
+#[test]
+fn backed_points_as_backed_points_summary() {
+    use loyalty::backed_points;
+    let now = 1_000_000;
+    // 500 points expiring later, 300 already past their date (not swept yet), 200 never expiring.
+    let lines = vec![
+        credit(1, 50_000, "loyalty", Some(now + 10), None),
+        credit(2, 30_000, "loyalty", Some(now - 10), None),
+        credit(3, 20_000, "loyalty", None, None),
+        credit(4, 10_000, "refund", None, None),
+    ];
+    // The spendable balance drops the 300 due; the loyalty part is 500 + 200.
+    assert_eq!(backed_points(&lines, 80_000, now), 700);
+    // Capped by what the shopper can spend.
+    assert_eq!(backed_points(&lines, 45_050, now), 450);
+    // A purchase spends the soonest-expiring lot first (the past-due one), then the later one.
+    let mut spent = lines;
+    spent.push(credit(5, -40_000, "purchase", None, None));
+    assert_eq!(backed_points(&spent, 40_000, now), 400);
+    // A swept expiry line empties the lot it names.
+    let swept = vec![credit(1, 50_000, "loyalty", Some(now + 10), None), credit(2, -50_000, "expiry", None, Some(1))];
+    assert_eq!(backed_points(&swept, 0, now), 0);
+}
+
+fn entry(id: &str, points: i64, source: &str, key: Option<&str>, created_ms: i64, expires_ms: Option<i64>) -> loyalty::LedgerLine {
+    loyalty::LedgerLine { id: id.into(), points, source: source.into(), earn_key: key.map(str::to_string), created_ms, expires_ms }
+}
+
+#[test]
+fn ledger_points_as_replay_ledger_lots() {
+    use loyalty::ledger_points;
+    let now = 1_000;
+    let lines = vec![
+        entry("a", 100, "order", None, 1, Some(500)),
+        entry("b", 50, "review", None, 2, None),
+        entry("c", 70, "order", None, 3, Some(2_000)),
+        // Spends the soonest expiry first: 100 from `a`, then 20 from `c`.
+        entry("d", -120, "redemption", None, 4, None),
+    ];
+    assert_eq!(ledger_points(&lines, now), 50 + 50);
+    // An expired lot is left out even unrecorded; an expiry line empties its own lot.
+    let lines = vec![entry("a", 100, "order", None, 1, Some(500)), entry("b", 40, "order", None, 2, Some(5_000)), entry("x", -40, "expiry", Some("expiry:b"), 3, None)];
+    assert_eq!(ledger_points(&lines, now), 0);
+    // A debit never spends a lot already past its date at the debit's time.
+    let lines = vec![entry("a", 100, "order", None, 1, Some(5)), entry("b", 30, "order", None, 2, None), entry("d", -20, "redemption", None, 10, None)];
+    assert_eq!(ledger_points(&lines, 3), 100 + 10);
+}
+
+#[test]
+fn ready_count_as_next_reward_of() {
+    use loyalty::{ready_count, Offer};
+    let o = |kind: &str, cost: i64, min: Option<i64>, block: Option<&str>| Offer { kind: kind.into(), points_cost: cost, min_points: min, block: block.map(str::to_string) };
+    let rewards = vec![o("fixed_amount_off", 100, None, None), o("custom_amount_off", 100, Some(500), None), o("free_shipping", 50, None, Some("tier"))];
+    assert_eq!(ready_count(&rewards, 100), 1);
+    assert_eq!(ready_count(&rewards, 500), 2);
+    assert_eq!(ready_count(&rewards, 99), 0);
 }

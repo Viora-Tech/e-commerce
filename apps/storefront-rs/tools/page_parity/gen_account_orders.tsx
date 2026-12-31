@@ -9,7 +9,9 @@
  *
  * Each case is the page's inputs: the signed-in shopper, the tab asked for, the checkout branding
  * (`storeCheckoutLook`), the store's time zone, the store credit to spend, whether the Reviews app
- * is on, the reviews already written and `listCustomerOrders`' answer. Rust reads the same inputs
+ * is on, the reviews already written and `listCustomerOrders`' answer, and with the Loyalty points
+ * app (`loyalty`) its two account switches, whether the program is live, the member's points (null:
+ * outside the program) and the rewards with each one's `rewardBlock`. Rust reads the same inputs
  * from the database and must write the same bytes.
  *
  * Bun finds React from the importing file's folder, so run a copy that sits next to a copy of
@@ -19,7 +21,8 @@
  * copy), `@/*` → `./sf/*`, and stubs (each a few lines reading `globalThis.__acct`, the case
  * being drawn) for: next/navigation (usePathname → '/account', redirect throws),
  * @commerce/core (listCustomerOrders, installedApps, loyaltyState, spendableStoreCredit,
- * storeCheckoutLook), @commerce/blocks (formatPaise from money.ts), @commerce/blocks/loyalty,
+ * storeCheckoutLook), @commerce/blocks (formatPaise from money.ts), @commerce/blocks/loyalty
+ * (the real `loyalty-math.ts`),
  * @commerce/plugin-reviews/{schema,settings}, drizzle-orm, @/lib/{customer-session, db,
  * loyalty-view, seo, store-context, account, template-render (→ renderers.MainAccount()),
  * account-actions}. `tools/page_parity/account_stubs/` holds them.
@@ -55,6 +58,22 @@ type Order = {
   openRequest: boolean
 }
 type Me = { id: string; email: string | null; name: string | null; phone: string | null }
+type Reward = {
+  id: string
+  type: string
+  pointsCost: number
+  minPoints: number | null
+  block: string | null
+}
+type Loyalty = {
+  /** Placements → Customer accounts → Account page (the nav's Points entry). */
+  account: boolean
+  /** Placements → Loyalty status (the points card). */
+  accountStatus: boolean
+  live: boolean
+  member: { points: number } | null
+  rewards: Reward[]
+}
 type Case = {
   name: string
   tab: string | null
@@ -65,6 +84,7 @@ type Case = {
   reviewsOn: boolean
   written: { orderId: string; productId: string }[]
   orders: Order[]
+  loyalty?: Loyalty
 }
 
 const branding = {
@@ -212,6 +232,95 @@ const cases: Case[] = [
     orders: [returned, transit],
   },
 ]
+
+let rid = 0
+const reward = (pointsCost: number, block: string | null, over: Partial<Reward> = {}): Reward => {
+  rid += 1
+  return { id: `r${rid}`, type: 'fixed_amount_off', pointsCost, minPoints: null, block, ...over }
+}
+const loyalty = (over: Partial<Loyalty>): Loyalty => ({
+  account: true,
+  accountStatus: true,
+  live: true,
+  member: { points: 0 },
+  rewards: [],
+  ...over,
+})
+const plain = { tab: null, me, branding, timeZone: 'Asia/Kolkata', reviewsOn: false, written: [] }
+
+cases.push(
+  {
+    ...plain,
+    name: 'loyalty-zero-points',
+    creditPaise: 0,
+    orders: [processing],
+    loyalty: loyalty({ member: { points: 0 }, rewards: [reward(100, 'points')] }),
+  },
+  {
+    // Some points: two rewards ready, one short of points, one for a higher tier, a custom
+    // amount whose least is out of reach; store credit below it.
+    ...plain,
+    name: 'loyalty-some-points',
+    creditPaise: 123400,
+    orders: [transit],
+    loyalty: loyalty({
+      member: { points: 1234 },
+      rewards: [
+        reward(100, null),
+        reward(500, null, { type: 'free_shipping' }),
+        reward(5000, 'points'),
+        reward(200, 'tier'),
+        reward(100, null, { type: 'custom_amount_off', minPoints: 1500 }),
+        reward(300, 'sold_out'),
+      ],
+    }),
+  },
+  {
+    // One point left of an expiring lot, one reward ready, in the plural nowhere.
+    ...plain,
+    name: 'loyalty-expiring-one-point',
+    creditPaise: 0,
+    orders: [],
+    loyalty: loyalty({ member: { points: 1 }, rewards: [reward(1, null)] }),
+  },
+  {
+    // No tiers, many points (en-IN grouping), nothing to claim.
+    ...plain,
+    name: 'loyalty-no-tiers-lakh',
+    creditPaise: 0,
+    orders: [ready],
+    loyalty: loyalty({ member: { points: 100000 }, rewards: [] }),
+  },
+  {
+    ...plain,
+    name: 'loyalty-card-off',
+    creditPaise: 0,
+    orders: [processing],
+    loyalty: loyalty({ accountStatus: false, member: { points: 50 } }),
+  },
+  {
+    ...plain,
+    name: 'loyalty-nav-off-card-on',
+    creditPaise: 0,
+    orders: [processing],
+    loyalty: loyalty({ account: false, member: { points: 7 }, rewards: [reward(5, null), reward(7, null)] }),
+  },
+  {
+    ...plain,
+    name: 'loyalty-paused',
+    creditPaise: 0,
+    orders: [processing],
+    loyalty: loyalty({ live: false, member: { points: 50 } }),
+  },
+  {
+    // Outside the program (an excluded tag): no member, no card; the nav still has Points.
+    ...plain,
+    name: 'loyalty-not-a-member',
+    creditPaise: 0,
+    orders: [processing],
+    loyalty: loyalty({ member: null }),
+  },
+)
 
 const g = globalThis as { __acct?: Case }
 

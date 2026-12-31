@@ -16,8 +16,8 @@
 //! `/theme-actions/sign-out`, which runs the same sign-out and sends the shopper home.
 //!
 //! Hands back (`x-plain-skip-reason`): `account:signed-out` (Next sends the shopper to sign in),
-//! `account:loyalty` (Loyalty points app installed: its nav entry and points card are not
-//! ported), `account:buy-again` (a card's Buy again is a server-action form with bound arguments),
+//! `account:loyalty-member` (Loyalty points card on, the shopper in the program but without a
+//! member row yet: React's page makes it, Rust never writes), `account:buy-again` (a card's Buy again is a server-action form with bound arguments),
 //! `account:time-zone` (a store time zone Rust cannot read), `account:branding` /
 //! `account:theme-colour` (a stored branding Rust is unsure of), `account:template` (the
 //! `account` template holds more than its plain `MainAccount`), `account:liquid` (an imported
@@ -25,6 +25,7 @@
 //! signed in as the shopper: Next's layout draws its staff bar).
 
 pub mod frame;
+pub mod loyalty;
 #[cfg(test)]
 mod tests;
 
@@ -78,6 +79,10 @@ pub struct View {
     pub orders: Vec<Order>,
     /// Orders with a product the shopper can still review (Reviews app on).
     pub reviewable: HashSet<String>,
+    /// The Loyalty app's Points entry in the nav.
+    pub points_nav: bool,
+    /// The Loyalty app's points card (`LoyaltyStatusSummary`).
+    pub loyalty: Option<loyalty::Status>,
 }
 
 // ---- Rules (`lib/order-card-state.ts`) ----
@@ -232,6 +237,7 @@ fn icon(name: &str, class: &str) -> String {
         "pin" => "<path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle>",
         "user" => "<circle cx=\"12\" cy=\"8.5\" r=\"3.5\"></circle><path d=\"M5 19.5c1.2-3.2 3.8-5 7-5s5.8 1.8 7 5\"></path>",
         "gift" => "<rect x=\"4\" y=\"9\" width=\"16\" height=\"11\" rx=\"1.5\"></rect><path d=\"M12 9v11M4 13h16M12 9c-1.5-3.5-5-4-5-1.5S10 9 12 9zm0 0c1.5-3.5 5-4 5-1.5S14 9 12 9z\"></path>",
+        "tag" => "<path d=\"M3.5 12.5V5a1.5 1.5 0 0 1 1.5-1.5h7.5L20.5 11.5l-9 9z\"></path><circle cx=\"8\" cy=\"8\" r=\"1.25\"></circle>",
         "shield" => "<path d=\"M12 3.5l7 2.75v5.25c0 4.25-2.9 7.6-7 9-4.1-1.4-7-4.75-7-9V6.25z\"></path><path d=\"M9 12l2.25 2.25L15.5 10\"></path>",
         "chat" => "<path d=\"M4 12a8 8 0 1 1 3.1 6.3L4 19.5l1.1-3.3A7.9 7.9 0 0 1 4 12Z\"></path>",
         "back" => "<path d=\"M15 5l-7 7 7 7\"></path>",
@@ -242,13 +248,14 @@ fn icon(name: &str, class: &str) -> String {
 
 // ---- Drawing ----
 
-/// `AccountNav` on the Orders page (no Points entry: the Loyalty app hands back).
+/// `AccountNav` on the Orders page (Points only while the Loyalty app shows it).
 fn nav_html(v: &View) -> String {
-    const LINKS: [(&str, &str, &str); 6] = [
+    const LINKS: [(&str, &str, &str); 7] = [
         ("/account", "Orders", "bag"),
         ("/account/addresses", "Addresses", "pin"),
         ("/account/profile", "Profile", "user"),
         ("/account/store-credit", "Store credit", "gift"),
+        ("/account/points", "Points", "tag"),
         ("/account/privacy", "Your data", "shield"),
         ("/help", "Help", "chat"),
     ];
@@ -259,6 +266,9 @@ fn nav_html(v: &View) -> String {
         if name.is_some() { format!("<p class=\"truncate text-[0.8125rem] text-ck-muted\">{}</p>", esc(&v.email)) } else { String::new() }
     );
     for (i, (href, label, ic)) in LINKS.iter().enumerate() {
+        if *href == "/account/points" && !v.points_nav {
+            continue;
+        }
         // The Orders page: only the first entry matches `/account`.
         let svg = icon(ic, "size-4 shrink-0");
         if i == 0 {
@@ -272,6 +282,31 @@ fn nav_html(v: &View) -> String {
         icon("back", "size-4 shrink-0")
     ));
     out
+}
+
+/// `LoyaltyStatusSummary`: the member's points, what they are worth and the rewards ready now.
+fn loyalty_html(s: &loyalty::Status) -> String {
+    let worth = loyalty::worth_paise(s.points);
+    let ready = loyalty::ready_count(&s.rewards, s.points);
+    let parts: Vec<String> = [
+        if worth > 0 { format!("Worth {}", store_money(worth, None)) } else { String::new() },
+        match ready {
+            0 => String::new(),
+            1 => "1 reward ready to claim".to_string(),
+            n => format!("{n} rewards ready to claim"),
+        },
+    ]
+    .into_iter()
+    .filter(|p| !p.is_empty())
+    .collect();
+    let line = if parts.is_empty() { String::new() } else { format!("<p class=\"text-[0.8125rem] text-ck-muted\">{}</p>", esc(&parts.join(" · "))) };
+    format!(
+        "<section class=\"{CK_CARD} {CK_LIFT} flex flex-col gap-4 p-5 sm:p-6 mb-4! flex-row! items-center gap-3! sm:mb-5!\" aria-labelledby=\"loyalty-status\"><span class=\"grid size-10 shrink-0 place-items-center rounded-full bg-ck-accent-soft text-ck-accent\">{}</span><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\"><p id=\"loyalty-status\" class=\"text-[0.8125rem] font-medium text-ck-muted\">Your points</p><p class=\"text-[1.25rem] font-bold leading-tight tabular-nums text-ck-ink\">{} {}</p>{line}</div><a class=\"{ACCOUNT_LINK} shrink-0\" href=\"/account/points\">Points and rewards{}</a></section>",
+        icon("gift", "size-5"),
+        loyalty::en_in(s.points),
+        if s.points == 1 { "point" } else { "points" },
+        icon("arrow", "size-3.5")
+    )
 }
 
 /// `StoreCreditSummary`: nothing at zero.
@@ -361,9 +396,10 @@ fn list_html(v: &View) -> String {
 /// `OrdersPage`.
 pub fn main_html(v: &View) -> String {
     format!(
-        "<div class=\"ck ck-account bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased {THEME_TO_CK}\" style=\"{}\"><div class=\"page-width py-8 md:py-14\"><div class=\"account-layout max-lg:grid-cols-[minmax(0,1fr)]! lg:gap-10!\">{}<div class=\"account-layout__main min-w-0\"><header class=\"mb-5! flex flex-col gap-3 sm:mb-6! sm:flex-row sm:items-end sm:justify-between\"><div class=\"flex min-w-0 flex-col gap-1.5\"><h1 class=\"{HEADING} text-[1.75rem]! leading-[1.15]! font-bold!\">Orders</h1><p class=\"{ACCOUNT_INTRO}\">Track what is on its way, or review and buy again what has arrived.</p></div></header>{}{}</div></div></div></div>",
+        "<div class=\"ck ck-account bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased {THEME_TO_CK}\" style=\"{}\"><div class=\"page-width py-8 md:py-14\"><div class=\"account-layout max-lg:grid-cols-[minmax(0,1fr)]! lg:gap-10!\">{}<div class=\"account-layout__main min-w-0\"><header class=\"mb-5! flex flex-col gap-3 sm:mb-6! sm:flex-row sm:items-end sm:justify-between\"><div class=\"flex min-w-0 flex-col gap-1.5\"><h1 class=\"{HEADING} text-[1.75rem]! leading-[1.15]! font-bold!\">Orders</h1><p class=\"{ACCOUNT_INTRO}\">Track what is on its way, or review and buy again what has arrived.</p></div></header>{}{}{}</div></div></div></div>",
         esc(&v.style),
         nav_html(v),
+        v.loyalty.as_ref().map(loyalty_html).unwrap_or_default(),
         credit_html(v.credit_paise),
         list_html(v)
     )
@@ -541,10 +577,18 @@ pub struct StoreBits<'a> {
 /// The Orders page's data for the signed-in shopper, or why Next draws it.
 pub async fn load(tx: &Tx<'_>, shopper: Option<&CustomerData>, store: &StoreBits<'_>, theme: &Json, query: &str) -> Result<Result<View, &'static str>, AnyErr> {
     let Some(me) = shopper else { return Ok(Err("account:signed-out")) };
-    // The Loyalty points app adds a nav entry and a points card (`loyaltyViewFor`): not ported.
-    if store.installed.iter().any(|a| a == "loyalty") {
-        return Ok(Err("account:loyalty"));
-    }
+    // The Loyalty points app: its nav entry (`SignedInLayout`) and points card (`OrdersPage`).
+    let (points_nav, loyalty) = if store.installed.iter().any(|a| a == "loyalty") {
+        let raw = tx.query("select apps -> 'settings' -> 'loyalty' from store where id = $1", &[&tx.store]).await?;
+        let raw: Option<Json> = raw.first().and_then(|r| r.get(0));
+        let s = loyalty::settings(raw.as_ref());
+        match loyalty::status(tx, me.id, &s).await? {
+            Ok(card) => (s.account, card),
+            Err(why) => return Ok(Err(why)),
+        }
+    } else {
+        (false, None)
+    };
     let branding = match frame::look_branding(store.preferences, theme) {
         Ok(b) => b,
         Err(why) => return Ok(Err(why)),
@@ -582,5 +626,7 @@ pub async fn load(tx: &Tx<'_>, shopper: Option<&CustomerData>, store: &StoreBits
         credit_paise,
         orders,
         reviewable,
+        points_nav,
+        loyalty,
     }))
 }
