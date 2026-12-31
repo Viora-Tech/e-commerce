@@ -403,8 +403,14 @@
     // cold): after `load`, when the browser is idle, in a tab the shopper sees, on a page with
     // something to add, and never on Save-Data or a 2G link (the press builds it there, as
     // before). The frame only draws the drawer closed: no cart read and no stats until it opens.
+    // Never for a crawler that runs scripts (owner, 1 Jan 2027): automation says so in
+    // `navigator.webdriver`, the rest by user agent, the same list the server's bot checks use.
+    function crawler() {
+      var ua = String(navigator.userAgent || '').trim();
+      return navigator.webdriver === true || !ua || /(?:^|[^a-z])bot|bot(?:[^a-z]|$)|crawler|spider|crawling|preview|facebookexternalhit|facebookcatalog|whatsapp\/|slack-imgproxy|embedly|vkshare|quora link|headlesschrome|lighthouse|curl\/|wget\/|python-requests|python-urllib|httpclient|okhttp|go-http-client|axios\/|node-fetch|java\/|libwww|scrapy|feedfetcher|google-read-aloud|apple-pubsub|uptime|pingdom/i.test(ua);
+    }
     function warm() {
-      if (frame) return;
+      if (frame || crawler()) return;
       if (document.visibilityState === 'hidden') {
         document.addEventListener('visibilitychange', function seen() {
           if (document.visibilityState === 'hidden') return;

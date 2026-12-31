@@ -12,7 +12,9 @@
  * `cartFrame` in the shim's config, set only by the plain HTML page and Rust:
  * - `true`: a drawer may be live (the app is installed and Version A is published). The loader
  *   warms the frame once the page has loaded and the browser is idle, on a page with something to
- *   add (`ADD_TO_CART_SELECTOR`), unless the shopper asked to save data or is on a 2G link; else
+ *   add (`ADD_TO_CART_SELECTOR`), unless the shopper asked to save data or is on a 2G link, or
+ *   the browser is a crawler (`navigator.webdriver`, or a user agent `isBotUserAgent` calls a bot:
+ *   owner, 1 Jan 2027, a crawler that runs scripts would cost a Next render per page view); else
  *   (and in any case) on the first press of a button or the cart link. It sends the frame every add and
  *   every click on a link to the cart page, and shows it while the drawer is open. The frame
  *   answers which drawer this shopper gets (`requestCartDrawer`: A/B arm, Open on add); when it
@@ -25,6 +27,8 @@
  * A store whose sticky cart button is on, or a browser holding the drawer's preview link, goes
  * to the React page instead (`x-plain-skip-reason` `cart-sticky` / `cart-preview`).
  */
+
+import { BOT_USER_AGENT } from '@commerce/core/marketing'
 
 /** The public path of the cart frame (after the market prefix); the proxy rewrites it to `/-d/<store>`. */
 export const CART_FRAME_PATH = '/cart/drawer-frame'
@@ -209,8 +213,14 @@ export const CART_FRAME_LOADER = `
     // cold): after \`load\`, when the browser is idle, in a tab the shopper sees, on a page with
     // something to add, and never on Save-Data or a 2G link (the press builds it there, as
     // before). The frame only draws the drawer closed: no cart read and no stats until it opens.
+    // Never for a crawler that runs scripts (owner, 1 Jan 2027): automation says so in
+    // \`navigator.webdriver\`, the rest by user agent, the same list the server's bot checks use.
+    function crawler() {
+      var ua = String(navigator.userAgent || '').trim();
+      return navigator.webdriver === true || !ua || ${String(BOT_USER_AGENT)}.test(ua);
+    }
     function warm() {
-      if (frame) return;
+      if (frame || crawler()) return;
       if (document.visibilityState === 'hidden') {
         document.addEventListener('visibilitychange', function seen() {
           if (document.visibilityState === 'hidden') return;

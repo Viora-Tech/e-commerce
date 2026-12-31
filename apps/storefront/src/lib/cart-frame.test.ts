@@ -381,6 +381,49 @@ describe('warming the frame after the page loads', () => {
     expect(frameEl()).not.toBeNull()
   })
 
+  describe('a crawler that runs scripts (owner, 1 Jan 2027)', () => {
+    const setNavigator = (key: 'userAgent' | 'webdriver', value: unknown) =>
+      Object.defineProperty(navigator, key, { value, configurable: true })
+    afterEach(() => {
+      Reflect.deleteProperty(navigator, 'userAgent')
+      Reflect.deleteProperty(navigator, 'webdriver')
+    })
+    const CHROME =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+    it.each([
+      ['Googlebot', 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'],
+      ['Bingbot', 'Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)'],
+      ['headless Chrome', CHROME.replace('Chrome/', 'HeadlessChrome/')],
+      ['Lighthouse', `${CHROME} Chrome-Lighthouse`],
+      ['no user agent', ''],
+    ])('skips warming for %s, and the press still builds it', (_, ua) => {
+      setNavigator('userAgent', ua)
+      boot(true)
+      vi.advanceTimersByTime(5000)
+      expect(frameEl()).toBeNull()
+      const button = document.querySelector('button') as HTMLButtonElement
+      button.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      expect(frameEl()).not.toBeNull()
+    })
+
+    it('skips warming when the browser is automated (navigator.webdriver)', () => {
+      setNavigator('userAgent', CHROME)
+      setNavigator('webdriver', true)
+      boot(true)
+      vi.advanceTimersByTime(5000)
+      expect(frameEl()).toBeNull()
+    })
+
+    it("warms for a shopper's browser", () => {
+      setNavigator('userAgent', CHROME)
+      setNavigator('webdriver', false)
+      boot(true)
+      vi.advanceTimersByTime(1500)
+      expect(frameEl()).not.toBeNull()
+    })
+  })
+
   it('does not warm a page with nothing to add, nor with no drawer', () => {
     document.body.innerHTML = '<a href="/cart">Bag</a><button>Menu</button>'
     boot(true)

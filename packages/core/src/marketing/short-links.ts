@@ -92,14 +92,15 @@ export function tagSummary(tags: ShortLinkTags): string {
 /*
  * Crawlers, link-preview fetchers (WhatsApp, Facebook, X, Slack, Telegram, Discord, LinkedIn,
  * iMessage) and scripts. Sharing a link in WhatsApp fetches it once for the preview card; that
- * fetch is not a shopper.
+ * fetch is not a shopper. Also read in the browser by the cart drawer's loader
+ * (`apps/storefront/src/lib/cart-frame.ts`), which does not warm its frame for these.
  */
-const BOT_UA =
+export const BOT_USER_AGENT =
   /(?:^|[^a-z])bot|bot(?:[^a-z]|$)|crawler|spider|crawling|preview|facebookexternalhit|facebookcatalog|whatsapp\/|slack-imgproxy|embedly|vkshare|quora link|headlesschrome|lighthouse|curl\/|wget\/|python-requests|python-urllib|httpclient|okhttp|go-http-client|axios\/|node-fetch|java\/|libwww|scrapy|feedfetcher|google-read-aloud|apple-pubsub|uptime|pingdom/i
 
 /** Whether a request's User-Agent is a bot, a link preview or a script (or missing). */
 export function isBotUserAgent(userAgent: string | null | undefined): boolean {
   const ua = userAgent?.trim()
   if (!ua) return true
-  return BOT_UA.test(ua)
+  return BOT_USER_AGENT.test(ua)
 }
