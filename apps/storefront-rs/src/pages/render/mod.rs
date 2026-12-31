@@ -772,7 +772,7 @@ async fn render_in(
     // theme's shell it was converted from (`layout/theme.liquid`). Collection pages only for now.
     let blocks_theme = blocks::is_blocks_theme(&theme_settings);
     if blocks_theme {
-        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search) {
+        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search | Kind::Policy(_)) {
             return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
         }
     }
@@ -1612,6 +1612,8 @@ async fn render_in(
         theme_banner,
         page_title: g_title(&page),
         main: match (&own.policy, &tiles) {
+            // On a Blocks theme Next has no plain policy page: React's own page is the reference.
+            (Some((body, updated)), _) if blocks_theme => policy::blocks_policy_main_html(&own.title, body, updated),
             (Some((body, updated)), _) => policy::policy_main_html(&own.title, body, updated),
             (_, Some(t)) => own::pages::collections_index_html(t),
             _ => draw(&main),
