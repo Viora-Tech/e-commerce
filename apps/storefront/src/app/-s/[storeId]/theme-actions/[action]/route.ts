@@ -13,6 +13,7 @@ import { renderStaticLiquidSection } from '@/lib/liquid-static-section'
 import { requestPriceCents } from '@/lib/market-pricing'
 import { localizationAction, marketSuggestionAction } from '@/lib/market-switch'
 import { subscribeAction } from '@/lib/newsletter-actions'
+import { PLAIN_FORM_ACTIONS, plainFormAction } from '@/lib/plain-form-actions'
 import { recordConsentAction } from '@/lib/privacy-actions'
 import { addBreakAction, buyBreakNowAction } from '@/lib/quantity-break-actions'
 import { recommendationsResponse } from '@/lib/recommendations-route'
@@ -232,6 +233,11 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     const rust = await cartActionFromRust(req, 'theme/delivery')
     if (rust) return rust
   }
+  // The buttons of the emailed-link pages, track order and the first returns steps, posted as
+  // plain HTML forms by pages drawn without React (`lib/plain-form-actions.ts`): the same
+  // functions the React pages' server actions run. Same origin only.
+  const plain = await plainFormAction(req, action)
+  if (plain) return plain
   // The buy box island on a Hono product page (`lib/hono-island/actions.ts`).
   const island = await islandAction(req, action)
   if (island) return island
@@ -240,6 +246,10 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
 
 export const GET = withEvlog(async (req: Request, { params }: Params) => {
   const { storeId, action } = await params
+  // A plain form action changes something, so it never answers a GET (a link scanner's visit).
+  if (PLAIN_FORM_ACTIONS.has(action)) {
+    return new Response('Method not allowed', { status: 405, headers: { allow: 'POST' } })
+  }
   if (action === 'cart') {
     const rust = await cartActionFromRust(req, 'theme/cart')
     if (rust) return rust
