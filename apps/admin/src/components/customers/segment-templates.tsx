@@ -69,7 +69,7 @@ export default function SegmentTemplates({ savedNames }: SegmentTemplatesProps) 
             <span className="flex items-center justify-between gap-2 text-body text-ink-strong">
               {t.name}
               <ArrowRight
-                className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+                className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
                 aria-hidden
               />
             </span>

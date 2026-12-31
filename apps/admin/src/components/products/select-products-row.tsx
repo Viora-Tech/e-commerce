@@ -113,7 +113,10 @@ export default function SelectProductsRow({
             className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronRight
-              className={cn('size-4 transition-transform duration-150', open && 'rotate-90')}
+              className={cn(
+                'size-4 transition-transform duration-150 motion-reduce:transition-none',
+                open && 'rotate-90',
+              )}
               aria-hidden
             />
           </button>

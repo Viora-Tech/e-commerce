@@ -73,7 +73,7 @@ export default function CancellationChargeField({
         ) : null}
         <ChevronDown
           aria-hidden="true"
-          className="size-4 text-muted-foreground transition-transform group-data-[panel-open]:rotate-180"
+          className="size-4 text-muted-foreground transition-transform group-data-[panel-open]:rotate-180 motion-reduce:transition-none"
         />
       </CollapsibleTrigger>
       <CollapsibleContent>
