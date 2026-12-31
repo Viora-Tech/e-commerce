@@ -150,6 +150,38 @@ fn script_carries_each_variant() {
     assert_eq!(none, "");
 }
 
+/// The Cart drawer opens at the press (owner, 31 Dec 2026): both Add to cart buttons (full and
+/// compact) announce the line before their request and take it back on a refusal, and the data
+/// carries the names the line needs.
+#[test]
+fn add_to_cart_announces_the_line_at_the_press() {
+    let (case, _) = fixture("page_multi");
+    let l = loaded(&case);
+    let items = vec![case["item"].clone()];
+    let body = script_body(&[&items], &l, &Data::default(), None);
+    let data: Json = serde_json::from_str(body.split("var D = ").nth(1).unwrap().split(";\n").next().unwrap()).unwrap();
+    assert_eq!(data["t"], l.input.product.title.as_str());
+    assert_eq!(data["h"], l.input.product.handle.as_str());
+    let v = data["v"].as_array().unwrap();
+    assert!(v.iter().zip(&l.input.product.variants).all(|(d, p)| d["n"] == p.title.as_str()));
+    // Full buttons (`add`) and compact (`kput`): adding, then the request, then failed or added.
+    for (start, end) in [("function add(btn)", "function buyNow("), ("function kput(btn)", "function kbuy(")] {
+        let f = body.split(start).nth(1).unwrap().split(end).next().unwrap();
+        let at = |needle: &str| f.find(needle).unwrap_or_else(|| panic!("{start}: {needle}"));
+        assert!(at("'commerce:cart-adding'") < at("post('/theme-actions/cart-add'"), "{start}: announced before the request");
+        assert!(at("'/theme-actions/cart-add'") < at("'commerce:cart-add-failed'"), "{start}");
+        assert!(at("'commerce:cart-add-failed'") < at("'commerce:cart-added'"), "{start}");
+    }
+    // The picture and price are read from the page (no new markup hooks).
+    assert!(body.contains("function adding(n, breaks)") && body.contains("'.price__current'") && body.contains(".product-gallery__slide.is-active img"));
+    // A product with one variant sends no variant name.
+    let mut one = loaded(&case);
+    one.input.product.variants.truncate(1);
+    let body = script_body(&[&items], &one, &Data::default(), None);
+    let data: Json = serde_json::from_str(body.split("var D = ").nth(1).unwrap().split(";\n").next().unwrap()).unwrap();
+    assert!(data["v"][0]["n"].is_null());
+}
+
 #[test]
 fn share_and_pieces_draw_as_inside_a_product_block() {
     // React draws the same `BlocksPdpShare`, `KitProductPicture` and `KitProductLink` in the

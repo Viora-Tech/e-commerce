@@ -15,7 +15,12 @@
 //!   (`window.bkExtras`, product_below_script.rs), then the header's cart count from `/cart.js`
 //!   and the `commerce:cart-added` event with the button and variant (the shim's cart frame
 //!   opens the Cart drawer app's drawer on it; with none the shopper stays on the page, the
-//!   shim's `cartStay`; the add-to-cart animation plays from the button);
+//!   shim's `cartStay`; the add-to-cart animation plays from the button). At the press, before
+//!   the request, `commerce:cart-adding` goes out with the line (as React's `addingLine`): the
+//!   product's and variant's names from the data (`t`, `h`, each variant's `n`), the picture and
+//!   price as the page shows them, read from its markup as the card's Quick add does
+//!   (`card_script.rs`), so the drawer opens at once; a refusal sends `commerce:cart-add-failed`
+//!   (the drawer drops the line);
 //! - Buy it now (`POST /theme-actions/buy-now`, then its `href`);
 //! - the gallery: arrows, thumbnails, dots, zoom into the lightbox, its arrows, close;
 //! - the UPI line's "How?" sheet;
@@ -137,6 +142,8 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
             "cap": cap,
             "b": blocked,
             "pre": pre,
+            // The variant's name for the drawer's line, only when the product has several.
+            "n": (product.variants.len() > 1).then(|| v.title.clone()),
         }));
     }
     // The Quantity breaks cards (where a full Buy buttons block draws them) and the EMI sheet.
@@ -152,6 +159,9 @@ pub fn body(items: &[&[Json]], l: &Loaded) -> String {
         "v": variants,
         "f": first_at,
         "id": product.id,
+        // The line an add announces at the press (`adding` in the script).
+        "t": product.title,
+        "h": product.handle,
         "share": shares.then(|| json!({ "h": product.handle, "t": product.title })),
         // Back in stock's sign-up words (`notify.rs`), where its campaign shows.
         "nt": l.notify.as_ref().map(crate::pages::render::main_product::notify::client_words),
@@ -353,13 +363,21 @@ pub const SCRIPT: &str = r#"(function () {
     krefusal(null);
     btn.disabled = true;
     klabel(btn, 'Adding');
-    post('/theme-actions/cart-add', { items: [{ id: picked.id, quantity: kn }] }).then(function (res) {
+    var id = picked.id;
+    window.dispatchEvent(new CustomEvent('commerce:cart-adding', { detail: adding(kn, false) }));
+    post('/theme-actions/cart-add', { items: [{ id: id, quantity: kn }] }).then(function (res) {
       if (res.ok) return null;
       return res.json().then(function (b) { return (b && (b.description || b.message)) || FAILED; }, function () { return FAILED; });
     }, function () { return FAILED; }).then(function (no) {
       kBusy = false;
       btn.disabled = false;
-      if (no) { kState = 'failed'; krefusal(no); klabel(btn, kidle()); return; }
+      if (no) {
+        kState = 'failed';
+        krefusal(no);
+        klabel(btn, kidle());
+        window.dispatchEvent(new CustomEvent('commerce:cart-add-failed', { detail: { variantId: id, error: no } }));
+        return;
+      }
       kState = 'added';
       klabel(btn, 'Added to cart');
       count();
@@ -476,10 +494,39 @@ pub const SCRIPT: &str = r#"(function () {
   }
   function busy(btn, on) { btn.disabled = on; btn.setAttribute('aria-busy', on ? 'true' : 'false'); }
   // __COUNT__
+  // The line an add announces at the press (`commerce:cart-adding`, React's `addingLine`): the
+  // names from the data, the picture and price as the page shows the picked variant. A picked
+  // quantity break's count and total come from its button ("Add 2 to cart" and its total); a price
+  // for more than one item is left to the cart's answer (the page writes only the unit price).
+  function adding(n, breaks) {
+    var g = gallery(), t = g && ktrack(g), img = null, price = null;
+    if (t) { var s = t.children[kAt]; img = s && s.querySelector('img'); }
+    else if (g) img = g.querySelector('.product-gallery__slide.is-active img');
+    img = img || (g && g.querySelector('img')) || root.querySelector('img');
+    var label = breaks && qb && qb.active() ? one('.buy-buttons__submit .btn__label') : null;
+    var deal = label && /^Add (\d+) to cart \u00b7 (.+)$/.exec(label.textContent || '');
+    if (deal) { n = Number(deal[1]); price = deal[2]; }
+    else if (n === 1) {
+      var cur = q('.price__current').filter(function (e) { return !e.closest('.payment-signals'); })[0];
+      price = cur ? (cur.textContent || '').trim() || null : null;
+    }
+    return {
+      variantId: picked.id,
+      title: D.t || '',
+      variantTitle: picked.n || null,
+      imageUrl: img ? img.currentSrc || img.src || null : null,
+      handle: D.h || null,
+      quantity: n,
+      linePaise: null,
+      priceText: price
+    };
+  }
   function add(btn) {
     if (!picked) return;
     refusal(null);
     busy(btn, true);
+    var id = picked.id;
+    window.dispatchEvent(new CustomEvent('commerce:cart-adding', { detail: adding(quantity(), true) }));
     var x = window.bkExtras;
     var extras = x && x.list ? x.list(D.id) : [];
     function one(id, n) {
@@ -492,7 +539,11 @@ pub const SCRIPT: &str = r#"(function () {
       ? qb.add().then(function (b) { return b && b.error ? b.error : null; }, function () { return ''; })
       : one(picked.id, quantity());
     first.then(function (no) {
-      if (no !== null) { refusal(no); return; }
+      if (no !== null) {
+        refusal(no);
+        window.dispatchEvent(new CustomEvent('commerce:cart-add-failed', { detail: { variantId: id, error: no } }));
+        return;
+      }
       // The ticked add-ons (Accessories) go in after it, one by one.
       var refused = {};
       return extras.reduce(function (chain, e) {

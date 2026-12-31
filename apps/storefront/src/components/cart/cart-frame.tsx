@@ -65,7 +65,7 @@ export default function CartFrame({ drawer, prefix }: CartFrameProps) {
         }
         window.dispatchEvent(new CustomEvent(CART_ADDED_EVENT, { detail }))
       } else if (message?.wcCart === 'adding') {
-        const detail: CartAddingDetail = { ...message.line, variantTitle: null, linePaise: null }
+        const detail: CartAddingDetail = { ...message.line, linePaise: null }
         window.dispatchEvent(new CustomEvent(CART_ADDING_EVENT, { detail }))
       } else if (message?.wcCart === 'failed') {
         const detail: CartAddFailedDetail = { variantId: message.variantId, error: message.error }

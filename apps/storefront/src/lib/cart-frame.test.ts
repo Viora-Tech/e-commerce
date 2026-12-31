@@ -195,11 +195,26 @@ describe('the drawer opens at the press (cart-adding)', () => {
     handle: 'glass-pad',
     quantity: 1,
     priceText: 'Rs. 2,499',
+    variantTitle: null,
   }
+
+  it("passes the variant's name on (a product page with several variants)", () => {
+    boot(true)
+    adding({ ...line, variantTitle: 'Black / Large', quantity: 2, priceText: null })
+    const frame = document.getElementById('wc-cart-frame') as HTMLIFrameElement
+    const sent: unknown[] = []
+    vi.spyOn(frame.contentWindow as Window, 'postMessage').mockImplementation((m) => {
+      sent.push(m)
+    })
+    fromFrame({ wcCart: 'ready', drawer: true, openOnAdd: true, motion: 'simple' })
+    expect(sent).toEqual([
+      { wcCart: 'adding', line: { ...line, variantTitle: 'Black / Large', quantity: 2, priceText: null } },
+    ])
+  })
 
   it('passes the line on before the answer, then the answer, in that order', () => {
     boot(true, '', true)
-    adding({ ...line, variantTitle: null, linePaise: null })
+    adding({ ...line, linePaise: null })
     added({ variantId: 'v9' })
     const frame = document.getElementById('wc-cart-frame') as HTMLIFrameElement
     const sent: unknown[] = []
@@ -246,6 +261,136 @@ describe('the drawer opens at the press (cart-adding)', () => {
     adding(line)
     expect(assigned).toEqual([])
     expect(document.getElementById('wc-cart-frame')).toBeNull()
+  })
+})
+
+describe('warming the frame after the page loads', () => {
+  const QUICK_ADD = '<button data-slot="button" data-variant-id="v1">Quick add</button>'
+  const frameEl = () => document.getElementById('wc-cart-frame') as HTMLIFrameElement | null
+  const setConnection = (value: unknown) =>
+    Object.defineProperty(navigator, 'connection', { value, configurable: true })
+  const setDoc = (key: 'readyState' | 'visibilityState', value: string) =>
+    Object.defineProperty(document, key, { value, configurable: true })
+  beforeEach(() => {
+    vi.useFakeTimers()
+    document.body.innerHTML = `<a href="/cart" id="bag">Bag</a>${QUICK_ADD}`
+  })
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'connection')
+    Reflect.deleteProperty(document, 'readyState')
+    Reflect.deleteProperty(document, 'visibilityState')
+    Reflect.deleteProperty(window, 'requestIdleCallback')
+  })
+
+  it('builds the hidden frame when idle, and sends, shows and records nothing', () => {
+    const beacon = vi.fn(() => true)
+    Object.defineProperty(navigator, 'sendBeacon', { value: beacon, configurable: true })
+    boot(true, '/ae')
+    // After the boot, which restores every spy.
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise(() => {}))
+    expect(frameEl()).toBeNull()
+    vi.advanceTimersByTime(1500)
+    const frame = frameEl() as HTMLIFrameElement
+    expect(frame.getAttribute('src')).toBe(`/ae${CART_FRAME_PATH}`)
+    expect(frame.getAttribute('tabindex')).toBe('-1')
+    const sent: unknown[] = []
+    vi.spyOn(frame.contentWindow as Window, 'postMessage').mockImplementation((m) => {
+      sent.push(m)
+    })
+    fromFrame({ wcCart: 'ready', drawer: true, openOnAdd: true, motion: 'simple' })
+    expect(sent).toEqual([])
+    expect(frame.classList.contains('is-open')).toBe(false)
+    expect(document.documentElement.classList.contains('cart-drawer-open')).toBe(false)
+    expect(beacon).not.toHaveBeenCalled()
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(assigned).toEqual([])
+    // The first add then goes straight to the ready frame.
+    window.dispatchEvent(
+      new CustomEvent('commerce:cart-adding', {
+        detail: { variantId: 'v1', title: 'Pad', quantity: 1, priceText: 'Rs. 99' },
+      }),
+    )
+    expect(sent).toHaveLength(1)
+    Reflect.deleteProperty(navigator, 'sendBeacon')
+  })
+
+  it("uses the browser's idle callback, with a time limit", () => {
+    const calls: { fn: () => void; options: unknown }[] = []
+    Object.defineProperty(window, 'requestIdleCallback', {
+      value: (fn: () => void, options: unknown) => calls.push({ fn, options }),
+      configurable: true,
+    })
+    boot(true)
+    vi.advanceTimersByTime(5000)
+    expect(frameEl()).toBeNull()
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.options).toEqual({ timeout: 3000 })
+    calls[0]?.fn()
+    expect(frameEl()).not.toBeNull()
+  })
+
+  it('waits for the page to finish loading', () => {
+    setDoc('readyState', 'interactive')
+    boot(true)
+    vi.advanceTimersByTime(5000)
+    expect(frameEl()).toBeNull()
+    window.dispatchEvent(new Event('load'))
+    vi.advanceTimersByTime(1500)
+    expect(frameEl()).not.toBeNull()
+  })
+
+  it('waits until a background tab is shown', () => {
+    setDoc('visibilityState', 'hidden')
+    boot(true)
+    vi.advanceTimersByTime(5000)
+    expect(frameEl()).toBeNull()
+    setDoc('visibilityState', 'visible')
+    document.dispatchEvent(new Event('visibilitychange'))
+    vi.advanceTimersByTime(1500)
+    expect(frameEl()).not.toBeNull()
+  })
+
+  it.each([
+    ['Save-Data', { saveData: true, effectiveType: '4g' }],
+    ['a 2G link', { saveData: false, effectiveType: '2g' }],
+    ['a slow 2G link', { effectiveType: 'slow-2g' }],
+  ])('skips warming on %s, and the press still builds it', (_, connection) => {
+    setConnection(connection)
+    boot(true)
+    vi.advanceTimersByTime(5000)
+    expect(frameEl()).toBeNull()
+    const button = document.querySelector('button') as HTMLButtonElement
+    button.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    expect(frameEl()).not.toBeNull()
+  })
+
+  it('warms on a 3G or better link without Save-Data', () => {
+    setConnection({ saveData: false, effectiveType: '3g' })
+    boot(true)
+    vi.advanceTimersByTime(1500)
+    expect(frameEl()).not.toBeNull()
+  })
+
+  it.each([
+    ['a product form', '<form action="/cart/add" method="post"><button name="add">Add</button></form>'],
+    ['Blocks buy buttons', '<div data-slot="buy-buttons"><button>Add to cart</button></div>'],
+  ])('warms on a page with %s', (_, html) => {
+    document.body.innerHTML = html
+    boot(true)
+    vi.advanceTimersByTime(1500)
+    expect(frameEl()).not.toBeNull()
+  })
+
+  it('does not warm a page with nothing to add, nor with no drawer', () => {
+    document.body.innerHTML = '<a href="/cart">Bag</a><button>Menu</button>'
+    boot(true)
+    vi.advanceTimersByTime(5000)
+    expect(frameEl()).toBeNull()
+    for (const off of undo.splice(0)) off()
+    document.body.innerHTML = QUICK_ADD
+    boot(false, '', true)
+    vi.advanceTimersByTime(5000)
+    expect(frameEl()).toBeNull()
   })
 })
 

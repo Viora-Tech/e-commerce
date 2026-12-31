@@ -370,7 +370,7 @@
       if (!d.variantId) return;
       when(function () {
         if (!state.drawer || !state.openOnAdd) return;
-        post({ wcCart: 'adding', line: { variantId: String(d.variantId), title: String(d.title || ''), imageUrl: d.imageUrl || null, handle: d.handle || null, quantity: d.quantity > 0 ? d.quantity : 1, priceText: d.priceText || null } });
+        post({ wcCart: 'adding', line: { variantId: String(d.variantId), title: String(d.title || ''), variantTitle: d.variantTitle ? String(d.variantTitle) : null, imageUrl: d.imageUrl || null, handle: d.handle || null, quantity: d.quantity > 0 ? d.quantity : 1, priceText: d.priceText || null } });
       });
     });
     window.addEventListener('commerce:cart-add-failed', function (e) {
@@ -399,6 +399,30 @@
       var t = e.target;
       if (t && t.closest && (t.closest('button,[type="submit"]') || cartLink(t))) ensure();
     }, { capture: true, passive: true });
+    // Warmed ahead, so the first add opens the drawer at once (local test, 31 Dec 2026: ~1.4 s
+    // cold): after `load`, when the browser is idle, in a tab the shopper sees, on a page with
+    // something to add, and never on Save-Data or a 2G link (the press builds it there, as
+    // before). The frame only draws the drawer closed: no cart read and no stats until it opens.
+    function warm() {
+      if (frame) return;
+      if (document.visibilityState === 'hidden') {
+        document.addEventListener('visibilitychange', function seen() {
+          if (document.visibilityState === 'hidden') return;
+          document.removeEventListener('visibilitychange', seen);
+          idle();
+        });
+        return;
+      }
+      var c = navigator.connection;
+      if (c && (c.saveData || /2g$/.test(c.effectiveType || ''))) return;
+      if (document.querySelector("form[action*=\"/cart/add\"],[data-slot=\"buy-buttons\"],button[data-variant-id],button[name=\"add\"]")) ensure();
+    }
+    function idle() {
+      if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: 3000 });
+      else setTimeout(warm, 1500);
+    }
+    if (document.readyState === 'complete') idle();
+    else window.addEventListener('load', idle, { once: true });
   })();
 })();(function () {
   if (window.__commerceVideoFallback || !window.document) return;
