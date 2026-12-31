@@ -7,7 +7,7 @@ Branch `feat/rust-system-pages`, on top of `feat/rust-more-pages` (it builds on 
 ## What changed
 
 - `apps/storefront-rs/src/pages/render/help.rs`: `/help` (FAQ and Contact us tabs in the
-  account's look) on a Blocks theme, byte-equal with React's `HelpPage` on 13 cases
+  account's look) on a Blocks theme, byte-equal with React's `HelpPage` on 14 cases
   (`testdata/blocks_help_cases.json`, made by `tools/page_parity/gen_blocks_help.tsx`, which
   awaits the real page and its `AccountFrame` with the data given). One case is the inputs read
   off www.waimers.in/help: React's output for them equals the live page's main byte for byte.
@@ -38,8 +38,9 @@ Branch `feat/rust-system-pages`, on top of `feat/rust-more-pages` (it builds on 
 
 ## Known differences
 
-- Head: Rust's plain head writes `og:title`/`twitter:title` as `Help | Shop`; Next writes `Help`
-  (the same holds for Rust's collections list and 404 today).
+- Head: title, description, canonical, Open Graph and Twitter tags come from Rust's Blocks head
+  (`Help | Shop`, share title `Help`, the store's share pictures), as for the other Blocks pages;
+  only the page's `<main>` is checked byte for byte.
 - A stored `preferences.checkout` or `store.returns` that fails the TS schema somewhere Rust does
   not read makes Next use every default; Rust only checks the fields it reads.
 
