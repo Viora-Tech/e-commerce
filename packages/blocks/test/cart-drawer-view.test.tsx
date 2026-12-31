@@ -13,8 +13,10 @@ import type {
 } from '../src/components/cart-upsell/cart-upsell-types'
 import {
   footerSections,
+  lineKeys,
   pickShownUpsells,
   sectionShown,
+  withAddingLines,
 } from '../src/components/cart-upsell/drawer-rules'
 
 const KEYS: DrawerSectionKey[] = [
@@ -345,5 +347,59 @@ describe('pickShownUpsells', () => {
     expect(b.upsells).toHaveLength(3)
     expect(a.upsells.map((u) => u.productId)).not.toEqual(b.upsells.map((u) => u.productId))
     expect(new Set(a.upsells.map((u) => u.productId)).size).toBe(3)
+  })
+})
+
+describe('an add on its way (instant drawer, 31 Dec 2026)', () => {
+  const add = { variantId: 'v9', title: 'Glass pad', quantity: 2, linePaise: 500_000 }
+
+  it('puts a new line at the end and folds a known variant into its line', () => {
+    const known = dataWith(2).lines
+    const fresh = withAddingLines(known, [add])
+    expect(fresh.map((l) => l.variantId)).toEqual(['v0', 'v1', 'v9'])
+    expect(fresh[2]).toMatchObject({ title: 'Glass pad', quantity: 2, linePaise: 500_000 })
+    const more = withAddingLines(known, [{ ...add, variantId: 'v1', linePaise: null }])
+    expect(more).toHaveLength(2)
+    expect(more[1]).toMatchObject({ quantity: 3, linePaise: 3 * 3_799_700 })
+  })
+
+  it('keys the first line of a variant by the variant, so the real line takes its place', () => {
+    const lines = withAddingLines([], [add])
+    expect(lineKeys(lines)).toEqual(['v9'])
+    expect(lineKeys(dataWith(1).lines)).toEqual(['v0'])
+  })
+
+  it('draws the line, placeholders for the rest, and the page price when paise are unknown', () => {
+    const html = renderToStaticMarkup(
+      <CartDrawerView
+        look={lookWith()}
+        data={null}
+        pending={false}
+        actions={NO_ACTIONS}
+        adding={[{ ...add, linePaise: null, priceText: 'Rs. 2,499' }]}
+      />,
+    )
+    expect(html).toContain('data-cu-line="v9"')
+    expect(html).toContain('Rs. 2,499')
+    expect(html).toContain('data-slot="skeleton"')
+    expect(html).not.toContain('Loading your cart')
+  })
+
+  it('offers Checkout and the cart page instead of placeholders when the read failed', () => {
+    const html = renderToStaticMarkup(
+      <CartDrawerView
+        look={lookWith()}
+        data={null}
+        failed
+        pending={false}
+        actions={NO_ACTIONS}
+        adding={[add]}
+      />,
+    )
+    expect(html).toContain('data-cu-line="v9"')
+    expect(html).not.toContain('data-slot="skeleton"')
+    expect(html).toContain('href="/checkout"')
+    expect(html).toContain('href="/cart"')
+    expect(html).not.toContain('could not load')
   })
 })

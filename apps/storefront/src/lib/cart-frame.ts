@@ -41,6 +41,19 @@ export const THEME_CART_HIDE_CSS =
 /** Page → frame. */
 export type CartPageMessage =
   | {
+      /** A card's Quick add was pressed: the drawer opens now with this line (`CartAddingDetail`). */
+      wcCart: 'adding'
+      line: {
+        variantId: string
+        title: string
+        imageUrl: string | null
+        handle: string | null
+        quantity: number
+        priceText: string | null
+      }
+    }
+  | { wcCart: 'failed'; variantId: string; error: string }
+  | {
       wcCart: 'added'
       variantId: string | null
       /** The product picture's box on the page and its address, for the flight. */
@@ -141,6 +154,20 @@ export const CART_FRAME_LOADER = `
         flush();
       } else if (d.wcCart === 'open') show(true);
       else if (d.wcCart === 'closed') show(false);
+    });
+    // At the press: the drawer opens with the line before the cart answers (owner, 31 Dec 2026).
+    window.addEventListener('commerce:cart-adding', function (e) {
+      var d = (e && e.detail) || {};
+      if (!d.variantId) return;
+      when(function () {
+        if (!state.drawer || !state.openOnAdd) return;
+        post({ wcCart: 'adding', line: { variantId: String(d.variantId), title: String(d.title || ''), imageUrl: d.imageUrl || null, handle: d.handle || null, quantity: d.quantity > 0 ? d.quantity : 1, priceText: d.priceText || null } });
+      });
+    });
+    window.addEventListener('commerce:cart-add-failed', function (e) {
+      var d = (e && e.detail) || {};
+      if (!d.variantId) return;
+      when(function () { if (state.drawer) post({ wcCart: 'failed', variantId: String(d.variantId), error: String(d.error || '') }); });
     });
     window.addEventListener('commerce:cart-added', function (e) {
       var d = (e && e.detail) || {};

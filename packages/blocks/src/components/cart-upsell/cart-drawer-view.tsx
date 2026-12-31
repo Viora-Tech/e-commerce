@@ -1,18 +1,26 @@
 'use client'
 
 import { cartUpsellDrawerContent as copy } from '../../data/cart-upsell-drawer'
+import type { CartAddingDetail } from '../../store-actions'
 import Icon from '../icon'
 import CartDrawerAddons from './cart-drawer-addons'
 import CartDrawerCode from './cart-drawer-code'
 import CartDrawerCustom from './cart-drawer-custom'
 import CartDrawerDelivery from './cart-drawer-delivery'
-import CartDrawerLine from './cart-drawer-line'
+import CartDrawerLines from './cart-drawer-lines'
 import CartDrawerNotes from './cart-drawer-notes'
+import CartDrawerPending, { type DrawerSkeleton } from './cart-drawer-pending'
 import CartDrawerRewards from './cart-drawer-rewards'
 import CartDrawerSummary from './cart-drawer-summary'
 import CartDrawerTimer from './cart-drawer-timer'
 import CartDrawerUpsells from './cart-drawer-upsells'
-import { drawerStyleVars, ICON_BUTTON, MUTED_TEXT, PRIMARY_BUTTON } from './cart-upsell-styles'
+import {
+  drawerStyleVars,
+  ERROR_TEXT,
+  ICON_BUTTON,
+  MUTED_TEXT,
+  PRIMARY_BUTTON,
+} from './cart-upsell-styles'
 import type {
   DrawerActions,
   DrawerData,
@@ -21,7 +29,7 @@ import type {
   DrawerSectionKey,
   DrawerTheme,
 } from './cart-upsell-types'
-import { footerSections, sectionShown, shownSections } from './drawer-rules'
+import { footerSections, sectionShown, shownSections, withAddingLines } from './drawer-rules'
 
 type CartDrawerViewProps = {
   look: DrawerLook
@@ -38,6 +46,16 @@ type CartDrawerViewProps = {
   theme?: DrawerTheme | null | undefined
   /** The last add the cart refused: its reason shows by the button pressed. */
   refused?: DrawerRefusal | null | undefined
+  /**
+   * Adds on their way (`CART_ADDING_EVENT`): their lines show at once with the ones already
+   * known, and placeholders stand for the rest until the cart's answer replaces them. With
+   * `failed` the lines stay and the footer offers Checkout and the cart page.
+   */
+  adding?: readonly CartAddingDetail[] | undefined
+  /** The placeholder box (the storefront's shadcn `Skeleton`). */
+  Skeleton?: DrawerSkeleton | undefined
+  /** Why the cart refused a page's add, above the lines. */
+  notice?: string | null | undefined
 }
 
 const HEADER: ReadonlySet<DrawerSectionKey> = new Set(['announcement', 'timer', 'rewards'])
@@ -62,6 +80,9 @@ export default function CartDrawerView({
   preview,
   theme,
   refused,
+  adding = [],
+  Skeleton,
+  notice,
 }: CartDrawerViewProps) {
   // Helpers
   const on = (k: DrawerSectionKey) => sectionShown(look, k)
@@ -75,9 +96,17 @@ export default function CartDrawerView({
   // Render logic
   // Every section draws only when switched on (`sectionShown`): header, body and footer alike.
   const ordered = shownSections(look)
+  const waiting = adding.length > 0
+  const count = data ? data.itemCount + adding.reduce((n, a) => n + a.quantity, 0) : null
+  // While waiting, a placeholder only where the last answer had that part (or, with none yet,
+  // where the merchant switched it on); the answer then draws it or leaves it out.
+  const rewardsPending =
+    waiting && !failed && on('rewards') && (data ? Boolean(data.rewards?.tiers.length) : true)
+  const upsellsPending =
+    waiting && !failed && on('upsells') && (data ? data.upsells.length > 0 : true)
   // Trust badges and payment icons under Checkout; the summary note just above its button.
   const footer = footerSections(ordered)
-  const empty = data !== null && data.lines.length === 0
+  const empty = !waiting && data !== null && data.lines.length === 0
   // The empty cart shows Recommendations (its own module); a filled one the Upsells.
   const upsellsShown = data !== null && (empty ? on('recommendations') : on('upsells'))
   // Beside the drawer on wide screens: inside it only on phones.
@@ -97,7 +126,7 @@ export default function CartDrawerView({
       <div className="flex items-center justify-between gap-3 px-4 py-2.5">
         <h2 className="m-0 text-[0.875rem]! font-bold! normal-case! tracking-normal! text-(--cu-ink)!">
           {look.settings.title}
-          {look.settings.showCount && data ? ` • ${data.itemCount}` : null}
+          {look.settings.showCount && count !== null ? ` • ${count}` : null}
         </h2>
         <button
           type="button"
@@ -119,9 +148,11 @@ export default function CartDrawerView({
             >
               {look.announcement.text}
             </p>
-          ) : k === 'timer' && data && !empty ? (
+          ) : k === 'timer' && ((data && !empty) || waiting) ? (
             <CartDrawerTimer key={k} timer={look.timer} preview={preview} />
-          ) : showRewards(k) && data?.rewards ? (
+          ) : k === 'rewards' && rewardsPending ? (
+            <CartDrawerPending key={k} part="rewards" look={look} Skeleton={Skeleton} prefix={prefix} />
+          ) : !waiting && showRewards(k) && data?.rewards ? (
             <CartDrawerRewards
               key={k}
               rewards={data.rewards}
@@ -133,7 +164,12 @@ export default function CartDrawerView({
         )}
 
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain">
-        {failed ? (
+        {notice ? (
+          <p className={`${ERROR_TEXT} px-4 pt-3`} role="alert">
+            {notice}
+          </p>
+        ) : null}
+        {waiting ? null : failed ? (
           <p className={`${MUTED_TEXT} m-0 px-4 py-10 text-center`}>{copy.failed}</p>
         ) : data === null ? (
           <p className={`${MUTED_TEXT} m-0 px-4 py-10 text-center`}>{copy.loading}</p>
@@ -147,28 +183,18 @@ export default function CartDrawerView({
             </a>
           </div>
         ) : null}
-        {data && !empty
+        {waiting || (data && !empty)
           ? ordered
               .filter((k) => BODY.has(k))
               .map((k) =>
                 k === 'lineItems' ? (
-                  // The side padding sits on a div, as on the upsell cards: the storefront's
-                  // unlayered `ul { padding: 0 }` reset (blocks base.css) beats a layered `px-4`.
-                  <div key={k} className="px-4">
-                    <ul className="m-0 list-none p-0">
-                      {data.lines.map((l) => (
-                        <CartDrawerLine
-                          key={l.id}
-                          line={l}
-                          options={look.lineItems}
-                          compact={layout === 'compact'}
-                          pending={pending}
-                          onQuantity={actions.onQuantity}
-                          onSwapVariant={actions.onSwapVariant}
-                        />
-                      ))}
-                    </ul>
-                  </div>
+                  <CartDrawerLines
+                    key={k}
+                    lines={waiting ? withAddingLines(data?.lines ?? [], adding) : (data?.lines ?? [])}
+                    look={look}
+                    pending={pending || waiting}
+                    actions={actions}
+                  />
                 ) : k === 'notes' ? (
                   <CartDrawerNotes
                     key={k}
@@ -176,7 +202,13 @@ export default function CartDrawerView({
                     placeholder={look.notes.placeholder}
                     preview={preview}
                   />
-                ) : k === 'addons' ? (
+                ) : waiting ? (
+                  k === 'upsells' && upsellsPending ? (
+                    <div key={k} className={upsellsClass}>
+                      <CartDrawerPending part="upsells" look={look} Skeleton={Skeleton} prefix={prefix} />
+                    </div>
+                  ) : null
+                ) : !data ? null : k === 'addons' ? (
                   <CartDrawerAddons
                     key={k}
                     addons={data.addons}
@@ -214,10 +246,17 @@ export default function CartDrawerView({
             />
           </div>
         ) : null}
-        {data ? <CartDrawerCustom custom={look.custom} preview={preview} /> : null}
+        {data && !waiting ? <CartDrawerCustom custom={look.custom} preview={preview} /> : null}
       </div>
 
-      {data && !empty ? (
+      {waiting ? (
+        <CartDrawerPending
+          part={failed ? 'offline' : 'footer'}
+          look={look}
+          Skeleton={Skeleton}
+          prefix={prefix}
+        />
+      ) : data && !empty ? (
         <div className="flex flex-col gap-2.5 border-t border-(--cu-line) px-4 py-3">
           <CartDrawerDelivery delivery={look.delivery} deliveryBy={data.deliveryBy} />
           {footer.keys.map((k) =>
@@ -247,3 +286,4 @@ export default function CartDrawerView({
     </div>
   )
 }
+

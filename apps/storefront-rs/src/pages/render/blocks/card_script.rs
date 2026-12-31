@@ -5,6 +5,9 @@
 //! What it does, as `BlocksCardQuickAdd`'s `handleAdd` with the storefront's `addToCart`
 //! (`StoreActionsProvider`):
 //! - the button is disabled and reads "Quick add" (React's `adding` label) while it adds;
+//! - at the press, before the cart answers, `commerce:cart-adding` goes out with the line as the
+//!   card shows it (title, picture, price as written), read from the card's own markup, so the
+//!   Cart drawer opens at once with it (`announceCartAdding`; the cart frame passes it on);
 //! - `POST /theme-actions/cart-add {items:[{id, quantity:1}]}` (the route the product page's
 //!   script uses, `product_script.rs`);
 //! - added: the button reads "Added", the Pixels app's `AddToCart` is queued as `trackCommerce`
@@ -12,7 +15,8 @@
 //!   and `commerce:cart-added` goes out with the button and variant (`announceCartAdded`: the
 //!   cart drawer opens on it);
 //! - refused: the button reads "Try again" and the shop's reason shows under it
-//!   (`<p role="alert">`, removed on the next try).
+//!   (`<p role="alert">`, removed on the next try), and `commerce:cart-add-failed` takes the
+//!   drawer's line back out.
 use serde_json::Value as Json;
 
 /// The script body (no `<script>` tag), or "" when no group holds a Quick add block.
@@ -44,6 +48,24 @@ const SCRIPT: &str = r#"(function () {
     if (w.__commerceTrack.length > 20) w.__commerceTrack.shift();
     w.dispatchEvent(new CustomEvent('commerce:track', { detail: d }));
   }
+  // The line as the card shows it (`BlocksCardRoot`, `card_title`, `card_image`, `card_price`).
+  function line(btn, id) {
+    var card = btn.closest('[data-slot="product-card"]') || btn.parentElement;
+    var link = card && card.querySelector('h3 a[href]');
+    var img = card && card.querySelector('img');
+    var price = card && card.querySelector('.price__current');
+    var href = link ? link.getAttribute('href') || '' : '';
+    return {
+      variantId: id,
+      title: link ? (link.getAttribute('aria-label') || link.textContent || '').trim() : '',
+      variantTitle: null,
+      imageUrl: img ? img.currentSrc || img.src || null : null,
+      handle: href.indexOf('/products/') === 0 ? href.slice(10) : null,
+      quantity: 1,
+      linePaise: null,
+      priceText: price ? (price.textContent || '').trim() : null
+    };
+  }
   document.addEventListener('click', function (e) {
     var t = e.target;
     var btn = t && t.closest ? t.closest('button[data-slot="button"][data-variant-id]') : null;
@@ -53,12 +75,18 @@ const SCRIPT: &str = r#"(function () {
     refusal(btn, null);
     btn.disabled = true;
     btn.textContent = ADDING;
+    window.dispatchEvent(new CustomEvent('commerce:cart-adding', { detail: line(btn, id) }));
     post('/theme-actions/cart-add', { items: [{ id: id, quantity: 1 }] }).then(function (res) {
       if (res.ok) return null;
       return res.json().then(function (b) { return (b && (b.description || b.message)) || ''; }, function () { return ''; });
     }, function () { return ''; }).then(function (no) {
       btn.disabled = false;
-      if (no !== null) { btn.textContent = FAILED; refusal(btn, no); return; }
+      if (no !== null) {
+        btn.textContent = FAILED;
+        refusal(btn, no);
+        window.dispatchEvent(new CustomEvent('commerce:cart-add-failed', { detail: { variantId: id, error: no } }));
+        return;
+      }
       btn.textContent = ADDED;
       track(id);
       count();
@@ -83,5 +111,13 @@ mod tests {
         // The shared cart count is put in, not left as its marker.
         assert!(body.contains("function count()") && body.contains("function post(") && !body.contains("__COUNT__"));
         assert!(body.contains("'commerce:cart-added'") && body.contains("name: 'AddToCart'"));
+        // The drawer opens at the press with the card's line, and drops it on a refusal.
+        assert!(body.contains("'commerce:cart-adding'") && body.contains("'commerce:cart-add-failed'"));
+        let press = body.find("'commerce:cart-adding'").unwrap();
+        assert!(press < body.find("'/theme-actions/cart-add'").unwrap(), "announced before the request");
+        // Read from the card's markup as `card.rs` writes it (no new attributes).
+        for sel in ["[data-slot=\"product-card\"]", "h3 a[href]", ".price__current"] {
+            assert!(body.contains(sel), "{sel}");
+        }
     }
 }

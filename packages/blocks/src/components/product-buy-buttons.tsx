@@ -14,7 +14,15 @@ import { quantityBreaksContent } from '../data/quantity-breaks'
 import { mainProductContent as copy } from '../data/zero-drift/main-product'
 import { useFormatPaise } from '../money-format'
 import { safeHref } from '../slot-types'
-import { type AddToCart, announceCartAdded, type BuyNow, trackCommerce } from '../store-actions'
+import { addingLine } from '../cart-adding'
+import {
+  type AddToCart,
+  announceCartAddFailed,
+  announceCartAdded,
+  announceCartAdding,
+  type BuyNow,
+  trackCommerce,
+} from '../store-actions'
 import type { NotifyMeFormProps, ProductDetail } from '../types'
 import { useReducedMotion } from '../use-reduced-motion'
 import Icon from './icon'
@@ -134,10 +142,17 @@ export default function ProductBuyButtons({
     // Read now: React clears the event's target once the handler returns.
     const button = e?.currentTarget ?? null
     setRefusal(null)
+    // The Cart drawer opens now with this line; the cart's answer fills in the rest.
+    announceCartAdding(
+      addingLine(product, variant, deal?.count ?? pickedQuantity(), deal?.totalPaise),
+    )
     startTransition(async () => {
-      const refused = await onAddToCart(variant.id, pickedQuantity())
+      const refused = await onAddToCart(variant.id, pickedQuantity()).catch(() => ({
+        error: '',
+      }))
       if (refused) {
-        setRefusal(refused.error)
+        setRefusal(refused.error || null)
+        announceCartAddFailed({ variantId: variant.id, error: refused.error })
         return
       }
       reportAdd(variant.id, variant.pricePaise)

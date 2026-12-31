@@ -2,10 +2,16 @@
 
 import { type MouseEvent, useState, useTransition } from 'react'
 import { addWithBreak, buyNowWithBreak, useBreakPick } from '../../break-selection'
+import { addingLine } from '../../cart-adding'
 import { blocksProductContent as copy } from '../../data/blocks-theme-product'
 import { quantityBreaksContent } from '../../data/quantity-breaks'
 import { variantOnPreorder } from '../../preorder-state'
-import { announceCartAdded, trackCommerce } from '../../store-actions'
+import {
+  announceCartAddFailed,
+  announceCartAdded,
+  announceCartAdding,
+  trackCommerce,
+} from '../../store-actions'
 import Icon from '../icon'
 import { pickedQuantity, quantityCap } from '../product-quantity'
 import { STEPPER_UNDER_BREAKS } from '../quantity-breaks/break-styles'
@@ -87,11 +93,14 @@ export default function BlocksPdpBuy({
     const add = addWithBreak(product.id, addToCart)
     setError(null)
     const count = picked()
+    // The Cart drawer opens now with this line; the cart's answer fills in the rest.
+    announceCartAdding(addingLine(product, variant, deal?.count ?? count, deal?.totalPaise))
     start(async () => {
       const refused = await add(variant.id, count).catch(() => ({ error: copy.ui.failed }))
       if (refused) {
         setState('failed')
         setError(refused.error || copy.ui.failed)
+        announceCartAddFailed({ variantId: variant.id, error: refused.error })
         return
       }
       setState('added')
