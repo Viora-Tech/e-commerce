@@ -56,7 +56,7 @@ async function readDrawer(
   storeId: string,
   drawer: NonNullable<Awaited<ReturnType<typeof requestCartDrawer>>>,
   cartId: string | null,
-  email: string | undefined,
+  email: string | null | undefined,
   sample: Awaited<ReturnType<typeof editorSampleCart>>,
   marketId: string | null,
 ): Promise<DrawerData> {
