@@ -300,6 +300,7 @@ fn store_wide_ok(o: &Map<String, Value>) -> bool {
             && opt(p, "codAllowed", &Value::is_boolean)
             && opt(p, "insuranceThresholdPaise", &|v| int_in(v, 0.0, f64::MAX))
             && opt(p, "insureByDefault", &Value::is_boolean)
+            && opt(p, "sendToPanelOnFailure", &Value::is_boolean)
             && opt(p, "lowWalletBalancePaise", &|v| int_in(v, 0.0, f64::MAX))
             && opt(p, "warehouse", &|w| {
                 w.as_object().is_some_and(|w| {

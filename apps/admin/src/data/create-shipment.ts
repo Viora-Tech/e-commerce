@@ -475,4 +475,9 @@ export const createShipmentContent = {
       "The courier didn't take the pickup request. Try again, or book it on their dashboard.",
     nextPlace: 'Done. Now the parcels from the next pickup location.',
   },
+  /** A refused booking whose order now waits in the courier's panel (held-order-toast.ts). */
+  heldOrder: {
+    title: (courier: string) => `Order sent to ${courier}, book it there`,
+    open: (courier: string) => `Open ${courier}`,
+  },
 }

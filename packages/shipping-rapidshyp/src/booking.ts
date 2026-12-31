@@ -57,6 +57,8 @@ import {
   type CreateShipmentInput,
   type CreateShipmentResult,
   courierOrderRef,
+  heldRefusal,
+  isCourierRefusal,
 } from '@commerce/shipping'
 import { orderAmounts } from './amounts'
 import { bookExisting, cancelItThere, isRefTaken, liveOrTaken, type RefTaken } from './existing'
@@ -268,7 +270,16 @@ async function bookPushed(
     assigned = await calls.assignAwb(shipmentId, input.serviceId)
   } catch (error) {
     // The pending order was there before this booking; it stays on RapidShyp as it was.
-    throw await courierRefused(calls, input, error, 'The order is still on RapidShyp, not booked.')
+    const refusal = await courierRefused(
+      calls,
+      input,
+      error,
+      'The order is still on RapidShyp, not booked.',
+    )
+    const stays = input.keepUnbookedOnFailure && input.pushed && isCourierRefusal(error)
+    throw stays && input.pushed && refusal instanceof CourierError
+      ? heldRefusal(refusal, input.pushed)
+      : refusal
   }
   const note = bookedWeightNote(assigned.appliedWeight, input, orderRef, weighed.note)
   return finishBooking(calls, shipmentId, assigned, { orderRef, note })
@@ -320,7 +331,15 @@ async function bookChosen(
   try {
     assigned = await calls.assignAwb(shipmentId, courierCode)
   } catch (error) {
-    // Nothing is left behind: the order made a moment ago goes, so a rebook starts clean.
+    /* "Send to courier panel when booking fails": a refusal leaves the order made a moment ago on
+       RapidShyp, unbooked with the real package, and booking again assigns its shipment
+       (`bookPushed`). Otherwise nothing is left behind, so a rebook starts clean. */
+    if (input.keepUnbookedOnFailure && isCourierRefusal(error)) {
+      const refusal = await courierRefused(calls, input, error, keptNote(orderRef))
+      throw refusal instanceof CourierError
+        ? heldRefusal(refusal, { externalOrderId: orderRef, externalShipmentId: shipmentId })
+        : refusal
+    }
     throw await courierRefused(calls, input, error, await takeBack(calls, orderRef))
   }
   const note = bookedWeightNote(assigned.appliedWeight, input, orderRef, weighed.note)
@@ -364,6 +383,10 @@ async function bookByPriority(
         return null
       })
   if (!assigned?.awb) {
+    // The order stays on RapidShyp either way; with the store's setting on, it is remembered.
+    const held = input.keepUnbookedOnFailure
+      ? { externalOrderId: order.orderId || ref, externalShipmentId: shipmentId }
+      : undefined
     // An empty wallet answers "AWB allocation failed" (#2580): say to check it, not just refuse.
     const remark = assignSaid || order.remarks?.trim()
     const wallet = walletAdvice(remark, input.quotedPricePaise)
@@ -372,14 +395,15 @@ async function bookByPriority(
         'rejected',
         calls.provider,
         `RapidShyp created shipment ${shipmentId} but could not assign a courier. ${wallet} (${remark})`,
-        { reason: remark },
+        { reason: remark, held },
       )
     }
-    throw orderRefused(
+    const refusal = orderRefused(
       calls.provider,
       `RapidShyp created shipment ${shipmentId} but could not assign a courier`,
       order.remarks,
     )
+    throw held ? heldRefusal(refusal, held) : refusal
   }
   const orderRef = order.orderId || ref
   const booked = await finishBooking(calls, shipmentId, assigned, {
@@ -390,6 +414,10 @@ async function bookByPriority(
   })
   return withSkipped(booked, skipped)
 }
+
+/** Said when a refused order is left on RapidShyp on purpose (the store's setting). */
+const keptNote = (orderRef: string) =>
+  `Order ${orderRef} is on RapidShyp, not booked: book it there, or here again.`
 
 /** Cancel an order this booking just made, and say for the merchant how that went. */
 async function takeBack(calls: BookingCalls, orderRef: string): Promise<string> {

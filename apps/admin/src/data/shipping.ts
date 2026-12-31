@@ -85,6 +85,9 @@ export const shippingSettingsContent = {
     insureByDefault: 'Shipping insurance on by default',
     insureByDefaultHelp:
       'Create shipment starts with insurance switched on, for one order and in bulk. You can still turn it off for any order.',
+    sendToPanelOnFailure: 'Send to courier panel when booking fails',
+    sendToPanelOnFailureHelp:
+      "When Shipway, Shiprocket or RapidShyp turns a booking down, the order waits in that courier's panel, not booked, with the box size and weight you picked. Book it there, or here again: the same order is used, never a second one.",
     more: 'More options',
     moreHelp: 'Delivery days, return address, insurance',
     warehouse: 'Pickup and return address',

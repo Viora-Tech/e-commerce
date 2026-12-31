@@ -202,6 +202,7 @@ const policy = {
   codAllowed: true,
   insuranceThresholdPaise: 500000,
   insureByDefault: false,
+  sendToPanelOnFailure: false,
   lowWalletBalancePaise: 50000,
   warehouse: { name: 'W', line1: 'L', line2: '', city: 'C', state: 'HR', phone: '9' },
 }

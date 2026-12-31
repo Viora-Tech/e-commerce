@@ -56,6 +56,8 @@ import {
   courierJson,
   courierOrderRef,
   courierTimeToIso,
+  heldRefusal,
+  isCourierRefusal,
   isValidPincode,
   type NdrActionInput,
   type NdrActionResult,
@@ -480,18 +482,35 @@ export class ShiprocketProvider implements ShippingProvider {
         }
       : await this.createOrder(input)
 
+    /* With "Send to courier panel when booking fails" on, an order made a moment ago that gets no
+       AWB stays in Shiprocket as "New" with the real box and weight, and is remembered as a
+       pending order (`held`), so booking again books it instead of a second copy. */
+    const held =
+      !input.pushed && input.keepUnbookedOnFailure
+        ? {
+            externalOrderId: String(order.order_id ?? input.orderId),
+            externalShipmentId: String(order.shipment_id),
+          }
+        : undefined
     /* The courier picked in the rate table (its courier_company_id), or none: Shiprocket
        then picks its recommended courier for the shipment. */
-    const assign = await this.postJson<AssignAwbResponse>('/courier/assign/awb', {
-      shipment_id: order.shipment_id,
-      ...(input.serviceId ? { courier_id: Number(input.serviceId) } : {}),
-    })
+    let assign: AssignAwbResponse
+    try {
+      assign = await this.postJson<AssignAwbResponse>('/courier/assign/awb', {
+        shipment_id: order.shipment_id,
+        ...(input.serviceId ? { courier_id: Number(input.serviceId) } : {}),
+      })
+    } catch (error) {
+      // A refusal (not a call that got no answer) leaves the order there, unbooked.
+      throw held && isCourierRefusal(error) ? heldRefusal(error, held) : error
+    }
     const awb = assign.response?.data?.awb_code
     if (!awb) {
       throw new CourierError(
         'rejected',
         this.id,
         `Shiprocket did not assign an AWB: ${assign.message || 'no detail returned'}`,
+        held ? { held } : undefined,
       )
     }
 

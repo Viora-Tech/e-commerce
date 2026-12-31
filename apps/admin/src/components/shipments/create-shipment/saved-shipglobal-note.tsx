@@ -4,10 +4,12 @@ import type { CourierErrorDetail } from '@commerce/shipping-shipglobal/client'
 import { InfoIcon } from '@commerce/ui/icons'
 import { Alert } from '@commerce/ui/shadcn/alert'
 import { toast } from 'sonner'
+import { createShipmentContent } from '@/data/create-shipment'
 import { shipglobalBookingContent } from '@/data/shipglobal'
 import { useCopy } from '@/hooks/use-copy'
 import { errorText } from '@/lib/api-errors'
 import type { ShipmentDraft } from './flow-state'
+import { toastHeldOrder } from './held-order-toast'
 
 type SavedShipglobalNoteProps = {
   draft: ShipmentDraft
@@ -45,13 +47,19 @@ export function shipglobalRefusal(err: unknown, copy: BookingCopy): string | nul
 /** ShipGlobal's sentences say what to do next, so they stay up long enough to read twice. */
 const READ_MS = 45_000
 
-/** Toasts why a booking failed: ShipGlobal's halfway steps in words, else the error's own. */
+/**
+ * Toasts why a booking failed: ShipGlobal's halfway steps in words; an order left in the
+ * courier's panel says so, with a button to it (held-order-toast.ts); else the error's own.
+ */
 export function useBookingErrorToast(): (err: unknown) => void {
   const copy = useCopy(shipglobalBookingContent)
+  const heldCopy = useCopy(createShipmentContent.heldOrder)
   return (err) => {
     const refusal = shipglobalRefusal(err, copy)
     if (refusal) toast.error(refusal, { duration: READ_MS, closeButton: true })
-    else toast.error(errorText(err, String(err)))
+    else if (!toastHeldOrder(err, errorText(err, String(err)), heldCopy)) {
+      toast.error(errorText(err, String(err)))
+    }
   }
 }
 

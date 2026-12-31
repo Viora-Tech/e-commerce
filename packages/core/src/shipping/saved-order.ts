@@ -19,6 +19,7 @@ import {
 import { and, eq, exists, inArray, ne, notExists, sql } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { CommerceError } from '../errors'
+import { rememberHeldOrder } from './held-order'
 
 /** Saved orders the worker takes back per store and run. */
 const CANCEL_BATCH = 25
@@ -202,6 +203,10 @@ export async function bookWithMemory(
     }
     return result
   } catch (error) {
+    // Left in the courier's panel unbooked: booking again books that one (`courier_order`).
+    if (error instanceof CourierError && error.held && input.keepUnbookedOnFailure) {
+      rememberHeldOrder(ctx, provider.id, orderId, error.held)
+    }
     // Its field names go to the log too, for support (no values, nothing about the shopper).
     if (error instanceof CourierError && error.detail?.code === 'no_number') {
       logger.warn('courier took an order but sent back no tracking number', {

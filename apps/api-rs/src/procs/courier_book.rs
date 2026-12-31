@@ -992,6 +992,12 @@ pub(super) async fn prepare(ctx: &Ctx<'_>, provider: &dyn Courier, order: Uuid, 
     if pushed.is_some() {
         return Err(back("createShipment: an order pushed to this courier earlier (books that one)").into());
     }
+    // "Send to courier panel when booking fails" (`keepUnbookedOnFailure`): a refusal leaves the
+    // order in these couriers' panels and TS remembers it (`rememberHeldOrder`), so TS books.
+    let keeps_unbooked = settings.pointer("/policy/sendToPanelOnFailure") == Some(&Value::Bool(true));
+    if whole_order && keeps_unbooked && ["shipway", "shiprocket", "rapidshyp"].contains(&provider.id()) {
+        return Err(back("createShipment: send to courier panel when booking fails is on (TS keeps the order there)").into());
+    }
     let issued = super::courier_abroad::issued_invoice(ctx, order, parcel_id).await?;
     // Abroad, customs is told what the GST invoice says the goods sold for (`customsValues`).
     let declared = if abroad {
