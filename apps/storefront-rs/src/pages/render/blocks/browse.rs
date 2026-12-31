@@ -901,37 +901,7 @@ pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, origin: &str, stor
     let path = format!("/collections/{}", found.handle);
     // The chips with their links, as the older listing words them (`chipLabel`).
     let (_, active) = own::listing_parts(&data, &filters, &path, None, sort_param.as_deref(), money_format);
-    let groups: Vec<FilterGroupView> = listing::resolve_groups(&data.facets, data.filter_config.as_ref(), true)
-        .into_iter()
-        .map(|g| {
-            let picked = listing::picked(&filters, &g.slot);
-            let price = g.kind == "price_range";
-            FilterGroupView {
-                title: g.label.clone().or_else(|| own::theme_title(&g.source).map(String::from)).unwrap_or_else(|| g.id.clone()),
-                open: g.source == "availability" || if price { filters.price_min.is_some() || filters.price_max.is_some() } else { !picked.is_empty() },
-                values: g
-                    .values
-                    .iter()
-                    .map(|(v, count, l)| FilterValue {
-                        value: v.clone(),
-                        label: l.clone().or_else(|| own::value_label(&g.source, g.kind, v).map(String::from)).unwrap_or_else(|| v.clone()),
-                        count: *count,
-                        checked: picked.contains(v),
-                    })
-                    .collect(),
-                price: price.then(|| PriceRange {
-                    max: (g.price_max.unwrap_or(0) as f64 / 100.0).ceil(),
-                    min: filters.price_min.map(|p| p as f64 / 100.0),
-                    to: filters.price_max.map(|p| p as f64 / 100.0),
-                    min_param: "filter.v.price.gte".into(),
-                    max_param: "filter.v.price.lte".into(),
-                }),
-                id: g.id,
-                param: g.param,
-                kind: g.kind.to_string(),
-            }
-        })
-        .collect();
+    let groups = filter_groups(&data, &filters);
     let entries = listing::filter_entries(&filters);
     let total = data.total;
     let view = BrowseView {
@@ -963,6 +933,42 @@ pub async fn load(tx: &Tx<'_>, raw_handle: &str, query: &str, origin: &str, stor
         view,
         seo,
     }))
+}
+
+/// `blocksBrowseView`'s `groups`: the store's filter settings over the listing's facets, each
+/// value named and ticked as the request picked it (collection and search listings alike).
+pub(crate) fn filter_groups(data: &crate::pages::data::model::BrowseData, filters: &listing::Filters) -> Vec<FilterGroupView> {
+    listing::resolve_groups(&data.facets, data.filter_config.as_ref(), true)
+        .into_iter()
+        .map(|g| {
+            let picked = listing::picked(filters, &g.slot);
+            let price = g.kind == "price_range";
+            FilterGroupView {
+                title: g.label.clone().or_else(|| own::theme_title(&g.source).map(String::from)).unwrap_or_else(|| g.id.clone()),
+                open: g.source == "availability" || if price { filters.price_min.is_some() || filters.price_max.is_some() } else { !picked.is_empty() },
+                values: g
+                    .values
+                    .iter()
+                    .map(|(v, count, l)| FilterValue {
+                        value: v.clone(),
+                        label: l.clone().or_else(|| own::value_label(&g.source, g.kind, v).map(String::from)).unwrap_or_else(|| v.clone()),
+                        count: *count,
+                        checked: picked.contains(v),
+                    })
+                    .collect(),
+                price: price.then(|| PriceRange {
+                    max: (g.price_max.unwrap_or(0) as f64 / 100.0).ceil(),
+                    min: filters.price_min.map(|p| p as f64 / 100.0),
+                    to: filters.price_max.map(|p| p as f64 / 100.0),
+                    min_param: "filter.v.price.gte".into(),
+                    max_param: "filter.v.price.lte".into(),
+                }),
+                id: g.id,
+                param: g.param,
+                kind: g.kind.to_string(),
+            }
+        })
+        .collect()
 }
 
 // ---- script ----

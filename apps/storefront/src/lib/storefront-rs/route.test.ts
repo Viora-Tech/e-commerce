@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { plainKind } from '../plain-html/route'
 import { HONO_PREFIX, routeForStore } from '../routing'
 import {
   isRustPage,
   isRustPath,
   type RustRouteInput,
+  rustPageKind,
   rustPath,
   rustVerdict,
   wantsRust,
@@ -166,6 +168,31 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     expect(isRustPage('/checkout', kinds)).toBe(false)
     expect(isRustPage('/products/claw-aquila-speed', new Set())).toBe(false)
     expect(isRustPage('/products/claw-aquila-speed', undefined)).toBe(false)
+  })
+
+  it('names search and cart for Rust only (the plain path draws neither)', () => {
+    const own = rustPageKinds('search,cart,home,policy')
+    expect(rustPageKind('/search')).toBe('search')
+    expect(rustPageKind('/cart')).toBe('cart')
+    expect(rustPageKind('/cart/')).toBeNull()
+    expect(rustPageKind('/cart.js')).toBeNull()
+    expect(rustPageKind('/policies/refund-policy')).toBe('policy')
+    expect(plainKind('/search')).toBeNull()
+    expect(isRustPage('/search', own)).toBe(true)
+    expect(isRustPage('/cart', own)).toBe(true)
+    expect(isRustPage('/', own)).toBe(true)
+    expect(isRustPage('/policies/refund-policy', own)).toBe(true)
+    expect(isRustPage('/search', kinds)).toBe(false)
+    expect(wantsRust({ ...base, pathname: '/search', pageKinds: own })).toBe(true)
+    // A theme section request is never a page.
+    expect(
+      wantsRust({
+        ...base,
+        pathname: '/search',
+        searchParams: new URLSearchParams('section_id=x'),
+        pageKinds: own,
+      }),
+    ).toBe(false)
   })
 
   it('sends listed pages to Rust, in a subfolder market too, never a preview or a client navigation', () => {
