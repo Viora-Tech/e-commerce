@@ -19,6 +19,7 @@ mod collate;
 mod crypto;
 mod procs;
 mod redis;
+mod rls;
 mod rpc;
 mod scope;
 
@@ -430,6 +431,18 @@ async fn note_fallback(req: axum::extract::Request, next: axum::middleware::Next
     res
 }
 
+/// Hands every admin call back to TS while the database login is not held by row-level
+/// security (rls.rs). `/healthz` and the ported list still answer.
+async fn rls_gate(State(st): State<Arc<AppState>>, req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let path = req.uri().path();
+    if (path.starts_with("/api/rpc/") || path.starts_with("/api/auth/")) && !RLS.ok(&st.pool).await {
+        return rpc::fallback(rls::REASON);
+    }
+    next.run(req).await
+}
+
+static RLS: rls::Guard = rls::Guard::new();
+
 #[tokio::main]
 async fn main() {
     let url = std::env::var("DATABASE_URL")
@@ -469,6 +482,7 @@ async fn main() {
         // (`AVATAR_DATA_URL_MAX` is 2,796,227 characters); 4 MiB covers it with its JSON.
         .layer(axum::extract::DefaultBodyLimit::max(4 * 1024 * 1024))
         // Hand-back log (`gaps`): every `x-api-rs: fallback` answer, counted per procedure.
+        .layer(axum::middleware::from_fn_with_state(state.clone(), rls_gate))
         .layer(axum::middleware::from_fn(note_fallback))
         .with_state(state);
     let port: u16 = std::env::var("PORT").ok().and_then(|s| s.parse().ok()).unwrap_or(4640);

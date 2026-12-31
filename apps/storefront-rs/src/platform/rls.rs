@@ -38,19 +38,34 @@ pub fn applies(superuser: bool, bypass: bool, tables: &[TableRls], expected: usi
 
 /// Asks the database about the current login. None when it cannot be asked (database down).
 pub async fn check(pool: &deadpool_postgres::Pool) -> Option<bool> {
+    check_detail(pool).await.map(|(held, _)| held)
+}
+
+/// The verdict plus the facts behind it, in words for the error line: the login's name, its
+/// superuser and BYPASSRLS flags, and each table's RLS, FORCE and owner state.
+pub async fn check_detail(pool: &deadpool_postgres::Pool) -> Option<(bool, String)> {
     let c = pool.get().await.ok()?;
-    let role = c.query_opt("select rolsuper, rolbypassrls from pg_roles where rolname = current_user", &[]).await.ok()??;
+    let role = c
+        .query_opt("select current_user::text, rolsuper, rolbypassrls from pg_roles where rolname = current_user", &[])
+        .await
+        .ok()??;
     let names: Vec<String> = TABLES.iter().map(|t| t.to_string()).collect();
     let rows = c
         .query(
-            "select c.relrowsecurity, c.relforcerowsecurity, c.relowner = (select oid from pg_roles where rolname = current_user) \
+            "select c.relname::text, c.relrowsecurity, c.relforcerowsecurity, c.relowner = (select oid from pg_roles where rolname = current_user) \
              from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and c.relname = any($1)",
             &[&names],
         )
         .await
         .ok()?;
-    let tables: Vec<TableRls> = rows.iter().map(|r| TableRls { enabled: r.get(0), forced: r.get(1), owned: r.get(2) }).collect();
-    Some(applies(role.get(0), role.get(1), &tables, TABLES.len()))
+    let tables: Vec<TableRls> = rows.iter().map(|r| TableRls { enabled: r.get(1), forced: r.get(2), owned: r.get(3) }).collect();
+    let (name, superuser, bypass): (String, bool, bool) = (role.get(0), role.get(1), role.get(2));
+    let per_table: Vec<String> = rows
+        .iter()
+        .map(|r| format!("{} rls={} force={} owner={}", r.get::<_, String>(0), r.get::<_, bool>(1), r.get::<_, bool>(2), r.get::<_, bool>(3)))
+        .collect();
+    let detail = format!("login {name} superuser={superuser} bypassrls={bypass}; {}", per_table.join(", "));
+    Some((applies(superuser, bypass, &tables, TABLES.len()), detail))
 }
 
 /// The login's verdict, asked once: 0 not known yet, 1 RLS applies, 2 it does not.
@@ -73,11 +88,11 @@ impl Guard {
         match self.0.load(Ordering::Relaxed) {
             1 => true,
             2 => false,
-            _ => match check(pool).await {
-                Some(held) => {
+            _ => match check_detail(pool).await {
+                Some((held, detail)) => {
                     if !held {
                         eprintln!(
-                            "storefront-rs: ERROR the DATABASE_URL login is not held by row-level security (superuser, BYPASSRLS, or owner of an unforced table): \
+                            "storefront-rs: ERROR the DATABASE_URL login is not held by row-level security ({detail}): \
                              every store request is handed back to Next ({REASON}). Use the `app` role."
                         );
                     }
