@@ -19,6 +19,12 @@ calls it unless the admin's `API_RS_URL` and `API_RS_PATHS` are set (see `docs/p
 - Fragments: `tools/frag*.ts` print the SQL Drizzle renders for core fragments (`paymentFinished`,
   `notTestOrder`, `sellableStockForProducts` ...), which the Rust copies verbatim.
   `tools/sqlof.ts` prints the SQL a TS service sends; `tools/cols.ts` a table's select() column order.
+- Input errors: `cd packages/api && bun --no-env-file ../../apps/api-rs/tools/zod_issues.ts` rewrites
+  `src/zissues/programs.json` (each procedure's input schema as a program `src/zissues.rs` runs, so a
+  handler that hands back bad input answers oRPC's 400 "Input validation failed" with zod's exact
+  issues); `tools/zod_issues_parity.ts <cases.json>` writes cases from the real schemas for the
+  `zissues::tests::parity_cases` test. A worktree without node_modules adds
+  `--preload ../../apps/api-rs/tools/wt_resolve.ts` with `WT=<worktree> MAIN=<main checkout>`.
 
 ## How a call runs (`src/main.rs`)
 

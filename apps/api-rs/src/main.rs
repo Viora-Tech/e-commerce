@@ -23,6 +23,7 @@ mod redis;
 mod rls;
 mod rpc;
 mod scope;
+mod zissues;
 
 use axum::{
     body::Bytes,
@@ -131,7 +132,18 @@ async fn handle(
     rpc::into_response(out)
 }
 
+/// `run_inner`, and when its handler hands back because the input is not what the schema takes,
+/// oRPC's own 400 "Input validation failed" with zod's issues where `zissues` can prove them.
 pub(crate) async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::Value) -> Out {
+    let kept = zissues::has(path).then(|| input.clone());
+    let out = run_inner(st, path, headers, input).await;
+    match (&out, kept) {
+        (Out::Fallback(r), Some(input)) if zissues::input_reason(r) => zissues::answer(path, &input).unwrap_or(out),
+        _ => out,
+    }
+}
+
+async fn run_inner(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::Value) -> Out {
     // Step-up (`reauth.*`, protectedProcedure): sign-in code, not store-scoped (ba::stepup).
     if path.starts_with("reauth.") {
         return ba::stepup::call(st, path, headers, input).await.unwrap_or_else(|| Out::Fallback("not ported".into()));
