@@ -10,6 +10,7 @@
 //! `set_config('app.store_id', $1, true), set_config('app.actor_name', $2, true)` as the `app`
 //! role, exactly like `withStore` with the actor, so row-level security applies.
 mod gaps;
+mod next_routes;
 mod mail;
 mod step_up;
 mod step_up_list;
@@ -130,7 +131,7 @@ async fn handle(
     rpc::into_response(out)
 }
 
-async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::Value) -> Out {
+pub(crate) async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::Value) -> Out {
     // Step-up (`reauth.*`, protectedProcedure): sign-in code, not store-scoped (ba::stepup).
     if path.starts_with("reauth.") {
         return ba::stepup::call(st, path, headers, input).await.unwrap_or_else(|| Out::Fallback("not ported".into()));
@@ -435,7 +436,9 @@ async fn note_fallback(req: axum::extract::Request, next: axum::middleware::Next
 /// security (rls.rs). `/healthz` and the ported list still answer.
 async fn rls_gate(State(st): State<Arc<AppState>>, req: axum::extract::Request, next: axum::middleware::Next) -> Response {
     let path = req.uri().path();
-    if (path.starts_with("/api/rpc/") || path.starts_with("/api/auth/")) && !RLS.ok(&st.pool).await {
+    // The plain routes that read the database (next_routes) wait for it too.
+    let db_route = path.starts_with("/api/shipments/");
+    if (path.starts_with("/api/rpc/") || path.starts_with("/api/auth/") || db_route) && !RLS.ok(&st.pool).await {
         return rpc::fallback(rls::REASON);
     }
     next.run(req).await
@@ -476,6 +479,8 @@ async fn main() {
         )
         // Merchant sign-in (Better Auth compatible), `src/ba`; unported paths answer 501 fallback.
         .route("/api/auth/{*rest}", get(ba::handle).post(ba::handle))
+        // The admin's plain Next routes, each off until its group is in API_RS_ROUTES (next_routes).
+        .route("/api/shipments/{id}/label", get(next_routes::label::get))
         // Development sign-in code readback (404 unless DEV_LOGIN_OTP=1, never in production).
         .route("/api/dev/otp", get(ba::devotp::handle))
         // axum's 2 MB default would answer 413 to a profile photo near its limit
