@@ -201,6 +201,7 @@ pub mod kit_routes_writes;
 pub mod people_writes;
 pub mod inbox_writes;
 pub mod inbox_pub;
+pub mod inbox_stream;
 pub mod account_writes;
 mod meta_graph;
 mod meta_pixels;
