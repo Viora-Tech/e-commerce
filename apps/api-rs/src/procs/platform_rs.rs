@@ -11,8 +11,11 @@
 //!
 //! Every read runs in a READ ONLY transaction on the owner connection (`platformRead`), then one
 //! access-log row is written on it (`recordPlatformAccess`). `platform.rustHandbacks` reads the
-//! `rust_handback` table (gaps.rs writes it). `platform.overview` stays on TS: it asks GitHub and
-//! the queue counts.
+//! `rust_handback` table (gaps.rs writes it). `platform.overview` (platform_overview.rs) also asks
+//! Redis for the queue counts and GitHub for open bug reports; without either it hands back.
+#[path = "platform_overview.rs"]
+mod overview;
+
 use super::writes::NEW_ID_SQL;
 use crate::rpc::{Out, RpcError, V};
 use chrono::{DateTime, NaiveDate, Utc};
@@ -63,10 +66,17 @@ fn staff_list() -> Option<Vec<String>> {
 }
 
 pub async fn call(st: &crate::AppState, path: &str, headers: &axum::http::HeaderMap, input: Value) -> Out {
+    let mut github = None;
     if path == "platform.overview" {
-        return back("platform.overview asks GitHub and the queues (TS)");
+        if st.redis.is_none() {
+            return back("platform.overview: no REDIS_URL for the queue counts (TS has its own)");
+        }
+        let (Some(token), Some(repo)) = (overview::issues_token(), overview::issues_repo()) else {
+            return back("platform.overview: no GITHUB_ISSUES_TOKEN / GITHUB_ISSUES_REPO here (TS may have them)");
+        };
+        github = Some((token, repo));
     }
-    if !matches!(path, "platform.whoami" | "platform.stores.list" | "platform.stores.get" | "platform.users.list" | "platform.audit.list" | "platform.rustHandbacks") {
+    if !matches!(path, "platform.whoami" | "platform.overview" | "platform.stores.list" | "platform.stores.get" | "platform.users.list" | "platform.audit.list" | "platform.rustHandbacks") {
         return back("not ported");
     }
     if headers.contains_key(axum::http::header::AUTHORIZATION) {
@@ -118,6 +128,10 @@ pub async fn call(st: &crate::AppState, path: &str, headers: &axum::http::Header
         "platform.users.list" => users_list(&mut owner, &actor, &input).await,
         "platform.audit.list" => audit_list(&mut owner, &actor, &input).await,
         "platform.rustHandbacks" => rust_handbacks(&mut owner, &actor, &input).await,
+        "platform.overview" => match (st.redis.as_ref(), github.as_ref()) {
+            (Some(redis), Some((token, repo))) => overview::overview(&mut owner, &actor, redis, token, repo).await,
+            _ => Err(back("platform.overview: no Redis or GitHub settings")),
+        },
         _ => Err(back("not ported")),
     };
     match r {
