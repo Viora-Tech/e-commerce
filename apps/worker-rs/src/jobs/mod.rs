@@ -73,7 +73,7 @@ impl Ctx {
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions", "rollouts-tick", "sender-email-verify", "shopify-token-sweep", "import-snapshot-cleanup", "member-daily-summary", "member-reports", "inbox-chat-emails", "whatsapp-app-sync", "shipping-tracker", "seo-weekly-email", "automations-tick", "bug-report-sync", "marketing-tick", "social-routines", "payment-fees", "refund-sync", "courier-charges", "unpaid-order-expiry", "preorder-balance", "billing-sweep", "order-push", "loyalty-points"]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions", "rollouts-tick", "sender-email-verify", "shopify-token-sweep", "import-snapshot-cleanup", "member-daily-summary", "member-reports", "inbox-chat-emails", "whatsapp-app-sync", "shipping-tracker", "seo-weekly-email", "automations-tick", "bug-report-sync", "marketing-tick", "social-routines", "payment-fees", "refund-sync", "courier-charges", "unpaid-order-expiry", "preorder-balance", "billing-sweep", "order-push", "loyalty-points", "fx-rates"]
 }
 
 /// Queue workers (not sweeps) this build can take over; listed in `RUST_WORKER_JOBS` like sweeps.
@@ -130,7 +130,8 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         // Its own queue in TS (`{outbox}-relay`, every 5 s and nudged by the apps), not a sweep:
         // runnable here with `once outbox-relay`, not listed in `names()`.
         "outbox-relay" => outbox_relay::run(ctx).await,
-        // Its own queue too (`{fx}-rates`, daily 21:30 IST and at boot): `once fx-rates`.
+        // A sweep on the shared queue in TS now (daily 21:30 IST, and added once at boot): it must
+        // be in `names()`, or `RUST_WORKER_JOBS=fx-rates` would move it here and see it ignored.
         "fx-rates" => fx_rates::run(ctx).await,
         _ => anyhow::bail!("worker-rs has no sweep {name}"),
     }
@@ -171,8 +172,39 @@ pub fn sweep_processor(ctx: Arc<Ctx>, allow: HashSet<String>) -> Processor {
             }
             let out = run(&ctx, &job.name).await;
             running.lock().unwrap().remove(&job.name);
+            // The result counts in the log, like the TS worker's wide event `result`, so the first
+            // days after a move can be compared with what the TS worker logged for the same sweep.
+            if let Ok(v) = &out {
+                println!("{}", sweep_result_line(&job.name, v));
+            }
             out.map_err(|e| JobError::Fail(format!("{e:#}")))
         }
         .boxed()
     })
+}
+
+/// The log line a finished sweep prints: `worker-rs: sweep <name> result <json>`.
+pub fn sweep_result_line(name: &str, result: &Json) -> String {
+    format!("worker-rs: sweep {name} result {}", serde_json::to_string(result).unwrap_or_else(|_| "null".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sweep_result_line_has_name_and_counts() {
+        assert_eq!(sweep_result_line("api-activity-prune", &json!({ "deleted": 3 })), r#"worker-rs: sweep api-activity-prune result {"deleted":3}"#);
+    }
+
+    #[test]
+    fn allow_list_keeps_only_ported_names() {
+        let a = allow_list(Some(" api-activity-prune, store-activity-prune ,automations-prune,not-a-job,"));
+        let mut v: Vec<_> = a.into_iter().collect();
+        v.sort();
+        assert_eq!(v, vec!["api-activity-prune", "automations-prune", "store-activity-prune"]);
+        assert!(allow_list(None).is_empty());
+        // fx-rates is a sweep in TS (apps/worker/src/index.ts sweepList): listing it must keep it.
+        assert!(allow_list(Some("fx-rates")).contains("fx-rates"));
+    }
 }
