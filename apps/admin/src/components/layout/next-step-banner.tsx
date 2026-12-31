@@ -29,7 +29,7 @@ const ALERT_TONE: Record<NextStepTone, AlertTone> = {
 const TILE: Record<NextStepTone, string> = {
   action: 'border-primary/20 bg-primary-soft text-primary',
   attention: 'border-warning/30 bg-warning-soft text-warning',
-  done: 'border-transparent bg-success text-white',
+  done: 'border-transparent bg-success text-success-foreground',
   closed: 'border-primary/20 bg-primary-soft text-muted-foreground',
 }
 
