@@ -141,13 +141,14 @@ fn render(kind: &str, p: &Props, cx: Cx<'_>, out: &mut String) {
     }
     // Outside the section (or off a product page) a product block has no product: nothing.
     let Some((l, chosen)) = scope(cx) else {
-        // Kit rows drawn without a product off a product page: the tiles with no dispatch
-        // promise, the written rows. On a product page (outside its section) they would read the
-        // page's fields: not ported.
-        match kind {
-            "KitProductTrust" | "KitProductFolds" if cx.page.product.is_some() => cx.skip(&format!("{kind}:no-product")),
-            "KitProductTrust" => parts::trust_alone(p, out),
-            "KitProductFolds" => parts::folds_alone(p, cx, out),
+        // Kit rows drawn with no product scope: the tiles with no dispatch promise (they read
+        // only the scope); the rows and the spec sheet read the page's fields and policies
+        // (`fieldsOf(meta)`, `productPage.policyPanels`): a product page's, else none.
+        match (kind, cx.page.product) {
+            ("KitProductTrust", _) => parts::trust_alone(p, out),
+            ("KitProductFolds", Some(page)) => parts::folds_block(p, &Pdp::first(page), cx, out),
+            ("KitProductFolds", None) => parts::folds_alone(p, cx, out),
+            ("KitProductSpecs", Some(page)) => parts::specs_block(p, &Pdp::first(page), out),
             _ => {}
         }
         return;

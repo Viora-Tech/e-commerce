@@ -207,20 +207,26 @@ pub fn render_chosen(kind: &str, p: &Props, l: &Loaded, cx: Cx<'_>, out: &mut St
                 cx.skip("BlocksBuyButtons:notify");
                 return;
             }
-            out.push_str(&format!("<div class=\"{}\" data-slot=\"buy-buttons\">{}</div>", buy::ROOT, buy_inner(p, &pdp)));
+            out.push_str(&format!("<div class=\"{}\" data-slot=\"buy-buttons\">{}</div>", BUY_ROOT, buy_inner(p, &pdp)));
         }
         "BlocksProductShare" => share_block(p, &pdp, out),
         "KitProductStock" => parts::stock_block(p, &pdp, out),
         // `KitProductScope` hands its blocks no `selling`: the EMI strip and the UPI line draw
         // nothing (`Strip` unset, `!selling`).
         "KitProductEmi" | "KitProductUpi" => {}
-        // The spec sheet reads the page's product fields (`fieldsOf(meta)`), none off a product
-        // page: nothing.
-        "KitProductSpecs" if cx.page.product.is_none() => {}
+        // The spec sheet and the rows read the page's product fields and policies
+        // (`fieldsOf(meta)`, `productPage.policyPanels`), not the block's product: a product
+        // page's, none elsewhere.
+        "KitProductSpecs" => match cx.page.product {
+            Some(page) => parts::specs_block(p, &Pdp::first(page), out),
+            None => {}
+        },
         // The tiles follow the picked variant (no dispatch promise while it cannot be sent).
         "KitProductTrust" => parts::trust_block(p, &pdp, out),
-        // The rows read the page's fields and policies: none off a product page.
-        "KitProductFolds" if cx.page.product.is_none() => parts::folds_alone(p, cx, out),
+        "KitProductFolds" => match cx.page.product {
+            Some(page) => parts::folds_block(p, &Pdp::first(page), cx, out),
+            None => parts::folds_alone(p, cx, out),
+        },
         _ => cx.skip(&format!("KitProduct:{kind}")),
     }
 }
@@ -620,6 +626,43 @@ fn add_style(p: &Props) -> &str {
     }
 }
 
+/// The class names the scripts read and write on the swipe-row gallery, the compact buttons and
+/// the parts they find by class (this block's script and the product page's).
+pub fn script_classes() -> Json {
+    json!({
+        "note": parts::note_class(),
+        "stock": parts::stock_class(),
+        "trust": parts::trust_class(),
+        "track": g::TRACK,
+        "thumb": [format!("{} {}", g::THUMB, g::THUMB_ON), format!("{} {}", g::THUMB, g::THUMB_OFF)],
+        "rail": [format!("{} {}", rail::THUMB, rail::ON), format!("{} {}", rail::THUMB, rail::OFF)],
+        "dot": [g::DOT_ON, g::DOT],
+        "error": format!("m-0 {}", buy::ERROR),
+        "add": ADD,
+    })
+}
+
+/// The swipe-row gallery's inside for this variant's picture order (`data-slot` box left out),
+/// or None for a product with no pictures (a placeholder with no box) or a blur.
+pub fn gallery_inside(p: &Props, pdp: &Pdp) -> Option<String> {
+    let order = pdp.order();
+    let images: Vec<&PlainImage> = order.iter().map(|&i| &pdp.product().images[i]).collect();
+    if images.is_empty() {
+        return None;
+    }
+    gallery_inner(p, pdp.product(), &images, pdp.slide(&order))
+}
+
+/// What the scripts need of a variant beyond its parts: its quantity cap, whether a sale is
+/// stopped, and whether it sells on pre-order.
+pub fn variant_facts(pdp: &Pdp) -> (Option<i64>, bool, bool) {
+    let preorder = on_preorder(pdp);
+    (parts::quantity_cap(pdp.v, preorder), blocked(pdp).is_some(), preorder)
+}
+
+/// The compact buttons' box (`BUY.root`).
+pub const BUY_ROOT: &str = buy::ROOT;
+
 /// The buttons' inside (in the `buy::ROOT` box) at quantity 1, idle.
 pub fn buy_inner(p: &Props, pdp: &Pdp) -> String {
     let preorder = on_preorder(pdp);
@@ -858,21 +901,7 @@ pub fn script_body(items: &[&[Json]], content: &Content) -> String {
     if list.is_empty() {
         return String::new();
     }
-    let data = json!({
-        "s": table,
-        "k": list,
-        "c": {
-            "note": parts::note_class(),
-            "stock": parts::stock_class(),
-            "trust": parts::trust_class(),
-            "track": g::TRACK,
-            "thumb": [format!("{} {}", g::THUMB, g::THUMB_ON), format!("{} {}", g::THUMB, g::THUMB_OFF)],
-            "rail": [format!("{} {}", rail::THUMB, rail::ON), format!("{} {}", rail::THUMB, rail::OFF)],
-            "dot": [g::DOT_ON, g::DOT],
-            "error": format!("m-0 {}", buy::ERROR),
-            "add": ADD,
-        },
-    });
+    let data = json!({ "s": table, "k": list, "c": script_classes() });
     let data = data.to_string().replace('<', "\\u003c").replace("\u{2028}", "\\u2028").replace("\u{2029}", "\\u2029");
     include_str!("product_kit_script.js").replace("__DATA__", &data)
 }

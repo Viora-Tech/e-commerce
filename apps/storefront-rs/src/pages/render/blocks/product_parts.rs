@@ -205,15 +205,15 @@ fn video_src(img: &PlainImage) -> &str {
 
 const PLACEHOLDER: &str = "<svg viewBox=\"0 0 48 48\" fill=\"none\" aria-hidden=\"true\" class=\"product-image-placeholder\"><path d=\"M10 16h28l-2.2 22.4A3 3 0 0 1 32.8 41H15.2a3 3 0 0 1-3-2.6L10 16Z\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linejoin=\"round\"></path><path d=\"M18 20v-6a6 6 0 0 1 12 0v6\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\"></path></svg>";
 
-/// `BlocksProductGallery`: the lit look (`BlocksPdpGalleryLit` over `ProductGallery`); the
-/// swipe-row looks hand back.
+/// `BlocksProductGallery`: the lit look (`BlocksPdpGalleryLit` over `ProductGallery`), or the
+/// swipe-row looks.
 pub fn gallery_block(p: &Props, pdp: &Pdp, cx: Cx<'_>, out: &mut String) {
+    // The swipe-row looks: as inside a Product block (the same component, the page's scope).
     if !yes(p, "lit") {
-        cx.skip("BlocksProductGallery:unlit");
-        return;
-    }
-    if s(p, "layout") == Some("stacked") {
-        cx.skip("BlocksProductGallery:stacked");
+        match super::product_kit::gallery(p, pdp) {
+            Some(h) => out.push_str(&h),
+            None => cx.skip("BlocksProductGallery:blur"),
+        }
         return;
     }
     out.push_str(&format!("<div class=\"{}\" data-slot=\"product-gallery\">", esc(LIT_GALLERY)));
@@ -231,6 +231,24 @@ pub fn gallery_inner(p: &Props, pdp: &Pdp) -> String {
     let title = product.title.as_str();
     if images.is_empty() {
         return format!("<div class=\"product-gallery product-gallery--placeholder\"><div class=\"product-gallery__main\">{PLACEHOLDER}</div></div>");
+    }
+    // `layout="stacked"`: every picture in a column, nothing to step through.
+    if s(p, "layout") == Some("stacked") {
+        let mut out = String::from("<div class=\"stacked-gallery\">");
+        for (i, img) in images.iter().enumerate() {
+            out.push_str("<figure class=\"stacked-gallery__frame\">");
+            if img.is_video() {
+                out.push_str(&format!("<video src=\"{}\" controls=\"\" muted=\"\" loop=\"\" playsInline=\"\" preload=\"metadata\"></video>", esc(video_src(img))));
+            } else {
+                out.push_str(&picture(
+                    img,
+                    Pic { alt: alt_of(img, title), class: None, style: None, size: 1400, fill: false, eager: i == 0, high: i == 0, sizes: "(min-width: 990px) 58vw, 100vw" },
+                ));
+            }
+            out.push_str("</figure>");
+        }
+        out.push_str("</div>");
+        return out;
     }
     let many = images.len() > 1;
     let mut slides = String::new();
@@ -639,15 +657,16 @@ pub fn picker_html(p: &PlainProduct, v: Option<&PlainVariant>) -> String {
     out
 }
 
-/// `BlocksPdpVariants`: the soft look (`BlocksPdpPickerLit`); the others hand back.
-pub fn picker_block(p: &Props, pdp: &Pdp, cx: Cx<'_>, out: &mut String) {
+/// `BlocksPdpVariants`: the soft look (`BlocksPdpPickerLit`), else buttons, a dropdown or
+/// swatches as inside a Product block (the same component in the page's product scope).
+pub fn picker_block(p: &Props, pdp: &Pdp, _cx: Cx<'_>, out: &mut String) {
     let product = pdp.product();
     if product.variants.len() <= 1 || !product.options.iter().any(|o| !o.values.is_empty()) {
         return;
     }
     let look = s(p, "look").unwrap_or("buttons");
     if look != "soft" {
-        cx.skip(&format!("BlocksVariantPicker:{look}"));
+        out.push_str(&super::product_kit::picker(p, pdp));
         return;
     }
     if product.options.is_empty() || product.variants.len() < 2 {
@@ -901,10 +920,16 @@ pub fn breaks_inner(pdp: &Pdp) -> String {
     }
 }
 
-/// `BlocksPdpBuy` with `full` (`BlocksPdpBuyFull`); the compact buttons hand back.
+/// `BlocksPdpBuy` with `full` (`BlocksPdpBuyFull`), else the compact buttons as inside a
+/// Product block. The compact ones with a Quantity breaks deal (its cards above, its tier on the
+/// button) hand back.
 pub fn buy_block(p: &Props, pdp: &Pdp, cx: Cx<'_>, out: &mut String) {
     if !yes(p, "full") {
-        cx.skip("BlocksBuyButtons:compact");
+        if pdp.l.breaks.is_some() {
+            cx.skip("BlocksBuyButtons:compact-breaks");
+            return;
+        }
+        out.push_str(&format!("<div class=\"{}\" data-slot=\"buy-buttons\">{}</div>", super::product_kit::BUY_ROOT, super::product_kit::buy_inner(p, pdp)));
         return;
     }
     // In a market the cards' script converts as React's does (`m` in `product_breaks::client`);
@@ -1051,12 +1076,22 @@ fn folds_with(p: &Props, fields: &std::collections::BTreeMap<String, crate::page
             shown.push((title.into(), Body::Html(f.html.clone())));
             continue;
         }
-        match rich_node(r.get("text")) {
-            // Written copy the sanitiser here empties: React's bytes are not sure.
-            Ok(Some(h)) if h.is_empty() => {
+        match r.get("text") {
+            // `richtextNode` hands a number on as it is (`hasCopy`): `RichCopy` writes its text.
+            Some(Json::Number(x)) => {
+                shown.push((title.into(), Body::Html(super::html::num(x.as_f64().unwrap_or(f64::NAN)))));
+                continue;
+            }
+            // `true` would be an empty body div; `false` is no copy.
+            Some(Json::Bool(true)) => {
                 cx.skip("KitProductFolds:richtext");
                 return;
             }
+            _ => {}
+        }
+        match rich_node(r.get("text")) {
+            // Written copy the sanitiser empties is still a `RichHtml` element (`hasCopy`): the
+            // row is drawn, with no body (`RichHtml` draws nothing for empty HTML).
             Ok(Some(h)) => shown.push((title.into(), Body::Html(h))),
             Ok(None) => {}
             Err(()) => {
