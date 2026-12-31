@@ -6,7 +6,7 @@ import { mainThemeId } from '../theme/templates'
 import { loadThemeBundle } from '../theme-import/bundle-store'
 import { cartUpsellSettings } from './app-settings'
 import { drawerColoursActive, withDrawerColours } from './drawer-colours'
-import { drawerThemeFromLiquid, drawerThemeFromTheme } from './theme-colours'
+import { drawerThemeFromLiquid, drawerThemeFromTheme, setsPageColourVars } from './theme-colours'
 
 export type CartDrawerThemeLook = {
   /** The colours the drawer paints with: the theme's, with the merchant's own on top. */
@@ -17,6 +17,11 @@ export type CartDrawerThemeLook = {
   liquid: boolean
   /** The merchant's own colours replace some of the theme's ("Use theme colours" is off). */
   custom: boolean
+  /**
+   * The imported theme declares our colour variables on the page (and switches them in dark
+   * mode), and the merchant kept the theme's colours: the storefront drawer reads the page's.
+   */
+  pageVars: boolean
 }
 
 /** The live theme's drawer colours, and whether that theme is an imported Liquid one. */
@@ -34,10 +39,15 @@ export async function cartDrawerTheme(tx: StoreTx, storeId: string): Promise<Car
         own,
       )
     : own
+  const custom = drawerColoursActive(settings.colours)
   return {
     theme: withDrawerColours(base, settings.colours),
     base,
     liquid: Boolean(bundle),
-    custom: drawerColoursActive(settings.colours),
+    custom,
+    pageVars:
+      Boolean(bundle) &&
+      !custom &&
+      setsPageColourVars([bundle?.layout ?? null, ...(bundle?.snippets.values() ?? [])]),
   }
 }

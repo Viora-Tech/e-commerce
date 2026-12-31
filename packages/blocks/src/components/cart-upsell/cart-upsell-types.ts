@@ -79,6 +79,12 @@ export type DrawerTheme = {
   font: string | null
   /** The theme's button corner radius in rem, or null for the drawer's own. */
   buttonRadiusRem: number | null
+  /**
+   * The page itself sets our colour variables (`--color-bg`, `--color-brand`...), as an imported
+   * theme built on our tokens does, and switches them in dark mode: the drawer reads them and
+   * keeps the colours above as fallbacks. Only the storefront sets it (never the admin preview).
+   */
+  pageVars?: boolean
 }
 
 export type DrawerVariant = {
