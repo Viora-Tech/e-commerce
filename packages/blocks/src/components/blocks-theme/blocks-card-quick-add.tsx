@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import { type MouseEvent, useState } from 'react'
 import { blocksCardContent as copy } from '../../data/blocks-theme-card'
-import { trackCommerce, useStoreActions } from '../../store-actions'
+import { announceCartAdded, trackCommerce, useStoreActions } from '../../store-actions'
 import BlocksCardHint from './blocks-card-hint'
 import { cardProductOf, useCardScope } from './blocks-card-scope'
 import { BOXED, QUICK_ADD } from './blocks-card-styles'
@@ -51,22 +51,27 @@ export default function BlocksCardQuickAdd({
 }: BlocksCardQuickAddProps) {
   // Hooks
   const scope = useCardScope()
-  const { addToCart } = useStoreActions()
+  const { addToCart, addLine } = useStoreActions()
   const [state, setState] = useState<State>('idle')
   /** Why the cart refused it, under the button; null when it did not. */
   const [refusal, setRefusal] = useState<string | null>(null)
 
   // Event handlers
-  const handleAdd = async () => {
+  const handleAdd = async (e: MouseEvent<HTMLButtonElement>) => {
     const product = scope.product
     const variantId = product?.quickAddVariantId
     if (!product || !variantId || !addToCart) return
+    // Read now: the button is disabled while adding, so it is no longer the focused one when
+    // the add-to-cart animation (storefront `lib/cart-motion.ts`) looks for it.
+    const button = e.currentTarget
     setState('adding')
     setRefusal(null)
     try {
-      const refused = await addToCart(variantId, 1)
+      // `addLine` is the same add without the announcement, so this one can carry the button.
+      const refused = await (addLine ?? addToCart)(variantId, 1)
       setState(refused ? 'failed' : 'added')
       setRefusal(refused?.error || null)
+      if (!refused && addLine) announceCartAdded({ button, variantId })
       if (!refused)
         trackCommerce({
           name: 'AddToCart',

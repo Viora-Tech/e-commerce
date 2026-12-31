@@ -52,6 +52,7 @@ fn policy(v: &Json) -> bool {
         && opt(o, "codAllowed", Json::is_boolean)
         && opt(o, "insuranceThresholdPaise", |v| int_in(v, 0.0, f64::MAX))
         && opt(o, "insureByDefault", Json::is_boolean)
+        && opt(o, "sendToPanelOnFailure", Json::is_boolean)
         && opt(o, "lowWalletBalancePaise", |v| int_in(v, 0.0, f64::MAX))
         && opt(o, "warehouse", |w| {
             w.as_object().is_some_and(|w| ["name", "line1", "line2", "city", "state", "phone"].iter().all(|k| opt(w, k, Json::is_string)))

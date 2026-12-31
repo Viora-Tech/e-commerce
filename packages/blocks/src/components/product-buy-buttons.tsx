@@ -1,7 +1,14 @@
 'use client'
 
 import { formatCountdown, formatInZone } from '@commerce/dates'
-import { type ComponentType, type CSSProperties, useEffect, useState, useTransition } from 'react'
+import {
+  type ComponentType,
+  type CSSProperties,
+  type MouseEvent,
+  useEffect,
+  useState,
+  useTransition,
+} from 'react'
 import { useBreakPick } from '../break-selection'
 import { quantityBreaksContent } from '../data/quantity-breaks'
 import { mainProductContent as copy } from '../data/zero-drift/main-product'
@@ -122,8 +129,10 @@ export default function ProductBuyButtons({
     })
 
   // Event handlers
-  const handleAdd = () => {
+  const handleAdd = (e?: MouseEvent<HTMLElement>) => {
     if (!variant || !onAddToCart) return
+    // Read now: React clears the event's target once the handler returns.
+    const button = e?.currentTarget ?? null
     setRefusal(null)
     startTransition(async () => {
       const refused = await onAddToCart(variant.id, pickedQuantity())
@@ -132,7 +141,7 @@ export default function ProductBuyButtons({
         return
       }
       reportAdd(variant.id, variant.pricePaise)
-      announceCartAdded()
+      announceCartAdded({ button, variantId: variant.id })
       setAdded(true)
       setTimeout(() => setAdded(false), 2000)
     })

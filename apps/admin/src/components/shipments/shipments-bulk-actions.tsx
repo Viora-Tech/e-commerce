@@ -6,6 +6,7 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
+import { createShipmentContent } from '@/data/create-shipment'
 import { manifestSheetContent } from '@/data/manifest-sheet'
 import { shipmentActionsContent, shipmentsContent } from '@/data/shipments'
 import { useCopy } from '@/hooks/use-copy'
@@ -51,6 +52,7 @@ export default function ShipmentsBulkActions({
   const copy = useCopy(shipmentsContent)
   const actions = useCopy(shipmentActionsContent)
   const manifestCopy = useCopy(manifestSheetContent)
+  const pickupCopy = useCopy(createShipmentContent.pickupDrawer)
   const sheet = useLabelSheet()
   const manifest = useManifestSheet()
   const [dialog, setDialog] = useState<Dialog>(null)
@@ -95,7 +97,7 @@ export default function ShipmentsBulkActions({
        keep the dialog open. Parcels another courier or place took have moved on, so re-read. */
     const refused = pickupRefusal(pickups, actions.pickupRefused)
     if (refused) {
-      toastPickupRefusal(refused)
+      toastPickupRefusal(refused, pickupCopy)
       if (pickups.some((p) => p.status !== 'failed')) onDone()
       throw new Error(refused)
     }

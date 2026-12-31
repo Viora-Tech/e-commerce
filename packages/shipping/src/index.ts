@@ -11,6 +11,8 @@ export {
   courierHasNoRecord,
   courierJson,
   courierRefusalReason,
+  heldRefusal,
+  isCourierRefusal,
 } from './courier-error'
 export { courierTimeToIso } from './courier-time'
 export { isDomesticCountry, servesDestination } from './coverage'

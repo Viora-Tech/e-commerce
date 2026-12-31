@@ -31,7 +31,12 @@ const absolute = (css: string, base: string) =>
     }
   })
 
-export function adoptPageLook(): void {
+/**
+ * `tokens`: the custom properties to copy (the chat's by default). `fromBody`: read them on the
+ * page's `<body>`, so a theme that sets its colours below the root still passes them on (the cart
+ * frame, `lib/cart-frame.ts`).
+ */
+export function adoptPageLook(tokens: readonly string[] = TOKENS, fromBody = false): void {
   let page: Document
   try {
     page = window.parent.document
@@ -42,8 +47,9 @@ export function adoptPageLook(): void {
   const root = document.documentElement
   const pageRoot = getComputedStyle(page.documentElement)
   root.style.fontSize = pageRoot.fontSize
-  for (const name of TOKENS) {
-    const value = pageRoot.getPropertyValue(name).trim()
+  const from = fromBody ? getComputedStyle(page.body) : pageRoot
+  for (const name of tokens) {
+    const value = from.getPropertyValue(name).trim()
     if (value) root.style.setProperty(name, value)
   }
   const body = getComputedStyle(page.body)

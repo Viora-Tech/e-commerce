@@ -2,6 +2,10 @@
 
 import { Toaster } from '@commerce/ui/shadcn/sonner'
 import type { CSSProperties } from 'react'
+import { installErrorToast } from '@/lib/error-toast'
+
+// Every `toast.error` gets a short title and stays while it has a button (lib/error-toast).
+installErrorToast()
 
 /** How long a plain editor toast stays (frame 35); a failed save stays until closed. */
 export const EDITOR_TOAST_MS = 3000

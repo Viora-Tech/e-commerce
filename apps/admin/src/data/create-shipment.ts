@@ -467,8 +467,17 @@ export const createShipmentContent = {
       `${n} ${n === 1 ? 'parcel' : 'parcels'} added to the pickup. Its manifest is updated.`,
     /** The action on a Delhivery wallet refusal's message (pickup-refusal-toast.ts). */
     openDelhiveryOne: 'Open Delhivery One',
+    /** Delhivery's pickup API refused: its prepaid wallet is under its minimum (owner, 31 Dec). */
+    walletLowTitle: 'Pickup not booked: Delhivery wallet is low',
+    walletLowText: (balance: string, minimum: string) =>
+      `The wallet has ${balance}. Delhivery needs ${minimum} before it takes a pickup from Koomerce. Top up the wallet and try again, or add this parcel to a pickup in Delhivery One (Orders → Ready to ship → Add to pickup). Delhivery One doesn't check the wallet.`,
     refused:
       "The courier didn't take the pickup request. Try again, or book it on their dashboard.",
     nextPlace: 'Done. Now the parcels from the next pickup location.',
+  },
+  /** A refused booking whose order now waits in the courier's panel (held-order-toast.ts). */
+  heldOrder: {
+    title: (courier: string) => `Order sent to ${courier}, book it there`,
+    open: (courier: string) => `Open ${courier}`,
   },
 }

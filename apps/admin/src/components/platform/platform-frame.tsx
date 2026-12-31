@@ -17,6 +17,7 @@ import type { ReactNode } from 'react'
 import Link from '@/components/layout/link'
 import { platformContent } from '@/data/platform'
 import { useCopy } from '@/hooks/use-copy'
+import { installErrorToast } from '@/lib/error-toast'
 import { routes } from '@/lib/routes'
 
 type PlatformFrameProps = {
@@ -44,6 +45,9 @@ const ROW =
 function isActive(pathname: string, href: string, exact: boolean): boolean {
   return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`)
 }
+
+// Every `toast.error` gets a short red title and stays while it has a button (lib/error-toast).
+installErrorToast()
 
 /**
  * The platform console's shell: a narrow rail with the console's own nav (no store switcher,

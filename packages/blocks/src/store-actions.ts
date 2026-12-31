@@ -41,8 +41,30 @@ export const StoreActionsContext = createContext<StoreActions>({})
  */
 export const CART_ADDED_EVENT = 'commerce:cart-added'
 
-export function announceCartAdded(): void {
-  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CART_ADDED_EVENT))
+/**
+ * Opens the cart drawer without an add (a plain HTML page's cart frame, `lib/cart-frame.ts`,
+ * passes on a click on the header's bag this way).
+ */
+export const CART_OPEN_EVENT = 'commerce:cart-open'
+
+/**
+ * What an add came from, for the add-to-cart animation (`lib/cart-motion.ts`): the button pressed
+ * and the product picture that flies to the cart. Both optional: without a button the animation
+ * takes the focused one, without a picture it finds the largest one near the button. `rect` and
+ * `src` stand in for `image` when the picture is in another document (the cart frame).
+ */
+export type CartAddedDetail = {
+  button?: Element | null | undefined
+  image?: Element | null | undefined
+  rect?: { left: number; top: number; width: number; height: number } | undefined
+  src?: string | undefined
+  /** The variant added, so the picture lands on its line in the drawer. */
+  variantId?: string | undefined
+}
+
+export function announceCartAdded(detail: CartAddedDetail = {}): void {
+  if (typeof window !== 'undefined')
+    window.dispatchEvent(new CustomEvent<CartAddedDetail>(CART_ADDED_EVENT, { detail }))
 }
 
 /** The storefront's actions, or none in the editor. */

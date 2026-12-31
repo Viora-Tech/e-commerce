@@ -42,6 +42,7 @@ import PredictiveSearch from '@/components/search/predictive-search'
 import AfterShell from '@/components/theme/after-shell'
 import AppEmbeds from '@/components/theme/app-embeds'
 import BlocksShellStyle from '@/components/theme/blocks-shell-style'
+import CartMotionScript from '@/components/theme/cart-motion-script'
 import LiquidBoot from '@/components/theme/liquid-boot'
 import LiquidHtml from '@/components/theme/liquid-html'
 import LiquidReviewsCarousel from '@/components/theme/liquid-reviews-carousel'
@@ -255,6 +256,8 @@ export default async function StoreLayout({ children, params }: Props) {
   const cartApp = await requestCartDrawer(storeId)
   const cartPrefix = (await headers()).get(MARKET_HEADERS.prefix) ?? ''
   const cartAppDrawer = cartApp ? <CartUpsellDrawer drawer={cartApp} prefix={cartPrefix} /> : null
+  // No drawer: a Blocks page stays put (Rust's `cartStay`, owner 31 Dec); imported ones open /cart.
+  const cartAdded = theme.blocks ? null : <ThemeCartAdded cartHref={`${cartPrefix}/cart`} />
   // Its sticky cart button (Sticky cart page), on both theme paths; never in a theme preview.
   const sticky = preview ? null : (await liveCartDrawersCached(storeId)).sticky
   const cartSticky = sticky ? (
@@ -413,11 +416,7 @@ export default async function StoreLayout({ children, params }: Props) {
           </MoneyFormatProvider>
           <LiquidHtml html={liquid.afterFooter} />
           <LiquidReviewsCarousel storeId={storeId} />
-          {cartAppDrawer ?? (
-            <ThemeCartAdded
-              cartHref={`${(await headers()).get(MARKET_HEADERS.prefix) ?? ''}/cart`}
-            />
-          )}
+          {cartAppDrawer ?? cartAdded}
           {cartAppDrawer ? (
             // The theme's own cart drawer and notification stay hidden while ours is live.
             // biome-ignore lint/security/noDangerouslySetInnerHtml: a fixed selector list, no user input.
@@ -457,6 +456,7 @@ export default async function StoreLayout({ children, params }: Props) {
         ) : null}
         {/* On checkout an imported theme's shell is skipped, not its favicon (owner, 1 Dec 2026). */}
         {pageFavicon ? <link rel="icon" href={pageFavicon} /> : null}
+        <CartMotionScript nonce={nonce} />
       </head>
       {/* A column at least the screen tall whose main area grows: on a short page the footer
           sits at the bottom of the screen, not under the header with blank space below it. */}
