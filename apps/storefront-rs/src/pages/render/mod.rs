@@ -983,18 +983,25 @@ async fn render_in(
             }
         }
     }
-    // A Blocks theme's search page: drawn before a search only (no words yet, so no listing).
-    let blocks_search = if blocks_theme && kind == Kind::Search {
+    // A Blocks theme's search page: the start view before any words, else the search's listing
+    // (`blocks::search::load`, as the search route builds `blocksBrowseView`).
+    let mut blocks_search = if blocks_theme && kind == Kind::Search {
         let query = listing_query(req.query);
         if query.iter().any(|(k, _)| k == "view") {
             skip!("blocks:search-view");
         }
         // Next's `text(query.q).trim()`: the first value of a repeated key.
-        let words = query.iter().find(|(k, _)| k == "q").and_then(|(_, v)| v.first()).is_some_and(|q| !main_product::html::js_trim(q).is_empty());
-        if words {
-            skip!("blocks:search-results");
+        if blocks::search::words(&query).is_empty() {
+            Some(blocks::search::start_view())
+        } else {
+            match blocks::search::load(tx, req.query, blocks_money.as_deref()).await? {
+                Ok(v) => Some(v),
+                Err(why) => {
+                    skip!(why);
+                    None
+                }
+            }
         }
-        Some(blocks::search::start_view())
     } else {
         None
     };
@@ -1102,18 +1109,19 @@ async fn render_in(
     // The Blocks theme's blocks, each top-level one drawn in its place among the Liquid sections.
     let mut blocks_parts: Option<document::BlocksParts> = None;
     if blocks_theme {
-        if let Some(listing) = blocks_listing.as_mut() {
-        // A Card image that scrubs through more pictures than the route loaded (Next's second load).
-        let want = blocks::card_data::pictures_wanted(&Json::Array(groups[0].items.clone()));
-        if want > blocks::card_data::COLLECTION_PICTURES && !listing.view.products.is_empty() {
-            let handles: Vec<String> = listing.view.products.iter().map(|p| p.handle.clone()).collect();
-            let more = blocks::card_data::load(tx, &handles, want).await?;
-            for p in listing.view.products.iter_mut() {
-                if let Some(m) = more.iter().find(|m| m.id == p.id) {
-                    p.images = m.images.clone();
+        // A Card image that scrubs through more pictures than the route loaded (Next's second load,
+        // `withCardPictures`, for the collection's and the search's listing alike).
+        if let Some(view) = blocks_listing.as_mut().map(|l| &mut l.view).or(blocks_search.as_mut()) {
+            let want = blocks::card_data::pictures_wanted(&Json::Array(groups[0].items.clone()));
+            if want > blocks::card_data::COLLECTION_PICTURES && !view.products.is_empty() {
+                let handles: Vec<String> = view.products.iter().map(|p| p.handle.clone()).collect();
+                let more = blocks::card_data::load(tx, &handles, want).await?;
+                for p in view.products.iter_mut() {
+                    if let Some(m) = more.iter().find(|m| m.id == p.id) {
+                        p.images = m.images.clone();
+                    }
                 }
             }
-        }
         }
         let base = blocks::chrome::Base {
             store_name: store.name.clone(),
@@ -1220,6 +1228,13 @@ async fn render_in(
             &chrome,
             [&groups[0].items, &groups[1].items, &groups[2].items],
         ));
+        // `SearchBeacon` and `PixelTrack` after a search with words (the same island as the plain
+        // search page): the Search & discovery count and the Pixels app's Search event.
+        if let (Some(parts), Some(v)) = (blocks_parts.as_mut(), blocks_search.as_ref()) {
+            if let Some(q) = v.q.as_deref().filter(|q| !q.is_empty()) {
+                parts.scripts.push(own::search::island(q, Some(v.total)));
+            }
+        }
         // `MarketLinks`: our blocks' store paths move under the subfolder after load.
         if let Some(parts) = blocks_parts.as_mut().filter(|_| !market_prefix(req).is_empty()) {
             parts.scripts.push(market_links::script(market_prefix(req)));
@@ -1557,9 +1572,10 @@ async fn render_in(
         Some(a.seo)
     } else if let Some((_, s)) = search_page {
         Some(s.seo)
-    } else if blocks_search.is_some() {
-        // `generateMetadata` with no words: "Search", kept out of the index, links followed.
-        Some(own::OwnSeo { title: "Search".into(), description: None, canonical: String::new(), json_ld: None, og_type: "website", extra_head: String::new(), images: None, noindex: false, noindex_follow: true })
+    } else if let Some(v) = &blocks_search {
+        // `generateMetadata`: "Search" or "Search: <words>", kept out of the index, links followed.
+        // The Blocks search section writes no `SearchResultsPage` graph (only `MainSearch` does).
+        Some(own::OwnSeo { title: v.title.clone(), description: None, canonical: String::new(), json_ld: None, og_type: "website", extra_head: String::new(), images: None, noindex: false, noindex_follow: true })
     } else if cart_main.is_some() || blocks_cart {
         // The lines' pictures: React hoists a preload for each into the head.
         let mut seo = own::cart::seo();

@@ -74,7 +74,7 @@ fn text(v: &Json, k: &str) -> Option<String> {
 }
 
 /// A `CardProduct` as the generator writes it.
-fn card(v: &Json) -> CardProduct {
+pub(super) fn card(v: &Json) -> CardProduct {
     CardProduct {
         id: text(v, "id").unwrap_or_default(),
         handle: text(v, "handle").unwrap_or_default(),
