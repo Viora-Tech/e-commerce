@@ -77,7 +77,7 @@ export default function BlocksCardQuickAdd({
       variantId,
       title: product.title,
       variantTitle: null,
-      imageUrl: product.images[0]?.url ?? null,
+      imageUrl: product.images?.[0]?.url ?? null,
       handle: product.handle,
       quantity: 1,
       linePaise: product.pricePaise,
