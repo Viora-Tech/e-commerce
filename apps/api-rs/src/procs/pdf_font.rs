@@ -380,6 +380,24 @@ fn fonts_dir() -> Option<PathBuf> {
     c.into_iter().find(|d| Path::new(d).join("inter").join("Inter-Regular.ttf").exists())
 }
 
+/// `GET /api/apps/gst-invoices/fonts/[...file]` (admin route, for the settings live preview,
+/// pdf-preview.tsx): only the files the font table names, `font/ttf`, cached for a year; anything
+/// else is 404 "Not found". With no fonts folder (or a file that cannot be read) TS fails with a
+/// 500, so api-rs hands back and TS answers.
+pub(crate) async fn serve_preview_font(axum::extract::Path(file): axum::extract::Path<String>) -> axum::response::Response {
+    use axum::http::{header, StatusCode};
+    use axum::response::IntoResponse;
+    let Some((_, _, rel)) = FILES.iter().find(|(_, _, f)| *f == file) else {
+        return (StatusCode::NOT_FOUND, "Not found").into_response();
+    };
+    let Some(dir) = fonts_dir() else { return crate::rpc::fallback("invoice fonts not found (INVOICE_FONTS_DIR)") };
+    let path = dir.join(rel);
+    match tokio::task::spawn_blocking(move || std::fs::read(path)).await {
+        Ok(Ok(bytes)) => ([(header::CONTENT_TYPE, "font/ttf"), (header::CACHE_CONTROL, "public, max-age=31536000, immutable")], bytes).into_response(),
+        _ => crate::rpc::fallback("invoice font file not readable"),
+    }
+}
+
 /// The fonts, read once; None when the directory is missing (the caller hands back).
 pub(super) fn fonts() -> Option<&'static Fonts> {
     static F: OnceLock<Option<Fonts>> = OnceLock::new();
@@ -397,4 +415,27 @@ pub(super) fn fonts() -> Option<&'static Fonts> {
         Some(Fonts { fonts, by })
     })
     .as_ref()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::extract::Path as P;
+    use axum::http::StatusCode;
+
+    #[tokio::test]
+    async fn preview_font_route_like_ts() {
+        let r = serve_preview_font(P("OFL.txt".to_string())).await;
+        assert_eq!(r.status(), StatusCode::NOT_FOUND);
+        let r = serve_preview_font(P("inter/../inter/Inter-Regular.ttf".to_string())).await;
+        assert_eq!(r.status(), StatusCode::NOT_FOUND);
+        // `cargo test` runs in apps/api-rs, so the repo's packages/invoices/fonts is found.
+        let r = serve_preview_font(P("inter/Inter-Regular.ttf".to_string())).await;
+        assert_eq!(r.status(), StatusCode::OK);
+        assert_eq!(r.headers()["content-type"], "font/ttf");
+        assert_eq!(r.headers()["cache-control"], "public, max-age=31536000, immutable");
+        let body = axum::body::to_bytes(r.into_body(), usize::MAX).await.unwrap();
+        let disk = std::fs::read(fonts_dir().unwrap().join("inter/Inter-Regular.ttf")).unwrap();
+        assert_eq!(body.as_ref(), disk.as_slice());
+    }
 }

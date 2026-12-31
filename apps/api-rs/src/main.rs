@@ -414,6 +414,21 @@ async fn healthz(State(st): State<Arc<AppState>>) -> impl IntoResponse {
     }
 }
 
+/// The admin's probe `GET /api/health` (apps/admin/src/app/api/health/route.ts): `{ ok, db }`
+/// from one `select 1`, 200 or 503. Only the database, never behind auth.
+async fn api_health(State(st): State<Arc<AppState>>) -> Response {
+    let ok = match st.pool.get().await {
+        Ok(c) => c.query_one("select 1", &[]).await.is_ok(),
+        Err(_) => false,
+    };
+    health_body(ok)
+}
+
+fn health_body(ok: bool) -> Response {
+    let status = if ok { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE };
+    (status, axum::Json(serde_json::json!({ "ok": ok, "db": ok }))).into_response()
+}
+
 /// The procedures api-rs answers, for the admin's proxy (`GET /api/rpc-ported`).
 async fn ported() -> impl IntoResponse {
     let list: Vec<&str> = procs::PORTED.iter().chain(procs::kit_routes::ROUTES).chain(procs::kit_routes_b::ROUTES).chain(procs::kit_routes_writes::ROUTES).chain(procs::kit_routes_wave_orders::ROUTES).map(|(p, _)| *p).collect();
@@ -466,6 +481,8 @@ async fn main() {
     });
     let app = Router::new()
         .route("/healthz", get(healthz))
+        .route("/api/health", get(api_health))
+        .route("/api/apps/gst-invoices/fonts/{*file}", get(procs::pdf_font::serve_preview_font))
         .route("/api/rpc-ported", get(ported))
         .route("/api/rpc/__batch__", post(rpc_batch))
         .route("/api/rpc/{*rest}", post(rpc_post).get(rpc_get))
@@ -495,4 +512,20 @@ async fn main() {
         })
         .await
         .expect("serve");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn api_health_body_like_the_admin() {
+        for (ok, status, text) in [(true, StatusCode::OK, r#"{"ok":true,"db":true}"#), (false, StatusCode::SERVICE_UNAVAILABLE, r#"{"ok":false,"db":false}"#)] {
+            let r = health_body(ok);
+            assert_eq!(r.status(), status);
+            assert_eq!(r.headers()["content-type"], "application/json");
+            let body = axum::body::to_bytes(r.into_body(), usize::MAX).await.unwrap();
+            assert_eq!(std::str::from_utf8(&body).unwrap(), text);
+        }
+    }
 }
