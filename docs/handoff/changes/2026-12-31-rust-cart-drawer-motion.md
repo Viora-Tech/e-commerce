@@ -22,10 +22,17 @@ setting in the Cart & upsell app.
      open the cart page.
    - **Imported theme page** (Rust without Blocks, and every plain HTML page): the cart page
      opens, as `ThemeCartAdded` does on Next.
-   - **Not the same as Next today:** on Next a Blocks theme inside its imported shell (the only
-     kind Rust draws) renders `ThemeCartAdded` when there is no drawer, so Next still opens the
-     cart page after an add (`app/-s/[storeId]/layout.tsx`, the `if (liquid)` branch). Only our
-     own themes without an imported shell stay put on Next.
+   - **Next does the same now** (owner, 31 Dec, branch `feat/cart-stay-everywhere`): with no
+     drawer, a Blocks theme inside its imported shell no longer renders `ThemeCartAdded`
+     (`app/-s/[storeId]/layout.tsx`, `cartAdded`), so Add to cart on a Next product page or a
+     card's Quick add leaves the shopper on the page too. The header's count updates because
+     `addLineAction` calls `revalidatePath('/', 'layout')` (`lib/cart-actions.ts`), which redraws
+     the layout and its header with the new `cartCount`. Imported themes without Blocks keep the
+     jump to the cart page; Buy it now still goes to checkout (`window.location.assign`).
+   - A Blocks card's Quick add on Next now announces the add itself with its button
+     (`blocks-card-quick-add.tsx`, through `addLine`), because the button is disabled while adding
+     and so is no longer the focused one the animation fell back to: before, the press and tick
+     did not play on a card.
 3. **Every storefront page, every store (Simple, the default):** after an add the button dips to
    0.97 and springs back, a tick draws itself over the button and fades away (about 1 second), and
    the header's cart badge pops when its number changes. Nothing else moves.
@@ -69,6 +76,13 @@ setting in the Cart & upsell app.
 
 ## Checks run
 
+- `feat/cart-stay-everywhere`: storefront vitest (cart-frame, cart-upsell-drawer, liquid-shim*,
+  liquid-defer, routing, plain-html): 19 files, 219 tests passed; blocks vitest
+  (`cart-add-refusal`, new test: a Blocks card announces once with its button, fails without the
+  fix; `blocks-card-options`): 2 files, 16 tests passed; blocks tsc clean; storefront tsc: only
+  errors from the forms and affiliates plugins being older in the copy used to run it, none in the
+  touched files.
+
 - `cargo test` (storefront-rs): 351 passed, 6 ignored; after `cartStay` and the merge with dev:
   355 passed, 6 ignored.
 - After `cartStay`: the same vitest files, 18 files, 216 tests passed (6 new: Blocks page stays
@@ -83,6 +97,11 @@ setting in the Cart & upsell app.
 - `lint:shadcn` clean.
 
 ## Not checked / left
+
+- `feat/cart-stay-everywhere` (Next stays too): no browser run. Whether the badge pops on Next
+  depends on the order of the redraw and the event: the layout's redraw arrives with the server
+  action's answer, and the animation watches the badge for 4 s from the event; if the new count is
+  already drawn when the event fires, the button's press and tick play but the badge does not pop.
 
 - No browser run (no dev servers on this machine): the frame, the flight and the drawer on a real
   Rust page need a look on localhost or dev.
