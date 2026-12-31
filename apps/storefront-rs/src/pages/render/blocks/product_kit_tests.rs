@@ -72,6 +72,30 @@ fn hands_back_what_it_cannot_draw() {
 }
 
 #[test]
+fn notify_app_with_every_variant_in_stock_draws_the_buttons() {
+    // React's `signup` needs a variant that is "Sold out": with both variants purchasable the
+    // app being installed changes nothing, so the page is the same bytes as without the app.
+    let mut p = product();
+    p["variants"][0]["purchasable"] = json!(true);
+    p["variants"][0]["available"] = json!(2);
+    let with = |notify: bool| {
+        let mut c = Content::default();
+        c.chosen.insert("kp".into(), super::super::home_tests::chosen(&p));
+        c.notify_app = notify;
+        c
+    };
+    let (on, skips) = render(&item(), &with(true));
+    assert!(skips.is_empty(), "{skips:?}");
+    let (off, _) = render(&item(), &with(false));
+    assert_eq!(on, off);
+    assert!(on.contains("data-slot=\"buy-buttons\""));
+    // Without `showNotify` the sold out variant does not hand back either.
+    let mut no_form = item();
+    no_form["props"]["content"][3]["props"]["showNotify"] = json!(false);
+    assert!(render(&no_form, &content(true)).1.is_empty());
+}
+
+#[test]
 fn script_carries_each_variant() {
     let items = vec![item()];
     let body = script_body(&[&items], &content(false));

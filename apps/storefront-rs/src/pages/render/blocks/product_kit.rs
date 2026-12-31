@@ -14,8 +14,9 @@
 //! the stock bar (`KitProductStock`) and trust tiles follow the picked variant; the folds show
 //! their written rows. Other blocks that read the product page's data inside a Product (trail;
 //! the spec sheet and folds on a product page), and the looks with their own page script (lit
-//! gallery, soft picker, full buttons), hand back (`blocks:KitProduct:<Type>`). A sold out product's Back in stock form
-//! (the app's own React form) hands back too (`blocks:BlocksBuyButtons:notify`).
+//! gallery, soft picker, full buttons), hand back (`blocks:KitProduct:<Type>`). A product with a variant that cannot be
+//! bought hands back when the Back in stock form may show (`blocks:BlocksBuyButtons:notify`); with
+//! every variant purchasable React never draws that form, so the buttons are drawn here.
 //!
 //! The browser part (`product_kit_script.js`, data from `script_body`): each variant's
 //! variant-dependent parts written ahead, swapped in on a pick, the quantity stepper, Add to
@@ -189,6 +190,15 @@ pub fn kit_product(p: &Props, cx: Cx<'_>, out: &mut String) {
     out.push_str("</div>");
 }
 
+/// Whether the Back in stock form could take the buttons' place (`signup`: `showNotify &&
+/// notify && blocked === soldOut`). `blocked` is "Sold out" only for a variant that cannot be
+/// bought, and a shopper can only pick one of the product's variants: with every variant
+/// purchasable React draws the plain buttons whether or not the app is installed, so Rust draws
+/// them too and only a product with a variant that cannot be bought hands back.
+fn notify_may_show(l: &Loaded) -> bool {
+    l.input.product.variants.iter().any(|v| !v.purchasable)
+}
+
 /// A product block inside a Product block.
 pub fn render_chosen(kind: &str, p: &Props, l: &Loaded, cx: Cx<'_>, out: &mut String) {
     let pdp = Pdp::first(l);
@@ -203,7 +213,7 @@ pub fn render_chosen(kind: &str, p: &Props, l: &Loaded, cx: Cx<'_>, out: &mut St
         },
         "BlocksVariantPicker" if s(p, "look") != Some("soft") => out.push_str(&picker(p, &pdp)),
         "BlocksBuyButtons" if !yes(p, "full") => {
-            if yes(p, "showNotify") && cx.page.content.is_some_and(|c| c.notify_app) {
+            if yes(p, "showNotify") && cx.page.content.is_some_and(|c| c.notify_app) && notify_may_show(l) {
                 cx.skip("BlocksBuyButtons:notify");
                 return;
             }
