@@ -174,9 +174,14 @@ function automationEngine() {
     const { createRedisConcurrencyStore } = await import('../../../packages/core/src/rate-limit/concurrency.ts')
     const { getRegistries } = await import('../../../packages/core/src/plugins/registries.ts')
     const { appDeps } = await import('../../worker/src/app-events.ts')
-    const { createRequire } = await import('node:module')
-    const require = createRequire(new URL('../../../packages/queue/package.json', import.meta.url))
-    const IORedis = require('ioredis') as typeof import('ioredis').default
+    // A plain import is what the bundled render step embeds (render/build.ts resolves it from
+    // apps/worker); `bun render.ts` cannot resolve it from here, so it falls back to packages/queue's.
+    const IORedis = (await import('ioredis')
+      .then((m) => m.default)
+      .catch(async () => {
+        const { createRequire } = await import('node:module')
+        return createRequire(new URL('../../../packages/queue/package.json', import.meta.url))('ioredis')
+      })) as typeof import('ioredis').default
     const connection = new IORedis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379', { maxRetriesPerRequest: null })
     const settingsSecret = process.env.SETTINGS_SECRET ?? ''
     const storefrontUrl = process.env.STOREFRONT_URL ?? ''
@@ -477,8 +482,13 @@ async function pushMessage(req: Request) {
 const PUSH_TTL_SECONDS = 6 * 60 * 60
 
 async function webPushRequest(req: Request & Record<string, unknown>) {
-  // `web-push` is apps/worker's dependency (the TS push worker's sender), resolved from there.
-  const webpush = (await import(Bun.resolveSync('web-push', new URL('../../worker/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')))).default as typeof import('web-push')
+  // `web-push` is apps/worker's dependency (the TS push worker's sender), resolved from there. The
+  // plain import is what the bundled render step embeds (render/build.ts); the script falls back.
+  const webpush = (
+    await import('web-push').catch(
+      () => import(Bun.resolveSync('web-push', new URL('../../worker/', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'))),
+    )
+  ).default as typeof import('web-push')
   const publicKey = process.env.VAPID_PUBLIC_KEY
   const privateKey = process.env.VAPID_PRIVATE_KEY
   if (!publicKey || !privateKey) throw new Error('VAPID keys are not set')

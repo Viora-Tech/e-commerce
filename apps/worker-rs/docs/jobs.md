@@ -135,7 +135,9 @@ Parity for these jobs compares the exact SES/Graph request bodies against fake H
 (`src/render.rs`), JSON lines on stdin/stdout. `email` applies the store's brand and saved design
 exactly like `withEmailBrand`/`withEmailDesigns` and runs `renderEmail`; `whatsapp` returns
 `buildPayload`; `switchable` lists the messages a merchant can switch off. Env `RENDER_CMD` (bun),
-`RENDER_SCRIPT`. `src/deliver.rs` is `deliverMessageTo` in Rust: switched-off check, suppression list
+`RENDER_SCRIPT`. In the worker-rs image (31 Dec) the step is one bundled file (`render/build.ts` ->
+`/opt/render/render.js`, run by the image's pinned Bun 1.4.3; sharp, invoice fonts and the pincode
+file beside it); `tools/render-parity.ts` checks the bundle answers byte for byte like the script. `src/deliver.rs` is `deliverMessageTo` in Rust: switched-off check, suppression list
 (login codes still go), `chooseSender` From/Reply-To, SES v2 SendEmail signed with SigV4 in Rust
 (`src/ses.rs`, key order as the AWS SDK writes it), one `notification` row. Parity: 7 cases, exact
 SES bodies including the full React Email HTML, all same. Only the platform sender is ported: a

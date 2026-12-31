@@ -36,7 +36,7 @@ jobs:
             admin apps/admin/** packages/** patches/** package.json bun.lock turbo.json
             api-rs apps/api-rs/** crates/**
             storefront-rs apps/storefront-rs/** crates/**
-            worker-rs apps/worker-rs/** crates/**
+            worker-rs apps/worker-rs/** crates/** apps/worker/** packages/** patches/** package.json bun.lock turbo.json commerce.config.ts
             admin-spa apps/admin-spa/** apps/admin/** packages/** patches/** package.json bun.lock turbo.json
         run: |
           set -euo pipefail
