@@ -105,6 +105,7 @@ vi.mock('@/lib/shopper-login', () => ({}))
 vi.mock('@/lib/buy-now', () => ({}))
 vi.mock('@/lib/cart-actions', () => ({}))
 vi.mock('@/lib/cart-refusal', () => ({}))
+vi.mock('@/lib/cart-upsell-actions', () => ({ cartUpsellDrawerAction: async () => null }))
 vi.mock('@/lib/contact-actions', () => ({}))
 vi.mock('@/lib/discount-actions', () => ({}))
 vi.mock('@/lib/hono-island/actions', () => ({ islandAction: async () => null }))
@@ -115,6 +116,11 @@ vi.mock('@/lib/liquid-static-section', () => ({}))
 vi.mock('@/lib/market-pricing', () => ({}))
 vi.mock('@/lib/market-switch', () => ({}))
 vi.mock('@/lib/newsletter-actions', () => ({}))
+// The emailed-link pages' plain forms (their own tests: `lib/plain-form-actions.test.ts`).
+vi.mock('@/lib/plain-form-actions', () => ({
+  PLAIN_FORM_ACTIONS: new Set<string>(),
+  plainFormAction: async () => null,
+}))
 vi.mock('@/lib/privacy-actions', () => ({}))
 vi.mock('@/lib/quantity-break-actions', () => ({}))
 vi.mock('@/lib/recommendations-route', () => ({}))
