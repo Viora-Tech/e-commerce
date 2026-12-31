@@ -1049,13 +1049,8 @@ fn write_xlsx(sheets: Vec<Sheet>) -> R<Vec<u8>> {
 pub(super) async fn sales_register(ctx: &Ctx<'_>, v: &Value, gst: Option<uuid::Uuid>) -> R<V> {
     let period = v["period"].as_str().ok_or_else(|| back("period"))?.to_string();
     let (from, to, y, m) = period_range(&period)?;
-    let sid = ctx.scope.member.store_id;
     // `loadSettings`: a store with no saved settings builds them from the store row (TS).
-    let Some(srow) = query_opt_c(ctx, r#"select "settings" from "invoice_settings" where "store_id" = $1"#, &[&sid]).await? else {
-        return Err(back("no saved invoice settings: the seller comes from the store row"));
-    };
-    let raw: Value = srow.get::<_, Option<Value>>(0).filter(|v| !v.is_null()).unwrap_or(json!({}));
-    let settings = super::zparse::parse_or(zprog!("invoice_settings"), &raw, &json!({})).map_err(back)?;
+    let settings = super::invoice_load::load(ctx).await?;
     // `numberingNote` prints only for a series carried over from a previous system this
     // financial year: hand back whenever any series is (TS works out the note and next number).
     let fy_start = if m >= 4 { y } else { y - 1 };

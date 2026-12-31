@@ -92,13 +92,14 @@ pub async fn automations_templates(ctx: &Ctx<'_>, _i: In) -> R<V> {
 }
 
 /// `automations.usage` (`automationUsage`): this month's runs and switched-on workflows against
-/// the plan. No plan row yet hands back (TS creates the trial row).
+/// the plan (a missing plan row is made first, like `ensureStorePlan`).
 pub async fn automations_usage(ctx: &Ctx<'_>, _i: In) -> R<V> {
     let sid = ctx.scope.member.store_id;
+    super::store_plan_row::ensure(ctx).await?;
     let plan: String = query_opt_c(ctx, r#"select "plan" from "store_plan" where "store_plan"."store_id" = $1"#, &[&sid])
         .await?
         .map(|r| r.get(0))
-        .ok_or_else(|| hand_back("no store_plan row yet (TS creates it)"))?;
+        .ok_or_else(|| hand_back("store_plan missing after ensureStorePlan (TS throws)"))?;
     let limits = &cat()["limits"][plan.as_str()];
     if !limits.is_object() {
         return Err(hand_back(format!("unknown plan {plan}")));

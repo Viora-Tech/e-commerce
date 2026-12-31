@@ -670,18 +670,13 @@ async fn load(ctx: &Ctx<'_>, input: &Value) -> R<Loaded> {
     }
     let (raw_gstin, legal_name) = match issuer {
         Some(x) => x,
-        None => match query_opt_c(ctx, r#"select "settings" from "invoice_settings" where "store_id" = $1"#, &[&sid]).await? {
-            Some(r) => {
-                let raw: Value = r.get::<_, Option<Value>>(0).filter(|v| !v.is_null()).unwrap_or(json!({}));
-                let s = super::zparse::parse_or(zprog!("invoice_settings"), &raw, &json!({})).map_err(hand_back)?;
-                (
-                    s.pointer("/seller/gstin").and_then(Value::as_str).unwrap_or("").to_string(),
-                    s.pointer("/seller/legalName").and_then(Value::as_str).unwrap_or("").to_string(),
-                )
-            }
-            // The seller block built from the store row goes through the settings schema in TS.
-            None => return Err(hand_back("no saved invoice settings: the seller comes from the store row")),
-        },
+        None => {
+            let s = super::invoice_load::load(ctx).await?;
+            (
+                s.pointer("/seller/gstin").and_then(Value::as_str).unwrap_or("").to_string(),
+                s.pointer("/seller/legalName").and_then(Value::as_str).unwrap_or("").to_string(),
+            )
+        }
     };
     let trimmed = super::input::js_trim(&raw_gstin);
     if !trimmed.is_ascii() {

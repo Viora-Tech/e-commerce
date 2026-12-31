@@ -239,10 +239,11 @@ struct PlanRow {
     unlimited: bool,
 }
 
-/// `ensureStorePlan` without the insert: no row → fallback (TS creates the trial row).
+/// `ensureStorePlan` (`store_plan_row.rs` makes the trial row when missing).
 async fn store_plan(ctx: &Ctx<'_>) -> R<PlanRow> {
+    super::store_plan_row::ensure(ctx).await?;
     let r = super::query_opt_c(ctx, r#"select "plan", "status", "unlimited" from "store_plan" where "store_plan"."store_id" = $1"#, &[&ctx.scope.member.store_id]).await?
-        .ok_or_else(|| Out::Fallback("no store_plan row yet (TS creates it)".into()))?;
+        .ok_or_else(|| Out::Fallback("store_plan missing after ensureStorePlan (TS throws)".into()))?;
     let plan: String = r.get(0);
     if plan_limits(&plan).is_none() {
         return Err(Out::Fallback(format!("unknown plan {plan}")));

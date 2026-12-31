@@ -309,7 +309,8 @@ pub async fn media_presign(ctx: &Ctx<'_>, i: In) -> R<V> {
     let (settings, _) = storage::settings(ctx).await?;
     if storage::on_platform(&settings) {
         let sid = ctx.scope.member.store_id;
-        let plan = query_opt_c(ctx, r#"select "plan", "unlimited" from "store_plan" where "store_plan"."store_id" = $1"#, &[&sid]).await?.ok_or_else(|| back("no store_plan row yet (TS creates it)"))?;
+        super::store_plan_row::ensure(ctx).await?;
+        let plan = query_opt_c(ctx, r#"select "plan", "unlimited" from "store_plan" where "store_plan"."store_id" = $1"#, &[&sid]).await?.ok_or_else(|| back("store_plan missing after ensureStorePlan (TS throws)"))?;
         let (plan, unlimited): (String, bool) = (plan.get(0), plan.get(1));
         let gb: i64 = match plan.as_str() {
             "starter" => 5,
@@ -764,9 +765,10 @@ pub async fn automations_run_now(ctx: &Ctx<'_>, i: In) -> R<V> {
     let ids: Vec<String> = p["ids"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(str::to_string)).collect();
     let sid = ctx.scope.member.store_id;
     let trigger = format!("manual.{subject_type}");
-    // `listManualWorkflows`: storePieces, storePlanId (a missing plan row is TS's to make).
+    // `listManualWorkflows`: storePieces, storePlanId (`ensureStorePlan`).
     let pieces = Pieces::of(ctx).await?;
-    let plan: String = query_opt_c(ctx, r#"select "plan" from "store_plan" where "store_plan"."store_id" = $1"#, &[&sid]).await?.map(|r| r.get(0)).ok_or_else(|| back("no store_plan row yet (TS creates it)"))?;
+    super::store_plan_row::ensure(ctx).await?;
+    let plan: String = query_opt_c(ctx, r#"select "plan" from "store_plan" where "store_plan"."store_id" = $1"#, &[&sid]).await?.map(|r| r.get(0)).ok_or_else(|| back("store_plan missing after ensureStorePlan (TS throws)"))?;
     let not_found = || wf_err("NOT_FOUND", 404, "This workflow is off or cannot run on these records");
     // `manual.find((w) => w.id === input.workflowId)`: the ids are compared as text.
     let Ok(wf) = Uuid::parse_str(&wf_raw) else { return Err(not_found()) };

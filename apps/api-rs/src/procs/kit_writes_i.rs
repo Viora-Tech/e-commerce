@@ -1065,19 +1065,9 @@ fn place_code(state: &str) -> Option<String> {
     known.then_some(code)
 }
 
-/// `loadSettings` with a saved row (`parseInvoiceSettings`: the defaults when it fails).
-/// Without a row TS builds the defaults from the store row; that path hands back.
+/// `loadSettings` (`invoice_load.rs`): saved, or the defaults built from the store row.
 async fn load_invoice_settings(ctx: &Ctx<'_>) -> R<Value> {
-    let Some(row) = query_opt_c(ctx, r#"select "settings" from "invoice_settings" where "invoice_settings"."store_id" = $1"#, &[&ctx.scope.member.store_id]).await? else {
-        return Err(back("no saved invoice settings: defaults come from the store row"));
-    };
-    let raw: Value = row.get::<_, Option<Value>>(0).unwrap_or(Value::Null);
-    let raw = if raw.is_null() { json!({}) } else { raw };
-    let prog = zprog!("invoice_settings");
-    match safe_parse(prog, &raw).map_err(back)? {
-        Some(v) => Ok(v),
-        None => safe_parse(prog, &json!({})).map_err(back)?.ok_or_else(|| back("default invoice settings")),
-    }
+    super::invoice_load::load(ctx).await
 }
 
 /// `pickSeries(series, 'tax_invoice', { export: false, b2b: false })`.
