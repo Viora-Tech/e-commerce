@@ -66,6 +66,7 @@ pub(super) fn chosen(product: &Json) -> crate::pages::render::main_product::load
         emi: None,
         preorder_on: false,
         preorder_ship_iso: None,
+        notify: None,
     }
 }
 

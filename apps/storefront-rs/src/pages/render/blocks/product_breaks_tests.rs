@@ -146,6 +146,7 @@ fn loaded(c: &Json) -> Loaded {
         emi: c.get("emi").filter(|e| !e.is_null()).map(crate::pages::render::main_product::emi::from_json),
         preorder_on: false,
         preorder_ship_iso: None,
+        notify: None,
     }
 }
 

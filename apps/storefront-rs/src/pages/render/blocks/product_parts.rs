@@ -760,7 +760,7 @@ pub fn quantity_cap(v: Option<&PlainVariant>, preorder: bool) -> Option<i64> {
     (v.available > 0 && v.available < 999).then_some(v.available)
 }
 
-/// `ProductBuyButtons` with `solid`, no back-in-stock form and no updates link.
+/// `ProductBuyButtons` with `solid`, Back in stock's form where its campaign shows, no updates link.
 pub fn buy_buttons(pdp: &Pdp, stock_bar_shown: bool) -> String {
     let input = pdp.input();
     let p = pdp.product();
@@ -845,9 +845,18 @@ pub fn buy_buttons(pdp: &Pdp, stock_bar_shown: bool) -> String {
     if not_sold_here {
         out.push_str("<div class=\"product-notify\" data-buy-buttons=\"true\"><div class=\"product-notify__head\"><p class=\"product-notify__heading h4\">Not available in your country</p><p class=\"product-notify__text text-body\">This product is not sold where you are shopping from.</p></div></div>");
     } else if sold_out {
+        // Back in stock's sign-up for this variant (`NotifyMe` with `notifyMeProps`), its words above.
+        let notify = pdp.l.notify.as_ref().zip(v);
+        let text = match (notify.is_some(), all_sold_out) {
+            (true, true) => "Every variant is gone. Leave your details and we'll let you know when it's back.",
+            (true, false) => "This option is gone. Leave your details and we'll let you know when it's back.",
+            (false, true) => "Every variant is gone for now.",
+            (false, false) => "This option is gone for now. Another one may still be in stock.",
+        };
         out.push_str(&format!(
-            "<div class=\"product-notify product-notify--sold-out\" data-buy-buttons=\"true\"><div class=\"product-notify__head\"><span class=\"status-chip status-chip--out\"><span class=\"status-chip__dot\" aria-hidden=\"true\"></span>{SOLD_OUT}</span><p class=\"product-notify__heading h4\">Currently out of stock</p><p class=\"product-notify__text text-body\">{}</p></div></div>",
-            if all_sold_out { "Every variant is gone for now." } else { "This option is gone for now. Another one may still be in stock." }
+            "<div class=\"product-notify product-notify--sold-out\" data-buy-buttons=\"true\"><div class=\"product-notify__head\"><span class=\"status-chip status-chip--out\"><span class=\"status-chip__dot\" aria-hidden=\"true\"></span>{SOLD_OUT}</span><p class=\"product-notify__heading h4\">Currently out of stock</p><p class=\"product-notify__text text-body\">{}</p></div>{}</div>",
+            esc(text),
+            notify.map(|(n, v)| crate::pages::render::main_product::notify::form_html(n, &p.title, &v.id, &v.title)).unwrap_or_default()
         ));
     } else {
         out.push_str("<div class=\"buy-buttons\" data-buy-buttons=\"true\"><div class=\"buy-buttons__row\">");
