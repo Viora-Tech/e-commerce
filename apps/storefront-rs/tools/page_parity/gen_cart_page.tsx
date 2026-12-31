@@ -53,6 +53,8 @@ type RsLine = {
   saleEnded: boolean
   extra: 'gift' | 'addon' | null
   listPaise: number
+  /** `own::cart::LinePreorder`: a pre-order line's campaign badge, colours and note. */
+  preorder?: { badge: string | null; note: string | null; badgeBackground?: string | null; badgeText?: string | null } | null
 }
 
 /** `own::cart::CartPage`. */
@@ -98,10 +100,17 @@ function toProps(c: RsCart) {
       imageVariants: l.imageVariants ?? undefined,
       giftCard: false,
       requiresShipping: true,
-      preorder: false,
-      preorderNote: null,
-      preorderBadge: null,
-      preorderColours: null,
+      preorder: Boolean(l.preorder),
+      preorderNote: l.preorder?.note ?? null,
+      preorderBadge: l.preorder?.badge ?? null,
+      preorderColours: l.preorder?.badge
+        ? {
+            buttonBackground: null,
+            buttonText: null,
+            badgeBackground: l.preorder.badgeBackground ?? null,
+            badgeText: l.preorder.badgeText ?? null,
+          }
+        : null,
       saleEndedFromPaise: l.saleEnded ? l.unitPaise - 100 : null,
       ...(l.extra ? { dealExtra: { kind: l.extra, dealId: 'd' }, listPricePaise: l.listPaise } : {}),
     })),
@@ -225,6 +234,29 @@ const CASES: RsCart[] = [
     totalPaise: 306163,
     upi: { totalPaise: 300000, savePaise: 6163 },
     freeShippingPaise: 0,
+  }),
+  // Pre-order lines (`getCart`'s badge, colours and note): campaign words with both, one or no
+  // colours, the plain badge, a note with markup, no note, beside an ordinary line.
+  base({
+    lines: [
+      line(1, { preorder: { badge: null, note: 'Ships by 15 January 2027.' } }),
+      line(2, { preorder: { badge: 'Early bird', note: 'Ships <soon> & "fast"', badgeBackground: '#ff0', badgeText: '#112233' } }),
+      line(3, { preorder: { badge: 'Batch 2', note: null, badgeBackground: '#abcdef' } }),
+      line(4, { preorder: { badge: 'Batch 3', note: null, badgeText: '#000' }, saleEnded: true }),
+      line(5),
+    ],
+  }),
+  base({
+    lines: [line(1, { quantity: 2, preorder: { badge: 'Launch', note: 'Ships in March 2027', badgeBackground: null, badgeText: null } })],
+    discount: {
+      label: 'GLIDE10',
+      code: 'GLIDE10',
+      amountPaise: 69980,
+      freeShipping: false,
+      codeRejected: null,
+      breaks: { '0190a1b2-0000-7000-8000-000000000001': { items: 2, percent: 10, savedPaise: 69980, groupSavedPaise: 69980 } },
+    },
+    totalPaise: 629820,
   }),
 ]
 

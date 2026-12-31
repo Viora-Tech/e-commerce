@@ -121,6 +121,7 @@ struct LineStyles {
     image: &'static str,
     info: &'static str,
     title: &'static str,
+    badge: &'static str,
     note: &'static str,
     actions: &'static str,
     stepper: &'static str,
@@ -139,6 +140,7 @@ const PLAIN: LineStyles = LineStyles {
     image: IMAGE,
     info: "flex min-w-0 flex-1 flex-col gap-1",
     title: "text-sm font-medium text-(--foreground) no-underline hover:underline underline-offset-4",
+    badge: "w-fit rounded-full bg-(--muted) px-2 py-0.5 text-[0.6875rem] font-medium text-(--foreground)",
     note: "m-0 text-xs text-(--muted-foreground)",
     actions: "mt-2 flex flex-wrap items-center gap-x-4 gap-y-2",
     stepper: "inline-flex h-9 items-center rounded-(--radius) border-[length:max(0.0625rem,var(--border-width,0.0625rem))] border-solid border-(--input)",
@@ -152,6 +154,7 @@ const SOFT: LineStyles = LineStyles {
     image: "relative shrink-0 overflow-hidden rounded-(--radius) bg-(--muted) [&_img]:absolute [&_img]:inset-0 [&_img]:size-full [&_img]:object-cover size-20! rounded-[calc(var(--radius)*1.15)]!",
     info: "flex min-w-0 flex-col gap-1.5",
     title: "line-clamp-2 text-[0.9375rem] leading-normal font-medium text-(--foreground)! no-underline hover:underline underline-offset-4",
+    badge: "my-0.5 w-fit rounded-full bg-(--primary) px-2 py-0.5 text-[0.6875rem] leading-normal font-semibold text-(--primary-foreground)",
     note: "m-0 text-[0.8125rem] leading-[1.45] text-(--foreground)",
     actions: "mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1",
     stepper: "inline-flex h-9 items-center overflow-hidden rounded-full border-[length:max(0.0625rem,var(--border-width,0.0625rem))]! border-solid! border-(--border)",
@@ -209,6 +212,13 @@ fn lines(p: &Props, c: &CartPage, out: &mut String) {
             out.push_str(&format!("<p class=\"{VARIANT}\">{}</p>", esc(&l.variant_title)));
         }
         out.push_str(&own::break_chip(l, tier, &money));
+        // `preorder: { badge: preorderBadge ?? cartContent.preorder, note }` (no colours here).
+        if let Some(pre) = &l.preorder {
+            out.push_str(&format!("<span class=\"{}\">{}</span>", esc(st.badge), esc(pre.badge.as_deref().unwrap_or(own::PREORDER_BADGE))));
+            if let Some(n) = pre.note.as_deref().filter(|n| !n.is_empty()) {
+                out.push_str(&format!("<p class=\"{}\">{}</p>", esc(st.note), esc(n)));
+            }
+        }
         if l.sale_ended {
             out.push_str(&format!("<p class=\"{}\" role=\"status\">{}</p>", esc(st.note), esc(&c.price_note)));
         }

@@ -898,10 +898,8 @@ async fn render_in(
     let cart_main = groups[0].items.iter().position(|i| kind == Kind::Cart && item_type(i) == "MainCart");
     let mut cart_page: Option<own::cart::CartPage> = None;
     if cart_main.is_some() {
-        // `?view=` picks an alternate template on Next.
-        if listing_query(req.query).iter().any(|(k, _)| k == "view") {
-            skip!("cart-view");
-        }
+        // `?view=` is not read: Next takes it only in a theme preview (`(preview && view) ||
+        // suffix`), and the proxy never sends a preview here (`personal`).
         // React's `cart.status === 'open' ? cart.lines : []`, on the cookie's cart.
         let open_lines = match cart_id {
             Some(id) => !tx.query("select 1 from cart c join cart_line l on l.cart_id = c.id where c.id = $1 and c.status = 'open' limit 1", &[&id]).await?.is_empty(),
@@ -932,10 +930,8 @@ async fn render_in(
     let blocks_cart = blocks_theme && kind == Kind::Cart;
     let mut blocks_cart_page: Option<own::cart::CartPage> = None;
     if blocks_cart {
-        // `?view=` picks an alternate template on Next.
-        if listing_query(req.query).iter().any(|(k, _)| k == "view") {
-            skip!("blocks:cart-view");
-        }
+        // `?view=` is not read: Next takes it only in a theme preview (`(preview && view) ||
+        // suffix`), and the proxy never sends a preview here (`personal`).
         let open_lines = match cart_id {
             Some(id) => !tx.query("select 1 from cart c join cart_line l on l.cart_id = c.id where c.id = $1 and c.status = 'open' limit 1", &[&id]).await?.is_empty(),
             None => false,
