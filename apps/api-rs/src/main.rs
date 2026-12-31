@@ -482,6 +482,7 @@ async fn main() {
     let app = Router::new()
         .route("/healthz", get(healthz))
         .route("/api/health", get(api_health))
+        .route("/api/apps/gst-invoices/fonts/{*file}", get(procs::pdf_font::serve_preview_font))
         .route("/api/rpc-ported", get(ported))
         .route("/api/rpc/__batch__", post(rpc_batch))
         .route("/api/rpc/{*rest}", post(rpc_post).get(rpc_get))
