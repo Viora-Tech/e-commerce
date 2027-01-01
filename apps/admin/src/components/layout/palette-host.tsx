@@ -1,16 +1,18 @@
 'use client'
 
-import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { GO_TO_ROUTES } from '@/data/command-palette'
+import { lazyPart } from '@/lib/lazy-part'
 import { useRouter } from '@/lib/navigation'
 import { isTyping, OPEN_PALETTE_EVENT } from '@/lib/palette-events'
 import { primaryActionHref } from '@/lib/primary-action'
 
 /* The palette (its search index and settings search) and the shortcuts list load on first use,
    not with every admin page; once loaded they stay mounted so closing still animates. */
-const CommandPalette = dynamic(() => import('./command-palette'), { ssr: false })
-const KeyboardShortcutsDialog = dynamic(() => import('./keyboard-shortcuts-dialog'), { ssr: false })
+const CommandPalette = lazyPart(() => import('./command-palette'), { ssr: false })
+const KeyboardShortcutsDialog = lazyPart(() => import('./keyboard-shortcuts-dialog'), {
+  ssr: false,
+})
 
 const GO_TO_WINDOW_MS = 900
 

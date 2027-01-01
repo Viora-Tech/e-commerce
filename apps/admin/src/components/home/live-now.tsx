@@ -2,7 +2,6 @@
 
 import type { DashboardSummary } from '@commerce/api'
 import { motion, useReducedMotion } from 'motion/react'
-import dynamic from 'next/dynamic'
 import { useTheme } from 'next-themes'
 import { useEffect, useState } from 'react'
 import { buildGlobeData } from '@/components/analytics/live-globe/build-globe-data'
@@ -10,6 +9,7 @@ import DataCard from '@/components/layout/data-card'
 import { homePageContent } from '@/data/home'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { useLiveGlobeData } from '@/hooks/use-live-globe-data'
+import { lazyPart } from '@/lib/lazy-part'
 import { MOTION_MS } from '@/lib/motion'
 import { isWebglSupported } from '@/lib/webgl'
 import { LIVE_GLOBE } from './home-layout'
@@ -21,7 +21,7 @@ type LiveNowProps = {
 
 /* cobe and the globe's overlay load in their own chunk once the card knows WebGL works; the
    card keeps its fixed height meanwhile, so nothing moves. */
-const LiveGlobeCanvas = dynamic(
+const LiveGlobeCanvas = lazyPart(
   () => import('@/components/analytics/live-globe/live-globe-canvas'),
   {
     ssr: false,

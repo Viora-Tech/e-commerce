@@ -2,7 +2,7 @@
 
 import { cn } from '@commerce/ui/lib/utils'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@commerce/ui/shadcn/tooltip'
-import dynamic from 'next/dynamic'
+import { lazyPart } from '@/lib/lazy-part'
 import { DASH_CARD, DASH_TITLE, LIVE_GLASS } from './analytics-styles'
 
 type LiveStatCardProps = {
@@ -14,7 +14,7 @@ type LiveStatCardProps = {
 }
 
 /* recharts is large: it loads only where a line is drawn. */
-const OverTimePlot = dynamic(() => import('./over-time-plot'), { ssr: false })
+const OverTimePlot = lazyPart(() => import('./over-time-plot'), { ssr: false })
 
 /** One of the four small cards on top of Shopify's Live View panel: name, figure and a sparkline. */
 export default function LiveStatCard({ title, help, value, series }: LiveStatCardProps) {

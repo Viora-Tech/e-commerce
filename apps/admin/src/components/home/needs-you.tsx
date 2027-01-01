@@ -1,3 +1,5 @@
+'use client'
+
 import type { DashboardSummary, HomeFacts } from '@commerce/api'
 import type { HomeTodo } from '@commerce/core/home-todos'
 import type { StoreHealthReport } from '@commerce/core/store-health'
@@ -24,7 +26,7 @@ import { TILE } from '@/components/status/tile-tone'
 import type { ChipTone } from '@/components/status/tone'
 import { homeContent } from '@/data/home'
 import { homeSectionsContent } from '@/data/home-sections'
-import { getCopy } from '@/lib/copy-server'
+import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
 import EditTodosDialog from './edit-todos-dialog'
 import { HOME_SECTION, TODO_GRID, TODO_TILE } from './home-layout'
@@ -182,10 +184,13 @@ function buildRows(
  * row, and a row for orders over 30 days old that still say To ship (only when there are any).
  * Ship's count and its age both come from `needsYou.ordersToShip`, the one read on the page.
  */
-export default async function NeedsYou(props: NeedsYouProps) {
+export default function NeedsYou(props: NeedsYouProps) {
+  // Hooks
+  const home = useCopy(homeContent)
+  const sections = useCopy(homeSectionsContent)
+
   // Render logic
-  const c = (await getCopy(homeContent)).needsYou
-  const sections = await getCopy(homeSectionsContent)
+  const c = home.needsYou
   const s = sections.needsYou
   const rows = buildRows(props, c.rows, s)
   const shipShown = rows.some((r) => r.key === 'ship')

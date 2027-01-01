@@ -4,13 +4,18 @@ import { BatchHandlerPlugin } from '@orpc/server/plugins'
 import { apiHost, platformHost } from '@/lib/api'
 import { apiRsEnv, apiRsInterceptor } from '@/lib/api-rs/forward'
 import { isCrossOriginBrowserRequest } from '@/lib/request-site'
+import { staffPagesInterceptor } from '@/lib/staff-pages-interceptor'
 
 // The admin's browser client batches calls made together (`/api/rpc/__batch__`, at most 10).
 // Rust admin API (apps/api-rs): off unless API_RS_URL and API_RS_PATHS are set. Its interceptor
-// runs after the batch plugin, so it sees each call of a batch on its own.
+// runs after the batch plugin, so it sees each call of a batch on its own. The Staff pages
+// interceptor wraps it, so a role saved through Rust drops the cached Staff pages too.
 const handler = new RPCHandler(appRouter, {
   plugins: [new BatchHandlerPlugin()],
-  rootInterceptors: [apiRsInterceptor(apiRsEnv(process.env, isReadPath)) as never],
+  rootInterceptors: [
+    staffPagesInterceptor() as never,
+    apiRsInterceptor(apiRsEnv(process.env, isReadPath)) as never,
+  ],
 })
 
 async function handle(request: Request) {

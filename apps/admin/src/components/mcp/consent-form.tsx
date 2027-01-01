@@ -6,9 +6,9 @@ import { CheckIcon } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Card } from '@commerce/ui/shadcn/card'
 import { useState } from 'react'
-import { decideConsent } from '@/app/oauth/authorize/actions'
 import { mcpContent } from '@/data/mcp'
 import { useCopy } from '@/hooks/use-copy'
+import { api } from '@/lib/api-client'
 import McpClientLogo from './mcp-client-logo'
 import ScopePicker from './scope-picker'
 
@@ -41,7 +41,11 @@ export default function ConsentForm({
     if (allow && !Object.keys(scopes).length) return setError(copy.consent.pickArea)
     setBusy(allow ? 'allow' : 'deny')
     setError(null)
-    const r = await decideConsent({ params, slug: store.slug, scopes, allow })
+    // `oauthConsent.decide` checks everything again (the client, its return address, the
+    // member's place in the store); the answer is where to send the browser.
+    const r = await api.oauthConsent
+      .decide({ params, slug: store.slug, scopes, allow })
+      .catch(() => ({ ok: false }) as const)
     if (!r.ok) {
       setBusy(null)
       return setError(copy.consent.failed)

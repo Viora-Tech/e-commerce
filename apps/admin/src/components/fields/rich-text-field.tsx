@@ -4,9 +4,9 @@ import type { EditorMedia } from '@commerce/editor'
 import type { RichTextValue } from '@commerce/richtext'
 import { cn } from '@commerce/ui/lib/utils'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@commerce/ui/shadcn/field'
-import dynamic from 'next/dynamic'
 import { useId } from 'react'
 import RequiredMark from '@/components/fields/required-mark'
+import { lazyPart } from '@/lib/lazy-part'
 import '@/styles/vendor-editor.css'
 
 type RichTextFieldProps = {
@@ -25,7 +25,7 @@ type RichTextFieldProps = {
 
 /* Lexical and its plugins are large: they load in their own chunk, after the page is up. The box
    stands in for the toolbar and a short writing area meanwhile, so the form below barely moves. */
-const RichTextEditor = dynamic(() => import('@commerce/editor').then((m) => m.RichTextEditor), {
+const RichTextEditor = lazyPart(() => import('@commerce/editor').then((m) => m.RichTextEditor), {
   ssr: false,
   loading: () => (
     <div

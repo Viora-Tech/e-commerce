@@ -3,7 +3,6 @@
 import type { Theme } from '@commerce/core/theme'
 import type { Editor, NodeId } from '@commerce/editor-core'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@commerce/ui/shadcn/tabs'
-import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
 import { customizeContent } from '@/data/customize'
 import { ownEditorContent } from '@/data/own-editor'
@@ -16,6 +15,7 @@ import {
   LiquidBlocksContext,
   OpenPageContext,
 } from '@/lib/customize-theme-context'
+import { lazyPart } from '@/lib/lazy-part'
 import { type AddTarget, addTarget } from '@/lib/own-editor/add-target'
 import type { OwnConfig } from '@/lib/own-editor/config'
 import { rowName } from '@/lib/own-editor/layers'
@@ -43,8 +43,8 @@ import OwnTopBar, { type OwnSide } from './own-top-bar'
 
 // App embeds and the command bar read every app's blocks (and the Puck field kit): loaded when
 // first opened, so the editor itself stays small.
-const AppsPanel = dynamic(() => import('../customize/apps-panel'))
-const OwnCommandBar = dynamic(() => import('./own-command-bar'))
+const AppsPanel = lazyPart(() => import('../customize/apps-panel'))
+const OwnCommandBar = lazyPart(() => import('./own-command-bar'))
 
 type OwnEditorBodyProps = {
   editor: Editor
