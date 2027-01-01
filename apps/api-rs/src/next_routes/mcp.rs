@@ -821,9 +821,6 @@ async fn run_action(st: &AppState, p: &Principal, env: &Env, a: &Map<String, Val
     if matches!(input, Some(Value::Object(m)) if m.is_empty()) && e["acceptsEmpty"] != true {
         return Err("runAction: zod refuses {} (TS words it)".into());
     }
-    if DIFFERS.contains(&path.as_str()) {
-        return Err(format!("runAction {path}: its Rust answer differs from TS (see the handoff)"));
-    }
     if super::v1_list::V1_READS.binary_search(&path.as_str()).is_err() {
         return Err(format!("runAction {path}: not a read /api/v1 answers"));
     }
@@ -844,13 +841,6 @@ async fn run_action(st: &AppState, p: &Principal, env: &Env, a: &Map<String, Val
         Out::Fallback(why) => Err(format!("runAction {path}: {why}")),
     }
 }
-
-/// Reads kept on TS for MCP: TS throws a Better Auth error for a call with no headers
-/// (`staff.members`, `staff.invitations`: Next answers 500), a TS bug. The other four found on
-/// 1 Jan 2027 (`store.getStorage`, `inventory.locations`, `notifications.overview`, `apps.list`)
-/// answer the same since the `/api/v1` fixes (key order, `year_recap` in the message catalogue,
-/// `shell_apps.json` with the Forms app's new text and pages).
-const DIFFERS: &[&str] = &["staff.invitations", "staff.members"];
 
 fn has_file_or_undefined(v: &V, top: bool) -> bool {
     match v {
