@@ -99,11 +99,9 @@ export function comparePayPlan(plan: PayPlan, done: PayOutcome): PayDiff[] {
     }
     diff('newAttempts', fresh.length, 1)
   } else {
-    diff(
-      'outcome',
-      fresh.length ? 'create' : 'none',
-      plan.reuse ? 'reuse' : (plan.refused ?? 'none'),
-    )
+    // A reuse or a refusal both leave TS with no new attempt: only a new one disagrees.
+    const rsOutcome = plan.reuse ? 'reuse' : (plan.refused ?? 'none')
+    diff('outcome', fresh.length ? 'create' : rsOutcome, rsOutcome)
   }
   return out
 }

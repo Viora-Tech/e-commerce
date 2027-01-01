@@ -27,6 +27,7 @@
 //! Razorpay with a key secret (OAuth-connected Razorpay asks the gateway instead).
 
 use super::super::db::WTx;
+use super::super::NEW_ID;
 use crate::AnyErr;
 use serde_json::{json, Value};
 use uuid::Uuid;
@@ -47,8 +48,8 @@ fn now_ms() -> f64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
 }
 
-/// `orderRefWhere`: the SQL condition and its one parameter, or None for anything else.
-fn order_ref(r: &str) -> Option<(&'static str, i64)> {
+/// `orderRefWhere`: the SQL condition and its one parameter (i32: `number`/`draft_number` are integer), or None for anything else.
+fn order_ref(r: &str) -> Option<(&'static str, i32)> {
     let s = r.trim();
     if let Some(d) = s.strip_prefix(['d', 'D']) {
         if (1..=9).contains(&d.len()) && d.bytes().all(|b| b.is_ascii_digit()) {
@@ -60,7 +61,7 @@ fn order_ref(r: &str) -> Option<(&'static str, i64)> {
     if !(1..=9).contains(&digits.len()) || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    let n: i64 = s.parse().ok()?;
+    let n: i32 = s.parse().ok()?;
     match n.signum() {
         1 => Some(("number = $2", n)),
         -1 => Some(("(number = $2 or draft_number = -$2)", n)),
@@ -389,7 +390,7 @@ pub async fn pay_write(tx: &WTx<'_>, input: &Value, session: Option<&str>, secre
                 .await?;
                 tx.execute("update \"order\" set last_activity_at = now() where id = $1", &[&order]).await?;
                 tx.execute(
-                    "insert into order_note (store_id, order_id, body, author) values ($1, $2, $3, 'system')",
+                    &format!("insert into order_note (id, store_id, order_id, body, author) values ({NEW_ID}, $1, $2, $3, 'system')"),
                     &[&tx.store, &order, &shopper_paid_note(utr.as_deref())],
                 )
                 .await?;
@@ -404,8 +405,10 @@ pub async fn pay_write(tx: &WTx<'_>, input: &Value, session: Option<&str>, secre
             let c = &v["create"];
             let rows = tx
                 .query(
-                    "insert into payment (store_id, order_id, provider, provider_ref, status, amount_paise, attempt, idempotency_key, purpose, multi_capture) \
-                     values ($1, $2, $3, $4, 'created', $5, $6, $7, 'order', false) returning id",
+                    &format!(
+                        "insert into payment (id, store_id, order_id, provider, provider_ref, status, amount_paise, attempt, idempotency_key, purpose, multi_capture) \
+                         values ({NEW_ID}, $1, $2, $3, $4, 'created', $5::int8, $6, $7, 'order', false) returning id"
+                    ),
                     &[
                         &tx.store,
                         &order,
