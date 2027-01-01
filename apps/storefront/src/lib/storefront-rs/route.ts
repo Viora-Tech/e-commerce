@@ -106,7 +106,8 @@ export function rustPageKind(pathname: string): string | null {
  * The emailed-link pages, one token segment after a fixed start (`TokenPage::of` in
  * storefront-rs `render/token_pages.rs`): `cod`, `newsletter`, `unsubscribe`. Their buttons post
  * to the plain `/theme-actions/<name>` endpoints. Rust draws them on a Blocks theme only. Also
- * `thank-you`, the order confirmation page (its `?t=` is already a `wc_ov` cookie: `orderTokenMove`).
+ * `thank-you`, the order confirmation page (its `?t=` is already a `wc_ov` cookie: `orderTokenMove`),
+ * and the signed `invoice` and `balance` links.
  */
 const TOKEN_RUST_PAGES: readonly (readonly [RegExp, string])[] = [
   [/^\/cod\/[^/]+$/, 'cod'],
@@ -118,6 +119,9 @@ const TOKEN_RUST_PAGES: readonly (readonly [RegExp, string])[] = [
   // A draft invoice's signed link (`render/thank_you/invoice.rs`): Rust draws the expired link's
   // page and sends a paid invoice to its order; a payable invoice (the Pay button) stays Next's.
   [/^\/checkout\/invoice\/[^/]+$/, 'invoice'],
+  // A pre-order's "pay your balance" link (`render/thank_you/invoice.rs`): the same two answers;
+  // a balance still owed (the Pay button) stays Next's.
+  [/^\/checkout\/balance\/[^/]+$/, 'balance'],
 ]
 
 function tokenPageKind(pathname: string): string | null {

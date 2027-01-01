@@ -5,6 +5,9 @@
  * paragraph, drawn with `renderToString`. That is what the storefront layout's `<main>` holds.
  * A payable invoice (its Pay button, a server action) is Next's; a paid one is a redirect.
  *
+ * The pre-order balance link (`/checkout/balance/<token>`, `balance: true`) draws the same shell with
+ * its own paragraph (`balanceContent`): every look is drawn for both pages.
+ *
  * Each case is the checkout look (`storeCheckoutLook` + `withThemeLogo`).
  *
  *   thank_you_stubs/setup.sh <dir> && cd <dir> && bun --no-env-file gen-invoice.tsx <invoice_cases.json>
@@ -12,7 +15,10 @@
 import { writeFileSync } from 'node:fs'
 import { renderToString } from 'react-dom/server'
 import CheckoutShell from '../../../storefront/src/components/checkout/checkout-shell'
-import { invoiceContent as content } from '../../../storefront/src/data/checkout'
+import {
+  balanceContent,
+  invoiceContent as content,
+} from '../../../storefront/src/data/checkout'
 
 const [out] = process.argv.slice(2)
 if (!out) throw new Error('usage: gen_invoice.tsx <invoice_cases.json>')
@@ -61,16 +67,19 @@ const cases: { name: string; look: Row }[] = [
   },
 ]
 
-const rows = cases.map((c) => {
-  // biome-ignore lint/suspicious/noExplicitAny: the case row stands in for CheckoutLook.
-  const anyLook = c.look as any
-  const html = renderToString(
-    <CheckoutShell look={anyLook} backHref="/" backLabel={content.back}>
-      <p className="rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink">
-        {content.unavailable}
-      </p>
-    </CheckoutShell>,
-  )
-  return { ...c, html }
-})
+const rows = [false, true].flatMap((balance) =>
+  cases.map((c) => {
+    // biome-ignore lint/suspicious/noExplicitAny: the case row stands in for CheckoutLook.
+    const anyLook = c.look as any
+    const words = balance ? balanceContent : content
+    const html = renderToString(
+      <CheckoutShell look={anyLook} backHref="/" backLabel={words.back}>
+        <p className="rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink">
+          {words.unavailable}
+        </p>
+      </CheckoutShell>,
+    )
+    return { ...c, name: balance ? `balance-${c.name}` : c.name, balance, html }
+  }),
+)
 writeFileSync(out, `${JSON.stringify(rows, null, 1)}\n`)

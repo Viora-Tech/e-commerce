@@ -262,6 +262,16 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     expect(plainKind('/checkout/invoice/o1.1.mac')).toBeNull()
   })
 
+  it('names a balance link for Rust by its one token segment', () => {
+    const balances = rustPageKinds('balance')
+    expect(rustPageKind('/checkout/balance/o1.1700000000000.mac')).toBe('balance')
+    expect(isRustPage('/checkout/balance/o1.1700000000000.mac', balances)).toBe(true)
+    expect(isRustPage('/checkout/balance/', balances)).toBe(false)
+    expect(isRustPage('/checkout/balance/a/b', balances)).toBe(false)
+    expect(isRustPage('/checkout/invoice/o1.1.mac', balances)).toBe(false)
+    expect(plainKind('/checkout/balance/o1.1.mac')).toBeNull()
+  })
+
   it('names the order confirmation page for Rust only by a placed order number', () => {
     const thanks = rustPageKinds('thank-you')
     expect(rustPageKind('/checkout/thank-you/2441')).toBe('thank-you')

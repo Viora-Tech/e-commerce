@@ -159,7 +159,22 @@ token) and the self-service help panel (server actions) stay hand-backs.
 once the headline is gone; Next calls `router.refresh()`). The UPI QR, transfer details, "I have
 paid" and Pay now stay Next's (`thank-you:awaiting`): each holds a form or the gateway's script.
 
-### Step 6 (balance page): not started.
+### Step 6: the balance token page (`/checkout/balance/<token>`, proxy kind `balance`)
+
+`thank_you/invoice.rs` with `Link::Balance`, the same way as the invoice link: the `balance`
+token verified exactly as `verifyBalanceToken` (purpose `balance`; a `draft-invoice` token or an
+expired one is refused); a balance still owed (`balanceView` not null: paid at checkout, not
+cancelled or a draft, no `balance_paid_at`, `balance_due_paise > 0`) hands back `balance:payable`
+(the Pay button starts the gateway); any other order found is a 307 to its thank-you page with a
+fresh `order-view` token; a bad token or no order draws "This link is no longer valid. Sign in to
+your account to see the order." Other hand-backs: `balance:liquid`, `balance:staff`,
+`balance:odd-id`, `balance:branding|theme-colour|logo`.
+
+Checked on a throwaway DB copy (dropped) against Next dev: owed (hand-back; Next shows the Pay
+form), balance paid, cancelled with a balance, unpaid open with a balance, no balance (all 307 to
+the same thank-you path on both; Next opened Rust's token), junk, wrong-purpose and expired tokens
+(the unavailable block equal, title, `noindex, nofollow` and logo preload equal, `no-store`).
+`gen_invoice.tsx` now draws every look for both pages (12 cases, byte-equal).
 
 ### Generators
 
@@ -174,5 +189,5 @@ cp inv.json <worktree>/apps/storefront-rs/src/pages/render/thank_you/testdata/in
 
 ### To turn it on (owner, later)
 
-Add `thank-you` and `invoice` to `STOREFRONT_RS_PAGES` on dev first (a storefront variable change
+Add `thank-you`, `invoice` and `balance` to `STOREFRONT_RS_PAGES` on dev first (a storefront variable change
 restarts it).

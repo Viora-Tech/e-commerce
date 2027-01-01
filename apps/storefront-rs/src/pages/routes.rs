@@ -43,6 +43,9 @@ pub enum Kind {
     /// drawn by Rust on a Blocks theme only when the link no longer works or the invoice is paid;
     /// a payable invoice (its Pay button) stays Next's.
     Invoice(String),
+    /// `/checkout/balance/<token>`: a pre-order's signed "pay your balance" link, the same
+    /// way: drawn only when the link no longer works or nothing is owed.
+    Balance(String),
 }
 
 impl Kind {
@@ -53,7 +56,7 @@ impl Kind {
             Kind::Home => "home",
             Kind::Product(_) => "product",
             Kind::Collection(_) => "collection",
-            Kind::Collections | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) | Kind::Invoice(_) => return None,
+            Kind::Collections | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => return None,
             Kind::Page(_) => "page",
             Kind::Blog(_) => "blog",
             Kind::Article(..) => "article",
@@ -75,7 +78,7 @@ impl Kind {
             Kind::Article(..) => "article",
             Kind::Search => "search",
             Kind::Cart => "cart",
-            Kind::NotFound | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) | Kind::Invoice(_) => "404",
+            Kind::NotFound | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => "404",
         }
     }
 
@@ -151,6 +154,9 @@ pub fn kind_of(path: &str) -> Option<Kind> {
     if let Some(rest) = path.strip_prefix("/checkout/invoice/") {
         return one(rest).map(Kind::Invoice);
     }
+    if let Some(rest) = path.strip_prefix("/checkout/balance/") {
+        return one(rest).map(Kind::Balance);
+    }
     match path {
         "/search" => Some(Kind::Search),
         "/cart" => Some(Kind::Cart),
@@ -186,6 +192,9 @@ mod tests {
         assert_eq!(kind_of("/checkout/invoice/a.1.b"), Some(Kind::Invoice("a.1.b".into())));
         assert_eq!(kind_of("/checkout/invoice/"), None);
         assert_eq!(kind_of("/checkout/invoice/a/b"), None);
+        assert_eq!(kind_of("/checkout/balance/a.1.b"), Some(Kind::Balance("a.1.b".into())));
+        assert_eq!(kind_of("/checkout/balance/"), None);
+        assert_eq!(kind_of("/checkout/balance/a/b"), None);
         assert_eq!(kind_of("/checkout/thank-you/D57"), None);
         assert_eq!(kind_of("/checkout/thank-you/-57"), None);
         assert_eq!(kind_of("/checkout/thank-you/0"), None);
