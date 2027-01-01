@@ -51,7 +51,9 @@ check, rollback per name) is at the end of `apps/worker-rs/docs/jobs.md`.
   where this worktree's sources resolve packages from the main checkout; run from the worktree root
   the routes equal `routes.json`.
 - `cargo test`: 112 passed. `cargo clippy`: no warnings in the changed files (38 older ones elsewhere).
-- TS: see the report of this change (typecheck and the memory-guard test run in wt-spa).
+- TS (in wt-spa, files copied in and restored): apps/worker typecheck clean; `memory-guard.test.ts`
+  and `sweeps.test.ts` 32 passed; biome clean on the five changed worker files. The render step and
+  ts-run.ts are in no tsconfig; they ran in the parity cases above.
 
 ## Left
 

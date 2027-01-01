@@ -225,13 +225,15 @@ export function createMemoryGuard(opts: MemoryGuardOptions) {
   // `resume()` starts a worker that never ran, so resuming it after a slow spell would have this
   // process consume the queue next to worker-rs.
   const handedOver = (w: GuardedWorker) => w.opts?.autorun === false
-  const watched: Watched[] = opts.workers.filter(([worker]) => !handedOver(worker)).map(([worker, label]) => ({
-    worker,
-    label,
-    priority: priorityOf(label),
-    base: worker.concurrency,
-    paused: false,
-  }))
+  const watched: Watched[] = opts.workers
+    .filter(([worker]) => !handedOver(worker))
+    .map(([worker, label]) => ({
+      worker,
+      label,
+      priority: priorityOf(label),
+      base: worker.concurrency,
+      paused: false,
+    }))
   let level: MemoryLevel = 'normal'
   let overExitSince: number | null = null
   let exiting = false
