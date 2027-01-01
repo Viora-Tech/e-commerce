@@ -1,0 +1,418 @@
+/**
+ * Exact-HTML cases for the account's order page (`/account/orders/<n>`) on a Blocks theme (Rust
+ * `render/account/order.rs`): React's own `AccountOrderPage`
+ * (`app/-s/[storeId]/account/(signed-in)/orders/[number]/page.tsx`) inside its `SignedInLayout`
+ * (`AccountFrame`, `AccountNav`), async components awaited in place, then `renderToString`.
+ *
+ * Each case is the page's inputs as the page reads them: the signed-in shopper, the query
+ * (`reorder`, `return`), the checkout branding, the store's time zone, `getCustomerOrder`'s answer,
+ * the store's checkout methods (for the payment label), `orderReturnState` (its policy switches,
+ * the return window and the returns so far), `orderAftercare` (warranty cover; exchanges stay
+ * off) and `shopperOrderActions`. Rust reads the same inputs from the database and must write the
+ * same bytes. The parts Rust hands back (balance due, reviews, requests, the self-service forms,
+ * a returns list, document links) are throwing stubs here: no case reaches them.
+ *
+ *   apps/storefront-rs/tools/page_parity/account_order_stubs/setup.sh <dir>
+ *   cd <dir> && bun --no-env-file gen-account-order.tsx <account_order_cases.json>
+ */
+import { writeFileSync } from 'node:fs'
+import { isValidElement, type ReactNode } from 'react'
+import { renderToString } from 'react-dom/server'
+import SignedInLayout from '../../../storefront/src/app/-s/[storeId]/account/(signed-in)/layout'
+import AccountOrderPage from '../../../storefront/src/app/-s/[storeId]/account/(signed-in)/orders/[number]/page'
+
+const [out] = process.argv.slice(2)
+if (!out) throw new Error('usage: gen_account_order.tsx <account_order_cases.json>')
+
+type Json = Record<string, unknown>
+type Case = {
+  name: string
+  query: Record<string, string>
+  me: { id: string; email: string | null; name: string | null; phone: string | null }
+  branding: Json
+  timeZone: string
+  order: Json
+  methods: { id: string; label: string }[]
+  returns: {
+    policy: { enabled: boolean; exchanges: boolean; warranty: { enabled: boolean } }
+    eligibility: { open: boolean; why: string; closesAt: string | null; daysLeft: number | null }
+    returns: unknown[]
+  }
+  aftercare: {
+    exchange: null
+    cover: {
+      open: boolean
+      lines: { endsAt: string | null; covered: boolean; claimable: number }[]
+    } | null
+    requests: unknown[]
+  } | null
+  selfService: { cancel: { why: string; mode: string }; address: { why: string } } | null
+  loyalty?: { account: boolean }
+}
+
+const branding = {
+  logo: null,
+  accent: '#6C3BAA',
+  button: '#6C3BAA',
+  font: 'plus-jakarta-sans',
+  corners: 'soft',
+  summary: { kind: 'solid', colour: '#FFFFFF', image: null },
+  trustBadges: true,
+}
+const me = { id: 'c1', email: 'asha@shop.in', name: 'Asha Rao', phone: null }
+const methods = [
+  { id: 'cod', label: 'Cash on delivery' },
+  { id: 'razorpay', label: 'UPI, cards and netbanking' },
+]
+const off = { cancel: { why: 'off', mode: 'request' }, address: { why: 'off' } }
+const shut = { cancel: { why: 'shipped', mode: 'request' }, address: { why: 'shipped' } }
+
+function line(n: number, over: Json = {}): Json {
+  return {
+    id: `l${n}`,
+    variantId: `v${n}`,
+    productHandle: `claw-aquila-${n}`,
+    title: `Claw Aquila ${n}`,
+    variantTitle: 'Default',
+    quantity: 1,
+    unitPricePaise: 249900,
+    linePaise: 249900,
+    imageUrl: `https://cdn.shop.in/p/${n}.jpg?w=400&h=400`,
+    purchasable: true,
+    ...over,
+  }
+}
+
+const address = {
+  name: 'Asha Rao',
+  line1: '12 MG Road',
+  line2: null,
+  city: 'Bengaluru',
+  stateCode: 'KA',
+  pincode: '560001',
+  phone: '+919876543210',
+}
+
+function order(over: Json): Json {
+  return {
+    id: 'o1',
+    number: 2441,
+    placedAt: '2026-12-20T18:45:00.000Z',
+    status: 'open',
+    paymentStatus: 'paid',
+    fulfillmentStatus: 'unfulfilled',
+    totalPaise: 249900,
+    itemCount: 1,
+    payment: 'paid',
+    shipment: 'unfulfilled',
+    firstImage: null,
+    thumbnails: [],
+    firstTitle: 'Claw Aquila 1',
+    productCount: 1,
+    openRequest: false,
+    subtotalPaise: 249900,
+    shippingPaise: 0,
+    discountPaise: 0,
+    discountLabel: null,
+    paymentAdjustmentPaise: 0,
+    paymentAdjustmentLabel: null,
+    taxPaise: 38120,
+    gst: {
+      taxPaise: 38120,
+      ratePercent: 18,
+      cgstPaise: 19060,
+      sgstPaise: 19060,
+      igstPaise: 0,
+      interState: false,
+    },
+    paymentMethod: 'razorpay',
+    balanceDuePaise: 0,
+    parcels: [],
+    email: 'asha@shop.in',
+    phone: null,
+    address,
+    lines: [line(1)],
+    tracking: null,
+    ...over,
+  }
+}
+
+const enabled = { enabled: true, exchanges: false, warranty: { enabled: true } }
+const returnsOff = { enabled: false, exchanges: false, warranty: { enabled: false } }
+const notDelivered = { open: false, why: 'not_delivered', closesAt: null, daysLeft: null }
+const cover = (open: boolean, lines: { endsAt: string | null; covered: boolean; claimable: number }[]) => ({
+  exchange: null,
+  cover: { open, lines },
+  requests: [],
+})
+
+const events = [
+  { at: '2026-12-24T09:12:00.000Z', status: 'delivered', description: 'Delivered', location: 'Bengaluru' },
+  { at: '2026-12-24T03:40:00.000Z', status: 'out_for_delivery', description: 'Out for delivery' },
+  { at: '2026-12-23T18:05:00.000Z', status: 'in_transit', description: 'Bag "received" at <hub> & sorted', location: 'Bengaluru Hub' },
+  { at: '2026-12-22T06:30:00.000Z', status: 'picked_up', description: 'Picked up', location: 'New Delhi' },
+].reverse()
+
+const base = {
+  query: {},
+  me,
+  branding,
+  timeZone: 'Asia/Kolkata',
+  methods,
+  selfService: off,
+} satisfies Partial<Case>
+
+const cases: Case[] = [
+  {
+    // Placed, nothing shipped: the bar at the start, every help option not open yet.
+    ...base,
+    name: 'processing-not-delivered',
+    order: order({}),
+    returns: { policy: enabled, eligibility: notDelivered, returns: [] },
+    aftercare: cover(false, [{ endsAt: '2027-12-24T18:29:59.999Z', covered: true, claimable: 0 }]),
+    selfService: shut,
+  },
+  {
+    // Delivered with courier tracking: return open, warranty open, GST split, two lines.
+    ...base,
+    name: 'delivered-return-open',
+    order: order({
+      shipment: 'delivered',
+      fulfillmentStatus: 'delivered',
+      subtotalPaise: 399800,
+      totalPaise: 399800,
+      lines: [line(1), line(2, { variantTitle: 'Black / Large', quantity: 2, unitPricePaise: 74950, linePaise: 149900, imageUrl: null })],
+      tracking: {
+        waybill: 'DL0012345678',
+        provider: 'delhivery',
+        trackingUrl: 'https://www.delhivery.com/track/package/DL0012345678?x=1&y=2',
+        expectedDate: '2026-12-24',
+        events: [...events].reverse(),
+      },
+    }),
+    returns: {
+      policy: enabled,
+      eligibility: { open: true, why: 'ok', closesAt: '2026-12-31T09:12:00.000Z', daysLeft: 3 },
+      returns: [],
+    },
+    aftercare: cover(true, [
+      { endsAt: '2027-12-24T18:29:59.999Z', covered: true, claimable: 1 },
+      { endsAt: '2027-06-24T18:29:59.999Z', covered: true, claimable: 2 },
+    ]),
+    selfService: shut,
+  },
+  {
+    // Cancelled cash on delivery: the notice, no payment pill, the cancelled line, nothing to buy.
+    ...base,
+    name: 'cancelled-cod',
+    order: order({
+      status: 'cancelled',
+      payment: 'cod',
+      paymentStatus: 'pending',
+      paymentMethod: 'cod',
+      lines: [line(1, { purchasable: false, productHandle: null })],
+    }),
+    returns: { policy: enabled, eligibility: { open: false, why: 'cancelled', closesAt: null, daysLeft: null }, returns: [] },
+    aftercare: cover(false, [{ endsAt: '2027-12-20T18:29:59.999Z', covered: true, claimable: 0 }]),
+    selfService: { cancel: { why: 'closed', mode: 'now' }, address: { why: 'closed' } },
+  },
+  {
+    // Delivery failed, coming back: the red notice, the orange line, a failed payment pill.
+    ...base,
+    name: 'rto-failed-payment',
+    order: order({
+      shipment: 'rto',
+      fulfillmentStatus: 'returned',
+      payment: 'failed',
+      paymentStatus: 'pending',
+      tracking: {
+        waybill: 'SR99',
+        provider: 'shiprocket',
+        trackingUrl: null,
+        expectedDate: null,
+        events: [],
+      },
+    }),
+    returns: { policy: enabled, eligibility: notDelivered, returns: [] },
+    aftercare: cover(false, [{ endsAt: null, covered: false, claimable: 0 }]),
+  },
+  {
+    // Returns and warranty off: no help column, the plain returns card. Discount, a payment
+    // discount, free shipping, IGST, two parcels (one on hold), a second line without picture
+    // or page, nothing buyable, after a Buy again that added nothing.
+    ...base,
+    name: 'returns-off-parcels-igst',
+    query: { reorder: 'none' },
+    order: order({
+      fulfillmentStatus: 'partially_fulfilled',
+      discountPaise: 25000,
+      discountLabel: 'WELCOME10',
+      paymentAdjustmentPaise: -5000,
+      paymentAdjustmentLabel: null,
+      subtotalPaise: 499800,
+      totalPaise: 469800,
+      gst: { taxPaise: 71664, ratePercent: 18, cgstPaise: 0, sgstPaise: 0, igstPaise: 71664, interState: true },
+      address: { ...address, line2: 'Near <Metro> & Park', stateCode: 'XX' },
+      lines: [
+        line(1, { purchasable: false }),
+        line(2, { productHandle: null, imageUrl: null, purchasable: false, variantTitle: null }),
+      ],
+      parcels: [
+        {
+          id: 'p1',
+          status: 'open',
+          city: 'New Delhi',
+          stateName: 'Delhi',
+          locationName: 'Main',
+          locationId: 'loc1',
+          deliveryEstimate: { earliest: '2026-12-24', latest: '2026-12-26' },
+          lines: [{ title: 'Claw Aquila 1', variantTitle: 'Default', quantity: 1 }],
+        },
+        {
+          id: 'p2',
+          status: 'on_hold',
+          city: null,
+          stateName: null,
+          locationName: 'Mumbai warehouse',
+          locationId: 'loc2',
+          deliveryEstimate: null,
+          lines: [{ title: 'Claw Aquila 2', variantTitle: 'Blue', quantity: 2 }],
+        },
+        {
+          id: 'p3',
+          status: 'cancelled',
+          city: 'Pune',
+          stateName: null,
+          locationName: 'Pune',
+          locationId: 'loc3',
+          deliveryEstimate: null,
+          lines: [],
+        },
+      ],
+    }),
+    returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
+    aftercare: null,
+  },
+  {
+    // Right after a return was sent: the card lists only (with the help column), says it was sent.
+    ...base,
+    name: 'return-sent-with-panel',
+    query: { return: 'sent' },
+    order: order({ shipment: 'delivered', fulfillmentStatus: 'delivered', paymentMethod: 'snapmint' }),
+    returns: {
+      policy: { enabled: true, exchanges: false, warranty: { enabled: false } },
+      eligibility: { open: false, why: 'nothing_left', closesAt: '2026-12-31T09:12:00.000Z', daysLeft: 3 },
+      returns: [],
+    },
+    aftercare: null,
+  },
+  {
+    // A phone-only shopper with HTML in the name, no shipping address, no email, another time zone.
+    ...base,
+    name: 'phone-only-no-address-new-york',
+    me: { id: 'c2', email: null, name: 'Ravi <b>&</b> "K"', phone: '+919812345678' },
+    timeZone: 'America/New_York',
+    order: order({
+      address: null,
+      email: null,
+      payment: 'pending',
+      paymentStatus: 'pending',
+      paymentMethod: null,
+      fulfillmentStatus: 'shipped',
+      shipment: 'in_transit',
+      gst: null,
+      shippingPaise: 9900,
+      paymentAdjustmentPaise: 2500,
+      paymentAdjustmentLabel: 'COD <fee>',
+    }),
+    returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
+    aftercare: null,
+  },
+  {
+    // Shipped by hand (no courier tracking); return window over, warranty over, pending pill.
+    ...base,
+    name: 'window-closed-cover-ended',
+    order: order({
+      fulfillmentStatus: 'shipped',
+      shipment: 'in_transit',
+      payment: 'partly_refunded',
+      paymentStatus: 'partially_refunded',
+      gst: { taxPaise: 0, ratePercent: 0, cgstPaise: 0, sgstPaise: 0, igstPaise: 0, interState: false },
+    }),
+    returns: {
+      policy: enabled,
+      eligibility: { open: false, why: 'window_closed', closesAt: '2026-01-05T04:00:00.000Z', daysLeft: 0 },
+      returns: [],
+    },
+    aftercare: cover(false, [
+      { endsAt: '2026-06-01T18:29:59.999Z', covered: false, claimable: 1 },
+      { endsAt: '2026-09-04T18:29:59.999Z', covered: false, claimable: 0 },
+    ]),
+  },
+  {
+    // Delivered by hand, no cover on any item, return open (today), points in the nav.
+    ...base,
+    name: 'delivered-no-tracking-no-cover',
+    loyalty: { account: true },
+    order: order({
+      fulfillmentStatus: 'delivered',
+      shipment: 'delivered',
+      gst: { taxPaise: 100, ratePercent: 0, cgstPaise: 50, sgstPaise: 50, igstPaise: 100, interState: true },
+    }),
+    returns: {
+      policy: enabled,
+      eligibility: { open: true, why: 'ok', closesAt: '2027-01-01T10:00:00.000Z', daysLeft: 0 },
+      returns: [],
+    },
+    aftercare: cover(false, [{ endsAt: null, covered: false, claimable: 1 }]),
+  },
+  {
+    // Out for delivery with two scans: the bar's third step, the courier link, IST dates.
+    ...base,
+    name: 'out-for-delivery-two-scans',
+    order: order({
+      fulfillmentStatus: 'shipped',
+      shipment: 'out_for_delivery',
+      payment: 'cod',
+      paymentStatus: 'pending',
+      paymentMethod: 'cod',
+      tracking: {
+        waybill: 'XB0000123',
+        provider: 'xpressbees',
+        trackingUrl: 'https://xpressbees.com/t/XB0000123',
+        expectedDate: null,
+        events: [events[1], events[0]],
+      },
+    }),
+    returns: { policy: { enabled: true, exchanges: false, warranty: { enabled: false } }, eligibility: notDelivered, returns: [] },
+    aftercare: null,
+  },
+]
+
+const g = globalThis as { __acct?: Case }
+
+/** The tree with every async component awaited in its place (`AccountFrame`). */
+async function resolve(node: ReactNode): Promise<ReactNode> {
+  if (Array.isArray(node)) return Promise.all(node.map(resolve))
+  if (!isValidElement(node)) return node
+  const { type, props } = node as { type: unknown; props: Record<string, unknown> }
+  if (typeof type === 'function' && type.constructor.name === 'AsyncFunction') {
+    return resolve(await (type as (p: unknown) => Promise<ReactNode>)(props))
+  }
+  if (!('children' in props)) return node
+  return {
+    ...node,
+    props: { ...props, children: await resolve(props.children as ReactNode) },
+  } as ReactNode
+}
+
+const rows = []
+for (const c of cases) {
+  g.__acct = c
+  const params = Promise.resolve({ storeId: 'store', number: String(c.order.number) })
+  const page = await AccountOrderPage({ params, searchParams: Promise.resolve(c.query) })
+  const layout = await SignedInLayout({ children: page, params })
+  rows.push({ ...c, html: renderToString(await resolve(layout)) })
+}
+writeFileSync(out, `${JSON.stringify(rows, null, 1)}\n`)
+console.log(`${rows.length} cases`)

@@ -88,6 +88,9 @@ const OWN_RUST_PAGES: ReadonlyMap<string, string> = new Map([
   ['/cart', 'cart'],
   ['/help', 'help'],
   ['/account', 'account'],
+  // The account's read-only Store credit page (`render/account/store_credit.rs`).
+  ['/account/store-credit', 'account-store-credit'],
+  ['/account/addresses', 'account-addresses'],
   // Stop review emails (`?t=<token>`) and the guest order lookup (signed in: Next's).
   ['/reviews/unsubscribe', 'review-emails'],
   ['/track-order', 'track'],
@@ -107,7 +110,7 @@ export function rustPageKind(pathname: string): string | null {
  * storefront-rs `render/token_pages.rs`): `cod`, `newsletter`, `unsubscribe`. Their buttons post
  * to the plain `/theme-actions/<name>` endpoints. Rust draws them on a Blocks theme only. Also
  * `thank-you`, the order confirmation page (its `?t=` is already a `wc_ov` cookie: `orderTokenMove`),
- * and the signed `invoice` and `balance` links.
+ * and `account-order`, the account's order page, and the signed `invoice` and `balance` links.
  */
 const TOKEN_RUST_PAGES: readonly (readonly [RegExp, string])[] = [
   [/^\/cod\/[^/]+$/, 'cod'],
@@ -116,6 +119,10 @@ const TOKEN_RUST_PAGES: readonly (readonly [RegExp, string])[] = [
   // The order confirmation page of a placed order's number (`render/thank_you/`): private and
   // answered no-store; a draft's `D57` and every state with a form stay Next's.
   [/^\/checkout\/thank-you\/[1-9]\d{0,8}$/, 'thank-you'],
+  // One of the signed-in shopper's orders (`render/account/order.rs`): private, answered
+  // no-store; another shopper's order, the return and claim forms and every part with a form
+  // stay Next's (`account-order:*`). No leading zero: Next reads `0012` as 12, Rust leaves it.
+  [/^\/account\/orders\/[1-9]\d{0,8}$/, 'account-order'],
   // A draft invoice's signed link (`render/thank_you/invoice.rs`): Rust draws the expired link's
   // page and sends a paid invoice to its order; a payable invoice (the Pay button) stays Next's.
   [/^\/checkout\/invoice\/[^/]+$/, 'invoice'],

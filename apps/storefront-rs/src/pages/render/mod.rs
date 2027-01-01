@@ -144,6 +144,8 @@ fn page_kind_name(kind: &Kind) -> &'static str {
         Kind::Token(_) => "page",
         // The Orders page too: React draws every embed on the account pages.
         Kind::Account => "page",
+        Kind::AccountOrder(_) => "page",
+        Kind::AccountStoreCredit | Kind::AccountAddresses => "page",
         // The thank-you page too: the store layout draws every embed around the checkout.
         Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => "page",
     }
@@ -626,7 +628,7 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     let mut ignored: Vec<&'static str> = Vec::new();
     // A policy has no template of its own: only the header and footer groups are the theme's.
     // A policy and the collections list have no template of their own (`template_key` none).
-    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_));
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountStoreCredit | Kind::AccountAddresses | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_));
     let Some(template_key) = kind.template_key().or(no_template.then_some("page")) else { return Ok(Err("own-section")) };
     // A market needs Next's market headers. One with a single country and language has no Liquid
     // market (`liquidMarketFor`'s NO_MARKET) but still prices in its currency. In a subfolder market
@@ -815,7 +817,7 @@ async fn render_in(
     // theme's shell it was converted from (`layout/theme.liquid`). Collection pages only for now.
     let blocks_theme = blocks::is_blocks_theme(&theme_settings);
     if blocks_theme {
-        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) | Kind::Collections) {
+        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountStoreCredit | Kind::AccountAddresses | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) | Kind::Collections) {
             return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
         }
     }
@@ -926,7 +928,7 @@ async fn render_in(
         _ => None,
     };
     // Templates: the page's, then the header and footer groups.
-    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_));
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountStoreCredit | Kind::AccountAddresses | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_));
     // The Orders page (`account::`): on a Blocks theme only (an imported theme's page links no
     // sheet for its classes), and only while the `account` template is its plain `MainAccount`
     // (none saved is that default); its main is drawn in place of the template.
@@ -954,6 +956,82 @@ async fn render_in(
                 Some(why) => return Ok(Err(why)),
                 None => Some(v),
             },
+            Err(why) => return Ok(Err(why)),
+        }
+    } else {
+        None
+    };
+    // The account's order page (`account::order`): the same template and staff rules as the
+    // Orders page, then the session shopper's own order, or why Next draws it (`account-order:*`).
+    let account_order_view = if let Kind::AccountOrder(number) = &kind {
+        if !blocks_theme {
+            return Ok(Err("account-order:liquid"));
+        }
+        if cookie(req.headers, "wc_staff_as") == Some("1") {
+            return Ok(Err("account-order:staff"));
+        }
+        if let Some(row) = template_row(tx, theme_id, "account", "").await? {
+            let items = template_items(&row);
+            let plain = items.len() == 1
+                && item_type(&items[0]) == "MainAccount"
+                && items[0].get("props").and_then(Json::as_object).is_some_and(|p| p.iter().all(|(k, v)| k == "id" || (k == "settings" && falsy(v))));
+            if !plain {
+                skip!("account-order:template");
+            }
+        }
+        let bits = account::order::StoreBits { preferences: &store.prefs, installed: &store.apps };
+        match account::order::load(tx, secret, shopper.as_ref(), *number, req.query, &bits, &theme_settings).await? {
+            Ok(v) => Some(v),
+            Err(why) => return Ok(Err(why)),
+        }
+    } else {
+        None
+    };
+    // The account's Store credit page (`account::store_credit`): the same rules as the Orders page.
+    let store_credit_view = if kind == Kind::AccountStoreCredit {
+        if !blocks_theme {
+            return Ok(Err("store-credit:liquid"));
+        }
+        if cookie(req.headers, "wc_staff_as") == Some("1") {
+            return Ok(Err("store-credit:staff"));
+        }
+        if let Some(row) = template_row(tx, theme_id, "account", "").await? {
+            let items = template_items(&row);
+            let plain = items.len() == 1
+                && item_type(&items[0]) == "MainAccount"
+                && items[0].get("props").and_then(Json::as_object).is_some_and(|p| p.iter().all(|(k, v)| k == "id" || (k == "settings" && falsy(v))));
+            if !plain {
+                skip!("store-credit:template");
+            }
+        }
+        let bits = account::StoreBits { preferences: &store.prefs, installed: &store.apps };
+        match account::store_credit::load(tx, shopper.as_ref(), req.query, &bits, &theme_settings).await? {
+            Ok(v) => Some(v),
+            Err(why) => return Ok(Err(why)),
+        }
+    } else {
+        None
+    };
+    // The account's Addresses page (`account::addresses`): the same rules as the Orders page.
+    let addresses_view = if kind == Kind::AccountAddresses {
+        if !blocks_theme {
+            return Ok(Err("addresses:liquid"));
+        }
+        if cookie(req.headers, "wc_staff_as") == Some("1") {
+            return Ok(Err("addresses:staff"));
+        }
+        if let Some(row) = template_row(tx, theme_id, "account", "").await? {
+            let items = template_items(&row);
+            let plain = items.len() == 1
+                && item_type(&items[0]) == "MainAccount"
+                && items[0].get("props").and_then(Json::as_object).is_some_and(|p| p.iter().all(|(k, v)| k == "id" || (k == "settings" && falsy(v))));
+            if !plain {
+                skip!("addresses:template");
+            }
+        }
+        let bits = account::StoreBits { preferences: &store.prefs, installed: &store.apps };
+        match account::addresses::load(tx, shopper.as_ref(), req.query, &bits, &theme_settings).await? {
+            Ok(v) => Some(v),
             Err(why) => return Ok(Err(why)),
         }
     } else {
@@ -1428,6 +1506,10 @@ async fn render_in(
                 parts.head.push_str(&format!("<link rel=\"preload\" as=\"image\" href=\"{}\"/>", document::escape_html(&href)));
             }
         }
+        // The Addresses page's client parts (`AddressBook` / `AddressForm` state).
+        if let (Some(parts), Some((input, _))) = (blocks_parts.as_mut(), addresses_view.as_ref()) {
+            parts.scripts.push(account::addresses::script(input));
+        }
         if let (Some(parts), Some(v)) = (blocks_parts.as_mut(), thank_you_view.as_ref()) {
             parts.scripts.push(thank_you::script(&v.input, v.sale));
             for href in thank_you::preloads(&v.input) {
@@ -1778,6 +1860,20 @@ async fn render_in(
             seo.extra_head.push_str(&format!("<link rel=\"preload\" as=\"image\" href=\"{}\"/>", document::escape_html(&href)));
         }
         Some(seo)
+    } else if addresses_view.is_some() {
+        // `metadata`: "Addresses", under the account layout's `noindex, nofollow`.
+        Some(own::OwnSeo { title: "Addresses".into(), description: None, canonical: String::new(), json_ld: None, og_type: "website", extra_head: String::new(), images: None, noindex: true, noindex_follow: false })
+    } else if store_credit_view.is_some() {
+        // `metadata`: "Store credit", under the account layout's `noindex, nofollow`.
+        Some(own::OwnSeo { title: "Store credit".into(), description: None, canonical: String::new(), json_ld: None, og_type: "website", extra_head: String::new(), images: None, noindex: true, noindex_follow: false })
+    } else if let Some((input, _)) = &account_order_view {
+        // `generateMetadata`: "Order #<n>", under the account layout's `noindex, nofollow`.
+        let number = input["order"]["number"].as_i64().unwrap_or(0);
+        let mut seo = own::OwnSeo { title: format!("Order #{number}"), description: None, canonical: String::new(), json_ld: None, og_type: "website", extra_head: String::new(), images: None, noindex: true, noindex_follow: false };
+        for href in account::order::preloads(input) {
+            seo.extra_head.push_str(&format!("<link rel=\"preload\" as=\"image\" href=\"{}\"/>", document::escape_html(&href)));
+        }
+        Some(seo)
     } else if cart_main.is_some() || blocks_cart {
         // The lines' pictures: React hoists a preload for each into the head.
         let mut seo = own::cart::seo();
@@ -1844,6 +1940,17 @@ async fn render_in(
             _ if help_view.is_some() => help_view.as_ref().map(help::main_html).unwrap_or_default(),
             _ if token_view.is_some() => token_view.as_ref().map(token_pages::main_html).unwrap_or_default(),
             _ if account_view.is_some() => account_view.as_ref().map(account::main_html).unwrap_or_default(),
+            _ if addresses_view.is_some() => addresses_view.as_ref().map(|(input, style)| account::addresses::main_html(input, style)).unwrap_or_default(),
+            _ if store_credit_view.is_some() => match store_credit_view.as_ref().map(|(input, style)| account::store_credit::main_html(input, style)) {
+                Some(Ok(h)) => h,
+                Some(Err(why)) => return Ok(Err(why)),
+                None => String::new(),
+            },
+            _ if account_order_view.is_some() => match account_order_view.as_ref().map(|(input, style)| account::order::main_html(input, style)) {
+                Some(Ok(h)) => h,
+                Some(Err(why)) => return Ok(Err(why)),
+                None => String::new(),
+            },
             _ if invoice_view.is_some() => invoice_view.as_ref().map(|l| thank_you::invoice::main_html(l, matches!(kind, Kind::Balance(_)), &account::frame::branding_style(&l["branding"]))).unwrap_or_default(),
             _ if thank_you_view.is_some() => match thank_you_view.as_ref().map(|v| thank_you::main_html(&v.input, &v.style)) {
                 Some(Ok(h)) => h,
@@ -1882,12 +1989,12 @@ async fn render_in(
         .status(status)
         .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
         // A cart with lines is this shopper's own page: never kept, whatever the edge asked.
-        .header(header::CACHE_CONTROL, if cart_page.is_some() || matches!(kind, Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_)) { NO_STORE } else { header_str(req.headers, EDGE_CACHE_HEADER).unwrap_or(NO_STORE) })
+        .header(header::CACHE_CONTROL, if cart_page.is_some() || matches!(kind, Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountStoreCredit | Kind::AccountAddresses | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_)) { NO_STORE } else { header_str(req.headers, EDGE_CACHE_HEADER).unwrap_or(NO_STORE) })
         .header("x-rs-render-ms", format!("{:.1}", started.elapsed().as_secs_f64() * 1000.0));
     // The Help page reads the request (its tab, the market's language): Next's answer is private.
     // So do the emailed-link pages (a token, a shopper's own order or subscription): never kept.
     // So is the signed-in shopper's account page.
-    if !matches!(kind, Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_)) && trace.keepable(cart_data.item_count == 0 && cart_page.is_none(), shopper.is_some()) {
+    if !matches!(kind, Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountStoreCredit | Kind::AccountAddresses | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_)) && trace.keepable(cart_data.item_count == 0 && cart_page.is_none(), shopper.is_some()) {
         res = res.header("x-rs-cache-ttl", trace.ttl(Duration::from_secs(3600)).as_secs().to_string());
     }
     if doc.consent_pending {

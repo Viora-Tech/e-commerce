@@ -258,40 +258,7 @@ pub async fn load(tx: &Tx<'_>, secret: &str, number: i64, req: &Request<'_>, sto
         .first()
         .map(|s| json!({ "status": s.get::<_, String>(0), "trackingUrl": s.get::<_, Option<String>>(1) }))
         .unwrap_or(Json::Null);
-    // `orderParcelsView` (an emptied cancelled parcel left out there; every cancelled one here).
-    let mut parcels: Vec<Json> = vec![];
-    let parcel_rows = tx
-        .query(
-            "select f.id, f.status, f.delivery_estimate, l.id, l.name, l.city, upper(nullif(trim(l.state_code), '')) \
-             from fulfillment_order f join location l on l.id = f.location_id where f.order_id = $1 order by f.position",
-            &[&id],
-        )
-        .await?;
-    if !parcel_rows.is_empty() {
-        let items = tx
-            .query(
-                "select fl.fulfillment_order_id, ol.title, ol.variant_title, fl.quantity::int8 from fulfillment_order_line fl \
-                 join order_line ol on ol.id = fl.order_line_id where ol.order_id = $1 order by ol.id",
-                &[&id],
-            )
-            .await?;
-        for p in &parcel_rows {
-            let pid: Uuid = p.get(0);
-            let state: Option<String> = p.get(6);
-            parcels.push(json!({
-                "id": pid.to_string(),
-                "status": p.get::<_, String>(1),
-                "deliveryEstimate": p.get::<_, Option<Json>>(2),
-                "locationId": p.get::<_, Uuid>(3).to_string(),
-                "locationName": p.get::<_, String>(4),
-                "city": p.get::<_, Option<String>>(5),
-                "stateName": state.as_deref().and_then(state_names),
-                "lines": items.iter().filter(|i| i.get::<_, Uuid>(0) == pid).map(|i| json!({
-                    "title": i.get::<_, Option<String>>(1), "variantTitle": i.get::<_, Option<String>>(2), "quantity": i.get::<_, i64>(3),
-                })).collect::<Vec<_>>(),
-            }));
-        }
-    }
+    let parcels = parcel_views(tx, id).await?;
     // The checkout look (`storeCheckoutLook` + `withThemeLogo`).
     let look = match checkout_look(store) {
         Ok(l) => l,
@@ -456,6 +423,45 @@ fn media_ref_ok(v: &Json) -> bool {
     let id_ok = v.get("mediaId").and_then(Json::as_str).is_some_and(|s| !s.is_empty());
     let url_ok = v.get("url").and_then(Json::as_str).is_some_and(|u| u.starts_with("http://") || u.starts_with("https://") || (u.starts_with('/') && !u.starts_with("//")));
     id_ok && url_ok
+}
+
+/// `orderParcelsView` (an emptied cancelled parcel left out there; every cancelled one is left out
+/// by the pages' `shopperParcels`). The order page reads it too.
+pub async fn parcel_views(tx: &Tx<'_>, id: Uuid) -> Result<Vec<Json>, AnyErr> {
+    let mut parcels: Vec<Json> = vec![];
+    let parcel_rows = tx
+        .query(
+            "select f.id, f.status, f.delivery_estimate, l.id, l.name, l.city, upper(nullif(trim(l.state_code), '')) \
+             from fulfillment_order f join location l on l.id = f.location_id where f.order_id = $1 order by f.position",
+            &[&id],
+        )
+        .await?;
+    if !parcel_rows.is_empty() {
+        let items = tx
+            .query(
+                "select fl.fulfillment_order_id, ol.title, ol.variant_title, fl.quantity::int8 from fulfillment_order_line fl \
+                 join order_line ol on ol.id = fl.order_line_id where ol.order_id = $1 order by ol.id",
+                &[&id],
+            )
+            .await?;
+        for p in &parcel_rows {
+            let pid: Uuid = p.get(0);
+            let state: Option<String> = p.get(6);
+            parcels.push(json!({
+                "id": pid.to_string(),
+                "status": p.get::<_, String>(1),
+                "deliveryEstimate": p.get::<_, Option<Json>>(2),
+                "locationId": p.get::<_, Uuid>(3).to_string(),
+                "locationName": p.get::<_, String>(4),
+                "city": p.get::<_, Option<String>>(5),
+                "stateName": state.as_deref().and_then(state_names),
+                "lines": items.iter().filter(|i| i.get::<_, Uuid>(0) == pid).map(|i| json!({
+                    "title": i.get::<_, Option<String>>(1), "variantTitle": i.get::<_, Option<String>>(2), "quantity": i.get::<_, i64>(3),
+                })).collect::<Vec<_>>(),
+            }));
+        }
+    }
+    Ok(parcels)
 }
 
 /// `INDIAN_STATE_NAMES` for a parcel's warehouse (only the name is read).

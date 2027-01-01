@@ -35,6 +35,15 @@ pub enum Kind {
     /// `/account`: the signed-in Orders page (`render/account/`), drawn by Rust on a Blocks theme
     /// only, inside the theme's `account` template when that is its plain `MainAccount`.
     Account,
+    /// `/account/orders/<n>`: one of the signed-in shopper's orders (`render/account/order.rs`),
+    /// drawn by Rust on a Blocks theme only, inside the plain `account` template; the order's
+    /// forms and self-service parts stay Next's.
+    AccountOrder(i64),
+    /// `/account/store-credit`: the signed-in shopper's store credit balance and history
+    /// (`render/account/store_credit.rs`), read-only, on a Blocks theme only.
+    AccountStoreCredit,
+    /// `/account/addresses`: the shopper's address book (`account::addresses`).
+    AccountAddresses,
     /// `/checkout/thank-you/<n>`: the order confirmation page of a settled order
     /// (`render/thank_you/`), drawn by Rust on a Blocks theme only; a draft's `D57`, an unpaid or
     /// failed payment and every state with a form stay Next's.
@@ -56,7 +65,7 @@ impl Kind {
             Kind::Home => "home",
             Kind::Product(_) => "product",
             Kind::Collection(_) => "collection",
-            Kind::Collections | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => return None,
+            Kind::Collections | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountStoreCredit | Kind::AccountAddresses | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => return None,
             Kind::Page(_) => "page",
             Kind::Blog(_) => "blog",
             Kind::Article(..) => "article",
@@ -78,7 +87,7 @@ impl Kind {
             Kind::Article(..) => "article",
             Kind::Search => "search",
             Kind::Cart => "cart",
-            Kind::NotFound | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => "404",
+            Kind::NotFound | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountStoreCredit | Kind::AccountAddresses | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => "404",
         }
     }
 
@@ -111,6 +120,15 @@ fn thank_you_number(rest: &str) -> Option<i64> {
         return None;
     }
     seg.parse::<i64>().ok().filter(|n| *n > 0)
+}
+
+/// `2441` of `/account/orders/2441`: 1 to 9 digits, no leading zero, nothing after (Next reads
+/// `0012` as order 12 too; Rust leaves those to it).
+fn account_order_number(rest: &str) -> Option<i64> {
+    if rest.is_empty() || rest.len() > 9 || rest.starts_with('0') || !rest.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    rest.parse::<i64>().ok()
 }
 
 /// The page a store path is, when Rust may draw it.
@@ -148,6 +166,9 @@ pub fn kind_of(path: &str) -> Option<Kind> {
         let t = rest.strip_suffix('/').unwrap_or(rest);
         return POLICY_TYPES.contains(&t).then(|| Kind::Policy(t.to_string()));
     }
+    if let Some(rest) = path.strip_prefix("/account/orders/") {
+        return account_order_number(rest).map(Kind::AccountOrder);
+    }
     if let Some(rest) = path.strip_prefix("/checkout/thank-you/") {
         return thank_you_number(rest).map(Kind::ThankYou);
     }
@@ -162,6 +183,8 @@ pub fn kind_of(path: &str) -> Option<Kind> {
         "/cart" => Some(Kind::Cart),
         "/help" => Some(Kind::Help),
         "/account" => Some(Kind::Account),
+        "/account/store-credit" => Some(Kind::AccountStoreCredit),
+        "/account/addresses" => Some(Kind::AccountAddresses),
         _ => TokenPage::of(path).map(Kind::Token),
     }
 }
@@ -187,6 +210,15 @@ mod tests {
         assert_eq!(kind_of("/pages/privacy-policy"), None);
         assert_eq!(kind_of("/blogs/news/hello"), Some(Kind::Article("news".into(), "hello".into())));
         assert_eq!(kind_of("/account"), Some(Kind::Account));
+        assert_eq!(kind_of("/account/orders/2441"), Some(Kind::AccountOrder(2441)));
+        assert_eq!(kind_of("/account/store-credit"), Some(Kind::AccountStoreCredit));
+        assert_eq!(kind_of("/account/addresses"), Some(Kind::AccountAddresses));
+        assert_eq!(kind_of("/account/store-credit/"), None);
+        assert_eq!(kind_of("/account/orders/2441/"), None);
+        assert_eq!(kind_of("/account/orders/0012"), None);
+        assert_eq!(kind_of("/account/orders/1234567890"), None);
+        assert_eq!(kind_of("/account/orders/12/return"), None);
+        assert_eq!(kind_of("/account/orders/"), None);
         assert_eq!(kind_of("/checkout/thank-you/2441"), Some(Kind::ThankYou(2441)));
         assert_eq!(kind_of("/checkout/thank-you/2441/"), Some(Kind::ThankYou(2441)));
         assert_eq!(kind_of("/checkout/invoice/a.1.b"), Some(Kind::Invoice("a.1.b".into())));

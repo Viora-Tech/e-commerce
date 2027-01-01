@@ -1,0 +1,93 @@
+import 'server-only'
+
+import { revalidatePath } from 'next/cache'
+import { defaultShopperAddress, deleteShopperAddress, saveShopperAddress } from './account-answers'
+import { currentCustomer } from './customer-session'
+import { sameOriginForm } from './same-origin-form'
+import { accountActionFromRust } from './storefront-rs/account'
+
+/*
+ * Plain POST twins of the account pages' server actions, under `/theme-actions/<name>`, for the
+ * account pages the Rust storefront draws (a page drawn without React cannot post to a server
+ * action). Each runs the same function the server action runs (`account-answers.ts`) for the
+ * session's shopper and the store from the hostname. A plain form gets a 303 to the page to show
+ * next; a script that sends `accept: application/json` gets `{ location, ok, errors? }`.
+ * While `STOREFRONT_RS_ACTIONS` names `account`, the Rust server is asked first
+ * (`storefront-rs` `actions/account.rs`, the same answers); Next does it when Rust hands it back.
+ *
+ * Form contracts: docs/handoff/changes/2027-01-01-rust-account-2.md.
+ */
+
+export const ACCOUNT_FORM_ACTIONS = new Set(['address-save', 'address-delete', 'address-default'])
+
+/** The longest value read from a field; the checks refuse anything near it anyway. */
+const MAX_FIELD = 2000
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const wantsJson = (req: Request) => (req.headers.get('accept') ?? '').includes('application/json')
+
+/** 303 to `location` for a plain form; `{ location, ...extra }` for a script. */
+function go(req: Request, location: string, extra: Record<string, unknown> = {}): Response {
+  if (wantsJson(req)) return Response.json({ location, ...extra })
+  return new Response(null, { status: 303, headers: { location } })
+}
+
+const field = (form: FormData, name: string): string => {
+  const v = form.get(name)
+  return typeof v === 'string' ? v.slice(0, MAX_FIELD) : ''
+}
+
+/**
+ * The address form's values, as the React form sends them to `saveAddressAction`. Its inputs are
+ * named by their ids (`address-<id or new>-name`...; the state's hidden select `-state`), the
+ * default switch `isDefault=true` when on.
+ */
+function addressInput(form: FormData, id: string): Record<string, unknown> {
+  const p = `address-${id || 'new'}`
+  return {
+    name: field(form, `${p}-name`),
+    phone: field(form, `${p}-phone`),
+    line1: field(form, `${p}-line1`),
+    line2: field(form, `${p}-line2`),
+    city: field(form, `${p}-city`),
+    stateCode: field(form, `${p}-state`),
+    pincode: field(form, `${p}-pincode`),
+    isDefault: field(form, 'isDefault') === 'true',
+  }
+}
+
+/** The plain twin of one account server action, or null when `action` is not one of them. */
+export async function accountFormAction(
+  req: Request,
+  storeId: string,
+  action: string,
+): Promise<Response | null> {
+  if (!ACCOUNT_FORM_ACTIONS.has(action)) return null
+  if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+  const rust = await accountActionFromRust(req, `account/${action}`)
+  if (rust) {
+    if (rust.status < 400) revalidatePath('/account/addresses')
+    return rust
+  }
+  const form = (await req.formData().catch(() => null)) ?? new FormData()
+  const id = field(form, 'id')
+  if (id && !UUID.test(id)) return new Response('Choose an address', { status: 422 })
+  if (!id && action !== 'address-save') return new Response('Choose an address', { status: 422 })
+  // As `me()` in the server actions: no session goes to sign in.
+  const me = await currentCustomer(storeId)
+  if (!me) return go(req, '/account/login', { ok: false })
+
+  if (action === 'address-save') {
+    const r = await saveShopperAddress(storeId, me.id, id || null, addressInput(form, id))
+    if (!r.ok) {
+      return go(req, `/account/addresses?edit=${id || 'new'}`, { ok: false, errors: r.errors })
+    }
+  } else if (action === 'address-delete') {
+    await deleteShopperAddress(storeId, me.id, id)
+  } else {
+    await defaultShopperAddress(storeId, me.id, id)
+  }
+  revalidatePath('/account/addresses')
+  return go(req, '/account/addresses', { ok: true })
+}

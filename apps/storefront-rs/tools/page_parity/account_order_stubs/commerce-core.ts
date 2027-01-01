@@ -1,0 +1,42 @@
+// `@commerce/core` for the order page parity generator: the case's data (`globalThis.__acct`).
+type Acct = {
+  me: { id: string }
+  branding: unknown
+  order: Record<string, unknown>
+  returns: { eligibility: Record<string, unknown>; returns: unknown[] } & Record<string, unknown>
+  selfService: unknown
+  loyalty?: { account: boolean }
+}
+const acct = () => (globalThis as unknown as { __acct: Acct }).__acct
+const date = (v: unknown) => (typeof v === 'string' ? new Date(v) : v)
+export const getCustomerOrder = async () => {
+  const o = acct().order
+  return { ...o, placedAt: date(o.placedAt) }
+}
+export const installedApps = async () => []
+export const orderReturnState = async () => {
+  const r = acct().returns
+  return { ...r, eligibility: { ...r.eligibility, closesAt: date(r.eligibility.closesAt) } }
+}
+export const orderViewToken = () => 'token'
+export const shopperOrderActions = async () => acct().selfService
+export const storefrontOriginFor = async () => 'https://shop.in'
+export const loyaltyState = async () => {
+  const l = acct().loyalty
+  return l
+    ? { installed: true, settings: { pages: { account: l.account, accountStatus: false } } }
+    : { installed: false, settings: { pages: {} } }
+}
+export const storeCheckoutLook = async () => ({ branding: acct().branding })
+// The Store credit page: the case's balance and its lines (`shopperStoreCredit`), cut to the
+// page's `limit` as the query is.
+export const shopperStoreCredit = async (_ctx: unknown, _id: string, limit: number) => {
+  const c = (globalThis as unknown as { __acct: { credit: { balancePaise: number; entries: Record<string, unknown>[] } } }).__acct.credit
+  return {
+    balancePaise: c.balancePaise,
+    entries: c.entries.slice(0, limit).map((e) => ({ ...e, createdAt: date(e.createdAt) })),
+  }
+}
+// The address book (`listAddresses`): the case's addresses, as the query orders them.
+export const listAddresses = async () =>
+  (globalThis as unknown as { __acct: { addresses: unknown[] } }).__acct.addresses
