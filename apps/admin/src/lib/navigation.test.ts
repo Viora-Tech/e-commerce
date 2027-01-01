@@ -83,6 +83,8 @@ const CONVERTED = [
   'app/(admin)/stock/inventory/inventory-page.tsx',
   'app/(admin)/stock/serial-numbers/serials-page.tsx',
   'app/(admin)/stock/transfers/transfers-page.tsx',
+  // Preferences
+  'components/preferences',
 ]
 
 /** The wrappers themselves: the one place each Next import is allowed. */
@@ -104,11 +106,37 @@ function sources(entry: string): string[] {
     .map((f) => path.join(entry, f).replaceAll('\\', '/'))
 }
 
+/**
+ * Files the admin SPA never runs, so they may keep Next imports: Next's own route files (pages,
+ * layouts, API routes; the SPA has its own routes in apps/admin-spa/src/routes) and the server
+ * modules the SPA swaps for its adapters (`serverSwaps` in apps/admin-spa/vite.config.ts).
+ */
+const NEXT_ONLY_FILE = /^app\/.*\/(page|layout|route)\.tsx?$/
+const SWAPPED_BY_SPA = new Set([
+  'lib/api.ts',
+  'lib/auth.ts',
+  'lib/copy-server.ts',
+  'lib/store-guard.ts',
+  'lib/shell-data.ts',
+  'lib/storefront-origin.ts',
+  'lib/active-store-name.ts',
+  'lib/platform-access.ts',
+  'app/oauth/authorize/actions.ts',
+])
+
 describe('screens moved off Next', () => {
   it('import the router from @/lib/navigation, links and pictures from components/layout', () => {
     const offenders = CONVERTED.flatMap(sources).filter(
       (f) => !WRAPPERS.has(f) && NEXT_IMPORT.test(readFileSync(path.join(src, f), 'utf8')),
     )
+    expect(offenders).toEqual([])
+  })
+
+  it('no file the admin SPA reaches imports next/navigation, next/link or next/image', () => {
+    const offenders = sources('.')
+      .map((f) => f.replace(/^\.\//, ''))
+      .filter((f) => !WRAPPERS.has(f) && !SWAPPED_BY_SPA.has(f) && !NEXT_ONLY_FILE.test(f))
+      .filter((f) => NEXT_IMPORT.test(readFileSync(path.join(src, f), 'utf8')))
     expect(offenders).toEqual([])
   })
 })
