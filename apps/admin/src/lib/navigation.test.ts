@@ -108,8 +108,9 @@ function sources(entry: string): string[] {
 
 /**
  * Files the admin SPA never runs, so they may keep Next imports: Next's own route files (pages,
- * layouts, API routes; the SPA has its own routes in apps/admin-spa/src/routes) and the server
- * modules the SPA swaps for its adapters (`serverSwaps` in apps/admin-spa/vite.config.ts).
+ * layouts, API routes; the SPA has its own routes in apps/admin-spa/src/routes) and the Next
+ * server modules the Next pages read through (the SPA swaps three of them for adapters,
+ * `serverSwaps` in apps/admin-spa/vite.config.ts; lib/spa-shared.test.ts keeps the rest out).
  */
 const NEXT_ONLY_FILE = /^app\/.*\/(page|layout|route)\.tsx?$/
 const SWAPPED_BY_SPA = new Set([

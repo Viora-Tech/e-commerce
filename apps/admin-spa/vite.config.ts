@@ -18,19 +18,15 @@ const adapter = (name: string) => path.resolve(here, 'src/adapters', name)
 const apiTarget = process.env.ADMIN_API_URL ?? 'http://localhost:3200'
 
 /**
- * Server-only admin modules the Next server pages read through, swapped for browser versions
- * (src/adapters/server) wherever they are imported from, `@/lib/...` or a relative path. This is
- * what lets a Next server page run in a route loader (src/lib/server-page.ts).
+ * Server-only admin modules a few of this app's own route files read (the member's language, the
+ * shop's address), swapped for browser versions (src/adapters/server) wherever they are imported
+ * from, `@/lib/...` or a relative path. Shared screens import none of them
+ * (apps/admin/src/lib/spa-shared.test.ts).
  */
 const serverSwaps: Record<string, string> = {
-  'lib/api.ts': 'server/api.ts',
-  'lib/auth.ts': 'server/auth.ts',
   'lib/copy-server.ts': 'server/copy-server.ts',
-  'lib/store-guard.ts': 'server/store-guard.ts',
-  'lib/shell-data.ts': 'server/shell-data.ts',
   'lib/storefront-origin.ts': 'server/storefront-origin.ts',
   'lib/active-store-name.ts': 'server/active-store-name.ts',
-  'lib/platform-access.ts': 'server/platform-access.ts',
   // Not a server module: the router calls shared screens make (apps/admin/src/lib/navigation.ts
   // re-exports next/navigation in the Next admin). Here they run on TanStack Router.
   'lib/navigation.ts': 'next-navigation.ts',

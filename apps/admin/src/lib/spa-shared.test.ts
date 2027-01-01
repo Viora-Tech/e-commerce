@@ -14,14 +14,9 @@ const spa = path.resolve(src, '../../admin-spa/src')
 
 /** Swapped by the SPA for its adapters (`serverSwaps` in apps/admin-spa/vite.config.ts). */
 const SWAPPED = new Set([
-  'lib/api.ts',
-  'lib/auth.ts',
   'lib/copy-server.ts',
-  'lib/store-guard.ts',
-  'lib/shell-data.ts',
   'lib/storefront-origin.ts',
   'lib/active-store-name.ts',
-  'lib/platform-access.ts',
   'lib/navigation.ts',
   'components/layout/app-image.tsx',
 ])

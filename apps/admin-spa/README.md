@@ -12,8 +12,8 @@ the platform console, Home, the store picker, the checkout editor and invitation
 onboarding, OAuth consent and the dev email previews read small API procedures
 (`signInPage.options`, `onboarding.start`, `oauthConsent.request`, `devEmails.*`; the previews show
 the API-rendered HTML in an iframe and the procedure answers "not found" in production). No page
-runs its Next server page any more (`docs/generated-routes.json` is empty); the generator stays for
-pages added later. Unknown addresses show "Page not found" inside the shell.
+runs a Next server page (the generator that did, `scripts/gen-server-routes.ts`, and its loader
+were removed on 1 Jan 2027: a new page is moved by hand). Unknown addresses show "Page not found" inside the shell.
 Checklist of all 219 Next pages: [docs/migration-checklist.md](docs/migration-checklist.md).
 
 ## Run it
@@ -68,28 +68,14 @@ browser ──▶ static files (index.html + hashed /assets/*)       ← any sta
   platform console its frame through the `/platform` layout route (`src/routes/platform.ts`,
   `platform.whoami` or "Page not found"), and a "no store" answer sends the member to the store
   picker through `src/shell/store-guard.ts`.
-- **A new Next page with no hand-written route yet runs its own Next server page in the loader.**
-  `scripts/gen-server-routes.ts` writes one route per Next
-  `(admin)` page whose loader calls the page function itself (`src/lib/server-page.ts`) with the
-  `params`/`searchParams` Next would pass, wraps it in the page's own Next layouts (Settings,
-  Account), and renders the React tree it returns (`src/shell/server-page-view.tsx`). The page's
-  `loading.tsx` is the pending screen, its `not-found.tsx` the not-found screen, and its
-  `metadata`/`generateMetadata` the tab title. Its server reads go through browser versions of the
-  server modules, swapped in by the `admin-spa:swap-server-modules` plugin in `vite.config.ts`
-  wherever they are imported from (`src/adapters/server/`):
-  | Server module | In the SPA |
-  | --- | --- |
-  | `@/lib/api` | `call(appRouter.x.y, input)` → the same procedure over `/api/rpc` (the admin's oRPC client); `appRouter` only records the path |
-  | `@/lib/shell-data`, `storefront-origin`, `active-store-name` | from the shell query the layout already made |
-  | `@/lib/auth` | `getSession` and the store list from Better Auth's routes |
-  | `@/lib/copy-server`, `next/headers` | the browser's cookies (language, region) |
-  | `@/lib/store-guard`, `@orpc/server` | same rules, matched on the browser client's error |
-  | `@/lib/platform-access` | `platform.whoami` through the client |
-  Pages that import something the browser cannot run (the API router, the `@commerce/core`
-  barrel, server env, the database) are not generated; they are listed with the reason in
-  `docs/generated-routes.json` and the checklist, and the SPA's catch-all links them to Next.
-  Re-run `bun scripts/gen-server-routes.ts` after adding pages in `apps/admin` (it replaces only
-  the files it wrote; hand-written routes always win), then `bun scripts/checklist.ts`.
+- **Server modules in the SPA's own routes.** A few route files read the member's language
+  (`@/lib/copy-server`) or the shop's address (`@/lib/storefront-origin`, `@/lib/active-store-name`)
+  the way the Next pages did. `serverSwaps` in `vite.config.ts` (and `paths` in `tsconfig.json`)
+  give them browser versions in `src/adapters/server/` (the browser's cookies, the shell query).
+  Shared screens never import a server module, a server action or an async server component, and
+  reach Next only through `@/lib/navigation`, `@/components/layout/link` and
+  `@/components/layout/app-image`; `apps/admin/src/lib/spa-shared.test.ts` walks the SPA's
+  imports and checks it.
 - **The shell** (`src/shell/admin-layout.tsx`) is `(admin)/layout.tsx` + `template.tsx`: one
   query (`src/lib/shell-queries.ts`) reads the session and stores from Better Auth and
   `store.shell` + `store.origin` over oRPC, then `src/lib/shell.ts` builds AdminFrame's props
@@ -112,9 +98,8 @@ browser ──▶ static files (index.html + hashed /assets/*)       ← any sta
 
 ## Add a page
 
-Most pages need nothing: `bun scripts/gen-server-routes.ts` gives every new Next page a route
-that runs its server page. Move one by hand (below) when it should read through TanStack Query
-(cached between visits, list pages that refetch themselves), as Orders and Products do.
+Every page is moved by hand onto TanStack Query (cached between visits, list pages that refetch
+themselves), as Orders and Products are.
 
 1. Find the Next page: `apps/admin/src/app/(admin)/<path>/page.tsx`.
 2. If it reads data on the server, add query options next to the others
@@ -126,8 +111,8 @@ that runs its server page. Move one by hand (below) when it should read through 
    `createFileRoute('/_admin/<path>')({ loader, head: () => ({ meta: [{ title }] }), component })`.
    `$id` folders are path params; `index.ts` is the folder's own page. The router plugin rewrites
    `src/routeTree.gen.ts` on `vite dev`/`vite build` (commit it).
-5. Re-run `bun scripts/gen-server-routes.ts` (it drops its own route for that page) and add the
-   page to the hand-moved list in `scripts/checklist.ts`, then `bun scripts/checklist.ts`.
+5. Add the page to the hand-moved list in `scripts/checklist.ts`, then run
+   `bun scripts/checklist.ts`.
 6. Check: `bun run typecheck`, `bunx biome check apps/admin-spa`, `bun run lint:components`,
    `bun run lint:shadcn` (from the repo root), then compare the page with the Next admin:
    `bun scripts/route-sweep.ts <out> --only <regex>` (headless; see the script's header).

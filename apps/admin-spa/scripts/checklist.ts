@@ -2,9 +2,8 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 
 /**
- * Writes docs/migration-checklist.md: every Next admin page and whether the SPA has it: moved by
- * hand (every area since 28 Dec 2026), run through its Next server page (docs/generated-routes.json,
- * from scripts/gen-server-routes.ts), or still linked to Next and why. Usage: `bun scripts/checklist.ts`.
+ * Writes docs/migration-checklist.md: every Next admin page and whether the SPA has it (moved by
+ * hand, every area since 28 Dec 2026) or not yet. Usage: `bun scripts/checklist.ts`.
  */
 const appDir = path.resolve(import.meta.dir, '../../admin/src/app')
 const pages: string[] = []
@@ -17,15 +16,6 @@ function walk(d: string) {
 }
 walk(appDir)
 const done: Record<string, string> = {}
-/* Pages the SPA runs through their Next server page (scripts/gen-server-routes.ts). */
-const generated = JSON.parse(
-  readFileSync(path.join(import.meta.dir, '../docs/generated-routes.json'), 'utf8'),
-) as {
-  moved: string[]
-  linked: { page: string; reason: string }[]
-}
-for (const f of generated.moved) done[f] = 'Moved (Next server page run in the loader)'
-for (const l of generated.linked) done[l.page] = `Linked to Next: ${l.reason}`
 /* Moved by hand onto API reads (signInPage, onboarding.start, oauthConsent, devEmails). */
 for (const f of [
   '(auth)/login/page.tsx',
