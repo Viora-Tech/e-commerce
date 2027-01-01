@@ -10,8 +10,12 @@
 //!    (TS has its own).
 //!
 //! Every read runs in a READ ONLY transaction on the owner connection (`platformRead`), then one
-//! access-log row is written on it (`recordPlatformAccess`). `platform.overview` stays on TS: it
-//! asks GitHub and the queue counts.
+//! access-log row is written on it (`recordPlatformAccess`). `platform.rustHandbacks` reads the
+//! `rust_handback` table (gaps.rs writes it). `platform.overview` (platform_overview.rs) also asks
+//! Redis for the queue counts and GitHub for open bug reports; without either it hands back.
+#[path = "platform_overview.rs"]
+mod overview;
+
 use super::writes::NEW_ID_SQL;
 use crate::rpc::{Out, RpcError, V};
 use chrono::{DateTime, NaiveDate, Utc};
@@ -62,10 +66,17 @@ fn staff_list() -> Option<Vec<String>> {
 }
 
 pub async fn call(st: &crate::AppState, path: &str, headers: &axum::http::HeaderMap, input: Value) -> Out {
+    let mut github = None;
     if path == "platform.overview" {
-        return back("platform.overview asks GitHub and the queues (TS)");
+        if st.redis.is_none() {
+            return back("platform.overview: no REDIS_URL for the queue counts (TS has its own)");
+        }
+        let (Some(token), Some(repo)) = (overview::issues_token(), overview::issues_repo()) else {
+            return back("platform.overview: no GITHUB_ISSUES_TOKEN / GITHUB_ISSUES_REPO here (TS may have them)");
+        };
+        github = Some((token, repo));
     }
-    if !matches!(path, "platform.whoami" | "platform.stores.list" | "platform.stores.get" | "platform.users.list" | "platform.audit.list") {
+    if !matches!(path, "platform.whoami" | "platform.overview" | "platform.stores.list" | "platform.stores.get" | "platform.users.list" | "platform.audit.list" | "platform.rustHandbacks") {
         return back("not ported");
     }
     if headers.contains_key(axum::http::header::AUTHORIZATION) {
@@ -116,6 +127,11 @@ pub async fn call(st: &crate::AppState, path: &str, headers: &axum::http::Header
         "platform.stores.get" => stores_get(&mut owner, &actor, &input).await,
         "platform.users.list" => users_list(&mut owner, &actor, &input).await,
         "platform.audit.list" => audit_list(&mut owner, &actor, &input).await,
+        "platform.rustHandbacks" => rust_handbacks(&mut owner, &actor, &input).await,
+        "platform.overview" => match (st.redis.as_ref(), github.as_ref()) {
+            (Some(redis), Some((token, repo))) => overview::overview(&mut owner, &actor, redis, token, repo).await,
+            _ => Err(back("platform.overview: no Redis or GitHub settings")),
+        },
         _ => Err(back("not ported")),
     };
     match r {
@@ -723,6 +739,80 @@ async fn users_list(owner: &mut Owner, actor: &Actor, input: &Value) -> Result<V
     Ok(page_answer(out, total, page))
 }
 
+// ---- platform.rustHandbacks -----------------------------------------------------------------------
+
+/// Rows the hand-back list shows at most (`HANDBACK_LIMIT`).
+const HANDBACK_LIMIT: i64 = 500;
+
+/// `z.object({ days: z.number().int().min(1).max(90), service: z.enum(RUST_HANDBACK_SERVICES).optional() })`.
+fn handback_input(input: &Value) -> Result<(i32, Option<String>), Out> {
+    let o = obj(input)?;
+    let days = match o.get("days") {
+        Some(Value::Number(n)) => match n.as_f64() {
+            Some(f) if f.fract() == 0.0 && (1.0..=90.0).contains(&f) => f as i32,
+            _ => return Err(back("input: days (zod refuses)")),
+        },
+        _ => return Err(back("input: days (zod refuses)")),
+    };
+    let service = enum_of(&o, "service", &["api-rs", "storefront-rs"])?;
+    Ok((days, service))
+}
+
+/// `listRustHandbacks(owner, input)` (core platform/handbacks.ts), then one access-log row.
+async fn rust_handbacks(owner: &mut Owner, actor: &Actor, input: &Value) -> Result<V, Out> {
+    let (days, service) = handback_input(input)?;
+    let mut ps = Params::default();
+    let d = ps.p(days);
+    let mut wh = format!("day > (now() at time zone 'Asia/Kolkata')::date - {d}::int");
+    if let Some(s) = &service {
+        wh.push_str(&format!(" and service = {}", ps.p(s.clone())));
+    }
+    let tx = owner.build_transaction().read_only(true).start().await.map_err(db)?;
+    // rust-api-ok: the console's own fixed SQL; filters are bound parameters
+    let sum = tx
+        .query_one(
+            &format!(
+                "select sum(hits)::text as hits, count(*)::text as total from (
+        select sum(hits) as hits from rust_handback where {wh} group by service, path, reason
+      ) g"
+            ),
+            &ps.refs(),
+        )
+        .await
+        .map_err(db)?;
+    // rust-api-ok: the console's own fixed SQL; filters are bound parameters
+    let rows = tx
+        .query(
+            &format!(
+                "select service, path, reason, sum(hits)::text as hits, count(*)::text as days, max(last_at) as last_at
+      from rust_handback where {wh}
+      group by service, path, reason
+      order by sum(hits) desc, path
+      limit {HANDBACK_LIMIT}"
+            ),
+            &ps.refs(),
+        )
+        .await
+        .map_err(db)?;
+    tx.commit().await.map_err(db)?;
+    let out: Vec<V> = rows
+        .iter()
+        .map(|r| {
+            V::obj()
+                .set("service", text_v(r, 0))
+                .set("path", text_v(r, 1))
+                .set("reason", text_v(r, 2))
+                .set("hits", num(r, 3))
+                .set("days", num(r, 4))
+                .set("lastAt", date_v(r, 5))
+                .build()
+        })
+        .collect();
+    let target = describe(&[("days", Some(days.to_string())), ("service", service)]);
+    audit(owner, actor, "rustHandbacks.list", None, target).await?;
+    Ok(V::obj().set("rows", V::A(out)).set("totalHits", num(&sum, 0)).set("total", num(&sum, 1)).build())
+}
+
 // ---- platform.audit.list --------------------------------------------------------------------------
 
 async fn audit_list(owner: &mut Owner, actor: &Actor, input: &Value) -> Result<V, Out> {
@@ -805,4 +895,31 @@ async fn audit_list(owner: &mut Owner, actor: &Actor, input: &Value) -> Result<V
     ]);
     audit(owner, actor, "audit.list", store, target).await?;
     Ok(page_answer(out, total, page))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn is_back(r: &Result<(i32, Option<String>), Out>) -> bool {
+        matches!(r, Err(Out::Fallback(_)))
+    }
+
+    #[test]
+    fn handback_input_like_zod() {
+        assert!(matches!(handback_input(&json!({ "days": 7 })), Ok((7, None))));
+        assert!(matches!(handback_input(&json!({ "days": 90.0, "service": "api-rs" })), Ok((90, Some(ref s))) if s == "api-rs"));
+        // Unknown keys are stripped, like z.object.
+        assert!(matches!(handback_input(&json!({ "days": 1, "extra": true })), Ok((1, None))));
+        for bad in [json!({}), json!({ "days": 0 }), json!({ "days": 91 }), json!({ "days": 1.5 }), json!({ "days": "7" }), json!({ "days": 7, "service": "worker-rs" }), json!(null)] {
+            assert!(is_back(&handback_input(&bad)), "{bad}");
+        }
+    }
+
+    #[test]
+    fn handback_target_like_describe() {
+        assert_eq!(describe(&[("days", Some("7".into())), ("service", None)]).as_deref(), Some("days=7"));
+        assert_eq!(describe(&[("days", Some("30".into())), ("service", Some("storefront-rs".into()))]).as_deref(), Some("days=30 service=storefront-rs"));
+    }
 }

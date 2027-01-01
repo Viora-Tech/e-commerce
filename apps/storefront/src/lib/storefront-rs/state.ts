@@ -32,7 +32,8 @@ export function rustServiceUrl(raw: string | undefined): string | null {
 
 /**
  * `STOREFRONT_RS_PAGES`: the page kinds Rust draws for shoppers (`rustPageKind` names: the
- * `plainKind` ones plus `search` and `cart`; comma separated, e.g. `collection,product`); unset or
+ * `plainKind` ones plus `search`, `cart`, `help`, `cod`, `newsletter`, `unsubscribe`,
+ * `review-emails` and `track`; comma separated, e.g. `collection,product`); unset or
  * empty keeps every page on Next.
  */
 export function rustPageKinds(raw: string | undefined): ReadonlySet<string> {
@@ -52,7 +53,7 @@ export function rustEnv(): Env {
     url: rustServiceUrl(process.env.STOREFRONT_RS_URL),
     timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS,
     pages: rustPageKinds(process.env.STOREFRONT_RS_PAGES),
-    // `STOREFRONT_RS_ACTIONS`: shopper action groups Rust does (`cart`, `delivery`), same reading.
+    // `STOREFRONT_RS_ACTIONS`: shopper action groups Rust does (`cart`, `delivery`, `drawer`), same reading.
     actions: rustPageKinds(process.env.STOREFRONT_RS_ACTIONS),
   }
   return env

@@ -11,7 +11,11 @@
  *
  * `cartFrame` in the shim's config, set only by the plain HTML page and Rust:
  * - `true`: a drawer may be live (the app is installed and Version A is published). The loader
- *   warms the frame on the first press of a button or the cart link, sends it every add and
+ *   warms the frame once the page has loaded and the browser is idle, on a page with something to
+ *   add (`ADD_TO_CART_SELECTOR`), unless the shopper asked to save data or is on a 2G link, or
+ *   the browser is a crawler (`navigator.webdriver`, or a user agent `isBotUserAgent` calls a bot:
+ *   owner, 1 Jan 2027, a crawler that runs scripts would cost a Next render per page view); else
+ *   (and in any case) on the first press of a button or the cart link. It sends the frame every add and
  *   every click on a link to the cart page, and shows it while the drawer is open. The frame
  *   answers which drawer this shopper gets (`requestCartDrawer`: A/B arm, Open on add); when it
  *   has none, or does not answer in 6 s, the add is handled as with `false`.
@@ -23,6 +27,8 @@
  * A store whose sticky cart button is on, or a browser holding the drawer's preview link, goes
  * to the React page instead (`x-plain-skip-reason` `cart-sticky` / `cart-preview`).
  */
+
+import { BOT_USER_AGENT } from '@commerce/core/marketing'
 
 /** The public path of the cart frame (after the market prefix); the proxy rewrites it to `/-d/<store>`. */
 export const CART_FRAME_PATH = '/cart/drawer-frame'
@@ -46,6 +52,8 @@ export type CartPageMessage =
       line: {
         variantId: string
         title: string
+        /** The variant's name, null for a product's only variant. */
+        variantTitle: string | null
         imageUrl: string | null
         handle: string | null
         quantity: number
@@ -80,6 +88,19 @@ export function cartMessageOf(data: unknown): CartPageMessage | CartFrameMessage
   const kind = (data as Record<string, unknown>)[CART_MESSAGE_KEY]
   return typeof kind === 'string' ? (data as CartPageMessage | CartFrameMessage) : null
 }
+
+/**
+ * What makes a page one with Add to cart, for warming the frame early: an imported theme's
+ * product or card form (the renderer writes its `/cart/add` as `/theme-actions/cart-add`, local
+ * end-to-end check 1 Jan 2027: Glide's card Quick add forms never warmed it), a Blocks product
+ * page's buy buttons, a card's Quick add (`card_script.rs`).
+ */
+export const ADD_TO_CART_SELECTOR =
+  'form[action*="/cart/add"],form[action*="/theme-actions/cart-add"],[data-slot="buy-buttons"],button[data-variant-id],button[name="add"]'
+
+/** How long an idle callback may wait, and the wait where the browser has none (Safari). */
+const WARM_IDLE_TIMEOUT_MS = 3000
+const WARM_FALLBACK_MS = 1500
 
 /** The frame's look: the whole window, see-through, shown only with `is-open`. */
 const FRAME_CSS =
@@ -161,7 +182,7 @@ export const CART_FRAME_LOADER = `
       if (!d.variantId) return;
       when(function () {
         if (!state.drawer || !state.openOnAdd) return;
-        post({ wcCart: 'adding', line: { variantId: String(d.variantId), title: String(d.title || ''), imageUrl: d.imageUrl || null, handle: d.handle || null, quantity: d.quantity > 0 ? d.quantity : 1, priceText: d.priceText || null } });
+        post({ wcCart: 'adding', line: { variantId: String(d.variantId), title: String(d.title || ''), variantTitle: d.variantTitle ? String(d.variantTitle) : null, imageUrl: d.imageUrl || null, handle: d.handle || null, quantity: d.quantity > 0 ? d.quantity : 1, priceText: d.priceText || null } });
       });
     });
     window.addEventListener('commerce:cart-add-failed', function (e) {
@@ -190,5 +211,35 @@ export const CART_FRAME_LOADER = `
       var t = e.target;
       if (t && t.closest && (t.closest('button,[type="submit"]') || cartLink(t))) ensure();
     }, { capture: true, passive: true });
+    // Warmed ahead, so the first add opens the drawer at once (local test, 31 Dec 2026: ~1.4 s
+    // cold): after \`load\`, when the browser is idle, in a tab the shopper sees, on a page with
+    // something to add, and never on Save-Data or a 2G link (the press builds it there, as
+    // before). The frame only draws the drawer closed: no cart read and no stats until it opens.
+    // Never for a crawler that runs scripts (owner, 1 Jan 2027): automation says so in
+    // \`navigator.webdriver\`, the rest by user agent, the same list the server's bot checks use.
+    function crawler() {
+      var ua = String(navigator.userAgent || '').trim();
+      return navigator.webdriver === true || !ua || ${String(BOT_USER_AGENT)}.test(ua);
+    }
+    function warm() {
+      if (frame || crawler()) return;
+      if (document.visibilityState === 'hidden') {
+        document.addEventListener('visibilitychange', function seen() {
+          if (document.visibilityState === 'hidden') return;
+          document.removeEventListener('visibilitychange', seen);
+          idle();
+        });
+        return;
+      }
+      var c = navigator.connection;
+      if (c && (c.saveData || /2g$/.test(c.effectiveType || ''))) return;
+      if (document.querySelector(${JSON.stringify(ADD_TO_CART_SELECTOR)})) ensure();
+    }
+    function idle() {
+      if (window.requestIdleCallback) window.requestIdleCallback(warm, { timeout: ${WARM_IDLE_TIMEOUT_MS} });
+      else setTimeout(warm, ${WARM_FALLBACK_MS});
+    }
+    if (document.readyState === 'complete') idle();
+    else window.addEventListener('load', idle, { once: true });
   })();
 `

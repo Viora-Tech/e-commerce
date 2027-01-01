@@ -19,6 +19,12 @@ calls it unless the admin's `API_RS_URL` and `API_RS_PATHS` are set (see `docs/p
 - Fragments: `tools/frag*.ts` print the SQL Drizzle renders for core fragments (`paymentFinished`,
   `notTestOrder`, `sellableStockForProducts` ...), which the Rust copies verbatim.
   `tools/sqlof.ts` prints the SQL a TS service sends; `tools/cols.ts` a table's select() column order.
+- Input errors: `cd packages/api && bun --no-env-file ../../apps/api-rs/tools/zod_issues.ts` rewrites
+  `src/zissues/programs.json` (each procedure's input schema as a program `src/zissues.rs` runs, so a
+  handler that hands back bad input answers oRPC's 400 "Input validation failed" with zod's exact
+  issues); `tools/zod_issues_parity.ts <cases.json>` writes cases from the real schemas for the
+  `zissues::tests::parity_cases` test. A worktree without node_modules adds
+  `--preload ../../apps/api-rs/tools/wt_resolve.ts` with `WT=<worktree> MAIN=<main checkout>`.
 
 ## How a call runs (`src/main.rs`)
 
@@ -27,8 +33,10 @@ calls it unless the admin's `API_RS_URL` and `API_RS_PATHS` are set (see `docs/p
    its Zod schema (trim, max, enums, defaults); anything Zod would refuse → fallback, so TS
    answers with its own validation error.
 3. Who: `src/auth.rs`, like `procedures/base.ts` — the phone app's `Bearer kmm_at_…`, else Better
-   Auth's signed session cookie checked against `session`/`user`. Where TS would write (refresh a
-   session older than a day, delete an expired one, bump a phone's `last_used_at`) → fallback.
+   Auth's signed session cookie checked against `session`/`user`. Better Auth's own writes are
+   repeated (31 Dec, with `ADMIN_URL` set): an expired session is deleted (then 401), one older
+   than a day is extended (unless `dont_remember` or a valid cookie cache would answer first),
+   and a phone's `last_used_at` is bumped every 5 minutes.
 4. Store: `src/scope.rs`, like `procedures/store.ts` — membership, `store_member` + role grants,
    the same `FORBIDDEN` / `no_store` errors. A member with no `store_member` row (TS heals it by
    writing) → fallback. A change whose permission the role ticks "Needs approval" → fallback

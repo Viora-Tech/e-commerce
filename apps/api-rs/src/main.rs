@@ -10,6 +10,7 @@
 //! `set_config('app.store_id', $1, true), set_config('app.actor_name', $2, true)` as the `app`
 //! role, exactly like `withStore` with the actor, so row-level security applies.
 mod gaps;
+mod next_routes;
 mod mail;
 mod step_up;
 mod step_up_list;
@@ -22,6 +23,7 @@ mod redis;
 mod rls;
 mod rpc;
 mod scope;
+mod zissues;
 
 use axum::{
     body::Bytes,
@@ -130,7 +132,18 @@ async fn handle(
     rpc::into_response(out)
 }
 
-async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::Value) -> Out {
+/// `run_inner`, and when its handler hands back because the input is not what the schema takes,
+/// oRPC's own 400 "Input validation failed" with zod's issues where `zissues` can prove them.
+pub(crate) async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::Value) -> Out {
+    let kept = zissues::has(path).then(|| input.clone());
+    let out = run_inner(st, path, headers, input).await;
+    match (&out, kept) {
+        (Out::Fallback(r), Some(input)) if zissues::input_reason(r) => zissues::answer(path, &input).unwrap_or(out),
+        _ => out,
+    }
+}
+
+async fn run_inner(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::Value) -> Out {
     // Step-up (`reauth.*`, protectedProcedure): sign-in code, not store-scoped (ba::stepup).
     if path.starts_with("reauth.") {
         return ba::stepup::call(st, path, headers, input).await.unwrap_or_else(|| Out::Fallback("not ported".into()));
@@ -414,6 +427,21 @@ async fn healthz(State(st): State<Arc<AppState>>) -> impl IntoResponse {
     }
 }
 
+/// The admin's probe `GET /api/health` (apps/admin/src/app/api/health/route.ts): `{ ok, db }`
+/// from one `select 1`, 200 or 503. Only the database, never behind auth.
+async fn api_health(State(st): State<Arc<AppState>>) -> Response {
+    let ok = match st.pool.get().await {
+        Ok(c) => c.query_one("select 1", &[]).await.is_ok(),
+        Err(_) => false,
+    };
+    health_body(ok)
+}
+
+fn health_body(ok: bool) -> Response {
+    let status = if ok { StatusCode::OK } else { StatusCode::SERVICE_UNAVAILABLE };
+    (status, axum::Json(serde_json::json!({ "ok": ok, "db": ok }))).into_response()
+}
+
 /// The procedures api-rs answers, for the admin's proxy (`GET /api/rpc-ported`).
 async fn ported() -> impl IntoResponse {
     let list: Vec<&str> = procs::PORTED.iter().chain(procs::kit_routes::ROUTES).chain(procs::kit_routes_b::ROUTES).chain(procs::kit_routes_writes::ROUTES).chain(procs::kit_routes_wave_orders::ROUTES).map(|(p, _)| *p).collect();
@@ -435,7 +463,9 @@ async fn note_fallback(req: axum::extract::Request, next: axum::middleware::Next
 /// security (rls.rs). `/healthz` and the ported list still answer.
 async fn rls_gate(State(st): State<Arc<AppState>>, req: axum::extract::Request, next: axum::middleware::Next) -> Response {
     let path = req.uri().path();
-    if (path.starts_with("/api/rpc/") || path.starts_with("/api/auth/")) && !RLS.ok(&st.pool).await {
+    // The plain routes that read the database (next_routes) wait for it too.
+    let db_route = path.starts_with("/api/shipments/") || path.starts_with("/api/apps/") || path == "/api/uploads";
+    if (path.starts_with("/api/rpc/") || path.starts_with("/api/auth/") || db_route) && !RLS.ok(&st.pool).await {
         return rpc::fallback(rls::REASON);
     }
     next.run(req).await
@@ -466,6 +496,8 @@ async fn main() {
     });
     let app = Router::new()
         .route("/healthz", get(healthz))
+        .route("/api/health", get(api_health))
+        .route("/api/apps/gst-invoices/fonts/{*file}", get(procs::pdf_font::serve_preview_font))
         .route("/api/rpc-ported", get(ported))
         .route("/api/rpc/__batch__", post(rpc_batch))
         .route("/api/rpc/{*rest}", post(rpc_post).get(rpc_get))
@@ -474,8 +506,18 @@ async fn main() {
             "/api/rpc/purchaseDocuments/upload",
             post(rpc_upload).layer(axum::extract::DefaultBodyLimit::max(17 * 1024 * 1024)),
         )
+        // The admin Inbox's live stream (SSE), like `app/api/inbox/stream/route.ts`. Off until routed.
+        .route("/api/inbox/stream", get(procs::inbox_stream::serve))
         // Merchant sign-in (Better Auth compatible), `src/ba`; unported paths answer 501 fallback.
         .route("/api/auth/{*rest}", get(ba::handle).post(ba::handle))
+        // The admin's plain Next routes, each off until its group is in API_RS_ROUTES (next_routes).
+        .route("/api/shipments/{id}/label", get(next_routes::label::get))
+        .route("/api/apps/google-search-console/oauth/callback", get(next_routes::oauth::search_console))
+        .route("/api/apps/razorpay/oauth/callback", get(next_routes::oauth::razorpay))
+        .route("/api/platform/meta/deletion", get(next_routes::meta_deletion::get))
+        // An mp4 up to 100 MB: the handler reads the body itself and stops at the media's limit.
+        .route("/api/uploads", axum::routing::put(next_routes::uploads::put).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/uploads/{*key}", get(next_routes::uploads::get))
         // Development sign-in code readback (404 unless DEV_LOGIN_OTP=1, never in production).
         .route("/api/dev/otp", get(ba::devotp::handle))
         // axum's 2 MB default would answer 413 to a profile photo near its limit
@@ -495,4 +537,20 @@ async fn main() {
         })
         .await
         .expect("serve");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn api_health_body_like_the_admin() {
+        for (ok, status, text) in [(true, StatusCode::OK, r#"{"ok":true,"db":true}"#), (false, StatusCode::SERVICE_UNAVAILABLE, r#"{"ok":false,"db":false}"#)] {
+            let r = health_body(ok);
+            assert_eq!(r.status(), status);
+            assert_eq!(r.headers()["content-type"], "application/json");
+            let body = axum::body::to_bytes(r.into_body(), usize::MAX).await.unwrap();
+            assert_eq!(std::str::from_utf8(&body).unwrap(), text);
+        }
+    }
 }

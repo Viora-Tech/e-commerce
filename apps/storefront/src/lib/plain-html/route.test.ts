@@ -36,7 +36,7 @@ describe('plainKind', () => {
     expect(plainKind('/pages/about/')).toBe('page')
   })
 
-  it('draws a blog\'s list of posts', () => {
+  it("draws a blog's list of posts", () => {
     expect(plainKind('/blogs/notes')).toBe('blog')
     expect(plainKind('/blogs/notes/')).toBe('blog')
     expect(plainBlogHandle('/blogs/caf%C3%A9')).toBe('café')
@@ -72,6 +72,9 @@ describe('plainKind', () => {
       '/account',
       '/search',
       '/pages/wishlist',
+      '/pages/rewards',
+      '/pages/Rewards',
+      '/help',
       '/pages/a/b',
       '/blogs/notes/a/b',
       '/blogs/notes/a-post.atom',

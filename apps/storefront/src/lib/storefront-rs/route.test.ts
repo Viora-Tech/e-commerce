@@ -195,6 +195,62 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     ).toBe(false)
   })
 
+  it('names the Help page for Rust only, and never a rewards page as a theme page', () => {
+    const help = rustPageKinds('help')
+    expect(rustPageKind('/help')).toBe('help')
+    expect(rustPageKind('/help/')).toBeNull()
+    expect(rustPageKind('/help/x')).toBeNull()
+    expect(plainKind('/help')).toBeNull()
+    expect(isRustPage('/help', help)).toBe(true)
+    expect(isRustPage('/help', kinds)).toBe(false)
+    expect(wantsRust({ ...base, pathname: '/help', pageKinds: help })).toBe(true)
+    expect(wantsRust({ ...base, pathname: '/help', method: 'POST', pageKinds: help })).toBe(false)
+    // The Loyalty landing page is Next's own route, whatever `page` says.
+    expect(rustPageKind('/pages/rewards')).toBeNull()
+    expect(isRustPage('/pages/rewards', rustPageKinds('page'))).toBe(false)
+  })
+
+  it('names the emailed-link pages and the order lookup, each under its own kind', () => {
+    expect(rustPageKind('/cod/abc.123.mac')).toBe('cod')
+    expect(rustPageKind('/cod/')).toBeNull()
+    expect(rustPageKind('/cod/a/b')).toBeNull()
+    expect(rustPageKind('/cod/a/')).toBeNull()
+    expect(rustPageKind('/newsletter/confirm/t.s')).toBe('newsletter')
+    expect(rustPageKind('/newsletter/confirm')).toBeNull()
+    expect(rustPageKind('/unsubscribe/a.b.c')).toBe('unsubscribe')
+    expect(rustPageKind('/reviews/unsubscribe')).toBe('review-emails')
+    expect(rustPageKind('/reviews/unsubscribe/')).toBeNull()
+    expect(rustPageKind('/track-order')).toBe('track')
+    expect(rustPageKind('/track-order/')).toBeNull()
+    const cod = rustPageKinds('cod')
+    expect(isRustPage('/cod/x', cod)).toBe(true)
+    expect(isRustPage('/unsubscribe/x', cod)).toBe(false)
+    expect(isRustPage('/cod/x', kinds)).toBe(false)
+    // Opening a link never posts: the buttons' plain POSTs stay on Next's theme-actions route.
+    expect(wantsRust({ ...base, pathname: '/cod/x', method: 'POST', pageKinds: cod })).toBe(false)
+    expect(wantsRust({ ...base, pathname: '/cod/x', pageKinds: cod })).toBe(true)
+  })
+
+  it('names the account Orders page for Rust only, by its exact path', () => {
+    const account = rustPageKinds('account')
+    expect(isRustPage('/account', account)).toBe(true)
+    expect(isRustPage('/account/', account)).toBe(false)
+    expect(isRustPage('/account/orders', account)).toBe(false)
+    expect(isRustPage('/account/orders/1042', account)).toBe(false)
+    expect(isRustPage('/account/addresses', account)).toBe(false)
+    expect(isRustPage('/account/login', account)).toBe(false)
+    expect(isRustPage('/account', kinds)).toBe(false)
+    expect(isRustPage('/account', rustPageKinds('page,collection,product'))).toBe(false)
+    expect(plainKind('/account')).toBeNull()
+    const page = { ...base, pathname: '/account', pageKinds: account }
+    expect(wantsRust(page)).toBe(true)
+    expect(wantsRust({ ...page, searchParams: new URLSearchParams('tab=completed') })).toBe(true)
+    expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
+    expect(wantsRust({ ...page, rsc: true })).toBe(false)
+    expect(wantsRust({ ...page, handedBack: true })).toBe(false)
+    expect(wantsRust({ ...page, pathname: '/account/orders' })).toBe(false)
+  })
+
   it('sends listed pages to Rust, in a subfolder market too, never a preview or a client navigation', () => {
     const page = { ...base, pathname: '/collections/glasspads', pageKinds: kinds }
     expect(wantsRust(page)).toBe(true)

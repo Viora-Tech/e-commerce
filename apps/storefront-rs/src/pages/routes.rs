@@ -8,6 +8,7 @@
 //! template keys `TEMPLATE_KINDS` (`packages/core/src/theme/templates-data.ts`).
 
 use crate::pages::data::drops::percent_decode;
+pub use crate::pages::render::token_pages::TokenPage;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Kind {
@@ -24,6 +25,16 @@ pub enum Kind {
     /// `/policies/<type>`: our own policy page between the theme's header and footer
     /// (`policy-page.ts`); no theme template.
     Policy(String),
+    /// `/help`: Next's own Help page (FAQ and Contact us in the account's look), drawn by Rust on
+    /// a Blocks theme only (`render/help.rs`); no theme template.
+    Help,
+    /// The emailed-link pages and the guest order lookup (`/cod/<t>`, `/newsletter/confirm/<t>`,
+    /// `/unsubscribe/<t>`, `/reviews/unsubscribe`, `/track-order`): Next's own pages, drawn by Rust
+    /// on a Blocks theme only (`render/token_pages.rs`); no theme template.
+    Token(TokenPage),
+    /// `/account`: the signed-in Orders page (`render/account/`), drawn by Rust on a Blocks theme
+    /// only, inside the theme's `account` template when that is its plain `MainAccount`.
+    Account,
 }
 
 impl Kind {
@@ -34,7 +45,7 @@ impl Kind {
             Kind::Home => "home",
             Kind::Product(_) => "product",
             Kind::Collection(_) => "collection",
-            Kind::Collections | Kind::Policy(_) => return None,
+            Kind::Collections | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account => return None,
             Kind::Page(_) => "page",
             Kind::Blog(_) => "blog",
             Kind::Article(..) => "article",
@@ -56,7 +67,7 @@ impl Kind {
             Kind::Article(..) => "article",
             Kind::Search => "search",
             Kind::Cart => "cart",
-            Kind::NotFound | Kind::Policy(_) => "404",
+            Kind::NotFound | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account => "404",
         }
     }
 
@@ -66,8 +77,9 @@ impl Kind {
     }
 }
 
-/// Our own routes under `/pages/` (`OWN_PAGES` in plain-html/route.ts).
-const OWN_PAGES: [&str; 1] = ["wishlist"];
+/// Our own routes under `/pages/` (`OWN_PAGES` in plain-html/route.ts): the wishlist and the
+/// Loyalty app's landing page, never a theme page of that handle.
+const OWN_PAGES: [&str; 2] = ["wishlist", "rewards"];
 
 /// Policy pages live at `/policies/<type>`; a page with that handle redirects there (Next).
 pub const POLICY_TYPES: [&str; 5] = ["refund-policy", "privacy-policy", "terms-of-service", "shipping-policy", "contact-information"];
@@ -118,7 +130,9 @@ pub fn kind_of(path: &str) -> Option<Kind> {
     match path {
         "/search" => Some(Kind::Search),
         "/cart" => Some(Kind::Cart),
-        _ => None,
+        "/help" => Some(Kind::Help),
+        "/account" => Some(Kind::Account),
+        _ => TokenPage::of(path).map(Kind::Token),
     }
 }
 
@@ -133,9 +147,18 @@ mod tests {
         assert_eq!(kind_of("/collections"), Some(Kind::Collections));
         assert_eq!(kind_of("/collections/mice/"), Some(Kind::Collection("mice".into())));
         assert_eq!(kind_of("/pages/wishlist"), None);
+        assert_eq!(kind_of("/pages/rewards"), None);
+        assert_eq!(kind_of("/pages/Rewards"), None);
+        assert_eq!(kind_of("/help"), Some(Kind::Help));
+        assert_eq!(kind_of("/help/"), None);
+        assert_eq!(kind_of("/cod/abc"), Some(Kind::Token(TokenPage::Cod("abc".into()))));
+        assert_eq!(kind_of("/track-order"), Some(Kind::Token(TokenPage::Track)));
+        assert_eq!(kind_of("/reviews/unsubscribe"), Some(Kind::Token(TokenPage::ReviewStop)));
         assert_eq!(kind_of("/pages/privacy-policy"), None);
         assert_eq!(kind_of("/blogs/news/hello"), Some(Kind::Article("news".into(), "hello".into())));
-        assert_eq!(kind_of("/account"), None);
+        assert_eq!(kind_of("/account"), Some(Kind::Account));
+        assert_eq!(kind_of("/account/"), None);
+        assert_eq!(kind_of("/account/orders"), None);
         assert_eq!(kind_of("/products/a/b"), None);
         assert_eq!(kind_of("/policies/refund-policy"), Some(Kind::Policy("refund-policy".into())));
         assert_eq!(kind_of("/policies/other"), None);

@@ -195,7 +195,7 @@ fn vstr(v: &V) -> Option<&str> {
 }
 
 /// `messageView`.
-fn message_view(m: &tokio_postgres::Row) -> V {
+pub(super) fn message_view(m: &tokio_postgres::Row) -> V {
     let f = MSG.fields(m);
     let g = |k: &str| super::field(&f, k).clone();
     V::obj()

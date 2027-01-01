@@ -9284,7 +9284,18 @@ if (want('store5')) {
   await write('platform.users.list', 'platform.users.list', { search: 'parity' })
   await write('platform.audit.list', 'platform.audit.list', { source: 'console', from: '2026-01-01' })
   await write('platform.audit.list: store events', 'platform.audit.list', { source: 'store', storeId })
-  await write('platform.overview (GitHub + queues: TS)', 'platform.overview', undefined, 'fallback')
+  // Hand-back log: storefront-rs rows only, since api-rs writes its own `api-rs` rows during the run.
+  await both((sql) => sql`insert into rust_handback (day, service, path, reason, hits, last_at) values
+    ((now() at time zone 'Asia/Kolkata')::date, 'storefront-rs', 'st5.parity', 'parity reason', 3, '2026-12-30T10:00:00Z'),
+    ((now() at time zone 'Asia/Kolkata')::date - 2, 'storefront-rs', 'st5.parity', 'parity reason', 4, '2026-12-28T10:00:00Z'),
+    ((now() at time zone 'Asia/Kolkata')::date, 'storefront-rs', 'st5.parity.b', 'other', 9, '2026-12-30T11:00:00Z')
+    on conflict do nothing`)
+  await write('platform.rustHandbacks: storefront-rs 7 days', 'platform.rustHandbacks', { days: 7, service: 'storefront-rs' })
+  await write('platform.rustHandbacks: storefront-rs 1 day', 'platform.rustHandbacks', { days: 1, service: 'storefront-rs' })
+  await both((sql) => sql`delete from rust_handback where path like 'st5.parity%'`)
+  // Overview: api-rs hands back unless it has REDIS_URL and GITHUB_ISSUES_TOKEN (the runner sets
+  // neither, so TS answers); with both, point them at the same Redis and never at real GitHub.
+  await write('platform.overview (no Redis/GitHub on api-rs: TS)', 'platform.overview', undefined, 'fallback')
   platformCtx = false
   tsRateLimit = null
 }

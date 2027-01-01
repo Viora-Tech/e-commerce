@@ -433,6 +433,12 @@ impl Document<'_> {
             Kind::Collections => Seo { title: named("Collections"), description: fallback_desc, canonical: "/collections".into(), json_ld: None, noindex: false, noindex_follow: false },
             // A 404 points nowhere: no canonical, no `og:url` (as Next's 404).
             Kind::NotFound => Seo { title: named("Page not found"), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
+            // The Help page brings its own (`own_page`, `pageShare`); this is never what shows.
+            Kind::Help => Seo { title: named("Help"), description: None, canonical: "/help".into(), json_ld: None, noindex: false, noindex_follow: false },
+            // The emailed-link pages and the lookup bring their own too (`token_pages::seo`).
+            Kind::Token(_) => Seo { title: named("Page"), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
+            // The Orders page brings its own (`account_view`); this is never what shows.
+            Kind::Account => Seo { title: named("Orders"), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
             // `policySeo` (render.ts): no store description to fall back on.
             Kind::Policy(t) => Seo {
                 title: named(if o.seo_title.is_empty() { &o.title } else { &o.seo_title }),
@@ -742,8 +748,8 @@ impl Document<'_> {
             meta("og:type", Some(if self.product.is_some() { "product" } else { self.own_page.as_ref().map_or("website", |o| o.og_type) }), "property"),
             // A Blocks page is React's page: its own `openGraph` replaces the layout's (no site name)
             // and its share title is the page's own, without the store name.
-            // The 404's `pageShare` names the store again.
-            if self.blocks.is_some() && !matches!(self.kind, Kind::NotFound) { String::new() } else { meta("og:site_name", Some(self.store_name), "property") },
+            // The 404's and the collections list's `pageShare` name the store again.
+            if self.blocks.is_some() && !matches!(self.kind, Kind::NotFound | Kind::Collections) { String::new() } else { meta("og:site_name", Some(self.store_name), "property") },
             meta("og:title", Some(share_title), "property"),
             meta("og:description", desc, "property"),
             if seo.canonical.is_empty() { String::new() } else { meta("og:url", Some(&format!("{origin}{}", seo.canonical)), "property") },

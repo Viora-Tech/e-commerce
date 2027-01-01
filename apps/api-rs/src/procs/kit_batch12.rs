@@ -465,15 +465,9 @@ fn item(id: String, label: String, detail: Option<String>, image: Option<String>
 
 // ---- GST invoices: next numbers and Queue figures (plugin-gst-invoices) -----------------------
 
-/// `loadSettings` for a store that saved its settings; none saved (defaults from the store
-/// row) hands back.
+/// `loadSettings` (`invoice_load.rs`): saved, or the defaults built from the store row.
 async fn invoice_settings(ctx: &Ctx<'_>) -> R<Value> {
-    let store = &ctx.scope.member.store_id;
-    let Some(row) = query_opt_c(ctx, r#"select "settings" from "invoice_settings" where "store_id" = $1"#, &[store]).await? else {
-        return Err(hand_back("no saved invoice settings: defaults come from the store row"));
-    };
-    let raw: Value = row.get::<_, Option<Value>>(0).filter(|v| !v.is_null()).unwrap_or(json!({}));
-    super::zparse::parse_or(zprog!("invoice_settings"), &raw, &json!({})).map_err(hand_back)
+    super::invoice_load::load(ctx).await
 }
 
 /// `Gst` input (`z.uuid().nullable().optional()` in an optional object): None = undefined.

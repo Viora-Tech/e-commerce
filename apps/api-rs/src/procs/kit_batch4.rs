@@ -1187,21 +1187,11 @@ pub async fn reviews_get(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 /// `gstInvoices.settings.get`: the saved settings (`parseInvoiceSettings`, superRefines copied in
 /// zparse `check_hook`), the store's name and GSTIN, and the logo/signature URLs. A store that never
-/// saved settings (defaults drawn from the store row) hands back.
+/// saved settings gets the defaults built from the store row (`invoice_load.rs`).
 pub async fn gst_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
     gst_required(ctx).await?;
     let store = &ctx.scope.member.store_id;
-    let Some(row) = query_opt_c(ctx, r#"select "settings" from "invoice_settings" where "store_id" = $1"#, &[store]).await? else {
-        return Err(hand_back("no saved invoice settings: defaults come from the store row"));
-    };
-    let raw: Value = row.get::<_, Option<Value>>(0).unwrap_or(Value::Null);
-    let raw = if raw.is_null() { json!({}) } else { raw };
-    let prog = zprog!("invoice_settings");
-    let settings = match super::zparse::safe_parse(prog, &raw) {
-        Ok(Some(v)) => v,
-        Ok(None) => super::zparse::safe_parse(prog, &json!({})).map_err(hand_back)?.ok_or_else(|| hand_back("default settings"))?,
-        Err(why) => return Err(hand_back(why)),
-    };
+    let settings = super::invoice_load::load(ctx).await?;
     let s = query_opt_c(ctx, r#"select "name", nullif("gstin", '') from "store" where "id" = $1"#, &[store]).await?;
     let name = s.as_ref().map(|r| super::cell(r, 0)).unwrap_or(V::S(String::new()));
     let gstin = s.as_ref().map(|r| super::cell(r, 1)).unwrap_or(V::Null);
@@ -1218,7 +1208,7 @@ pub async fn gst_settings(ctx: &Ctx<'_>, _i: In) -> R<V> {
 }
 
 /// `gstInvoices.queue.list` (`queuePage`: listQueue → queueStatus per draft → arrangeQueue).
-/// A store that never saved invoice settings hands back (defaults from the store row), as does
+/// A store that never saved invoice settings gets the store-row defaults (`invoice_load.rs`). Hands back
 /// a draft whose snapshot the schema refuses (TS fails) or two drafts in the same list place.
 pub async fn gst_queue(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
@@ -1247,17 +1237,7 @@ pub async fn gst_queue(ctx: &Ctx<'_>, i: In) -> R<V> {
     let page = i.opt_int("page", 1, 1000)?.unwrap_or(1);
     let per = i.opt_int("perPage", 1, 200)?.unwrap_or(25);
     gst_required(ctx).await?;
-    let store = &ctx.scope.member.store_id;
-    let Some(srow) = query_opt_c(ctx, r#"select "settings" from "invoice_settings" where "store_id" = $1"#, &[store]).await? else {
-        return Err(hand_back("no saved invoice settings: defaults come from the store row"));
-    };
-    let raw: Value = srow.get::<_, Option<Value>>(0).filter(|v| !v.is_null()).unwrap_or(json!({}));
-    let prog = zprog!("invoice_settings");
-    let settings = match super::zparse::safe_parse(prog, &raw) {
-        Ok(Some(v)) => v,
-        Ok(None) => super::zparse::safe_parse(prog, &json!({})).map_err(hand_back)?.ok_or_else(|| hand_back("default settings"))?,
-        Err(why) => return Err(hand_back(why)),
-    };
+    let settings = super::invoice_load::load(ctx).await?;
     let default_hsn = settings["defaultHsn"].as_str().unwrap_or("").to_string();
     let digits = settings["hsnDigits"].as_u64().ok_or_else(|| hand_back("hsnDigits"))? as usize;
     // queueConditions

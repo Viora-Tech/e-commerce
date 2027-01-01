@@ -282,9 +282,10 @@ fn store_v(s: (String, String, String)) -> V {
 
 /// `oauthConsent.request`.
 async fn request(st: &AppState, headers: &HeaderMap, input: &Value) -> R<V> {
+    // protectedProcedure: the session is checked before oRPC validates the input.
+    let (mut client, s) = super::account_more::session_of(st, headers).await?;
     let p = params_of(Some(input))?;
     let origin = admin_origin()?;
-    let (mut client, s) = super::account_more::session_of(st, headers).await?;
     let r = match check(&client, &origin, &p).await? {
         Check::Invalid => return Ok(V::obj().set("state", "invalid").build()),
         Check::Redirect(to) => return Ok(V::obj().set("state", "redirect").set("to", to).build()),
@@ -318,6 +319,8 @@ fn not_ok() -> V {
 
 /// `oauthConsent.decide`: Allow or Deny, everything checked again.
 async fn decide(st: &AppState, headers: &HeaderMap, input: &Value) -> R<V> {
+    // protectedProcedure: the session is checked before oRPC validates the input.
+    let (mut client, s) = super::account_more::session_of(st, headers).await?;
     let Value::Object(o) = input else { return Err(bad_input("not an object")) };
     let p = params_of(o.get("params"))?;
     let slug = match o.get("slug") {
@@ -335,7 +338,6 @@ async fn decide(st: &AppState, headers: &HeaderMap, input: &Value) -> R<V> {
         return Ok(not_ok());
     }
     let origin = admin_origin()?;
-    let (mut client, s) = super::account_more::session_of(st, headers).await?;
     // decideAuthorize; anything it throws is `{ ok: false }`.
     let r = match check(&client, &origin, &p).await? {
         Check::Redirect(to) => return Ok(V::obj().set("ok", true).set("redirect", to).build()),

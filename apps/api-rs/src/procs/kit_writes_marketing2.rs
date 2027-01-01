@@ -1101,12 +1101,13 @@ fn wf_err(code: &'static str, status: u16, msg: &str) -> Out {
     Out::Err(RpcError::new(code, status, msg))
 }
 
-/// `storePlanId` when the row exists (TS creates a missing one).
+/// `storePlanId` (`ensureStorePlan`).
 async fn plan_of(ctx: &Ctx<'_>) -> R<String> {
+    super::store_plan_row::ensure(ctx).await?;
     query_opt_c(ctx, r#"select "plan" from "store_plan" where "store_plan"."store_id" = $1"#, &[&ctx.scope.member.store_id])
         .await?
         .map(|r| r.get(0))
-        .ok_or_else(|| back("no store_plan row yet (TS creates it)"))
+        .ok_or_else(|| back("store_plan missing after ensureStorePlan (TS throws)"))
 }
 
 /// `automations.listManual` (`listManualWorkflows`): On workflows with this record type's manual
