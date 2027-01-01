@@ -1,10 +1,15 @@
+'use client'
+
 import MarketsAreaSkeleton from '@/components/markets/markets-area-skeleton'
 import { rolloutsContent } from '@/data/rollouts'
-import { getCopy } from '@/lib/copy-server'
+import { useCopy } from '@/hooks/use-copy'
 
 /* The list's own skeleton: its title, the status tabs and the rollouts table. */
-export default async function Loading() {
-  const copy = await getCopy(rolloutsContent)
+export default function Loading() {
+  // Hooks
+  const copy = useCopy(rolloutsContent)
+
+  // Render logic
   return (
     <MarketsAreaSkeleton
       title={copy.title}
