@@ -85,7 +85,6 @@ browser ──▶ static files (index.html + hashed /assets/*)       ← any sta
   | `@/lib/copy-server`, `next/headers` | the browser's cookies (language, region) |
   | `@/lib/store-guard`, `@orpc/server` | same rules, matched on the browser client's error |
   | `@/lib/platform-access` | `platform.whoami` through the client |
-  | `@/app/oauth/authorize/actions` | `oauthConsent.decide` (the consent page's Allow / Deny) |
   Pages that import something the browser cannot run (the API router, the `@commerce/core`
   barrel, server env, the database) are not generated; they are listed with the reason in
   `docs/generated-routes.json` and the checklist, and the SPA's catch-all links them to Next.

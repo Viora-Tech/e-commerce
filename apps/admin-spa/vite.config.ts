@@ -31,34 +31,11 @@ const serverSwaps: Record<string, string> = {
   'lib/storefront-origin.ts': 'server/storefront-origin.ts',
   'lib/active-store-name.ts': 'server/active-store-name.ts',
   'lib/platform-access.ts': 'server/platform-access.ts',
-  'app/oauth/authorize/actions.ts': 'server/oauth-consent-actions.ts',
   // Not a server module: the router calls shared screens make (apps/admin/src/lib/navigation.ts
   // re-exports next/navigation in the Next admin). Here they run on TanStack Router.
   'lib/navigation.ts': 'next-navigation.ts',
   // Nor this: the picture wrapper shared screens use (next/image in the Next admin).
   'components/layout/app-image.tsx': 'next-image.tsx',
-}
-
-/**
- * Wraps every async server component in apps/admin (not pages or layouts, which the route loader
- * calls itself) with `serverComponent` (src/lib/server-component.ts), so it renders once in the
- * browser instead of starting its reads again on every render.
- */
-const asyncServerComponents: Plugin = {
-  name: 'admin-spa:async-server-components',
-  enforce: 'pre',
-  transform(code, id) {
-    if (!id.startsWith(admin.replaceAll('\\', '/')) && !id.startsWith(admin)) return null
-    if (!id.endsWith('.tsx') || /[\\/](page|layout)\.tsx$/.test(id)) return null
-    const match = code.match(/^export default async function ([A-Z]\w*)\(/m)
-    if (!match) return null
-    const name = match[1]
-    const body = code.replace(match[0], `async function ${name}__server(`)
-    return `${body}
-import { serverComponent as __serverComponent } from '@spa/lib/server-component'
-export default __serverComponent(${name}__server, ${JSON.stringify(path.relative(admin, id))})
-`
-  },
 }
 
 const swapServerModules: Plugin = {
@@ -116,7 +93,6 @@ export default defineConfig(({ mode }) => ({
       },
     }),
     swapServerModules,
-    asyncServerComponents,
     react(),
   ],
   resolve: {

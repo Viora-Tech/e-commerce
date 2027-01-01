@@ -121,7 +121,6 @@ const SWAPPED_BY_SPA = new Set([
   'lib/storefront-origin.ts',
   'lib/active-store-name.ts',
   'lib/platform-access.ts',
-  'app/oauth/authorize/actions.ts',
 ])
 
 describe('screens moved off Next', () => {
