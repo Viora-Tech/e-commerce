@@ -1,12 +1,12 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import CompanyContractsCard from '@/components/contracts/company-contracts-card'
 import CompanyOrdersTable from '@/components/contracts/company-orders-table'
 import CompanyTermsCard from '@/components/contracts/company-terms-card'
 import type { ContractOverview } from '@/components/contracts/contract-types'
 import ProoflyDetailPage from '@/components/layout/proofly-detail-page'
+import { useRouter } from '@/lib/navigation'
 import CompanyAddressCard from './company-address-card'
 import CompanyContactsCard from './company-contacts-card'
 import CompanyDetailsCard from './company-details-card'
