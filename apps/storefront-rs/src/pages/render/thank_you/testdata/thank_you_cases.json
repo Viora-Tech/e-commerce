@@ -1,0 +1,982 @@
+[
+ {
+  "name": "paid-online-signed-in",
+  "order": {
+   "id": "o-1",
+   "number": 2441,
+   "draftNumber": null,
+   "status": "open",
+   "draftSource": null,
+   "draftExpiredAt": null,
+   "paymentMethod": "razorpay",
+   "paymentStatus": "paid",
+   "fulfillmentStatus": "unfulfilled",
+   "checkoutPaidAt": "2026-12-31T10:00:00.000Z",
+   "deliveredAt": null,
+   "email": "asha@shop.in",
+   "phone": "+919876543210",
+   "subtotalPaise": 549800,
+   "discountPaise": 50000,
+   "discountCode": "NEWYEAR10",
+   "discountLabel": null,
+   "shippingPaise": 0,
+   "shippingRateName": "Standard",
+   "paymentAdjustmentPaise": 0,
+   "paymentAdjustmentLabel": null,
+   "taxPaise": 76241,
+   "totalPaise": 499800,
+   "isTest": false
+  },
+  "lines": [
+   {
+    "id": "l-1",
+    "title": "Claw Aquila \"Pro\" & pad",
+    "variantTitle": "Black",
+    "variantId": "v-1",
+    "quantity": 1,
+    "unitPricePaise": 249900,
+    "preorder": false,
+    "preorderNote": null,
+    "giftCard": false
+   },
+   {
+    "id": "l-2",
+    "title": "Wooting 60HE",
+    "variantTitle": "Default",
+    "variantId": "v-2",
+    "quantity": 2,
+    "unitPricePaise": 149950,
+    "preorder": false,
+    "preorderNote": null,
+    "giftCard": false
+   }
+  ],
+  "payments": [
+   {
+    "id": "p-1",
+    "provider": "razorpay",
+    "status": "captured",
+    "purpose": "order",
+    "attempt": 1,
+    "amountPaise": 499800,
+    "checkoutSession": null,
+    "error": null,
+    "providerPaymentId": null
+   }
+  ],
+  "cards": [],
+  "images": {
+   "v-1": "https://cdn.shop.in/p/1.jpg?w=200"
+  },
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png",
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "shipTo": {
+   "name": "Asha Rao",
+   "line1": "12 MG Road",
+   "line2": "Flat 4B",
+   "city": "Bengaluru",
+   "stateCode": "KA",
+   "pincode": "560001",
+   "country": "IN",
+   "phone": "+919876543210"
+  },
+  "shipment": null,
+  "parcels": [
+   {
+    "id": "f-1",
+    "position": 1,
+    "status": "open",
+    "needsTransfer": false,
+    "locationId": "loc-1",
+    "locationName": "Main warehouse",
+    "city": "New Delhi",
+    "stateCode": "DL",
+    "stateName": "Delhi",
+    "gstin": null,
+    "totalPaise": null,
+    "deliveryEstimate": {
+     "earliest": "2027-01-04",
+     "latest": "2027-01-06"
+    },
+    "lines": [
+     {
+      "orderLineId": "l-1",
+      "title": "Claw Aquila \"Pro\" & pad",
+      "variantTitle": "Black",
+      "quantity": 1,
+      "fulfilledQuantity": 0
+     }
+    ]
+   }
+  ],
+  "owned": true,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png\"/><div class=\"ck flex min-h-dvh flex-col bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><header class=\"border-b border-ck-line bg-ck-canvas\"><div class=\"mx-auto! flex min-h-14 w-full max-w-[70rem] items-center justify-between gap-4 px-4 sm:px-6 lg:h-18 xl:px-0 [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Continue shopping\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Continue shopping</span></a><div class=\"flex shrink-0 items-center gap-4 sm:gap-5\"><a href=\"/\" class=\"-my-2! flex min-h-11 items-center text-ck-muted! no-underline outline-none transition-colors duration-150 hover:text-ck-ink! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none\">Continue shopping</a></div></div></header><div class=\"mx-auto! grid w-full max-w-[70rem] flex-1 content-start gap-3 px-3 pt-3 sm:px-6 sm:pt-6 lg:grid-cols-[minmax(0,41.25rem)_24.75rem] xl:px-0 pb-8 lg:gap-12 lg:pt-10 lg:pb-14\"><aside class=\"lg:col-start-2 lg:row-start-1 lg:self-start lg:sticky lg:top-6\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] relative isolate overflow-hidden bg-ck-summary! bg-[image:var(--ck-summary-image)] bg-cover bg-center text-ck-summary-ink [box-shadow:var(--ck-card-shadow)]! lg:rounded-[calc(var(--ck-radius)*1.6)] lg:p-5\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-0 -z-10\"><div class=\"absolute -top-[5.625rem] -left-[3.75rem] h-[16.25rem] w-[26.25rem] rounded-full bg-ck-glass-blob opacity-90 blur-[3.75rem]\"></div><div class=\"absolute -right-[3.75rem] -bottom-[5rem] h-[13.75rem] w-[22.5rem] rounded-full bg-ck-glass-blob opacity-60 blur-[3.75rem]\"></div><div class=\"absolute top-[7.5rem] left-[45%] h-[10rem] w-[16.25rem] rounded-full bg-ck-glass-blob opacity-35 blur-[3.75rem]\"></div><div class=\"absolute -top-[2.5rem] -left-[7.5rem] h-[4.375rem] w-[56.25rem] -rotate-14 bg-ck-glass-streak opacity-90 blur-[2.25rem]\"></div><div class=\"absolute inset-0 bg-ck-glass-fill\"></div></div><div class=\"flex flex-col\"><button type=\"button\" aria-expanded=\"false\" aria-controls=\"_R_9a_\" class=\"flex min-h-12 w-full items-center justify-between gap-3 rounded-[inherit] border-0! bg-transparent! px-4 py-3.5 text-left text-ck-summary-ink! outline-none focus-visible:[box-shadow:inset_0_0_0_3px_var(--ck-ring)] lg:hidden\"><span class=\"flex items-center gap-2 text-[0.8125rem] font-semibold\">Show order summary<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-3.5 transition-[rotate] duration-200 ease-out motion-reduce:transition-none \"><path d=\"M6 9l6 6 6-6\"></path></svg></span><span class=\"text-[1.0625rem] font-semibold tracking-[-0.015em] tabular-nums\">₹4,998</span></button><div id=\"_R_9a_\" inert=\"\" class=\"grid transition-[grid-template-rows] duration-250 ease-out motion-reduce:transition-none lg:grid-rows-[1fr] grid-rows-[0fr]\"><div class=\"min-h-0 overflow-hidden lg:overflow-visible\"><div class=\"border-t border-ck-summary-line px-4 pt-3.5 pb-4 lg:border-0 lg:p-0\"><div class=\"flex flex-col gap-6\"><div class=\"hidden items-baseline justify-between gap-4 lg:flex\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.125rem]!\">Order summary</h2><p class=\"text-[0.8125rem] text-ck-summary-muted\">3 items</p></div><section aria-label=\"Order summary\" class=\"flex flex-col gap-7\"><ul class=\"flex flex-col gap-5\"><li class=\"flex flex-wrap items-center gap-3 lg:gap-3.5\"><div class=\"relative size-13 shrink-0 lg:size-14\"><div class=\"absolute inset-0 overflow-hidden rounded-[0.75rem] border border-ck-summary-line bg-ck-bg\"><img src=\"https://cdn.shop.in/p/1.jpg?w=200\" alt=\"\" loading=\"lazy\" class=\"size-full! object-cover\"/></div><span aria-hidden=\"true\" class=\"absolute -top-[0.4375rem] -right-[0.4375rem] flex h-5 min-w-5 items-center justify-center rounded-full bg-ck-muted text-[0.6875rem] font-semibold text-ck-bg\">1</span></div><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\"><p class=\"line-clamp-2 text-[0.8125rem] leading-snug font-medium lg:text-[0.875rem]\">Claw Aquila &quot;Pro&quot; &amp; pad</p><p class=\"flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ck-summary-muted\"><span>Black</span><span class=\"sr-only\">Qty 1</span></p></div><p class=\"shrink-0 text-[0.8125rem] font-medium tabular-nums lg:text-[0.875rem]\">₹2,499</p></li><li class=\"flex flex-wrap items-center gap-3 lg:gap-3.5\"><div class=\"relative size-13 shrink-0 lg:size-14\"><div class=\"absolute inset-0 overflow-hidden rounded-[0.75rem] border border-ck-summary-line bg-ck-bg\"><span aria-hidden=\"true\" class=\"flex size-full items-center justify-center text-[1.125rem] font-semibold text-ck-muted\">W</span></div><span aria-hidden=\"true\" class=\"absolute -top-[0.4375rem] -right-[0.4375rem] flex h-5 min-w-5 items-center justify-center rounded-full bg-ck-muted text-[0.6875rem] font-semibold text-ck-bg\">2</span></div><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\"><p class=\"line-clamp-2 text-[0.8125rem] leading-snug font-medium lg:text-[0.875rem]\">Wooting 60HE</p><p class=\"flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ck-summary-muted\"><span class=\"sr-only\">Qty 2</span></p></div><p class=\"shrink-0 text-[0.8125rem] font-medium tabular-nums lg:text-[0.875rem]\">₹2,999</p></li></ul><dl class=\"flex flex-col gap-3 border-t border-ck-summary-line pt-6\"><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Subtotal</dt><dd class=\"shrink-0 text-right tabular-nums\">₹5,498</dd></div><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">NEWYEAR10</dt><dd class=\"shrink-0 text-right tabular-nums\">−₹500</dd></div><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Standard</dt><dd class=\"shrink-0 text-right tabular-nums\">Free</dd></div><div class=\"mt-2! border-t border-ck-summary-line pt-4\"><div class=\"flex items-baseline justify-between gap-4 text-[0.9375rem] font-semibold\"><dt class=\"\"><span class=\"flex flex-col gap-0.5\">Total<span class=\"text-[0.75rem] font-normal text-ck-summary-muted\">Includes ₹762.41 GST</span></span></dt><dd class=\"shrink-0 text-right tabular-nums\"><span class=\"text-[1.5rem] tracking-[-0.02em]\">₹4,998</span></dd></div></div></dl></section></div></div></div></div></div></div></aside><div class=\"flex min-w-0 flex-col gap-3 sm:gap-4 lg:col-start-1 lg:row-start-1\"><div class=\"flex flex-col gap-6 max-lg:pt-2\"><div class=\"flex flex-col gap-3.5 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_140ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_140ms_both]\"><div class=\"flex items-center gap-3.5\"><span aria-hidden=\"true\" class=\"flex size-11 shrink-0 items-center justify-center rounded-full motion-safe:animate-[ck-settle_200ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] bg-ck-success-soft text-ck-success\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"size-5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\" pathLength=\"1\" stroke-dasharray=\"1\" class=\"motion-safe:animate-[ck-draw_260ms_var(--ease-out)_140ms_both]\"></path></svg></span><h1 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.375rem]! font-bold! text-balance sm:text-[1.875rem]!\">Your order is confirmed</h1></div><p class=\"text-[0.9375rem] leading-[1.375rem] text-pretty text-ck-muted\">A confirmation is on its way to asha@shop.in.</p></div><div class=\"flex flex-col gap-6 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_190ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_190ms_both]\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex h-15 items-center justify-between gap-4 px-4\"><span class=\"text-[0.875rem] leading-5 text-ck-muted\">Order number</span><span class=\"text-[1.25rem] leading-6 font-bold text-ck-ink tabular-nums\">#2441</span></div></div><div class=\"motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><section class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex flex-col gap-4 p-5\"><div class=\"flex items-start gap-3.5\"><span class=\"grid size-11 shrink-0 place-items-center rounded-full bg-ck-soft text-ck-ink\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-[1.375rem]\"><path d=\"M3 7h11v9H3zM14 10h4l3 3v3h-7\"></path><circle cx=\"7\" cy=\"17.5\" r=\"1.75\"></circle><circle cx=\"17\" cy=\"17.5\" r=\"1.75\"></circle></svg></span><div class=\"flex min-w-0 flex-col gap-0.5\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]! leading-[1.5625rem]!\">Arriving Mon, 4 Jan - Wed, 6 Jan</h2><p class=\"text-[0.875rem] leading-5 text-pretty text-ck-muted\">Standard. We will send tracking once it ships.</p></div></div><span class=\"h-px bg-ck-line\"></span><p class=\"flex items-start gap-2.5 text-[0.875rem] leading-5 text-ck-muted\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 mt-0.5 size-4 shrink-0\"><path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle></svg><span class=\"min-w-0 [overflow-wrap:anywhere]\">Asha Rao, 12 MG Road, Flat 4B, Bengaluru, 560001</span></p><ol aria-label=\"Order progress\" class=\"m-0! flex items-center gap-2 p-0!\"><li aria-current=\"step\" class=\"flex shrink-0 items-center gap-1.5\"><span class=\"grid size-4 place-items-center rounded-full bg-ck-success text-ck-bg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-2.5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"></path></svg></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-semibold text-ck-ink\">Confirmed</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"size-4 rounded-full border-[0.09375rem] border-ck-line-strong\"></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-faint\">Packed</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"size-4 rounded-full border-[0.09375rem] border-ck-line-strong\"></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-faint\">Shipped</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"size-4 rounded-full border-[0.09375rem] border-ck-line-strong\"></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-faint\">Delivered</span></li></ol></section></div><section aria-labelledby=\"order-details-heading\" class=\"flex flex-col gap-5 rounded-[calc(var(--ck-radius)*1.6)] bg-ck-bg p-5 [box-shadow:var(--ck-card-shadow)] sm:p-6 dark:[box-shadow:0_0_0_1px_var(--ck-line)] motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><h2 id=\"order-details-heading\" class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]!\">Order details</h2><dl class=\"grid gap-x-6 gap-y-5 text-[0.875rem] sm:grid-cols-2\"><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Contact</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">asha@shop.in</dd><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">+919876543210</dd></div><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Payment</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">Online payment · ₹4,998 paid</dd></div></dl></section><div class=\"flex flex-col-reverse gap-3 sm:flex-row motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><a href=\"/\" class=\"inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! border! border-ck-line! bg-ck-field! px-4 text-[0.9375rem]! font-medium! text-ck-ink! no-underline outline-none transition-colors duration-150 hover:bg-ck-soft! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none h-13! no-underline\">Continue shopping</a><a href=\"/account/orders/2441\" class=\"inline-flex h-13 w-full items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! bg-ck-button! px-6 text-[0.9375rem]! font-semibold! tracking-normal! text-ck-button-ink! [box-shadow:0_1px_2px_rgb(0_0_0/0.3),inset_0_1px_0_rgb(255_255_255/0.2)] outline-none touch-manipulation transition-[filter,scale,box-shadow] duration-(--duration-press) ease-out hover:brightness-[1.08] active:scale-(--motion-press-scale) focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:brightness-100 disabled:active:scale-100 min-w-0 flex-1 no-underline\">Track order<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-[1.125rem] -rotate-90\"><path d=\"M6 9l6 6 6-6\"></path></svg></a></div></div></div></div><nav aria-label=\"Policies\" class=\"mx-auto! flex w-full max-w-[70rem] flex-wrap gap-x-5 gap-y-2 px-4 py-5 text-[0.75rem] text-ck-faint sm:px-6 xl:px-0 pb-5\"><span>© <!-- -->Waimers &amp; Co</span></nav></div>"
+ },
+ {
+  "name": "cod-pending-verification",
+  "order": {
+   "id": "o-1",
+   "number": 2442,
+   "draftNumber": null,
+   "status": "open",
+   "draftSource": null,
+   "draftExpiredAt": null,
+   "paymentMethod": "cod",
+   "paymentStatus": "pending",
+   "fulfillmentStatus": "unfulfilled",
+   "checkoutPaidAt": null,
+   "deliveredAt": null,
+   "email": null,
+   "phone": "+919876543210",
+   "subtotalPaise": 499800,
+   "discountPaise": 0,
+   "discountCode": null,
+   "discountLabel": null,
+   "shippingPaise": 0,
+   "shippingRateName": null,
+   "paymentAdjustmentPaise": 4900,
+   "paymentAdjustmentLabel": null,
+   "taxPaise": 0,
+   "totalPaise": 504700,
+   "isTest": false
+  },
+  "lines": [
+   {
+    "id": "l-1",
+    "title": "Claw Aquila \"Pro\" & pad",
+    "variantTitle": "Black",
+    "variantId": "v-1",
+    "quantity": 2,
+    "unitPricePaise": 249900,
+    "preorder": false,
+    "preorderNote": null,
+    "giftCard": false
+   }
+  ],
+  "payments": [
+   {
+    "id": "p-1",
+    "provider": "cod",
+    "status": "pending",
+    "purpose": "order",
+    "attempt": 1,
+    "amountPaise": 504700,
+    "checkoutSession": null,
+    "error": null,
+    "providerPaymentId": null
+   }
+  ],
+  "cards": [],
+  "images": {},
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": null,
+   "logoDarkUrl": null,
+   "contactPhone": "98765 43210"
+  },
+  "shipTo": {
+   "name": "Asha Rao",
+   "line1": "12 MG Road",
+   "line2": null,
+   "city": "Bengaluru",
+   "stateCode": "KA",
+   "pincode": "560001",
+   "country": "IN",
+   "phone": "+919876543210"
+  },
+  "shipment": null,
+  "parcels": [
+   {
+    "id": "f-1",
+    "position": 1,
+    "status": "open",
+    "needsTransfer": false,
+    "locationId": "loc-1",
+    "locationName": "Main warehouse",
+    "city": "New Delhi",
+    "stateCode": "DL",
+    "stateName": "Delhi",
+    "gstin": null,
+    "totalPaise": null,
+    "deliveryEstimate": null,
+    "lines": [
+     {
+      "orderLineId": "l-1",
+      "title": "Claw Aquila \"Pro\" & pad",
+      "variantTitle": "Black",
+      "quantity": 1,
+      "fulfilledQuantity": 0
+     }
+    ]
+   }
+  ],
+  "owned": false,
+  "html": "<div class=\"ck flex min-h-dvh flex-col bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><header class=\"border-b border-ck-line bg-ck-canvas\"><div class=\"mx-auto! flex min-h-14 w-full max-w-[70rem] items-center justify-between gap-4 px-4 sm:px-6 lg:h-18 xl:px-0 [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Continue shopping\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><span class=\"truncate text-[1.125rem] font-semibold tracking-[-0.02em] sm:text-[1.25rem]\">Waimers &amp; Co</span><span class=\"sr-only\">, <!-- -->Continue shopping</span></a><div class=\"flex shrink-0 items-center gap-4 sm:gap-5\"><a href=\"https://wa.me/919876543210\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"Need help? WhatsApp us\" class=\"inline-flex min-h-11 items-center gap-1.5 rounded-ck text-[0.8125rem] font-medium text-ck-muted! no-underline outline-none transition-colors duration-150 hover:text-ck-ink! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 text-ck-success\"><path fill=\"currentColor\" stroke=\"none\" d=\"M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z\"></path></svg><span class=\"sm:hidden\">Help</span><span class=\"hidden sm:inline\">Need help? WhatsApp us</span></a><a href=\"/\" class=\"-my-2! flex min-h-11 items-center text-ck-muted! no-underline outline-none transition-colors duration-150 hover:text-ck-ink! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none\">Continue shopping</a></div></div></header><div class=\"mx-auto! grid w-full max-w-[70rem] flex-1 content-start gap-3 px-3 pt-3 sm:px-6 sm:pt-6 lg:grid-cols-[minmax(0,41.25rem)_24.75rem] xl:px-0 pb-8 lg:gap-12 lg:pt-10 lg:pb-14\"><aside class=\"lg:col-start-2 lg:row-start-1 lg:self-start lg:sticky lg:top-6\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] relative isolate overflow-hidden bg-ck-summary! bg-[image:var(--ck-summary-image)] bg-cover bg-center text-ck-summary-ink [box-shadow:var(--ck-card-shadow)]! lg:rounded-[calc(var(--ck-radius)*1.6)] lg:p-5\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-0 -z-10\"><div class=\"absolute -top-[5.625rem] -left-[3.75rem] h-[16.25rem] w-[26.25rem] rounded-full bg-ck-glass-blob opacity-90 blur-[3.75rem]\"></div><div class=\"absolute -right-[3.75rem] -bottom-[5rem] h-[13.75rem] w-[22.5rem] rounded-full bg-ck-glass-blob opacity-60 blur-[3.75rem]\"></div><div class=\"absolute top-[7.5rem] left-[45%] h-[10rem] w-[16.25rem] rounded-full bg-ck-glass-blob opacity-35 blur-[3.75rem]\"></div><div class=\"absolute -top-[2.5rem] -left-[7.5rem] h-[4.375rem] w-[56.25rem] -rotate-14 bg-ck-glass-streak opacity-90 blur-[2.25rem]\"></div><div class=\"absolute inset-0 bg-ck-glass-fill\"></div></div><div class=\"flex flex-col\"><button type=\"button\" aria-expanded=\"false\" aria-controls=\"_R_9a_\" class=\"flex min-h-12 w-full items-center justify-between gap-3 rounded-[inherit] border-0! bg-transparent! px-4 py-3.5 text-left text-ck-summary-ink! outline-none focus-visible:[box-shadow:inset_0_0_0_3px_var(--ck-ring)] lg:hidden\"><span class=\"flex items-center gap-2 text-[0.8125rem] font-semibold\">Show order summary<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-3.5 transition-[rotate] duration-200 ease-out motion-reduce:transition-none \"><path d=\"M6 9l6 6 6-6\"></path></svg></span><span class=\"text-[1.0625rem] font-semibold tracking-[-0.015em] tabular-nums\">₹5,047</span></button><div id=\"_R_9a_\" inert=\"\" class=\"grid transition-[grid-template-rows] duration-250 ease-out motion-reduce:transition-none lg:grid-rows-[1fr] grid-rows-[0fr]\"><div class=\"min-h-0 overflow-hidden lg:overflow-visible\"><div class=\"border-t border-ck-summary-line px-4 pt-3.5 pb-4 lg:border-0 lg:p-0\"><div class=\"flex flex-col gap-6\"><div class=\"hidden items-baseline justify-between gap-4 lg:flex\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.125rem]!\">Order summary</h2><p class=\"text-[0.8125rem] text-ck-summary-muted\">2 items</p></div><section aria-label=\"Order summary\" class=\"flex flex-col gap-7\"><ul class=\"flex flex-col gap-5\"><li class=\"flex flex-wrap items-center gap-3 lg:gap-3.5\"><div class=\"relative size-13 shrink-0 lg:size-14\"><div class=\"absolute inset-0 overflow-hidden rounded-[0.75rem] border border-ck-summary-line bg-ck-bg\"><span aria-hidden=\"true\" class=\"flex size-full items-center justify-center text-[1.125rem] font-semibold text-ck-muted\">C</span></div><span aria-hidden=\"true\" class=\"absolute -top-[0.4375rem] -right-[0.4375rem] flex h-5 min-w-5 items-center justify-center rounded-full bg-ck-muted text-[0.6875rem] font-semibold text-ck-bg\">2</span></div><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\"><p class=\"line-clamp-2 text-[0.8125rem] leading-snug font-medium lg:text-[0.875rem]\">Claw Aquila &quot;Pro&quot; &amp; pad</p><p class=\"flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ck-summary-muted\"><span>Black</span><span class=\"sr-only\">Qty 2</span></p></div><p class=\"shrink-0 text-[0.8125rem] font-medium tabular-nums lg:text-[0.875rem]\">₹4,998</p></li></ul><dl class=\"flex flex-col gap-3 border-t border-ck-summary-line pt-6\"><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Subtotal</dt><dd class=\"shrink-0 text-right tabular-nums\">₹4,998</dd></div><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Payment fee</dt><dd class=\"shrink-0 text-right tabular-nums\">+₹49</dd></div><div class=\"mt-2! border-t border-ck-summary-line pt-4\"><div class=\"flex items-baseline justify-between gap-4 text-[0.9375rem] font-semibold\"><dt class=\"\"><span class=\"flex flex-col gap-0.5\">Total</span></dt><dd class=\"shrink-0 text-right tabular-nums\"><span class=\"text-[1.5rem] tracking-[-0.02em]\">₹5,047</span></dd></div></div></dl></section></div></div></div></div></div></div></aside><div class=\"flex min-w-0 flex-col gap-3 sm:gap-4 lg:col-start-1 lg:row-start-1\"><div class=\"flex flex-col gap-6 max-lg:pt-2\"><div class=\"flex flex-col gap-3.5 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_140ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_140ms_both]\"><div class=\"flex items-center gap-3.5\"><span aria-hidden=\"true\" class=\"flex size-11 shrink-0 items-center justify-center rounded-full motion-safe:animate-[ck-settle_200ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] bg-ck-success-soft text-ck-success\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"size-5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\" pathLength=\"1\" stroke-dasharray=\"1\" class=\"motion-safe:animate-[ck-draw_260ms_var(--ease-out)_140ms_both]\"></path></svg></span><h1 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.375rem]! font-bold! text-balance sm:text-[1.875rem]!\">Your order is confirmed</h1></div><p class=\"text-[0.9375rem] leading-[1.375rem] text-pretty text-ck-muted\">Pay ₹5,047 in cash when it arrives.</p><p class=\"text-[0.9375rem] leading-[1.375rem] text-pretty text-ck-muted\">A confirmation is on its way to +919876543210.</p></div><div class=\"flex flex-col gap-6 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_190ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_190ms_both]\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex h-15 items-center justify-between gap-4 px-4\"><span class=\"text-[0.875rem] leading-5 text-ck-muted\">Order number</span><span class=\"text-[1.25rem] leading-6 font-bold text-ck-ink tabular-nums\">#2442</span></div></div><div class=\"motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><section class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex flex-col gap-4 p-5\"><div class=\"flex items-start gap-3.5\"><span class=\"grid size-11 shrink-0 place-items-center rounded-full bg-ck-soft text-ck-ink\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-[1.375rem]\"><path d=\"M3 7h11v9H3zM14 10h4l3 3v3h-7\"></path><circle cx=\"7\" cy=\"17.5\" r=\"1.75\"></circle><circle cx=\"17\" cy=\"17.5\" r=\"1.75\"></circle></svg></span><div class=\"flex min-w-0 flex-col gap-0.5\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]! leading-[1.5625rem]!\">We will get it to you soon</h2><p class=\"text-[0.875rem] leading-5 text-pretty text-ck-muted\">We will send tracking once it ships.</p></div></div><span class=\"h-px bg-ck-line\"></span><p class=\"flex items-start gap-2.5 text-[0.875rem] leading-5 text-ck-muted\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 mt-0.5 size-4 shrink-0\"><path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle></svg><span class=\"min-w-0 [overflow-wrap:anywhere]\">Asha Rao, 12 MG Road, Bengaluru, 560001</span></p><ol aria-label=\"Order progress\" class=\"m-0! flex items-center gap-2 p-0!\"><li aria-current=\"step\" class=\"flex shrink-0 items-center gap-1.5\"><span class=\"grid size-4 place-items-center rounded-full bg-ck-success text-ck-bg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-2.5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"></path></svg></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-semibold text-ck-ink\">Confirmed</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"size-4 rounded-full border-[0.09375rem] border-ck-line-strong\"></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-faint\">Packed</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"size-4 rounded-full border-[0.09375rem] border-ck-line-strong\"></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-faint\">Shipped</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"size-4 rounded-full border-[0.09375rem] border-ck-line-strong\"></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-faint\">Delivered</span></li></ol></section></div><section aria-labelledby=\"order-details-heading\" class=\"flex flex-col gap-5 rounded-[calc(var(--ck-radius)*1.6)] bg-ck-bg p-5 [box-shadow:var(--ck-card-shadow)] sm:p-6 dark:[box-shadow:0_0_0_1px_var(--ck-line)] motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><h2 id=\"order-details-heading\" class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]!\">Order details</h2><dl class=\"grid gap-x-6 gap-y-5 text-[0.875rem] sm:grid-cols-2\"><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Contact</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">+919876543210</dd></div><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Payment</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">Cash on delivery · ₹5,047 to pay</dd></div></dl></section><div class=\"flex flex-col-reverse gap-3 sm:flex-row motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><a href=\"/\" class=\"inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! border! border-ck-line! bg-ck-field! px-4 text-[0.9375rem]! font-medium! text-ck-ink! no-underline outline-none transition-colors duration-150 hover:bg-ck-soft! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none h-13! no-underline\">Continue shopping</a></div></div></div></div><nav aria-label=\"Policies\" class=\"mx-auto! flex w-full max-w-[70rem] flex-wrap gap-x-5 gap-y-2 px-4 py-5 text-[0.75rem] text-ck-faint sm:px-6 xl:px-0 pb-5\"><span>© <!-- -->Waimers &amp; Co</span></nav></div>"
+ },
+ {
+  "name": "preorder-shipped-two-parcels",
+  "order": {
+   "id": "o-1",
+   "number": 2443,
+   "draftNumber": null,
+   "status": "open",
+   "draftSource": null,
+   "draftExpiredAt": null,
+   "paymentMethod": "razorpay",
+   "paymentStatus": "paid",
+   "fulfillmentStatus": "partially_fulfilled",
+   "checkoutPaidAt": "2026-12-31T10:00:00.000Z",
+   "deliveredAt": null,
+   "email": "asha@shop.in",
+   "phone": "+919876543210",
+   "subtotalPaise": 499800,
+   "discountPaise": 0,
+   "discountCode": null,
+   "discountLabel": null,
+   "shippingPaise": 9900,
+   "shippingRateName": "Standard",
+   "paymentAdjustmentPaise": -2500,
+   "paymentAdjustmentLabel": "UPI discount",
+   "taxPaise": 76241,
+   "totalPaise": 509700,
+   "isTest": false
+  },
+  "lines": [
+   {
+    "id": "l-1",
+    "title": "Claw Aquila \"Pro\" & pad",
+    "variantTitle": "Black",
+    "variantId": "v-1",
+    "quantity": 1,
+    "unitPricePaise": 249900,
+    "preorder": false,
+    "preorderNote": null,
+    "giftCard": false
+   },
+   {
+    "id": "l-2",
+    "title": "Hitscan Hyperlight",
+    "variantTitle": "White / Large",
+    "variantId": "v-3",
+    "quantity": 1,
+    "unitPricePaise": 249900,
+    "preorder": true,
+    "preorderNote": "Ships in the week of 20 Jan.\nWe will tell you when it leaves.",
+    "giftCard": false
+   }
+  ],
+  "payments": [
+   {
+    "id": "p-1",
+    "provider": "razorpay",
+    "status": "captured",
+    "purpose": "order",
+    "attempt": 1,
+    "amountPaise": 509700,
+    "checkoutSession": null,
+    "error": null,
+    "providerPaymentId": null
+   }
+  ],
+  "cards": [],
+  "images": {
+   "v-1": "https://cdn.shop.in/p/1.jpg",
+   "v-3": "https://cdn.shop.in/p/3.jpg"
+  },
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png",
+   "logoDarkUrl": "https://cdn.shop.in/logo-dark.png",
+   "contactPhone": null
+  },
+  "shipTo": {
+   "name": "Asha Rao",
+   "line1": "12 MG Road",
+   "line2": "Flat 4B",
+   "city": "Bengaluru",
+   "stateCode": "KA",
+   "pincode": "560001",
+   "country": "IN",
+   "phone": "+919876543210"
+  },
+  "shipment": {
+   "status": "in_transit",
+   "trackingUrl": "https://track.example.in/AWB123?x=1&y=2"
+  },
+  "parcels": [
+   {
+    "id": "f-1",
+    "position": 1,
+    "status": "open",
+    "needsTransfer": false,
+    "locationId": "loc-1",
+    "locationName": "Main warehouse",
+    "city": "New Delhi",
+    "stateCode": "DL",
+    "stateName": "Delhi",
+    "gstin": null,
+    "totalPaise": null,
+    "deliveryEstimate": {
+     "earliest": "2027-01-04",
+     "latest": "2027-01-06"
+    },
+    "lines": [
+     {
+      "orderLineId": "l-1",
+      "title": "Claw Aquila \"Pro\" & pad",
+      "variantTitle": "Black",
+      "quantity": 1,
+      "fulfilledQuantity": 0
+     }
+    ]
+   },
+   {
+    "id": "f-2",
+    "position": 2,
+    "status": "on_hold",
+    "needsTransfer": false,
+    "locationId": "loc-2",
+    "locationName": "Mumbai hub",
+    "city": null,
+    "stateCode": "DL",
+    "stateName": null,
+    "gstin": null,
+    "totalPaise": null,
+    "deliveryEstimate": null,
+    "lines": [
+     {
+      "orderLineId": "l-2",
+      "title": "Hitscan Hyperlight",
+      "variantTitle": "White / Large",
+      "quantity": 1,
+      "fulfilledQuantity": 0
+     }
+    ]
+   }
+  ],
+  "owned": true,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo-dark.png\"/><div class=\"ck flex min-h-dvh flex-col bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><header class=\"border-b border-ck-line bg-ck-canvas\"><div class=\"mx-auto! flex min-h-14 w-full max-w-[70rem] items-center justify-between gap-4 px-4 sm:px-6 lg:h-18 xl:px-0 [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Continue shopping\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem] ck-logo-light\"/><img src=\"https://cdn.shop.in/logo-dark.png\" alt=\"Waimers &amp; Co\" class=\"ck-logo-dark h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Continue shopping</span></a><div class=\"flex shrink-0 items-center gap-4 sm:gap-5\"><a href=\"/\" class=\"-my-2! flex min-h-11 items-center text-ck-muted! no-underline outline-none transition-colors duration-150 hover:text-ck-ink! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none\">Continue shopping</a></div></div></header><div class=\"mx-auto! grid w-full max-w-[70rem] flex-1 content-start gap-3 px-3 pt-3 sm:px-6 sm:pt-6 lg:grid-cols-[minmax(0,41.25rem)_24.75rem] xl:px-0 pb-8 lg:gap-12 lg:pt-10 lg:pb-14\"><aside class=\"lg:col-start-2 lg:row-start-1 lg:self-start lg:sticky lg:top-6\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] relative isolate overflow-hidden bg-ck-summary! bg-[image:var(--ck-summary-image)] bg-cover bg-center text-ck-summary-ink [box-shadow:var(--ck-card-shadow)]! lg:rounded-[calc(var(--ck-radius)*1.6)] lg:p-5\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-0 -z-10\"><div class=\"absolute -top-[5.625rem] -left-[3.75rem] h-[16.25rem] w-[26.25rem] rounded-full bg-ck-glass-blob opacity-90 blur-[3.75rem]\"></div><div class=\"absolute -right-[3.75rem] -bottom-[5rem] h-[13.75rem] w-[22.5rem] rounded-full bg-ck-glass-blob opacity-60 blur-[3.75rem]\"></div><div class=\"absolute top-[7.5rem] left-[45%] h-[10rem] w-[16.25rem] rounded-full bg-ck-glass-blob opacity-35 blur-[3.75rem]\"></div><div class=\"absolute -top-[2.5rem] -left-[7.5rem] h-[4.375rem] w-[56.25rem] -rotate-14 bg-ck-glass-streak opacity-90 blur-[2.25rem]\"></div><div class=\"absolute inset-0 bg-ck-glass-fill\"></div></div><div class=\"flex flex-col\"><button type=\"button\" aria-expanded=\"false\" aria-controls=\"_R_9a_\" class=\"flex min-h-12 w-full items-center justify-between gap-3 rounded-[inherit] border-0! bg-transparent! px-4 py-3.5 text-left text-ck-summary-ink! outline-none focus-visible:[box-shadow:inset_0_0_0_3px_var(--ck-ring)] lg:hidden\"><span class=\"flex items-center gap-2 text-[0.8125rem] font-semibold\">Show order summary<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-3.5 transition-[rotate] duration-200 ease-out motion-reduce:transition-none \"><path d=\"M6 9l6 6 6-6\"></path></svg></span><span class=\"text-[1.0625rem] font-semibold tracking-[-0.015em] tabular-nums\">₹5,097</span></button><div id=\"_R_9a_\" inert=\"\" class=\"grid transition-[grid-template-rows] duration-250 ease-out motion-reduce:transition-none lg:grid-rows-[1fr] grid-rows-[0fr]\"><div class=\"min-h-0 overflow-hidden lg:overflow-visible\"><div class=\"border-t border-ck-summary-line px-4 pt-3.5 pb-4 lg:border-0 lg:p-0\"><div class=\"flex flex-col gap-6\"><div class=\"hidden items-baseline justify-between gap-4 lg:flex\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.125rem]!\">Order summary</h2><p class=\"text-[0.8125rem] text-ck-summary-muted\">2 items</p></div><section aria-label=\"Order summary\" class=\"flex flex-col gap-7\"><ul class=\"flex flex-col gap-5\"><li class=\"flex flex-wrap items-center gap-3 lg:gap-3.5\"><div class=\"relative size-13 shrink-0 lg:size-14\"><div class=\"absolute inset-0 overflow-hidden rounded-[0.75rem] border border-ck-summary-line bg-ck-bg\"><img src=\"https://cdn.shop.in/p/1.jpg\" alt=\"\" loading=\"lazy\" class=\"size-full! object-cover\"/></div><span aria-hidden=\"true\" class=\"absolute -top-[0.4375rem] -right-[0.4375rem] flex h-5 min-w-5 items-center justify-center rounded-full bg-ck-muted text-[0.6875rem] font-semibold text-ck-bg\">1</span></div><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\"><p class=\"line-clamp-2 text-[0.8125rem] leading-snug font-medium lg:text-[0.875rem]\">Claw Aquila &quot;Pro&quot; &amp; pad</p><p class=\"flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ck-summary-muted\"><span>Black</span><span class=\"sr-only\">Qty 1</span></p></div><p class=\"shrink-0 text-[0.8125rem] font-medium tabular-nums lg:text-[0.875rem]\">₹2,499</p></li><li class=\"flex flex-wrap items-center gap-3 lg:gap-3.5\"><div class=\"relative size-13 shrink-0 lg:size-14\"><div class=\"absolute inset-0 overflow-hidden rounded-[0.75rem] border border-ck-summary-line bg-ck-bg\"><img src=\"https://cdn.shop.in/p/3.jpg\" alt=\"\" loading=\"lazy\" class=\"size-full! object-cover\"/></div><span aria-hidden=\"true\" class=\"absolute -top-[0.4375rem] -right-[0.4375rem] flex h-5 min-w-5 items-center justify-center rounded-full bg-ck-muted text-[0.6875rem] font-semibold text-ck-bg\">1</span></div><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\"><p class=\"line-clamp-2 text-[0.8125rem] leading-snug font-medium lg:text-[0.875rem]\">Hitscan Hyperlight</p><p class=\"flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ck-summary-muted\"><span>White / Large</span><span class=\"sr-only\">Qty 1</span><span class=\"rounded-full border border-ck-summary-line px-2 text-[0.75rem] leading-[1.25rem] font-medium\">Pre-order</span></p></div><p class=\"shrink-0 text-[0.8125rem] font-medium tabular-nums lg:text-[0.875rem]\">₹2,499</p><p class=\"basis-full text-[0.75rem] leading-snug whitespace-pre-line text-ck-summary-muted\">Ships in the week of 20 Jan.\nWe will tell you when it leaves.</p></li></ul><dl class=\"flex flex-col gap-3 border-t border-ck-summary-line pt-6\"><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Subtotal</dt><dd class=\"shrink-0 text-right tabular-nums\">₹4,998</dd></div><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Standard</dt><dd class=\"shrink-0 text-right tabular-nums\">₹99</dd></div><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">UPI discount</dt><dd class=\"shrink-0 text-right tabular-nums\">−₹25</dd></div><div class=\"mt-2! border-t border-ck-summary-line pt-4\"><div class=\"flex items-baseline justify-between gap-4 text-[0.9375rem] font-semibold\"><dt class=\"\"><span class=\"flex flex-col gap-0.5\">Total<span class=\"text-[0.75rem] font-normal text-ck-summary-muted\">Includes ₹762.41 GST</span></span></dt><dd class=\"shrink-0 text-right tabular-nums\"><span class=\"text-[1.5rem] tracking-[-0.02em]\">₹5,097</span></dd></div></div></dl></section></div></div></div></div></div></div></aside><div class=\"flex min-w-0 flex-col gap-3 sm:gap-4 lg:col-start-1 lg:row-start-1\"><div class=\"flex flex-col gap-6 max-lg:pt-2\"><div class=\"flex flex-col gap-3.5 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_140ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_140ms_both]\"><div class=\"flex items-center gap-3.5\"><span aria-hidden=\"true\" class=\"flex size-11 shrink-0 items-center justify-center rounded-full motion-safe:animate-[ck-settle_200ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] bg-ck-success-soft text-ck-success\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"size-5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\" pathLength=\"1\" stroke-dasharray=\"1\" class=\"motion-safe:animate-[ck-draw_260ms_var(--ease-out)_140ms_both]\"></path></svg></span><h1 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.375rem]! font-bold! text-balance sm:text-[1.875rem]!\">Your order is confirmed</h1></div><p class=\"text-[0.9375rem] leading-[1.375rem] text-pretty text-ck-muted\">A confirmation is on its way to asha@shop.in.</p></div><div class=\"flex flex-col gap-6 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_190ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_190ms_both]\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex h-15 items-center justify-between gap-4 px-4\"><span class=\"text-[0.875rem] leading-5 text-ck-muted\">Order number</span><span class=\"text-[1.25rem] leading-6 font-bold text-ck-ink tabular-nums\">#2443</span></div></div><div class=\"motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><section class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex flex-col gap-4 p-5\"><div class=\"flex items-start gap-3.5\"><span class=\"grid size-11 shrink-0 place-items-center rounded-full bg-ck-soft text-ck-ink\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-[1.375rem]\"><path d=\"M3 7h11v9H3zM14 10h4l3 3v3h-7\"></path><circle cx=\"7\" cy=\"17.5\" r=\"1.75\"></circle><circle cx=\"17\" cy=\"17.5\" r=\"1.75\"></circle></svg></span><div class=\"flex min-w-0 flex-col gap-0.5\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]! leading-[1.5625rem]!\">Arriving Mon, 4 Jan - Wed, 6 Jan</h2><p class=\"text-[0.875rem] leading-5 text-pretty text-ck-muted\">Standard. We will send tracking once it ships.</p></div></div><span class=\"h-px bg-ck-line\"></span><p class=\"flex items-start gap-2.5 text-[0.875rem] leading-5 text-ck-muted\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 mt-0.5 size-4 shrink-0\"><path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle></svg><span class=\"min-w-0 [overflow-wrap:anywhere]\">Asha Rao, 12 MG Road, Flat 4B, Bengaluru, 560001</span></p><ol aria-label=\"Order progress\" class=\"m-0! flex items-center gap-2 p-0!\"><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"grid size-4 place-items-center rounded-full bg-ck-success text-ck-bg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-2.5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"></path></svg></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-ink\">Confirmed</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"grid size-4 place-items-center rounded-full bg-ck-success text-ck-bg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-2.5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"></path></svg></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-ink\">Packed</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li aria-current=\"step\" class=\"flex shrink-0 items-center gap-1.5\"><span class=\"grid size-4 place-items-center rounded-full bg-ck-success text-ck-bg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-2.5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"></path></svg></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-semibold text-ck-ink\">Shipped</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"size-4 rounded-full border-[0.09375rem] border-ck-line-strong\"></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-faint\">Delivered</span></li></ol></section></div><section aria-labelledby=\"order-details-heading\" class=\"flex flex-col gap-5 rounded-[calc(var(--ck-radius)*1.6)] bg-ck-bg p-5 [box-shadow:var(--ck-card-shadow)] sm:p-6 dark:[box-shadow:0_0_0_1px_var(--ck-line)] motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><h2 id=\"order-details-heading\" class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]!\">Order details</h2><dl class=\"grid gap-x-6 gap-y-5 text-[0.875rem] sm:grid-cols-2\"><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Contact</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">asha@shop.in</dd><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">+919876543210</dd></div><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Payment</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">Online payment · ₹5,097 paid</dd></div></dl><section aria-label=\"Ships in 2 parcels\" class=\"flex flex-col gap-3 rounded-ck border border-ck-line bg-ck-field p-4\"><header class=\"flex flex-col gap-1\"><h3 class=\"flex items-center gap-2 text-[0.9375rem] font-semibold text-ck-ink\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4\"><path d=\"M3 7h11v9H3zM14 10h4l3 3v3h-7\"></path><circle cx=\"7\" cy=\"17.5\" r=\"1.75\"></circle><circle cx=\"17\" cy=\"17.5\" r=\"1.75\"></circle></svg>Ships in 2 parcels</h3><p class=\"text-[0.8125rem] text-ck-muted\">One order and one payment. Each parcel ships on its own, with its own invoice.</p></header><ol class=\"flex flex-col gap-3\"><li class=\"flex flex-col gap-1 border-t border-ck-line pt-3\"><p class=\"text-[0.875rem] text-ck-ink\"><span class=\"font-semibold\">Parcel 1</span> <span class=\"text-ck-muted\">from New Delhi, Delhi</span></p><ul class=\"flex flex-col gap-0.5 text-[0.875rem] text-ck-ink\"><li class=\"truncate\">1 × Claw Aquila &quot;Pro&quot; &amp; pad / Black</li></ul><p class=\"text-[0.8125rem] text-ck-muted\">Arrives Mon, 4 Jan - Wed, 6 Jan</p></li><li class=\"flex flex-col gap-1 border-t border-ck-line pt-3\"><p class=\"text-[0.875rem] text-ck-ink\"><span class=\"font-semibold\">Parcel 2</span> <span class=\"text-ck-muted\">from Mumbai hub</span></p><ul class=\"flex flex-col gap-0.5 text-[0.875rem] text-ck-ink\"><li class=\"truncate\">1 × Hitscan Hyperlight / White / Large</li></ul><p class=\"text-[0.8125rem] text-ck-muted\">Pre-order: ships when it arrives</p></li></ol></section></section><div class=\"flex flex-col-reverse gap-3 sm:flex-row motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><a href=\"/\" class=\"inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! border! border-ck-line! bg-ck-field! px-4 text-[0.9375rem]! font-medium! text-ck-ink! no-underline outline-none transition-colors duration-150 hover:bg-ck-soft! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none h-13! no-underline\">Continue shopping</a><a href=\"https://track.example.in/AWB123?x=1&amp;y=2\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"inline-flex h-13 w-full items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! bg-ck-button! px-6 text-[0.9375rem]! font-semibold! tracking-normal! text-ck-button-ink! [box-shadow:0_1px_2px_rgb(0_0_0/0.3),inset_0_1px_0_rgb(255_255_255/0.2)] outline-none touch-manipulation transition-[filter,scale,box-shadow] duration-(--duration-press) ease-out hover:brightness-[1.08] active:scale-(--motion-press-scale) focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:brightness-100 disabled:active:scale-100 min-w-0 flex-1 no-underline\">Track order<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-[1.125rem] -rotate-90\"><path d=\"M6 9l6 6 6-6\"></path></svg></a></div></div></div></div><nav aria-label=\"Policies\" class=\"mx-auto! flex w-full max-w-[70rem] flex-wrap gap-x-5 gap-y-2 px-4 py-5 text-[0.75rem] text-ck-faint sm:px-6 xl:px-0 pb-5\"><span>© <!-- -->Waimers &amp; Co</span></nav></div>"
+ },
+ {
+  "name": "partial-store-credit-and-gift-card",
+  "order": {
+   "id": "o-1",
+   "number": 2444,
+   "draftNumber": null,
+   "status": "open",
+   "draftSource": null,
+   "draftExpiredAt": null,
+   "paymentMethod": "razorpay",
+   "paymentStatus": "paid",
+   "fulfillmentStatus": "unfulfilled",
+   "checkoutPaidAt": "2026-12-31T10:00:00.000Z",
+   "deliveredAt": null,
+   "email": "asha@shop.in",
+   "phone": "+919876543210",
+   "subtotalPaise": 499800,
+   "discountPaise": 0,
+   "discountCode": null,
+   "discountLabel": null,
+   "shippingPaise": 0,
+   "shippingRateName": "Standard",
+   "paymentAdjustmentPaise": 0,
+   "paymentAdjustmentLabel": null,
+   "taxPaise": 76241,
+   "totalPaise": 499800,
+   "isTest": false
+  },
+  "lines": [
+   {
+    "id": "l-1",
+    "title": "Claw Aquila \"Pro\" & pad",
+    "variantTitle": "Black",
+    "variantId": "v-1",
+    "quantity": 2,
+    "unitPricePaise": 249900,
+    "preorder": false,
+    "preorderNote": null,
+    "giftCard": false
+   }
+  ],
+  "payments": [
+   {
+    "id": "p-sc",
+    "provider": "store_credit",
+    "status": "captured",
+    "purpose": "order",
+    "attempt": 1,
+    "amountPaise": 50000,
+    "checkoutSession": null,
+    "error": null,
+    "providerPaymentId": null
+   },
+   {
+    "id": "p-gc",
+    "provider": "gift_card",
+    "status": "captured",
+    "purpose": "order",
+    "attempt": 1,
+    "amountPaise": 100000,
+    "checkoutSession": null,
+    "error": null,
+    "providerPaymentId": "g-1"
+   },
+   {
+    "id": "p-old",
+    "provider": "razorpay",
+    "status": "failed",
+    "purpose": "order",
+    "attempt": 1,
+    "amountPaise": 349800,
+    "checkoutSession": null,
+    "error": null,
+    "providerPaymentId": null
+   },
+   {
+    "id": "p-new",
+    "provider": "razorpay",
+    "status": "captured",
+    "purpose": "order",
+    "attempt": 2,
+    "amountPaise": 349800,
+    "checkoutSession": null,
+    "error": null,
+    "providerPaymentId": null
+   },
+   {
+    "id": "p-sc-gone",
+    "provider": "store_credit",
+    "status": "cancelled",
+    "purpose": "order",
+    "attempt": 1,
+    "amountPaise": 7000,
+    "checkoutSession": null,
+    "error": null,
+    "providerPaymentId": null
+   }
+  ],
+  "cards": [
+   {
+    "id": "g-1",
+    "last": "Q7XZ"
+   }
+  ],
+  "images": {},
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "",
+   "logoUrl": "https://cdn.shop.in/logo.png",
+   "logoDarkUrl": null,
+   "contactPhone": "+44 20 7946 0958"
+  },
+  "shipTo": {
+   "name": "Asha Rao",
+   "line1": "12 MG Road",
+   "line2": "Flat 4B",
+   "city": "Bengaluru",
+   "stateCode": "KA",
+   "pincode": "560001",
+   "country": "IN",
+   "phone": "+919876543210"
+  },
+  "shipment": {
+   "status": "delivered",
+   "trackingUrl": null
+  },
+  "parcels": [
+   {
+    "id": "f-1",
+    "position": 1,
+    "status": "open",
+    "needsTransfer": false,
+    "locationId": "loc-1",
+    "locationName": "Main warehouse",
+    "city": "New Delhi",
+    "stateCode": "DL",
+    "stateName": "Delhi",
+    "gstin": null,
+    "totalPaise": null,
+    "deliveryEstimate": {
+     "earliest": "2027-01-04",
+     "latest": "2027-01-06"
+    },
+    "lines": [
+     {
+      "orderLineId": "l-1",
+      "title": "Claw Aquila \"Pro\" & pad",
+      "variantTitle": "Black",
+      "quantity": 1,
+      "fulfilledQuantity": 0
+     }
+    ]
+   }
+  ],
+  "owned": true,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png\"/><div class=\"ck flex min-h-dvh flex-col bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><header class=\"border-b border-ck-line bg-ck-canvas\"><div class=\"mx-auto! flex min-h-14 w-full max-w-[70rem] items-center justify-between gap-4 px-4 sm:px-6 lg:h-18 xl:px-0 [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Continue shopping\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png\" alt=\"\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Continue shopping</span></a><div class=\"flex shrink-0 items-center gap-4 sm:gap-5\"><a href=\"https://wa.me/442079460958\" target=\"_blank\" rel=\"noopener noreferrer\" aria-label=\"Need help? WhatsApp us\" class=\"inline-flex min-h-11 items-center gap-1.5 rounded-ck text-[0.8125rem] font-medium text-ck-muted! no-underline outline-none transition-colors duration-150 hover:text-ck-ink! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-4 text-ck-success\"><path fill=\"currentColor\" stroke=\"none\" d=\"M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z\"></path></svg><span class=\"sm:hidden\">Help</span><span class=\"hidden sm:inline\">Need help? WhatsApp us</span></a><a href=\"/\" class=\"-my-2! flex min-h-11 items-center text-ck-muted! no-underline outline-none transition-colors duration-150 hover:text-ck-ink! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none\">Continue shopping</a></div></div></header><div class=\"mx-auto! grid w-full max-w-[70rem] flex-1 content-start gap-3 px-3 pt-3 sm:px-6 sm:pt-6 lg:grid-cols-[minmax(0,41.25rem)_24.75rem] xl:px-0 pb-8 lg:gap-12 lg:pt-10 lg:pb-14\"><aside class=\"lg:col-start-2 lg:row-start-1 lg:self-start lg:sticky lg:top-6\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] relative isolate overflow-hidden bg-ck-summary! bg-[image:var(--ck-summary-image)] bg-cover bg-center text-ck-summary-ink [box-shadow:var(--ck-card-shadow)]! lg:rounded-[calc(var(--ck-radius)*1.6)] lg:p-5\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-0 -z-10\"><div class=\"absolute -top-[5.625rem] -left-[3.75rem] h-[16.25rem] w-[26.25rem] rounded-full bg-ck-glass-blob opacity-90 blur-[3.75rem]\"></div><div class=\"absolute -right-[3.75rem] -bottom-[5rem] h-[13.75rem] w-[22.5rem] rounded-full bg-ck-glass-blob opacity-60 blur-[3.75rem]\"></div><div class=\"absolute top-[7.5rem] left-[45%] h-[10rem] w-[16.25rem] rounded-full bg-ck-glass-blob opacity-35 blur-[3.75rem]\"></div><div class=\"absolute -top-[2.5rem] -left-[7.5rem] h-[4.375rem] w-[56.25rem] -rotate-14 bg-ck-glass-streak opacity-90 blur-[2.25rem]\"></div><div class=\"absolute inset-0 bg-ck-glass-fill\"></div></div><div class=\"flex flex-col\"><button type=\"button\" aria-expanded=\"false\" aria-controls=\"_R_9a_\" class=\"flex min-h-12 w-full items-center justify-between gap-3 rounded-[inherit] border-0! bg-transparent! px-4 py-3.5 text-left text-ck-summary-ink! outline-none focus-visible:[box-shadow:inset_0_0_0_3px_var(--ck-ring)] lg:hidden\"><span class=\"flex items-center gap-2 text-[0.8125rem] font-semibold\">Show order summary<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-3.5 transition-[rotate] duration-200 ease-out motion-reduce:transition-none \"><path d=\"M6 9l6 6 6-6\"></path></svg></span><span class=\"text-[1.0625rem] font-semibold tracking-[-0.015em] tabular-nums\">₹4,998</span></button><div id=\"_R_9a_\" inert=\"\" class=\"grid transition-[grid-template-rows] duration-250 ease-out motion-reduce:transition-none lg:grid-rows-[1fr] grid-rows-[0fr]\"><div class=\"min-h-0 overflow-hidden lg:overflow-visible\"><div class=\"border-t border-ck-summary-line px-4 pt-3.5 pb-4 lg:border-0 lg:p-0\"><div class=\"flex flex-col gap-6\"><div class=\"hidden items-baseline justify-between gap-4 lg:flex\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.125rem]!\">Order summary</h2><p class=\"text-[0.8125rem] text-ck-summary-muted\">2 items</p></div><section aria-label=\"Order summary\" class=\"flex flex-col gap-7\"><ul class=\"flex flex-col gap-5\"><li class=\"flex flex-wrap items-center gap-3 lg:gap-3.5\"><div class=\"relative size-13 shrink-0 lg:size-14\"><div class=\"absolute inset-0 overflow-hidden rounded-[0.75rem] border border-ck-summary-line bg-ck-bg\"><span aria-hidden=\"true\" class=\"flex size-full items-center justify-center text-[1.125rem] font-semibold text-ck-muted\">C</span></div><span aria-hidden=\"true\" class=\"absolute -top-[0.4375rem] -right-[0.4375rem] flex h-5 min-w-5 items-center justify-center rounded-full bg-ck-muted text-[0.6875rem] font-semibold text-ck-bg\">2</span></div><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\"><p class=\"line-clamp-2 text-[0.8125rem] leading-snug font-medium lg:text-[0.875rem]\">Claw Aquila &quot;Pro&quot; &amp; pad</p><p class=\"flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ck-summary-muted\"><span>Black</span><span class=\"sr-only\">Qty 2</span></p></div><p class=\"shrink-0 text-[0.8125rem] font-medium tabular-nums lg:text-[0.875rem]\">₹4,998</p></li></ul><dl class=\"flex flex-col gap-3 border-t border-ck-summary-line pt-6\"><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Subtotal</dt><dd class=\"shrink-0 text-right tabular-nums\">₹4,998</dd></div><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Standard</dt><dd class=\"shrink-0 text-right tabular-nums\">Free</dd></div><div class=\"mt-2! border-t border-ck-summary-line pt-4\"><div class=\"flex items-baseline justify-between gap-4 text-[0.9375rem] font-semibold\"><dt class=\"\"><span class=\"flex flex-col gap-0.5\">Total<span class=\"text-[0.75rem] font-normal text-ck-summary-muted\">Includes ₹762.41 GST</span></span></dt><dd class=\"shrink-0 text-right tabular-nums\"><span class=\"text-[1.5rem] tracking-[-0.02em]\">₹4,998</span></dd></div></div><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Gift card •••• Q7XZ</dt><dd class=\"shrink-0 text-right tabular-nums\">−₹1,000</dd></div><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Store credit</dt><dd class=\"shrink-0 text-right tabular-nums\">−₹500</dd></div></dl></section></div></div></div></div></div></div></aside><div class=\"flex min-w-0 flex-col gap-3 sm:gap-4 lg:col-start-1 lg:row-start-1\"><div class=\"flex flex-col gap-6 max-lg:pt-2\"><div class=\"flex flex-col gap-3.5 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_140ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_140ms_both]\"><div class=\"flex items-center gap-3.5\"><span aria-hidden=\"true\" class=\"flex size-11 shrink-0 items-center justify-center rounded-full motion-safe:animate-[ck-settle_200ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] bg-ck-success-soft text-ck-success\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"size-5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\" pathLength=\"1\" stroke-dasharray=\"1\" class=\"motion-safe:animate-[ck-draw_260ms_var(--ease-out)_140ms_both]\"></path></svg></span><h1 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.375rem]! font-bold! text-balance sm:text-[1.875rem]!\">Your order is confirmed</h1></div><p class=\"text-[0.9375rem] leading-[1.375rem] text-pretty text-ck-muted\">A confirmation is on its way to asha@shop.in.</p></div><div class=\"flex flex-col gap-6 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_190ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_190ms_both]\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex h-15 items-center justify-between gap-4 px-4\"><span class=\"text-[0.875rem] leading-5 text-ck-muted\">Order number</span><span class=\"text-[1.25rem] leading-6 font-bold text-ck-ink tabular-nums\">#2444</span></div></div><div class=\"motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><section class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex flex-col gap-4 p-5\"><div class=\"flex items-start gap-3.5\"><span class=\"grid size-11 shrink-0 place-items-center rounded-full bg-ck-soft text-ck-ink\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-[1.375rem]\"><path d=\"M3 7h11v9H3zM14 10h4l3 3v3h-7\"></path><circle cx=\"7\" cy=\"17.5\" r=\"1.75\"></circle><circle cx=\"17\" cy=\"17.5\" r=\"1.75\"></circle></svg></span><div class=\"flex min-w-0 flex-col gap-0.5\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]! leading-[1.5625rem]!\">We will get it to you soon</h2><p class=\"text-[0.875rem] leading-5 text-pretty text-ck-muted\">Standard. We will send tracking once it ships.</p></div></div><span class=\"h-px bg-ck-line\"></span><p class=\"flex items-start gap-2.5 text-[0.875rem] leading-5 text-ck-muted\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 mt-0.5 size-4 shrink-0\"><path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle></svg><span class=\"min-w-0 [overflow-wrap:anywhere]\">Asha Rao, 12 MG Road, Flat 4B, Bengaluru, 560001</span></p><ol aria-label=\"Order progress\" class=\"m-0! flex items-center gap-2 p-0!\"><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"grid size-4 place-items-center rounded-full bg-ck-success text-ck-bg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-2.5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"></path></svg></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-ink\">Confirmed</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"grid size-4 place-items-center rounded-full bg-ck-success text-ck-bg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-2.5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"></path></svg></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-ink\">Packed</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"grid size-4 place-items-center rounded-full bg-ck-success text-ck-bg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-2.5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"></path></svg></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-ink\">Shipped</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li aria-current=\"step\" class=\"flex shrink-0 items-center gap-1.5\"><span class=\"grid size-4 place-items-center rounded-full bg-ck-success text-ck-bg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-2.5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"></path></svg></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-semibold text-ck-ink\">Delivered</span></li></ol></section></div><section aria-labelledby=\"order-details-heading\" class=\"flex flex-col gap-5 rounded-[calc(var(--ck-radius)*1.6)] bg-ck-bg p-5 [box-shadow:var(--ck-card-shadow)] sm:p-6 dark:[box-shadow:0_0_0_1px_var(--ck-line)] motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><h2 id=\"order-details-heading\" class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]!\">Order details</h2><dl class=\"grid gap-x-6 gap-y-5 text-[0.875rem] sm:grid-cols-2\"><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Contact</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">asha@shop.in</dd><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">+919876543210</dd></div><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Payment</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">Online payment · ₹3,498 paid</dd><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">Gift card •••• Q7XZ · ₹1,000</dd><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">Store credit · ₹500</dd></div></dl></section><div class=\"flex flex-col-reverse gap-3 sm:flex-row motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><a href=\"/\" class=\"inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! border! border-ck-line! bg-ck-field! px-4 text-[0.9375rem]! font-medium! text-ck-ink! no-underline outline-none transition-colors duration-150 hover:bg-ck-soft! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none h-13! no-underline\">Continue shopping</a><a href=\"/account/orders/2444\" class=\"inline-flex h-13 w-full items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! bg-ck-button! px-6 text-[0.9375rem]! font-semibold! tracking-normal! text-ck-button-ink! [box-shadow:0_1px_2px_rgb(0_0_0/0.3),inset_0_1px_0_rgb(255_255_255/0.2)] outline-none touch-manipulation transition-[filter,scale,box-shadow] duration-(--duration-press) ease-out hover:brightness-[1.08] active:scale-(--motion-press-scale) focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:brightness-100 disabled:active:scale-100 min-w-0 flex-1 no-underline\">Track order<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-[1.125rem] -rotate-90\"><path d=\"M6 9l6 6 6-6\"></path></svg></a></div></div></div></div><nav aria-label=\"Policies\" class=\"mx-auto! flex w-full max-w-[70rem] flex-wrap gap-x-5 gap-y-2 px-4 py-5 text-[0.75rem] text-ck-faint sm:px-6 xl:px-0 pb-5\"><span>© </span></nav></div>"
+ },
+ {
+  "name": "signed-out-order-cookie",
+  "order": {
+   "id": "o-1",
+   "number": 2445,
+   "draftNumber": null,
+   "status": "open",
+   "draftSource": null,
+   "draftExpiredAt": null,
+   "paymentMethod": "razorpay",
+   "paymentStatus": "paid",
+   "fulfillmentStatus": "fulfilled",
+   "checkoutPaidAt": "2026-12-31T10:00:00.000Z",
+   "deliveredAt": null,
+   "email": "guest@shop.in",
+   "phone": "+919876543210",
+   "subtotalPaise": 499800,
+   "discountPaise": 0,
+   "discountCode": null,
+   "discountLabel": null,
+   "shippingPaise": 0,
+   "shippingRateName": "Standard",
+   "paymentAdjustmentPaise": 0,
+   "paymentAdjustmentLabel": null,
+   "taxPaise": 76241,
+   "totalPaise": 499800,
+   "isTest": false
+  },
+  "lines": [
+   {
+    "id": "l-1",
+    "title": "Claw Aquila \"Pro\" & pad",
+    "variantTitle": "Black",
+    "variantId": "v-1",
+    "quantity": 1,
+    "unitPricePaise": 249900,
+    "preorder": false,
+    "preorderNote": null,
+    "giftCard": false
+   }
+  ],
+  "payments": [
+   {
+    "id": "p-1",
+    "provider": "snapmint",
+    "status": "captured",
+    "purpose": "order",
+    "attempt": 1,
+    "amountPaise": 499800,
+    "checkoutSession": null,
+    "error": null,
+    "providerPaymentId": null
+   }
+  ],
+  "cards": [],
+  "images": {
+   "v-1": "https://cdn.shop.in/p/1.jpg"
+  },
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png",
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "shipTo": {
+   "name": "Asha Rao",
+   "line1": "12 MG Road",
+   "line2": "Flat 4B",
+   "city": "Bengaluru",
+   "stateCode": "KA",
+   "pincode": "560001",
+   "country": "IN",
+   "phone": "+919876543210"
+  },
+  "shipment": {
+   "status": "created",
+   "trackingUrl": null
+  },
+  "parcels": [],
+  "owned": false,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png\"/><div class=\"ck flex min-h-dvh flex-col bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><header class=\"border-b border-ck-line bg-ck-canvas\"><div class=\"mx-auto! flex min-h-14 w-full max-w-[70rem] items-center justify-between gap-4 px-4 sm:px-6 lg:h-18 xl:px-0 [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Continue shopping\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Continue shopping</span></a><div class=\"flex shrink-0 items-center gap-4 sm:gap-5\"><a href=\"/\" class=\"-my-2! flex min-h-11 items-center text-ck-muted! no-underline outline-none transition-colors duration-150 hover:text-ck-ink! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none\">Continue shopping</a></div></div></header><div class=\"mx-auto! grid w-full max-w-[70rem] flex-1 content-start gap-3 px-3 pt-3 sm:px-6 sm:pt-6 lg:grid-cols-[minmax(0,41.25rem)_24.75rem] xl:px-0 pb-8 lg:gap-12 lg:pt-10 lg:pb-14\"><aside class=\"lg:col-start-2 lg:row-start-1 lg:self-start lg:sticky lg:top-6\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] relative isolate overflow-hidden bg-ck-summary! bg-[image:var(--ck-summary-image)] bg-cover bg-center text-ck-summary-ink [box-shadow:var(--ck-card-shadow)]! lg:rounded-[calc(var(--ck-radius)*1.6)] lg:p-5\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-0 -z-10\"><div class=\"absolute -top-[5.625rem] -left-[3.75rem] h-[16.25rem] w-[26.25rem] rounded-full bg-ck-glass-blob opacity-90 blur-[3.75rem]\"></div><div class=\"absolute -right-[3.75rem] -bottom-[5rem] h-[13.75rem] w-[22.5rem] rounded-full bg-ck-glass-blob opacity-60 blur-[3.75rem]\"></div><div class=\"absolute top-[7.5rem] left-[45%] h-[10rem] w-[16.25rem] rounded-full bg-ck-glass-blob opacity-35 blur-[3.75rem]\"></div><div class=\"absolute -top-[2.5rem] -left-[7.5rem] h-[4.375rem] w-[56.25rem] -rotate-14 bg-ck-glass-streak opacity-90 blur-[2.25rem]\"></div><div class=\"absolute inset-0 bg-ck-glass-fill\"></div></div><div class=\"flex flex-col\"><button type=\"button\" aria-expanded=\"false\" aria-controls=\"_R_9a_\" class=\"flex min-h-12 w-full items-center justify-between gap-3 rounded-[inherit] border-0! bg-transparent! px-4 py-3.5 text-left text-ck-summary-ink! outline-none focus-visible:[box-shadow:inset_0_0_0_3px_var(--ck-ring)] lg:hidden\"><span class=\"flex items-center gap-2 text-[0.8125rem] font-semibold\">Show order summary<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-3.5 transition-[rotate] duration-200 ease-out motion-reduce:transition-none \"><path d=\"M6 9l6 6 6-6\"></path></svg></span><span class=\"text-[1.0625rem] font-semibold tracking-[-0.015em] tabular-nums\">₹4,998</span></button><div id=\"_R_9a_\" inert=\"\" class=\"grid transition-[grid-template-rows] duration-250 ease-out motion-reduce:transition-none lg:grid-rows-[1fr] grid-rows-[0fr]\"><div class=\"min-h-0 overflow-hidden lg:overflow-visible\"><div class=\"border-t border-ck-summary-line px-4 pt-3.5 pb-4 lg:border-0 lg:p-0\"><div class=\"flex flex-col gap-6\"><div class=\"hidden items-baseline justify-between gap-4 lg:flex\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.125rem]!\">Order summary</h2><p class=\"text-[0.8125rem] text-ck-summary-muted\">1 item</p></div><section aria-label=\"Order summary\" class=\"flex flex-col gap-7\"><ul class=\"flex flex-col gap-5\"><li class=\"flex flex-wrap items-center gap-3 lg:gap-3.5\"><div class=\"relative size-13 shrink-0 lg:size-14\"><div class=\"absolute inset-0 overflow-hidden rounded-[0.75rem] border border-ck-summary-line bg-ck-bg\"><img src=\"https://cdn.shop.in/p/1.jpg\" alt=\"\" loading=\"lazy\" class=\"size-full! object-cover\"/></div><span aria-hidden=\"true\" class=\"absolute -top-[0.4375rem] -right-[0.4375rem] flex h-5 min-w-5 items-center justify-center rounded-full bg-ck-muted text-[0.6875rem] font-semibold text-ck-bg\">1</span></div><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\"><p class=\"line-clamp-2 text-[0.8125rem] leading-snug font-medium lg:text-[0.875rem]\">Claw Aquila &quot;Pro&quot; &amp; pad</p><p class=\"flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ck-summary-muted\"><span>Black</span><span class=\"sr-only\">Qty 1</span></p></div><p class=\"shrink-0 text-[0.8125rem] font-medium tabular-nums lg:text-[0.875rem]\">₹2,499</p></li></ul><dl class=\"flex flex-col gap-3 border-t border-ck-summary-line pt-6\"><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Subtotal</dt><dd class=\"shrink-0 text-right tabular-nums\">₹4,998</dd></div><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Standard</dt><dd class=\"shrink-0 text-right tabular-nums\">Free</dd></div><div class=\"mt-2! border-t border-ck-summary-line pt-4\"><div class=\"flex items-baseline justify-between gap-4 text-[0.9375rem] font-semibold\"><dt class=\"\"><span class=\"flex flex-col gap-0.5\">Total<span class=\"text-[0.75rem] font-normal text-ck-summary-muted\">Includes ₹762.41 GST</span></span></dt><dd class=\"shrink-0 text-right tabular-nums\"><span class=\"text-[1.5rem] tracking-[-0.02em]\">₹4,998</span></dd></div></div></dl></section></div></div></div></div></div></div></aside><div class=\"flex min-w-0 flex-col gap-3 sm:gap-4 lg:col-start-1 lg:row-start-1\"><div class=\"flex flex-col gap-6 max-lg:pt-2\"><div class=\"flex flex-col gap-3.5 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_140ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_140ms_both]\"><div class=\"flex items-center gap-3.5\"><span aria-hidden=\"true\" class=\"flex size-11 shrink-0 items-center justify-center rounded-full motion-safe:animate-[ck-settle_200ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] bg-ck-success-soft text-ck-success\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"size-5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\" pathLength=\"1\" stroke-dasharray=\"1\" class=\"motion-safe:animate-[ck-draw_260ms_var(--ease-out)_140ms_both]\"></path></svg></span><h1 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.375rem]! font-bold! text-balance sm:text-[1.875rem]!\">Your order is confirmed</h1></div><p class=\"text-[0.9375rem] leading-[1.375rem] text-pretty text-ck-muted\">A confirmation is on its way to guest@shop.in.</p></div><div class=\"flex flex-col gap-6 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_190ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_190ms_both]\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex h-15 items-center justify-between gap-4 px-4\"><span class=\"text-[0.875rem] leading-5 text-ck-muted\">Order number</span><span class=\"text-[1.25rem] leading-6 font-bold text-ck-ink tabular-nums\">#2445</span></div></div><div class=\"motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><section class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex flex-col gap-4 p-5\"><div class=\"flex items-start gap-3.5\"><span class=\"grid size-11 shrink-0 place-items-center rounded-full bg-ck-soft text-ck-ink\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-[1.375rem]\"><path d=\"M3 7h11v9H3zM14 10h4l3 3v3h-7\"></path><circle cx=\"7\" cy=\"17.5\" r=\"1.75\"></circle><circle cx=\"17\" cy=\"17.5\" r=\"1.75\"></circle></svg></span><div class=\"flex min-w-0 flex-col gap-0.5\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]! leading-[1.5625rem]!\">We will get it to you soon</h2><p class=\"text-[0.875rem] leading-5 text-pretty text-ck-muted\">Standard. We will send tracking once it ships.</p></div></div><span class=\"h-px bg-ck-line\"></span><p class=\"flex items-start gap-2.5 text-[0.875rem] leading-5 text-ck-muted\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 mt-0.5 size-4 shrink-0\"><path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle></svg><span class=\"min-w-0 [overflow-wrap:anywhere]\">Asha Rao, 12 MG Road, Flat 4B, Bengaluru, 560001</span></p><ol aria-label=\"Order progress\" class=\"m-0! flex items-center gap-2 p-0!\"><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"grid size-4 place-items-center rounded-full bg-ck-success text-ck-bg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-2.5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"></path></svg></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-ink\">Confirmed</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li aria-current=\"step\" class=\"flex shrink-0 items-center gap-1.5\"><span class=\"grid size-4 place-items-center rounded-full bg-ck-success text-ck-bg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-2.5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"></path></svg></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-semibold text-ck-ink\">Packed</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"size-4 rounded-full border-[0.09375rem] border-ck-line-strong\"></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-faint\">Shipped</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"size-4 rounded-full border-[0.09375rem] border-ck-line-strong\"></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-faint\">Delivered</span></li></ol></section></div><section aria-labelledby=\"order-details-heading\" class=\"flex flex-col gap-5 rounded-[calc(var(--ck-radius)*1.6)] bg-ck-bg p-5 [box-shadow:var(--ck-card-shadow)] sm:p-6 dark:[box-shadow:0_0_0_1px_var(--ck-line)] motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><h2 id=\"order-details-heading\" class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]!\">Order details</h2><dl class=\"grid gap-x-6 gap-y-5 text-[0.875rem] sm:grid-cols-2\"><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Contact</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">guest@shop.in</dd><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">+919876543210</dd></div><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Payment</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">Online payment · ₹4,998 paid</dd></div></dl></section><div class=\"flex flex-col-reverse gap-3 sm:flex-row motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><a href=\"/\" class=\"inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! border! border-ck-line! bg-ck-field! px-4 text-[0.9375rem]! font-medium! text-ck-ink! no-underline outline-none transition-colors duration-150 hover:bg-ck-soft! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none h-13! no-underline\">Continue shopping</a></div></div></div></div><nav aria-label=\"Policies\" class=\"mx-auto! flex w-full max-w-[70rem] flex-wrap gap-x-5 gap-y-2 px-4 py-5 text-[0.75rem] text-ck-faint sm:px-6 xl:px-0 pb-5\"><span>© <!-- -->Waimers &amp; Co</span></nav></div>"
+ },
+ {
+  "name": "cancelled-details-in-full",
+  "order": {
+   "id": "o-1",
+   "number": 2446,
+   "draftNumber": null,
+   "status": "cancelled",
+   "draftSource": null,
+   "draftExpiredAt": null,
+   "paymentMethod": "razorpay",
+   "paymentStatus": "refunded",
+   "fulfillmentStatus": "unfulfilled",
+   "checkoutPaidAt": "2026-12-31T10:00:00.000Z",
+   "deliveredAt": null,
+   "email": "asha@shop.in",
+   "phone": "+919876543210",
+   "subtotalPaise": 499800,
+   "discountPaise": 0,
+   "discountCode": null,
+   "discountLabel": null,
+   "shippingPaise": 9900,
+   "shippingRateName": "Express",
+   "paymentAdjustmentPaise": 0,
+   "paymentAdjustmentLabel": null,
+   "taxPaise": 76241,
+   "totalPaise": 499800,
+   "isTest": false
+  },
+  "lines": [
+   {
+    "id": "l-1",
+    "title": "Claw Aquila \"Pro\" & pad",
+    "variantTitle": "Black",
+    "variantId": "v-1",
+    "quantity": 1,
+    "unitPricePaise": 249900,
+    "preorder": false,
+    "preorderNote": null,
+    "giftCard": false
+   }
+  ],
+  "payments": [
+   {
+    "id": "p-1",
+    "provider": "razorpay",
+    "status": "refunded",
+    "purpose": "order",
+    "attempt": 1,
+    "amountPaise": 499800,
+    "checkoutSession": null,
+    "error": null,
+    "providerPaymentId": null
+   }
+  ],
+  "cards": [],
+  "images": {},
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png",
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "shipTo": {
+   "name": "Asha Rao",
+   "line1": "12 MG Road",
+   "line2": "Flat 4B",
+   "city": "Bengaluru",
+   "stateCode": "ZZ",
+   "pincode": "560001",
+   "country": "IN",
+   "phone": "+919876543210"
+  },
+  "shipment": null,
+  "parcels": [
+   {
+    "id": "f-1",
+    "position": 1,
+    "status": "cancelled",
+    "needsTransfer": false,
+    "locationId": "loc-1",
+    "locationName": "Main warehouse",
+    "city": "New Delhi",
+    "stateCode": "DL",
+    "stateName": "Delhi",
+    "gstin": null,
+    "totalPaise": null,
+    "deliveryEstimate": {
+     "earliest": "2027-01-04",
+     "latest": "2027-01-06"
+    },
+    "lines": [
+     {
+      "orderLineId": "l-1",
+      "title": "Claw Aquila \"Pro\" & pad",
+      "variantTitle": "Black",
+      "quantity": 1,
+      "fulfilledQuantity": 0
+     }
+    ]
+   }
+  ],
+  "owned": true,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png\"/><div class=\"ck flex min-h-dvh flex-col bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><header class=\"border-b border-ck-line bg-ck-canvas\"><div class=\"mx-auto! flex min-h-14 w-full max-w-[70rem] items-center justify-between gap-4 px-4 sm:px-6 lg:h-18 xl:px-0 [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Continue shopping\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Continue shopping</span></a><div class=\"flex shrink-0 items-center gap-4 sm:gap-5\"><a href=\"/\" class=\"-my-2! flex min-h-11 items-center text-ck-muted! no-underline outline-none transition-colors duration-150 hover:text-ck-ink! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none\">Continue shopping</a></div></div></header><div class=\"mx-auto! grid w-full max-w-[70rem] flex-1 content-start gap-3 px-3 pt-3 sm:px-6 sm:pt-6 lg:grid-cols-[minmax(0,41.25rem)_24.75rem] xl:px-0 pb-8 lg:gap-12 lg:pt-10 lg:pb-14\"><aside class=\"lg:col-start-2 lg:row-start-1 lg:self-start lg:sticky lg:top-6\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] relative isolate overflow-hidden bg-ck-summary! bg-[image:var(--ck-summary-image)] bg-cover bg-center text-ck-summary-ink [box-shadow:var(--ck-card-shadow)]! lg:rounded-[calc(var(--ck-radius)*1.6)] lg:p-5\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-0 -z-10\"><div class=\"absolute -top-[5.625rem] -left-[3.75rem] h-[16.25rem] w-[26.25rem] rounded-full bg-ck-glass-blob opacity-90 blur-[3.75rem]\"></div><div class=\"absolute -right-[3.75rem] -bottom-[5rem] h-[13.75rem] w-[22.5rem] rounded-full bg-ck-glass-blob opacity-60 blur-[3.75rem]\"></div><div class=\"absolute top-[7.5rem] left-[45%] h-[10rem] w-[16.25rem] rounded-full bg-ck-glass-blob opacity-35 blur-[3.75rem]\"></div><div class=\"absolute -top-[2.5rem] -left-[7.5rem] h-[4.375rem] w-[56.25rem] -rotate-14 bg-ck-glass-streak opacity-90 blur-[2.25rem]\"></div><div class=\"absolute inset-0 bg-ck-glass-fill\"></div></div><div class=\"flex flex-col\"><button type=\"button\" aria-expanded=\"false\" aria-controls=\"_R_9a_\" class=\"flex min-h-12 w-full items-center justify-between gap-3 rounded-[inherit] border-0! bg-transparent! px-4 py-3.5 text-left text-ck-summary-ink! outline-none focus-visible:[box-shadow:inset_0_0_0_3px_var(--ck-ring)] lg:hidden\"><span class=\"flex items-center gap-2 text-[0.8125rem] font-semibold\">Show order summary<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-3.5 transition-[rotate] duration-200 ease-out motion-reduce:transition-none \"><path d=\"M6 9l6 6 6-6\"></path></svg></span><span class=\"text-[1.0625rem] font-semibold tracking-[-0.015em] tabular-nums\">₹4,998</span></button><div id=\"_R_9a_\" inert=\"\" class=\"grid transition-[grid-template-rows] duration-250 ease-out motion-reduce:transition-none lg:grid-rows-[1fr] grid-rows-[0fr]\"><div class=\"min-h-0 overflow-hidden lg:overflow-visible\"><div class=\"border-t border-ck-summary-line px-4 pt-3.5 pb-4 lg:border-0 lg:p-0\"><div class=\"flex flex-col gap-6\"><div class=\"hidden items-baseline justify-between gap-4 lg:flex\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.125rem]!\">Order summary</h2><p class=\"text-[0.8125rem] text-ck-summary-muted\">1 item</p></div><section aria-label=\"Order summary\" class=\"flex flex-col gap-7\"><ul class=\"flex flex-col gap-5\"><li class=\"flex flex-wrap items-center gap-3 lg:gap-3.5\"><div class=\"relative size-13 shrink-0 lg:size-14\"><div class=\"absolute inset-0 overflow-hidden rounded-[0.75rem] border border-ck-summary-line bg-ck-bg\"><span aria-hidden=\"true\" class=\"flex size-full items-center justify-center text-[1.125rem] font-semibold text-ck-muted\">C</span></div><span aria-hidden=\"true\" class=\"absolute -top-[0.4375rem] -right-[0.4375rem] flex h-5 min-w-5 items-center justify-center rounded-full bg-ck-muted text-[0.6875rem] font-semibold text-ck-bg\">1</span></div><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\"><p class=\"line-clamp-2 text-[0.8125rem] leading-snug font-medium lg:text-[0.875rem]\">Claw Aquila &quot;Pro&quot; &amp; pad</p><p class=\"flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ck-summary-muted\"><span>Black</span><span class=\"sr-only\">Qty 1</span></p></div><p class=\"shrink-0 text-[0.8125rem] font-medium tabular-nums lg:text-[0.875rem]\">₹2,499</p></li></ul><dl class=\"flex flex-col gap-3 border-t border-ck-summary-line pt-6\"><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Subtotal</dt><dd class=\"shrink-0 text-right tabular-nums\">₹4,998</dd></div><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Express</dt><dd class=\"shrink-0 text-right tabular-nums\">₹99</dd></div><div class=\"mt-2! border-t border-ck-summary-line pt-4\"><div class=\"flex items-baseline justify-between gap-4 text-[0.9375rem] font-semibold\"><dt class=\"\"><span class=\"flex flex-col gap-0.5\">Total<span class=\"text-[0.75rem] font-normal text-ck-summary-muted\">Includes ₹762.41 GST</span></span></dt><dd class=\"shrink-0 text-right tabular-nums\"><span class=\"text-[1.5rem] tracking-[-0.02em]\">₹4,998</span></dd></div></div></dl></section></div></div></div></div></div></div></aside><div class=\"flex min-w-0 flex-col gap-3 sm:gap-4 lg:col-start-1 lg:row-start-1\"><div class=\"flex flex-col gap-6 max-lg:pt-2\"><div class=\"flex flex-col gap-3.5 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_140ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_140ms_both]\"><div class=\"flex items-center gap-3.5\"><span aria-hidden=\"true\" class=\"flex size-11 shrink-0 items-center justify-center rounded-full motion-safe:animate-[ck-settle_200ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] bg-ck-success-soft text-ck-success\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"size-5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\" pathLength=\"1\" stroke-dasharray=\"1\" class=\"motion-safe:animate-[ck-draw_260ms_var(--ease-out)_140ms_both]\"></path></svg></span><h1 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.375rem]! font-bold! text-balance sm:text-[1.875rem]!\">This order was cancelled</h1></div></div><div class=\"flex flex-col gap-6 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_190ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_190ms_both]\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex h-15 items-center justify-between gap-4 px-4\"><span class=\"text-[0.875rem] leading-5 text-ck-muted\">Order number</span><span class=\"text-[1.25rem] leading-6 font-bold text-ck-ink tabular-nums\">#2446</span></div></div><section aria-labelledby=\"order-details-heading\" class=\"flex flex-col gap-5 rounded-[calc(var(--ck-radius)*1.6)] bg-ck-bg p-5 [box-shadow:var(--ck-card-shadow)] sm:p-6 dark:[box-shadow:0_0_0_1px_var(--ck-line)] motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><h2 id=\"order-details-heading\" class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]!\">Order details</h2><dl class=\"grid gap-x-6 gap-y-5 text-[0.875rem] sm:grid-cols-2\"><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Contact</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">asha@shop.in</dd><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">+919876543210</dd></div><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Payment</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">Online payment · ₹4,998 paid</dd></div><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Delivering to</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">Asha Rao</dd><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">12 MG Road, Flat 4B</dd><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">Bengaluru, ZZ 560001</dd></div><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Shipping</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">Express · ₹99</dd></div></dl></section><div class=\"flex flex-col-reverse gap-3 sm:flex-row motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><a href=\"/\" class=\"inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! border! border-ck-line! bg-ck-field! px-4 text-[0.9375rem]! font-medium! text-ck-ink! no-underline outline-none transition-colors duration-150 hover:bg-ck-soft! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none h-13! no-underline\">Continue shopping</a></div></div></div></div><nav aria-label=\"Policies\" class=\"mx-auto! flex w-full max-w-[70rem] flex-wrap gap-x-5 gap-y-2 px-4 py-5 text-[0.75rem] text-ck-faint sm:px-6 xl:px-0 pb-5\"><span>© <!-- -->Waimers &amp; Co</span></nav></div>"
+ },
+ {
+  "name": "gift-card-bought",
+  "order": {
+   "id": "o-1",
+   "number": 2447,
+   "draftNumber": null,
+   "status": "open",
+   "draftSource": null,
+   "draftExpiredAt": null,
+   "paymentMethod": "razorpay",
+   "paymentStatus": "paid",
+   "fulfillmentStatus": "unfulfilled",
+   "checkoutPaidAt": "2026-12-31T10:00:00.000Z",
+   "deliveredAt": null,
+   "email": "asha@shop.in",
+   "phone": "+919876543210",
+   "subtotalPaise": 499800,
+   "discountPaise": 0,
+   "discountCode": null,
+   "discountLabel": null,
+   "shippingPaise": 0,
+   "shippingRateName": null,
+   "paymentAdjustmentPaise": 0,
+   "paymentAdjustmentLabel": null,
+   "taxPaise": 0,
+   "totalPaise": 499800,
+   "isTest": false
+  },
+  "lines": [
+   {
+    "id": "l-1",
+    "title": "Gift card",
+    "variantTitle": "₹1,000",
+    "variantId": null,
+    "quantity": 1,
+    "unitPricePaise": 249900,
+    "preorder": false,
+    "preorderNote": null,
+    "giftCard": true
+   }
+  ],
+  "payments": [
+   {
+    "id": "p-1",
+    "provider": "razorpay",
+    "status": "captured",
+    "purpose": "order",
+    "attempt": 1,
+    "amountPaise": 499800,
+    "checkoutSession": null,
+    "error": null,
+    "providerPaymentId": null
+   }
+  ],
+  "cards": [],
+  "images": {},
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png",
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "shipTo": null,
+  "shipment": null,
+  "parcels": [],
+  "owned": false,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png\"/><div class=\"ck flex min-h-dvh flex-col bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><header class=\"border-b border-ck-line bg-ck-canvas\"><div class=\"mx-auto! flex min-h-14 w-full max-w-[70rem] items-center justify-between gap-4 px-4 sm:px-6 lg:h-18 xl:px-0 [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Continue shopping\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Continue shopping</span></a><div class=\"flex shrink-0 items-center gap-4 sm:gap-5\"><a href=\"/\" class=\"-my-2! flex min-h-11 items-center text-ck-muted! no-underline outline-none transition-colors duration-150 hover:text-ck-ink! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none\">Continue shopping</a></div></div></header><div class=\"mx-auto! grid w-full max-w-[70rem] flex-1 content-start gap-3 px-3 pt-3 sm:px-6 sm:pt-6 lg:grid-cols-[minmax(0,41.25rem)_24.75rem] xl:px-0 pb-8 lg:gap-12 lg:pt-10 lg:pb-14\"><aside class=\"lg:col-start-2 lg:row-start-1 lg:self-start lg:sticky lg:top-6\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] relative isolate overflow-hidden bg-ck-summary! bg-[image:var(--ck-summary-image)] bg-cover bg-center text-ck-summary-ink [box-shadow:var(--ck-card-shadow)]! lg:rounded-[calc(var(--ck-radius)*1.6)] lg:p-5\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-0 -z-10\"><div class=\"absolute -top-[5.625rem] -left-[3.75rem] h-[16.25rem] w-[26.25rem] rounded-full bg-ck-glass-blob opacity-90 blur-[3.75rem]\"></div><div class=\"absolute -right-[3.75rem] -bottom-[5rem] h-[13.75rem] w-[22.5rem] rounded-full bg-ck-glass-blob opacity-60 blur-[3.75rem]\"></div><div class=\"absolute top-[7.5rem] left-[45%] h-[10rem] w-[16.25rem] rounded-full bg-ck-glass-blob opacity-35 blur-[3.75rem]\"></div><div class=\"absolute -top-[2.5rem] -left-[7.5rem] h-[4.375rem] w-[56.25rem] -rotate-14 bg-ck-glass-streak opacity-90 blur-[2.25rem]\"></div><div class=\"absolute inset-0 bg-ck-glass-fill\"></div></div><div class=\"flex flex-col\"><button type=\"button\" aria-expanded=\"false\" aria-controls=\"_R_9a_\" class=\"flex min-h-12 w-full items-center justify-between gap-3 rounded-[inherit] border-0! bg-transparent! px-4 py-3.5 text-left text-ck-summary-ink! outline-none focus-visible:[box-shadow:inset_0_0_0_3px_var(--ck-ring)] lg:hidden\"><span class=\"flex items-center gap-2 text-[0.8125rem] font-semibold\">Show order summary<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-3.5 transition-[rotate] duration-200 ease-out motion-reduce:transition-none \"><path d=\"M6 9l6 6 6-6\"></path></svg></span><span class=\"text-[1.0625rem] font-semibold tracking-[-0.015em] tabular-nums\">₹4,998</span></button><div id=\"_R_9a_\" inert=\"\" class=\"grid transition-[grid-template-rows] duration-250 ease-out motion-reduce:transition-none lg:grid-rows-[1fr] grid-rows-[0fr]\"><div class=\"min-h-0 overflow-hidden lg:overflow-visible\"><div class=\"border-t border-ck-summary-line px-4 pt-3.5 pb-4 lg:border-0 lg:p-0\"><div class=\"flex flex-col gap-6\"><div class=\"hidden items-baseline justify-between gap-4 lg:flex\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.125rem]!\">Order summary</h2><p class=\"text-[0.8125rem] text-ck-summary-muted\">1 item</p></div><section aria-label=\"Order summary\" class=\"flex flex-col gap-7\"><ul class=\"flex flex-col gap-5\"><li class=\"flex flex-wrap items-center gap-3 lg:gap-3.5\"><div class=\"relative size-13 shrink-0 lg:size-14\"><div class=\"absolute inset-0 overflow-hidden rounded-[0.75rem] border border-ck-summary-line bg-ck-bg\"><span aria-hidden=\"true\" class=\"flex size-full items-center justify-center text-[1.125rem] font-semibold text-ck-muted\">G</span></div><span aria-hidden=\"true\" class=\"absolute -top-[0.4375rem] -right-[0.4375rem] flex h-5 min-w-5 items-center justify-center rounded-full bg-ck-muted text-[0.6875rem] font-semibold text-ck-bg\">1</span></div><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\"><p class=\"line-clamp-2 text-[0.8125rem] leading-snug font-medium lg:text-[0.875rem]\">Gift card</p><p class=\"flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ck-summary-muted\"><span>₹1,000</span><span class=\"sr-only\">Qty 1</span></p></div><p class=\"shrink-0 text-[0.8125rem] font-medium tabular-nums lg:text-[0.875rem]\">₹2,499</p></li></ul><dl class=\"flex flex-col gap-3 border-t border-ck-summary-line pt-6\"><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Subtotal</dt><dd class=\"shrink-0 text-right tabular-nums\">₹4,998</dd></div><div class=\"mt-2! border-t border-ck-summary-line pt-4\"><div class=\"flex items-baseline justify-between gap-4 text-[0.9375rem] font-semibold\"><dt class=\"\"><span class=\"flex flex-col gap-0.5\">Total</span></dt><dd class=\"shrink-0 text-right tabular-nums\"><span class=\"text-[1.5rem] tracking-[-0.02em]\">₹4,998</span></dd></div></div></dl></section></div></div></div></div></div></div></aside><div class=\"flex min-w-0 flex-col gap-3 sm:gap-4 lg:col-start-1 lg:row-start-1\"><div class=\"flex flex-col gap-6 max-lg:pt-2\"><div class=\"flex flex-col gap-3.5 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_140ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_140ms_both]\"><div class=\"flex items-center gap-3.5\"><span aria-hidden=\"true\" class=\"flex size-11 shrink-0 items-center justify-center rounded-full motion-safe:animate-[ck-settle_200ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] bg-ck-success-soft text-ck-success\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"size-5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\" pathLength=\"1\" stroke-dasharray=\"1\" class=\"motion-safe:animate-[ck-draw_260ms_var(--ease-out)_140ms_both]\"></path></svg></span><h1 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.375rem]! font-bold! text-balance sm:text-[1.875rem]!\">Your order is confirmed</h1></div><p class=\"text-[0.9375rem] leading-[1.375rem] text-pretty text-ck-muted\">Your gift card is on its way to asha@shop.in. It usually arrives within a few minutes.</p></div><div class=\"flex flex-col gap-6 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_190ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_190ms_both]\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex h-15 items-center justify-between gap-4 px-4\"><span class=\"text-[0.875rem] leading-5 text-ck-muted\">Order number</span><span class=\"text-[1.25rem] leading-6 font-bold text-ck-ink tabular-nums\">#2447</span></div></div><section aria-labelledby=\"order-details-heading\" class=\"flex flex-col gap-5 rounded-[calc(var(--ck-radius)*1.6)] bg-ck-bg p-5 [box-shadow:var(--ck-card-shadow)] sm:p-6 dark:[box-shadow:0_0_0_1px_var(--ck-line)] motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><h2 id=\"order-details-heading\" class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]!\">Order details</h2><dl class=\"grid gap-x-6 gap-y-5 text-[0.875rem] sm:grid-cols-2\"><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Contact</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">asha@shop.in</dd><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">+919876543210</dd></div><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Payment</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">Online payment · ₹4,998 paid</dd></div></dl></section><div class=\"flex flex-col-reverse gap-3 sm:flex-row motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><a href=\"/\" class=\"inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! border! border-ck-line! bg-ck-field! px-4 text-[0.9375rem]! font-medium! text-ck-ink! no-underline outline-none transition-colors duration-150 hover:bg-ck-soft! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none h-13! no-underline\">Continue shopping</a></div></div></div></div><nav aria-label=\"Policies\" class=\"mx-auto! flex w-full max-w-[70rem] flex-wrap gap-x-5 gap-y-2 px-4 py-5 text-[0.75rem] text-ck-faint sm:px-6 xl:px-0 pb-5\"><span>© <!-- -->Waimers &amp; Co</span></nav></div>"
+ },
+ {
+  "name": "all-store-credit",
+  "order": {
+   "id": "o-1",
+   "number": 2448,
+   "draftNumber": null,
+   "status": "open",
+   "draftSource": null,
+   "draftExpiredAt": null,
+   "paymentMethod": "store_credit",
+   "paymentStatus": "paid",
+   "fulfillmentStatus": "unfulfilled",
+   "checkoutPaidAt": "2026-12-31T10:00:00.000Z",
+   "deliveredAt": null,
+   "email": "asha@shop.in",
+   "phone": "+919876543210",
+   "subtotalPaise": 499800,
+   "discountPaise": 0,
+   "discountCode": null,
+   "discountLabel": null,
+   "shippingPaise": 0,
+   "shippingRateName": "Standard",
+   "paymentAdjustmentPaise": 0,
+   "paymentAdjustmentLabel": null,
+   "taxPaise": 76241,
+   "totalPaise": 499800,
+   "isTest": false
+  },
+  "lines": [
+   {
+    "id": "l-1",
+    "title": "Claw Aquila \"Pro\" & pad",
+    "variantTitle": "Black",
+    "variantId": "v-1",
+    "quantity": 1,
+    "unitPricePaise": 249900,
+    "preorder": false,
+    "preorderNote": null,
+    "giftCard": false
+   }
+  ],
+  "payments": [
+   {
+    "id": "p-1",
+    "provider": "store_credit",
+    "status": "pending",
+    "purpose": "order",
+    "attempt": 1,
+    "amountPaise": 499800,
+    "checkoutSession": null,
+    "error": null,
+    "providerPaymentId": null
+   }
+  ],
+  "cards": [],
+  "images": {},
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png",
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "shipTo": {
+   "name": "Asha Rao",
+   "line1": "12 MG Road",
+   "line2": "Flat 4B",
+   "city": "Bengaluru",
+   "stateCode": "KA",
+   "pincode": "560001",
+   "country": "IN",
+   "phone": "+919876543210"
+  },
+  "shipment": null,
+  "parcels": [
+   {
+    "id": "f-1",
+    "position": 1,
+    "status": "open",
+    "needsTransfer": false,
+    "locationId": "loc-1",
+    "locationName": "Main warehouse",
+    "city": "New Delhi",
+    "stateCode": "DL",
+    "stateName": "Delhi",
+    "gstin": null,
+    "totalPaise": null,
+    "deliveryEstimate": {
+     "earliest": "2027-01-04",
+     "latest": "2027-01-06"
+    },
+    "lines": [
+     {
+      "orderLineId": "l-1",
+      "title": "Claw Aquila \"Pro\" & pad",
+      "variantTitle": "Black",
+      "quantity": 1,
+      "fulfilledQuantity": 0
+     }
+    ]
+   }
+  ],
+  "owned": true,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png\"/><div class=\"ck flex min-h-dvh flex-col bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><header class=\"border-b border-ck-line bg-ck-canvas\"><div class=\"mx-auto! flex min-h-14 w-full max-w-[70rem] items-center justify-between gap-4 px-4 sm:px-6 lg:h-18 xl:px-0 [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Continue shopping\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Continue shopping</span></a><div class=\"flex shrink-0 items-center gap-4 sm:gap-5\"><a href=\"/\" class=\"-my-2! flex min-h-11 items-center text-ck-muted! no-underline outline-none transition-colors duration-150 hover:text-ck-ink! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none\">Continue shopping</a></div></div></header><div class=\"mx-auto! grid w-full max-w-[70rem] flex-1 content-start gap-3 px-3 pt-3 sm:px-6 sm:pt-6 lg:grid-cols-[minmax(0,41.25rem)_24.75rem] xl:px-0 pb-8 lg:gap-12 lg:pt-10 lg:pb-14\"><aside class=\"lg:col-start-2 lg:row-start-1 lg:self-start lg:sticky lg:top-6\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] relative isolate overflow-hidden bg-ck-summary! bg-[image:var(--ck-summary-image)] bg-cover bg-center text-ck-summary-ink [box-shadow:var(--ck-card-shadow)]! lg:rounded-[calc(var(--ck-radius)*1.6)] lg:p-5\"><div aria-hidden=\"true\" class=\"pointer-events-none absolute inset-0 -z-10\"><div class=\"absolute -top-[5.625rem] -left-[3.75rem] h-[16.25rem] w-[26.25rem] rounded-full bg-ck-glass-blob opacity-90 blur-[3.75rem]\"></div><div class=\"absolute -right-[3.75rem] -bottom-[5rem] h-[13.75rem] w-[22.5rem] rounded-full bg-ck-glass-blob opacity-60 blur-[3.75rem]\"></div><div class=\"absolute top-[7.5rem] left-[45%] h-[10rem] w-[16.25rem] rounded-full bg-ck-glass-blob opacity-35 blur-[3.75rem]\"></div><div class=\"absolute -top-[2.5rem] -left-[7.5rem] h-[4.375rem] w-[56.25rem] -rotate-14 bg-ck-glass-streak opacity-90 blur-[2.25rem]\"></div><div class=\"absolute inset-0 bg-ck-glass-fill\"></div></div><div class=\"flex flex-col\"><button type=\"button\" aria-expanded=\"false\" aria-controls=\"_R_9a_\" class=\"flex min-h-12 w-full items-center justify-between gap-3 rounded-[inherit] border-0! bg-transparent! px-4 py-3.5 text-left text-ck-summary-ink! outline-none focus-visible:[box-shadow:inset_0_0_0_3px_var(--ck-ring)] lg:hidden\"><span class=\"flex items-center gap-2 text-[0.8125rem] font-semibold\">Show order summary<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-3.5 transition-[rotate] duration-200 ease-out motion-reduce:transition-none \"><path d=\"M6 9l6 6 6-6\"></path></svg></span><span class=\"text-[1.0625rem] font-semibold tracking-[-0.015em] tabular-nums\">₹4,998</span></button><div id=\"_R_9a_\" inert=\"\" class=\"grid transition-[grid-template-rows] duration-250 ease-out motion-reduce:transition-none lg:grid-rows-[1fr] grid-rows-[0fr]\"><div class=\"min-h-0 overflow-hidden lg:overflow-visible\"><div class=\"border-t border-ck-summary-line px-4 pt-3.5 pb-4 lg:border-0 lg:p-0\"><div class=\"flex flex-col gap-6\"><div class=\"hidden items-baseline justify-between gap-4 lg:flex\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.125rem]!\">Order summary</h2><p class=\"text-[0.8125rem] text-ck-summary-muted\">1 item</p></div><section aria-label=\"Order summary\" class=\"flex flex-col gap-7\"><ul class=\"flex flex-col gap-5\"><li class=\"flex flex-wrap items-center gap-3 lg:gap-3.5\"><div class=\"relative size-13 shrink-0 lg:size-14\"><div class=\"absolute inset-0 overflow-hidden rounded-[0.75rem] border border-ck-summary-line bg-ck-bg\"><span aria-hidden=\"true\" class=\"flex size-full items-center justify-center text-[1.125rem] font-semibold text-ck-muted\">C</span></div><span aria-hidden=\"true\" class=\"absolute -top-[0.4375rem] -right-[0.4375rem] flex h-5 min-w-5 items-center justify-center rounded-full bg-ck-muted text-[0.6875rem] font-semibold text-ck-bg\">1</span></div><div class=\"flex min-w-0 flex-1 flex-col gap-0.5\"><p class=\"line-clamp-2 text-[0.8125rem] leading-snug font-medium lg:text-[0.875rem]\">Claw Aquila &quot;Pro&quot; &amp; pad</p><p class=\"flex flex-wrap items-center gap-x-2 text-[0.8125rem] text-ck-summary-muted\"><span>Black</span><span class=\"sr-only\">Qty 1</span></p></div><p class=\"shrink-0 text-[0.8125rem] font-medium tabular-nums lg:text-[0.875rem]\">₹2,499</p></li></ul><dl class=\"flex flex-col gap-3 border-t border-ck-summary-line pt-6\"><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Subtotal</dt><dd class=\"shrink-0 text-right tabular-nums\">₹4,998</dd></div><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Standard</dt><dd class=\"shrink-0 text-right tabular-nums\">Free</dd></div><div class=\"mt-2! border-t border-ck-summary-line pt-4\"><div class=\"flex items-baseline justify-between gap-4 text-[0.9375rem] font-semibold\"><dt class=\"\"><span class=\"flex flex-col gap-0.5\">Total<span class=\"text-[0.75rem] font-normal text-ck-summary-muted\">Includes ₹762.41 GST</span></span></dt><dd class=\"shrink-0 text-right tabular-nums\"><span class=\"text-[1.5rem] tracking-[-0.02em]\">₹4,998</span></dd></div></div><div class=\"flex items-baseline justify-between gap-4 text-[0.875rem]\"><dt class=\"text-ck-summary-muted\">Store credit</dt><dd class=\"shrink-0 text-right tabular-nums\">−₹4,998</dd></div></dl></section></div></div></div></div></div></div></aside><div class=\"flex min-w-0 flex-col gap-3 sm:gap-4 lg:col-start-1 lg:row-start-1\"><div class=\"flex flex-col gap-6 max-lg:pt-2\"><div class=\"flex flex-col gap-3.5 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_140ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_140ms_both]\"><div class=\"flex items-center gap-3.5\"><span aria-hidden=\"true\" class=\"flex size-11 shrink-0 items-center justify-center rounded-full motion-safe:animate-[ck-settle_200ms_var(--ease-out)_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_both] bg-ck-success-soft text-ck-success\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"size-5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\" pathLength=\"1\" stroke-dasharray=\"1\" class=\"motion-safe:animate-[ck-draw_260ms_var(--ease-out)_140ms_both]\"></path></svg></span><h1 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.375rem]! font-bold! text-balance sm:text-[1.875rem]!\">Your order is confirmed</h1></div><p class=\"text-[0.9375rem] leading-[1.375rem] text-pretty text-ck-muted\">A confirmation is on its way to asha@shop.in.</p></div><div class=\"flex flex-col gap-6 motion-safe:animate-[sf-rise_260ms_var(--ease-out)_190ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_190ms_both]\"><div class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex h-15 items-center justify-between gap-4 px-4\"><span class=\"text-[0.875rem] leading-5 text-ck-muted\">Order number</span><span class=\"text-[1.25rem] leading-6 font-bold text-ck-ink tabular-nums\">#2448</span></div></div><div class=\"motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><section class=\"rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [box-shadow:var(--ck-section-shadow)] flex flex-col gap-4 p-5\"><div class=\"flex items-start gap-3.5\"><span class=\"grid size-11 shrink-0 place-items-center rounded-full bg-ck-soft text-ck-ink\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-[1.375rem]\"><path d=\"M3 7h11v9H3zM14 10h4l3 3v3h-7\"></path><circle cx=\"7\" cy=\"17.5\" r=\"1.75\"></circle><circle cx=\"17\" cy=\"17.5\" r=\"1.75\"></circle></svg></span><div class=\"flex min-w-0 flex-col gap-0.5\"><h2 class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]! leading-[1.5625rem]!\">Arriving Mon, 4 Jan - Wed, 6 Jan</h2><p class=\"text-[0.875rem] leading-5 text-pretty text-ck-muted\">Standard. We will send tracking once it ships.</p></div></div><span class=\"h-px bg-ck-line\"></span><p class=\"flex items-start gap-2.5 text-[0.875rem] leading-5 text-ck-muted\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 mt-0.5 size-4 shrink-0\"><path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle></svg><span class=\"min-w-0 [overflow-wrap:anywhere]\">Asha Rao, 12 MG Road, Flat 4B, Bengaluru, 560001</span></p><ol aria-label=\"Order progress\" class=\"m-0! flex items-center gap-2 p-0!\"><li aria-current=\"step\" class=\"flex shrink-0 items-center gap-1.5\"><span class=\"grid size-4 place-items-center rounded-full bg-ck-success text-ck-bg\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-2.5\"><path d=\"M5 12.5l4.5 4.5L19 7.5\"></path></svg></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-semibold text-ck-ink\">Confirmed</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"size-4 rounded-full border-[0.09375rem] border-ck-line-strong\"></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-faint\">Packed</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"size-4 rounded-full border-[0.09375rem] border-ck-line-strong\"></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-faint\">Shipped</span></li><li aria-hidden=\"true\" class=\"h-0.5 min-w-2 flex-1 rounded-full bg-ck-line\"></li><li class=\"flex shrink-0 items-center gap-1.5\"><span class=\"size-4 rounded-full border-[0.09375rem] border-ck-line-strong\"></span><span class=\"text-[0.75rem] leading-[1.0625rem] font-medium max-sm:sr-only text-ck-faint\">Delivered</span></li></ol></section></div><section aria-labelledby=\"order-details-heading\" class=\"flex flex-col gap-5 rounded-[calc(var(--ck-radius)*1.6)] bg-ck-bg p-5 [box-shadow:var(--ck-card-shadow)] sm:p-6 dark:[box-shadow:0_0_0_1px_var(--ck-line)] motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><h2 id=\"order-details-heading\" class=\"font-ck! normal-case! tracking-normal! font-semibold! leading-snug! text-[1.0625rem]!\">Order details</h2><dl class=\"grid gap-x-6 gap-y-5 text-[0.875rem] sm:grid-cols-2\"><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Contact</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">asha@shop.in</dd><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">+919876543210</dd></div><div class=\"flex min-w-0 flex-col gap-1\"><dt class=\"text-[0.8125rem] text-ck-muted\">Payment</dt><dd class=\"text-ck-ink [overflow-wrap:anywhere]\">Store credit · ₹4,998</dd></div></dl></section><div class=\"flex flex-col-reverse gap-3 sm:flex-row motion-safe:animate-[sf-rise_260ms_var(--ease-out)_240ms_both] motion-reduce:animate-[sf-fade_200ms_var(--ease-out)_240ms_both]\"><a href=\"/\" class=\"inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! border! border-ck-line! bg-ck-field! px-4 text-[0.9375rem]! font-medium! text-ck-ink! no-underline outline-none transition-colors duration-150 hover:bg-ck-soft! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none h-13! no-underline\">Continue shopping</a><a href=\"/account/orders/2448\" class=\"inline-flex h-13 w-full items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! bg-ck-button! px-6 text-[0.9375rem]! font-semibold! tracking-normal! text-ck-button-ink! [box-shadow:0_1px_2px_rgb(0_0_0/0.3),inset_0_1px_0_rgb(255_255_255/0.2)] outline-none touch-manipulation transition-[filter,scale,box-shadow] duration-(--duration-press) ease-out hover:brightness-[1.08] active:scale-(--motion-press-scale) focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:brightness-100 disabled:active:scale-100 min-w-0 flex-1 no-underline\">Track order<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 size-[1.125rem] -rotate-90\"><path d=\"M6 9l6 6 6-6\"></path></svg></a></div></div></div></div><nav aria-label=\"Policies\" class=\"mx-auto! flex w-full max-w-[70rem] flex-wrap gap-x-5 gap-y-2 px-4 py-5 text-[0.75rem] text-ck-faint sm:px-6 xl:px-0 pb-5\"><span>© <!-- -->Waimers &amp; Co</span></nav></div>"
+ }
+]

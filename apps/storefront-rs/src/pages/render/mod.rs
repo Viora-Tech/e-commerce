@@ -34,6 +34,7 @@ pub mod merchant_ld;
 pub mod broken_links;
 pub mod policy;
 pub mod token_pages;
+pub mod thank_you;
 pub mod product_ld;
 
 use crate::liquid::runtime::ThemeRuntime;
@@ -143,6 +144,8 @@ fn page_kind_name(kind: &Kind) -> &'static str {
         Kind::Token(_) => "page",
         // The Orders page too: React draws every embed on the account pages.
         Kind::Account => "page",
+        // The thank-you page too: the store layout draws every embed around the checkout.
+        Kind::ThankYou(_) => "page",
     }
 }
 
@@ -274,6 +277,11 @@ fn cookie<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
         let (k, v) = c.trim().split_once('=')?;
         (k == name).then_some(v)
     })
+}
+
+/// `StoreChrome` on a checkout page: the theme's part kept, hidden.
+fn chrome_hidden(part: &str) -> String {
+    format!("<div class=\"hidden\" hidden=\"\">{part}</div>")
 }
 
 fn header_str<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
@@ -618,7 +626,7 @@ async fn render(st: &AppState, req: &PageRequest<'_>, kind: Kind) -> Result<Resu
     let mut ignored: Vec<&'static str> = Vec::new();
     // A policy has no template of its own: only the header and footer groups are the theme's.
     // A policy and the collections list have no template of their own (`template_key` none).
-    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help | Kind::Token(_) | Kind::Account);
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_));
     let Some(template_key) = kind.template_key().or(no_template.then_some("page")) else { return Ok(Err("own-section")) };
     // A market needs Next's market headers. One with a single country and language has no Liquid
     // market (`liquidMarketFor`'s NO_MARKET) but still prices in its currency. In a subfolder market
@@ -786,7 +794,7 @@ async fn render_in(
     // theme's shell it was converted from (`layout/theme.liquid`). Collection pages only for now.
     let blocks_theme = blocks::is_blocks_theme(&theme_settings);
     if blocks_theme {
-        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::Collections) {
+        if !matches!(kind, Kind::Home | Kind::Collection(_) | Kind::Product(_) | Kind::Page(_) | Kind::Blog(_) | Kind::Article(..) | Kind::NotFound | Kind::Cart | Kind::Search | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) | Kind::Collections) {
             return Ok(Err(blocks::intern(format!("blocks:page:{}", page_kind_name(&kind)))));
         }
     }
@@ -798,6 +806,11 @@ async fn render_in(
     // The same for the emailed-link pages (`PageStyles page="page:system"`) and the lookup.
     if let (Kind::Token(page), false) = (&kind, blocks_theme) {
         return Ok(Err(page.liquid_reason()));
+    }
+    // The thank-you page too (`PageStyles page="page:checkout"`): its classes are in the Blocks
+    // page's sheet only.
+    if matches!(kind, Kind::ThankYou(_)) && !blocks_theme {
+        return Ok(Err("thank-you:liquid"));
     }
     // An imported theme, else one of our own one-file section themes (`crate::jinja::store`).
     let bundle = match load_theme_bundle(&***client, theme_id).await? {
@@ -886,7 +899,7 @@ async fn render_in(
         _ => None,
     };
     // Templates: the page's, then the header and footer groups.
-    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help | Kind::Token(_) | Kind::Account);
+    let no_template = matches!(kind, Kind::Policy(_) | Kind::Collections | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_));
     // The Orders page (`account::`): on a Blocks theme only (an imported theme's page links no
     // sheet for its classes), and only while the `account` template is its plain `MainAccount`
     // (none saved is that default); its main is drawn in place of the template.
@@ -914,6 +927,28 @@ async fn render_in(
                 Some(why) => return Ok(Err(why)),
                 None => Some(v),
             },
+            Err(why) => return Ok(Err(why)),
+        }
+    } else {
+        None
+    };
+    // The order confirmation page (`thank_you::`): a settled order the viewer may see, or why
+    // Next draws it (`thank-you:*`).
+    let thank_you_view = if let Kind::ThankYou(number) = &kind {
+        // Staff signed in as this shopper: Next's layout draws its "Signed in as … by staff" bar.
+        if cookie(req.headers, "wc_staff_as") == Some("1") {
+            return Ok(Err("thank-you:staff"));
+        }
+        let ask = thank_you::load::Request {
+            query: req.query,
+            order_cookie: cookie(req.headers, "wc_ov"),
+            visitor: cookie(req.headers, "wc_vid").is_some_and(|v| !v.is_empty()),
+            cart_preview: cookie(req.headers, "wc_cart_preview").is_some_and(|v| !v.is_empty()),
+            shopper: shopper.as_ref().map(|c| c.id),
+        };
+        let bits = thank_you::load::Store { name: &store.name, phone: store.phone.as_deref(), preferences: &store.prefs, theme: &theme_settings, installed: &store.apps };
+        match thank_you::load::load(tx, secret, *number, &ask, &bits).await? {
+            Ok(v) => Some(v),
             Err(why) => return Ok(Err(why)),
         }
     } else {
@@ -1328,6 +1363,14 @@ async fn render_in(
         if let Some(parts) = blocks_parts.as_mut().filter(|_| !market_prefix(req).is_empty()) {
             parts.scripts.push(market_links::script(market_prefix(req)));
         }
+        // The thank-you page's client parts and, for a real sale, its Purchase events; the logo
+        // pictures React preloads in the head.
+        if let (Some(parts), Some(v)) = (blocks_parts.as_mut(), thank_you_view.as_ref()) {
+            parts.scripts.push(thank_you::script(&v.input, v.sale));
+            for href in thank_you::preloads(&v.input) {
+                parts.head.push_str(&format!("<link rel=\"preload\" as=\"image\" href=\"{}\"/>", document::escape_html(&href)));
+            }
+        }
         // The kept places of tabs and slides, filled from `?_later=` (`pages/later_piece.rs`).
         let later_ids = content.later_ids.borrow().clone();
         if let Some(parts) = blocks_parts.as_mut().filter(|_| !later_ids.is_empty()) {
@@ -1738,10 +1781,17 @@ async fn render_in(
             _ if help_view.is_some() => help_view.as_ref().map(help::main_html).unwrap_or_default(),
             _ if token_view.is_some() => token_view.as_ref().map(token_pages::main_html).unwrap_or_default(),
             _ if account_view.is_some() => account_view.as_ref().map(account::main_html).unwrap_or_default(),
+            _ if thank_you_view.is_some() => match thank_you_view.as_ref().map(|v| thank_you::main_html(&v.input, &v.style)) {
+                Some(Ok(h)) => h,
+                Some(Err(why)) => return Ok(Err(why)),
+                None => String::new(),
+            },
             _ => draw(&main),
         },
-        header: draw(&header_html),
-        footer: draw(&footer_html),
+        // `StoreChrome`: on the checkout's pages the theme's header and footer stay in the page,
+        // hidden (the consent banner and the tags it gates keep running).
+        header: if thank_you_view.is_some() { chrome_hidden(&draw(&header_html)) } else { draw(&header_html) },
+        footer: if thank_you_view.is_some() { chrome_hidden(&draw(&footer_html)) } else { draw(&footer_html) },
         theme_cookie: cookie(req.headers, THEME_COOKIE),
         consent_cookie: cookie(req.headers, CONSENT_COOKIE),
         consent_pending: header_str(req.headers, CONSENT_PENDING_HEADER) == Some("1"),
@@ -1768,12 +1818,12 @@ async fn render_in(
         .status(status)
         .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
         // A cart with lines is this shopper's own page: never kept, whatever the edge asked.
-        .header(header::CACHE_CONTROL, if cart_page.is_some() || matches!(kind, Kind::Help | Kind::Token(_) | Kind::Account) { NO_STORE } else { header_str(req.headers, EDGE_CACHE_HEADER).unwrap_or(NO_STORE) })
+        .header(header::CACHE_CONTROL, if cart_page.is_some() || matches!(kind, Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_)) { NO_STORE } else { header_str(req.headers, EDGE_CACHE_HEADER).unwrap_or(NO_STORE) })
         .header("x-rs-render-ms", format!("{:.1}", started.elapsed().as_secs_f64() * 1000.0));
     // The Help page reads the request (its tab, the market's language): Next's answer is private.
     // So do the emailed-link pages (a token, a shopper's own order or subscription): never kept.
     // So is the signed-in shopper's account page.
-    if !matches!(kind, Kind::Help | Kind::Token(_) | Kind::Account) && trace.keepable(cart_data.item_count == 0 && cart_page.is_none(), shopper.is_some()) {
+    if !matches!(kind, Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_)) && trace.keepable(cart_data.item_count == 0 && cart_page.is_none(), shopper.is_some()) {
         res = res.header("x-rs-cache-ttl", trace.ttl(Duration::from_secs(3600)).as_secs().to_string());
     }
     if doc.consent_pending {

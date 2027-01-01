@@ -35,6 +35,10 @@ pub enum Kind {
     /// `/account`: the signed-in Orders page (`render/account/`), drawn by Rust on a Blocks theme
     /// only, inside the theme's `account` template when that is its plain `MainAccount`.
     Account,
+    /// `/checkout/thank-you/<n>`: the order confirmation page of a settled order
+    /// (`render/thank_you/`), drawn by Rust on a Blocks theme only; a draft's `D57`, an unpaid or
+    /// failed payment and every state with a form stay Next's.
+    ThankYou(i64),
 }
 
 impl Kind {
@@ -45,7 +49,7 @@ impl Kind {
             Kind::Home => "home",
             Kind::Product(_) => "product",
             Kind::Collection(_) => "collection",
-            Kind::Collections | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account => return None,
+            Kind::Collections | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) => return None,
             Kind::Page(_) => "page",
             Kind::Blog(_) => "blog",
             Kind::Article(..) => "article",
@@ -67,7 +71,7 @@ impl Kind {
             Kind::Article(..) => "article",
             Kind::Search => "search",
             Kind::Cart => "cart",
-            Kind::NotFound | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account => "404",
+            Kind::NotFound | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::ThankYou(_) => "404",
         }
     }
 
@@ -90,6 +94,16 @@ fn one(rest: &str) -> Option<String> {
         return None;
     }
     percent_decode(seg)
+}
+
+/// `2441` of `/checkout/thank-you/2441` (an order number, 1 to 9 digits, above zero); None for a
+/// draft's `D57`, a placeholder's `-57` or anything else (Next's).
+fn thank_you_number(rest: &str) -> Option<i64> {
+    let seg = rest.strip_suffix('/').unwrap_or(rest);
+    if seg.is_empty() || seg.len() > 9 || !seg.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    seg.parse::<i64>().ok().filter(|n| *n > 0)
 }
 
 /// The page a store path is, when Rust may draw it.
@@ -127,6 +141,9 @@ pub fn kind_of(path: &str) -> Option<Kind> {
         let t = rest.strip_suffix('/').unwrap_or(rest);
         return POLICY_TYPES.contains(&t).then(|| Kind::Policy(t.to_string()));
     }
+    if let Some(rest) = path.strip_prefix("/checkout/thank-you/") {
+        return thank_you_number(rest).map(Kind::ThankYou);
+    }
     match path {
         "/search" => Some(Kind::Search),
         "/cart" => Some(Kind::Cart),
@@ -157,6 +174,14 @@ mod tests {
         assert_eq!(kind_of("/pages/privacy-policy"), None);
         assert_eq!(kind_of("/blogs/news/hello"), Some(Kind::Article("news".into(), "hello".into())));
         assert_eq!(kind_of("/account"), Some(Kind::Account));
+        assert_eq!(kind_of("/checkout/thank-you/2441"), Some(Kind::ThankYou(2441)));
+        assert_eq!(kind_of("/checkout/thank-you/2441/"), Some(Kind::ThankYou(2441)));
+        assert_eq!(kind_of("/checkout/thank-you/D57"), None);
+        assert_eq!(kind_of("/checkout/thank-you/-57"), None);
+        assert_eq!(kind_of("/checkout/thank-you/0"), None);
+        assert_eq!(kind_of("/checkout/thank-you/1234567890"), None);
+        assert_eq!(kind_of("/checkout/thank-you/12/x"), None);
+        assert_eq!(kind_of("/checkout/pay/12"), None);
         assert_eq!(kind_of("/account/"), None);
         assert_eq!(kind_of("/account/orders"), None);
         assert_eq!(kind_of("/products/a/b"), None);

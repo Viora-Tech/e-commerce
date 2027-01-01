@@ -251,6 +251,25 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     expect(wantsRust({ ...page, pathname: '/account/orders' })).toBe(false)
   })
 
+  it('names the order confirmation page for Rust only by a placed order number', () => {
+    const thanks = rustPageKinds('thank-you')
+    expect(rustPageKind('/checkout/thank-you/2441')).toBe('thank-you')
+    expect(isRustPage('/checkout/thank-you/2441', thanks)).toBe(true)
+    expect(isRustPage('/checkout/thank-you/D57', thanks)).toBe(false)
+    expect(isRustPage('/checkout/thank-you/-57', thanks)).toBe(false)
+    expect(isRustPage('/checkout/thank-you/0', thanks)).toBe(false)
+    expect(isRustPage('/checkout/thank-you/1234567890', thanks)).toBe(false)
+    expect(isRustPage('/checkout/thank-you/2441/x', thanks)).toBe(false)
+    expect(isRustPage('/checkout/pay/2441', thanks)).toBe(false)
+    expect(isRustPage('/checkout', thanks)).toBe(false)
+    expect(isRustPage('/checkout/thank-you/2441', kinds)).toBe(false)
+    expect(plainKind('/checkout/thank-you/2441')).toBeNull()
+    const page = { ...base, pathname: '/checkout/thank-you/2441', pageKinds: thanks }
+    expect(wantsRust(page)).toBe(true)
+    expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
+    expect(wantsRust({ ...page, handedBack: true })).toBe(false)
+  })
+
   it('sends listed pages to Rust, in a subfolder market too, never a preview or a client navigation', () => {
     const page = { ...base, pathname: '/collections/glasspads', pageKinds: kinds }
     expect(wantsRust(page)).toBe(true)
