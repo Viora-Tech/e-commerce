@@ -105,5 +105,5 @@ With the real secret, the payment label could differ from what was checked.
 ## Tests
 
 - `cargo test --bin storefront-rs`: 426 passed.
-- `route.test.ts`: run in wt-spa (see the final report).
+- `route.test.ts` (with `plain-html/route.ts` from this branch): 26 passed in wt-spa, files restored byte-exact.
 - Not run: `bun run lint:rust`, and localhost with `STOREFRONT_RS_PAGES=account-order,account-store-credit`.
