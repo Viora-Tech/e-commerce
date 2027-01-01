@@ -3,7 +3,7 @@ import { ABANDONED_LIST_FILTERS, abandonedContent } from '@/data/drafts'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
 import { parseRowsPerPage } from '@/lib/rows-per-page'
-import AbandonedPage from './abandoned-page'
+import AbandonedPage from '@/app/(admin)/orders/abandoned-checkouts/abandoned-page'
 
 export const metadata: Metadata = { title: abandonedContent.title }
 

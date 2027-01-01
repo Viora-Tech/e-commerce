@@ -5,7 +5,7 @@ import { parseListQuery, type SearchParams } from '@/lib/list-query'
 import { orderListFilter } from '@/lib/order-filter'
 import { parseRowsPerPage } from '@/lib/rows-per-page'
 import { listApps } from '@/lib/shell-data'
-import OrdersPage from './orders-page'
+import OrdersPage from '@/app/(admin)/orders/orders-page'
 
 export const metadata: Metadata = { title: 'Orders' }
 

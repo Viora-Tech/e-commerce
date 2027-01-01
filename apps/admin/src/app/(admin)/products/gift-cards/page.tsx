@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { GIFT_CARD_STATES } from '@/data/gift-cards'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
-import GiftCardsPage from './gift-cards-page'
+import GiftCardsPage from '@/app/(admin)/products/gift-cards/gift-cards-page'
 
 export const metadata: Metadata = { title: 'Gift cards' }
 

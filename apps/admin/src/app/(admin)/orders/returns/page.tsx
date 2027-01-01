@@ -4,7 +4,7 @@ import { appRouter, call, serverContext } from '@/lib/api'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
 import { RETURN_KIND_TABS, RETURN_LIST_FILTERS, returnListFilter } from '@/lib/return-filter'
 import { parseRowsPerPage } from '@/lib/rows-per-page'
-import ReturnsPage from './returns-page'
+import ReturnsPage from '@/app/(admin)/orders/returns/returns-page'
 
 export const metadata: Metadata = { title: returnsContent.title }
 

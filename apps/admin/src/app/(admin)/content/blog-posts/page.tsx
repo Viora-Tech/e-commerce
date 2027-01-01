@@ -4,7 +4,7 @@ import { ARTICLE_TABS, blogListContent } from '@/data/blog'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
 import { storefrontOrigin } from '@/lib/storefront-origin'
-import BlogPostsPage from './blog-posts-page'
+import BlogPostsPage from '@/app/(admin)/content/blog-posts/blog-posts-page'
 
 export const metadata: Metadata = { title: blogListContent.heading }
 

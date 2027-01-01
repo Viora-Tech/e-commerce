@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { suppliersContent } from '@/data/purchasing'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
-import SuppliersPage from './suppliers-page'
+import SuppliersPage from '@/app/(admin)/stock/suppliers/suppliers-page'
 
 export const metadata: Metadata = { title: suppliersContent.heading }
 
