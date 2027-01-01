@@ -90,7 +90,7 @@ export async function retryPaymentAction(orderNumber: number, viewToken: string 
         orderId: oid,
         attempts: await attemptRows(storeId, oid),
         startedAt,
-        skipped,
+        ...(skipped === undefined ? {} : { skipped }),
       })),
     )
   // A staff-only sandbox (Velocity on test keys) is retried only by staff, as checkout offers it.

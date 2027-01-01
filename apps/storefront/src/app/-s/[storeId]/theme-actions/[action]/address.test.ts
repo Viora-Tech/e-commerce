@@ -25,10 +25,12 @@ const state = {
   me: { id: 'cust-1' } as { id: string } | null,
   result: { ok: true, id: ADDR } as { ok: true; id: string } | { ok: false; errors: Record<string, string> },
   rust: null as Response | null,
+  cartId: null as string | null,
 }
 const log = {
   calls: [] as unknown[][],
   revalidated: [] as unknown[][],
+  cookie: [] as string[],
 }
 
 vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-store-id': STORE }) }))
