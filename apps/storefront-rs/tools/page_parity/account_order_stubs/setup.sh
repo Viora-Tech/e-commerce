@@ -27,6 +27,7 @@ for f in components/account/self-service-action.tsx components/account/order-lin
   cp "$here/never.tsx" "$dir/sf/$f"
 done
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_order.tsx" > "$dir/gen-account-order.tsx"
+sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_store_credit.tsx" > "$dir/gen-account-store-credit.tsx"
 cat > "$dir/tsconfig.json" <<JSON
 {
   "compilerOptions": {

@@ -1,6 +1,9 @@
-// `next/navigation` for the order page generator: the page's own path.
-export const usePathname = () =>
-  `/account/orders/${(globalThis as unknown as { __acct: { order: { number: number } } }).__acct.order.number}`
+// `next/navigation` for the account page generators: the page's own path (the case's `path`, else
+// its order's).
+export const usePathname = () => {
+  const c = (globalThis as unknown as { __acct: { path?: string; order?: { number: number } } }).__acct
+  return c.path ?? `/account/orders/${c.order?.number}`
+}
 export function notFound(): never {
   throw new Error('not found')
 }

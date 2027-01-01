@@ -28,3 +28,12 @@ export const loyaltyState = async () => {
     : { installed: false, settings: { pages: {} } }
 }
 export const storeCheckoutLook = async () => ({ branding: acct().branding })
+// The Store credit page: the case's balance and its lines (`shopperStoreCredit`), cut to the
+// page's `limit` as the query is.
+export const shopperStoreCredit = async (_ctx: unknown, _id: string, limit: number) => {
+  const c = (globalThis as unknown as { __acct: { credit: { balancePaise: number; entries: Record<string, unknown>[] } } }).__acct.credit
+  return {
+    balancePaise: c.balancePaise,
+    entries: c.entries.slice(0, limit).map((e) => ({ ...e, createdAt: date(e.createdAt) })),
+  }
+}

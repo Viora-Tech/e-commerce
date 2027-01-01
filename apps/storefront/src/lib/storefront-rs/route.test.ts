@@ -270,6 +270,21 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     expect(wantsRust({ ...page, handedBack: true })).toBe(false)
   })
 
+  it('names the account Store credit page for Rust only, by its exact path', () => {
+    const credit = rustPageKinds('account-store-credit')
+    expect(rustPageKind('/account/store-credit')).toBe('account-store-credit')
+    expect(isRustPage('/account/store-credit', credit)).toBe(true)
+    expect(isRustPage('/account/store-credit/', credit)).toBe(false)
+    expect(isRustPage('/account', credit)).toBe(false)
+    expect(isRustPage('/account/store-credit', rustPageKinds('account'))).toBe(false)
+    expect(plainKind('/account/store-credit')).toBeNull()
+    const page = { ...base, pathname: '/account/store-credit', pageKinds: credit }
+    expect(wantsRust(page)).toBe(true)
+    expect(wantsRust({ ...page, searchParams: new URLSearchParams('show=20') })).toBe(true)
+    expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
+    expect(wantsRust({ ...page, rsc: true })).toBe(false)
+  })
+
   it('names the account order page for Rust only by an order number, nothing after it', () => {
     const order = rustPageKinds('account-order')
     expect(rustPageKind('/account/orders/1042')).toBe('account-order')
