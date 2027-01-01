@@ -1,12 +1,12 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import { leaveGuardContent } from '@/data/common'
 import { useCopy } from '@/hooks/use-copy'
 import { holdForUnsaved } from '@/lib/focus-refresh'
 import { leavingHref } from '@/lib/leaving-href'
+import { useRouter } from '@/lib/navigation'
 
 type LeaveGuardProps = {
   /** The form has changes not saved yet. */

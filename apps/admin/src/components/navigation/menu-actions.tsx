@@ -1,7 +1,6 @@
 'use client'
 
 import { Pencil, Trash2 } from '@commerce/ui/icons'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import NameDialog from '@/components/fields/name-dialog'
@@ -10,6 +9,7 @@ import { type MenuListItem, menusContent } from '@/data/menus'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 import DeleteMenuDialog from './delete-menu-dialog'
 
 type MenuActionsProps = { menu: MenuListItem }

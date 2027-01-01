@@ -11,7 +11,6 @@ import {
   TableRow,
 } from '@commerce/ui/shadcn/table'
 import { createColumnHelper, type RowData, useTable } from '@tanstack/react-table'
-import { useRouter } from 'next/navigation'
 import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 import { type FilterGroup, hasFilter } from '@/components/table/filter-panel'
 import RowActionsCell from '@/components/table/row-actions-cell'
@@ -19,6 +18,7 @@ import TableSkeletonRows from '@/components/table/table-skeleton-rows'
 import { tableContent } from '@/data/table'
 import { useCopy } from '@/hooks/use-copy'
 import { publishListSelection } from '@/lib/list-selection'
+import { useRouter } from '@/lib/navigation'
 import { keepMiddleClick, openRow } from '../open-row'
 import {
   type CellAlign,

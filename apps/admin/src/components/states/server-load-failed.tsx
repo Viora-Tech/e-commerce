@@ -1,13 +1,13 @@
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import { useTransition } from 'react'
 import PageBody from '@/components/layout/page-body'
 import PageState from '@/components/states/page-state'
 import { statesContent } from '@/data/states'
 import { useCopy } from '@/hooks/use-copy'
 import type { LoadFailure } from '@/hooks/use-load'
+import { useRouter } from '@/lib/navigation'
 
 type ServerLoadFailedProps = {
   /** Why the server page's read failed (`loadFailure(error)` in `lib/load-failure.ts`). */

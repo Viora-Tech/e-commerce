@@ -1,35 +1,59 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 /**
  * Areas whose screens are already off Next (see lib/navigation.ts). They are shared with the
- * admin SPA, so a direct `next/navigation` or `next/link` import here would tie them back to Next.
- * Add a folder once its area is converted.
+ * admin SPA, so a direct `next/navigation`, `next/link` or `next/image` import here would tie them
+ * back to Next. Add a folder (or a single file) once its area is converted.
  */
 const CONVERTED = [
+  // Orders
   'components/orders',
   'components/drafts',
   'components/returns',
   'components/shipments',
   'components/abandoned',
+  // Shell
+  'components/account',
+  'components/admin-frame.tsx',
+  'components/admin-sidebar.tsx',
+  'components/assistant',
+  'components/auth',
+  'components/home',
+  'components/invitations',
+  'components/layout',
+  'components/navigation',
+  'components/onboarding',
+  'components/platform',
+  'components/states',
+  'components/table',
+  'hooks',
 ]
 
-const NEXT_IMPORT = /from ['"]next\/(navigation|link)['"]/
+/** The wrappers themselves: the one place each Next import is allowed. */
+const WRAPPERS = new Set([
+  'components/layout/link.tsx',
+  'components/layout/app-image.tsx',
+  'lib/navigation.ts',
+])
+
+const NEXT_IMPORT = /from ['"]next\/(navigation|link|image)['"]/
 
 const src = path.resolve(import.meta.dirname, '..')
 
-/** Every non-test source file under a folder. */
-function sources(dir: string): string[] {
-  return readdirSync(path.join(src, dir), { recursive: true, encoding: 'utf8' })
+/** Every non-test source file under a folder, or the file itself. */
+function sources(entry: string): string[] {
+  if (statSync(path.join(src, entry)).isFile()) return [entry]
+  return readdirSync(path.join(src, entry), { recursive: true, encoding: 'utf8' })
     .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
-    .map((f) => path.join(dir, f).replaceAll('\\', '/'))
+    .map((f) => path.join(entry, f).replaceAll('\\', '/'))
 }
 
 describe('screens moved off Next', () => {
-  it('import the router from @/lib/navigation and links from @/components/layout/link', () => {
-    const offenders = CONVERTED.flatMap(sources).filter((f) =>
-      NEXT_IMPORT.test(readFileSync(path.join(src, f), 'utf8')),
+  it('import the router from @/lib/navigation, links and pictures from components/layout', () => {
+    const offenders = CONVERTED.flatMap(sources).filter(
+      (f) => !WRAPPERS.has(f) && NEXT_IMPORT.test(readFileSync(path.join(src, f), 'utf8')),
     )
     expect(offenders).toEqual([])
   })

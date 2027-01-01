@@ -3,7 +3,6 @@
 import { pageContextFor } from '@commerce/ai/client'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import dynamic from 'next/dynamic'
-import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { useAssistant } from '@/hooks/use-assistant'
 import { useAssistantEnabled } from '@/hooks/use-assistant-enabled'
@@ -15,6 +14,7 @@ import {
 } from '@/lib/assistant-events'
 import { listSelection } from '@/lib/list-selection'
 import { instant } from '@/lib/motion'
+import { usePathname } from '@/lib/navigation'
 import AssistantLauncher from './assistant-launcher'
 
 /* The chat panel (composer, answers, action cards, sources) loads the first time it opens, not

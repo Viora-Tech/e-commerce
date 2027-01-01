@@ -12,12 +12,12 @@ import {
 } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Toaster } from '@commerce/ui/shadcn/sonner'
-import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 import Link from '@/components/layout/link'
 import { platformContent } from '@/data/platform'
 import { useCopy } from '@/hooks/use-copy'
 import { installErrorToast } from '@/lib/error-toast'
+import { usePathname } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 type PlatformFrameProps = {

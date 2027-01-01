@@ -1,11 +1,11 @@
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import { useState, useSyncExternalStore } from 'react'
 import { loginContent } from '@/data/login'
 import { useCopy } from '@/hooks/use-copy'
 import { authClient, authErrorCode, goAfterSignIn } from '@/lib/auth-client'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 const noSubscription = () => () => {}

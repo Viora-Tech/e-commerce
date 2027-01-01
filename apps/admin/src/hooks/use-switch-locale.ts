@@ -1,7 +1,7 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { type Locale, localeCookie } from '@/lib/i18n'
+import { useRouter } from '@/lib/navigation'
 
 /**
  * Switches the admin language: writes the `admin_locale` cookie and asks the server to render

@@ -9,7 +9,6 @@ import {
   InputGroupInput,
   InputGroupText,
 } from '@commerce/ui/shadcn/input-group'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import FormDialog from '@/components/layout/form-dialog'
@@ -17,6 +16,7 @@ import { menusContent } from '@/data/menus'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 
 type CreateMenuDialogProps = {
   open: boolean

@@ -1,10 +1,10 @@
 'use client'
 
 import type { SetupItemId } from '@commerce/core/setup-tasks'
-import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { settingsHomeContent } from '@/data/settings'
 import { api } from '@/lib/api-client'
+import { useRouter } from '@/lib/navigation'
 import { type StorageScope, scopedStorageKey, useStorageScope } from '@/lib/storage-scope'
 import { useCopy } from './use-copy'
 

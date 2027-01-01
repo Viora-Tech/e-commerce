@@ -12,7 +12,6 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
-import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 import Link from '@/components/layout/link'
 import { ACCOUNT_MENU, accountContent } from '@/data/account'
@@ -23,6 +22,7 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { useUnreadBugReports } from '@/hooks/use-unread-bug-reports'
 import { authClient } from '@/lib/auth-client'
 import { openBugReport } from '@/lib/bug-report-events'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import MemberAvatar from '../account/member-avatar'
 import TopBarTip from './top-bar-tip'

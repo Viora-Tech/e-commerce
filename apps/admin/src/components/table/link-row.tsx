@@ -2,8 +2,8 @@
 
 import { cn } from '@commerce/ui/lib/utils'
 import { TableRow } from '@commerce/ui/shadcn/table'
-import { useRouter } from 'next/navigation'
 import type { CSSProperties, MouseEvent, ReactNode, Ref } from 'react'
+import { useRouter } from '@/lib/navigation'
 import { keepMiddleClick, openRow } from './open-row'
 
 type LinkRowProps = {
