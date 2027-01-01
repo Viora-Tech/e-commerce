@@ -1,6 +1,8 @@
+'use client'
+
 import DataCard from '@/components/layout/data-card'
 import { mediaContent } from '@/data/media'
-import { getCopy } from '@/lib/copy-server'
+import { useCopy } from '@/hooks/use-copy'
 import { formatBytes } from './file-meta'
 import StorageLargestFiles, { type LargestFile } from './storage-largest-files'
 
@@ -23,10 +25,11 @@ const KINDS = [
 ] as const
 
 /** Content › Files › Storage, top: bytes by type as one bar with a legend, then the biggest files. */
-export default async function StorageUsage({ usage }: StorageUsageProps) {
-  // Render logic
-  const copy = (await getCopy(mediaContent)).usage
+export default function StorageUsage({ usage }: StorageUsageProps) {
+  // Hooks
+  const copy = useCopy(mediaContent).usage
 
+  // Render logic
   return (
     <>
       <DataCard title={copy.heading} bodyClassName="flex flex-col gap-4">
