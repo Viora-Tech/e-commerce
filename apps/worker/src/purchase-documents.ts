@@ -9,6 +9,7 @@ import {
   Queue,
   Worker,
 } from '@commerce/queue'
+import { rustWorkerJobs } from './sweeps'
 
 /**
  * "Upload bills and let us read them" (purchase order and inbound shipment pages): one
@@ -36,6 +37,8 @@ export function createPurchaseDocumentWorker(connection: IORedis, db: Db) {
       connection,
       concurrency: QUEUE_LIMITS.purchaseDocuments.concurrency,
       lockDuration: 180_000,
+      // worker-rs takes the queue over when RUST_WORKER_JOBS names `purchase-documents`.
+      autorun: !rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('purchase-documents'),
       ...KEEP_FINISHED,
     },
   )

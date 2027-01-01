@@ -873,6 +873,28 @@ async function queueCase(queueName: string) {
       process.env.WRS_CASE = JSON.stringify(c.data)
       return restockCase()
     }
+  } else if (queueName === '{ai}-bulk-write') {
+    // createAiBulkWriteWorker's processor (apps/worker/src/ai-bulk-write.ts); AI_PROVIDER=mock.
+    const { runAiJob } = await import('../../../../packages/core/src/ai/bulk-write.ts')
+    run = async (c) => {
+      await runAiJob({ db: db as never, storeId: c.data.storeId, jobId: String(c.data.jobId), settingsSecret })
+      return null
+    }
+  } else if (queueName === '{inbox}-ai-reply') {
+    // createInboxAiReplyWorker's processor (apps/worker/src/inbox-ai-reply.ts); AI_PROVIDER=mock.
+    const inbox = await import('../../../../packages/core/src/inbox/server.ts')
+    run = async (c) => {
+      const result = await inbox.runInboxAiReply({ db: db as never, job: c.data as never })
+      if (result.done !== 'skipped') await inbox.publishInboxEvents(connection as never, result.events)
+      return result.done === 'skipped' ? `skipped: ${result.why}` : result.done
+    }
+  } else if (queueName === '{ai}-purchase-documents') {
+    // createPurchaseDocumentWorker's processor (apps/worker/src/purchase-documents.ts); AI_PROVIDER=mock.
+    const { readPurchaseDocument } = await import('../../../../packages/core/src/ai/document-read.ts')
+    run = async (c) => {
+      await readPurchaseDocument({ db: db as never, storeId: c.data.storeId, documentId: String(c.data.documentId) })
+      return null
+    }
   } else throw new Error(`no queue ${queueName}`)
   const out: unknown[] = []
   for (const c of JSON.parse(process.env.WRS_CASE ?? '[]') as Case[]) {
@@ -1275,6 +1297,9 @@ const QUEUE_OF: Record<string, string> = {
   'queue:pixels-send': '{pixels}-send',
   'queue:channel-sync': '{channels}-sync',
   'queue:back-in-stock': '{back-in-stock}-restock',
+  'queue:ai-bulk-write': '{ai}-bulk-write',
+  'queue:inbox-ai-reply': '{inbox}-ai-reply',
+  'queue:purchase-documents': '{ai}-purchase-documents',
 }
 const run = name?.startsWith('queue:')
   ? () => queueCase(QUEUE_OF[name] ?? '')

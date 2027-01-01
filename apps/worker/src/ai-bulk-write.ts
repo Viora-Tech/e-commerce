@@ -9,6 +9,7 @@ import {
   Queue,
   Worker,
 } from '@commerce/queue'
+import { rustWorkerJobs } from './sweeps'
 
 /**
  * Bulk "Write with AI" (products list → select → Write with AI): one job per run. The runner
@@ -35,6 +36,8 @@ export function createAiBulkWriteWorker(
       connection,
       concurrency: QUEUE_LIMITS.aiBulkWrite.concurrency,
       lockDuration: 120_000,
+      // worker-rs takes the queue over when RUST_WORKER_JOBS names `ai-bulk-write`.
+      autorun: !rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('ai-bulk-write'),
       ...KEEP_FINISHED,
     },
   )
