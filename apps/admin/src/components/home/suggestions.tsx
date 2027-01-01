@@ -1,6 +1,8 @@
+'use client'
+
 import type { HomeCard } from '@commerce/core/home-cards'
 import { homePageContent } from '@/data/home'
-import { getCopy, getLocale } from '@/lib/copy-server'
+import { useCopy, useLocale } from '@/hooks/use-copy'
 import { formatters } from '@/lib/format'
 import { routes } from '@/lib/routes'
 import type { HomeSignals } from './home-signals'
@@ -118,10 +120,12 @@ function toSuggestion(card: HomeCard, c: Copy, money: (paise: number) => string)
  * repeat a Needs you job. Set-up ideas from the store's apps fill any room
  * left. Smart cards are dismissed for the whole store; the set-up ones per browser.
  */
-export default async function Suggestions({ cards, signals }: SuggestionsProps) {
+export default function Suggestions({ cards, signals }: SuggestionsProps) {
+  // Hooks
+  const c = useCopy(homePageContent).suggest
+  const fmt = formatters(useLocale())
+
   // Render logic
-  const c = (await getCopy(homePageContent)).suggest
-  const fmt = formatters(await getLocale())
   const items: Suggestion[] = (cards ?? [])
     .filter((card) => !NEEDS_YOU_KINDS.has(card.kind))
     .map((card) => toSuggestion(card, c, fmt.money))

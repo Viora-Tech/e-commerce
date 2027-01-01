@@ -173,3 +173,114 @@ switch-off); the 24 importers of swapped server modules, 22 async server compone
 `settings/staff/actions.ts` (`'use server'`, `next/cache`) (step 5); the physical move out of
 `apps/admin/src` plus dropping the dead `server-page` files (step 6); api-rs for the 27 `route.ts`
 handlers and pointing the admin domain at the SPA (step 7, owner).
+
+## Steps 4, 5 and the safe part of 6 (branch `feat/admin-spa-move-3`, from the 1 Jan batch `d1f792e3a`)
+
+Every file the SPA reaches from `apps/admin/src` (4,019) is now plain client code: no `next/*`
+import except `components/layout/link.tsx`, no server module, no `'use server'`, no async server
+component. One commit per area; no visible change meant in either admin.
+
+**Step 4, lazy parts.** New `apps/admin/src/lib/lazy-part.ts`: `lazyPart(load, { ssr, loading })`
+is `React.lazy` in a `Suspense` with the same `loading` fallback. `ssr: false` keeps the part out
+of the server render (a `useSyncExternalStore` gate: fallback on the server and during hydration,
+the part from the next render; in the SPA it renders straight away). The 22 shared files that used
+`next/dynamic` (charts, palette, assistant, rich text, product form and image card, AI writer,
+email builder, live globe, theme editor panels, `orders/lazy-dialogs.ts`) use it; the 4 theme
+editor panels that had no `ssr: false` still render on the server, as with `next/dynamic`. No
+`page.tsx` used `next/dynamic`, so the SPA's `next-dynamic.tsx` adapter, alias and path are gone.
+Differences from `next/dynamic` in the Next admin: no preload hint for the chunk (Next only adds
+one for parts it renders on the server), and an `ssr: false` part's module is in the server
+bundle but never imported at render.
+
+**Step 5, server-shaped leftovers.**
+- The 22 async server components only awaited `getCopy`/`getLocale` (one also read storage):
+  Home (greeting, Needs you, Store health row, latest orders, finish setup, suggestions), Media
+  (storage usage, largest files), Inbox (home, not installed, read failed), Apps (shell, unknown
+  app), platform (filters, pager, integration list), invite-only card, Settings home, the two
+  Markets `loading.tsx` and the contracts `not-found.tsx`. Each is a `'use client'` component
+  reading `useCopy`/`useLocale` (`formatters(useLocale())` as before, not `useFormat`, so dates
+  keep the same region). Their props were already plain data (Dates, objects, `ReactNode`).
+  `local-storage-warning.tsx` reads `store.getStorage` through `api` with `useLoad` (production
+  only); in the Next admin that red notice now shows after the read instead of in the first HTML.
+  `app-shell.tsx` formats "x minutes ago" with `new Date()` during render, now also in the
+  hydration pass: a minute boundary between server and browser gives React a text mismatch
+  warning (it patches the text).
+- The Next admin has no TanStack Query provider, so the one read uses the admin's `useLoad` hook
+  on the oRPC client; the SPA's own `src/lib/*-queries.ts` are unchanged.
+- `StoreDefaults` moved to `components/markets/store-defaults.ts`, so shared screens and the SPA's
+  markets queries no longer import `app/(admin)/markets/load.ts` (which calls the API in-process).
+- MCP consent Allow / Deny calls `api.oauthConsent.decide` (same checks: client, return address,
+  store; same `{ ok, redirect }`). `app/oauth/authorize/actions.ts` and the SPA's swap for it are gone.
+- `settings/staff/actions.ts` (`'use server'`, `revalidatePath`) is gone. The Next admin's
+  `/api/rpc` route has a second root interceptor, `lib/staff-pages-interceptor.ts` (test beside it):
+  after a successful `staff.saveRole`, `saveRoleApprovals` or `deleteRole` it calls
+  `revalidatePath('/settings/staff', 'layout')`, outside the api-rs interceptor so a save answered
+  by Rust counts too. The role editor already called `router.refresh()`; the roles list now calls it
+  after a delete (the action's browser-cache drop).
+- The SPA's `admin-spa:async-server-components` vite plugin is gone.
+- New guard `apps/admin/src/lib/spa-shared.test.ts`: walks the SPA's import graph the way
+  vite.config.ts resolves it and fails on a Next import outside `link.tsx`, a `'use server'` file,
+  an async server component or an import of a swapped server module. `lib/navigation.test.ts` also
+  bans `next/dynamic` now.
+
+**Step 6, what was done.** `src/lib/server-page.ts`, `src/shell/server-page-view.tsx`,
+`src/lib/server-component.ts`, `scripts/gen-server-routes.ts` and its empty
+`docs/generated-routes.json` deleted (README and `scripts/checklist.ts` updated: new pages are moved
+by hand). The server adapters only those pages used (`lib/api`, `auth`, `store-guard`,
+`shell-data`, `platform-access`) and their swaps are gone; `copy-server`, `storefront-origin` and
+`active-store-name` stay for the SPA's own route files, and the bare aliases (`next/headers`,
+`next/cache`, `@orpc/server`, `server-only`, `node:*`) stay because packages may import them.
+
+**Step 6, the physical move: not done, needs `bun install`.** The repo uses bun's isolated
+linker: a file resolves packages from the `node_modules` folders above it. Moved into
+`apps/admin-spa/src/shared`, the shared files would look in `apps/admin-spa/node_modules`, which
+links only the SPA's 10 declared packages; the shared files import about 60 more (`@commerce/core`,
+`dates`, `money`, the plugin and courier packages, `sonner`, `motion`, `zod`, `recharts`,
+`@dnd-kit/*`, `@tiptap/*`, `grapesjs`, `@puckeditor/core`, `next-themes`, ...). Both typechecks
+and both bundlers would fail. Faking it (tsconfig `paths` into `../admin/node_modules`, a vite
+resolver, webpack `resolve.modules`) breaks on package `exports` subpaths and is not supported by
+Turbopack. When the owner OKs it: copy `apps/admin`'s dependencies the shared files use into
+`apps/admin-spa/package.json`, `bun install`, then `git mv` folder by folder to
+`apps/admin-spa/src/shared/`; SPA: `@/` alias and `paths` to `src/shared` (swaps as explicit
+aliases first); Next admin: `"@/*": ["./src/*", "../admin-spa/src/shared/*"]`,
+`experimental.externalDir: true` (Next only compiles TS outside its folder with it), and a
+Tailwind `@source` for the new folder in both admins' CSS (Tailwind only scans under the app);
+vitest `include` in `apps/admin` for the moved tests (or vitest in the SPA, a new dev dependency);
+the guard tests move with `lib/`.
+
+**Step 7, switch-off: the 27 Next `route.ts` handlers against api-rs (`apps/api-rs/src/main.rs`).**
+Answered by api-rs (each behind its `API_RS_ROUTES` group; `/api/rpc` still hands some procedures
+back to TS, `/api/auth` answers 501 for unported paths, `/api/v1` reads only): `/api/health`,
+`/api/apps/gst-invoices/fonts/*`, `/api/rpc` (+ `__batch__`), `/api/inbox/stream`, `/api/auth/*`,
+`/api/shipments/[id]/label`, `/api/apps/google-search-console/oauth/callback`,
+`/api/apps/razorpay/oauth/callback`, `/api/platform/meta/deletion`, `/api/uploads` (PUT),
+`/uploads/*`, `/api/v1/*`, `/api/mcp/[store]`, `/api/dev/otp` (14).
+Not answered (13): `/.well-known/oauth-authorization-server`,
+`/.well-known/oauth-protected-resource/api/mcp/[store]`, `/api/oauth/register`, `/api/oauth/token`,
+`/api/oauth/revoke`, `/api/mcp/[store]/download`, `/api/apps/shopify-import/launch`,
+`/api/apps/shopify-import/oauth/callback`, `/api/apps/shopify-import/oauth/claim`,
+`/api/billing/autopay-webhook`, `/api/channels/[provider]/callback`, `/api/github/webhook`,
+`/api/own-editor/fields`. The staff-pages interceptor needs no Rust twin (the SPA has no server
+cache).
+
+Checks (wt-spa under its lock; wt-spa was at dev's base for these files, without steps 1-3, so each
+check ran on wt-spa plus steps 1-3 plus this branch up to the commit: every touched file backed up
+to a new scratch folder (315 files, 8 added), plain files copied in (three-way `git merge-file` onto
+the wt-spa copy; for `admin-frame.tsx` and `platform-frame.tsx`, whose wt-spa copies differ next to
+the import, only the `next/navigation` import line was changed), restored byte-exact with `cmp`
+(0 mismatches) and the 8 added files deleted):
+
+- `apps/admin-spa` and `apps/admin` typechecks (tsc 7, `--checkers 2`) at every one of the 12
+  commits: clean.
+- vitest `apps/admin`, every test under the touched folders (home, media, inbox, apps, platform,
+  onboarding, settings, markets, mcp, staff, analytics, assistant, fields, growth, layout, orders,
+  products, meta-ads, own-editor) plus the guards: 84 files, 422 passed, 4 failed.
+  `gst-invoices/invoices-list` (3) fails the same on wt-spa before (noted in steps 2-3);
+  `lib/navigation.test.ts` timed out at 5 s under the 3-worker load and passes alone, with
+  `spa-shared.test.ts` and `staff-pages-interceptor.test.ts` (3 files, 9 tests).
+- `lint:components`: 218 errors before and after (one new one in `needs-you.tsx` was fixed in the
+  last commit). `lint:shadcn`: 0 errors.
+- Not run: a Vite build of the SPA and a Next build (memory rule), so the Next side of
+  `lazyPart` (chunking, no server render of `ssr: false` parts) and the new client components are
+  checked by types and tests only. Worth a look on localhost: Home, Settings home, Content → Files
+  → Storage, an app page, the roles list (delete a role) and role editor (save), MCP consent.

@@ -193,6 +193,27 @@ describe('createMemoryGuard', () => {
     expect(s.imports.resumes).toBe(1)
   })
 
+  it('leaves alone a worker handed to worker-rs (autorun false): resume() would start it', () => {
+    const rust = Object.assign(fakeWorker(2), { opts: { autorun: false } })
+    const ours = Object.assign(fakeWorker(2), { opts: { autorun: true } })
+    let rss = 900
+    const guard = createMemoryGuard({
+      workers: [
+        [rust, 'marketing-send'],
+        [ours, 'app-jobs'],
+      ],
+      limitBytes: 1000 * MB,
+      sample: () => ({ rss: rss * MB, heap: 0 }),
+      gc: () => undefined,
+      exit: () => undefined,
+    })
+    guard.check()
+    rss = 100
+    guard.check()
+    expect(rust).toMatchObject({ pauses: 0, resumes: 0, concurrency: 2 })
+    expect(ours.pauses).toBe(1)
+  })
+
   it('never pauses a worker twice while the level holds', () => {
     const s = setup()
     s.set(720)

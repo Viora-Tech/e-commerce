@@ -21,9 +21,10 @@ import {
   storeRoles,
 } from '../services/staff.service'
 import {
-  type AuthInvitation,
   describePendingInvites,
   findOrganizationInvitation,
+  organizationDirectory,
+  organizationInvitations,
   storeNameOf,
 } from '../services/staff-invites.service'
 
@@ -69,16 +70,9 @@ export const staffRouter = {
 
   members: can(permissions.STAFF_READ).handler(async ({ context }) => {
     const rows = await listMembers(context.tx, context.scope.storeId)
-    const org = await context.auth.api.getFullOrganization({
-      headers: context.headers,
-      query: { organizationId: context.scope.organizationId },
-    })
-    const directory = (org?.members ?? []).map((m) => ({
-      id: m.userId,
-      name: (m.user as { name?: string | null }).name ?? null,
-      email: (m.user as { email?: string | null }).email ?? null,
-      image: (m.user as { image?: string | null }).image ?? null,
-    }))
+    // Read from the auth tables, not Better Auth's cookie-bound `getFullOrganization`: access
+    // tokens and MCP clients have no cookie (that call threw and they got a 500).
+    const directory = await organizationDirectory(context.tx, context.scope.organizationId)
     return mergeDirectory(rows, directory)
   }),
 
@@ -252,19 +246,14 @@ export const staffRouter = {
 
   /** Open invitations for this store (expired ones flagged), for the Pending invites list. */
   invitations: can(permissions.STAFF_READ).handler(async ({ context }) => {
-    const query = { organizationId: context.scope.organizationId }
-    const [invitations, org] = await Promise.all([
-      context.auth.api.listInvitations({ headers: context.headers, query }),
-      context.auth.api.getFullOrganization({ headers: context.headers, query }),
-    ])
-    const directory = (org?.members ?? []).map((m) => ({
-      id: m.userId,
-      email: (m.user as { email?: string | null }).email ?? null,
-    }))
+    // The auth tables directly, like `members`: Better Auth's calls need the caller's cookie.
+    const organizationId = context.scope.organizationId
+    const invitations = await organizationInvitations(context.tx, organizationId)
+    const directory = await organizationDirectory(context.tx, organizationId)
     return describePendingInvites(context.tx, {
       storeId: context.scope.storeId,
-      organizationId: context.scope.organizationId,
-      invitations: invitations as AuthInvitation[],
+      organizationId,
+      invitations,
       directory,
     })
   }),

@@ -77,6 +77,13 @@ async fn main() -> anyhow::Result<()> {
             println!("{}", serde_json::to_string(&out)?);
             Ok(())
         }
+        "outbox-relay-store" => {
+            // One nudge of the relay queue (`{ storeId }`), no queue: worker-rs outbox-relay-store <storeId>
+            let store = args.get(2).ok_or_else(|| anyhow::anyhow!("usage: worker-rs outbox-relay-store <storeId>"))?;
+            let ctx = jobs::Ctx::from_env().await?;
+            println!("{}", serde_json::to_string(&jobs::outbox_relay::run_for(&ctx, Some(store.clone())).await?)?);
+            Ok(())
+        }
         "deliver" => {
             // One message through the Rust delivery path (parity harness):
             // worker-rs deliver <storeId> <template> '{"to":{"email":..,"phone":..},"data":{..}}'
@@ -188,6 +195,10 @@ async fn main() -> anyhow::Result<()> {
                 // One theme at a time (a conversion renders every section a few dozen times).
                 let opts = WorkerOpts { lock_duration: 120_000, ..Default::default() };
                 workers.push(Worker::new(&client, &prefix, jobs::theme_convert::THEME_CONVERT_QUEUE, opts, jobs::theme_convert::processor()).await?);
+            }
+            // The outbox relay's queue (apps/worker/src/outbox-relay.ts): ticks and nudges, one at a time.
+            if allow.contains("outbox-relay") {
+                workers.push(Worker::new(&client, &prefix, jobs::outbox_relay::OUTBOX_RELAY_QUEUE, WorkerOpts::default(), jobs::outbox_relay::processor(ctx.clone())).await?);
             }
             // The automation trigger and step queues (apps/worker/src/automations.ts), fair per store.
             if allow.contains("automations-trigger") || allow.contains("automations-step") {

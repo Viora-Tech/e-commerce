@@ -10,7 +10,6 @@ import { Field, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { revalidateStaff } from '@/app/(admin)/settings/staff/actions'
 import LeaveGuard from '@/components/layout/leave-guard'
 import PageHeader from '@/components/layout/page-header'
 import SettingsCard from '@/components/settings/settings-card'
@@ -47,15 +46,6 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
 /** The ticks worth saving: Ask first only sits on a grant that changes something. */
 const askedGrants = ({ granted, asks }: RoleAccess) =>
   asks.filter((p) => granted.includes(p) && canNeedApproval(p))
-
-/** Drops every cached copy of the Staff pages; a failure here must not undo a saved role. */
-const forgetCachedStaffPages = async () => {
-  try {
-    await revalidateStaff()
-  } catch {
-    // The role is saved; the router refresh below still reads it again.
-  }
-}
 
 /**
  * Settings → Staff → a role, on its own page: name, description, then one table per area with an
@@ -104,8 +94,9 @@ export default function RoleEditor({ initial }: RoleEditorProps) {
       }
       setSaved(true)
       refreshPermissions()
-      await forgetCachedStaffPages()
       toast.success(copy.roles.saved)
+      // The server dropped its cached Staff pages with the save (the Next admin's `/api/rpc`
+      // route, lib/staff-pages-interceptor.ts); the refresh drops the browser's copies.
       router.push(routes.settings.staffRoles())
       router.refresh()
     } catch (err) {

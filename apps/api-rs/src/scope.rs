@@ -50,6 +50,9 @@ pub struct Scope {
     /// areas. `can` is capped by it like TS's `holds`; `is_owner` and `permissions` stay the
     /// role's own, as `scope.isOwner` / `scope.permissions` do in TS. None for a session.
     pub token: Option<Vec<String>>,
+    /// Who the token is and the activity source it writes (`api`, or `mcp` for an OAuth token):
+    /// `recordChange` adds ` · via <name>` and that source (TS `entryFor` / `sourceOf`).
+    pub via: Option<(String, &'static str)>,
 }
 
 impl Scope {
@@ -151,6 +154,7 @@ pub async fn scope_for(
         permissions: sanitise(&grants),
         needs_approval: sanitise(&ticks),
         token: None,
+        via: None,
     };
     // `canAny`: one of them is enough; the refusal names the first, like TS.
     if let Some(first) = wanted.first() {

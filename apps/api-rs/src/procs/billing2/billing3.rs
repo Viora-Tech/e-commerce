@@ -23,8 +23,9 @@
 //! fees put back after a failed sales order. They are queued only for a failure before the sales
 //! order is placed (412s and engine refusals, which TS answers as 500). A failure after it (a
 //! database error writing the plan bill, or cancelling an old fee order) rolls the whole call back
-//! here, where TS would keep the placed sales order and the bill: the store is left as it was
-//! rather than half-billed.
+//! here. TS cancels a placed sales order whose bill cannot be saved (since 1 Jan 2027), but keeps
+//! the bill when cancelling an old fee order fails: the store is left as it was rather than
+//! half-billed.
 use super::*;
 use crate::procs::after_rollback::{after_rollback, Arg, Stmt, Work};
 use crate::procs::writes::NEW_ID_SQL;
@@ -71,7 +72,7 @@ fn ts_text(at: DateTime<Utc>) -> String {
 }
 
 /// The call's own actor name, as main.rs sets it.
-fn own_actor(ctx: &Ctx<'_>) -> String {
+pub(super) fn own_actor(ctx: &Ctx<'_>) -> String {
     let n = ctx.session.name.trim();
     if n.is_empty() {
         ctx.session.email.clone()
@@ -80,7 +81,17 @@ fn own_actor(ctx: &Ctx<'_>) -> String {
     }
 }
 
-async fn set_store(ctx: &Ctx<'_>, store: &str, actor: &str) -> R<()> {
+/// `app.actor_name` on the sales store: none for a member's call (TS `withStore(db, salesStoreId)`),
+/// the system actor for the AutoPay webhook (autopay_hook.rs; TS passes `actorName` down).
+pub(super) fn sales_actor(ctx: &Ctx<'_>) -> String {
+    if ctx.session.session_id.starts_with("system:") {
+        own_actor(ctx)
+    } else {
+        String::new()
+    }
+}
+
+pub(super) async fn set_store(ctx: &Ctx<'_>, store: &str, actor: &str) -> R<()> {
     ctx.tx
         .query("select set_config('app.store_id', $1, true), set_config('app.actor_name', $2, true)", &[&store, &actor])
         .await
@@ -114,10 +125,10 @@ struct SaleLine {
     unit: Option<i64>,
 }
 
-struct Sale {
-    id: Uuid,
-    number: i32,
-    total: i32,
+pub(super) struct Sale {
+    pub(super) id: Uuid,
+    pub(super) number: i32,
+    pub(super) total: i32,
 }
 
 /// `placeSalesOrder(db, env, storeId, { lines, note, discount })`: Ok(Err(reason)) for
@@ -140,7 +151,7 @@ async fn place_sales_order(ctx: &Ctx<'_>, env: &BillingEnv, lines: &[SaleLine], 
     scope.member.store_id = sales_id;
     let sctx = Ctx { tx: ctx.tx, scope: &scope, session: ctx.session, headers: ctx.headers, keys: ctx.keys, redis: ctx.redis };
     ctx.tx.batch_execute("savepoint billing_sale").await.map_err(db_err)?;
-    let res = match set_store(ctx, &sales, "").await {
+    let res = match set_store(ctx, &sales, &sales_actor(ctx)).await {
         Ok(()) => sale_steps(&sctx, sales_id, lines, &note, discount, email, name, gst).await,
         Err(e) => Err(e),
     };
@@ -247,12 +258,12 @@ async fn sales_order_paid(ctx: &Ctx<'_>, env: &BillingEnv, order: Uuid) -> R<boo
 }
 
 /// `cancelOrder({ storeId: salesStoreId, tx }, orderId, { notifyCustomer: false })`.
-async fn cancel_sales_order(ctx: &Ctx<'_>, sales: &str, order: Uuid) -> R<()> {
+pub(super) async fn cancel_sales_order(ctx: &Ctx<'_>, sales: &str, order: Uuid) -> R<()> {
     let sales_id = Uuid::parse_str(sales).map_err(|_| back("sales store id"))?;
     let mut scope = ctx.scope.clone();
     scope.member.store_id = sales_id;
     let sctx = Ctx { tx: ctx.tx, scope: &scope, session: ctx.session, headers: ctx.headers, keys: ctx.keys, redis: ctx.redis };
-    set_store(ctx, sales, "").await?;
+    set_store(ctx, sales, &sales_actor(ctx)).await?;
     let res = async {
         super::super::kit_writes_money16::ensure_parcels(&sctx, order).await?;
         let st: Option<String> = query_opt_c(&sctx, r#"select "status" from "order" where "order"."id" = $1"#, &[&order]).await?.map(|r| r.get(0));
@@ -292,18 +303,18 @@ fn with_plan_gst(p: i64) -> i64 {
     p + gst_on(p)
 }
 
-struct Fee {
-    id: Uuid,
-    total: i64,
-    order: Option<Uuid>,
+pub(super) struct Fee {
+    pub(super) id: Uuid,
+    pub(super) total: i64,
+    pub(super) order: Option<Uuid>,
 }
 
 /// What the first phase (up to the placed sales order) leaves for the second.
-struct Placed {
-    sale: Sale,
-    with_fees: bool,
-    owed: Vec<Fee>,
-    founding: bool,
+pub(super) struct Placed {
+    pub(super) sale: Sale,
+    pub(super) with_fees: bool,
+    pub(super) owed: Vec<Fee>,
+    pub(super) founding: bool,
 }
 
 /// `createPlanBill` for `choosePlan`'s charge quote (`load_quote` already ran `ensureStorePlan`).
@@ -353,7 +364,7 @@ pub(super) async fn choose_charge(ctx: &Ctx<'_>, i: &In, plan: &str, interval: &
 /// `createPlanBill` up to the placed sales order: the fee claim, fees paid on their own link, the
 /// sales order (with the fees, then without them when only the fee product is missing).
 #[allow(clippy::too_many_arguments)]
-async fn plan_bill_sale(ctx: &Ctx<'_>, plan: &str, interval: &str, env: &BillingEnv, _now: DateTime<Utc>, row: &PlanRow, c: &Charge, works: &mut Vec<Work>) -> R<Placed> {
+pub(super) async fn plan_bill_sale(ctx: &Ctx<'_>, plan: &str, interval: &str, env: &BillingEnv, _now: DateTime<Utc>, row: &PlanRow, c: &Charge, works: &mut Vec<Work>) -> R<Placed> {
     let computed = c.prorated || c.credit > 0;
     let founding = founding_state(ctx, row).await?;
     let is_founding = founding_applies(founding, plan, interval);

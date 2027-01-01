@@ -11,16 +11,27 @@
  */
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { siteConfig } from '@commerce/config/site'
-import { autopayMandate, type Db, order, payment, storePlan, withStore } from '@commerce/db'
+import {
+  autopayMandate,
+  type Db,
+  payment,
+  planPayment,
+  type StoreActivityChanges,
+  type StoreTx,
+  storeActivity,
+  storePlan,
+  withStore,
+} from '@commerce/db'
 import { testBaseUrl } from '@commerce/payments'
 import { and, desc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm'
+import { recordStoreActivity } from '../activity/store-activity'
 import { CommerceError } from '../errors'
 import { applyPaymentStatus } from '../payments/confirm'
 import { planBillWhat, sendPlanBillEmail } from './emails'
 import { FOUNDING_OFFER, foundingApplies, foundingMonthsLeft } from './founding-offer'
 import { loadFoundingState } from './founding-offer-service'
 import { type BillingInterval, PLANS, type PlanId } from './plans'
-import { type BillingEnv, createPlanBill } from './service'
+import { type BillingEnv, cancelMergedFeeOrders, createPlanBill } from './service'
 
 // Tests only: RAZORPAY_BASE_URL points these calls at a local fake (the gateway adapter and
 // api-rs read the same variable). Unset, Razorpay's own host.
@@ -209,10 +220,10 @@ function verifyAutopaySignature(raw: string, signature: string, secret: string):
 }
 
 type WebhookBody = {
-  event?: string
+  event?: unknown
   payload?: {
-    subscription?: { entity?: { id?: string } }
-    payment?: { entity?: { id?: string } }
+    subscription?: { entity?: { id?: unknown } }
+    payment?: { entity?: { id?: unknown } }
   }
 }
 
@@ -227,6 +238,41 @@ const STATUS_FOR: Record<string, 'active' | 'halted' | 'cancelled'> = {
 }
 
 /**
+ * Who the webhook acts as: no member is signed in when Razorpay charges a store (owner,
+ * 1 Jan 2027). Its transactions set it as `app.actor_name`, and its Activity log rows show it.
+ * api-rs (procs/billing2/autopay_hook.rs) records the same.
+ */
+export const AUTOPAY_ACTOR = 'System (AutoPay)'
+const AS = { actorName: AUTOPAY_ACTOR }
+
+const STATUS_WORDS = { active: 'turned on', halted: 'stopped', cancelled: 'turned off' } as const
+
+/** The Activity log row for a change the webhook made (source `worker`: a background change). */
+const autopayActivity = (
+  tx: StoreTx,
+  storeId: string,
+  at: Date,
+  row: {
+    action: string
+    resourceType: string
+    resourceId: string
+    summary: string
+    changes: StoreActivityChanges
+  },
+) =>
+  recordStoreActivity(tx, storeId, {
+    actorUserId: null,
+    actorName: AUTOPAY_ACTOR,
+    actorEmail: null,
+    source: 'worker',
+    area: 'billing',
+    ...row,
+    at,
+  })
+
+const text = (v: unknown): string => (typeof v === 'string' ? v : '')
+
+/**
  * One AutoPay webhook. `subscription.charged` bills the period and marks its sales order paid
  * (once per Razorpay payment); the other events move the mandate's status.
  */
@@ -239,18 +285,24 @@ export async function handleAutopayWebhook(
   now = new Date(),
 ): Promise<'ok' | 'ignored' | 'bad_signature'> {
   if (!verifyAutopaySignature(raw, signature, cfg.webhookSecret)) return 'bad_signature'
-  const body = JSON.parse(raw) as WebhookBody
-  const subId = body.payload?.subscription?.entity?.id
-  if (!subId || !body.event) return 'ignored'
+  // Signed but not JSON throws (a 500), so Razorpay delivers it again: only Razorpay can sign, so
+  // a body that does not parse arrived broken. Any other shape is not one of our events.
+  const body = JSON.parse(raw) as WebhookBody | null
+  const event = text(body?.event)
+  const subId = text(body?.payload?.subscription?.entity?.id)
+  if (!subId || !event) return 'ignored'
   const rows = await db.execute<{ id: string | null }>(sql`select autopay_store(${subId}) as id`)
   const storeId = rows[0]?.id
   if (!storeId) return 'ignored'
-  const [mandate] = await withStore(db, storeId, (tx) =>
-    tx.select().from(autopayMandate).where(eq(autopayMandate.subscriptionId, subId)),
+  const [mandate] = await withStore(
+    db,
+    storeId,
+    (tx) => tx.select().from(autopayMandate).where(eq(autopayMandate.subscriptionId, subId)),
+    AS,
   )
   if (!mandate) return 'ignored'
 
-  const status = STATUS_FOR[body.event]
+  const status = Object.hasOwn(STATUS_FOR, event) ? STATUS_FOR[event] : undefined
   // Turned off here (or replaced by a newer mandate): a late or out-of-order event never turns it
   // back on. One that says it runs again is cancelled at Razorpay, so it cannot charge.
   if (status && mandate.status === 'cancelled') {
@@ -258,15 +310,37 @@ export async function handleAutopayWebhook(
     return 'ok'
   }
   if (status) {
-    await withStore(db, storeId, (tx) =>
-      tx
-        .update(autopayMandate)
-        .set({ status, updatedAt: now })
-        .where(eq(autopayMandate.id, mandate.id)),
+    // Moved once: a repeated event (or two copies at once) finds it moved and changes nothing.
+    const moved = await withStore(
+      db,
+      storeId,
+      async (tx) => {
+        const [row] = await tx
+          .update(autopayMandate)
+          .set({ status, updatedAt: now })
+          .where(
+            and(
+              eq(autopayMandate.id, mandate.id),
+              ne(autopayMandate.status, status),
+              ne(autopayMandate.status, 'cancelled'),
+            ),
+          )
+          .returning({ id: autopayMandate.id })
+        if (!row) return false
+        await autopayActivity(tx, storeId, now, {
+          action: 'billing.autopay.status',
+          resourceType: 'autopay_mandate',
+          resourceId: mandate.id,
+          summary: `UPI AutoPay ${STATUS_WORDS[status]}`,
+          changes: { before: { status: mandate.status }, after: { status } },
+        })
+        return true
+      },
+      AS,
     )
     // Razorpay stopped retrying a failed charge: tell the owner now, not at the overdue email.
     // Once per halt (a repeated webhook finds the mandate already halted).
-    if (body.event === 'subscription.halted' && mandate.status !== 'halted')
+    if (event === 'subscription.halted' && moved)
       await sendPlanBillEmail(db, storeId, {
         kind: 'autopay_failed',
         what: planBillWhat(mandate.plan, mandate.interval),
@@ -276,60 +350,56 @@ export async function handleAutopayWebhook(
       })
     return 'ok'
   }
-  if (body.event !== 'subscription.charged') return 'ignored'
-  const paymentId = body.payload?.payment?.entity?.id
+  if (event !== 'subscription.charged') return 'ignored'
+  const paymentId = text(body?.payload?.payment?.entity?.id)
   if (!paymentId || mandate.lastPaymentId === paymentId) return 'ignored'
   const salesStoreId = billing.salesStoreId
   if (!salesStoreId) return 'ignored'
   // Razorpay repeats webhooks, sometimes two at once: only the call that moves
-  // `last_payment_id` onto this payment bills it, and a payment some bill was already paid with
-  // (an older event replayed after a newer charge) is never billed again.
-  const [claimed] = await withStore(db, storeId, (tx) =>
-    tx
-      .update(autopayMandate)
-      .set({ lastPaymentId: paymentId, updatedAt: now })
-      .where(
-        and(
-          eq(autopayMandate.id, mandate.id),
-          or(isNull(autopayMandate.lastPaymentId), ne(autopayMandate.lastPaymentId, paymentId)),
-        ),
-      )
-      .returning({ id: autopayMandate.id }),
-  )
-  if (!claimed) return 'ignored'
-  const [billed] = await withStore(db, salesStoreId, (tx) =>
-    tx
-      .select({ id: payment.id })
-      .from(payment)
-      .where(eq(payment.providerPaymentId, paymentId))
-      .limit(1),
-  )
-  if (billed) return 'ignored'
-  try {
-    await billCharge(db, storeId, salesStoreId, mandate, paymentId, billing, now)
-  } catch (err) {
-    // Nothing was billed: give the claim back so Razorpay's retry of this webhook bills it.
-    await withStore(db, storeId, (tx) =>
+  // `last_payment_id` onto this payment goes on.
+  const [claimed] = await withStore(
+    db,
+    storeId,
+    (tx) =>
       tx
         .update(autopayMandate)
-        .set({ lastPaymentId: mandate.lastPaymentId })
-        .where(and(eq(autopayMandate.id, mandate.id), eq(autopayMandate.lastPaymentId, paymentId))),
+        .set({ lastPaymentId: paymentId, updatedAt: now })
+        .where(
+          and(
+            eq(autopayMandate.id, mandate.id),
+            or(isNull(autopayMandate.lastPaymentId), ne(autopayMandate.lastPaymentId, paymentId)),
+          ),
+        )
+        .returning({ id: autopayMandate.id }),
+    AS,
+  )
+  if (!claimed) return 'ignored'
+  let result: 'ok' | 'ignored'
+  try {
+    result = await billCharge(db, storeId, salesStoreId, mandate, paymentId, billing, now)
+  } catch (err) {
+    // Give the claim back so Razorpay's retry of this webhook finishes the charge. Whatever
+    // committed before the failure is resumed then, never made again: the bill is found by its
+    // payment (`autopay_payment_id`), a capture already recorded is a no-op, and the last step
+    // is skipped once its Activity log row exists.
+    await withStore(
+      db,
+      storeId,
+      (tx) =>
+        tx
+          .update(autopayMandate)
+          .set({ lastPaymentId: mandate.lastPaymentId })
+          .where(
+            and(eq(autopayMandate.id, mandate.id), eq(autopayMandate.lastPaymentId, paymentId)),
+          ),
+      AS,
     )
     throw err
   }
   // A charge on a mandate turned off here was still money taken: it is billed above, the mandate
   // stays off, and Razorpay is told again to stop.
-  if (mandate.status === 'cancelled') {
-    await cancelAtRazorpay(cfg, subId)
-    return 'ok'
-  }
-  await withStore(db, storeId, (tx) =>
-    tx
-      .update(autopayMandate)
-      .set({ status: 'active', updatedAt: now })
-      .where(eq(autopayMandate.id, mandate.id)),
-  )
-  return 'ok'
+  if (result === 'ok' && mandate.status === 'cancelled') await cancelAtRazorpay(cfg, subId)
+  return result
 }
 
 /**
@@ -337,6 +407,10 @@ export async function handleAutopayWebhook(
  * paid and the relay activates the plan and issues the GST invoice. The period starts where the
  * paid time (or trial) ends, never earlier: the first charge comes when the owner approves the
  * mandate, often with days of the current period left.
+ *
+ * Every step can run again after a failure (the caller gives the claim back and Razorpay
+ * retries): the bill made for this payment is reused, the capture is a no-op once recorded, and
+ * the mandate's move with its Activity log row commit together, last.
  */
 async function billCharge(
   db: Db,
@@ -346,36 +420,115 @@ async function billCharge(
   paymentId: string,
   billing: BillingEnv,
   now: Date,
-) {
-  const [current] = await withStore(db, storeId, (tx) =>
-    tx
-      .select({ periodEnd: storePlan.periodEnd, trialEndsAt: storePlan.trialEndsAt })
-      .from(storePlan)
-      .where(eq(storePlan.storeId, storeId)),
+): Promise<'ok' | 'ignored'> {
+  const billFor = () =>
+    withStore(
+      db,
+      storeId,
+      (tx) => tx.select().from(planPayment).where(eq(planPayment.autopayPaymentId, paymentId)),
+      AS,
+    )
+  let [bill] = await billFor()
+  if (bill) {
+    // Made on an earlier try that failed after it: its merged fees' own orders may still be open.
+    await cancelMergedFeeOrders(db, billing, storeId, bill.salesOrderId, AUTOPAY_ACTOR)
+  } else {
+    // Already paid with this payment by a bill made before migration 0333: nothing to bill.
+    const [paid] = await withStore(
+      db,
+      salesStoreId,
+      (tx) =>
+        tx
+          .select({ id: payment.id })
+          .from(payment)
+          .where(eq(payment.providerPaymentId, paymentId))
+          .limit(1),
+      AS,
+    )
+    if (paid) return 'ignored'
+    const [current] = await withStore(
+      db,
+      storeId,
+      (tx) =>
+        tx
+          .select({ periodEnd: storePlan.periodEnd, trialEndsAt: storePlan.trialEndsAt })
+          .from(storePlan)
+          .where(eq(storePlan.storeId, storeId)),
+      AS,
+    )
+    const ends = current?.periodEnd ?? current?.trialEndsAt ?? null
+    await createPlanBill(
+      db,
+      storeId,
+      {
+        plan: mandate.plan,
+        interval: mandate.interval,
+        periodStart: ends && ends > now ? ends : now,
+        autopayPaymentId: paymentId,
+        actorName: AUTOPAY_ACTOR,
+      },
+      billing,
+    )
+    ;[bill] = await billFor()
+    if (!bill) throw new Error(`AutoPay bill for ${paymentId} missing`)
+  }
+  const { salesOrderId } = bill
+  await withStore(
+    db,
+    salesStoreId,
+    async (tx) => {
+      const [attempt] = await tx
+        .select({ id: payment.id })
+        .from(payment)
+        .where(eq(payment.orderId, salesOrderId))
+        .orderBy(desc(payment.createdAt), desc(payment.attempt))
+        .limit(1)
+      if (attempt)
+        await applyPaymentStatus(
+          { tx, storeId: salesStoreId },
+          { paymentId: attempt.id, status: 'captured', providerPaymentId: paymentId },
+        )
+    },
+    AS,
   )
-  const ends = current?.periodEnd ?? current?.trialEndsAt ?? null
-  const bill = await createPlanBill(
+  const billed = bill
+  return withStore(
     db,
     storeId,
-    {
-      plan: mandate.plan,
-      interval: mandate.interval,
-      periodStart: ends && ends > now ? ends : now,
+    async (tx) => {
+      // Finished on an earlier try whose answer was lost: nothing more to do.
+      const [done] = await tx
+        .select({ id: storeActivity.id })
+        .from(storeActivity)
+        .where(
+          and(
+            eq(storeActivity.storeId, storeId),
+            eq(storeActivity.action, 'billing.autopay.charge'),
+            eq(storeActivity.resourceId, billed.id),
+          ),
+        )
+        .limit(1)
+      if (done) return 'ignored'
+      if (mandate.status !== 'cancelled')
+        await tx
+          .update(autopayMandate)
+          .set({ status: 'active', updatedAt: now })
+          .where(and(eq(autopayMandate.id, mandate.id), ne(autopayMandate.status, 'cancelled')))
+      await autopayActivity(tx, storeId, now, {
+        action: 'billing.autopay.charge',
+        resourceType: 'plan_payment',
+        resourceId: billed.id,
+        summary: `UPI AutoPay paid plan bill #${billed.salesOrderNumber}`,
+        changes: {
+          after: {
+            razorpayPaymentId: paymentId,
+            salesOrderNumber: billed.salesOrderNumber,
+            amountPaise: billed.amountPaise,
+          },
+        },
+      })
+      return 'ok' as const
     },
-    billing,
+    AS,
   )
-  await withStore(db, salesStoreId, async (tx) => {
-    const [attempt] = await tx
-      .select({ id: payment.id })
-      .from(payment)
-      .innerJoin(order, eq(order.id, payment.orderId))
-      .where(eq(order.number, bill.number))
-      .orderBy(desc(payment.createdAt))
-      .limit(1)
-    if (attempt)
-      await applyPaymentStatus(
-        { tx, storeId: salesStoreId },
-        { paymentId: attempt.id, status: 'captured', providerPaymentId: paymentId },
-      )
-  })
 }

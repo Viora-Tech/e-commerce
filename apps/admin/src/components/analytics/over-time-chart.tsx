@@ -1,8 +1,8 @@
 'use client'
 
 import { cn } from '@commerce/ui/lib/utils'
-import dynamic from 'next/dynamic'
 import ChartLoading from '@/components/layout/chart-loading'
+import { lazyPart } from '@/lib/lazy-part'
 import type { OverTimePoint } from './over-time-plot'
 
 type OverTimeChartProps = {
@@ -19,7 +19,7 @@ type OverTimeChartProps = {
 }
 
 /* recharts is large: it loads only where a chart is drawn. */
-const OverTimePlot = dynamic(() => import('./over-time-plot'), {
+const OverTimePlot = lazyPart(() => import('./over-time-plot'), {
   ssr: false,
   loading: () => <ChartLoading />,
 })

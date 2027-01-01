@@ -1,3 +1,5 @@
+'use client'
+
 import type { InboxSettings } from '@commerce/core/inbox'
 import { AiIcon, Clock, Inbox, Pencil, Send, Store, UserRound } from '@commerce/ui/icons'
 import { Alert, AlertDescription, AlertTitle } from '@commerce/ui/shadcn/alert'
@@ -7,7 +9,7 @@ import Link from '@/components/layout/link'
 import StatusChip from '@/components/layout/status-chip'
 import MarketsTopBar from '@/components/markets/markets-top-bar'
 import { inboxHomeContent } from '@/data/inbox-home'
-import { getCopy } from '@/lib/copy-server'
+import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
 import InboxAgentCard from './inbox-agent-card'
 import Section from './inbox-home-section'
@@ -36,7 +38,7 @@ type InboxHomeProps = {
  * "n unread messages" and ⋯, the sign-in banner, To-dos, Agent (Edit, Training, the assign picker
  * and switch), Staff rows; on the right the Active status and Metrics with its period picker.
  */
-export default async function InboxHome({
+export default function InboxHome({
   settings,
   availableNow,
   unread,
@@ -45,7 +47,10 @@ export default async function InboxHome({
   metrics,
   storefrontUrl,
 }: InboxHomeProps) {
-  const h = await getCopy(inboxHomeContent)
+  // Hooks
+  const h = useCopy(inboxHomeContent)
+
+  // Render logic
   const todos = [
     settings.ai.voice === '' && settings.training.examples.length === 0
       ? {

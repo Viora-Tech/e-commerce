@@ -17,10 +17,12 @@
 //! - `billing.usageBillCsv` itself (`loadMonthFeeInputs`, `feeOrderRows`, en-IN times).
 //!
 //! Placing a sales order (`choose` billing now, `buyApp`, `buyCredits`) is billing3.rs (round 3).
+//! The AutoPay webhook (`/api/billing/autopay-webhook`, next_routes group `autopay`) is autopay_hook.rs.
 //!
 //! Hands back: unknown plan ids in stored rows, a usage bill month not shaped `YYYY-MM`, an order placed at
 //! midnight IST in the CSV (`hour12: false` writes 00 or 24 depending on the engine), a fee line
 //! that is not a whole number, a sales store id that is not a uuid.
+pub mod autopay_hook;
 mod billing3;
 
 use super::writes::record_change;

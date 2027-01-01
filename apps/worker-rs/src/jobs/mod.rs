@@ -46,6 +46,7 @@ pub mod billing_sweep;
 pub mod order_push;
 pub mod loyalty;
 pub mod store_export;
+pub mod review_summaries;
 
 /// `siteConfig.brand.name` (packages/config/src/site.ts).
 pub const BRAND_NAME: &str = "Koomerce";
@@ -73,15 +74,17 @@ impl Ctx {
 
 /// Every sweep this build can run, by its TS sweep name.
 pub fn names() -> Vec<&'static str> {
-    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions", "rollouts-tick", "sender-email-verify", "shopify-token-sweep", "import-snapshot-cleanup", "member-daily-summary", "member-reports", "inbox-chat-emails", "whatsapp-app-sync", "shipping-tracker", "seo-weekly-email", "automations-tick", "bug-report-sync", "marketing-tick", "social-routines", "payment-fees", "refund-sync", "courier-charges", "unpaid-order-expiry", "preorder-balance", "billing-sweep", "order-push", "loyalty-points", "fx-rates"]
+    vec!["api-activity-prune", "store-activity-prune", "automations-prune", "pixels-prune", "retention-prune", "store-credit-expiry", "media-video-backfill", "indexnow", "search-console-sweep", "social-due-posts", "affiliate-commissions", "emails-stopped", "review-requests", "home-cards", "cart-suggestions", "rollouts-tick", "sender-email-verify", "shopify-token-sweep", "import-snapshot-cleanup", "member-daily-summary", "member-reports", "inbox-chat-emails", "whatsapp-app-sync", "shipping-tracker", "seo-weekly-email", "automations-tick", "bug-report-sync", "marketing-tick", "social-routines", "payment-fees", "refund-sync", "courier-charges", "unpaid-order-expiry", "preorder-balance", "billing-sweep", "order-push", "loyalty-points", "fx-rates", "review-summaries"]
 }
 
 /// Queue workers (not sweeps) this build can take over; listed in `RUST_WORKER_JOBS` like sweeps.
 /// `heartbeat`: the TS worker then starts its heartbeat `Worker` paused and Rust consumes
 /// `{system}-heartbeat` (the scheduler stays where TS puts it).
 /// `theme-convert`: consumes `{themes}-convert` (`jobs/theme_convert.rs`).
+/// `outbox-relay`: consumes `{outbox}-relay` (ticks and nudges; `jobs/outbox_relay`), the TS
+/// worker's Worker then starts unstarted and TS relays only the platform sales store.
 pub fn queue_jobs() -> Vec<&'static str> {
-    let mut v = vec!["heartbeat", "theme-convert", "automations-trigger", "automations-step", "marketing-send"];
+    let mut v = vec!["heartbeat", "theme-convert", "automations-trigger", "automations-step", "marketing-send", "outbox-relay"];
     // `jobs/queue_workers`: notifications, push, mobile-push, inbox-whatsapp-send, pixels-order,
     // pixels-send, channel-sync, back-in-stock, store-export.
     v.extend(queue_workers::NAMES);
@@ -127,8 +130,9 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
         "billing-sweep" => billing_sweep::run(ctx).await,
         "order-push" => order_push::run(ctx).await,
         "loyalty-points" => loyalty::run(ctx).await,
+        "review-summaries" => review_summaries::run(ctx).await,
         // Its own queue in TS (`{outbox}-relay`, every 5 s and nudged by the apps), not a sweep:
-        // runnable here with `once outbox-relay`, not listed in `names()`.
+        // runnable here with `once outbox-relay`, not in `names()`; the queue is in `queue_jobs()`.
         "outbox-relay" => outbox_relay::run(ctx).await,
         // A sweep on the shared queue in TS now (daily 21:30 IST, and added once at boot): it must
         // be in `names()`, or `RUST_WORKER_JOBS=fx-rates` would move it here and see it ignored.

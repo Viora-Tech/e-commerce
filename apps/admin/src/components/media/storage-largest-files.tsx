@@ -1,9 +1,11 @@
+'use client'
+
 import DataCard from '@/components/layout/data-card'
 import EmptyState from '@/components/layout/empty-state'
 import Link from '@/components/layout/link'
 import SimpleTable from '@/components/table/simple-table'
 import { mediaContent } from '@/data/media'
-import { getCopy, getLocale } from '@/lib/copy-server'
+import { useCopy, useLocale } from '@/hooks/use-copy'
 import { formatters } from '@/lib/format'
 import { routes } from '@/lib/routes'
 import { fileName, formatBytes } from './file-meta'
@@ -22,11 +24,12 @@ type StorageLargestFilesProps = {
 }
 
 /** The "Largest files" table of the Storage frame: name and upload date, type, size, where it is used. */
-export default async function StorageLargestFiles({ files }: StorageLargestFilesProps) {
-  // Render logic
-  const copy = (await getCopy(mediaContent)).usage.largest
-  const fmt = formatters(await getLocale())
+export default function StorageLargestFiles({ files }: StorageLargestFilesProps) {
+  // Hooks
+  const copy = useCopy(mediaContent).usage.largest
+  const fmt = formatters(useLocale())
 
+  // Render logic
   return (
     <DataCard title={copy.heading} bodyClassName="flex flex-col gap-3">
       {files.length === 0 ? (

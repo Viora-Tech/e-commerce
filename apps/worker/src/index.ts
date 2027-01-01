@@ -751,6 +751,7 @@ const shutdown = async () => {
   await pixels.sendQueue.close()
   await marketing.send.close()
   await marketing.sendQueue.close()
+  outboxRelay.stopSalesRelay()
   await outboxRelay.worker.close()
   await outboxRelay.queue.close()
   await outboxRelay.appJobs.close()

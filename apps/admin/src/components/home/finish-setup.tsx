@@ -1,3 +1,5 @@
+'use client'
+
 import { appStoreUrl } from '@commerce/config/site'
 import { ArrowRight } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
@@ -5,7 +7,7 @@ import { buttonVariants } from '@commerce/ui/shadcn/button'
 import Link from '@/components/layout/link'
 import SectionHead from '@/components/layout/section-head'
 import { homePageContent } from '@/data/home'
-import { getCopy } from '@/lib/copy-server'
+import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
 import { HOME_SECTION } from './home-layout'
 import type { HomeSignals } from './home-signals'
@@ -31,9 +33,11 @@ type Step = {
  * are ticked and quiet, an open one links to where it gets done. Once all three are done the
  * section goes away (#1005).
  */
-export default async function FinishSetup({ productCount, signals }: FinishSetupProps) {
+export default function FinishSetup({ productCount, signals }: FinishSetupProps) {
+  // Hooks
+  const c = useCopy(homePageContent).setup
+
   // Render logic
-  const c = (await getCopy(homePageContent)).setup
   const steps: Step[] = [
     {
       key: 'products',

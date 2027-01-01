@@ -1,8 +1,8 @@
 'use client'
 
-import dynamic from 'next/dynamic'
 import ChartLoading from '@/components/layout/chart-loading'
 import EmptyState from '@/components/layout/empty-state'
+import { lazyPart } from '@/lib/lazy-part'
 import { HERO_CHART } from './home-layout'
 
 export type SalesChartPoint = { label: string; value: number | null; before: number | null }
@@ -20,7 +20,7 @@ type SalesHeroChartProps = {
 }
 
 /* recharts is large: it loads only where a chart is drawn. */
-const SalesHeroPlot = dynamic(() => import('./sales-hero-plot'), {
+const SalesHeroPlot = lazyPart(() => import('./sales-hero-plot'), {
   ssr: false,
   loading: () => <ChartLoading />,
 })

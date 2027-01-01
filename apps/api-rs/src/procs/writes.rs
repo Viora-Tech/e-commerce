@@ -267,7 +267,9 @@ pub(super) async fn record_change_noted(ctx: &Ctx<'_>, path: &str, input: &In, o
         .or_else(|| raw.get("data").and_then(label_in))
         .or_else(|| label_in(&out_json));
     let shown = label.map(|l| clip(Some(&scrub_label(&l)), 120).unwrap_or_default());
-    let summary = format!("{}{}", human_name(path), shown.map(|l| format!(" · {l}")).unwrap_or_default());
+    // TS `entryFor`: a call made with an access token ends with ` · via <token name>`.
+    let via = ctx.scope.via.as_ref().map(|(name, _)| format!(" · via {name}")).unwrap_or_default();
+    let summary = format!("{}{}{via}", human_name(path), shown.map(|l| format!(" · {l}")).unwrap_or_default());
     let resource_id = note.as_ref().and_then(|n| n.resource_id.clone()).or_else(|| id_in(raw)).or_else(|| id_in(&out_json));
     let changes = match &note {
         // TS `note.before || note.after`: a note with neither keeps the input.
@@ -285,7 +287,12 @@ pub(super) async fn record_change_noted(ctx: &Ctx<'_>, path: &str, input: &In, o
     let email = (!ctx.session.email.is_empty()).then(|| ctx.session.email.as_str());
     let changes_param: Option<Value> = if changes.is_null() { None } else { Some(changes) };
     // TS `sourceOf`: an approved or undone Ask AI proposal is the assistant's change.
-    let source = if path == "ai.approveAction" || path == "ai.undoAction" { "assistant" } else { "admin" };
+    // A token's own source first (`api`, or `mcp` for an OAuth token).
+    let source = match &ctx.scope.via {
+        Some((_, src)) => *src,
+        None if path == "ai.approveAction" || path == "ai.undoAction" => "assistant",
+        None => "admin",
+    };
     let q = format!(
         r#"insert into "store_activity" ("id", "store_id", "actor_user_id", "actor_name", "actor_email", "source", "action", "area", "resource_type", "resource_id", "summary", "changes", "ip", "user_agent", "created_at")
            values ({NEW_ID_SQL}, $1, $2, $3, $4, '{source}', $5, $6, $7, $8, $9, $10, $11, $12, date_trunc('milliseconds', clock_timestamp()))"#
@@ -301,7 +308,7 @@ pub(super) async fn record_change_noted(ctx: &Ctx<'_>, path: &str, input: &In, o
                 &clip(name, 200),
                 &clip(email, 320),
                 &path,
-                &area_of(ns),
+                &area_of(path, ns),
                 &clip(resource_type.as_deref(), 120),
                 &clip(resource_id.as_deref(), 120),
                 &clip(Some(&summary), 300).unwrap_or_default(),
@@ -322,9 +329,12 @@ pub(super) async fn record_change_noted(ctx: &Ctx<'_>, path: &str, input: &In, o
     }
 }
 
-/// `areaOf(path) ?? namespace` (mcp/action-areas.ts `NAMESPACE_AREA`; no `PATH_AREA` path is
-/// written here).
-fn area_of(ns: &str) -> String {
+/// `areaOf(path) ?? namespace` (mcp/action-areas.ts `PATH_AREA`, then `NAMESPACE_AREA`).
+fn area_of(path: &str, ns: &str) -> String {
+    const PATH_AREA: &[&str] = &["ai.writeProduct", "ai.suggestKeywords", "ai.bulkWrite", "ai.bulkJob", "ai.bulkJobs", "ai.cancelBulk", "ai.applyBulk"];
+    if PATH_AREA.contains(&path) {
+        return "products".into();
+    }
     match ns {
         "products" | "collections" | "preorders" | "reviews" | "gstInvoicesProducts" => "products".into(),
         "orders" | "returns" | "aftercare" | "codRto" | "shipments" | "gstInvoices" => "orders".into(),

@@ -2,7 +2,6 @@
 
 import type { BoxPreset } from '@commerce/core'
 import type { ProductStatus } from '@commerce/core/catalog'
-import dynamic from 'next/dynamic'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { ProductApp } from '@/apps/product-actions'
@@ -20,6 +19,7 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { useOpenedOnce } from '@/hooks/use-opened-once'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { lazyPart } from '@/lib/lazy-part'
 import { useRouter, useSearchParams } from '@/lib/navigation'
 import type { ProductLayout } from '@/lib/product-layout'
 import { routes } from '@/lib/routes'
@@ -71,8 +71,8 @@ type ProductFormProps = {
 }
 
 /* Dialogs closed at load: their code loads when one first opens. */
-const DuplicateProductDialog = dynamic(() => import('./duplicate-product-dialog'), { ssr: false })
-const RunAutomationDialog = dynamic(
+const DuplicateProductDialog = lazyPart(() => import('./duplicate-product-dialog'), { ssr: false })
+const RunAutomationDialog = lazyPart(
   () => import('@/components/automations/records/run-automation-dialog'),
   { ssr: false },
 )

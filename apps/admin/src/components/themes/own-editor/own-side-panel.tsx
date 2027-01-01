@@ -1,6 +1,6 @@
 'use client'
 
-import dynamic from 'next/dynamic'
+import { lazyPart } from '@/lib/lazy-part'
 
 import type { AskAiTarget } from '../customize/ai-panel'
 import type { ThemeItem } from '../theme-types'
@@ -8,8 +8,8 @@ import OwnInspector from './own-inspector'
 import type { OwnSide } from './own-top-bar'
 
 // Opened from the top bar: loaded on first open.
-const AiPanel = dynamic(() => import('../customize/ai-panel'))
-const VersionHistoryPanel = dynamic(() => import('../customize/version-history-panel'))
+const AiPanel = lazyPart(() => import('../customize/ai-panel'))
+const VersionHistoryPanel = lazyPart(() => import('../customize/version-history-panel'))
 
 type OwnSidePanelProps = {
   side: OwnSide

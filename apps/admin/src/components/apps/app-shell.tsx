@@ -1,3 +1,5 @@
+'use client'
+
 import { CircleAlert, TriangleAlert } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
@@ -7,8 +9,8 @@ import NextStepBanner from '@/components/layout/next-step-banner'
 import PageBody from '@/components/layout/page-body'
 import StatusChip from '@/components/layout/status-chip'
 import { appsContent } from '@/data/apps'
+import { useCopy, useLocale } from '@/hooks/use-copy'
 import { appGuideUrl } from '@/lib/app-guide-url'
-import { getCopy, getLocale } from '@/lib/copy-server'
 import { formatAgo } from '@/lib/format-date'
 import { PAGE_FILL_CHAIN } from '@/lib/page-fill'
 import { routes } from '@/lib/routes'
@@ -55,7 +57,7 @@ const hrefFor = (appId: string, path: string) =>
  * Uninstall. On desktop the app's pages live in the main sidebar under its row; phones keep the
  * in-page menu.
  */
-export default async function AppShell({
+export default function AppShell({
   appId,
   name,
   icon,
@@ -71,9 +73,11 @@ export default async function AppShell({
   ownSetup = false,
   children,
 }: AppShellProps) {
+  // Hooks
+  const copy = useCopy(appsContent)
+  const locale = useLocale()
+
   // Render logic
-  const copy = await getCopy(appsContent)
-  const locale = await getLocale()
   const section = active.split('/')[0] ?? ''
   const showNav = tabs.length >= 2
   // On the page that fixes it, the button would open the page already on screen.
