@@ -2,13 +2,13 @@
 
 import { CircleCheck, CreditCard } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { billingContent } from '@/data/billing'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 
 export type AutopayState = Awaited<ReturnType<typeof api.billing.autopay>>
 

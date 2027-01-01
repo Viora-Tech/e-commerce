@@ -8,7 +8,6 @@ import {
 } from '@commerce/core/permissions'
 import { Field, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { revalidateStaff } from '@/app/(admin)/settings/staff/actions'
@@ -23,6 +22,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { refreshPermissions, usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 export type EditableRole = {

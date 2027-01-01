@@ -3,7 +3,6 @@
 import type { LocationBillingView } from '@commerce/core'
 import { Save } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import TextField from '@/components/apps/gst-invoices/text-field'
@@ -14,6 +13,7 @@ import { businessGstContent } from '@/data/business-gst'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 
 type LocationPickupCardProps = {
   location: LocationBillingView

@@ -3,7 +3,6 @@
 import { permissions } from '@commerce/core/permissions'
 import { UserPlus } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -29,6 +28,7 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { ADMIN_REFRESH_EVENT } from '@/lib/focus-refresh'
 import { isForbidden } from '@/lib/forbidden'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 type Team = { members: StaffMemberRow[]; roles: RoleRow[]; invites: PendingInviteRow[] }

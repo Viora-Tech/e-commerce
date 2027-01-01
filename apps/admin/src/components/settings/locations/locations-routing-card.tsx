@@ -1,7 +1,6 @@
 'use client'
 
 import { MAX_PARCELS_LIMIT } from '@commerce/core/gst-registrations'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ChoiceField from '@/components/apps/gst-invoices/choice-field'
@@ -10,6 +9,7 @@ import { businessGstContent } from '@/data/business-gst'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 
 type LocationsRoutingCardProps = {
   maxParcels: number

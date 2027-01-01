@@ -31,6 +31,14 @@ const CONVERTED = [
   'hooks',
   // Apps
   'components/apps',
+  // Settings
+  'components/billing',
+  'components/documents',
+  'components/domains',
+  'components/mcp',
+  'components/notifications',
+  'components/settings',
+  'components/staff',
 ]
 
 /** The wrappers themselves: the one place each Next import is allowed. */

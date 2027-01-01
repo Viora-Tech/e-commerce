@@ -1,7 +1,6 @@
 'use client'
 
 import type { ApiGrantView } from '@commerce/core'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
@@ -9,6 +8,7 @@ import { mcpContent } from '@/data/mcp'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 
 type RevokeGrantDialogProps = {
   /** The app or token to cut off; null closes the dialog. */

@@ -10,7 +10,6 @@ import {
   planRank,
 } from '@commerce/core/billing'
 import { CheckIcon } from '@commerce/ui/icons'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
@@ -19,6 +18,7 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { billAmount, lastDay } from '@/lib/billing'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 export type PlanTarget = { plan: PlanId; interval: BillingInterval }
