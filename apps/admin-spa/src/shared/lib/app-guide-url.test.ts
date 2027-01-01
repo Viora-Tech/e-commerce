@@ -4,7 +4,7 @@ import { siteConfig } from '@commerce/config/site'
 import { describe, expect, it } from 'vitest'
 import { APP_GUIDE_FALLBACK, APP_GUIDE_PAGES, appGuideUrl } from './app-guide-url'
 
-const guide = fileURLToPath(new URL('../../../../../docs/content/merchant-guide/', import.meta.url))
+const guide = fileURLToPath(new URL('../../../../docs/content/merchant-guide/', import.meta.url))
 
 describe('appGuideUrl', () => {
   it("opens the app's own merchant-guide page", () => {
