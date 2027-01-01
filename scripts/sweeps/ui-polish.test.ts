@@ -13,6 +13,7 @@ import { listFiles, loadSourceFile, toRel } from './walk'
 
 const SCOPE_ROOTS = [
   'apps/admin/src',
+  'apps/admin-spa/src/shared',
   'apps/storefront/src',
   'apps/www/src',
   'packages/ui/src',

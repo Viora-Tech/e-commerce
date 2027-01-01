@@ -24,6 +24,8 @@ import { findHexColours, listFiles, loadSourceFile, toRel } from './walk'
 const SCOPE_ROOTS = [
   'apps/admin/src/components',
   'apps/admin/src/app',
+  'apps/admin-spa/src/shared/components',
+  'apps/admin-spa/src/shared/app',
   'apps/storefront/src/components',
   'apps/storefront/src/app',
   'packages/blocks/src',
@@ -40,7 +42,7 @@ const ALLOWLIST: AllowEntry[] = [
       "UPI app and card network marks (Google Pay, PhonePe, Paytm, UPI, VISA, RuPay) on the checkout's Express buttons and payment cards, in each brand's own colours so shoppers recognise them; the merchant's checkout branding must not restyle them",
   },
   {
-    file: 'apps/admin/src/components/mcp/mcp-client-logo.tsx',
+    file: 'apps/admin-spa/src/shared/components/mcp/mcp-client-logo.tsx',
     reason:
       "third-party brand marks (Claude, VS Code) drawn in each vendor's own brand colour, which no theme token should restyle",
   },
@@ -50,12 +52,12 @@ const ALLOWLIST: AllowEntry[] = [
       "Facebook, Instagram, WhatsApp, YouTube and Google marks in each brand's own colours (their brand guidelines require it), wherever the app shows them; no theme token should restyle them",
   },
   {
-    file: 'apps/admin/src/components/themes/customize/inbox-embed-field.tsx',
+    file: 'apps/admin-spa/src/shared/components/themes/customize/inbox-embed-field.tsx',
     reason:
       'a native colour input needs a hex value; black is only its swatch while the merchant leaves the chat colour blank (the theme colour)',
   },
   {
-    file: 'apps/admin/src/components/apps/quantity-breaks/preview-card.tsx',
+    file: 'apps/admin-spa/src/shared/components/apps/quantity-breaks/preview-card.tsx',
     reason:
       "a light shop theme's own variables, so the preview shows the cards as on a store, not in admin colours",
   },
@@ -68,45 +70,45 @@ const ALLOWLIST: AllowEntry[] = [
     reason: 'the saving green, as a fallback where a theme sets no success colour',
   },
   {
-    file: 'apps/admin/src/components/settings/accent-wheel.tsx',
+    file: 'apps/admin-spa/src/shared/components/settings/accent-wheel.tsx',
     reason:
       'the accent colour wheel paints the full hue spectrum with a white centre; it shows raw colours the merchant picks from, not themed UI',
   },
   {
-    file: 'apps/admin/src/components/analytics/live-globe/globe-settings-panel.tsx',
+    file: 'apps/admin-spa/src/shared/components/analytics/live-globe/globe-settings-panel.tsx',
     reason:
       'Live view globe colour presets (Night, Ocean blue, Mono) and colour-picker fallbacks: they are uploaded to the WebGL shader as RGB uniforms, which cannot read CSS custom properties; the default "Store accent" preset still comes from theme tokens',
   },
   {
-    file: 'apps/admin/src/components/apps/gst-invoices/look-group.tsx',
+    file: 'apps/admin-spa/src/shared/components/apps/gst-invoices/look-group.tsx',
     reason:
       'accent-colour presets are stored as invoice.accentColor and passed straight into the react-pdf templates (packages/invoices/src/templates), which render outside the DOM and cannot resolve CSS custom properties — swapping these for var(--chart-N) would store an unusable value and break the PDF',
   },
   {
-    file: 'apps/admin/src/components/metaobjects/colour-input.tsx',
+    file: 'apps/admin-spa/src/shared/components/metaobjects/colour-input.tsx',
     reason:
       'the Colour field of Content types: a swatch picker for a merchant-chosen raw colour; `<input type="color">` needs a hex start value and the box shows a hex example, neither is app UI colour',
   },
   {
-    file: 'apps/admin/src/components/growth/campaigns/email-preview.tsx',
+    file: 'apps/admin-spa/src/shared/components/growth/campaigns/email-preview.tsx',
     reason: 'previews an email whose colours are author-chosen inline styles, not app UI',
   },
   {
-    file: 'apps/admin/src/components/products/product-categories-card.tsx',
+    file: 'apps/admin-spa/src/shared/components/products/product-categories-card.tsx',
     reason:
       'approximate swatches for arbitrary merchant-typed colour option values (e.g. "Red", "Charcoal") — a lookup of real-world colour names, not the app theme palette, so the existing accent/chart tokens are not a semantic match; kept as a swatch picker per the sweep exception',
   },
   {
-    file: 'apps/admin/src/components/themes/theme-swatch.tsx',
+    file: 'apps/admin-spa/src/shared/components/themes/theme-swatch.tsx',
     reason: 'renders a merchant-picked theme colour swatch, inherently a raw colour value',
   },
   {
-    file: 'apps/admin/src/components/apps/reviews/review-qr-card.tsx',
+    file: 'apps/admin-spa/src/shared/components/apps/reviews/review-qr-card.tsx',
     reason:
       'the printable review QR card is drawn on a <canvas> (which cannot read CSS custom properties) and printed on white paper whatever the admin theme, so its ink is fixed',
   },
   {
-    file: 'apps/admin/src/components/preorders/campaign-look-card.tsx',
+    file: 'apps/admin-spa/src/shared/components/preorders/campaign-look-card.tsx',
     reason:
       'the pre-order campaign\'s merchant-chosen storefront colours: `<input type="color">` needs a hex start value and the box shows a hex example, neither is app UI colour',
   },
@@ -114,7 +116,7 @@ const ALLOWLIST: AllowEntry[] = [
 
 const PALETTE_ALLOWLIST: AllowEntry[] = [
   {
-    file: 'apps/admin/src/components/apps/app-logo.tsx',
+    file: 'apps/admin-spa/src/shared/components/apps/app-logo.tsx',
     reason:
       'one brand gradient per built-in app tile (amber Reviews, blue GST, etc.): each app has its own identity colour that is not a theme role, so no semantic token fits; the glyph on top stays white in both themes',
   },

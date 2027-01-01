@@ -1,5 +1,2 @@
-import DetailPageSkeleton from '@/components/layout/detail-page-skeleton'
-
-export default function Loading() {
-  return <DetailPageSkeleton frame="page" />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/products/gift-cards/new/loading'

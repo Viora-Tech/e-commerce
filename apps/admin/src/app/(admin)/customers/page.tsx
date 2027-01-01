@@ -4,7 +4,7 @@ import { CUSTOMER_SEGMENTS } from '@/data/customers'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
 import { listApps } from '@/lib/shell-data'
-import CustomersPage from './customers-page'
+import CustomersPage from '@/app/(admin)/customers/customers-page'
 
 export const metadata: Metadata = { title: 'Customers' }
 

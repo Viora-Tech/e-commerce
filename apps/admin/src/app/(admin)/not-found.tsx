@@ -1,10 +1,2 @@
-import PageBody from '@/components/layout/page-body'
-import PageState from '@/components/states/page-state'
-
-export default function NotFound() {
-  return (
-    <PageBody>
-      <PageState kind="not-found" />
-    </PageBody>
-  )
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/not-found'

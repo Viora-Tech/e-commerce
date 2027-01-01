@@ -1,6 +1,2 @@
-import DetailPageSkeleton from '@/components/layout/detail-page-skeleton'
-
-/* New contract: the text, prices and draft order cards beside who signs and what they get. */
-export default function Loading() {
-  return <DetailPageSkeleton frame="detail" actions={2} main={3} side={2} />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/customers/companies/[id]/contracts/new/loading'

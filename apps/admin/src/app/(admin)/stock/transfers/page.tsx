@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { TRANSFER_STATUSES } from '@/data/inventory'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
-import TransfersPage from './transfers-page'
+import TransfersPage from '@/app/(admin)/stock/transfers/transfers-page'
 
 export const metadata: Metadata = { title: 'Transfers' }
 

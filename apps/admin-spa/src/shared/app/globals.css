@@ -1,0 +1,66 @@
+/*
+ * Admin styles. Everything visual is Tailwind: tokens live in @commerce/ui
+ * styles.css (@theme) and components carry their own utilities. This file
+ * holds only base scrollbar styling and print rules; Puck and Lexical ship
+ * their own stylesheets.
+ */
+/* Vendor stylesheets (Puck, Lexical, storefront blocks) sit below components/utilities. */
+@layer theme, base, vendor, rdg, components, utilities;
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@commerce/ui/styles.css";
+
+/* Monorepo: tell Tailwind to scan shared packages for class names */
+/* The screens both admins share (this folder's parent). */
+@source "../";
+@source "../../../../../packages/ui/src/**/*.{ts,tsx}";
+@source "../../../../../packages/blocks/src/**/*.tsx";
+/* Shared class strings kept in .ts files (e.g. the loyalty widget's loyalty-styles.ts). */
+@source "../../../../../packages/blocks/src/**/*-styles.ts";
+
+/*
+ * Thin, theme-coloured scrollbars with no arrow buttons; base styling, not a component.
+ * Chrome (121+) and Firefox read the standard properties, and once they are set Chrome ignores
+ * ::-webkit-scrollbar, so `thin` is what keeps menus from showing the thick default bar (#892).
+ * Safari still reads the WebKit rules below.
+ */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--scrollbar-thumb);
+    border-radius: 10px;
+  }
+  *::-webkit-scrollbar-button {
+    display: none;
+  }
+}
+
+/*
+ * Printing an admin page: the shell's fixed-height scroll containers would clip it,
+ * so let the document grow and drop the sidebar and top bar. Packing slips, pick lists
+ * and invoices print from their own sandboxed frame (components/documents).
+ */
+@media print {
+  [data-slot='sidebar-wrapper'],
+  [data-slot='sidebar-inset'],
+  main {
+    height: auto !important;
+    overflow: visible !important;
+  }
+  [data-slot='sidebar'],
+  [data-slot='sidebar-container'],
+  header {
+    display: none !important;
+  }
+}

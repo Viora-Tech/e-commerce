@@ -1,6 +1,2 @@
-import PurchaseOrdersSkeleton from './purchase-orders-skeleton'
-
-/* The list's own skeleton: its header, tiles and table with the real columns. */
-export default function Loading() {
-  return <PurchaseOrdersSkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/stock/purchase-orders/loading'

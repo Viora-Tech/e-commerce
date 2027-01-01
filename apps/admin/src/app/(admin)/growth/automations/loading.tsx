@@ -1,6 +1,2 @@
-import AutomationsSkeleton from './automations-skeleton'
-
-/* The list's own skeleton: back link, header buttons and the table with the real columns. */
-export default function Loading() {
-  return <AutomationsSkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/growth/automations/loading'

@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { DISCOUNT_LIFECYCLES } from '@/data/discounts'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
-import DiscountsPage from './discounts-page'
+import DiscountsPage from '@/app/(admin)/discounts/discounts-page'
 
 export const metadata: Metadata = { title: 'Discounts' }
 

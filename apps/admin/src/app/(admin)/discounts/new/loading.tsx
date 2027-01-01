@@ -1,6 +1,2 @@
-import DetailPageSkeleton from '@/components/layout/detail-page-skeleton'
-
-/* Save; method, value and minimum cards; status and summary. */
-export default function Loading() {
-  return <DetailPageSkeleton actions={1} main={3} side={2} />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/discounts/new/loading'

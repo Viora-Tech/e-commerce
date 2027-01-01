@@ -19,28 +19,33 @@ import ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 import { listFiles, loadSourceFile, ROOT, toRel } from './walk'
 
-const SCOPE_ROOTS = ['apps/admin/src', 'packages/ui/src', 'packages/editor/src']
+const SCOPE_ROOTS = [
+  'apps/admin/src',
+  'apps/admin-spa/src/shared',
+  'packages/ui/src',
+  'packages/editor/src',
+]
 
 type AllowEntry = { file: string; reason: string }
 
 /** Backdrop blur that is allowed to stay: small, static or short-lived, never fixed or sticky. */
 const BLUR_ALLOWLIST: AllowEntry[] = [
   {
-    file: 'apps/admin/src/components/auth/glass-card.tsx',
+    file: 'apps/admin-spa/src/shared/components/auth/glass-card.tsx',
     reason:
       'two small static cards in the sign-in illustration, over a still background: nothing scrolls or animates behind them',
   },
   {
-    file: 'apps/admin/src/components/products/product-image-card.tsx',
+    file: 'apps/admin-spa/src/shared/components/products/product-image-card.tsx',
     reason:
       'the "drop to upload" hint over one image card, shown only while a file is dragged over it',
   },
   {
-    file: 'apps/admin/src/components/themes/customize/image-field.tsx',
+    file: 'apps/admin-spa/src/shared/components/themes/customize/image-field.tsx',
     reason: 'the drop hint over one image field in the theme editor, shown only while dragging',
   },
   {
-    file: 'apps/admin/src/components/themes/customize/editor-loading.tsx',
+    file: 'apps/admin-spa/src/shared/components/themes/customize/editor-loading.tsx',
     reason: 'a 2px blur behind the theme editor\'s "could not load" message, a static error state',
   },
 ]

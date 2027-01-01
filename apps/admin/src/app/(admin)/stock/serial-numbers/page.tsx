@@ -3,7 +3,7 @@ import { serialsContent } from '@/data/serials'
 import { appRouter, call, serverContext } from '@/lib/api'
 import type { SearchParams } from '@/lib/list-query'
 import { parseSerialListQuery, serialListInput } from '@/lib/serial-list'
-import SerialsPage from './serials-page'
+import SerialsPage from '@/app/(admin)/stock/serial-numbers/serials-page'
 
 export const metadata: Metadata = { title: serialsContent.heading }
 

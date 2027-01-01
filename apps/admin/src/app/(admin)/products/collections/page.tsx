@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { collectionsListContent } from '@/data/collections'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { storefrontOrigin } from '@/lib/storefront-origin'
-import CollectionsPage from './collections-page'
+import CollectionsPage from '@/app/(admin)/products/collections/collections-page'
 
 export const metadata: Metadata = { title: collectionsListContent.title }
 

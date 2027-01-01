@@ -1,6 +1,2 @@
-import DetailPageSkeleton from '@/components/layout/detail-page-skeleton'
-
-/* Delete and Save; details and contact; terms and orders. */
-export default function Loading() {
-  return <DetailPageSkeleton frame="detail" actions={2} main={2} side={2} />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/stock/suppliers/[id]/loading'

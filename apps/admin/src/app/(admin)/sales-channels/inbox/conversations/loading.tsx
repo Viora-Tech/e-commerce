@@ -1,10 +1,2 @@
-import ConversationsSkeleton from '@/components/inbox/conversations/conversations-skeleton'
-import PageBody from '@/components/layout/page-body'
-
-export default function Loading() {
-  return (
-    <PageBody>
-      <ConversationsSkeleton />
-    </PageBody>
-  )
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/sales-channels/inbox/conversations/loading'

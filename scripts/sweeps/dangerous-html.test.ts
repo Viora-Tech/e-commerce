@@ -23,7 +23,7 @@ const ALLOWLIST: AllowEntry[] = [
       "merchant's own section CSS in a <style> tag; cleanCustomCss (section-settings.ts) strips every `<` and @import, so it cannot close the style element or open HTML",
   },
   {
-    file: 'apps/admin/src/components/themes/customize/liquid-canvas-section.tsx',
+    file: 'apps/admin-spa/src/shared/components/themes/customize/liquid-canvas-section.tsx',
     reason:
       "the merchant's own imported Shopify theme rendered by our Liquid engine for the Customize canvas; the API strips every <script> and inline on* handler first (theme-import.service.ts stripScripts)",
   },
@@ -42,7 +42,7 @@ const ALLOWLIST: AllowEntry[] = [
     reason: 'injects a <style> tag of computed CSS variables, not user input',
   },
   {
-    file: 'apps/admin/src/components/settings/accent-preview.tsx',
+    file: 'apps/admin-spa/src/shared/components/settings/accent-preview.tsx',
     reason: 'injects a <style> tag to preview an accent colour, not user input',
   },
   {
@@ -70,7 +70,7 @@ const ALLOWLIST: AllowEntry[] = [
     reason: 'vendored shadcn chart component, injects computed CSS variables',
   },
   {
-    file: 'apps/admin/src/components/themes/customize/icon-picker-field.tsx',
+    file: 'apps/admin-spa/src/shared/components/themes/customize/icon-picker-field.tsx',
     reason:
       'fixed SVG glyphs from our own icon set (blocks-icon-set.ts), looked up by key; an unknown key draws nothing',
   },

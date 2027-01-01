@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { INBOUND_SHIPMENT_STATUSES, inboundShipmentsContent } from '@/data/purchasing'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
-import InboundShipmentsPage from './inbound-shipments-page'
+import InboundShipmentsPage from '@/app/(admin)/stock/inbound-shipments/inbound-shipments-page'
 
 export const metadata: Metadata = { title: inboundShipmentsContent.heading }
 

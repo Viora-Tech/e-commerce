@@ -5,7 +5,7 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "../../apps/admin/src/app/globals.css",
+    "css": "../../apps/admin-spa/src/shared/app/globals.css",
     "baseColor": "neutral",
     "cssVariables": true
   },

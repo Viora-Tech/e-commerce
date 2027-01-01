@@ -17,7 +17,9 @@ RUN apk add --no-cache git ca-certificates
 FROM base AS pruner
 RUN bun add -g turbo@2.11.2
 COPY . .
-RUN turbo prune @commerce/admin --docker
+# The screens both admins share live in apps/admin-spa/src/shared, with the packages they import
+# listed in apps/admin-spa/package.json, so that workspace comes along.
+RUN turbo prune @commerce/admin @commerce/admin-spa --docker
 
 # --- Install dependencies against the pruned lockfile/package.json set ----------------------
 FROM base AS installer

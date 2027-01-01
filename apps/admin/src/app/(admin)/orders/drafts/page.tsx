@@ -4,7 +4,7 @@ import { appRouter, call, serverContext } from '@/lib/api'
 import { draftViewInput } from '@/lib/draft-list-filters'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
 import { parseRowsPerPage } from '@/lib/rows-per-page'
-import DraftsPage from './drafts-page'
+import DraftsPage from '@/app/(admin)/orders/drafts/drafts-page'
 
 export const metadata: Metadata = { title: draftsContent.title }
 

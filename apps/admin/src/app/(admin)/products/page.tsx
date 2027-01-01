@@ -5,7 +5,7 @@ import { appRouter, call, serverContext } from '@/lib/api'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
 import { listApps } from '@/lib/shell-data'
 import { storefrontOrigin } from '@/lib/storefront-origin'
-import ProductsPage from './products-page'
+import ProductsPage from '@/app/(admin)/products/products-page'
 
 export const metadata: Metadata = { title: 'Products' }
 

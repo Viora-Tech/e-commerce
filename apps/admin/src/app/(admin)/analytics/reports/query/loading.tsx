@@ -1,5 +1,2 @@
-import QuerySkeleton from '@/components/analytics/query-skeleton'
-
-export default function Loading() {
-  return <QuerySkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/analytics/reports/query/loading'

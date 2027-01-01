@@ -231,22 +231,81 @@ by hand). The server adapters only those pages used (`lib/api`, `auth`, `store-g
 `active-store-name` stay for the SPA's own route files, and the bare aliases (`next/headers`,
 `next/cache`, `@orpc/server`, `server-only`, `node:*`) stay because packages may import them.
 
-**Step 6, the physical move: not done, needs `bun install`.** The repo uses bun's isolated
-linker: a file resolves packages from the `node_modules` folders above it. Moved into
-`apps/admin-spa/src/shared`, the shared files would look in `apps/admin-spa/node_modules`, which
-links only the SPA's 10 declared packages; the shared files import about 60 more (`@commerce/core`,
-`dates`, `money`, the plugin and courier packages, `sonner`, `motion`, `zod`, `recharts`,
-`@dnd-kit/*`, `@tiptap/*`, `grapesjs`, `@puckeditor/core`, `next-themes`, ...). Both typechecks
-and both bundlers would fail. Faking it (tsconfig `paths` into `../admin/node_modules`, a vite
-resolver, webpack `resolve.modules`) breaks on package `exports` subpaths and is not supported by
-Turbopack. When the owner OKs it: copy `apps/admin`'s dependencies the shared files use into
-`apps/admin-spa/package.json`, `bun install`, then `git mv` folder by folder to
-`apps/admin-spa/src/shared/`; SPA: `@/` alias and `paths` to `src/shared` (swaps as explicit
-aliases first); Next admin: `"@/*": ["./src/*", "../admin-spa/src/shared/*"]`,
-`experimental.externalDir: true` (Next only compiles TS outside its folder with it), and a
-Tailwind `@source` for the new folder in both admins' CSS (Tailwind only scans under the app);
-vitest `include` in `apps/admin` for the moved tests (or vitest in the SPA, a new dev dependency);
-the guard tests move with `lib/`.
+**Step 6, the physical move (branch `feat/admin-spa-move-4`, 1 Jan 2027, owner OK for the install).**
+- Packages: `apps/admin-spa/package.json` lists the 51 dependencies and 6 dev dependencies the
+  shared files and their tests import, each with `apps/admin`'s exact range (no new package, no
+  upgrade; `@types/qrcode` and `@testing-library/dom` for the tests). `@commerce/shipping-bluedart`,
+  `-dtdc` and `-indiapost` are root dependencies and resolve from the root `node_modules`, as
+  they did for `apps/admin`, so they are not listed. One `bun install`: `bun.lock` gained 57
+  lines in the `apps/admin-spa` workspace block and nothing else (no package entry, no version
+  changed).
+- The move: every file the SPA reaches under `apps/admin/src` (4,019) and the tests beside them
+  (352 with the two guards that followed) are `git mv`'d to `apps/admin-spa/src/shared/` with the same layout: `styles`, `hooks`,
+  `apps`, `lib` (442), `data` (597), `app` (168: 122 skeletons, 7 not-found, 2 layouts, the
+  page bodies, `globals.css`) and `components` (3,111), one commit per folder, both admins
+  type-checking at each. What stays in `apps/admin/src`: Next route files (`page.tsx`, `route.ts`,
+  layouts Next alone uses, `proxy.ts`, instrumentation), the server modules (`lib/api.ts`,
+  `auth.ts`, `store-guard.ts`, `shell-data.ts`, `copy-server.ts`, `storefront-origin.ts`,
+  `active-store-name.ts`, `api-rs/*`, `csp.ts`, ...), the two wrappers each admin supplies itself
+  (`lib/navigation.ts`, `components/layout/app-image.tsx`) and a few Next-only components
+  (`accent-style`, `route-error`, `growth-kpi-strip`, three skeletons only route files use).
+- Next admin: tsconfig `"@/*": ["./src/*", "../admin-spa/src/shared/*"]` and
+  `"@shared/*": ["../admin-spa/src/shared/*"]`; the moved `loading`/`not-found`/`layout` files
+  have a one-line re-export from `@shared/...` at their old place (Next reads them only from its
+  `app/` folder; `@/` would find the stub itself). `app/globals.css` imports the shared
+  stylesheet and adds `apps/admin/src` as a Tailwind source; the shared one adds its own folder.
+  `experimental.externalDir: true` (webpack; Turbopack already compiles anything under its root,
+  the monorepo). Route files that imported a moved neighbour relatively use `@/` now (19 pages,
+  `(admin)/layout.tsx`, `stock/inventory/loading.tsx`, `lib/api.ts`, `shell-data.ts`,
+  `own-editor/field-manifest.ts`, three components).
+- SPA: `@/` is `src/shared` only (tsconfig `paths`; in `vite.config.ts` a small resolver plugin
+  that first sends the five swapped modules to `src/adapters`, replacing the old
+  `swapServerModules` plugin and the `@/` alias). `@orpc/client` is its own dependency now (the
+  alias into `apps/admin/node_modules` is gone). `src/styles.css` imports
+  `./shared/app/globals.css`.
+- Tests: the moved tests run with the Next admin's vitest (`include` adds
+  `../admin-spa/src/shared/**`, a resolver plugin gives `@/` the same fallback) and type-check
+  with its tsconfig (`include` adds them; the SPA's tsconfig excludes them, it has no Node types).
+  `spa-shared.test.ts` moved to `src/shared/lib` and checks the whole folder plus the SPA's
+  import walk (nothing outside `apps/admin-spa` but `commerce.blocks.config.ts`);
+  `lib/navigation.test.ts` was removed (its areas are all in `src/shared`, where the guard bans
+  every `next/*` import). `entry-points.test.ts` moved beside the Create shipment flow and reads
+  the Next route pages too. Paths to the repo root and `apps/admin/public` in moved files gained
+  a level.
+- Build and deploy: the admin image prunes `@commerce/admin @commerce/admin-spa` (the shared files
+  and their packages come from that workspace); `apps/admin/turbo.json` hashes
+  `apps/admin-spa/src/shared/**` for build, test and typecheck; the deploy watch list rebuilds
+  the admin image when `apps/admin-spa/src/shared/**` or its `package.json` change.
+- Sweeps, `lint:shadcn` (root + baseline), `lint:design` (oxlint), `.oxlintrc.json`,
+  `biome.json` and `packages/ui/components.json` point at the moved paths.
+
+Checks for the move (run in this branch's own worktree, which has its own `node_modules` after the
+install, so wt-spa was not touched):
+
+- `apps/admin-spa` and `apps/admin` typechecks (tsc 7, `--checkers 2`) after every commit: clean.
+- vitest `apps/admin` (its own tests plus all of `apps/admin-spa/src/shared`): 369 files,
+  1,978 tests, 7 failing, all 7 failing the same on the base commit before the move (checked by
+  checking it out): `gst-invoices/invoices-list` (3), `themes/customize/video-setting-field` (2),
+  `lib/customize-picker-kit` (the page-kit blocks are not in the Add panel groups) and
+  `lib/blocks-theme-defaults` (`BlocksButton` defaults). `entry-points.test.ts` failed 4 after
+  the move (it read files by path) and passes after its fix.
+- `test:sweeps`: 31 failing tests before and after, the same offenders once paths are normalised
+  (the sweeps fail on dev already; not part of this change).
+- `lint:components`: 218 errors, as before. `lint:shadcn`: 0 errors (577 older controls in 394
+  files, baseline keys moved with the files).
+- Builds, one at a time: `vite build` of the SPA (17,803 modules, 22 s, exit 0) and the Next admin
+  (`BUILD_CPUS=2 BUILD_TYPECHECK=0`, compile 110 s + generate 37 s, 178 pages, exit 0; main
+  process peaked around 3.2 GB). The stylesheets came out about the same size (SPA 757 kB, Next
+  751 kB), so Tailwind finds the shared classes in both. Outputs deleted afterwards.
+- One middle commit is not buildable on its own: at `5c7ecd0c1` (app/ moved, stubs in the next
+  commit) the SPA's `styles.css` still imports the old `apps/admin/src/app/globals.css` path;
+  `e1da95e84` points it at `src/shared`. Types pass at every commit.
+
+**Step 7 after the move.** Nothing in step 7 changed: the 13 Next `route.ts` handlers listed below still
+need api-rs answers before the Next admin can be switched off. The SPA needs only
+`apps/admin/public` from the Next admin now (served and copied by `vite.config.ts`); moving that
+folder, dropping `@commerce/admin` from the SPA's dependencies (it only made `turbo prune` bring
+admin along) and deleting `apps/admin` come with the switch-off.
 
 **Step 7, switch-off: the 27 Next `route.ts` handlers against api-rs (`apps/api-rs/src/main.rs`).**
 Answered by api-rs (each behind its `API_RS_ROUTES` group; `/api/rpc` still hands some procedures

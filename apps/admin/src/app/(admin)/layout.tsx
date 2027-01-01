@@ -33,7 +33,7 @@ import {
   unseenDraftsCount,
 } from '@/lib/shell-data'
 import { storefrontOrigin } from '@/lib/storefront-origin'
-import SelectStore from './select-store/select-store'
+import SelectStore from '@/app/(admin)/select-store/select-store'
 
 const NO_APP_BARS: AppBars = {}
 

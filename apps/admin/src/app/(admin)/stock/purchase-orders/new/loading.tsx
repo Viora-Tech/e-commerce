@@ -1,6 +1,2 @@
-import DetailPageSkeleton from '@/components/layout/detail-page-skeleton'
-
-/* Save and Mark as ordered; supplier, lines, charges and bills; five side cards. */
-export default function Loading() {
-  return <DetailPageSkeleton frame="detail" actions={2} main={4} side={5} />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/stock/purchase-orders/new/loading'

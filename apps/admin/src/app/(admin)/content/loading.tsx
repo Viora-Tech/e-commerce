@@ -1,6 +1,2 @@
-import ContentHubSkeleton from '@/components/content/content-hub-skeleton'
-
-/* The hub's own skeleton: its title and the four cards. Routes below have their own. */
-export default function Loading() {
-  return <ContentHubSkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/content/loading'

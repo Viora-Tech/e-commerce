@@ -2,7 +2,7 @@ import { Skeleton } from '@commerce/ui/shadcn/skeleton'
 import DataCardSkeleton from '@/components/layout/data-card-skeleton'
 import PageBody from '@/components/layout/page-body'
 import PageHeaderSkeleton from '@/components/layout/page-header-skeleton'
-import VariantPageColumns from './variant-page-columns'
+import VariantPageColumns from '@/components/products/variant-page/variant-page-columns'
 
 /* Options, image, pricing, inventory and shipping: the cards every variant has. */
 const CARDS = [2, 1, 2, 2, 2] as const
