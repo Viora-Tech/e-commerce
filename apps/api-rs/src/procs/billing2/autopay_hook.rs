@@ -177,6 +177,7 @@ async fn run(st: &crate::AppState, headers: &HeaderMap, v: &Value, env: &Billing
         permissions: vec![],
         needs_approval: vec![],
         token: None,
+        via: None,
     };
     let session = crate::auth::Session { user_id: String::new(), email: String::new(), name: AUTOPAY_ACTOR.into(), active_organization_id: None, session_id: "system:autopay".into() };
     let ctx = Ctx { tx: &tx, scope: &scope, session: &session, headers, keys: &st.keys, redis: st.redis.as_ref() };
