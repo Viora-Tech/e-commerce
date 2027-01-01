@@ -3,7 +3,7 @@
 import { ExternalLink } from '@commerce/ui/icons'
 import { Alert, AlertDescription } from '@commerce/ui/shadcn/alert'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import type { blockApp } from '@/lib/customize-app-blocks'

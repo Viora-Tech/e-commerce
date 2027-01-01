@@ -2,7 +2,7 @@
 
 import { THEME_PRESET_IDS, type ThemePresetId } from '@commerce/core/theme'
 import { Button } from '@commerce/ui/shadcn/button'
-import Image from 'next/image'
+import Image from '@/components/layout/app-image'
 import Link from '@/components/layout/link'
 import { themesContent } from '@/data/themes'
 import { useCopy } from '@/hooks/use-copy'

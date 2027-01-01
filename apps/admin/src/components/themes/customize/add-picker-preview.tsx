@@ -7,7 +7,7 @@ import {
   sectionPresetsContent,
 } from '@commerce/blocks/section-presets'
 import { cn } from '@commerce/ui/lib/utils'
-import Image from 'next/image'
+import Image from '@/components/layout/app-image'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import type { PickerItem } from '@/lib/customize-add-picker'

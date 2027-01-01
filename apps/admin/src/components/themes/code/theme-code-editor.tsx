@@ -3,7 +3,6 @@
 import { NEW_FILE_KINDS_FOR } from '@commerce/core/theme-code'
 import { RotateCcw } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
@@ -12,6 +11,7 @@ import { isDirty, useCodeBuffers } from '@/hooks/use-code-buffers'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import {
   codeFileName,

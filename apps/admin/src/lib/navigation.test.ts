@@ -68,6 +68,13 @@ const CONVERTED = [
   'components/serials',
   'components/suppliers',
   'components/transfers',
+  // Online store
+  'components/blog',
+  'components/media',
+  'components/metaobjects',
+  'components/online-store',
+  'components/seo',
+  'components/themes',
 ]
 
 /** The wrappers themselves: the one place each Next import is allowed. */
