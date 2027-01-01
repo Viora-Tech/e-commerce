@@ -11,3 +11,7 @@ export const returnTimeline = (): never => {
 }
 export const reorderAction = async () => {}
 export const signOutAction = async () => {}
+// The address book's server actions: the generators draw the page, nothing posts.
+export const saveAddressAction = async () => ({ ok: true })
+export const deleteAddressAction = async () => {}
+export const defaultAddressAction = async () => {}

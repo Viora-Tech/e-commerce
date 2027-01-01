@@ -25,6 +25,7 @@
 
 pub mod frame;
 pub mod loyalty;
+pub mod addresses;
 pub mod order;
 pub mod store_credit;
 pub mod warranty;
@@ -254,6 +255,12 @@ pub(crate) fn icon(name: &str, class: &str) -> String {
         "alert" => "<circle cx=\"12\" cy=\"12\" r=\"8.5\"></circle><path d=\"M12 8v4.5M12 15.8v.2\"></path>",
         "refresh" => "<path d=\"M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5\"></path>",
         "download" => "<path d=\"M12 4v11M7 10.5l5 5 5-5M5 19.5h14\"></path>",
+        "plus" => "<path d=\"M12 5v14M5 12h14\"></path>",
+        "edit" => "<path d=\"M14.5 5.5l4 4M4 20l1-4.5L15.5 5a1.4 1.4 0 0 1 2 0l1.5 1.5a1.4 1.4 0 0 1 0 2L8.5 19z\"></path>",
+        "check" => "<path d=\"M5 12.5l4.5 4.5L19 7.5\"></path>",
+        "chevron" => "<path d=\"M6 9l6 6 6-6\"></path>",
+        "spinner" => "<path d=\"M12 3.5a8.5 8.5 0 1 1-8.5 8.5\"></path>",
+        "search" => "<circle cx=\"11\" cy=\"11\" r=\"6.5\"></circle><path d=\"M16 16l4.5 4.5\"></path>",
         "trash" => "<path d=\"M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6\"></path>",
         _ => "<path d=\"M5 12h14M13 6l6 6-6 6\"></path>",
     };

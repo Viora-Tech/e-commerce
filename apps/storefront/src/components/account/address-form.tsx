@@ -113,13 +113,18 @@ export default function AddressForm({
 
   // Render logic
   const idPrefix = `address-${address?.id ?? 'new'}`
+  // The address book's form also works as a plain post (`/theme-actions/address-save`), as the
+  // Rust storefront's account page sends it; the order's "Change address" (onSave) does not.
+  const plain = onSave ? null : { action: '/theme-actions/address-save', method: 'post' }
 
   return (
     <form
+      {...plain}
       onSubmit={handleSubmit}
       className={`${CK_PANEL} ${CK_LIFT} flex flex-col gap-4 p-5 sm:p-6`}
       aria-labelledby={`${idPrefix}-title`}
     >
+      {plain ? <input type="hidden" name="id" value={address?.id ?? ''} /> : null}
       <h2 id={`${idPrefix}-title`} className={ACCOUNT_CARD_TITLE}>
         {labels?.title ?? (address ? copy.formEdit : copy.formAdd)}
       </h2>
@@ -199,6 +204,7 @@ export default function AddressForm({
       {address?.isDefault || onSave ? null : (
         <div className={ACCOUNT_TOGGLES}>
           <CheckoutToggle
+            name="isDefault"
             label={copy.setDefault}
             checked={values.isDefault}
             onChange={handleDefault}

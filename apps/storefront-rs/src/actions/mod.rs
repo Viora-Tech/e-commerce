@@ -23,6 +23,7 @@
 //! read like Next, a discount limited to customer segments, the theme editor. With `wc_ab=1` an
 //! add also counts for the A/B rollouts the visitor is in (`noteAbAddToCart`, visitor.rs); with
 //! `wc_chat` adds and quantity changes post Inbox's cart line (`postChatCartLine`, chat.rs).
+pub mod account;
 pub mod buy_now;
 pub mod cart;
 pub mod chat;
@@ -269,6 +270,10 @@ async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<
         ("POST", "theme/delivery") => delivery_estimate::estimate(ctx, body).await,
         // The Cart drawer & upsells app's drawer data (Next's `theme-actions/cart-drawer`).
         ("GET", "theme/cart-drawer") => drawer::drawer(ctx).await,
+        // The account pages' plain forms (Next's `theme-actions/address-*`, account.rs).
+        ("POST", "account/address-save" | "account/address-delete" | "account/address-default") => {
+            account::address(ctx, &action["account/".len()..], body).await
+        }
         _ => Ok(text(StatusCode::NOT_FOUND, "text/plain", "Not found".into())),
     }
 }

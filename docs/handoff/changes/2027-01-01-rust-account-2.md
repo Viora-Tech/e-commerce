@@ -1,4 +1,4 @@
-# Rust storefront: account order page and Store credit page (1 Jan 2027)
+# Rust storefront: account order, Store credit and Addresses pages (1 Jan 2027)
 
 Branch `feat/rust-account-2` (from `origin/dev` d1f792e3a). Two more signed-in account pages are
 drawn by `apps/storefront-rs`. Each is a kind of its own and **off by default**: it runs only when
@@ -9,6 +9,7 @@ listed in `STOREFRONT_RS_PAGES`. Both work only on a Blocks theme, answer `no-st
 | --- | --- | --- | --- |
 | `account-order` | `/account/orders/<n>` (1–9 digits, no leading zero) | `render/account/order.rs` (+ `warranty.rs`) | 10 cases, `gen_account_order.tsx` |
 | `account-store-credit` | `/account/store-credit` | `render/account/store_credit.rs` | 10 cases, `gen_account_store_credit.tsx` |
+| `account-addresses` | `/account/addresses` (`?edit=new`, `?edit=<id>`) | `render/account/addresses.rs` | 9 cases, `gen_account_addresses.tsx` |
 
 Generators: `tools/page_parity/account_order_stubs/setup.sh <dir>`, then
 `bun --no-env-file gen-account-order.tsx out.json` or `gen-account-store-credit.tsx out.json` in
@@ -66,6 +67,57 @@ Rust draws the balance card, the history with each line's words, day and "use by
   it another way)
 - `signed-out`, `liquid`, `staff`, `template`, `time-zone`, `branding`, `theme-colour`
 
+## Addresses page (`account-addresses`) and its plain forms
+
+The page is React's `AddressesPage` (`AddressBook` + `AddressForm`), byte-equal with its server
+render, including the form a click on Add or Edit opens: Rust draws it for `?edit=new` or
+`?edit=<id>` (one of the shopper's own ids, lower case; anything else opens nothing, like React's
+`editing` state). A small page script (`addresses::script`, pushed like the other Blocks page
+scripts) does what React's state does: Add / Edit / Cancel (links to those states), Set as default
+and Delete (same `confirm`), the State picker (the checkout select's listbox and search), the
+default switch, the form's own PIN code and State check, the pending button, and the server's
+errors in place.
+
+**Plain forms.** Three new `/theme-actions/<name>` routes (`lib/account-form-actions.ts`), the
+plain twins of `saveAddressAction`, `deleteAddressAction` and `defaultAddressAction`. All five run
+the same code (`lib/account-answers.ts`). The store comes from the hostname and the shopper from
+the session. Same-origin posts only; a bad id gets 422 and a GET gets 405. A plain form gets a 303
+to `/account/addresses` (or back to `?edit=…` on errors); a script that sends
+`accept: application/json` gets `{location, ok, errors?}`. Signed out goes to `/account/login`.
+
+Form contract, as the React form posts it (it now carries `action="/theme-actions/address-save"
+method="post"`, a hidden `id`, and `name="isDefault" value="true"` on the switch; no visible change
+on Next, and the order page's "Change address" form is untouched):
+`id` (blank = new), `address-<id|new>-name|phone|line1|line2|city|pincode`,
+`address-<id|new>-state` (the hidden select), `isDefault=true` when on. Delete and default post
+`id` only.
+
+**Rust actions** (`src/actions/account.rs`, `POST /rs/actions/account/address-save|delete|default`).
+Next asks them first while `STOREFRONT_RS_ACTIONS` names `account` (`lib/storefront-rs/account.ts`),
+then revalidates `/account/addresses` after a success. They do `AddressInputSchema` (zod 4 counts
+string length in code points; Rust does too) and the same writes as `createAddress`,
+`updateAddress`, `deleteAddress`, `setDefaultAddress` and `syncDefaultSnapshot`. They hand back
+(501) a value whose 2000-unit cut would split a surrogate pair, and a body that is neither
+urlencoded nor multipart.
+
+Parity on a throwaway copy (`tools/actions_parity/account.parity.test.ts`). Two shoppers get the
+same book before each case; compared are status, location, exact JSON text, the books (every
+column, and whether each row's `updated_at` moved) and `default_address`. Result: **81 cases equal,
+80 done by Rust, 1 handed back (`account:surrogate`)**. Run:
+`RS_BIN=… DATABASE_URL=postgres://app:…@localhost:5432/<copy> ACCT_STORE=<store> vitest run --config apps/storefront-rs/tools/actions_parity/account.vitest.config.mts`.
+
+Route test `theme-actions/[action]/address.test.ts` compares the routes with the server actions
+over one fake core (7 tests; with reorder and sign-out, 69 pass).
+
+Real data (copy `commerce_acct3`, 10 addresses seeded on 5 of 17 customers: Hindi, emoji, an
+unknown state `XX`, lines near 200 characters, a billing default). 42 renders (each customer with
+no form open, `?edit=new`, and `?edit=` for their first two addresses) were **42 of 42 byte-equal**,
+and Rust's data matched `listAddresses`.
+
+Not checked: the page script in a real browser (it passes `node --check`; its markup is copied
+from the React parts). Check it on localhost with `STOREFRONT_RS_PAGES=account-addresses` and
+`STOREFRONT_RS_ACTIONS=account` before switching it on.
+
 ## Checked against real data
 
 Checked on a throwaway copy of the local DB (`createdb -T commerce commerce_acct2`, dropped
@@ -91,11 +143,7 @@ With the real secret, the payment label could differ from what was checked.
 
 ## Left on Next in the account area (named reasons)
 
-- **Addresses, Profile, Your data (privacy):** the whole page is a client component
-  (`AddressBook`, `ProfileForm` + `SecurityCard`, `DataRequests` + `DeleteAccount`). Its controls
-  work only after React hydrates, which needs Next's RSC payload. HTML from Rust would have dead
-  buttons, and a no-JS rewrite would not match TS. To move them, they first need plain-form
-  versions in TS.
+- **Profile, Your data (privacy):** not moved yet (see the reply for the reasons and the plan).
 - **Returns pages (return, exchange, warranty forms):** client forms (`ReturnForm`,
   `ExchangeForm`, `WarrantyForm`). Returns stay off on live.
 - **Request page (`/requests/<n>`):** `ClaimMessages` marks messages read while it renders (a
@@ -104,6 +152,7 @@ With the real secret, the payment label could differ from what was checked.
 
 ## Tests
 
-- `cargo test --bin storefront-rs`: 426 passed.
+- `cargo test --bin storefront-rs`: 438 passed, 6 ignored (the `db_check` ones need a copy).
 - `route.test.ts` (with `plain-html/route.ts` from this branch): 26 passed in wt-spa, files restored byte-exact.
-- Not run: `bun run lint:rust`, and localhost with `STOREFRONT_RS_PAGES=account-order,account-store-credit`.
+- storefront vitest (theme-actions routes incl. `address.test.ts`, plain-form, `storefront-rs/route.test.ts`): 98 passed in 5 files, run from this worktree with the main checkout's packages (read only).
+- Not run: `bun run lint:rust`, `bun run lint:shadcn`, a type check, and localhost with `STOREFRONT_RS_PAGES=account-order,account-store-credit,account-addresses`.

@@ -14,6 +14,7 @@ cp -r "$repo/apps/storefront/src/." "$dir/sf/"
 cp "$repo/packages/core/src/checkout/branding-vars.ts" "$dir/core/checkout/"
 cp "$repo/packages/core/src/theme/contrast.ts" "$repo/packages/core/src/theme/fonts.ts" "$dir/core/theme/"
 cp "$repo/packages/core/src/returns/reasons.ts" "$dir/core/"
+cp "$repo/packages/core/src/accounts/patterns.ts" "$dir/core/account-patterns.ts"
 cp -r "$repo/packages/money/src" "$dir/money/src"
 cp "$repo/packages/blocks/src/money.ts" "$dir/money/blocks-money.ts"
 cp "$here/../account_stubs/"*.ts "$here/../account_stubs/"*.tsx "$dir/stubs/"
@@ -28,6 +29,10 @@ for f in components/account/self-service-action.tsx components/account/order-lin
 done
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_order.tsx" > "$dir/gen-account-order.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_store_credit.tsx" > "$dir/gen-account-store-credit.tsx"
+sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_addresses.tsx" > "$dir/gen-account-addresses.tsx"
+# The address book opens with the case's form open (`editing`), as a click would leave it.
+sed -i "s#useState<string | 'new' | null>(null)#useState<string | 'new' | null>((globalThis as { __acct?: { editing?: string } }).__acct?.editing ?? null)#" "$dir/sf/components/account/address-book.tsx"
+grep -q "__acct?.editing" "$dir/sf/components/account/address-book.tsx" || { echo "address-book: editing hook not found"; exit 1; }
 cat > "$dir/tsconfig.json" <<JSON
 {
   "compilerOptions": {
@@ -47,6 +52,7 @@ cat > "$dir/tsconfig.json" <<JSON
       "@commerce/core/gst": ["./stubs/gst.ts"],
       "@commerce/core/returns": ["./stubs/never.tsx"],
       "@commerce/core/return-reasons": ["./core/reasons.ts"],
+      "@commerce/core/account-patterns": ["./core/account-patterns.ts"],
       "@commerce/core/checkout-settings": ["./core/checkout/branding-vars.ts"],
       "@commerce/db": ["./stubs/db-package.ts"],
       "@commerce/shipping": ["./stubs/shipping.ts"],

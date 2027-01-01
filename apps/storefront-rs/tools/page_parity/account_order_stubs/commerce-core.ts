@@ -37,3 +37,6 @@ export const shopperStoreCredit = async (_ctx: unknown, _id: string, limit: numb
     entries: c.entries.slice(0, limit).map((e) => ({ ...e, createdAt: date(e.createdAt) })),
   }
 }
+// The address book (`listAddresses`): the case's addresses, as the query orders them.
+export const listAddresses = async () =>
+  (globalThis as unknown as { __acct: { addresses: unknown[] } }).__acct.addresses

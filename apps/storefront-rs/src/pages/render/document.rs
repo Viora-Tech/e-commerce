@@ -440,6 +440,7 @@ impl Document<'_> {
             // The Orders page brings its own (`account_view`); this is never what shows.
             Kind::Account => Seo { title: named("Orders"), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
             // The order page brings its own (`account_order_view`); this is never what shows.
+            Kind::AccountAddresses => Seo { title: named("Addresses"), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
             Kind::AccountStoreCredit => Seo { title: named("Store credit"), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
             Kind::AccountOrder(n) => Seo { title: named(&format!("Order #{n}")), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
             // The thank-you page sets no title of its own (the layout's default) and the checkout

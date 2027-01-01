@@ -306,6 +306,19 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     expect(wantsRust({ ...page, rsc: true })).toBe(false)
   })
 
+  it('names the account Addresses page for Rust only, by its exact path', () => {
+    const book = rustPageKinds('account-addresses')
+    expect(rustPageKind('/account/addresses')).toBe('account-addresses')
+    expect(isRustPage('/account/addresses', book)).toBe(true)
+    expect(isRustPage('/account/addresses/', book)).toBe(false)
+    expect(isRustPage('/account/addresses', rustPageKinds('account'))).toBe(false)
+    expect(plainKind('/account/addresses')).toBeNull()
+    const page = { ...base, pathname: '/account/addresses', pageKinds: book }
+    expect(wantsRust(page)).toBe(true)
+    expect(wantsRust({ ...page, searchParams: new URLSearchParams('edit=new') })).toBe(true)
+    expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
+  })
+
   it('names the account order page for Rust only by an order number, nothing after it', () => {
     const order = rustPageKinds('account-order')
     expect(rustPageKind('/account/orders/1042')).toBe('account-order')

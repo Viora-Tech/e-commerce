@@ -42,6 +42,8 @@ pub enum Kind {
     /// `/account/store-credit`: the signed-in shopper's store credit balance and history
     /// (`render/account/store_credit.rs`), read-only, on a Blocks theme only.
     AccountStoreCredit,
+    /// `/account/addresses`: the shopper's address book (`account::addresses`).
+    AccountAddresses,
     /// `/checkout/thank-you/<n>`: the order confirmation page of a settled order
     /// (`render/thank_you/`), drawn by Rust on a Blocks theme only; a draft's `D57`, an unpaid or
     /// failed payment and every state with a form stay Next's.
@@ -63,7 +65,7 @@ impl Kind {
             Kind::Home => "home",
             Kind::Product(_) => "product",
             Kind::Collection(_) => "collection",
-            Kind::Collections | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountStoreCredit | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => return None,
+            Kind::Collections | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountStoreCredit | Kind::AccountAddresses | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => return None,
             Kind::Page(_) => "page",
             Kind::Blog(_) => "blog",
             Kind::Article(..) => "article",
@@ -85,7 +87,7 @@ impl Kind {
             Kind::Article(..) => "article",
             Kind::Search => "search",
             Kind::Cart => "cart",
-            Kind::NotFound | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountStoreCredit | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => "404",
+            Kind::NotFound | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountStoreCredit | Kind::AccountAddresses | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => "404",
         }
     }
 
@@ -182,6 +184,7 @@ pub fn kind_of(path: &str) -> Option<Kind> {
         "/help" => Some(Kind::Help),
         "/account" => Some(Kind::Account),
         "/account/store-credit" => Some(Kind::AccountStoreCredit),
+        "/account/addresses" => Some(Kind::AccountAddresses),
         _ => TokenPage::of(path).map(Kind::Token),
     }
 }
@@ -209,6 +212,7 @@ mod tests {
         assert_eq!(kind_of("/account"), Some(Kind::Account));
         assert_eq!(kind_of("/account/orders/2441"), Some(Kind::AccountOrder(2441)));
         assert_eq!(kind_of("/account/store-credit"), Some(Kind::AccountStoreCredit));
+        assert_eq!(kind_of("/account/addresses"), Some(Kind::AccountAddresses));
         assert_eq!(kind_of("/account/store-credit/"), None);
         assert_eq!(kind_of("/account/orders/2441/"), None);
         assert_eq!(kind_of("/account/orders/0012"), None);

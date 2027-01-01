@@ -91,6 +91,11 @@ vi.mock('@/lib/plain-form-actions', () => ({
   PLAIN_FORM_ACTIONS: new Set<string>(),
   plainFormAction: async () => null,
 }))
+// The address book's plain forms (their own test: `address.test.ts`).
+vi.mock('@/lib/account-form-actions', () => ({
+  ACCOUNT_FORM_ACTIONS: new Set<string>(),
+  accountFormAction: async () => null,
+}))
 vi.mock('@/lib/privacy-actions', () => ({}))
 vi.mock('@/lib/quantity-break-actions', () => ({}))
 vi.mock('@/lib/recommendations-route', () => ({}))

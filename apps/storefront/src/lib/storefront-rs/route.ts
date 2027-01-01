@@ -90,6 +90,7 @@ const OWN_RUST_PAGES: ReadonlyMap<string, string> = new Map([
   ['/account', 'account'],
   // The account's read-only Store credit page (`render/account/store_credit.rs`).
   ['/account/store-credit', 'account-store-credit'],
+  ['/account/addresses', 'account-addresses'],
   // Stop review emails (`?t=<token>`) and the guest order lookup (signed in: Next's).
   ['/reviews/unsubscribe', 'review-emails'],
   ['/track-order', 'track'],
