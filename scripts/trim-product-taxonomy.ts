@@ -3,7 +3,7 @@
  * Standard Product Taxonomy (MIT, https://github.com/Shopify/product-taxonomy; credited in
  * THIRD_PARTY_NOTICES.md). Keeps only `[id, name]` pairs: the breadcrumb, parent and depth
  * are all derivable from the hierarchical id (`aa-1-2` sits under `aa-1`), so the admin
- * rebuilds them at load time (`apps/admin/src/lib/product-taxonomy.ts`).
+ * rebuilds them at load time (`apps/admin-spa/src/shared/lib/product-taxonomy.ts`).
  *
  *   bun scripts/trim-product-taxonomy.ts            # pinned release below
  *   bun scripts/trim-product-taxonomy.ts v2026-11   # another release tag

@@ -21,7 +21,7 @@ const RAW_SELECT = /<select[\s>]/
 
 describe('sweep: admin-native-select', () => {
   it('admin pickers use the shadcn popover Select, never NativeSelect or a raw <select>', async () => {
-    const files = await listFiles(['apps/admin/src'])
+    const files = await listFiles(['apps/admin/src', 'apps/admin-spa/src/shared'])
     const offenders: string[] = []
     for (const file of files) {
       if (!file.endsWith('.tsx')) continue

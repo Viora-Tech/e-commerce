@@ -12,7 +12,7 @@ type AllowEntry = { pair: string; reason: string }
 
 const ALLOWLIST: AllowEntry[] = [
   {
-    pair: 'apps/admin/src/components/customers/bulk-edit/customers-bulk-grid.tsx <-> apps/admin/src/components/orders/bulk-edit/orders-bulk-grid.tsx',
+    pair: 'apps/admin-spa/src/shared/components/customers/bulk-edit/customers-bulk-grid.tsx <-> apps/admin-spa/src/shared/components/orders/bulk-edit/orders-bulk-grid.tsx',
     reason:
       'customers and orders bulk-edit grids (same keyboard/paste wiring, own model and columns) — fold into one BulkGrid with model + columns props',
   },

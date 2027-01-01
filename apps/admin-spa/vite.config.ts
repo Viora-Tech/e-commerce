@@ -5,14 +5,13 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 /**
- * The admin as a static single-page app. Pages and components are imported straight from
- * apps/admin/src (`@/...`), so one copy of each screen serves both admins while they run side
- * by side. Next-only modules are swapped for small adapters (src/adapters, one file each).
+ * The admin as a static single-page app. Pages and components live in src/shared (`@/...`), and
+ * the Next admin imports the same files, so one copy of each screen serves both admins while they
+ * run side by side. Next-only modules are swapped for small adapters (src/adapters, one file each).
  * The API stays where it is: /api/* (oRPC at /api/rpc, Better Auth at /api/auth) goes to the
  * admin server in dev, and to whatever serves the API in production (TS today, api-rs later).
  */
 const here = import.meta.dirname
-const admin = path.resolve(here, '../admin/src')
 const shared = path.resolve(here, 'src/shared')
 const adapter = (name: string) => path.resolve(here, 'src/adapters', name)
 // Where /api/* is answered: today's admin on 3200 unless ADMIN_API_URL points elsewhere.
@@ -35,8 +34,8 @@ const serverSwaps: Record<string, string> = {
 }
 
 /**
- * `@/...`: the swapped modules above, else the shared screens in src/shared; files not moved
- * there yet still come from apps/admin/src (same order as tsconfig `paths`).
+ * `@/...`: the swapped modules above, else the screens both admins share (src/shared; the Next
+ * admin reads them through its tsconfig `paths`). Same order as this app's tsconfig `paths`.
  */
 const sharedAlias: Plugin = {
   name: 'admin-spa:shared-alias',
@@ -46,11 +45,7 @@ const sharedAlias: Plugin = {
     const rest = source.slice(2)
     const swap = serverSwaps[rest.replace(/\.tsx?$/, '')]
     if (swap) return adapter(swap)
-    for (const root of [shared, admin]) {
-      const resolved = await this.resolve(path.join(root, rest), importer, { ...options, skipSelf: true })
-      if (resolved) return resolved
-    }
-    return null
+    return this.resolve(path.join(shared, rest), importer, { ...options, skipSelf: true })
   },
 }
 

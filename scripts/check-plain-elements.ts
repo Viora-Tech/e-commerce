@@ -31,6 +31,8 @@ const PARTS: Record<string, string> = {
 /** The shop keeps its own light buttons and fields, so only tick boxes, radios and selects count. */
 const SCOPES: { root: string; kinds: Set<string> }[] = [
   { root: 'apps/admin/src', kinds: new Set(Object.keys(PARTS)) },
+  // The screens both admins share (moved out of apps/admin/src, 2027-01-01).
+  { root: 'apps/admin-spa/src/shared', kinds: new Set(Object.keys(PARTS)) },
   { root: 'apps/storefront/src', kinds: new Set(['checkbox', 'radio', 'select']) },
 ]
 

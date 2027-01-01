@@ -16,7 +16,7 @@ type AllowEntry = { file: string; reason: string }
 
 const ALLOWLIST: AllowEntry[] = [
   {
-    file: 'apps/admin/src/components/layout/count-up.tsx',
+    file: 'apps/admin-spa/src/shared/components/layout/count-up.tsx',
     reason:
       'regroups digits per animation frame for whatever string it was given (money, percent, plain) — a generic animation helper, not a money formatter itself',
   },

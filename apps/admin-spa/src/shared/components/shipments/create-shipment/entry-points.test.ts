@@ -8,7 +8,11 @@ import { describe, expect, it } from 'vitest'
  * own (the order page used to book the store's first courier straight away, with no choice).
  */
 
-const SRC = fileURLToPath(new URL('../../../', import.meta.url))
+/** The shared screens (apps/admin-spa/src/shared) and the Next admin's own files (route pages). */
+const ROOTS = [
+  fileURLToPath(new URL('../../../', import.meta.url)),
+  fileURLToPath(new URL('../../../../../../admin/src/', import.meta.url)),
+]
 const FLOW_DIR = ['components', 'shipments', 'create-shipment'].join(sep)
 
 function sourceFiles(dir: string): string[] {
@@ -19,10 +23,9 @@ function sourceFiles(dir: string): string[] {
   })
 }
 
-const files = sourceFiles(SRC).map((path) => ({
-  path: relative(SRC, path),
-  text: readFileSync(path, 'utf8'),
-}))
+const files = ROOTS.flatMap((root) =>
+  sourceFiles(root).map((path) => ({ path: relative(root, path), text: readFileSync(path, 'utf8') })),
+)
 const read = (rel: string) => files.find((f) => f.path === rel.split('/').join(sep))?.text ?? ''
 
 /** Calls that book a parcel with a courier, or ask couriers for rates. */

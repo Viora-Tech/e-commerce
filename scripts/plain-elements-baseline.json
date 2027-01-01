@@ -1,1165 +1,1165 @@
 {
-  "apps/admin/src/components/account/avatar-crop-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/account/avatar-crop-dialog.tsx": {
     "button": 1,
     "input": 1,
     "label": 1
   },
-  "apps/admin/src/components/activity-log/activity-columns.tsx": {
+  "apps/admin-spa/src/shared/components/activity-log/activity-columns.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/analytics/dash-card.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/dash-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/analytics/live-globe/globe-overlay.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/live-globe/globe-overlay.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/analytics/live-globe/globe-settings-panel.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/live-globe/globe-settings-panel.tsx": {
     "button": 2,
     "input": 1
   },
-  "apps/admin/src/components/analytics/payback/payback-sort-head.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/payback/payback-sort-head.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/analytics/payback/payback-summary.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/payback/payback-summary.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/analytics/query/query-ai-input.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/query/query-ai-input.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/analytics/query/query-controls.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/query/query-controls.tsx": {
     "label": 4
   },
-  "apps/admin/src/components/analytics/query/query-editor.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/query/query-editor.tsx": {
     "textarea": 1
   },
-  "apps/admin/src/components/analytics/query/query-schema-panel.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/query/query-schema-panel.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/analytics/report-controls.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/report-controls.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/analytics/report-view.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/report-view.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/analytics/reports-home.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/reports-home.tsx": {
     "table": 1
   },
-  "apps/admin/src/components/analytics/targets/target-metric-picker.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/targets/target-metric-picker.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/analytics/targets/target-month-picker.tsx": {
+  "apps/admin-spa/src/shared/components/analytics/targets/target-month-picker.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/affiliates/signup-form-card.tsx": {
+  "apps/admin-spa/src/shared/components/apps/affiliates/signup-form-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/automations/canvas/canvas-joint.tsx": {
+  "apps/admin-spa/src/shared/components/apps/automations/canvas/canvas-joint.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/automations/canvas/canvas-node.tsx": {
+  "apps/admin-spa/src/shared/components/apps/automations/canvas/canvas-node.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/automations/editor/action-panel.tsx": {
+  "apps/admin-spa/src/shared/components/apps/automations/editor/action-panel.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/automations/editor/condition-panel.tsx": {
+  "apps/admin-spa/src/shared/components/apps/automations/editor/condition-panel.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/automations/editor/field-input.tsx": {
+  "apps/admin-spa/src/shared/components/apps/automations/editor/field-input.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/automations/editor/publish-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/apps/automations/editor/publish-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/automations/editor/rule-value-input.tsx": {
+  "apps/admin-spa/src/shared/components/apps/automations/editor/rule-value-input.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/automations/editor/trigger-panel.tsx": {
+  "apps/admin-spa/src/shared/components/apps/automations/editor/trigger-panel.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/automations/grouped-picker.tsx": {
+  "apps/admin-spa/src/shared/components/apps/automations/grouped-picker.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/automations/record-picker-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/apps/automations/record-picker-dialog.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/automations/run-step-item.tsx": {
+  "apps/admin-spa/src/shared/components/apps/automations/run-step-item.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/back-in-stock/campaign-notifications-tab.tsx": {
+  "apps/admin-spa/src/shared/components/apps/back-in-stock/campaign-notifications-tab.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/apps/back-in-stock/campaign-popup-tab.tsx": {
+  "apps/admin-spa/src/shared/components/apps/back-in-stock/campaign-popup-tab.tsx": {
     "label": 3
   },
-  "apps/admin/src/components/apps/back-in-stock/campaign-preview.tsx": {
+  "apps/admin-spa/src/shared/components/apps/back-in-stock/campaign-preview.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/back-in-stock/campaign-products-tab.tsx": {
+  "apps/admin-spa/src/shared/components/apps/back-in-stock/campaign-products-tab.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/back-in-stock/colour-field.tsx": {
+  "apps/admin-spa/src/shared/components/apps/back-in-stock/colour-field.tsx": {
     "input": 1
   },
-  "apps/admin/src/components/apps/cart-upsell/analytics-charts.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/analytics-charts.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/cart-upsell/analytics-picker.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/analytics-picker.tsx": {
     "button": 3
   },
-  "apps/admin/src/components/apps/cart-upsell/analytics-tables.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/analytics-tables.tsx": {
     "table": 3
   },
-  "apps/admin/src/components/apps/cart-upsell/colour-row.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/colour-row.tsx": {
     "input": 1,
     "label": 1
   },
-  "apps/admin/src/components/apps/cart-upsell/discount-combos-card.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/discount-combos-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/cart-upsell/drawer-colours-card.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/drawer-colours-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/cart-upsell/editor-bar.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/editor-bar.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/cart-upsell/editor-body.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/editor-body.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/cart-upsell/editor-tree.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/editor-tree.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/apps/cart-upsell/help-tip.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/help-tip.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/cart-upsell/layout-card.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/layout-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/cart-upsell/module-card.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/module-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/cart-upsell/panel-footer.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/panel-footer.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/cart-upsell/pick-list.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/pick-list.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/cart-upsell/sticky-page.tsx": {
+  "apps/admin-spa/src/shared/components/apps/cart-upsell/sticky-page.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/shared/courier-wallet-tile.tsx": {
+  "apps/admin-spa/src/shared/components/apps/shared/courier-wallet-tile.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/delivery-options/column-help-head.tsx": {
+  "apps/admin-spa/src/shared/components/apps/delivery-options/column-help-head.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/delivery-options/layout-picker.tsx": {
+  "apps/admin-spa/src/shared/components/apps/delivery-options/layout-picker.tsx": {
     "label": 1,
     "radio": 1
   },
-  "apps/admin/src/components/apps/delivery-options/route-table-row.tsx": {
+  "apps/admin-spa/src/shared/components/apps/delivery-options/route-table-row.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/delivery-options/routes-page.tsx": {
+  "apps/admin-spa/src/shared/components/apps/delivery-options/routes-page.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/delivery-options/rule-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/apps/delivery-options/rule-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/delivery-options/rule-more-fields.tsx": {
+  "apps/admin-spa/src/shared/components/apps/delivery-options/rule-more-fields.tsx": {
     "label": 4
   },
-  "apps/admin/src/components/apps/delivery-options/rule-presets-bar.tsx": {
+  "apps/admin-spa/src/shared/components/apps/delivery-options/rule-presets-bar.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/delivery-options/rule-price-fields.tsx": {
+  "apps/admin-spa/src/shared/components/apps/delivery-options/rule-price-fields.tsx": {
     "label": 4
   },
-  "apps/admin/src/components/apps/delivery-options/rule-route-choices.tsx": {
+  "apps/admin-spa/src/shared/components/apps/delivery-options/rule-route-choices.tsx": {
     "label": 3
   },
-  "apps/admin/src/components/apps/delivery-options/rule-routes-fields.tsx": {
+  "apps/admin-spa/src/shared/components/apps/delivery-options/rule-routes-fields.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/delivery-options/tick-cards.tsx": {
+  "apps/admin-spa/src/shared/components/apps/delivery-options/tick-cards.tsx": {
     "label": 1,
     "radio": 1
   },
-  "apps/admin/src/components/apps/emi/razorpay-settings.tsx": {
+  "apps/admin-spa/src/shared/components/apps/emi/razorpay-settings.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/apps/gst-invoices/challan-rows.tsx": {
+  "apps/admin-spa/src/shared/components/apps/gst-invoices/challan-rows.tsx": {
     "button": 3
   },
-  "apps/admin/src/components/apps/gst-invoices/gst-number-picker.tsx": {
+  "apps/admin-spa/src/shared/components/apps/gst-invoices/gst-number-picker.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/gst-invoices/look-group.tsx": {
+  "apps/admin-spa/src/shared/components/apps/gst-invoices/look-group.tsx": {
     "button": 2,
     "input": 1
   },
-  "apps/admin/src/components/apps/gst-invoices/make-pdf-button.tsx": {
+  "apps/admin-spa/src/shared/components/apps/gst-invoices/make-pdf-button.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/gst-invoices/order-card-changes.tsx": {
+  "apps/admin-spa/src/shared/components/apps/gst-invoices/order-card-changes.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/gst-invoices/order-card.tsx": {
+  "apps/admin-spa/src/shared/components/apps/gst-invoices/order-card.tsx": {
     "button": 3
   },
-  "apps/admin/src/components/apps/loyalty/campaign-editor.tsx": {
+  "apps/admin-spa/src/shared/components/apps/loyalty/campaign-editor.tsx": {
     "label": 5
   },
-  "apps/admin/src/components/apps/loyalty/emails-page.tsx": {
+  "apps/admin-spa/src/shared/components/apps/loyalty/emails-page.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/loyalty/import-points-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/apps/loyalty/import-points-dialog.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/apps/loyalty/program/add-rule-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/apps/loyalty/program/add-rule-dialog.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/loyalty/program/list-row.tsx": {
+  "apps/admin-spa/src/shared/components/apps/loyalty/program/list-row.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/loyalty/program/perks-card.tsx": {
+  "apps/admin-spa/src/shared/components/apps/loyalty/program/perks-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/loyalty/program/spend-card.tsx": {
+  "apps/admin-spa/src/shared/components/apps/loyalty/program/spend-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/loyalty/program/tier-compare-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/apps/loyalty/program/tier-compare-dialog.tsx": {
     "table": 1
   },
-  "apps/admin/src/components/apps/loyalty/program/tier-strip.tsx": {
+  "apps/admin-spa/src/shared/components/apps/loyalty/program/tier-strip.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/messages/ses-setup-card.tsx": {
+  "apps/admin-spa/src/shared/components/apps/messages/ses-setup-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/reviews/collect-settings.tsx": {
+  "apps/admin-spa/src/shared/components/apps/reviews/collect-settings.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/apps/reviews/import-preview.tsx": {
+  "apps/admin-spa/src/shared/components/apps/reviews/import-preview.tsx": {
     "label": 3
   },
-  "apps/admin/src/components/apps/search-console/property-picker.tsx": {
+  "apps/admin-spa/src/shared/components/apps/search-console/property-picker.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/search/add-filter-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/apps/search/add-filter-dialog.tsx": {
     "button": 1,
     "label": 1
   },
-  "apps/admin/src/components/apps/search/filter-group-row.tsx": {
+  "apps/admin-spa/src/shared/components/apps/search/filter-group-row.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/shopify-import/connect-page.tsx": {
+  "apps/admin-spa/src/shared/components/apps/shopify-import/connect-page.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/apps/shopify-import/csv-dropzone.tsx": {
+  "apps/admin-spa/src/shared/components/apps/shopify-import/csv-dropzone.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/shopify-import/settings-part-card.tsx": {
+  "apps/admin-spa/src/shared/components/apps/shopify-import/settings-part-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/social/composer-accounts-card.tsx": {
+  "apps/admin-spa/src/shared/components/apps/social/composer-accounts-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/social/composer-caption-card.tsx": {
+  "apps/admin-spa/src/shared/components/apps/social/composer-caption-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/social/day-picker.tsx": {
+  "apps/admin-spa/src/shared/components/apps/social/day-picker.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/social/help-tip.tsx": {
+  "apps/admin-spa/src/shared/components/apps/social/help-tip.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/social/network-checks.tsx": {
+  "apps/admin-spa/src/shared/components/apps/social/network-checks.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/apps/social/product-picture-picker.tsx": {
+  "apps/admin-spa/src/shared/components/apps/social/product-picture-picker.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/whatsapp/automation-row.tsx": {
+  "apps/admin-spa/src/shared/components/apps/whatsapp/automation-row.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/apps/whatsapp/templates-page.tsx": {
+  "apps/admin-spa/src/shared/components/apps/whatsapp/templates-page.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/assistant/action-edit-form.tsx": {
+  "apps/admin-spa/src/shared/components/assistant/action-edit-form.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/assistant/answer-follow-ups.tsx": {
+  "apps/admin-spa/src/shared/components/assistant/answer-follow-ups.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/assistant/assistant-composer.tsx": {
+  "apps/admin-spa/src/shared/components/assistant/assistant-composer.tsx": {
     "button": 2,
     "textarea": 1
   },
-  "apps/admin/src/components/assistant/assistant-empty.tsx": {
+  "apps/admin-spa/src/shared/components/assistant/assistant-empty.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/assistant/assistant-launcher.tsx": {
+  "apps/admin-spa/src/shared/components/assistant/assistant-launcher.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/assistant/assistant-panel.tsx": {
+  "apps/admin-spa/src/shared/components/assistant/assistant-panel.tsx": {
     "button": 3
   },
-  "apps/admin/src/components/assistant/assistant-thinking.tsx": {
+  "apps/admin-spa/src/shared/components/assistant/assistant-thinking.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/assistant/dictation-button.tsx": {
+  "apps/admin-spa/src/shared/components/assistant/dictation-button.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/auth/login-form.tsx": {
+  "apps/admin-spa/src/shared/components/auth/login-form.tsx": {
     "button": 5
   },
-  "apps/admin/src/components/auth/login-panel.tsx": {
+  "apps/admin-spa/src/shared/components/auth/login-panel.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/auth/otp-input.tsx": {
+  "apps/admin-spa/src/shared/components/auth/otp-input.tsx": {
     "input": 1
   },
-  "apps/admin/src/components/auth/step-up-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/auth/step-up-dialog.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/automations/records/run-automation-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/automations/records/run-automation-dialog.tsx": {
     "label": 1,
     "radio": 1
   },
-  "apps/admin/src/components/blog/article-image-card.tsx": {
+  "apps/admin-spa/src/shared/components/blog/article-image-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/bug-report/bug-report-screenshot.tsx": {
+  "apps/admin-spa/src/shared/components/bug-report/bug-report-screenshot.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/catalogs/catalog-assign-markets-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/catalogs/catalog-assign-markets-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/catalogs/catalog-markets-card.tsx": {
+  "apps/admin-spa/src/shared/components/catalogs/catalog-markets-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/catalogs/catalog-price-rows.tsx": {
+  "apps/admin-spa/src/shared/components/catalogs/catalog-price-rows.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/catalogs/catalog-price-table-card.tsx": {
+  "apps/admin-spa/src/shared/components/catalogs/catalog-price-table-card.tsx": {
     "table": 1
   },
-  "apps/admin/src/components/catalogs/catalog-prices-card.tsx": {
+  "apps/admin-spa/src/shared/components/catalogs/catalog-prices-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/catalogs/catalog-product-filters.tsx": {
+  "apps/admin-spa/src/shared/components/catalogs/catalog-product-filters.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/catalogs/catalog-products-card.tsx": {
+  "apps/admin-spa/src/shared/components/catalogs/catalog-products-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/collections/collection-items-filters.tsx": {
+  "apps/admin-spa/src/shared/components/collections/collection-items-filters.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/collections/collection-items-toolbar.tsx": {
+  "apps/admin-spa/src/shared/components/collections/collection-items-toolbar.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/collections/collection-product-row.tsx": {
+  "apps/admin-spa/src/shared/components/collections/collection-product-row.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/collections/collection-product-tile.tsx": {
+  "apps/admin-spa/src/shared/components/collections/collection-product-tile.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/collections/collection-title-card.tsx": {
+  "apps/admin-spa/src/shared/components/collections/collection-title-card.tsx": {
     "button": 2,
     "input": 1,
     "label": 1
   },
-  "apps/admin/src/components/collections/collection-visibility-card.tsx": {
+  "apps/admin-spa/src/shared/components/collections/collection-visibility-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/customers/customer-tags-card.tsx": {
+  "apps/admin-spa/src/shared/components/customers/customer-tags-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/customers/merge-keep-choice.tsx": {
+  "apps/admin-spa/src/shared/components/customers/merge-keep-choice.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/domains/domain-target-card.tsx": {
+  "apps/admin-spa/src/shared/components/domains/domain-target-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/drafts/draft-shipping-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/drafts/draft-shipping-dialog.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/fields/copy-button.tsx": {
+  "apps/admin-spa/src/shared/components/fields/copy-button.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/fields/date-field.tsx": {
+  "apps/admin-spa/src/shared/components/fields/date-field.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/fields/file-dropzone.tsx": {
+  "apps/admin-spa/src/shared/components/fields/file-dropzone.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/fields/hashtag-input.tsx": {
+  "apps/admin-spa/src/shared/components/fields/hashtag-input.tsx": {
     "button": 2,
     "input": 1
   },
-  "apps/admin/src/components/fields/switch-row.tsx": {
+  "apps/admin-spa/src/shared/components/fields/switch-row.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/fields/tag-input.tsx": {
+  "apps/admin-spa/src/shared/components/fields/tag-input.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/gift-cards/edit-expiry-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/gift-cards/edit-expiry-dialog.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/gift-cards/expiry-picker.tsx": {
+  "apps/admin-spa/src/shared/components/gift-cards/expiry-picker.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/gift-cards/export-gift-cards-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/gift-cards/export-gift-cards-dialog.tsx": {
     "label": 5
   },
-  "apps/admin/src/components/gift-cards/store-credit-cards-card.tsx": {
+  "apps/admin-spa/src/shared/components/gift-cards/store-credit-cards-card.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/gift-cards/usage-limit-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/gift-cards/usage-limit-dialog.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/growth/automations/automation-flow-joint.tsx": {
+  "apps/admin-spa/src/shared/components/growth/automations/automation-flow-joint.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/growth/automations/automation-flow-node.tsx": {
+  "apps/admin-spa/src/shared/components/growth/automations/automation-flow-node.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/growth/automations/automation-palette.tsx": {
+  "apps/admin-spa/src/shared/components/growth/automations/automation-palette.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/growth/campaigns/email-content-card.tsx": {
+  "apps/admin-spa/src/shared/components/growth/campaigns/email-content-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/growth/campaigns/email-content-switch.tsx": {
+  "apps/admin-spa/src/shared/components/growth/campaigns/email-content-switch.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/growth/campaigns/email-products-picker.tsx": {
+  "apps/admin-spa/src/shared/components/growth/campaigns/email-products-picker.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/growth/campaigns/visual-builder/builder-templates-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/growth/campaigns/visual-builder/builder-templates-dialog.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/growth/overview/attributed-sales-card.tsx": {
+  "apps/admin-spa/src/shared/components/growth/overview/attributed-sales-card.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/home/analytics/metric-picker.tsx": {
+  "apps/admin-spa/src/shared/components/home/analytics/metric-picker.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/home/ask-ai-card.tsx": {
+  "apps/admin-spa/src/shared/components/home/ask-ai-card.tsx": {
     "button": 1,
     "input": 1
   },
-  "apps/admin/src/components/home/sales-metric-tiles.tsx": {
+  "apps/admin-spa/src/shared/components/home/sales-metric-tiles.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/home/suggestion-cards.tsx": {
+  "apps/admin-spa/src/shared/components/home/suggestion-cards.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/inbound-shipments/shipment-orders-browse-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/inbound-shipments/shipment-orders-browse-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/inbox/agent/practice-card.tsx": {
+  "apps/admin-spa/src/shared/components/inbox/agent/practice-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/inbox/conversations/close-button.tsx": {
+  "apps/admin-spa/src/shared/components/inbox/conversations/close-button.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/inbox/conversations/composer.tsx": {
+  "apps/admin-spa/src/shared/components/inbox/conversations/composer.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/inbox/conversations/conversation-list.tsx": {
+  "apps/admin-spa/src/shared/components/inbox/conversations/conversation-list.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/inbox/conversations/delivery-status.tsx": {
+  "apps/admin-spa/src/shared/components/inbox/conversations/delivery-status.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/inbox/conversations/inbox-filters.tsx": {
+  "apps/admin-spa/src/shared/components/inbox/conversations/inbox-filters.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/inbox/conversations/quick-reply-chips.tsx": {
+  "apps/admin-spa/src/shared/components/inbox/conversations/quick-reply-chips.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/inbox/conversations/suggested-replies.tsx": {
+  "apps/admin-spa/src/shared/components/inbox/conversations/suggested-replies.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/inventory/available-cell.tsx": {
+  "apps/admin-spa/src/shared/components/inventory/available-cell.tsx": {
     "button": 2,
     "input": 1
   },
-  "apps/admin/src/components/inventory/notes-card.tsx": {
+  "apps/admin-spa/src/shared/components/inventory/notes-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/inventory/product-line-cell.tsx": {
+  "apps/admin-spa/src/shared/components/inventory/product-line-cell.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/layout/action-menu-search.tsx": {
+  "apps/admin-spa/src/shared/components/layout/action-menu-search.tsx": {
     "input": 1
   },
-  "apps/admin/src/components/layout/activity-bell.tsx": {
+  "apps/admin-spa/src/shared/components/layout/activity-bell.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/layout/back-link.tsx": {
+  "apps/admin-spa/src/shared/components/layout/back-link.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/layout/big-sale-days.tsx": {
+  "apps/admin-spa/src/shared/components/layout/big-sale-days.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/layout/choice-card.tsx": {
+  "apps/admin-spa/src/shared/components/layout/choice-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/layout/date-range-picker.tsx": {
+  "apps/admin-spa/src/shared/components/layout/date-range-picker.tsx": {
     "button": 1,
     "label": 1
   },
-  "apps/admin/src/components/layout/page-checklist.tsx": {
+  "apps/admin-spa/src/shared/components/layout/page-checklist.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/layout/palette-body.tsx": {
+  "apps/admin-spa/src/shared/components/layout/palette-body.tsx": {
     "input": 1
   },
-  "apps/admin/src/components/layout/palette-results.tsx": {
+  "apps/admin-spa/src/shared/components/layout/palette-results.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/layout/palette-scope-chips.tsx": {
+  "apps/admin-spa/src/shared/components/layout/palette-scope-chips.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/layout/pill-tabs.tsx": {
+  "apps/admin-spa/src/shared/components/layout/pill-tabs.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/layout/stat-tile.tsx": {
+  "apps/admin-spa/src/shared/components/layout/stat-tile.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/layout/top-bar.tsx": {
+  "apps/admin-spa/src/shared/components/layout/top-bar.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/markets/country-picker.tsx": {
+  "apps/admin-spa/src/shared/components/markets/country-picker.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/markets/market-includes.tsx": {
+  "apps/admin-spa/src/shared/components/markets/market-includes.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/markets/market-setting-row.tsx": {
+  "apps/admin-spa/src/shared/components/markets/market-setting-row.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/markets/market-suggested-rows.tsx": {
+  "apps/admin-spa/src/shared/components/markets/market-suggested-rows.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/markets/markets-table.tsx": {
+  "apps/admin-spa/src/shared/components/markets/markets-table.tsx": {
     "button": 1,
     "table": 1
   },
-  "apps/admin/src/components/markets/markets-toolbar.tsx": {
+  "apps/admin-spa/src/shared/components/markets/markets-toolbar.tsx": {
     "input": 1,
     "label": 1
   },
-  "apps/admin/src/components/mcp/create-token-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/mcp/create-token-dialog.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/mcp/mcp-activity.tsx": {
+  "apps/admin-spa/src/shared/components/mcp/mcp-activity.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/mcp/scope-picker.tsx": {
+  "apps/admin-spa/src/shared/components/mcp/scope-picker.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/media/image-adjust-sliders.tsx": {
+  "apps/admin-spa/src/shared/components/media/image-adjust-sliders.tsx": {
     "input": 1,
     "label": 1
   },
-  "apps/admin/src/components/media/image-editor-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/media/image-editor-dialog.tsx": {
     "button": 1,
     "input": 1,
     "label": 1
   },
-  "apps/admin/src/components/media/media-file-alt.tsx": {
+  "apps/admin-spa/src/shared/components/media/media-file-alt.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/media/media-file-link.tsx": {
+  "apps/admin-spa/src/shared/components/media/media-file-link.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/media/media-file-page.tsx": {
+  "apps/admin-spa/src/shared/components/media/media-file-page.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/media/media-folder-tree.tsx": {
+  "apps/admin-spa/src/shared/components/media/media-folder-tree.tsx": {
     "button": 3
   },
-  "apps/admin/src/components/media/media-grid-card.tsx": {
+  "apps/admin-spa/src/shared/components/media/media-grid-card.tsx": {
     "input": 1,
     "label": 1
   },
-  "apps/admin/src/components/media/media-pick-grid.tsx": {
+  "apps/admin-spa/src/shared/components/media/media-pick-grid.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/media/media-pick-recent.tsx": {
+  "apps/admin-spa/src/shared/components/media/media-pick-recent.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/media/media-references-cell.tsx": {
+  "apps/admin-spa/src/shared/components/media/media-references-cell.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/media/media-row-icons.tsx": {
+  "apps/admin-spa/src/shared/components/media/media-row-icons.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/metaobjects/colour-input.tsx": {
+  "apps/admin-spa/src/shared/components/metaobjects/colour-input.tsx": {
     "input": 1
   },
-  "apps/admin/src/components/metaobjects/group-input.tsx": {
+  "apps/admin-spa/src/shared/components/metaobjects/group-input.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/metaobjects/rating-input.tsx": {
+  "apps/admin-spa/src/shared/components/metaobjects/rating-input.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/nav-section.tsx": {
+  "apps/admin-spa/src/shared/components/nav-section.tsx": {
     "button": 3
   },
-  "apps/admin/src/components/navigation/menu-add-row.tsx": {
+  "apps/admin-spa/src/shared/components/navigation/menu-add-row.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/navigation/menu-item-editor.tsx": {
+  "apps/admin-spa/src/shared/components/navigation/menu-item-editor.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/navigation/menu-row-content.tsx": {
+  "apps/admin-spa/src/shared/components/navigation/menu-row-content.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/notifications/advanced-section.tsx": {
+  "apps/admin-spa/src/shared/components/notifications/advanced-section.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/notifications/design/design-block-row.tsx": {
+  "apps/admin-spa/src/shared/components/notifications/design/design-block-row.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/orders/add-tracking-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/orders/add-tracking-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/orders/edit/edit-add-search.tsx": {
+  "apps/admin-spa/src/shared/components/orders/edit/edit-add-search.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/orders/payment-totals.tsx": {
+  "apps/admin-spa/src/shared/components/orders/payment-totals.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/orders/product-filter-row.tsx": {
+  "apps/admin-spa/src/shared/components/orders/product-filter-row.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/orders/product-filter-variants.tsx": {
+  "apps/admin-spa/src/shared/components/orders/product-filter-variants.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/orders/refund-route-field.tsx": {
+  "apps/admin-spa/src/shared/components/orders/refund-route-field.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/orders/shipment-choice.tsx": {
+  "apps/admin-spa/src/shared/components/orders/shipment-choice.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/orders/tags-card.tsx": {
+  "apps/admin-spa/src/shared/components/orders/tags-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/orders/unfulfilled-card.tsx": {
+  "apps/admin-spa/src/shared/components/orders/unfulfilled-card.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/payments/active-providers-card.tsx": {
+  "apps/admin-spa/src/shared/components/payments/active-providers-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/payments/gift-card-expiry-row.tsx": {
+  "apps/admin-spa/src/shared/components/payments/gift-card-expiry-row.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/payments/manual-method-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/payments/manual-method-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/payments/methods-list.tsx": {
+  "apps/admin-spa/src/shared/components/payments/methods-list.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/payments/payment-rule-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/payments/payment-rule-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/payments/provider-methods-card.tsx": {
+  "apps/admin-spa/src/shared/components/payments/provider-methods-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/payments/route-methods-card.tsx": {
+  "apps/admin-spa/src/shared/components/payments/route-methods-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/payments/wizard-how-step.tsx": {
+  "apps/admin-spa/src/shared/components/payments/wizard-how-step.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/pickers/picked-field.tsx": {
+  "apps/admin-spa/src/shared/components/pickers/picked-field.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/pickers/record-combobox.tsx": {
+  "apps/admin-spa/src/shared/components/pickers/record-combobox.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/pickers/resource-pick-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/pickers/resource-pick-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/pickers/resource-pick-row.tsx": {
+  "apps/admin-spa/src/shared/components/pickers/resource-pick-row.tsx": {
     "button": 1,
     "label": 2
   },
-  "apps/admin/src/components/platform/platform-filters.tsx": {
+  "apps/admin-spa/src/shared/components/platform/platform-filters.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/preferences/social-image-field.tsx": {
+  "apps/admin-spa/src/shared/components/preferences/social-image-field.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/preorders/campaign-look-card.tsx": {
+  "apps/admin-spa/src/shared/components/preorders/campaign-look-card.tsx": {
     "input": 1
   },
-  "apps/admin/src/components/preorders/campaign-rules-card.tsx": {
+  "apps/admin-spa/src/shared/components/preorders/campaign-rules-card.tsx": {
     "label": 3
   },
-  "apps/admin/src/components/preorders/campaign-terms-card.tsx": {
+  "apps/admin-spa/src/shared/components/preorders/campaign-terms-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/privacy/log-request-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/privacy/log-request-dialog.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/products/ai-writer-preview.tsx": {
+  "apps/admin-spa/src/shared/components/products/ai-writer-preview.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/products/bulk-edit/bulk-edit-columns.tsx": {
+  "apps/admin-spa/src/shared/components/products/bulk-edit/bulk-edit-columns.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/products/bulk-write/bulk-write-options.tsx": {
+  "apps/admin-spa/src/shared/components/products/bulk-write/bulk-write-options.tsx": {
     "button": 2,
     "label": 1
   },
-  "apps/admin/src/components/products/option-chip.tsx": {
+  "apps/admin-spa/src/shared/components/products/option-chip.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/products/product-category-picker.tsx": {
+  "apps/admin-spa/src/shared/components/products/product-category-picker.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/products/product-collections-field.tsx": {
+  "apps/admin-spa/src/shared/components/products/product-collections-field.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/products/product-image-card.tsx": {
+  "apps/admin-spa/src/shared/components/products/product-image-card.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/products/product-image-tile.tsx": {
+  "apps/admin-spa/src/shared/components/products/product-image-tile.tsx": {
     "button": 3
   },
-  "apps/admin/src/components/products/product-tabs.tsx": {
+  "apps/admin-spa/src/shared/components/products/product-tabs.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/products/select-products-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/products/select-products-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/products/select-products-row.tsx": {
+  "apps/admin-spa/src/shared/components/products/select-products-row.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/products/seo-keyword-suggestions.tsx": {
+  "apps/admin-spa/src/shared/components/products/seo-keyword-suggestions.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/products/seo-keywords-card.tsx": {
+  "apps/admin-spa/src/shared/components/products/seo-keywords-card.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/products/variant-group-row.tsx": {
+  "apps/admin-spa/src/shared/components/products/variant-group-row.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/products/variant-image-chosen-tile.tsx": {
+  "apps/admin-spa/src/shared/components/products/variant-image-chosen-tile.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/products/variant-image-picker.tsx": {
+  "apps/admin-spa/src/shared/components/products/variant-image-picker.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/products/variant-images-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/products/variant-images-dialog.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/purchase-orders/sold-orders-cost-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/purchase-orders/sold-orders-cost-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/purchase-orders/unit-stepper.tsx": {
+  "apps/admin-spa/src/shared/components/purchase-orders/unit-stepper.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/returns/exchange-offer-card.tsx": {
+  "apps/admin-spa/src/shared/components/returns/exchange-offer-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/rollouts/add-changes-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/rollouts/add-changes-dialog.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/rollouts/rollout-catalogs-change.tsx": {
+  "apps/admin-spa/src/shared/components/rollouts/rollout-catalogs-change.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/rollouts/rollout-timeline.tsx": {
+  "apps/admin-spa/src/shared/components/rollouts/rollout-timeline.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/rollouts/rollouts-list.tsx": {
+  "apps/admin-spa/src/shared/components/rollouts/rollouts-list.tsx": {
     "table": 1
   },
-  "apps/admin/src/components/sales-channels/agentic-channel-row.tsx": {
+  "apps/admin-spa/src/shared/components/sales-channels/agentic-channel-row.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/sales-channels/agentic-overview.tsx": {
+  "apps/admin-spa/src/shared/components/sales-channels/agentic-overview.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/sales-channels/agentic-sources.tsx": {
+  "apps/admin-spa/src/shared/components/sales-channels/agentic-sources.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/seo/seo-draft-card.tsx": {
+  "apps/admin-spa/src/shared/components/seo/seo-draft-card.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/seo/seo-opportunity-row.tsx": {
+  "apps/admin-spa/src/shared/components/seo/seo-opportunity-row.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/settings/accent-picker.tsx": {
+  "apps/admin-spa/src/shared/components/settings/accent-picker.tsx": {
     "label": 1,
     "radio": 1
   },
-  "apps/admin/src/components/settings/accent-preview.tsx": {
+  "apps/admin-spa/src/shared/components/settings/accent-preview.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/settings/accent-wheel.tsx": {
+  "apps/admin-spa/src/shared/components/settings/accent-wheel.tsx": {
     "input": 1,
     "label": 1
   },
-  "apps/admin/src/components/settings/ai-settings.tsx": {
+  "apps/admin-spa/src/shared/components/settings/ai-settings.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/settings/checkout-home.tsx": {
+  "apps/admin-spa/src/shared/components/settings/checkout-home.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/settings/checkout-info-rows.tsx": {
+  "apps/admin-spa/src/shared/components/settings/checkout-info-rows.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/settings/checkout-sections-panel.tsx": {
+  "apps/admin-spa/src/shared/components/settings/checkout-sections-panel.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/settings/costs/fee-table-row.tsx": {
+  "apps/admin-spa/src/shared/components/settings/costs/fee-table-row.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/settings/customer-privacy-settings.tsx": {
+  "apps/admin-spa/src/shared/components/settings/customer-privacy-settings.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/settings/preorder-balance-settings.tsx": {
+  "apps/admin-spa/src/shared/components/settings/preorder-balance-settings.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/settings/provider-card.tsx": {
+  "apps/admin-spa/src/shared/components/settings/provider-card.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/settings/settings-drill.tsx": {
+  "apps/admin-spa/src/shared/components/settings/settings-drill.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/settings/settings-link-row.tsx": {
+  "apps/admin-spa/src/shared/components/settings/settings-link-row.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/settings/settings-row.tsx": {
+  "apps/admin-spa/src/shared/components/settings/settings-row.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/settings/settings-search.tsx": {
+  "apps/admin-spa/src/shared/components/settings/settings-search.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/shipments/create-shipment/bulk-edit-package.tsx": {
+  "apps/admin-spa/src/shared/components/shipments/create-shipment/bulk-edit-package.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/shipments/create-shipment/bulk-edit-shipping.tsx": {
+  "apps/admin-spa/src/shared/components/shipments/create-shipment/bulk-edit-shipping.tsx": {
     "button": 1,
     "label": 1
   },
-  "apps/admin/src/components/shipments/create-shipment/bulk-ship-drawer.tsx": {
+  "apps/admin-spa/src/shared/components/shipments/create-shipment/bulk-ship-drawer.tsx": {
     "button": 1,
     "label": 1
   },
-  "apps/admin/src/components/shipments/create-shipment/bulk-ship-row.tsx": {
+  "apps/admin-spa/src/shared/components/shipments/create-shipment/bulk-ship-row.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/shipments/create-shipment/change-pickup-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/shipments/create-shipment/change-pickup-dialog.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/shipments/create-shipment/courier-drawer.tsx": {
+  "apps/admin-spa/src/shared/components/shipments/create-shipment/courier-drawer.tsx": {
     "button": 1,
     "label": 1
   },
-  "apps/admin/src/components/shipments/create-shipment/courier-table.tsx": {
+  "apps/admin-spa/src/shared/components/shipments/create-shipment/courier-table.tsx": {
     "table": 1
   },
-  "apps/admin/src/components/shipments/create-shipment/partial-picker.tsx": {
+  "apps/admin-spa/src/shared/components/shipments/create-shipment/partial-picker.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/shipments/create-shipment/pickup-day-cards.tsx": {
+  "apps/admin-spa/src/shared/components/shipments/create-shipment/pickup-day-cards.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/shipments/shipment-cancel-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/shipments/shipment-cancel-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/shipping-settings/demo-courier-section.tsx": {
+  "apps/admin-spa/src/shared/components/shipping-settings/demo-courier-section.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/shipping-zones/profile-product-row.tsx": {
+  "apps/admin-spa/src/shared/components/shipping-zones/profile-product-row.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/shipping-zones/zone-rates-card.tsx": {
+  "apps/admin-spa/src/shared/components/shipping-zones/zone-rates-card.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/staff/role-permission-group.tsx": {
+  "apps/admin-spa/src/shared/components/staff/role-permission-group.tsx": {
     "button": 1,
     "label": 2
   },
-  "apps/admin/src/components/staff/role-permissions.tsx": {
+  "apps/admin-spa/src/shared/components/staff/role-permissions.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/table/filter-panel/checks-section.tsx": {
+  "apps/admin-spa/src/shared/components/table/filter-panel/checks-section.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/table/filter-panel/multi-section.tsx": {
+  "apps/admin-spa/src/shared/components/table/filter-panel/multi-section.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/table/filter-panel/select-section.tsx": {
+  "apps/admin-spa/src/shared/components/table/filter-panel/select-section.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/table/resource-table/columns-menu.tsx": {
+  "apps/admin-spa/src/shared/components/table/resource-table/columns-menu.tsx": {
     "button": 1,
     "label": 1
   },
-  "apps/admin/src/components/table/resource-table/filter-chip.tsx": {
+  "apps/admin-spa/src/shared/components/table/resource-table/filter-chip.tsx": {
     "button": 3
   },
-  "apps/admin/src/components/table/resource-table/filter-menu.tsx": {
+  "apps/admin-spa/src/shared/components/table/resource-table/filter-menu.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/table/resource-table/pagination.tsx": {
+  "apps/admin-spa/src/shared/components/table/resource-table/pagination.tsx": {
     "button": 3
   },
-  "apps/admin/src/components/table/resource-table/toolbar.tsx": {
+  "apps/admin-spa/src/shared/components/table/resource-table/toolbar.tsx": {
     "button": 1,
     "input": 1
   },
-  "apps/admin/src/components/themes/add-theme-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/themes/add-theme-dialog.tsx": {
     "button": 3
   },
-  "apps/admin/src/components/themes/code/code-add-file-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/themes/code/code-add-file-dialog.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/code/code-file-tree.tsx": {
+  "apps/admin-spa/src/shared/components/themes/code/code-file-tree.tsx": {
     "button": 4
   },
-  "apps/admin/src/components/themes/code/code-problems.tsx": {
+  "apps/admin-spa/src/shared/components/themes/code/code-problems.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/code/code-search.tsx": {
+  "apps/admin-spa/src/shared/components/themes/code/code-search.tsx": {
     "button": 1,
     "input": 1
   },
-  "apps/admin/src/components/themes/code/code-tabs.tsx": {
+  "apps/admin-spa/src/shared/components/themes/code/code-tabs.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/themes/code/code-text-editor.tsx": {
+  "apps/admin-spa/src/shared/components/themes/code/code-text-editor.tsx": {
     "textarea": 1
   },
-  "apps/admin/src/components/themes/code/code-top-bar.tsx": {
+  "apps/admin-spa/src/shared/components/themes/code/code-top-bar.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/themes/code/code-version-panel.tsx": {
+  "apps/admin-spa/src/shared/components/themes/code/code-version-panel.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/themes/colour-field.tsx": {
+  "apps/admin-spa/src/shared/components/themes/colour-field.tsx": {
     "input": 1,
     "label": 1
   },
-  "apps/admin/src/components/themes/customize/add-picker-list.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/add-picker-list.tsx": {
     "button": 3
   },
-  "apps/admin/src/components/themes/customize/add-picker-preview.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/add-picker-preview.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/add-picker-saved.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/add-picker-saved.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/add-picker.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/add-picker.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/add-section-popover.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/add-section-popover.tsx": {
     "button": 4
   },
-  "apps/admin/src/components/themes/customize/ai-panel.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/ai-panel.tsx": {
     "button": 4
   },
-  "apps/admin/src/components/themes/customize/app-embed-field.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/app-embed-field.tsx": {
     "button": 1,
     "input": 1,
     "label": 1
   },
-  "apps/admin/src/components/themes/customize/app-embed-head.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/app-embed-head.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/background-field.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/background-field.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/block-toolbar-bar.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/block-toolbar-bar.tsx": {
     "button": 5
   },
-  "apps/admin/src/components/themes/customize/block-toolbar-more.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/block-toolbar-more.tsx": {
     "button": 4
   },
-  "apps/admin/src/components/themes/customize/canvas-insert-line.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/canvas-insert-line.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/colour-picker.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/colour-picker.tsx": {
     "button": 1,
     "input": 1
   },
-  "apps/admin/src/components/themes/customize/copy-to-pages-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/copy-to-pages-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/themes/customize/css-code-field.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/css-code-field.tsx": {
     "textarea": 1
   },
-  "apps/admin/src/components/themes/customize/customize-array-item.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/customize-array-item.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/customize-colour-field.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/customize-colour-field.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/customize-rail.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/customize-rail.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/customize-top-bar.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/customize-top-bar.tsx": {
     "button": 4
   },
-  "apps/admin/src/components/themes/customize/dynamic-source-chip.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/dynamic-source-chip.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/editor-loading.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/editor-loading.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/embed-save-hint.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/embed-save-hint.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/empty-template.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/empty-template.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/themes/customize/field-frame.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/field-frame.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/themes/customize/full-view-exit.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/full-view-exit.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/themes/customize/home-page-settings.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/home-page-settings.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/themes/customize/icon-picker-field.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/icon-picker-field.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/image-field.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/image-field.tsx": {
     "button": 1,
     "label": 1
   },
-  "apps/admin/src/components/themes/customize/image-focal-preview.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/image-focal-preview.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/inbox-embed-field.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/inbox-embed-field.tsx": {
     "input": 1
   },
-  "apps/admin/src/components/themes/customize/inline-format-menu.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/inline-format-menu.tsx": {
     "button": 5,
     "input": 1
   },
-  "apps/admin/src/components/themes/customize/inspector-toggle.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/inspector-toggle.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/item-block-inspector.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/item-block-inspector.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/layer-item-row.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/layer-item-row.tsx": {
     "button": 3
   },
-  "apps/admin/src/components/themes/customize/link-paste-form.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/link-paste-form.tsx": {
     "label": 2
   },
-  "apps/admin/src/components/themes/customize/link-picker-panel.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/link-picker-panel.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/link-picker.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/link-picker.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/link-target-rows.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/link-target-rows.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/themes/customize/liquid-block-inspector.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/liquid-block-inspector.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/liquid-section-blocks.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/liquid-section-blocks.tsx": {
     "button": 3
   },
-  "apps/admin/src/components/themes/customize/loop-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/loop-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/themes/customize/notify-me-preview.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/notify-me-preview.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/panel-toggle.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/panel-toggle.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/panels/panel-blocks.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/panels/panel-blocks.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/themes/customize/panels/panel-sketches.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/panels/panel-sketches.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/themes/customize/product-handle-field.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/product-handle-field.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/themes/customize/scheme-chips.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/scheme-chips.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/themes/customize/section-group.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/section-group.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/section-inspector.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/section-inspector.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/section-row.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/section-row.tsx": {
     "button": 2,
     "input": 1
   },
-  "apps/admin/src/components/themes/customize/select-resource-dialog.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/select-resource-dialog.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/themes/customize/setting-row.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/setting-row.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/themes/customize/settings-segmented.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/settings-segmented.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/show-on-field.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/show-on-field.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/sketch-tiles.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/sketch-tiles.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/themes/customize/slider-field.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/slider-field.tsx": {
     "input": 1
   },
-  "apps/admin/src/components/themes/customize/slot-zone-list.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/slot-zone-list.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/store-password-setting.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/store-password-setting.tsx": {
     "label": 1
   },
-  "apps/admin/src/components/themes/customize/store-settings-panel.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/store-settings-panel.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/swatch-row.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/swatch-row.tsx": {
     "input": 1
   },
-  "apps/admin/src/components/themes/customize/template-picker.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/template-picker.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/theme-scheme-cards.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/theme-scheme-cards.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/theme-type-group.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/theme-type-group.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/undo-steps-button.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/undo-steps-button.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/customize/version-history-panel.tsx": {
+  "apps/admin-spa/src/shared/components/themes/customize/version-history-panel.tsx": {
     "button": 1
   },
-  "apps/admin/src/components/themes/range-field.tsx": {
+  "apps/admin-spa/src/shared/components/themes/range-field.tsx": {
     "input": 1,
     "label": 1
   },
-  "apps/admin/src/components/themes/theme-presets.tsx": {
+  "apps/admin-spa/src/shared/components/themes/theme-presets.tsx": {
     "button": 2
   },
-  "apps/admin/src/components/themes/theme-version-history.tsx": {
+  "apps/admin-spa/src/shared/components/themes/theme-version-history.tsx": {
     "button": 1
   },
   "apps/storefront/src/components/account/choice-row.tsx": {

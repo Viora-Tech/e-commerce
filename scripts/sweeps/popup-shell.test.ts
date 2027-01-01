@@ -14,10 +14,11 @@ import { describe, expect, it } from 'vitest'
 import { listFiles, toRel } from './walk'
 
 const ALLOWLIST: Record<string, string> = {
-  'apps/admin/src/components/layout/dialog-content.tsx': 'the shell: it wraps the raw part',
-  'apps/admin/src/components/layout/dialog-header.tsx': 'the shell header',
-  'apps/admin/src/components/layout/dialog-footer.tsx': 'the shell footer',
-  'apps/admin/src/components/layout/command-palette.tsx':
+  'apps/admin-spa/src/shared/components/layout/dialog-content.tsx':
+    'the shell: it wraps the raw part',
+  'apps/admin-spa/src/shared/components/layout/dialog-header.tsx': 'the shell header',
+  'apps/admin-spa/src/shared/components/layout/dialog-footer.tsx': 'the shell footer',
+  'apps/admin-spa/src/shared/components/layout/command-palette.tsx':
     'the command palette: a search box pinned near the top, no title bar or footer',
 }
 
@@ -44,7 +45,7 @@ function rawParts(source: string): string[] {
 
 describe('sweep: popup-shell', () => {
   it('admin dialogs use the layout shell, not raw shadcn DialogContent / AlertDialog', async () => {
-    const files = await listFiles(['apps/admin/src'])
+    const files = await listFiles(['apps/admin/src', 'apps/admin-spa/src/shared'])
     const offenders: string[] = []
     const used = new Set<string>()
     for (const file of files) {

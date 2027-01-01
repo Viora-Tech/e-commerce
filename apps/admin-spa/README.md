@@ -43,9 +43,15 @@ browser ──▶ static files (index.html + hashed /assets/*)       ← any sta
             /api/auth/*  (Better Auth)                             listed procedures to api-rs
 ```
 
-- **One copy of every screen.** The SPA imports the Next admin's components and page client
-  components straight from `apps/admin/src` through the `@/` alias (`vite.config.ts`). Nothing
-  was copied or forked; a fix in `apps/admin` shows up in both admins.
+- **One copy of every screen.** The components, copy (`data/`), hooks, client libraries, page
+  client components, skeletons and the stylesheet both admins run live in `src/shared/` (moved
+  from `apps/admin/src` on 1 Jan 2027, same folder layout). This app reads them through the `@/`
+  alias (`vite.config.ts`, `tsconfig.json`); the Next admin through its tsconfig `paths` (`@/`
+  tries `apps/admin/src` first, then `src/shared`) with thin re-exports for the
+  `loading`/`not-found`/`layout` files Next needs in its `app/` folder (`@shared/...`). A fix
+  in `src/shared` shows up in both admins. The packages those files import are listed in this
+  app's `package.json` (same versions as `apps/admin`), and their tests run with the Next
+  admin's vitest (`apps/admin/vitest.config.ts`) and type-check with its tsconfig.
 - **Next-only modules are swapped for adapters**, one file each in `src/adapters/`, wired by
   aliases in `vite.config.ts` and `paths` in `tsconfig.json`:
   | Next import | Adapter | Notes |
@@ -74,8 +80,8 @@ browser ──▶ static files (index.html + hashed /assets/*)       ← any sta
   give them browser versions in `src/adapters/server/` (the browser's cookies, the shell query).
   Shared screens never import a server module, a server action or an async server component, and
   reach Next only through `@/lib/navigation`, `@/components/layout/link` and
-  `@/components/layout/app-image`; `apps/admin/src/lib/spa-shared.test.ts` walks the SPA's
-  imports and checks it.
+  `@/components/layout/app-image`; `src/shared/lib/spa-shared.test.ts` checks every file in
+  `src/shared` and walks the SPA's imports to prove it needs nothing from `apps/admin/src`.
 - **The shell** (`src/shell/admin-layout.tsx`) is `(admin)/layout.tsx` + `template.tsx`: one
   query (`src/lib/shell-queries.ts`) reads the session and stores from Better Auth and
   `store.shell` + `store.origin` over oRPC, then `src/lib/shell.ts` builds AdminFrame's props
@@ -89,7 +95,7 @@ browser ──▶ static files (index.html + hashed /assets/*)       ← any sta
   to TS (`apps/api-rs/docs/proxy.md`), so ported reads such as `store.shell` and the Orders reads
   are answered by Rust once that switch is on. When api-rs serves the whole `/api/rpc` itself, point
   `ADMIN_API_URL` (or the production reverse proxy) at it.
-- **Copy and Hindi**: the admin's `useCopy`/`data/*.ts` work unchanged (language and region come
+- **Copy and Hindi**: the admin's `useCopy`/`data/*.ts` (in `src/shared`) work unchanged (language and region come
   from the same cookies). The SPA's own few words are in `src/data/spa.ts` with Hindi in
   `src/data/hi/spa.ts`, registered in `main.tsx`.
 - **Fonts**: the files next/font self-hosts for the Next admin are copied to `src/fonts/` (SIL OFL

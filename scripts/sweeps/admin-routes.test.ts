@@ -1,5 +1,5 @@
 /**
- * Sweep: hardcoded admin paths. Every admin URL lives once in `apps/admin/src/lib/routes.ts`
+ * Sweep: hardcoded admin paths. Every admin URL lives once in `apps/admin-spa/src/shared/lib/routes.ts`
  * (`routes.orders.detail(id)`, `routes.settings.taxes()`); navigation, links and redirects read
  * from it, so a path moves in one place. A string literal path in an `href` or in `redirect` /
  * `push` / `replace` is a hardcoded one.
@@ -25,24 +25,24 @@ const ALLOWLIST: Record<string, number> = {
   'apps/admin/src/app/(admin)/orders/[id]/page.tsx': 1,
   'apps/admin/src/app/(admin)/orders/returns/[id]/page.tsx': 1,
   'apps/admin/src/app/(admin)/page.tsx': 1,
-  'apps/admin/src/app/(admin)/select-store/select-store.tsx': 1,
+  'apps/admin-spa/src/shared/app/(admin)/select-store/select-store.tsx': 1,
   'apps/admin/src/app/(admin)/settings/shipping/zones/[id]/page.tsx': 1,
   'apps/admin/src/app/(editor)/layout.tsx': 1,
   'apps/admin/src/app/onboarding/page.tsx': 1,
-  'apps/admin/src/components/apps/reviews/review-side-cards.tsx': 1,
-  'apps/admin/src/components/invitations/invitation-state-card.tsx': 1,
-  'apps/admin/src/components/notifications/advanced-section.tsx': 1,
-  'apps/admin/src/components/orders/order-actions.tsx': 2,
-  'apps/admin/src/components/orders/order-returns-card.tsx': 1,
-  'apps/admin/src/components/preferences/preferences-form.tsx': 1,
-  'apps/admin/src/components/privacy/data-request-detail.tsx': 1,
-  'apps/admin/src/components/returns/return-outcome-card.tsx': 2,
-  'apps/admin/src/components/themes/customize/link-target-rows.tsx': 1,
-  'apps/admin/src/data/apps.ts': 4,
-  'apps/admin/src/data/media.ts': 1,
-  'apps/admin/src/data/orders.ts': 2,
-  'apps/admin/src/data/policies.ts': 5,
-  'apps/admin/src/data/settings-search.ts': 28,
+  'apps/admin-spa/src/shared/components/apps/reviews/review-side-cards.tsx': 1,
+  'apps/admin-spa/src/shared/components/invitations/invitation-state-card.tsx': 1,
+  'apps/admin-spa/src/shared/components/notifications/advanced-section.tsx': 1,
+  'apps/admin-spa/src/shared/components/orders/order-actions.tsx': 2,
+  'apps/admin-spa/src/shared/components/orders/order-returns-card.tsx': 1,
+  'apps/admin-spa/src/shared/components/preferences/preferences-form.tsx': 1,
+  'apps/admin-spa/src/shared/components/privacy/data-request-detail.tsx': 1,
+  'apps/admin-spa/src/shared/components/returns/return-outcome-card.tsx': 2,
+  'apps/admin-spa/src/shared/components/themes/customize/link-target-rows.tsx': 1,
+  'apps/admin-spa/src/shared/data/apps.ts': 4,
+  'apps/admin-spa/src/shared/data/media.ts': 1,
+  'apps/admin-spa/src/shared/data/orders.ts': 2,
+  'apps/admin-spa/src/shared/data/policies.ts': 5,
+  'apps/admin-spa/src/shared/data/settings-search.ts': 28,
   'apps/admin/src/lib/auth-paths.ts': 1,
 }
 
@@ -52,7 +52,10 @@ describe('sweep: admin-routes', () => {
     const over = [...found.entries()]
       .filter(([file, n]) => n > (ALLOWLIST[file] ?? 0))
       .map(([file, n]) => `${file}: ${n} (allowed ${ALLOWLIST[file] ?? 0})`)
-    expect(over, `use routes.* from apps/admin/src/lib/routes.ts:\n${over.join('\n')}`).toEqual([])
+    expect(
+      over,
+      `use routes.* from apps/admin-spa/src/shared/lib/routes.ts:\n${over.join('\n')}`,
+    ).toEqual([])
   })
 
   it('has no stale allow-list entries (lower the number or delete the row)', async () => {
