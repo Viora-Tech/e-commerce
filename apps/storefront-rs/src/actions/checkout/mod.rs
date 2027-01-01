@@ -28,6 +28,7 @@ pub mod gst;
 pub mod live;
 pub mod methods;
 pub mod pay_settings;
+pub mod pay_actions;
 pub mod place_plan;
 pub mod place_write;
 pub mod split;
@@ -56,6 +57,8 @@ pub(super) async fn route(ctx: &Ctx, method: &str, action: &str, body: &[u8]) ->
         ("POST", "checkout/discount") => discount_route(ctx, body).await,
         ("POST", "checkout/place-plan") => place_plan_route(ctx, body).await,
         ("POST", "checkout/place") => place_route(ctx, body).await,
+        ("POST", "checkout/pay-plan") => pay_plan_route(ctx, body).await,
+        ("POST", "checkout/pay") => pay_route(ctx, body).await,
         _ => return None,
     })
 }
@@ -332,6 +335,45 @@ async fn discount_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
         Err(e) if e.to_string() == super::deals::NOT_PORTED_DISPLACED => super::fallback("discount segments"),
         Err(e) => return Err(e),
     })
+}
+
+/// `POST checkout/pay-plan`: what a payment button would do (pay_actions.rs), on one read-only
+/// snapshot that is always rolled back; or 501 + `x-rs-fallback`.
+async fn pay_plan_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(super::fallback("body not an object")) };
+    let c = ctx.st.pool.get().await?;
+    let tx = super::db::WTx::begin_snapshot(&c, ctx.store, ctx.catalog).await?;
+    let session = super::cookie(&ctx.headers, "wc_customer");
+    let r = pay_actions::pay_plan(&tx, &input, session, &ctx.st.secret).await;
+    tx.rollback().await;
+    Ok(match r? {
+        pay_actions::Plan::Answer(v) => json_res(StatusCode::OK, &v),
+        pay_actions::Plan::Fallback(why) => super::fallback(&why),
+    })
+}
+
+/// `POST checkout/pay`: a payment button's database part (pay_actions.rs), committed only on an
+/// answer; a hand-back or an error rolls back (nothing written). Only a failed commit is a 500.
+async fn pay_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(super::fallback("body not an object")) };
+    let c = ctx.st.pool.get().await?;
+    let tx = super::db::WTx::begin(&c, ctx.store, ctx.catalog).await?;
+    let session = super::cookie(&ctx.headers, "wc_customer");
+    match pay_actions::pay_write(&tx, &input, session, &ctx.st.secret).await {
+        Ok(pay_actions::Plan::Answer(v)) => {
+            tx.commit().await?;
+            Ok(json_res(StatusCode::OK, &v))
+        }
+        Ok(pay_actions::Plan::Fallback(why)) => {
+            tx.rollback().await;
+            Ok(super::fallback(&why))
+        }
+        Err(e) => {
+            tx.rollback().await;
+            eprintln!("storefront-rs: pay: rolled back: {e}");
+            Ok(super::fallback("rust error"))
+        }
+    }
 }
 
 /// `POST checkout/place-plan`: what placeOrder would write for this input (place_plan.rs), on

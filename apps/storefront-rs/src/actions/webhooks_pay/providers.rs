@@ -34,7 +34,9 @@ pub const FACTORIES: [Factory; 6] = [
 /// What a webhook needs from a validated config.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Keys {
-    Razorpay { webhook_secret: String },
+    /// `key_secret` checks the browser handler's signature (`confirm`); None when connected by
+    /// OAuth (then TS asks Razorpay instead). Never logged or returned.
+    Razorpay { webhook_secret: String, key_secret: Option<String> },
     Cashfree { secret_key: String },
     Decentro { webhook_secret: Option<String>, consumer_urn: String },
     Snapmint { merchant_token: String, merchant_key: String },
@@ -79,7 +81,8 @@ fn validate(id: &str, cfg: &HashMap<String, String>) -> Option<Keys> {
             if !f("keyId").is_some_and(|k| k.starts_with("rzp_")) || (!oauth && !nonempty("keySecret")) || !nonempty("webhookSecret") {
                 return None;
             }
-            Some(Keys::Razorpay { webhook_secret: f("webhookSecret")?.to_string() })
+            let key_secret = if oauth { None } else { f("keySecret").map(String::from) };
+            Some(Keys::Razorpay { webhook_secret: f("webhookSecret")?.to_string(), key_secret })
         }
         "cashfree" => (nonempty("appId") && nonempty("secretKey")).then(|| Keys::Cashfree { secret_key: f("secretKey").unwrap().into() }),
         "decentro" => {

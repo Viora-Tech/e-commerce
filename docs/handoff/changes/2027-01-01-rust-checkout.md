@@ -190,3 +190,51 @@ cp inv.json <worktree>/apps/storefront-rs/src/pages/render/thank_you/testdata/in
 
 Add `thank-you`, `invoice` and `balance` to `STOREFRONT_RS_PAGES` on dev first (a storefront variable change
 restarts it).
+
+## 6. Step 8 (branch `feat/rust-checkout-3`): the payment buttons, Rust actions + shadow (all off)
+
+Owner answers (1 Jan 2027): each step shadows one clean week on dev, then one on live; Waimers +
+Razorpay first, test-mode payments on live first; a differential review and then the owner's yes
+before each switch; Rust may read the stores' encrypted gateway keys like the Rust webhooks do,
+never logging or showing them.
+
+- **Rust** (`apps/storefront-rs/src/actions/checkout/pay_actions.rs`, no gateway call anywhere):
+  - `POST /rs/actions/checkout/pay-plan`: one read-only snapshot, always rolled back. It returns
+    what retry, "I've paid", check-QR or confirm would do. `pay-online` and `pay-another` hand
+    back (`not ported`), as do a retry behind an expired UPI QR (TS asks the gateway first), a
+    confirm on a gateway other than Razorpay, and OAuth-connected Razorpay.
+  - `POST /rs/actions/checkout/pay`: the database part of retry (the new attempt row, numbered
+    under the order's row lock: a double tap gives one `create` and one `reuse`; the unique
+    `(store_id, idempotency_key)` index is the backstop) and of "I've paid" (session `shopperPaid`,
+    `last_activity_at`, the system note). Nothing in Next calls it yet.
+- **Access** is copied exactly: the order by its reference (`2441`, `D57`, `-57`). Then either
+  the owner of the forwarded `wc_customer` session (read like `customerForSession`; a customer id
+  in the body is ignored) or an `order-view` token for that order. Anyone else gets
+  `{access:false}`.
+- **Confirm** never uses a status from the browser:
+  - Razorpay's handler signature is HMAC-SHA256(key secret, `<order>|<payment>`), compared in
+    constant time.
+  - A bad signature is `failed` and a missing one is `pending`, both passed through
+    `nextPaymentStatus`.
+  - A good signature only means "ask Razorpay".
+- **Next shadow** (`lib/storefront-rs/pay-shadow.ts`, `pay-compare.ts`, wired into
+  `lib/payment-actions.ts`):
+  - Switch: `STOREFRONT_RS_PAY_SHADOW=1` plus `STOREFRONT_RS_URL`. Off, nothing is asked.
+  - The plan is asked alongside the real work with a 3 s timeout, and compared in `after()`.
+  - Rows: `select path, reason, count(*) from rust_handback where service = 'storefront-rs' and
+    path like 'pay-plan:%' group by 1, 2 order by 3 desc;`. The reason is `same`, `differs` (plus
+    `pay-plan:<action>:<field>` rows), `raced`, `asked` (check-QR, logged only) or a hand-back
+    reason.
+- **Tests**:
+  - Rust unit tests: 13 passed (order refs, UTR cleaning, the Razorpay signature pinned to
+    Node's HMAC, status moves).
+  - DB parity test: `apps/storefront-rs/tools/actions_parity/pay.parity.test.ts`. It covers the
+    retry plan against `retryPayment`, the refusals, the 10-an-hour cap, access (stranger,
+    session, token), the write against core on a twin order, the double tap, "I've paid" against
+    `recordShopperPaid`, and confirm against `RazorpayProvider.confirm`. All with `GatewayDouble`,
+    no real gateway.
+  - Run it like `place.parity.test.ts` (`RS_BIN=...`).
+  - Known gaps, logged not fixed:
+    - Next checks gateway availability before `retryPayment` (compared as `skipped`).
+    - Rust's confirm finds keys with the webhook `resolve()`, not `storeStartedPaymentProviders`.
+    - Check-QR is only logged.
