@@ -5,7 +5,7 @@ import { Geist_Mono, Noto_Sans_Devanagari, Plus_Jakarta_Sans } from 'next/font/g
 import { headers } from 'next/headers'
 import { NuqsAdapter } from 'nuqs/adapters/next/app'
 import type { ReactNode } from 'react'
-import '../../../admin-spa/src/shared/app/globals.css'
+import './globals.css'
 import StepUpProvider from '@/components/auth/step-up-dialog'
 import LocaleProvider from '@/components/layout/locale-provider'
 import MotionProvider from '@/components/layout/motion-provider'

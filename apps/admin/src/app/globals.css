@@ -1,0 +1,6 @@
+/*
+ * The admin's stylesheet lives with the shared screens (apps/admin-spa/src/shared/app/globals.css).
+ * This app's own files (route files, server pages) are scanned for classes here.
+ */
+@import "../../../admin-spa/src/shared/app/globals.css";
+@source "../";
