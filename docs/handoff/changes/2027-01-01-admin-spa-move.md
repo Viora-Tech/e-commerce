@@ -123,3 +123,53 @@ Checks (run in wt-spa under its lock, files restored byte-exact afterwards):
   `drafts`, `returns`, `shipments`, `abandoned`: 44 files, 251 tests passed (the
   create-shipment dialog test still mocks `next/navigation`, which `lib/navigation.ts` re-exports).
 - Not run: a Vite build of the SPA and a Next build (memory rule).
+
+## Steps 2 and 3 (branch `feat/admin-spa-move-2`, from `feat/admin-spa-move`)
+
+Every file the SPA reaches is now off `next/navigation`, `next/link` and `next/image`; only the
+three wrappers import them. One commit per area, imports sorted with biome.
+
+- New `apps/admin/src/components/layout/app-image.tsx`: renders `next/image` in the Next admin;
+  the SPA swaps the file for `src/adapters/next-image.tsx` (`serverSwaps` in vite.config.ts,
+  `paths` in tsconfig.json), the same way as `lib/navigation.ts`.
+- `next/navigation` → `@/lib/navigation` in 208 files: shell (sidebar, frame, layout, navigation,
+  tables, account, auth, home, hooks) 32; plugin apps 50; settings, staff, billing, domains,
+  notifications, MCP, documents 29; sales channels + inbox 13; growth, automations, analytics,
+  discounts, gift cards 17; payments 8; customers, companies, contracts 13; products, collections,
+  catalogs, markets, rollouts, shipping zones 18; stock (purchase orders, transfers, suppliers,
+  serials, pre-orders, inbound shipments) 7; online store (themes, SEO, blog, media, metaobjects) 14;
+  the 7 list page bodies the SPA imports from `app/` (`*-page.tsx`).
+- `next/link` → `@/components/layout/link` in the 5 remaining files (`apps/forms/forms-list`,
+  `inbox/conversations/suggested-replies`, `themes/customize/app-block-head`, `menu-picker-field`,
+  `open-app-link`). None passed `prefetch`, so they now get the wrapper's `prefetch={false}` like
+  every other admin link (Next: no background render of the target; SPA: no route-code preload on
+  hover). Three of them open in a new tab anyway.
+- `next/image` → `@/components/layout/app-image` in the 13 files (sidebar logo, country flag,
+  Shopify import sample row, blog card, social image field, theme pictures).
+- Guard `apps/admin/src/lib/navigation.test.ts`: the converted list now names every area (folders
+  or single files) and also bans `next/image`; a second test sweeps all of `apps/admin/src` and fails
+  on any `next/navigation`, `next/link` or `next/image` import outside the three wrappers, Next's
+  `page`/`layout`/`route` files under `app/`, and the server modules the SPA swaps.
+- biome's import sort also put a few already-unsorted neighbouring imports in order (for example
+  `apps/installed/installed-apps.tsx`); no other line changed.
+- No visible change in either admin.
+
+Checks (wt-spa under its lock; 249 files backed up to a new scratch folder, restored byte-exact
+with `cmp`, 3 added files deleted; where a wt-spa file differed from dev, only the import lines were
+changed; the 3 `apps/forms` files are not in wt-spa so were not checked there):
+
+- `apps/admin-spa` typecheck (tsc 7, `--checkers 2`): clean.
+- `apps/admin` (Next) typecheck: clean.
+- vitest `apps/admin`, every test file in each touched folder plus the guard: 327 files, 1,728
+  passed, 8 failed. 7 of the 8 fail the same way on wt-spa without this change
+  (`gst-invoices/invoices-list` 3, `themes/customize/video-setting-field` 2,
+  `lib/blocks-theme-defaults`, `lib/customize-picker-kit`: wt-spa is older than dev). The 8th,
+  `hooks/use-worker-url` (a file-scan test), hit the 5 s timeout under the 3-worker load and passes
+  when run alone with this change; the guard passes too.
+- `lint:components`: the same 218 older errors before and after, none new. `lint:shadcn`: 0 errors.
+
+Left for steps 4-7: `next/dynamic` in 22 files (step 4, deferred: recommend leaving until the
+switch-off); the 24 importers of swapped server modules, 22 async server components and
+`settings/staff/actions.ts` (`'use server'`, `next/cache`) (step 5); the physical move out of
+`apps/admin/src` plus dropping the dead `server-page` files (step 6); api-rs for the 27 `route.ts`
+handlers and pointing the admin domain at the SPA (step 7, owner).
