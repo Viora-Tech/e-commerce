@@ -25,6 +25,8 @@
 
 pub mod frame;
 pub mod loyalty;
+pub mod order;
+pub mod warranty;
 #[cfg(test)]
 mod tests;
 
@@ -235,7 +237,7 @@ pub const SIGN_OUT_ACTION: &str = "/theme-actions/sign-out";
 pub const REORDER_ACTION: &str = "/theme-actions/reorder";
 
 /// `CheckoutIcon`: a 24-unit line drawing in the current text colour.
-fn icon(name: &str, class: &str) -> String {
+pub(crate) fn icon(name: &str, class: &str) -> String {
     let inner = match name {
         "bag" => "<path d=\"M5.5 8h13l-1 12h-11z\"></path><path d=\"M9 10V7a3 3 0 0 1 6 0v3\"></path>",
         "pin" => "<path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle>",
@@ -245,6 +247,13 @@ fn icon(name: &str, class: &str) -> String {
         "shield" => "<path d=\"M12 3.5l7 2.75v5.25c0 4.25-2.9 7.6-7 9-4.1-1.4-7-4.75-7-9V6.25z\"></path><path d=\"M9 12l2.25 2.25L15.5 10\"></path>",
         "chat" => "<path d=\"M4 12a8 8 0 1 1 3.1 6.3L4 19.5l1.1-3.3A7.9 7.9 0 0 1 4 12Z\"></path>",
         "back" => "<path d=\"M15 5l-7 7 7 7\"></path>",
+        "package" => "<path d=\"M3.5 7.5 12 3l8.5 4.5v9L12 21l-8.5-4.5zM3.5 7.5 12 12l8.5-4.5M12 12v9M7.75 5.25l8.5 4.5\"></path>",
+        "packageCheck" => "<path d=\"M20.5 12V7.5L12 3 3.5 7.5v9L12 21M3.5 7.5 12 12l8.5-4.5M12 12v9M7.75 5.25l8.5 4.5M15 18l2 2 4-4.5\"></path>",
+        "truck" => "<path d=\"M3 7h11v9H3zM14 10h4l3 3v3h-7\"></path><circle cx=\"7\" cy=\"17.5\" r=\"1.75\"></circle><circle cx=\"17\" cy=\"17.5\" r=\"1.75\"></circle>",
+        "alert" => "<circle cx=\"12\" cy=\"12\" r=\"8.5\"></circle><path d=\"M12 8v4.5M12 15.8v.2\"></path>",
+        "refresh" => "<path d=\"M4 12a8 8 0 0 1 13.7-5.6L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.6L4 15.5M4 20v-4.5h4.5\"></path>",
+        "download" => "<path d=\"M12 4v11M7 10.5l5 5 5-5M5 19.5h14\"></path>",
+        "trash" => "<path d=\"M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6\"></path>",
         _ => "<path d=\"M5 12h14M13 6l6 6-6 6\"></path>",
     };
     format!("<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 {class}\">{inner}</svg>")
@@ -254,6 +263,12 @@ fn icon(name: &str, class: &str) -> String {
 
 /// `AccountNav` on the Orders page (Points only while the Loyalty app shows it).
 fn nav_html(v: &View) -> String {
+    nav_for(&v.email, v.name.as_deref(), v.points_nav, "/account")
+}
+
+/// `AccountNav` for the page at `path`: each entry's `match` as React's (`/account` and the order
+/// pages light Orders), Points only while the Loyalty app shows it.
+pub fn nav_for(email: &str, name: Option<&str>, points_nav: bool, path: &str) -> String {
     const LINKS: [(&str, &str, &str); 7] = [
         ("/account", "Orders", "bag"),
         ("/account/addresses", "Addresses", "pin"),
@@ -263,19 +278,19 @@ fn nav_html(v: &View) -> String {
         ("/account/privacy", "Your data", "shield"),
         ("/help", "Help", "chat"),
     ];
-    let name = v.name.as_deref().filter(|n| !n.is_empty());
+    let name = name.filter(|n| !n.is_empty());
     let mut out = format!(
         "<aside class=\"flex min-w-0 flex-col gap-3 lg:sticky lg:top-6 lg:gap-5\"><div class=\"flex min-w-0 flex-col gap-0.5\"><p class=\"text-[0.75rem] font-medium text-ck-muted\">Signed in as</p><p class=\"truncate text-[0.9375rem] font-semibold text-ck-ink\">{}</p>{}</div><nav class=\"-mb-1 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] lg:mb-0 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0\" aria-label=\"Account\">",
-        esc(name.unwrap_or(&v.email)),
-        if name.is_some() { format!("<p class=\"truncate text-[0.8125rem] text-ck-muted\">{}</p>", esc(&v.email)) } else { String::new() }
+        esc(name.unwrap_or(email)),
+        if name.is_some() { format!("<p class=\"truncate text-[0.8125rem] text-ck-muted\">{}</p>", esc(email)) } else { String::new() }
     );
-    for (i, (href, label, ic)) in LINKS.iter().enumerate() {
-        if *href == "/account/points" && !v.points_nav {
+    for (href, label, ic) in LINKS.iter() {
+        if *href == "/account/points" && !points_nav {
             continue;
         }
-        // The Orders page: only the first entry matches `/account`.
+        let on = if *href == "/account" { path == "/account" || path.starts_with("/account/orders") } else { path.starts_with(href) };
         let svg = icon(ic, "size-4 shrink-0");
-        if i == 0 {
+        if on {
             out.push_str(&format!("<a aria-current=\"page\" class=\"{NAV_LINK} {NAV_ACTIVE}\" href=\"{href}\">{svg}{label}</a>"));
         } else {
             out.push_str(&format!("<a class=\"{NAV_LINK} {NAV_IDLE}\" href=\"{href}\">{svg}{label}</a>"));
@@ -286,6 +301,14 @@ fn nav_html(v: &View) -> String {
         icon("back", "size-4 shrink-0")
     ));
     out
+}
+
+/// `MainAccount`: `AccountFrame` around the nav and the page.
+pub fn frame_html(style: &str, nav: &str, page: &str) -> String {
+    format!(
+        "<div class=\"ck ck-account bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased {THEME_TO_CK}\" style=\"{}\"><div class=\"page-width py-8 md:py-14\"><div class=\"account-layout max-lg:grid-cols-[minmax(0,1fr)]! lg:gap-10!\">{nav}<div class=\"account-layout__main min-w-0\">{page}</div></div></div></div>",
+        esc(style)
+    )
 }
 
 /// `LoyaltyStatusSummary`: the member's points, what they are worth and the rewards ready now.
@@ -406,14 +429,13 @@ fn list_html(v: &View) -> String {
 /// The page inside the layout's `<main>`: `MainAccount` (`AccountFrame`, the nav) around
 /// `OrdersPage`.
 pub fn main_html(v: &View) -> String {
-    format!(
-        "<div class=\"ck ck-account bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased {THEME_TO_CK}\" style=\"{}\"><div class=\"page-width py-8 md:py-14\"><div class=\"account-layout max-lg:grid-cols-[minmax(0,1fr)]! lg:gap-10!\">{}<div class=\"account-layout__main min-w-0\"><header class=\"mb-5! flex flex-col gap-3 sm:mb-6! sm:flex-row sm:items-end sm:justify-between\"><div class=\"flex min-w-0 flex-col gap-1.5\"><h1 class=\"{HEADING} text-[1.75rem]! leading-[1.15]! font-bold!\">Orders</h1><p class=\"{ACCOUNT_INTRO}\">Track what is on its way, or review and buy again what has arrived.</p></div></header>{}{}{}</div></div></div></div>",
-        esc(&v.style),
-        nav_html(v),
+    let page = format!(
+        "<header class=\"mb-5! flex flex-col gap-3 sm:mb-6! sm:flex-row sm:items-end sm:justify-between\"><div class=\"flex min-w-0 flex-col gap-1.5\"><h1 class=\"{HEADING} text-[1.75rem]! leading-[1.15]! font-bold!\">Orders</h1><p class=\"{ACCOUNT_INTRO}\">Track what is on its way, or review and buy again what has arrived.</p></div></header>{}{}{}",
         v.loyalty.as_ref().map(loyalty_html).unwrap_or_default(),
         credit_html(v.credit_paise),
         list_html(v)
-    )
+    );
+    frame_html(&v.style, &nav_html(v), &page)
 }
 
 /// The card pictures, in page order, once each: React hoists a preload for each into the head.
@@ -522,41 +544,11 @@ pub async fn orders(tx: &Tx<'_>, customer: Uuid) -> Result<Vec<Order>, AnyErr> {
             .iter()
             .filter(|p| p.get::<_, Uuid>(0) == id && !["gift_card", "store_credit"].contains(&p.get::<_, String>(1).as_str()))
             .max_by_key(|p| p.get::<_, i64>(3));
-        let payment = match payment_status.as_str() {
-            "refunded" => "refunded",
-            "partially_refunded" => "partly_refunded",
-            "paid" | "refund_needed" => "paid",
-            "partially_paid" if r.get::<_, bool>(8) => "paid",
-            _ => {
-                let status = latest.map(|p| p.get::<_, String>(2));
-                let provider = latest.map(|p| p.get::<_, String>(1)).or_else(|| r.get::<_, Option<String>>(7));
-                match status.as_deref() {
-                    Some("refunded") => "refunded",
-                    Some("captured") => "paid",
-                    Some("failed") => "failed",
-                    _ if provider.as_deref() == Some("cod") => "cod",
-                    _ => "pending",
-                }
-            }
-        };
+        let latest_pair = latest.map(|p| (p.get::<_, String>(1), p.get::<_, String>(2)));
+        let payment = shopper_payment(&payment_status, r.get::<_, bool>(8), r.get::<_, Option<String>>(7).as_deref(), latest_pair.as_ref().map(|(a, b)| (a.as_str(), b.as_str())));
         // `shipmentState`: the latest courier shipment, else the order's own fulfilment status.
         let ship = ships.iter().filter(|s| s.get::<_, Uuid>(0) == id).max_by_key(|s| s.get::<_, DateTime<Utc>>(2)).map(|s| s.get::<_, String>(1));
-        let shipment = if fulfillment == "delivered" {
-            "delivered".to_string()
-        } else if ship.as_deref() == Some("lost") {
-            "in_transit".to_string()
-        } else if let Some(s) = ship {
-            s
-        } else {
-            match fulfillment.as_str() {
-                "fulfilled" => "created",
-                "shipped" => "in_transit",
-                "partially_delivered" => "delivered",
-                "returned" => "rto",
-                _ => "unfulfilled",
-            }
-            .to_string()
-        };
+        let shipment = shipment_state(&fulfillment, ship.as_deref());
         let mut distinct = products.clone();
         distinct.sort();
         distinct.dedup();
@@ -577,6 +569,48 @@ pub async fn orders(tx: &Tx<'_>, customer: Uuid) -> Result<Vec<Order>, AnyErr> {
         });
     }
     Ok(out)
+}
+
+/// `shopperPayment`: the stored status first; the latest gateway attempt (provider, status) tells
+/// unpaid orders apart.
+pub(crate) fn shopper_payment(payment_status: &str, checkout_paid: bool, method: Option<&str>, latest: Option<(&str, &str)>) -> &'static str {
+    match payment_status {
+        "refunded" => "refunded",
+        "partially_refunded" => "partly_refunded",
+        "paid" | "refund_needed" => "paid",
+        "partially_paid" if checkout_paid => "paid",
+        _ => {
+            let status = latest.map(|p| p.1);
+            let provider = latest.map(|p| p.0).or(method);
+            match status {
+                Some("refunded") => "refunded",
+                Some("captured") => "paid",
+                Some("failed") => "failed",
+                _ if provider == Some("cod") => "cod",
+                _ => "pending",
+            }
+        }
+    }
+}
+
+/// `shipmentState`: the latest courier shipment's status, else the order's own fulfilment status.
+pub(crate) fn shipment_state(fulfillment: &str, ship: Option<&str>) -> String {
+    if fulfillment == "delivered" {
+        "delivered".to_string()
+    } else if ship == Some("lost") {
+        "in_transit".to_string()
+    } else if let Some(s) = ship {
+        s.to_string()
+    } else {
+        match fulfillment {
+            "fulfilled" => "created",
+            "shipped" => "in_transit",
+            "partially_delivered" => "delivered",
+            "returned" => "rto",
+            _ => "unfulfilled",
+        }
+        .to_string()
+    }
 }
 
 /// What the store row gives the page.

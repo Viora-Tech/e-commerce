@@ -106,7 +106,8 @@ export function rustPageKind(pathname: string): string | null {
  * The emailed-link pages, one token segment after a fixed start (`TokenPage::of` in
  * storefront-rs `render/token_pages.rs`): `cod`, `newsletter`, `unsubscribe`. Their buttons post
  * to the plain `/theme-actions/<name>` endpoints. Rust draws them on a Blocks theme only. Also
- * `thank-you`, the order confirmation page (its `?t=` is already a `wc_ov` cookie: `orderTokenMove`).
+ * `thank-you`, the order confirmation page (its `?t=` is already a `wc_ov` cookie: `orderTokenMove`),
+ * and `account-order`, the account's order page.
  */
 const TOKEN_RUST_PAGES: readonly (readonly [RegExp, string])[] = [
   [/^\/cod\/[^/]+$/, 'cod'],
@@ -115,6 +116,10 @@ const TOKEN_RUST_PAGES: readonly (readonly [RegExp, string])[] = [
   // The order confirmation page of a placed order's number (`render/thank_you/`): private and
   // answered no-store; a draft's `D57` and every state with a form stay Next's.
   [/^\/checkout\/thank-you\/[1-9]\d{0,8}$/, 'thank-you'],
+  // One of the signed-in shopper's orders (`render/account/order.rs`): private, answered
+  // no-store; another shopper's order, the return and claim forms and every part with a form
+  // stay Next's (`account-order:*`). No leading zero: Next reads `0012` as 12, Rust leaves it.
+  [/^\/account\/orders\/[1-9]\d{0,8}$/, 'account-order'],
 ]
 
 function tokenPageKind(pathname: string): string | null {

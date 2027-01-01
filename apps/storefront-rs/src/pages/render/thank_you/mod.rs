@@ -154,10 +154,10 @@ pub fn progress(o: &Json, shipment_status: Option<&str>) -> Result<usize, &'stat
 
 /// One parcel as the shopper sees it (`shopperParcels`; cancelled ones left out).
 pub struct Parcel {
-    from: String,
-    items: Vec<(i64, String)>,
-    date_range: Option<String>,
-    on_hold: bool,
+    pub(crate) from: String,
+    pub(crate) items: Vec<(i64, String)>,
+    pub(crate) date_range: Option<String>,
+    pub(crate) on_hold: bool,
     estimate: Option<(String, String)>,
 }
 

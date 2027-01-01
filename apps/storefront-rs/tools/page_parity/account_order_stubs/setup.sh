@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Builds a scratch folder that runs gen_account_order.tsx: a copy of apps/storefront/src with the
+# parts Rust hands back swapped for throwing stubs, the core branding and money helpers, the
+# account stubs plus these, and a tsconfig naming an installed React, React DOM and Next
+# (NODE_MODULES, default: the main checkout's storefront).
+#   account_order_stubs/setup.sh <scratch dir> && cd <scratch dir> && bun --no-env-file gen-account-order.tsx out.json
+set -euo pipefail
+dir=${1:?scratch dir}
+here=$(cd "$(dirname "$0")" && pwd)
+repo=$(cd "$here/../../../../.." && pwd)
+nm=${NODE_MODULES:-E:/Viora-Tech/e-commerce/main/apps/storefront/node_modules}
+mkdir -p "$dir/sf" "$dir/core/checkout" "$dir/core/theme" "$dir/money" "$dir/stubs"
+cp -r "$repo/apps/storefront/src/." "$dir/sf/"
+cp "$repo/packages/core/src/checkout/branding-vars.ts" "$dir/core/checkout/"
+cp "$repo/packages/core/src/theme/contrast.ts" "$repo/packages/core/src/theme/fonts.ts" "$dir/core/theme/"
+cp "$repo/packages/core/src/returns/reasons.ts" "$dir/core/"
+cp -r "$repo/packages/money/src" "$dir/money/src"
+cp "$repo/packages/blocks/src/money.ts" "$dir/money/blocks-money.ts"
+cp "$here/../account_stubs/"*.ts "$here/../account_stubs/"*.tsx "$dir/stubs/"
+cp "$here"/*.ts "$here"/*.tsx "$dir/stubs/"
+# The real `formatDeliveryRange` and `gstRowsToShow`, alone.
+awk '/^export function formatDeliveryRange/,/^}/' "$repo/packages/shipping/src/delivery-date.ts" > "$dir/stubs/shipping.ts"
+awk '/^export function gstRowsToShow/,/^}$/' "$repo/packages/core/src/tax/gst.ts" > "$dir/stubs/gst.ts"
+# Client parts only on pages Rust hands back: swapped for a throwing stub.
+for f in components/account/self-service-action.tsx components/account/order-line-review.tsx \
+  components/account/requests-card.tsx components/checkout/balance-due.tsx; do
+  cp "$here/never.tsx" "$dir/sf/$f"
+done
+sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_order.tsx" > "$dir/gen-account-order.tsx"
+cat > "$dir/tsconfig.json" <<JSON
+{
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "react": ["$nm/react"],
+      "react/*": ["$nm/react/*"],
+      "react-dom/*": ["$nm/react-dom/*"],
+      "next/link": ["$nm/next/link.js"],
+      "next/navigation": ["./stubs/next-navigation.ts"],
+      "next/headers": ["./stubs/next-headers.ts"],
+      "server-only": ["./stubs/server-only.ts"],
+      "@commerce/config": ["./stubs/config.ts"],
+      "@commerce/core": ["./stubs/commerce-core.ts"],
+      "@commerce/core/registries": ["./stubs/registries.ts"],
+      "@commerce/core/gst": ["./stubs/gst.ts"],
+      "@commerce/core/returns": ["./stubs/never.tsx"],
+      "@commerce/core/return-reasons": ["./core/reasons.ts"],
+      "@commerce/core/checkout-settings": ["./core/checkout/branding-vars.ts"],
+      "@commerce/db": ["./stubs/db-package.ts"],
+      "@commerce/shipping": ["./stubs/shipping.ts"],
+      "@commerce/blocks": ["./money/blocks-money.ts"],
+      "@commerce/money": ["./money/src/index.ts"],
+      "drizzle-orm": ["./stubs/drizzle-orm.ts"],
+      "@/lib/customer-session": ["./stubs/customer-session.ts"],
+      "@/lib/db": ["./stubs/db.ts"],
+      "@/lib/store-context": ["./stubs/store-context.ts"],
+      "@/lib/account": ["./stubs/account.ts"],
+      "@/lib/account-reviews": ["./stubs/never.tsx"],
+      "@/lib/order-aftercare": ["./stubs/order-aftercare.ts"],
+      "@/lib/payments": ["./stubs/payments.ts"],
+      "@/lib/preorder": ["./stubs/never.tsx"],
+      "@/lib/markets": ["./stubs/never.tsx"],
+      "@/lib/template-render": ["./stubs/template-render.tsx"],
+      "@/lib/account-actions": ["./stubs/never.tsx"],
+      "@/*": ["./sf/*"]
+    }
+  }
+}
+JSON
+echo "ready: $dir"

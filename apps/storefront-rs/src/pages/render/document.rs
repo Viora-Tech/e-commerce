@@ -439,6 +439,8 @@ impl Document<'_> {
             Kind::Token(_) => Seo { title: named("Page"), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
             // The Orders page brings its own (`account_view`); this is never what shows.
             Kind::Account => Seo { title: named("Orders"), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
+            // The order page brings its own (`account_order_view`); this is never what shows.
+            Kind::AccountOrder(n) => Seo { title: named(&format!("Order #{n}")), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
             // The thank-you page sets no title of its own (the layout's default) and the checkout
             // layout keeps it out of every index (`NO_INDEX`).
             Kind::ThankYou(_) => Seo {
