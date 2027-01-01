@@ -1,11 +1,11 @@
 'use client'
 
 import { ChevronLeftIcon } from '@commerce/ui/icons'
-import { usePathname } from 'next/navigation'
 import { useQueryState } from 'nuqs'
 import Link from '@/components/layout/link'
 import { SETTINGS_HOME, settingsContent } from '@/data/settings'
 import { useCopy } from '@/hooks/use-copy'
+import { usePathname } from '@/lib/navigation'
 import SettingsSearch from './settings-search'
 
 const FOCUS =

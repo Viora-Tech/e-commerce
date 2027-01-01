@@ -2,10 +2,10 @@
 
 import { SquareTerminal } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useParams } from 'next/navigation'
 import Link from '@/components/layout/link'
 import { themeImportContent } from '@/data/theme-import'
 import { useCopy } from '@/hooks/use-copy'
+import { useParams } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 type ImportedSectionNoteProps = {

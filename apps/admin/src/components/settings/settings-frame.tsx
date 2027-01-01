@@ -1,8 +1,8 @@
 'use client'
 
-import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 import PageBody from '@/components/layout/page-body'
+import { usePathname } from '@/lib/navigation'
 
 type SettingsFrameProps = {
   /** The phone-only settings nav (search on the home list, a back link elsewhere). */

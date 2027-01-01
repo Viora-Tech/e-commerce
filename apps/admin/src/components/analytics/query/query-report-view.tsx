@@ -7,7 +7,6 @@ import {
   queryDays,
   rangeKeyOf,
 } from '@commerce/core/analytics-query'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import PageBody from '@/components/layout/page-body'
@@ -17,6 +16,7 @@ import { useCopy } from '@/hooks/use-copy'
 import type { RangeState } from '@/lib/analytics-range'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 import { markReportViewed } from '@/lib/report-views'
 import { routes } from '@/lib/routes'
 import QueryAiInput from './query-ai-input'

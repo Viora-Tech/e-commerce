@@ -3,7 +3,6 @@
 import { ArrowLeftRight, LogOut, Store } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
@@ -16,6 +15,7 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { authClient } from '@/lib/auth-client'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 type MemberStore = Awaited<ReturnType<typeof api.account.stores>>[number]

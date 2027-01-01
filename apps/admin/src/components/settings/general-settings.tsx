@@ -12,7 +12,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@commerce/ui/shadcn/select'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import SwitchRow from '@/components/fields/switch-row'
@@ -28,6 +27,7 @@ import { useLoad } from '@/hooks/use-load'
 import { useSetupNext } from '@/hooks/use-setup-next'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 import GeneralCompletion, { detailsDone } from './general-completion'
 import GeneralHome from './general-home'
 import SettingsCard from './settings-card'

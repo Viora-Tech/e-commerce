@@ -9,7 +9,6 @@ import { Checkbox } from '@commerce/ui/shadcn/checkbox'
 import { Dialog, DialogClose, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
 import { FieldGroup, FieldLegend, FieldSet } from '@commerce/ui/shadcn/field'
 import { Label } from '@commerce/ui/shadcn/label'
-import { useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import ChoiceField from '@/components/apps/gst-invoices/choice-field'
@@ -22,6 +21,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { useSetupNext } from '@/hooks/use-setup-next'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 
 type AddRegistrationDialogProps = {
   open: boolean

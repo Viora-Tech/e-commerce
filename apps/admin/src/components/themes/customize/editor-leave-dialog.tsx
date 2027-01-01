@@ -2,7 +2,6 @@
 
 import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog, DialogDescription, DialogTitle } from '@commerce/ui/shadcn/dialog'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import DialogContent from '@/components/layout/dialog-content'
 import DialogFooter from '@/components/layout/dialog-footer'
@@ -10,6 +9,7 @@ import DialogHeader from '@/components/layout/dialog-header'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { leavingHref } from '@/lib/leaving-href'
+import { useRouter } from '@/lib/navigation'
 
 type EditorLeaveDialogProps = {
   dirty: boolean

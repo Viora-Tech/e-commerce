@@ -1,10 +1,10 @@
 'use client'
 
 import { cn } from '@commerce/ui/lib/utils'
-import { usePathname } from 'next/navigation'
 import Link from '@/components/layout/link'
 import { ACCOUNT_NAV, accountContent } from '@/data/account'
 import { useCopy } from '@/hooks/use-copy'
+import { usePathname } from '@/lib/navigation'
 
 const FOCUS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2'

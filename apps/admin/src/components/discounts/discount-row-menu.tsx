@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
@@ -8,6 +7,7 @@ import RowMenu from '@/components/table/row-menu'
 import { discountFormContent, discountsContent } from '@/data/discounts'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 type DiscountRowMenuProps = {

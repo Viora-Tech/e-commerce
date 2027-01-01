@@ -15,7 +15,6 @@ import {
   TriangleAlert,
 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import Link from '@/components/layout/link'
@@ -27,6 +26,7 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 import ActionDiff from './action-diff'
 import ActionEditForm from './action-edit-form'
 

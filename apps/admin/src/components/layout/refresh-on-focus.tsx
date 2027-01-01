@@ -1,8 +1,8 @@
 'use client'
 
-import { usePathname, useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { ADMIN_REFRESH_EVENT, noteRefreshed, shouldRefresh } from '@/lib/focus-refresh'
+import { usePathname, useRouter } from '@/lib/navigation'
 
 /**
  * Reads the page again when the merchant comes back to the tab or the window after 30 s or more

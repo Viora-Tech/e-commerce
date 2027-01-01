@@ -1,9 +1,9 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { hasUnsaved, noteRefreshed } from '@/lib/focus-refresh'
 import { NAV_COUNTS_EVENT } from '@/lib/nav-counts'
+import { useRouter } from '@/lib/navigation'
 
 /** Calls finishing close together (a bulk booking) make one refresh. */
 const QUIET_MS = 600

@@ -2,10 +2,10 @@
 
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
-import Link from 'next/link'
 import { useState } from 'react'
 import CreateFormDialog from '@/components/apps/forms/create-form-dialog'
 import FormStatusChip from '@/components/apps/forms/form-status-chip'
+import Link from '@/components/layout/link'
 import PageHeader from '@/components/layout/page-header'
 import RelativeTime from '@/components/layout/relative-time'
 import ResourceTable, { type ResourceColumnSpec } from '@/components/table/resource-table'

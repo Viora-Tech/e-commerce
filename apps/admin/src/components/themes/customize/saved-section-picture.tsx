@@ -1,5 +1,5 @@
 import type { CustomSection } from '@commerce/core/theme'
-import Image from 'next/image'
+import Image from '@/components/layout/app-image'
 import SectionPicture, { hasSectionPicture } from './section-picture'
 import SectionPreview from './section-preview'
 

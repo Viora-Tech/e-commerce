@@ -1,12 +1,12 @@
 'use client'
 
 import type { SeoAssistantView } from '@commerce/core/seo-assistant-service'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import PageBody from '@/components/layout/page-body'
 import PageHeader from '@/components/layout/page-header'
 import { seoAssistantContent } from '@/data/seo-assistant'
 import { useCopy, useFormat } from '@/hooks/use-copy'
+import { useRouter } from '@/lib/navigation'
 import SeoAssistantEmpty from './seo-assistant-empty'
 import SeoFixDialog, { type SeoFixTarget } from './seo-fix-dialog'
 import SeoOpportunityList from './seo-opportunity-list'

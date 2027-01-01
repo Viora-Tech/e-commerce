@@ -1,7 +1,6 @@
 'use client'
 
 import { Building2, Pencil, Trash2 } from '@commerce/ui/icons'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ActionMenu from '@/components/layout/action-menu'
@@ -14,6 +13,7 @@ import { useCopy, useLocale } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { formatDate } from '@/lib/format-date'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import type { CompanyDetail } from './company-types'
 

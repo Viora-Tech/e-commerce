@@ -5,7 +5,6 @@ import { Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Field, FieldLabel } from '@commerce/ui/shadcn/field'
 import { Input } from '@commerce/ui/shadcn/input'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import MoneyInput from '@/components/fields/money-input'
@@ -18,6 +17,7 @@ import { GIFT_CARD_PRODUCT_DEFAULTS, giftCardProductContent } from '@/data/gift-
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 type Row = { key: number; value: string }

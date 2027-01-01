@@ -1,7 +1,7 @@
 'use client'
 
-import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect } from 'react'
+import { useRouter, useSearchParams } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import { type OrderDetail, unfulfilledLines } from './order-detail-types'
 

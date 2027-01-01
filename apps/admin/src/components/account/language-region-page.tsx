@@ -1,7 +1,6 @@
 'use client'
 
 import { ToggleGroup, ToggleGroupItem } from '@commerce/ui/shadcn/toggle-group'
-import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import PageHeader from '@/components/layout/page-header'
 import LanguageField from '@/components/settings/language-field'
@@ -12,6 +11,7 @@ import { useCopy, useRegion } from '@/hooks/use-copy'
 import { localize } from '@/lib/copy'
 import { loadHindi } from '@/lib/hindi'
 import type { Locale } from '@/lib/i18n'
+import { useRouter } from '@/lib/navigation'
 import { CLOCKS, type Region, regionCookie, WEEK_STARTS } from '@/lib/region'
 
 /**

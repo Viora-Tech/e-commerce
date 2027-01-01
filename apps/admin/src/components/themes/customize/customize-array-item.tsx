@@ -13,8 +13,8 @@ import {
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
 import type { Field } from '@puckeditor/core'
-import Image from 'next/image'
 import type { ReactNode } from 'react'
+import Image from '@/components/layout/app-image'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import StableAutoField from './stable-auto-field'

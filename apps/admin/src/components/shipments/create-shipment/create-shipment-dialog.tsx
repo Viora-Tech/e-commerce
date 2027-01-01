@@ -1,8 +1,8 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { shipmentHref } from '@/apps/order-actions'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import BulkShipDrawer from './bulk-ship-drawer'
 

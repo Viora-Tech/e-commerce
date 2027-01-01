@@ -1,9 +1,9 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { GO_TO_ROUTES } from '@/data/command-palette'
+import { useRouter } from '@/lib/navigation'
 import { isTyping, OPEN_PALETTE_EVENT } from '@/lib/palette-events'
 import { primaryActionHref } from '@/lib/primary-action'
 

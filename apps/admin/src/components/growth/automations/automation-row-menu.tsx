@@ -1,7 +1,6 @@
 'use client'
 
 import { AppWindow, Trash2 } from '@commerce/ui/icons'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
@@ -10,6 +9,7 @@ import { automationsContent } from '@/data/marketing-automations'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 type AutomationRowMenuProps = {

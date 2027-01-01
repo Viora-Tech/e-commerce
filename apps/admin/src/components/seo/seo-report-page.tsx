@@ -2,11 +2,11 @@
 
 import type { SeoReport } from '@commerce/core'
 import { InfoIcon } from '@commerce/ui/icons'
-import { useRouter } from 'next/navigation'
 import PageBody from '@/components/layout/page-body'
 import PageHeader from '@/components/layout/page-header'
 import { seoReportContent } from '@/data/seo-report'
 import { useCopy } from '@/hooks/use-copy'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import SeoFixCard, { type SeoFixField } from './seo-fix-card'
 import SeoIssuesCard from './seo-issues-card'

@@ -2,7 +2,6 @@
 
 import { PlugConnect } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
@@ -15,6 +14,7 @@ import { searchConsoleContent } from '@/data/search-console'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { usePathname, useRouter, useSearchParams } from '@/lib/navigation'
 import PropertyPicker from './property-picker'
 
 type View = Awaited<ReturnType<typeof api.searchConsole.view>>

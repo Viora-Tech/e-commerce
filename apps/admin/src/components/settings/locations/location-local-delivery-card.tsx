@@ -5,7 +5,6 @@ import { isPincodePattern } from '@commerce/core/shipping-rates'
 import { parseRupees } from '@commerce/money'
 import { Save } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import TextField from '@/components/apps/gst-invoices/text-field'
@@ -15,6 +14,7 @@ import { localDeliveryContent } from '@/data/local-delivery'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 
 type LocationLocalDeliveryCardProps = {
   location: LocationBillingView

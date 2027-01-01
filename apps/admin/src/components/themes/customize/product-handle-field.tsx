@@ -2,8 +2,8 @@
 
 import { ChevronDown, FolderOpen, Package, X } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import Image from 'next/image'
 import { useEffect, useState } from 'react'
+import Image from '@/components/layout/app-image'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { FIELD_CONTROL } from '@/lib/customize-field-styles'

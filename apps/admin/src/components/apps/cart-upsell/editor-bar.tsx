@@ -10,7 +10,6 @@ import {
   SelectValue,
 } from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
-import { useRouter } from 'next/navigation'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import Link from '@/components/layout/link'
@@ -19,6 +18,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 
 type EditorBarProps = {
   /** The cart being edited, or null for the main cart before the list has one. */

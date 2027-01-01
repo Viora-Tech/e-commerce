@@ -5,7 +5,6 @@ import { parseSynonymLines, synonymLines } from '@commerce/plugin-search'
 import { Save } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Textarea } from '@commerce/ui/shadcn/textarea'
-import { useSearchParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
@@ -18,6 +17,7 @@ import { searchAppContent } from '@/data/search-app'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useSearchParams } from '@/lib/navigation'
 
 /**
  * The groups as text, with a new line started for `add` (the Overview's "Add synonym" on a

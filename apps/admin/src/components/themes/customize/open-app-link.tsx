@@ -2,7 +2,7 @@
 
 import { ExternalLink } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
-import Link from 'next/link'
+import Link from '@/components/layout/link'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'
 import { CHROME_FOCUS } from '@/lib/customize-chrome'

@@ -1,11 +1,11 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { paymentModesContent } from '@/data/payment-modes'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
+import { useRouter } from '@/lib/navigation'
 import { type GatewayApp, isModeGateway } from './types'
 
 /**

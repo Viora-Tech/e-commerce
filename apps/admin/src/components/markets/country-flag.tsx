@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import Image from '@/components/layout/app-image'
 
 type CountryFlagProps = {
   /** ISO 3166-1 alpha-2 code, upper case (`AE`). */

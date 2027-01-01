@@ -10,7 +10,6 @@ import {
   Pencil,
   Trash2,
 } from '@commerce/ui/icons'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
@@ -19,6 +18,7 @@ import { productFormContent } from '@/data/product-form'
 import { productsListContent } from '@/data/products'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 type ProductRowMenuProps = {

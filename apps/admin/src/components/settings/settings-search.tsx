@@ -1,11 +1,11 @@
 'use client'
 
 import { cn } from '@commerce/ui/lib/utils'
-import { useRouter } from 'next/navigation'
 import { type KeyboardEvent, useId, useState } from 'react'
 import SearchField from '@/components/fields/search-field'
 import { SETTINGS_SEARCH_INDEX, settingsSearchContent } from '@/data/settings-search'
 import { useCopy } from '@/hooks/use-copy'
+import { useRouter } from '@/lib/navigation'
 import { isExternalHref } from '@/lib/routes'
 import { searchSettings, settingsPageOf } from '@/lib/settings-search'
 

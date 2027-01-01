@@ -2,9 +2,9 @@
 
 import { Button } from '@commerce/ui/shadcn/button'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
-import Link from 'next/link'
 import { useState } from 'react'
 import DataCard from '@/components/layout/data-card'
+import Link from '@/components/layout/link'
 import PageHeader from '@/components/layout/page-header'
 import OrderPageFrame from '@/components/orders/order-page-frame'
 import LoadFailed from '@/components/states/load-failed'

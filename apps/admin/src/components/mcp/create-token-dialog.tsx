@@ -14,7 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@commerce/ui/shadcn/select'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import DialogContent from '@/components/layout/dialog-content'
@@ -27,6 +26,7 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { claudeCodeCommand } from '@/lib/mcp'
+import { useRouter } from '@/lib/navigation'
 import { tokenScopes } from './can-do'
 import CodeSnippet from './code-snippet'
 import ScopePicker from './scope-picker'

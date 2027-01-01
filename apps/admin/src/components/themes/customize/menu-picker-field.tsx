@@ -12,8 +12,8 @@ import {
   CommandList,
 } from '@commerce/ui/shadcn/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
-import Link from 'next/link'
 import { useState } from 'react'
+import Link from '@/components/layout/link'
 import CreateMenuDialog from '@/components/navigation/create-menu-dialog'
 import { customizeContent } from '@/data/customize'
 import { useCopy } from '@/hooks/use-copy'

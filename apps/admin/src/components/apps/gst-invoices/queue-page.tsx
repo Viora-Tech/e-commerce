@@ -5,7 +5,6 @@ import type { IssueOn } from '@commerce/invoices'
 import { CircleCheck, ReceiptIcon, Trash2 } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import { useQueryStates } from 'nuqs'
 import { Suspense, useEffect, useState } from 'react'
 import { toast } from 'sonner'
@@ -36,6 +35,7 @@ import {
   queueInput,
   sortParam,
 } from '@/lib/gst-list-filters'
+import { useRouter } from '@/lib/navigation'
 import { PAGE_FILL_CHAIN } from '@/lib/page-fill'
 import { routes } from '@/lib/routes'
 import AlreadyInvoicedDialog from './already-invoiced-dialog'

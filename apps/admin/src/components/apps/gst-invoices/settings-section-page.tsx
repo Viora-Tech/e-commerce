@@ -1,7 +1,6 @@
 'use client'
 
 import type { DocumentKind } from '@commerce/invoices'
-import { notFound } from 'next/navigation'
 import { type ReactNode, useState } from 'react'
 import type { AppPageProps } from '@/apps/registry'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
@@ -16,6 +15,7 @@ import {
   gstSettingsPagesContent,
 } from '@/data/gst-settings-pages'
 import { useCopy } from '@/hooks/use-copy'
+import { notFound } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import DocumentsGroup from './documents-group'
 import IssuingGroup from './issuing-group'

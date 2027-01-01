@@ -20,7 +20,9 @@ const FILL: CSSProperties = { position: 'absolute', inset: 0, width: '100%', hei
 
 /**
  * `next/image` for the SPA: a plain lazy `<img>`. The admin shows small thumbnails that the
- * media pipeline already sized; there is no image server in a static build.
+ * media pipeline already sized; there is no image server in a static build. It also stands in for
+ * the admin's own picture wrapper, `@/components/layout/app-image` (swapped in vite.config.ts and
+ * tsconfig.json), which shared screens import instead of `next/image`.
  */
 export default function NextImage({
   src,

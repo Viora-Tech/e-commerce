@@ -2,8 +2,8 @@
 
 import type { ThemeMediaRef } from '@commerce/core/theme'
 import { Button } from '@commerce/ui/shadcn/button'
-import Image from 'next/image'
 import { useState } from 'react'
+import Image from '@/components/layout/app-image'
 import MediaPickDialog from '@/components/media/media-pick-dialog'
 import { preferencesContent } from '@/data/preferences'
 import { useCopy } from '@/hooks/use-copy'
