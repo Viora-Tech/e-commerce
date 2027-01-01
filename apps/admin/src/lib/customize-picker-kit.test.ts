@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addSectionContent } from '../data/customize-add-section'
+import { addSectionContent } from '@/data/customize-add-section'
 import { BUILD_PARTS, PICKER_GROUPS, pickerGroups } from './customize-picker-groups'
 
 describe('the Blocks kit in the Add panel', () => {

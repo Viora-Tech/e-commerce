@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 #
-# Image for the admin SPA (React + Vite, pages from apps/admin/src): builds dist/ and serves it
+# Image for the admin SPA (React + Vite, pages from src/shared): builds dist/ and serves it
 # with scripts/serve.ts (static files, index.html for every app address, /api/* to api-rs,
 # Rust hand-backs replayed on today's Next admin).
 #
@@ -17,7 +17,7 @@ RUN apk add --no-cache git ca-certificates
 FROM base AS pruner
 RUN bun add -g turbo@2.11.2
 COPY . .
-# admin-spa imports pages straight from apps/admin/src, so admin's packages come along.
+# The shared screens are in src/shared; admin comes along for its public/ folder (vite.config.ts).
 RUN turbo prune @commerce/admin-spa @commerce/admin --docker
 
 FROM base AS installer

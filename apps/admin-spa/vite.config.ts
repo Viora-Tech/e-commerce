@@ -13,36 +13,44 @@ import { defineConfig, type Plugin } from 'vite'
  */
 const here = import.meta.dirname
 const admin = path.resolve(here, '../admin/src')
+const shared = path.resolve(here, 'src/shared')
 const adapter = (name: string) => path.resolve(here, 'src/adapters', name)
 // Where /api/* is answered: today's admin on 3200 unless ADMIN_API_URL points elsewhere.
 const apiTarget = process.env.ADMIN_API_URL ?? 'http://localhost:3200'
 
 /**
  * Server-only admin modules a few of this app's own route files read (the member's language, the
- * shop's address), swapped for browser versions (src/adapters/server) wherever they are imported
- * from, `@/lib/...` or a relative path. Shared screens import none of them
- * (apps/admin/src/lib/spa-shared.test.ts).
+ * shop's address), swapped for browser versions (src/adapters/server). Shared screens import none
+ * of them (src/shared/lib/spa-shared.test.ts).
  */
 const serverSwaps: Record<string, string> = {
-  'lib/copy-server.ts': 'server/copy-server.ts',
-  'lib/storefront-origin.ts': 'server/storefront-origin.ts',
-  'lib/active-store-name.ts': 'server/active-store-name.ts',
+  'lib/copy-server': 'server/copy-server.ts',
+  'lib/storefront-origin': 'server/storefront-origin.ts',
+  'lib/active-store-name': 'server/active-store-name.ts',
   // Not a server module: the router calls shared screens make (apps/admin/src/lib/navigation.ts
   // re-exports next/navigation in the Next admin). Here they run on TanStack Router.
-  'lib/navigation.ts': 'next-navigation.ts',
+  'lib/navigation': 'next-navigation.ts',
   // Nor this: the picture wrapper shared screens use (next/image in the Next admin).
-  'components/layout/app-image.tsx': 'next-image.tsx',
+  'components/layout/app-image': 'next-image.tsx',
 }
 
-const swapServerModules: Plugin = {
-  name: 'admin-spa:swap-server-modules',
+/**
+ * `@/...`: the swapped modules above, else the shared screens in src/shared; files not moved
+ * there yet still come from apps/admin/src (same order as tsconfig `paths`).
+ */
+const sharedAlias: Plugin = {
+  name: 'admin-spa:shared-alias',
   enforce: 'pre',
   async resolveId(source, importer, options) {
-    if (!importer || source.startsWith('\0')) return null
-    const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
-    if (!resolved) return null
-    const swap = serverSwaps[path.relative(admin, resolved.id).replaceAll('\\', '/')]
-    return swap ? adapter(swap) : null
+    if (!source.startsWith('@/')) return null
+    const rest = source.slice(2)
+    const swap = serverSwaps[rest.replace(/\.tsx?$/, '')]
+    if (swap) return adapter(swap)
+    for (const root of [shared, admin]) {
+      const resolved = await this.resolve(path.join(root, rest), importer, { ...options, skipSelf: true })
+      if (resolved) return resolved
+    }
+    return null
   },
 }
 
@@ -88,15 +96,12 @@ export default defineConfig(({ mode }) => ({
         ],
       },
     }),
-    swapServerModules,
+    sharedAlias,
     react(),
   ],
   resolve: {
     alias: [
       { find: /^@spa\//, replacement: `${path.resolve(here, 'src')}/` },
-      { find: /^@\//, replacement: `${admin}/` },
-      // The admin's own copy (this app does not list @orpc/client itself).
-      { find: /^@orpc\/client$/, replacement: path.resolve(admin, '../node_modules/@orpc/client') },
       { find: /^@orpc\/server$/, replacement: adapter('server/orpc-server.ts') },
       { find: /^next\/cache$/, replacement: adapter('server/next-cache.ts') },
       { find: /^next\/headers$/, replacement: adapter('server/next-headers.ts') },

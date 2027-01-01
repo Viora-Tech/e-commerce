@@ -10,11 +10,18 @@
       }
     ],
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*", "../admin-spa/src/shared/*"],
+      "@shared/*": ["../admin-spa/src/shared/*"]
     },
     "resolveJsonModule": true,
     "exactOptionalPropertyTypes": false
   },
-  "include": ["next-env.d.ts", "src", ".next/types/**/*.ts"],
+  "include": [
+    "next-env.d.ts",
+    "src",
+    ".next/types/**/*.ts",
+    "../admin-spa/src/shared/**/*.test.ts",
+    "../admin-spa/src/shared/**/*.test.tsx"
+  ],
   "exclude": ["node_modules"]
 }
