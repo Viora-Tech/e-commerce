@@ -12,7 +12,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@commerce/ui/shadcn/select'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import SaveErrorAlert from '@/components/approvals/save-error-alert'
@@ -35,6 +34,7 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { formatPaise } from '@/lib/money'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import {
   type CampaignFormState,

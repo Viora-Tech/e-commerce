@@ -1,13 +1,13 @@
 'use client'
 
 import { Input } from '@commerce/ui/shadcn/input'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { purchaseOrderFormContent } from '@/data/inventory'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 
 type LineWeightInputProps = {
   /** The saved order; null while creating, when the weight can't be saved yet. */
