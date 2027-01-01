@@ -75,6 +75,14 @@ const CONVERTED = [
   'components/online-store',
   'components/seo',
   'components/themes',
+  // Page bodies the SPA imports from app/
+  'app/(admin)/customers/customers-page.tsx',
+  'app/(admin)/orders/orders-page.tsx',
+  'app/(admin)/orders/returns/returns-page.tsx',
+  'app/(admin)/products/products-page.tsx',
+  'app/(admin)/stock/inventory/inventory-page.tsx',
+  'app/(admin)/stock/serial-numbers/serials-page.tsx',
+  'app/(admin)/stock/transfers/transfers-page.tsx',
 ]
 
 /** The wrappers themselves: the one place each Next import is allowed. */

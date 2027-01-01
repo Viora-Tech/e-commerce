@@ -3,7 +3,6 @@
 import type { ConsentChannel } from '@commerce/core/privacy'
 import { Building2, Download, Plus, Save, Users } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import {
   parseAsBoolean,
   parseAsInteger,
@@ -43,6 +42,7 @@ import {
 } from '@/lib/customer-list-filters'
 import { type ListQuery, sameListQuery } from '@/lib/list-query'
 import { formatPaise } from '@/lib/money'
+import { useRouter } from '@/lib/navigation'
 import { usePrimaryAction } from '@/lib/primary-action'
 import { routes } from '@/lib/routes'
 

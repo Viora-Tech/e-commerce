@@ -3,7 +3,6 @@
 import type { ReturnKind } from '@commerce/core/returns'
 import { AppWindow, CancelCircle, CheckIcon, PackageOpen } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import { parseAsInteger, parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import ProoflyListPage from '@/components/layout/proofly-list-page'
@@ -23,6 +22,7 @@ import { returnDetailContent, returnListActionsContent, returnsContent } from '@
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { type ListQuery, sameListQuery } from '@/lib/list-query'
+import { useRouter } from '@/lib/navigation'
 import {
   RETURN_KIND_TABS,
   RETURN_LIST_FILTERS,

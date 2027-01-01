@@ -1,6 +1,5 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import {
   parseAsInteger,
   parseAsString,
@@ -44,6 +43,7 @@ import { useOpenedOnce } from '@/hooks/use-opened-once'
 import { api, isApprovalQueued } from '@/lib/api-client'
 import { ADMIN_REFRESH_EVENT } from '@/lib/focus-refresh'
 import { type ListQuery, sameListQuery } from '@/lib/list-query'
+import { useRouter } from '@/lib/navigation'
 import { orderColumns } from '@/lib/order-columns'
 import { orderListFilter } from '@/lib/order-filter'
 import {

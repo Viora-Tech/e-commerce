@@ -4,7 +4,6 @@ import { STOCK_FILTERS } from '@commerce/core/catalog'
 import { permissions } from '@commerce/core/permissions'
 import { Clock, Download, Plus } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import {
   parseAsArrayOf,
   parseAsInteger,
@@ -44,6 +43,7 @@ import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import type { ListQuery } from '@/lib/list-query'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import {
   CLEAR_FILTERS,
