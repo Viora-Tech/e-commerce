@@ -3,6 +3,7 @@
 # the core branding and money helpers, these stubs, and a tsconfig whose paths name an installed
 # React and React DOM (NODE_MODULES, default: the main checkout's storefront).
 #   thank_you_stubs/setup.sh <scratch dir> && cd <scratch dir> && bun --no-env-file gen-thank-you.tsx out.json
+#   (and gen-invoice.tsx invoice.json for the draft invoice link page)
 set -euo pipefail
 dir=${1:?scratch dir}
 here=$(cd "$(dirname "$0")" && pwd)
@@ -21,6 +22,7 @@ cp "$here"/*.ts "$dir/stubs/"
 # `formatDeliveryRange` alone, as the shipping package writes it.
 awk '/^export function formatDeliveryRange/,/^}/' "$repo/packages/shipping/src/delivery-date.ts" > "$dir/stubs/delivery-range.ts"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_thank_you.tsx" > "$dir/gen-thank-you.tsx"
+sed 's#../../../storefront/src/#./sf/#' "$here/../gen_invoice.tsx" > "$dir/gen-invoice.tsx"
 cat > "$dir/tsconfig.json" <<JSON
 {
   "compilerOptions": {

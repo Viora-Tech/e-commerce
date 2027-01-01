@@ -53,6 +53,10 @@ type Case = {
   shipment: { status: string; trackingUrl: string | null } | null
   parcels: Row[]
   owned: boolean
+  /** The GST invoices app's signed downloads (`getRegistries().orderLinks`), as the page gets them. */
+  links?: { label: string; url: string }[]
+  /** `?wait=1`: back from the gateway's page, paid there. */
+  paidAtGateway?: boolean
 }
 
 const branding = {
@@ -352,6 +356,52 @@ const cases: Case[] = [
     parcels: [parcel({})],
     owned: true,
   },
+  {
+    name: 'gst-invoice-and-credit-note-links',
+    order: order({ number: 2449, status: 'completed', fulfillmentStatus: 'delivered', deliveredAt: '2027-01-01T10:00:00.000Z' }),
+    lines: [line({})],
+    payments: [pay({})],
+    cards: [],
+    images: {},
+    look,
+    shipTo,
+    shipment: { status: 'delivered', trackingUrl: 'https://track.example/awb?id=1&x=2' },
+    parcels: [parcel({})],
+    owned: true,
+    links: [
+      { label: 'Download invoice INV/26-27/0001', url: '/documents/d-1?e=1790000000&t=abc_DEF-123' },
+      { label: 'Download credit note', url: '/documents/d-2?e=1790000000&t=x&y' },
+    ],
+  },
+  {
+    name: 'confirming-no-session',
+    order: order({ number: 2450, checkoutPaidAt: null, paymentStatus: 'unpaid', paymentMethod: 'decentro', cartId: 'c-1' }),
+    lines: [line({})],
+    payments: [pay({ status: 'pending', provider: 'decentro', amountPaise: 449800 })],
+    cards: [],
+    images: {},
+    look: { ...look, contactPhone: '98765 43210' },
+    shipTo,
+    shipment: null,
+    parcels: [parcel({})],
+    owned: false,
+  },
+  {
+    name: 'confirming-back-from-gateway',
+    order: order({ number: 2451, checkoutPaidAt: null, paymentStatus: 'unpaid' }),
+    lines: [line({})],
+    payments: [
+      pay({ status: 'authorized', checkoutSession: { kind: 'client', provider: 'razorpay', options: {} } }),
+    ],
+    cards: [],
+    images: {},
+    look,
+    shipTo,
+    shipment: null,
+    parcels: [parcel({})],
+    owned: true,
+    paidAtGateway: true,
+  },
 ]
 
 /** The page's latest attempt: newest first by attempt, then id. */
@@ -395,14 +445,14 @@ const rows = cases.map((c) => {
       payment={anyRow(current)}
       giftCards={giftCards}
       storeCreditPaise={storeCreditPaise}
-      links={[]}
+      links={c.links ?? []}
       payPath="/unused"
       canPayOnline={false}
       codPayOnline={false}
       another={null}
-      paidAtGateway={false}
+      paidAtGateway={c.paidAtGateway ?? false}
       checkedOutAgain={false}
-      extra={null}
+      extra={<></>}
       look={anyRow(c.look)}
       images={c.images}
       shipTo={anyRow(c.shipTo)}
