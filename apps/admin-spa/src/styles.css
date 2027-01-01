@@ -1,9 +1,8 @@
 /*
- * The Next admin's stylesheet, unchanged, plus the class sources Tailwind must scan from the
- * SPA's own folder (Tailwind looks for classes from the working directory, which is this app).
+ * The admin's stylesheet (shared with the Next admin), plus this app's own folder as a class
+ * source (Tailwind looks for classes from the working directory, which is this app).
  */
-@import "../../admin/src/app/globals.css";
-@source "../../admin/src";
+@import "./shared/app/globals.css";
 @source "./";
 
 /* The variables next/font sets on <html> in the Next admin: same families and fallbacks. */
