@@ -1,7 +1,7 @@
 import { ACCENT_COOKIE, accentCss, readAccentCookie } from '@commerce/core/admin-accent'
 import { cookies } from 'next/headers'
 import { appRouter, call, serverContext } from '@/lib/api'
-import AccentCookieSync from './accent-cookie-sync'
+import AccentCookieSync from '@/components/layout/accent-cookie-sync'
 
 type AccentStyleProps = {
   /** The active store's organization; null before a store is picked. */
