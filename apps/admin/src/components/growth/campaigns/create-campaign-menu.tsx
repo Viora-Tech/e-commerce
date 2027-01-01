@@ -8,9 +8,9 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@commerce/ui/shadcn/dropdown-menu'
-import { useRouter } from 'next/navigation'
 import { campaignsContent } from '@/data/marketing-campaigns'
 import { useCopy } from '@/hooks/use-copy'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 /** "Create campaign" with the two kinds, email and WhatsApp, as Shopify offers its apps. */

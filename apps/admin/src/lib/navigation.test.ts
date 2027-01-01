@@ -42,6 +42,12 @@ const CONVERTED = [
   // Sales channels
   'components/inbox',
   'components/sales-channels',
+  // Growth
+  'components/analytics',
+  'components/automations',
+  'components/discounts',
+  'components/gift-cards',
+  'components/growth',
 ]
 
 /** The wrappers themselves: the one place each Next import is allowed. */

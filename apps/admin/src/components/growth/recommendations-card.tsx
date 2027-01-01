@@ -3,7 +3,6 @@
 import type { GrowthRecommendation } from '@commerce/core/marketing'
 import { X } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import DataCard from '@/components/layout/data-card'
@@ -14,6 +13,7 @@ import { useCopy, useFormat } from '@/hooks/use-copy'
 import { formatRate } from '@/lib/analytics-range'
 import { api } from '@/lib/api-client'
 import type { Formatters } from '@/lib/format'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 
 type RecommendationsCardProps = { initial: GrowthRecommendation[] }

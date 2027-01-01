@@ -4,7 +4,6 @@ import { MAX_MANUAL_RECORDS, type ManualWorkflow } from '@commerce/core/automati
 import { Workflow } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Spinner } from '@commerce/ui/shadcn/spinner'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import SearchField from '@/components/fields/search-field'
@@ -17,6 +16,7 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { automationRoutes } from '@/lib/automation-routes'
 import { formatAgo } from '@/lib/format-date'
+import { useRouter } from '@/lib/navigation'
 
 type RunAutomationDialogProps = {
   subjectType: AutomationRecordType
