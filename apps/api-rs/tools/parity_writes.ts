@@ -7819,7 +7819,7 @@ if (want('ai2') && aiFake) {
     await sql`insert into inbox_conversation (id, store_id, channel, status, contact_name, last_message_at, last_sender, started_url) values
       (${ib('C6')}, ${storeId}, 'web', 'open', 'Coupon', now(), 'shopper', null)`
     await sql`insert into inbox_message (id, store_id, conversation_id, sender, kind, body, payload) values
-      (${mid(11)}, ${storeId}, ${ib('C6')}, 'shopper', 'text', 'any discount codes', null)`
+      (${mid(20)}, ${storeId}, ${ib('C6')}, 'shopper', 'text', 'any discount codes', null)`
   })
   await fresh()
   await ai2Case('inbox.suggestReplies: guest on a product page', 'inbox.suggestReplies', { id: ib('C1') })

@@ -58,16 +58,14 @@ offered to another shopper.
 
 ## Tests
 
-- Ran: `packages/ai` `test/inbox-discounts.test.ts` + `test/inbox-assist.test.ts` (17 passed);
-  api-rs `cargo test --bin api-rs inbox_ai` (6 passed, including line text equal to the TS test and
-  whole-word matching). Scoped typecheck of the changed core and ai files: clean. The discount SQL
-  ran read-only on the local database (it has no discount rows, so this only proves the syntax).
-- Written, not run (this worktree has no node_modules and the shared test worktree was taken):
-  `packages/core/src/inbox/ai-discounts.test.ts` (database: which codes are listed and which are
-  left out, terms, the store boundary, stale codes, the draft filter and chip). api-rs parity:
-  `tools/parity_writes.ts` ai2 has a new case "asks for a code" with six discount rows, and
-  `tools/fake_ai.ts` answers it with one draft naming HOLIDAY and one naming an ended code. Run
-  `PW_ONLY=ai2` before turning api-rs on for these procedures.
+- `packages/ai` `test/inbox-discounts.test.ts` + `test/inbox-assist.test.ts`: 17 passed.
+- `packages/core` `src/inbox/ai-discounts.test.ts`, `ai-agent.test.ts`, `assist.test.ts` (test
+  database): 24 passed. `packages/api` `test/inbox.test.ts`: 8 passed.
+- api-rs `cargo test --bin api-rs inbox_ai`: 6 passed (line text equal to the TS test, whole-word
+  matching, India date); clippy adds no warning.
+- api-rs parity `PW_ONLY=ai2` on throwaway databases (dropped afterwards): 60/60 match, including
+  the new case "asks for a code" (six discount rows; the fake model answers with one draft naming
+  HOLIDAY and one naming an ended code, see `tools/fake_ai.ts`).
 
 ## Left open
 
