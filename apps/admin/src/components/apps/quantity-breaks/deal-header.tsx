@@ -1,11 +1,11 @@
 'use client'
 
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import PageHeader from '@/components/layout/page-header'
 import StatusChip from '@/components/layout/status-chip'
 import { quantityBreaksContent } from '@/data/quantity-breaks'
 import { useCopy, useFormat } from '@/hooks/use-copy'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import type { LoadedDeal } from './deal-form'
 import { STATE_TONE, scopeLine } from './deal-words'

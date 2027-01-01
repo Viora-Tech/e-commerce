@@ -1,5 +1,5 @@
 import type { PreviewSample } from '@commerce/plugin-shopify-import/client'
-import Image from 'next/image'
+import Image from '@/components/layout/app-image'
 import StatusChip from '@/components/layout/status-chip'
 import { shopifyImportContent } from '@/data/shopify-import'
 import { useCopy } from '@/hooks/use-copy'

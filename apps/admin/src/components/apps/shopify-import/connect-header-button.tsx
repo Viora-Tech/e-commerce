@@ -2,12 +2,12 @@
 
 import { Store } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import Link from '@/components/layout/link'
 import { shopifyImportContent } from '@/data/shopify-import'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
+import { usePathname } from '@/lib/navigation'
 
 const connectHref = `${shopifyImportContent.base}/connect`
 const editHref = `${connectHref}?edit=1`

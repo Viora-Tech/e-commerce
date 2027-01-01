@@ -29,6 +29,8 @@ const CONVERTED = [
   'components/states',
   'components/table',
   'hooks',
+  // Apps
+  'components/apps',
 ]
 
 /** The wrappers themselves: the one place each Next import is allowed. */

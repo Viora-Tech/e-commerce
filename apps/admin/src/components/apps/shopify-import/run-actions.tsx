@@ -2,7 +2,6 @@
 
 import { ExternalLink, Eye, RotateCcw, Upload } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { shopifyImportContent } from '@/data/shopify-import'
@@ -10,6 +9,7 @@ import { shopifyImportRunContent } from '@/data/shopify-import-run'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 import type { RunDetail } from './types'
 
 type RunActionsProps = {

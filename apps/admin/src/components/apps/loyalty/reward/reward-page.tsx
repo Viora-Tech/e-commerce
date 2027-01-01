@@ -2,7 +2,6 @@
 
 import type { RewardRow, TierRow } from '@commerce/core'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { AppPageProps } from '@/apps/registry'
@@ -26,6 +25,7 @@ import {
   rewardInputOf,
   rewardProblem,
 } from '@/lib/loyalty-reward-form'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import RewardDetailsCard from './reward-details-card'
 import RewardLimitsCard from './reward-limits-card'

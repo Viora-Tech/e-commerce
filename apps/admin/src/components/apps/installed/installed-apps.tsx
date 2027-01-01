@@ -4,7 +4,6 @@ import { siteConfig } from '@commerce/config/site'
 import { SquareTerminal, Trash2 } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
-import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
@@ -19,7 +18,6 @@ import { useSidebarPinState } from '@/hooks/use-app-pin'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
-import { appGuideUrl } from '@/lib/app-guide-url'
 import {
   APP_STATUSES,
   type AppStatus,
@@ -30,12 +28,14 @@ import {
   settingsHref,
   statusCounts,
 } from '@/lib/app-access'
+import { appGuideUrl } from '@/lib/app-guide-url'
 import type { AppSummary } from '@/lib/app-summary'
 import { matchesQuery } from '@/lib/apps-gallery'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
+import AppsAttentionBanner from './apps-attention-banner'
 import { installedColumns } from './installed-columns'
 import PermissionsDialog from './permissions-dialog'
-import AppsAttentionBanner from './apps-attention-banner'
 
 type InstalledAppsProps = {
   /** `/apps?details=<id>` (the app frame's "Manage app"): open that app's details. */

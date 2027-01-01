@@ -2,7 +2,6 @@
 
 import { defaultCartDrawerConfig } from '@commerce/core/cart-upsell'
 import { Button } from '@commerce/ui/shadcn/button'
-import { useSearchParams } from 'next/navigation'
 import LoadFailedState from '@/components/apps/shared/load-failed-state'
 import Link from '@/components/layout/link'
 import PageHeader from '@/components/layout/page-header'
@@ -11,6 +10,7 @@ import { cartUpsellContent } from '@/data/cart-upsell'
 import { useCopy } from '@/hooks/use-copy'
 import { useLoad } from '@/hooks/use-load'
 import { api } from '@/lib/api-client'
+import { useSearchParams } from '@/lib/navigation'
 import EditorBody from './editor-body'
 import type { EditorPick } from './editor-tree'
 

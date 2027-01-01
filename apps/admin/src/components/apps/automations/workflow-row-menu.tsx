@@ -2,7 +2,6 @@
 
 import type { WorkflowSummary } from '@commerce/core/automations'
 import { Copy, Pencil, Trash2 } from '@commerce/ui/icons'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
@@ -12,6 +11,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { errorText } from '@/lib/api-errors'
 import { automationApi } from '@/lib/automation-api'
 import { automationRoutes } from '@/lib/automation-routes'
+import { useRouter } from '@/lib/navigation'
 
 type WorkflowRowMenuProps = {
   workflow: WorkflowSummary
