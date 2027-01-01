@@ -36,9 +36,11 @@ function fakeRedis() {
           ops.push(() => {
             const sorted = [...set(k)].sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1))
             const n = sorted.length
-            const from = start < 0 ? n + start : start
-            const to = stop < 0 ? n + stop : stop
-            for (const [m] of sorted.slice(Math.max(0, from), to + 1)) set(k).delete(m)
+            // Redis: negative ranks count from the end; an empty range removes nothing.
+            const from = Math.max(0, start < 0 ? n + start : start)
+            const to = Math.min(n - 1, stop < 0 ? n + stop : stop)
+            if (from > to) return
+            for (const [m] of sorted.slice(from, to + 1)) set(k).delete(m)
           })
           return p
         },
