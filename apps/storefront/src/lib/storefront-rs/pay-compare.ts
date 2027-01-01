@@ -40,13 +40,28 @@ export type AttemptRow = {
 
 /** What the TypeScript action did, in the terms the plan uses. */
 export type PayOutcome =
-  | { action: 'retry'; orderId: string | null; attempts: AttemptRow[]; startedAt: Date; skipped?: string }
+  | {
+      action: 'retry'
+      orderId: string | null
+      attempts: AttemptRow[]
+      startedAt: Date
+      skipped?: string
+    }
   | { action: 'shopper-paid'; orderId: string | null; recorded: boolean | null }
   | { action: 'confirm'; status: string | null }
 
 export type PayDiff = { field: string; ts: string; rs: string }
 
 const str = (v: unknown): string => (v === undefined ? '-' : JSON.stringify(v))
+
+/**
+ * The plan was read after TS had already written its new attempt (the ask runs beside the action,
+ * never before it): Rust then reuses the attempt TS just made. Logged as `raced`, not compared.
+ */
+export function payRaced(plan: PayPlan, done: PayOutcome): boolean {
+  if (done.action !== 'retry' || !plan.reuse) return false
+  return done.attempts.some((a) => a.id === plan.reuse?.id && a.createdAt >= done.startedAt)
+}
 
 /** Differences between the plan and what TS did; empty when they agree. */
 export function comparePayPlan(plan: PayPlan, done: PayOutcome): PayDiff[] {
@@ -55,10 +70,11 @@ export function comparePayPlan(plan: PayPlan, done: PayOutcome): PayDiff[] {
     if (str(ts) !== str(rs)) out.push({ field, ts: str(ts), rs: str(rs) })
   }
   if (done.action === 'confirm') {
-    // A bad signature fails and a missing one stays pending, whatever the browser said; a good
-    // one takes the status from the gateway, which the plan does not know.
-    if (plan.signature === 'bad') diff('status', done.status, 'failed')
-    else if (plan.signature === 'missing') diff('status', done.status, 'pending')
+    // A bad signature fails and a missing one stays pending, whatever the browser said (the plan's
+    // `status` is where the row lands, statuses only moving forward); a good one takes the status
+    // from the gateway, which the plan does not know.
+    if (plan.signature === 'bad' || plan.signature === 'missing')
+      diff('status', done.status, plan.status ?? null)
     else if (plan.skip) diff('status', done.status, null)
     return out
   }
@@ -83,7 +99,11 @@ export function comparePayPlan(plan: PayPlan, done: PayOutcome): PayDiff[] {
     }
     diff('newAttempts', fresh.length, 1)
   } else {
-    diff('outcome', fresh.length ? 'create' : 'none', plan.reuse ? 'reuse' : (plan.refused ?? 'none'))
+    diff(
+      'outcome',
+      fresh.length ? 'create' : 'none',
+      plan.reuse ? 'reuse' : (plan.refused ?? 'none'),
+    )
   }
   return out
 }

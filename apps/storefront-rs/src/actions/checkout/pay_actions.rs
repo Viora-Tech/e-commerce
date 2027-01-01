@@ -1,7 +1,7 @@
 //! The thank-you and pay pages' payment buttons (`lib/payment-actions.ts`) as Rust actions.
 //! Step 8 of docs/handoff/changes/2027-01-01-rust-checkout.md. Nothing here calls a gateway.
 //!
-//! - `POST /rs/actions/checkout/pay-plan` `{action, number, viewToken, customerId, ...}`: what the
+//! - `POST /rs/actions/checkout/pay-plan` `{action, number, viewToken, ...}`: what the
 //!   action would do, on one read-only snapshot that is always rolled back. Next's shadow
 //!   (`lib/storefront-rs/pay-shadow.ts`, `STOREFRONT_RS_PAY_SHADOW=1`) asks it before doing the
 //!   real work and logs every difference.
@@ -11,8 +11,9 @@
 //!
 //! The rules copied from TS:
 //! - Access (`viewableOrderId`): the order by its reference (`2441`, `D57`, `-57`), then the
-//!   signed-in owner (`customerId`, which Next reads from its own session and sends on a signed
-//!   request) or an `order-view` token for that exact order. Anyone else gets `{access: false}`.
+//!   signed-in owner (the `wc_customer` session cookie on the forwarded request, read like
+//!   `customerForSession`; never an id from the body) or an `order-view` token for that exact
+//!   order. Anyone else gets `{access: false}`.
 //! - Retry (`retryPayment`): the order row is locked `for update` first, so two taps are served
 //!   one after the other; the second finds the first's `created` attempt open and reuses it.
 //!   Never a second gateway order.
@@ -68,7 +69,7 @@ fn order_ref(r: &str) -> Option<(&'static str, i64)> {
 }
 
 /// `viewableOrderId` + `canViewOrder`: the order's id when this caller may act on it.
-pub async fn accessible_order(tx: &WTx<'_>, number: &str, customer: Option<&str>, token: Option<&str>, secret: &str) -> Result<Option<Uuid>, AnyErr> {
+pub async fn accessible_order(tx: &WTx<'_>, number: &str, session: Option<&str>, token: Option<&str>, secret: &str) -> Result<Option<Uuid>, AnyErr> {
     let Some((cond, n)) = order_ref(number) else { return Ok(None) };
     let rows = tx
         .query(&format!("select id, customer_id::text from \"order\" where store_id = $1 and {cond}"), &[&tx.store, &n])
@@ -76,9 +77,11 @@ pub async fn accessible_order(tx: &WTx<'_>, number: &str, customer: Option<&str>
     let Some(r) = rows.first() else { return Ok(None) };
     let id: Uuid = r.get(0);
     let owner: Option<String> = r.get(1);
-    if let (Some(me), Some(o)) = (customer.filter(|c| !c.is_empty()), owner.as_deref()) {
-        if me == o {
-            return Ok(Some(id));
+    if let Some(o) = owner.as_deref() {
+        if let Some(me) = super::store_credit::session_customer(tx, session, secret).await? {
+            if me.to_string() == o {
+                return Ok(Some(id));
+            }
         }
     }
     let Some(t) = token.filter(|t| !t.is_empty()) else { return Ok(None) };
@@ -93,7 +96,6 @@ pub async fn accessible_order(tx: &WTx<'_>, number: &str, customer: Option<&str>
 struct Attempt {
     id: Uuid,
     provider: String,
-    provider_ref: String,
     status: String,
     amount: i64,
     attempt: i32,
@@ -106,7 +108,7 @@ struct Attempt {
 async fn attempts(tx: &WTx<'_>, order: Uuid) -> Result<Vec<Attempt>, AnyErr> {
     let rows = tx
         .query(
-            "select id, provider, provider_ref, status, amount_paise::int8, attempt, purpose, refund_needed, checkout_session \
+            "select id, provider, status, amount_paise::int8, attempt, purpose, refund_needed, checkout_session \
              from payment where order_id = $1 and provider not in ('gift_card', 'store_credit') order by attempt desc, id desc",
             &[&order],
         )
@@ -116,15 +118,44 @@ async fn attempts(tx: &WTx<'_>, order: Uuid) -> Result<Vec<Attempt>, AnyErr> {
         .map(|r| Attempt {
             id: r.get(0),
             provider: r.get(1),
-            provider_ref: r.get(2),
-            status: r.get(3),
-            amount: r.get(4),
-            attempt: r.get(5),
-            purpose: r.get(6),
-            refund_needed: r.get(7),
-            session: r.get::<_, Option<Value>>(8).unwrap_or(Value::Null),
+            status: r.get(2),
+            amount: r.get(3),
+            attempt: r.get(4),
+            purpose: r.get(5),
+            refund_needed: r.get(6),
+            session: r.get::<_, Option<Value>>(7).unwrap_or(Value::Null),
         })
         .collect())
+}
+
+/// `nextPaymentStatus`: where an attempt goes on `incoming`, or None to leave it. Statuses only
+/// move forward; a capture moves only to a refund; failed/cancelled end an open attempt.
+pub fn next_status<'a>(current: &str, incoming: &'a str) -> Option<&'a str> {
+    let rank = |s: &str| match s {
+        "created" => 0,
+        "pending" => 1,
+        "authorized" => 2,
+        "captured" => 3,
+        "refunded" => 4,
+        _ => -1,
+    };
+    if current == incoming || current == "refunded" {
+        return None;
+    }
+    if current == "captured" {
+        return (incoming == "refunded").then_some(incoming);
+    }
+    if incoming == "refunded" {
+        return None;
+    }
+    let ended = current == "failed" || current == "cancelled";
+    if incoming == "failed" || incoming == "cancelled" {
+        return (!ended).then_some(incoming);
+    }
+    if ended {
+        return matches!(incoming, "captured" | "authorized").then_some(incoming);
+    }
+    (rank(incoming) > rank(current)).then_some(incoming)
 }
 
 fn is_open(status: &str) -> bool {
@@ -245,7 +276,7 @@ fn s<'a>(v: &'a Value, k: &str) -> Option<&'a str> {
 }
 
 /// `POST checkout/pay-plan`.
-pub async fn pay_plan(tx: &WTx<'_>, input: &Value, secret: &str) -> Result<Plan, AnyErr> {
+pub async fn pay_plan(tx: &WTx<'_>, input: &Value, session: Option<&str>, secret: &str) -> Result<Plan, AnyErr> {
     let action = s(input, "action").unwrap_or("");
     if action == "confirm" {
         return confirm_plan(tx, input, secret).await;
@@ -261,7 +292,7 @@ pub async fn pay_plan(tx: &WTx<'_>, input: &Value, secret: &str) -> Result<Plan,
         Some(Value::String(t)) => t.clone(),
         _ => return Ok(Plan::Answer(json!({ "access": false }))),
     };
-    let Some(order) = accessible_order(tx, &number, s(input, "customerId"), s(input, "viewToken"), secret).await? else {
+    let Some(order) = accessible_order(tx, &number, session, s(input, "viewToken"), secret).await? else {
         return Ok(Plan::Answer(json!({ "access": false })));
     };
     match action {
@@ -296,10 +327,13 @@ pub async fn pay_plan(tx: &WTx<'_>, input: &Value, secret: &str) -> Result<Plan,
 /// `confirmPaymentAction` as a plan: the attempt by its gateway reference, then the signature.
 async fn confirm_plan(tx: &WTx<'_>, input: &Value, secret: &str) -> Result<Plan, AnyErr> {
     let Some(reference) = s(input, "providerRef").filter(|r| !r.is_empty()) else { return Ok(Plan::Answer(json!({ "skip": "no payment" }))) };
-    let rows = tx.query("select id, provider from payment where store_id = $1 and provider_ref = $2", &[&tx.store, &reference]).await?;
+    let rows = tx.query("select id, provider, status from payment where store_id = $1 and provider_ref = $2", &[&tx.store, &reference]).await?;
     let Some(p) = rows.first() else { return Ok(Plan::Answer(json!({ "skip": "no payment" }))) };
     let id: Uuid = p.get(0);
     let provider: String = p.get(1);
+    let was: String = p.get(2);
+    // What `applyPaymentStatus` leaves on the row for the status the check gives.
+    let lands = |incoming: &str| next_status(&was, incoming).unwrap_or(&was).to_string();
     if provider != "razorpay" && provider != "razorpay_upi" {
         return Ok(Plan::Fallback(format!("confirm: {provider}")));
     }
@@ -314,21 +348,22 @@ async fn confirm_plan(tx: &WTx<'_>, input: &Value, secret: &str) -> Result<Plan,
     let crate::webhooks_pay::providers::Keys::Razorpay { key_secret, .. } = keys else {
         return Ok(Plan::Fallback("confirm: keys".into()));
     };
-    let Some(key_secret) = key_secret else { return Ok(Plan::Fallback("confirm: razorpay oauth".into())) };
     let c = input.get("confirmation").cloned().unwrap_or(Value::Null);
     let (Some(pid), Some(sig)) = (s(&c, "razorpay_payment_id").filter(|v| !v.is_empty()), s(&c, "razorpay_signature").filter(|v| !v.is_empty())) else {
-        return Ok(Plan::Answer(json!({ "paymentId": id.to_string(), "signature": "missing", "status": "pending" })));
+        return Ok(Plan::Answer(json!({ "paymentId": id.to_string(), "signature": "missing", "status": lands("pending") })));
     };
+    // Checked after "missing", as `confirm` does: OAuth-connected Razorpay asks the gateway.
+    let Some(key_secret) = key_secret else { return Ok(Plan::Fallback("confirm: razorpay oauth".into())) };
     Ok(Plan::Answer(if razorpay_signature_ok(&key_secret, reference, pid, sig) {
         // TS then fetches the payment from Razorpay; the status comes from there, never from here.
         json!({ "paymentId": id.to_string(), "signature": "ok", "ask": pid })
     } else {
-        json!({ "paymentId": id.to_string(), "signature": "bad", "status": "failed" })
+        json!({ "paymentId": id.to_string(), "signature": "bad", "status": lands("failed") })
     }))
 }
 
 /// `POST checkout/pay`: the committed database part. `Ok(Answer)` = commit; `Fallback` = roll back.
-pub async fn pay_write(tx: &WTx<'_>, input: &Value, secret: &str) -> Result<Plan, AnyErr> {
+pub async fn pay_write(tx: &WTx<'_>, input: &Value, session: Option<&str>, secret: &str) -> Result<Plan, AnyErr> {
     let action = s(input, "action").unwrap_or("");
     if !matches!(action, "retry" | "shopper-paid") {
         return Ok(Plan::Fallback("not a write action".into()));
@@ -338,7 +373,7 @@ pub async fn pay_write(tx: &WTx<'_>, input: &Value, secret: &str) -> Result<Plan
         Some(Value::String(t)) => t.clone(),
         _ => return Ok(Plan::Answer(json!({ "access": false }))),
     };
-    let Some(order) = accessible_order(tx, &number, s(input, "customerId"), s(input, "viewToken"), secret).await? else {
+    let Some(order) = accessible_order(tx, &number, session, s(input, "viewToken"), secret).await? else {
         return Ok(Plan::Answer(json!({ "access": false })));
     };
     if action == "shopper-paid" {
@@ -419,6 +454,18 @@ mod tests {
         assert_eq!(clean_utr(None), None);
         assert_eq!(clean_utr(Some(&"9".repeat(60))).map(|u| u.len()), Some(40));
         assert_eq!(shopper_paid_note(None), "Shopper says they paid by UPI or bank transfer (no reference given).");
+    }
+
+    #[test]
+    fn moves_statuses_only_forward_like_typescript() {
+        assert_eq!(next_status("created", "pending"), Some("pending"));
+        assert_eq!(next_status("authorized", "pending"), None);
+        assert_eq!(next_status("pending", "failed"), Some("failed"));
+        assert_eq!(next_status("captured", "failed"), None);
+        assert_eq!(next_status("failed", "failed"), None);
+        assert_eq!(next_status("failed", "captured"), Some("captured"));
+        assert_eq!(next_status("failed", "pending"), None);
+        assert_eq!(next_status("captured", "refunded"), Some("refunded"));
     }
 
     #[test]

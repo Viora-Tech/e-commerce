@@ -5,7 +5,13 @@ import { and, desc, eq, notInArray } from 'drizzle-orm'
 import { headers } from 'next/headers'
 import { inStore } from '../store-context'
 import { askRustAction } from './action'
-import { type AttemptRow, comparePayPlan, type PayOutcome, type PayPlan } from './pay-compare'
+import {
+  type AttemptRow,
+  comparePayPlan,
+  type PayOutcome,
+  type PayPlan,
+  payRaced,
+} from './pay-compare'
 import { logRow } from './place-shadow'
 import { rustEnv } from './state'
 
@@ -23,7 +29,13 @@ import { rustEnv } from './state'
 
 const PLAN_TIMEOUT_MS = 3000
 
-export type PayShadowAction = 'retry' | 'shopper-paid' | 'check-qr' | 'confirm' | 'pay-online' | 'pay-another'
+export type PayShadowAction =
+  | 'retry'
+  | 'shopper-paid'
+  | 'check-qr'
+  | 'confirm'
+  | 'pay-online'
+  | 'pay-another'
 
 /** `STOREFRONT_RS_PAY_SHADOW=1` with a Rust server configured. */
 export function payShadowOn(): boolean {
@@ -34,7 +46,7 @@ export type PayAsk = { plan: PayPlan | null; fallback: string | null; startedAt:
 
 /**
  * Ask for the plan now, without waiting. `body` is what the action was given: the order number,
- * the view token, the signed-in customer's id (from Next's own session) and the action's inputs.
+ * the view token and the action's inputs (the shopper's session cookie travels in the headers).
  */
 export function startPayShadow(
   action: PayShadowAction,
@@ -83,7 +95,10 @@ export async function attemptRows(storeId: string, orderId: string): Promise<Att
       })
       .from(payment)
       .where(
-        and(eq(payment.orderId, orderId), notInArray(payment.provider, ['gift_card', 'store_credit'])),
+        and(
+          eq(payment.orderId, orderId),
+          notInArray(payment.provider, ['gift_card', 'store_credit']),
+        ),
       )
       .orderBy(desc(payment.attempt), desc(payment.id)),
   )
@@ -104,7 +119,9 @@ export async function finishPayShadow(
     const got = await ask
     if (!got.plan) return logRow(path, got.fallback ?? 'no plan')
     if (!outcome) return logRow(path, 'asked')
-    const diffs = comparePayPlan(got.plan, await outcome(got.startedAt))
+    const done = await outcome(got.startedAt)
+    if (payRaced(got.plan, done)) return logRow(path, 'raced')
+    const diffs = comparePayPlan(got.plan, done)
     if (diffs.length === 0) return logRow(path, 'same')
     await logRow(path, 'differs')
     for (const d of diffs) await logRow(`${path}:${d.field}`, `ts=${d.ts} rs=${d.rs}`)

@@ -343,7 +343,8 @@ async fn pay_plan_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(super::fallback("body not an object")) };
     let c = ctx.st.pool.get().await?;
     let tx = super::db::WTx::begin_snapshot(&c, ctx.store, ctx.catalog).await?;
-    let r = pay_actions::pay_plan(&tx, &input, &ctx.st.secret).await;
+    let session = super::cookie(&ctx.headers, "wc_customer");
+    let r = pay_actions::pay_plan(&tx, &input, session, &ctx.st.secret).await;
     tx.rollback().await;
     Ok(match r? {
         pay_actions::Plan::Answer(v) => json_res(StatusCode::OK, &v),
@@ -357,7 +358,8 @@ async fn pay_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(super::fallback("body not an object")) };
     let c = ctx.st.pool.get().await?;
     let tx = super::db::WTx::begin(&c, ctx.store, ctx.catalog).await?;
-    match pay_actions::pay_write(&tx, &input, &ctx.st.secret).await {
+    let session = super::cookie(&ctx.headers, "wc_customer");
+    match pay_actions::pay_write(&tx, &input, session, &ctx.st.secret).await {
         Ok(pay_actions::Plan::Answer(v)) => {
             tx.commit().await?;
             Ok(json_res(StatusCode::OK, &v))
