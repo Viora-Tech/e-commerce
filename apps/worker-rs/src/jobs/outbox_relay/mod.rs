@@ -12,7 +12,9 @@
 //!
 //! Not ported: the platform's own sales store (`PLATFORM_SALES_STORE_ID`). Its paid and refunded
 //! plan orders also mark bills paid, grant or revoke signup invites and add AI credits; that store
-//! is left to the TS relay (skipped here, with a log line).
+//! is left to the TS relay (skipped here, with a log line): with `outbox-relay` on
+//! `RUST_WORKER_JOBS` the TS worker stops consuming the queue and relays that one store on its own
+//! 5 s clock (apps/worker/src/outbox-relay.ts `salesStoreRelay`).
 use crate::db::Cached;
 use super::apps::installed_apps;
 use super::prune::js_now;
@@ -510,13 +512,39 @@ pub async fn relay_store(ctx: &Ctx, store: &str) -> anyhow::Result<(i64, i64)> {
     Ok((dispatched, failed))
 }
 
+/// The `{outbox}-relay` queue (TS `createOutboxRelay`'s Worker), consumed here when
+/// `RUST_WORKER_JOBS` names `outbox-relay`: the 5 s repeat job walks every store, a nudge
+/// (`{ storeId }`, `nudgeOutboxRelay`) only its store. Concurrency 1, as TS.
+pub const OUTBOX_RELAY_QUEUE: &str = "{outbox}-relay";
+
+pub fn processor(ctx: std::sync::Arc<Ctx>) -> crate::bull::Processor {
+    use futures_util::FutureExt;
+    std::sync::Arc::new(move |job: crate::bull::Job| {
+        let ctx = ctx.clone();
+        async move {
+            let store = job.data.get("storeId").and_then(Json::as_str).filter(|s| !s.is_empty()).map(String::from);
+            run_for(&ctx, store).await.map_err(|e| crate::bull::JobError::Fail(format!("{e:#}")))
+        }
+        .boxed()
+    })
+}
+
 /// One relay tick over every store with undispatched rows: `{ stores, dispatched, failed }`.
 pub async fn run(ctx: &Ctx) -> anyhow::Result<Json> {
+    run_for(ctx, None).await
+}
+
+/// `run`, or with `store` (a nudge) that store alone, as the TS processor's
+/// `job.data.storeId ? [job.data.storeId] : await storesWithUndispatchedOutboxEvents(db)`.
+pub async fn run_for(ctx: &Ctx, store: Option<String>) -> anyhow::Result<Json> {
     // The relay's producers are Node `Queue`s made at worker start; each writes its meta hash.
     for q in [NOTIFICATIONS_QUEUE, APP_EVENTS_QUEUE, APP_JOBS_QUEUE, PUSH_QUEUE, MOBILE_PUSH_QUEUE, INBOX_WHATSAPP_QUEUE, DOMAIN_ROUTE_QUEUE, AUTOMATION_TRIGGER_QUEUE, PIXELS_ORDER_QUEUE, BACK_IN_STOCK_QUEUE] {
         scripts::set_queue_meta(&mut ctx.redis.clone(), &Keys::new(&ctx.prefix, q)).await?;
     }
-    let stores = store_ids(&ctx.pool, "select stores_with_undispatched_outbox_events() as id", &[]).await?;
+    let stores = match store {
+        Some(s) => vec![s],
+        None => store_ids(&ctx.pool, "select stores_with_undispatched_outbox_events() as id", &[]).await?,
+    };
     let sales = std::env::var("PLATFORM_SALES_STORE_ID").ok().filter(|s| !s.is_empty());
     let (mut dispatched, mut failed) = (0, 0);
     for store in &stores {

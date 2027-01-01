@@ -25,6 +25,7 @@ import {
   Worker,
 } from '@commerce/queue'
 import { noteIndexNowRemoved } from './indexnow'
+import { rustWorkerJobs } from './sweeps'
 
 // The producer side (`OutboxRelayJob`, `nudgeOutboxRelay`) lives in
 // @commerce/queue so any app, not just the worker, can nudge the relay after
@@ -83,28 +84,52 @@ export function createOutboxRelay(
     salesStoreId: loadEnv(process.env).PLATFORM_SALES_STORE_ID,
     log: (message) => logger.info(message, { area: 'outbox' }),
   }
+  const relay = async (storeIds: readonly string[]) => {
+    let dispatched = 0
+    let failed = 0
+    for (const storeId of storeIds) {
+      try {
+        const r = await relayStoreOutbox(deps, storeId)
+        dispatched += r.dispatched
+        failed += r.failed
+      } catch (err) {
+        logger.warn('outbox relay failed', { storeId, error: err })
+      }
+    }
+    if (dispatched || failed) logger.info('outbox relayed', { dispatched, failed })
+    return { stores: storeIds.length, dispatched, failed }
+  }
+  // worker-rs takes the queue over when RUST_WORKER_JOBS names `outbox-relay`. It leaves the
+  // platform's sales store alone (its paid plan orders mark bills paid, grant invites and add AI
+  // credits: TS only), so that one store is relayed here on the relay's own clock instead.
+  const rustOwned = rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('outbox-relay')
   const queue = new Queue<OutboxRelayJob>(OUTBOX_RELAY_QUEUE, { connection })
   const worker = new Worker<OutboxRelayJob>(
     OUTBOX_RELAY_QUEUE,
-    async (job) => {
-      const storeIds = job.data.storeId
-        ? [job.data.storeId]
-        : await storesWithUndispatchedOutboxEvents(db)
-      let dispatched = 0
-      let failed = 0
-      for (const storeId of storeIds) {
-        try {
-          const r = await relayStoreOutbox(deps, storeId)
-          dispatched += r.dispatched
-          failed += r.failed
-        } catch (err) {
-          logger.warn('outbox relay failed', { storeId, error: err })
-        }
-      }
-      if (dispatched || failed) logger.info('outbox relayed', { dispatched, failed })
-      return { stores: storeIds.length, dispatched, failed }
-    },
-    { connection, ...KEEP_FINISHED },
+    async (job) =>
+      relay(job.data.storeId ? [job.data.storeId] : await storesWithUndispatchedOutboxEvents(db)),
+    { connection, autorun: !rustOwned, ...KEEP_FINISHED },
   )
-  return { queue, worker, appJobs }
+  const sales = deps.salesStoreId
+  const salesRelay = rustOwned && sales ? salesStoreRelay(() => relay([sales])) : null
+  return { queue, worker, appJobs, stopSalesRelay: () => salesRelay?.stop() }
+}
+
+/**
+ * The sales store's own relay while worker-rs has the queue: one pass every `RELAY_EVERY_MS`, never
+ * two at once (a slow pass makes the next tick skip). Exported for tests.
+ */
+export function salesStoreRelay(pass: () => Promise<unknown>, everyMs = RELAY_EVERY_MS) {
+  let running = false
+  const timer = setInterval(() => {
+    if (running) return
+    running = true
+    pass()
+      .catch((err: unknown) => logger.warn('sales store outbox relay failed', { error: err }))
+      .finally(() => {
+        running = false
+      })
+  }, everyMs)
+  timer.unref?.()
+  return { stop: () => clearInterval(timer) }
 }

@@ -53,6 +53,8 @@
  *   { id, op: 'purchaseDocument', storeId, documentId } -> { id, ok } (`readPurchaseDocument`)
  *   { id, op: 'inboxAiReply', data }                -> { id, ok, done, why?, events } (`runInboxAiReply`;
  *     events = [{ channel, message }], message the exact JSON.stringify(event) TS would publish)
+ *   { id, op: 'reviewSummaries', storeId }          -> { id, ok, written } (the review-summaries sweep's
+ *     `refreshStore` for one store, apps/worker/src/review-summaries.ts)
  *   The AI SDK picks its provider from env as in TS (AI_PROVIDER, the gateway keys).
  *   { id, op: 'storagePut', storeId, key, file, contentType } / { id, op: 'storageDelete', storeId, key }
  *     -> { id, ok } (render/storage.ts: the store's own storage, for the store export's zip)
@@ -103,7 +105,7 @@ const db = createDb(url, { max: 2 })
 
 type Request = {
   id: number
-  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert' | 'marketingMessage' | 'automationSteps' | 'automationFacts' | 'marketingEmail' | 'marketingWhatsapp' | 'notificationJob' | 'giftCards' | 'notificationDeliver' | 'pushMessage' | 'webPushRequest' | 'inboxTemplate' | 'pixelSend' | 'channelSync' | 'aiBulkWrite' | 'purchaseDocument' | 'inboxAiReply' | 'storagePut' | 'storageDelete'
+  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert' | 'marketingMessage' | 'automationSteps' | 'automationFacts' | 'marketingEmail' | 'marketingWhatsapp' | 'notificationJob' | 'giftCards' | 'notificationDeliver' | 'pushMessage' | 'webPushRequest' | 'inboxTemplate' | 'pixelSend' | 'channelSync' | 'aiBulkWrite' | 'purchaseDocument' | 'inboxAiReply' | 'reviewSummaries' | 'storagePut' | 'storageDelete'
   runId?: string
   outboxId?: string
   period?: unknown
@@ -580,6 +582,13 @@ async function inboxAiReply(req: Request) {
   return { ok: true, done: result.done, events: result.events.map((e) => ({ channel: e.channel, message: JSON.stringify(e.event) })) }
 }
 
+/** The review-summaries sweep's body for one store (`refreshStore`): how many summaries it wrote. */
+async function reviewSummaries(req: Request) {
+  const { refreshStore } = await import('../../worker/src/review-summaries.ts')
+  if (!req.storeId) throw new Error('storeId is required')
+  return { ok: true, written: await refreshStore(db as never, req.storeId) }
+}
+
 async function composeReportOp(req: Request) {
   const { composeReport } = await import('../../../packages/core/src/member-account/report-compose.ts')
   return { ok: true, report: composeReport(req.period as never, req.figures as never, req.adminUrl ?? '') }
@@ -609,6 +618,7 @@ async function answer(req: Request): Promise<Record<string, unknown>> {
   if (req.op === 'aiBulkWrite') return aiBulkWrite(req)
   if (req.op === 'purchaseDocument') return purchaseDocument(req)
   if (req.op === 'inboxAiReply') return inboxAiReply(req)
+  if (req.op === 'reviewSummaries') return reviewSummaries(req)
   if (req.op === 'storagePut' || req.op === 'storageDelete') return storageOp(db, req as never)
   if (req.op === 'switchable') {
     return { ok: true, templates: MESSAGE_CATALOGUE.map((m) => m.id).filter((id) => messageSwitchable(id)) }
