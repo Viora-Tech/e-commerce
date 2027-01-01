@@ -417,7 +417,7 @@ impl Ctx<'_> {
 }
 
 /// `formatDeliveryRange` (en-IN: "Sun, 22 Nov", "Tue, 1 Sept").
-fn format_range(earliest: &str, latest: &str) -> Option<String> {
+pub(crate) fn format_range(earliest: &str, latest: &str) -> Option<String> {
     use chrono::Datelike;
     const DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];

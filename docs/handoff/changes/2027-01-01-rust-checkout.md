@@ -1,0 +1,116 @@
+# Rust checkout: inventory, plan, and the thank-you page (1 Jan 2027)
+
+Branch `feat/rust-checkout` (from `origin/dev` 210941a4c). Week 2 of the Rust storefront plan,
+started early. Nothing here is on: the new page kind `thank-you` does nothing until it is listed
+in `STOREFRONT_RS_PAGES`.
+
+## 1. What the checkout is today (Next)
+
+All under `apps/storefront/src/app/-s/[storeId]/checkout/` (layout: `PageStyles page:checkout`,
+robots `NO_INDEX`; the store layout's `StoreChrome` keeps the theme header and footer in the page,
+hidden).
+
+| Page / route | Lines | Data it reads | Client islands | Server actions / writes | Rust today |
+|---|---|---|---|---|---|
+| `page.tsx` (the form) | 263 | cart, checkout draft, contact, addresses, delivery quote, methods, GST, discount view, store credit, branding | the whole form (`components/checkout/*`, 91 files): contact, address, delivery picker, pay picker, discount box, summary | `checkoutAction` → `placeOrderAndPay` (`lib/cart-actions.ts`), `captureContactAction`, `checkoutGstAction`, delivery and discount actions | the reads behind the form as actions: `actions/checkout/` contact, gst, delivery-quote (delivery_db, zone, split, live, quote), methods, discount, summary, store_credit |
+| `now/page.tsx` | 6 | redirect | - | - | - |
+| `pay/[number]/page.tsx` + `pay-client.tsx` | 100 + 217 | order, payment attempt, gateway session | `pay-client.tsx` opens the gateway (Razorpay / Cashfree / PhonePe / Snapmint / Velocity scripts) | `retryPaymentAction` | none |
+| `thank-you/[number]/page.tsx` | 347 | order, lines, payments, gift cards, address, shipment, parcels, images, branding, app cards | summary fold-out, sticky summary, QR / confirming poller, pay forms, post-purchase offer, help panel, pixels | `retryPaymentAction`, `payOnlineAction`, `shopperPaidAction`, `checkQrPaymentAction`, `payAnotherWayAction` (`lib/payment-actions.ts`); `after()` discovery write | **this change: settled states only** |
+| `balance/[token]/page.tsx` | 80 | deposit order by signed token | pay button | starts the balance payment | none |
+| `invoice/[token]/page.tsx` | 86 | invoice by signed token | - | - | none |
+| `back/[number]/route.ts` | 91 | back from the gateway unpaid | - | reopens the checkout | none |
+| `recover/[token]/route.ts` | 79 | abandoned-cart link | - | restores the cart | none |
+| `return/[provider]/route.ts` | 119 | gateway return | - | verifies the return, marks the attempt | none |
+| `start/route.ts` | - | cart → checkout | - | draft | none |
+
+Also in Rust already: `place-plan` (placeOrder as a plan, Next compares in shadow with
+`STOREFRONT_RS_PLACE_SHADOW`) and `place` (placeOrder that writes, behind `STOREFRONT_RS_PLACE=1`;
+Next still starts the gateway), and the gateway webhooks (`actions/webhooks_pay/`: Razorpay,
+Cashfree, Decentro, Snapmint; off, nothing forwards there).
+
+## 2. What must stay exact (security and money)
+
+- **Totals are computed on the server, once.** Subtotal, discount, shipping, payment fee or
+  discount, gift cards, store credit, GST and the COD decision come from `checkoutTotals` /
+  `placeOrder`. A Rust page only *shows* stored order columns; it never recomputes a figure that
+  was charged. Rust's `summary.rs` / `place_plan.rs` match TS by parity cases and the shadow
+  compare; keep it that way until the shadow log is clean for a week.
+- **Gateway signatures.** Webhooks check the gateway's signature with the store's decrypted keys
+  (`webhooks_pay/gw.rs`, `secrets.rs`); the return route (`return/[provider]`) verifies the
+  gateway's signed return. Never trust a status in a query string.
+- **Idempotency.** One order per cart (`lockCartOrReplay`, cart row `for update`); payment
+  attempts keyed `<order id>:<attempt>`; webhook events stored first and deduplicated
+  (`payment_event`); refunds settled once.
+- **Order creation** is one transaction with locks in a fixed order (cart, stock rows by id, order,
+  payment). Rust writes only through `place` with Next deciding; Rust never calls a gateway.
+- **Who may see an order page.** The signed-in owner (`wc_customer`), or an order-view token
+  `<orderId>.<expiresMs>.<mac>` (HMAC-SHA256 with `SETTINGS_SECRET` over
+  `order-view:<orderId>.<expires>`, base64url), moved from `?t=` into the path-scoped `wc_ov`
+  cookie by the proxy before any HTML. Anything else is a 404.
+- **Pixels fire once per order** (`ord_<orderId>` event id, the Google tag's localStorage mark) and
+  never for a test order, a replacement, an all-store-credit order or a staff order.
+
+## 3. Step plan (smallest risk first; each off by default, hands back to Next when unsure)
+
+| # | Step | Size | Risk | Notes |
+|---|---|---|---|---|
+| 1 | **Thank-you page, settled states** (this change) | M, ~1.5 k lines Rust + generator | low: read-only, no forms | kind `thank-you` |
+| 2 | Thank-you: the gift card bought and the visitor cases today handed back (`wc_vid`: port the discovery `after()` write as an action, or skip it) | S | low | needs the discovery write in Rust or a beacon |
+| 3 | Invoice token page (`invoice/[token]`) | S | low: read-only, signed token | same token helpers |
+| 4 | Thank-you: app cards (GST invoice links with signed links, affiliates, self-service help panel) | M | low-medium: minting signed links | port `signedInvoiceLink` etc. |
+| 5 | Thank-you: waiting states (confirming poller, UPI QR, transfer details) | M | medium: a poller + QR, the "I have paid" form posts to Next's action | keep the actions in Next, draw the markup |
+| 6 | Balance token page (`balance/[token]`) | S-M | medium: starts a payment | payment start stays Next's |
+| 7 | Pay page (`pay/[number]`) markup; the gateway still opened by `pay-client` JS | M | medium | the island can stay a React bundle |
+| 8 | Payment actions as Rust actions (`retryPayment`, `payOnline`, `shopperPaid`, `checkQr`, `payAnotherWay`) | L | high: payments | differential review, shadow first |
+| 9 | Routes `back`, `recover`, `return/[provider]`, `start` | M each | high: return signatures, reopening drafts | after 8 |
+| 10 | The checkout form page itself (markup + its islands) | XL | high | the reads are already Rust actions |
+| 11 | Place order: switch `STOREFRONT_RS_PLACE=1` on after a clean shadow week; then the gateway start | L | highest | last |
+
+## 4. Phase 1 done here: the thank-you page
+
+- `apps/storefront-rs/src/pages/render/thank_you/` (`mod.rs` the HTML and the hand-back rules,
+  `load.rs` the reads and access, `tests.rs`, `testdata/thank_you_cases.json`).
+- `Kind::ThankYou(n)` for `/checkout/thank-you/<1-9 digits>` (routes.rs); drawn on Blocks themes
+  only, inside the store layout with the header and footer hidden (`StoreChrome`), `no-store`,
+  never kept in the page cache, `noindex`, the layout's default title.
+- Proxy kind `thank-you` (`lib/storefront-rs/route.ts`), off until listed in `STOREFRONT_RS_PAGES`.
+- `quote.rs` `format_range` is now `pub(crate)` (the same en-IN delivery range the page shows).
+- Parity: `tools/page_parity/gen_thank_you.tsx` (+ `thank_you_stubs/setup.sh`) renders React's
+  `ThankYouTemplate` with the props `page.tsx` derives, for 8 cases: paid online signed in, COD
+  pending verification (no logo, no email, COD fee), pre-order shipped in two parcels (one on
+  hold, payment discount), partial store credit + gift card after a failed attempt (empty store
+  name, foreign help number), signed out with the order cookie (Snapmint), cancelled (details in
+  full, unknown state code), a gift card bought, all store credit. Rust's `main_html` is
+  byte-equal on all 8 (React's hoisted logo preloads compared separately; `useId` normalised).
+  A failed payment is checked as a hand-back (`thank-you:failed`), as are awaiting, draft,
+  pay-online, balance and abroad.
+
+Run the generator (scratch output only):
+
+```sh
+S=<scratch>/ty; bash apps/storefront-rs/tools/page_parity/thank_you_stubs/setup.sh "$S"
+cd "$S" && bun --no-env-file gen-thank-you.tsx out.json
+cp out.json <worktree>/apps/storefront-rs/src/pages/render/thank_you/testdata/thank_you_cases.json
+```
+
+### What Rust hands back to Next (`x-plain-skip-reason`)
+
+`thank-you:liquid` (not a Blocks theme), `:staff` (`wc_staff_as=1`), `:query` (`?again`, `?back`,
+`?wait`), `:not-found` (no order or no access), `:draft`, `:awaiting` (gateway / QR / transfer
+pending), `:failed`, `:pay-online`, `:reopen`, `:pay-another`, `:balance`, `:abroad`, `:visitor`
+(`wc_vid`: A/B, GrowthBook, discovery), `:self-service`, `:post-purchase`, `:order-links`,
+`:logo` (no checkout or theme logo), `:branding` / `:theme-colour`, `:estimate`, `:staff-check`.
+
+### Not tested yet
+
+- `load.rs` has not run against a database (no local DB use in this job); its SQL was written
+  against `packages/db/src/schema.ts`. Try it on dev with a real order before listing the kind.
+- The page script (summary fold-out, sticky summary, Purchase pixel, Google purchase) is checked
+  by unit tests on its text, not in a browser.
+- The TS route test (`route.test.ts`) was extended but not run: the worktree has no node_modules and
+  the main checkout's packages are on another branch. Run `bunx vitest run
+  src/lib/storefront-rs/route.test.ts` in apps/storefront on dev.
+
+### To turn it on (owner, later)
+
+Add `thank-you` to `STOREFRONT_RS_PAGES` on dev first (a storefront variable change restarts it).

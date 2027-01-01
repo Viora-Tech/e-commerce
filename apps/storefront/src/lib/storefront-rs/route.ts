@@ -95,7 +95,7 @@ const OWN_RUST_PAGES: ReadonlyMap<string, string> = new Map([
 
 /**
  * The `STOREFRONT_RS_PAGES` name of a page: the plain path's kinds (`plainKind`), plus `search`,
- * `cart`, `help` and `account`. Next's plain HTML route draws none of them, so they stay out of `plainKind`
+ * `cart`, `help`, `account`, the emailed-link pages and `thank-you`. Next's plain HTML route draws none of them, so they stay out of `plainKind`
  * (the store's Storefront speed switch never sends them there); Rust draws them or hands them back.
  */
 export function rustPageKind(pathname: string): string | null {
@@ -105,12 +105,16 @@ export function rustPageKind(pathname: string): string | null {
 /**
  * The emailed-link pages, one token segment after a fixed start (`TokenPage::of` in
  * storefront-rs `render/token_pages.rs`): `cod`, `newsletter`, `unsubscribe`. Their buttons post
- * to the plain `/theme-actions/<name>` endpoints. Rust draws them on a Blocks theme only.
+ * to the plain `/theme-actions/<name>` endpoints. Rust draws them on a Blocks theme only. Also
+ * `thank-you`, the order confirmation page (its `?t=` is already a `wc_ov` cookie: `orderTokenMove`).
  */
 const TOKEN_RUST_PAGES: readonly (readonly [RegExp, string])[] = [
   [/^\/cod\/[^/]+$/, 'cod'],
   [/^\/newsletter\/confirm\/[^/]+$/, 'newsletter'],
   [/^\/unsubscribe\/[^/]+$/, 'unsubscribe'],
+  // The order confirmation page of a placed order's number (`render/thank_you/`): private and
+  // answered no-store; a draft's `D57` and every state with a form stay Next's.
+  [/^\/checkout\/thank-you\/[1-9]\d{0,8}$/, 'thank-you'],
 ]
 
 function tokenPageKind(pathname: string): string | null {
