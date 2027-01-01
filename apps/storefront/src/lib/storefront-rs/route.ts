@@ -95,7 +95,7 @@ const OWN_RUST_PAGES: ReadonlyMap<string, string> = new Map([
 
 /**
  * The `STOREFRONT_RS_PAGES` name of a page: the plain path's kinds (`plainKind`), plus `search`,
- * `cart`, `help`, `account`, the emailed-link pages and `thank-you`. Next's plain HTML route draws none of them, so they stay out of `plainKind`
+ * `cart`, `help`, `account`, the emailed-link pages, `thank-you` and `invoice`. Next's plain HTML route draws none of them, so they stay out of `plainKind`
  * (the store's Storefront speed switch never sends them there); Rust draws them or hands them back.
  */
 export function rustPageKind(pathname: string): string | null {
@@ -115,6 +115,9 @@ const TOKEN_RUST_PAGES: readonly (readonly [RegExp, string])[] = [
   // The order confirmation page of a placed order's number (`render/thank_you/`): private and
   // answered no-store; a draft's `D57` and every state with a form stay Next's.
   [/^\/checkout\/thank-you\/[1-9]\d{0,8}$/, 'thank-you'],
+  // A draft invoice's signed link (`render/thank_you/invoice.rs`): Rust draws the expired link's
+  // page and sends a paid invoice to its order; a payable invoice (the Pay button) stays Next's.
+  [/^\/checkout\/invoice\/[^/]+$/, 'invoice'],
 ]
 
 function tokenPageKind(pathname: string): string | null {

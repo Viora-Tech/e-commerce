@@ -96,21 +96,83 @@ cp out.json <worktree>/apps/storefront-rs/src/pages/render/thank_you/testdata/th
 ### What Rust hands back to Next (`x-plain-skip-reason`)
 
 `thank-you:liquid` (not a Blocks theme), `:staff` (`wc_staff_as=1`), `:query` (`?again`, `?back`,
-`?wait`), `:not-found` (no order or no access), `:draft`, `:awaiting` (gateway / QR / transfer
-pending), `:failed`, `:pay-online`, `:reopen`, `:pay-another`, `:balance`, `:abroad`, `:visitor`
-(`wc_vid`: A/B, GrowthBook, discovery), `:self-service`, `:post-purchase`, `:order-links`,
-`:logo` (no checkout or theme logo), `:branding` / `:theme-colour`, `:estimate`, `:staff-check`.
+`?wait` repeated), `:not-found` (no order or no access), `:draft`, `:awaiting` (UPI QR, transfer
+details, Pay now: forms or the gateway's script), `:failed`, `:pay-online`, `:reopen`,
+`:pay-another`, `:balance`, `:abroad`, `:ab` (`wc_ab=1` with a valid `wc_vid`: the A/B
+measurement), `:self-service`, `:post-purchase`, `:order-links` (Affiliates installed, or GST
+`storefrontLink: false`), `:logo` (no checkout or theme logo, or a theme logo that is not a valid
+media ref), `:branding` / `:theme-colour`, `:estimate`, `:staff-check`.
 
 ### Not tested yet
 
-- `load.rs` has not run against a database (no local DB use in this job); its SQL was written
-  against `packages/db/src/schema.ts`. Try it on dev with a real order before listing the kind.
 - The page script (summary fold-out, sticky summary, Purchase pixel, Google purchase) is checked
   by unit tests on its text, not in a browser.
 - The TS route test (`route.test.ts`) was extended but not run: the worktree has no node_modules and
   the main checkout's packages are on another branch. Run `bunx vitest run
   src/lib/storefront-rs/route.test.ts` in apps/storefront on dev.
 
+## 5. Phase 2 (same day, branch `feat/rust-checkout-2`): steps 1 check, 2, 3, 4, 5
+
+### Database check of the thank-you loader
+
+On a throwaway copy of the local DB (`createdb -T commerce`, dropped afterwards; the Blocks theme
+published on it, shapes added: a pre-order, a paid gift card, a bought gift card, partial store
+credit), Rust (a debug build) and Next dev (the main checkout) were asked for the same
+orders with the same `wc_ov` token and the `<div class="ck">` block compared (React `useId`,
+`<!-- -->` and the signed link's `e=`/`t=` normalised):
+
+- **Equal on 19 orders**: paid online (73, 71, 70, 60, 58, 1), a test order (69), pre-order (57),
+  cancelled (48, 12), COD pending (22), gift card paid (42), gift card bought (34), partial store
+  credit (35), GST invoice + credit note links (72, 59, 56), confirming (7 gateway, 13 transfer
+  without details), and confirming after `?wait=1` on a `client` session.
+- Access: no token, a junk token and another order's token are 404 on both; Rust sends
+  `no-store` and `robots: noindex, nofollow`.
+- Fixed on the way: a theme logo without `mediaId` made Next fall back to the default theme (Rust
+  now hands back `thank-you:logo`); the empty `extra` wrapper `<div>` Next always draws was missing.
+- Next accepted a Rust-signed GST link (passes the HMAC; the local PDF itself is missing on both).
+
+### Step 2: the discovery write
+
+`record_discovery_checkout` (actions/visitor.rs), the same SQL as `recordDiscoveryCheckout`, runs
+in its own write transaction after a drawn page when `discoveryVisitor` allows it (not for test
+orders). Checked on the DB copy: one `checkout` row per visitor per 30 minutes, on both servers.
+The A/B measurement (`wc_ab=1`) stays Next's (`thank-you:ab`).
+
+### Step 3: the invoice token page (`/checkout/invoice/<token>`, proxy kind `invoice`)
+
+`thank_you/invoice.rs`. The `draft-invoice` token is verified exactly as TS; a paid or cancelled
+order is a 307 to its thank-you page with a fresh `order-view` token (`sign_order_token`, 10 years;
+Next accepted it); a payable invoice hands back `invoice:payable` (the Pay form); a bad token or no
+order draws "This invoice link is no longer valid" (equal to Next). Other hand-backs:
+`invoice:liquid`, `invoice:staff`, `invoice:odd-id`, `invoice:branding|theme-colour|logo`.
+Parity: `tools/page_parity/gen_invoice.tsx`, 6 looks, byte-equal.
+
+### Step 4: app cards
+
+GST invoices app links (`documentLinkPath`: HMAC key from `gst-invoices-download-link`, 30 days)
+are signed and drawn (a unit test pins the mac to Node's). Affiliates ("Share and earn", enrol
+token) and the self-service help panel (server actions) stay hand-backs.
+
+### Step 5: waiting states
+
+"Confirming your payment" is drawn, with a small poller (every 5 s it fetches the page and reloads
+once the headline is gone; Next calls `router.refresh()`). The UPI QR, transfer details, "I have
+paid" and Pay now stay Next's (`thank-you:awaiting`): each holds a form or the gateway's script.
+
+### Step 6 (balance page): not started.
+
+### Generators
+
+```sh
+S=<scratch>/ty; bash apps/storefront-rs/tools/page_parity/thank_you_stubs/setup.sh "$S"
+cd "$S" && bun --no-env-file gen-thank-you.tsx ty.json && bun --no-env-file gen-invoice.tsx inv.json
+cp ty.json  <worktree>/apps/storefront-rs/src/pages/render/thank_you/testdata/thank_you_cases.json
+cp inv.json <worktree>/apps/storefront-rs/src/pages/render/thank_you/testdata/invoice_cases.json
+```
+
+`gen-thank-you` now has 11 cases (adds GST links and two confirming states).
+
 ### To turn it on (owner, later)
 
-Add `thank-you` to `STOREFRONT_RS_PAGES` on dev first (a storefront variable change restarts it).
+Add `thank-you` and `invoice` to `STOREFRONT_RS_PAGES` on dev first (a storefront variable change
+restarts it).

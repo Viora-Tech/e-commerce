@@ -82,6 +82,14 @@ fn b64url(bytes: &[u8]) -> String {
 
 use crate::actions::webhooks::safe_equal;
 
+/// `signOrderToken(purpose, orderId, secret, ttlMs, now)` (`preorder/balance-link.ts`):
+/// `<orderId>.<expiresMs>.<mac>`, the mac over `<purpose>:<orderId>.<expiresMs>`.
+pub fn sign_order_token(purpose: &str, order_id: &str, secret: &str, ttl_ms: i64, now_ms: i64) -> String {
+    let body = format!("{order_id}.{}", now_ms + ttl_ms);
+    let mac = b64url(&hmac(secret.as_bytes(), &format!("{purpose}:{body}")));
+    format!("{body}.{mac}")
+}
+
 /// `verifyOrderToken(purpose, token, secret, now)` (`preorder/balance-link.ts`): the order id of a
 /// `<orderId>.<expiresMs>.<mac>` token, or None (malformed, bad signature, expired).
 pub fn verify_order_token(purpose: &str, token: &str, secret: &str, now_ms: f64) -> Option<String> {

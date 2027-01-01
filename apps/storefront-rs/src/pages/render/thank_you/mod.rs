@@ -20,6 +20,7 @@
 //! (`SUMMARY_ID`); the client parts (`SummaryDisclosure`, `CheckoutSummaryAside`) start as React's
 //! server render and a small script does what their effects do.
 
+pub mod invoice;
 pub mod load;
 #[cfg(test)]
 mod tests;
@@ -297,8 +298,10 @@ pub fn hand_back(input: &Json) -> Option<&'static str> {
     let pay_status = pay.and_then(|p| s(p, "status")).unwrap_or("");
     let paid = set(o, "checkoutPaidAt");
     let method = s(o, "paymentMethod").unwrap_or("");
-    // Waiting on the gateway or a transfer: confirming, the UPI QR, transfer details, Pay now.
-    if method != "cod" && OPEN_STATUSES.contains(&pay_status) {
+    // Waiting on the gateway or a transfer: the UPI QR, transfer details and Pay now hold forms or
+    // the gateway's own script (Next's); "Confirming your payment" alone is drawn here.
+    let confirming = confirming(input);
+    if method != "cod" && OPEN_STATUSES.contains(&pay_status) && !confirming {
         return Some("thank-you:awaiting");
     }
     let waiting = status == "open";
@@ -312,7 +315,8 @@ pub fn hand_back(input: &Json) -> Option<&'static str> {
     }
     // `unpaidCheckoutAttempt`: the checkout opens again with every way to pay (a fresh token).
     let pays = newest_first(input);
-    if o.get("cartId").is_some_and(|c| !c.is_null()) && !paid && s(o, "fulfillmentStatus") == Some("unfulfilled") && status == "open" {
+    // While confirming, the page shows neither the way back to checkout nor another way to pay.
+    if !confirming && o.get("cartId").is_some_and(|c| !c.is_null()) && !paid && s(o, "fulfillmentStatus") == Some("unfulfilled") && status == "open" {
         let tender = pays.iter().any(|p| split_tender(s(p, "provider").unwrap_or("")));
         let all_unpaid = pays.iter().all(|p| UNPAID.contains(&s(p, "status").unwrap_or("")));
         let latest = pays.iter().find(|p| s(p, "purpose") == Some("order"));
@@ -321,7 +325,7 @@ pub fn hand_back(input: &Json) -> Option<&'static str> {
         }
     }
     // `canPayAnotherWay`: a lender turned the shopper away (`payAnotherWayAction`).
-    if let Some(p) = pay {
+    if let Some(p) = pay.filter(|_| !confirming) {
         if matches!(s(p, "provider"), Some("snapmint" | "velocity")) && !paid && n(o, "paymentAdjustmentPaise") == 0 && status == "open" && UNPAID.contains(&pay_status) {
             return Some("thank-you:pay-another");
         }
@@ -338,6 +342,57 @@ pub fn hand_back(input: &Json) -> Option<&'static str> {
     None
 }
 
+/// `confirming` in `ThankYouTemplate`: an open order's latest attempt still out with the gateway
+/// (`pending` or `authorized`; a `created` one nobody started shows Pay now), with no transfer
+/// details or UPI QR, and either back from the gateway (`?wait=1`, `paidAtGateway`) or no
+/// gateway page to go back to (`client` / `redirect` sessions show Pay now).
+pub fn confirming(input: &Json) -> bool {
+    let o = &input["order"];
+    let Some(pay) = current_payment(input) else { return false };
+    if s(o, "status") != Some("open") || s(o, "paymentMethod") == Some("cod") {
+        return false;
+    }
+    if !matches!(s(pay, "status"), Some("pending" | "authorized")) {
+        return false;
+    }
+    let kind = pay.get("checkoutSession").and_then(|c| c.get("kind")).and_then(Json::as_str);
+    let at_gateway = input.get("paidAtGateway").and_then(Json::as_bool).unwrap_or(false);
+    match kind {
+        Some("manual" | "upi_qr") => false,
+        Some("client" | "redirect") => at_gateway,
+        _ => true,
+    }
+}
+
+/// The confirming state's left column (`ThankYouConfirming`; `ThankYouRefresh` draws nothing).
+fn confirming_html(input: &Json) -> String {
+    let o = &input["order"];
+    let due = money(current_payment(input).map_or(n(o, "totalPaise"), |p| n(p, "amountPaise")));
+    let method = method_label(s(o, "paymentMethod").unwrap_or(""));
+    let rows = [("Amount", due), ("Paid with", method.to_string()), ("Order", format!("#{} (held for you)", n(o, "number")))];
+    let rows_html: String = rows
+        .iter()
+        .map(|(l, v)| format!("<div class=\"flex items-baseline justify-between gap-3\"><dt class=\"text-ck-muted\">{l}</dt><dd class=\"m-0! text-right font-medium text-ck-ink [overflow-wrap:anywhere]\">{}</dd></div>", esc(v)))
+        .collect();
+    format!(
+        "<div class=\"flex flex-col gap-6 {}\"><section class=\"{CK_CARD} flex flex-col gap-4 px-5 py-10 sm:px-10 sm:py-14\"><div class=\"flex items-center gap-3.5\">{}<h1 class=\"{CK_HEADING} text-[1.375rem]! font-bold! sm:text-[1.875rem]!\">{CONFIRMING_HEADING}</h1></div><p class=\"text-[0.9375rem] leading-[1.375rem] text-pretty text-ck-muted\">Please do not close this page or press back. This usually takes less than a minute.</p><div class=\"flex flex-col gap-3 pt-2\"><span class=\"h-px bg-ck-line\"></span><dl class=\"m-0! flex flex-col gap-2 text-[0.875rem] leading-5\">{rows_html}</dl></div></section><p class=\"flex items-start gap-2.5 p-1 text-[0.875rem] leading-5 text-ck-muted\">{}If money is taken from your account, we will still confirm your order, even if you close this page.</p></div>",
+        ENTER[0],
+        icon("spinner", "size-11 shrink-0 animate-spin text-ck-accent-lift motion-reduce:animate-none"),
+        icon("shield", "mt-px size-[1.125rem] shrink-0"),
+    )
+}
+
+/// The confirming state's poller (`ThankYouRefresh`'s `POLL_MS`).
+fn poll_script() -> String {
+    format!(
+        "(function(){{var h={};setInterval(function(){{fetch(location.href,{{cache:'no-store',credentials:'same-origin'}}).then(function(r){{return r.text()}}).then(function(t){{if(t.indexOf(h)<0)location.reload()}}).catch(function(){{}})}},5000)}})()",
+        js(&Json::from(CONFIRMING_HEADING))
+    )
+}
+
+/// The confirming state's headline; the page's poller looks for it to know nothing changed.
+const CONFIRMING_HEADING: &str = "Confirming your payment…";
+
 // ---- Drawing ----
 
 fn icon(name: &str, class: &str) -> String {
@@ -347,6 +402,8 @@ fn icon(name: &str, class: &str) -> String {
         "truck" => "<path d=\"M3 7h11v9H3zM14 10h4l3 3v3h-7\"></path><circle cx=\"7\" cy=\"17.5\" r=\"1.75\"></circle><circle cx=\"17\" cy=\"17.5\" r=\"1.75\"></circle>",
         "pin" => "<path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle>",
         "whatsapp" => WHATSAPP,
+        "spinner" => "<path d=\"M12 3.5a8.5 8.5 0 1 1-8.5 8.5\"></path>",
+        "shield" => "<path d=\"M12 3.5l7 2.75v5.25c0 4.25-2.9 7.6-7 9-4.1-1.4-7-4.75-7-9V6.25z\"></path><path d=\"M9 12l2.25 2.25L15.5 10\"></path>",
         _ => "",
     };
     format!("<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 {class}\">{body}</svg>")
@@ -550,12 +607,12 @@ pub fn preloads(input: &Json) -> Vec<String> {
     }
 }
 
-/// `CheckoutBrand`.
-fn brand(look: &Json) -> String {
+/// `CheckoutBrand` leading to the shop, read out with `label`.
+pub(super) fn brand(look: &Json, label: &str) -> String {
     let name = s(look, "storeName").unwrap_or("");
     let logo = truthy(look, "logoUrl");
     let dark = truthy(look, "logoDarkUrl");
-    let mut out = String::from("<a href=\"/\" title=\"Continue shopping\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\">");
+    let mut out = format!("<a href=\"/\" title=\"{}\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\">", esc(label));
     if let Some(l) = logo {
         out.push_str(&format!(
             "<img src=\"{}\" alt=\"{}\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]{}\"/>",
@@ -570,7 +627,7 @@ fn brand(look: &Json) -> String {
         let shown = if name.is_empty() { "Checkout" } else { name };
         out.push_str(&format!("<span class=\"truncate text-[1.125rem] font-semibold tracking-[-0.02em] sm:text-[1.25rem]\">{}</span>", esc(shown)));
     }
-    out.push_str("<span class=\"sr-only\">, <!-- -->Continue shopping</span></a>");
+    out.push_str(&format!("<span class=\"sr-only\">, <!-- -->{}</span></a>", esc(label)));
     out
 }
 
@@ -681,11 +738,23 @@ pub fn main_html(input: &Json, style: &str) -> Result<String, &'static str> {
             progress_html(reached.map_or(-1, |r| r as i64)),
         ));
     }
+    // `extra` (the post-purchase offer and the help panel, both handed back) is always a
+    // fragment on the page, so its wrapper is drawn even when empty.
+    body.push_str(&format!("<div class=\"{}\"></div>", ENTER[2]));
+    // Links installed apps add (the GST invoices app's signed downloads), under the details.
+    let links_html = match arr(input, "links") {
+        [] => String::new(),
+        links => format!(
+            "<div class=\"flex flex-col gap-3 border-t border-ck-line pt-5 sm:flex-row sm:flex-wrap\">{}</div>",
+            links.iter().map(|l| format!("<a href=\"{}\" class=\"{CK_BUTTON_SECONDARY} w-full sm:w-auto\">{}</a>", esc(s(l, "url").unwrap_or("")), esc(s(l, "label").unwrap_or("")))).collect::<String>()
+        ),
+    };
     body.push_str(&format!(
-        "<section aria-labelledby=\"order-details-heading\" class=\"flex flex-col gap-5 rounded-[calc(var(--ck-radius)*1.6)] bg-ck-bg p-5 [box-shadow:var(--ck-card-shadow)] sm:p-6 dark:[box-shadow:0_0_0_1px_var(--ck-line)] {}\"><h2 id=\"order-details-heading\" class=\"{CK_HEADING} text-[1.0625rem]!\">Order details</h2>{}{}</section>",
+        "<section aria-labelledby=\"order-details-heading\" class=\"flex flex-col gap-5 rounded-[calc(var(--ck-radius)*1.6)] bg-ck-bg p-5 [box-shadow:var(--ck-card-shadow)] sm:p-6 dark:[box-shadow:0_0_0_1px_var(--ck-line)] {}\"><h2 id=\"order-details-heading\" class=\"{CK_HEADING} text-[1.0625rem]!\">Order details</h2>{}{}{}</section>",
         ENTER[2],
         details(input, pay, &cards, credit, show_delivery),
         parcels_html(&parcels),
+        links_html,
     ));
     let track_html = track
         .map(|(href, external)| {
@@ -701,11 +770,15 @@ pub fn main_html(input: &Json, style: &str) -> Result<String, &'static str> {
         "<div class=\"flex flex-col-reverse gap-3 sm:flex-row {}\"><a href=\"/\" class=\"{CK_BUTTON_SECONDARY} h-13! no-underline\">Continue shopping</a>{track_html}</div>",
         ENTER[2]
     ));
+    // Paid and not yet answered: the wait, and nothing else in this column.
+    if confirming(input) {
+        body = confirming_html(input);
+    }
 
     Ok(format!(
         "<div class=\"ck flex min-h-dvh flex-col bg-ck-canvas font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased\" style=\"{}\"><header class=\"border-b border-ck-line bg-ck-canvas\"><div class=\"mx-auto! flex min-h-14 w-full max-w-[70rem] items-center justify-between gap-4 px-4 sm:px-6 lg:h-18 xl:px-0 [--ck-summary-ink:var(--ck-ink)]\">{}<div class=\"flex shrink-0 items-center gap-4 sm:gap-5\">{}<a href=\"/\" class=\"-my-2! flex min-h-11 items-center text-ck-muted! no-underline outline-none transition-colors duration-150 hover:text-ck-ink! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none\">Continue shopping</a></div></div></header><div class=\"mx-auto! grid w-full max-w-[70rem] flex-1 content-start gap-3 px-3 pt-3 sm:px-6 sm:pt-6 lg:grid-cols-[minmax(0,41.25rem)_24.75rem] xl:px-0 pb-8 lg:gap-12 lg:pt-10 lg:pb-14\"><aside class=\"lg:col-start-2 lg:row-start-1 lg:self-start lg:sticky lg:top-6\"><div class=\"{CK_CARD} relative isolate overflow-hidden bg-ck-summary! bg-[image:var(--ck-summary-image)] bg-cover bg-center text-ck-summary-ink [box-shadow:var(--ck-card-shadow)]! lg:rounded-[calc(var(--ck-radius)*1.6)] lg:p-5\">{backdrop}{}</div></aside><div class=\"flex min-w-0 flex-col gap-3 sm:gap-4 lg:col-start-1 lg:row-start-1\"><div class=\"flex flex-col gap-6 max-lg:pt-2\">{body}</div></div></div><nav aria-label=\"Policies\" class=\"mx-auto! flex w-full max-w-[70rem] flex-wrap gap-x-5 gap-y-2 px-4 py-5 text-[0.75rem] text-ck-faint sm:px-6 xl:px-0 pb-5\"><span>{}</span></nav></div>",
         esc(style),
-        brand(look),
+        brand(look, "Continue shopping"),
         help.unwrap_or_default(),
         summary(input, &cards, credit),
         joined("© ", s(look, "storeName").unwrap_or("")),
@@ -737,8 +810,11 @@ fn rupees(paise: i64) -> Json {
 pub fn script(input: &Json, sale: bool) -> String {
     let o = &input["order"];
     let test = o.get("isTest").and_then(Json::as_bool).unwrap_or(false);
+    // `ThankYouRefresh`: while confirming, look at the page every 5 seconds and load it again once
+    // it says something else (Next refreshes its server render in place).
+    let shell = if confirming(input) { format!("{SHELL_SCRIPT};{}", poll_script()) } else { SHELL_SCRIPT.to_string() };
     if !sale || test {
-        return SHELL_SCRIPT.to_string();
+        return shell;
     }
     let id = s(o, "id").unwrap_or("");
     let lines = arr(input, "lines");
@@ -752,7 +828,7 @@ pub fn script(input: &Json, sale: bool) -> String {
     let google = serde_json::json!({ "transaction_id": n(o, "number").to_string(), "value": rupees(n(o, "totalPaise")), "currency": "INR", "items": items });
     let key = Json::from(format!("wc_gpurchase:{id}"));
     format!(
-        "{SHELL_SCRIPT};(function(){{var d={},w=window;w.__commerceTrack=w.__commerceTrack||[];w.__commerceTrack.push(d);if(w.__commerceTrack.length>20)w.__commerceTrack.shift();w.dispatchEvent(new CustomEvent('commerce:track',{{detail:d}}));var k={},p={};var sent=function(){{try{{return localStorage.getItem(k)!==null}}catch(e){{return false}}}};if(sent())return;var s0=Date.now();var send=function(){{if(typeof w.gtag!=='function')return false;if(sent())return true;w.gtag('event','purchase',p);try{{localStorage.setItem(k,String(Date.now()))}}catch(e){{}}return true}};if(send())return;var t=setInterval(function(){{if(send()||Date.now()-s0>60000)clearInterval(t)}},500)}})()",
+        "{shell};(function(){{var d={},w=window;w.__commerceTrack=w.__commerceTrack||[];w.__commerceTrack.push(d);if(w.__commerceTrack.length>20)w.__commerceTrack.shift();w.dispatchEvent(new CustomEvent('commerce:track',{{detail:d}}));var k={},p={};var sent=function(){{try{{return localStorage.getItem(k)!==null}}catch(e){{return false}}}};if(sent())return;var s0=Date.now();var send=function(){{if(typeof w.gtag!=='function')return false;if(sent())return true;w.gtag('event','purchase',p);try{{localStorage.setItem(k,String(Date.now()))}}catch(e){{}}return true}};if(send())return;var t=setInterval(function(){{if(send()||Date.now()-s0>60000)clearInterval(t)}},500)}})()",
         js(&purchase),
         js(&key),
         js(&google),
