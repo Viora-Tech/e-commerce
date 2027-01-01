@@ -5,7 +5,7 @@ import {
   resolveAppEmbeds,
   type Theme,
 } from '@commerce/core/theme'
-import { APP_BLOCK_SOURCES } from '../../../../commerce.blocks.config'
+import { APP_BLOCK_SOURCES } from '../../../../../commerce.blocks.config'
 
 /** The embeds of the apps this store has installed, in app order. */
 export function editorAppEmbedSources(installed: ReadonlySet<string>): AppEmbedSource[] {

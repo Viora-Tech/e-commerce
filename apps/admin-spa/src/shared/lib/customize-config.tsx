@@ -19,7 +19,7 @@ import InlineFormatMenu from '@/components/themes/customize/inline-format-menu'
 import { api } from '@/lib/api-client'
 import { catalogCards } from '@/lib/customize-catalog'
 import { loadStoreMenus } from '@/lib/customize-store-menus'
-import { APP_BLOCK_SOURCES } from '../../../../commerce.blocks.config'
+import { APP_BLOCK_SOURCES } from '../../../../../commerce.blocks.config'
 
 /**
  * Pictures in long-form copy (Rich text, Text): Puck's Tiptap has no image node, so without

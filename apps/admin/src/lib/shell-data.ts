@@ -3,7 +3,7 @@ import { cookies, headers } from 'next/headers'
 import { cache } from 'react'
 import { appRouter, call, serverContext } from './api'
 import { auth } from './auth'
-import { NAV_COUNTS_FRESH_COOKIE } from './nav-counts'
+import { NAV_COUNTS_FRESH_COOKIE } from '@/lib/nav-counts'
 
 /**
  * Reads the admin shell and its pages both need, once per server render (React `cache`): the

@@ -1,5 +1,5 @@
 /** SOURCE OF TRUTH: the app a block comes from — WHAT: a block type's app (`emi-pay-later/EmiOffers` → EMI & offers) and its glyph, for the badge in Layers and the settings head / WHY: the Puck config names owners only for installed apps, while a placed block of an app that is off must still say whose it is */
-import { APP_BLOCK_SOURCES } from '../../../../commerce.blocks.config'
+import { APP_BLOCK_SOURCES } from '../../../../../commerce.blocks.config'
 
 type BlockApp = { id: string; name: string; icon: string | null }
 

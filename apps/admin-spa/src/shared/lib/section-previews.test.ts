@@ -5,7 +5,7 @@ import { GROUP_SECTIONS } from '@commerce/core/theme'
 import { describe, expect, it } from 'vitest'
 import { SECTION_PREVIEWS } from './section-previews'
 
-const DIR = fileURLToPath(new URL('../../public/section-previews/', import.meta.url))
+const DIR = fileURLToPath(new URL('../../../../admin/public/section-previews/', import.meta.url))
 const ADDABLE = new Set<string>([
   ...Object.values(SECTION_CATEGORIES).flatMap((c) => [...c.components] as string[]),
   ...Object.values(GROUP_SECTIONS).flat(),

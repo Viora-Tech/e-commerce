@@ -2,7 +2,7 @@ import { appStoreUrl } from '@commerce/config/site'
 import { describe, expect, it } from 'vitest'
 import { SETTINGS_SEARCH_INDEX } from '@/data/settings-search'
 import { SETTINGS_REDIRECTS } from './settings-redirects'
-import { searchSettings } from './settings-search'
+import { searchSettings } from '@/lib/settings-search'
 
 const first = (q: string) => searchSettings(SETTINGS_SEARCH_INDEX, q)[0]
 
