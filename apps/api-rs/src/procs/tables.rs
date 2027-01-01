@@ -3016,6 +3016,7 @@ pub const PLAN_PAYMENT: Table = Table {
         ("prorated", "\"plan_payment\".\"prorated\""),
         ("creditPaise", "\"plan_payment\".\"credit_paise\""),
         ("foundingOffer", "\"plan_payment\".\"founding_offer\""),
+        ("autopayPaymentId", "\"plan_payment\".\"autopay_payment_id\""),
         ("paidAt", "\"plan_payment\".\"paid_at\""),
         ("createdAt", "\"plan_payment\".\"created_at\""),
     ],
