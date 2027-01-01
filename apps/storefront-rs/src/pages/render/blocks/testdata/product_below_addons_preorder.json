@@ -1,0 +1,566 @@
+[
+ {
+  "name": "accessory on pre-order, out of stock",
+  "products": [
+   {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "title": "Silver Fox skates",
+    "soldHere": true,
+    "launchAt": null,
+    "preorderEnabled": true,
+    "preorderLimit": null,
+    "preorderOwn": [],
+    "preorderButtonLabel": "Pre-order",
+    "campaign": null,
+    "variants": [
+     {
+      "id": "a-1",
+      "title": "Default Title",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 0,
+      "reserved": 0,
+      "trackInventory": true,
+      "preorderOverride": null
+     }
+    ]
+   }
+  ],
+  "purchasable": [
+   [
+    true
+   ]
+  ],
+  "kept": [
+   "00000000-0000-4000-8000-000000000001"
+  ],
+  "html": "<div class=\"overflow-hidden rounded-[calc(var(--radius)*1.5)] border border-solid border-(--border) bg-(--muted) text-(--foreground) shadow-[0_0.0625rem_0.125rem_rgb(10_10_10/0.04),0_0.75rem_2rem_-0.75rem_rgb(10_10_10/0.12)]\"><p class=\"m-0! border-b border-solid border-(--border) bg-[color-mix(in_srgb,var(--border)_26%,var(--background))] px-4! py-3! text-xs! leading-normal! tracking-[0.06em]! text-(--muted-foreground)! uppercase!\">Complete your setup</p><ul class=\"m-0! flex list-none! flex-col p-0!\"><li class=\"m-0! flex items-center gap-3 px-4! py-3! not-first:border-t not-first:border-solid not-first:border-(--border) hover:bg-[color-mix(in_srgb,var(--border)_20%,var(--background))] has-[input:checked]:bg-[color-mix(in_srgb,var(--primary)_8%,var(--background))] has-[input:checked]:shadow-[inset_0.125rem_0_0_var(--primary)] motion-safe:transition-[background-color] motion-safe:duration-200 max-[29.9375rem]:flex-wrap\"><label class=\"flex min-w-0 flex-auto cursor-pointer items-center gap-3\" for=\"_R_6_\"><input id=\"_R_6_\" type=\"checkbox\" class=\"m-0! size-[1.125rem]! flex-none cursor-pointer accent-(--primary)\"/><span class=\"line-clamp-2 text-sm leading-[1.35]\">Silver Fox skates</span></label><span class=\"shopify-section [&amp;_.badge]:rounded-full! [&amp;_.badge]:bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]! [&amp;_.badge]:px-2! [&amp;_.badge]:py-[0.1875rem]! [&amp;_.badge]:text-xs! [&amp;_.badge]:leading-[1.5]! [&amp;_.badge]:font-semibold! [&amp;_.badge]:tracking-[0.01em]! [&amp;_.badge]:text-(--primary)! w-auto! flex-none text-base font-medium tabular-nums\"><div class=\"price price--on-sale\"><span class=\"price__current\">₹499</span><span class=\"price__compare\"><s>₹799</s></span><span class=\"badge badge--sale price__badge\">−38%</span></div></span></li></ul></div>"
+ },
+ {
+  "name": "pre-order on, some variants in stock, one turned off, one over its limit",
+  "products": [
+   {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "title": "Arm sleeve",
+    "soldHere": true,
+    "launchAt": null,
+    "preorderEnabled": true,
+    "preorderLimit": 3,
+    "preorderOwn": [],
+    "preorderButtonLabel": "Pre-order",
+    "campaign": null,
+    "variants": [
+     {
+      "id": "b-1",
+      "title": "M / Black",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 0,
+      "reserved": 0,
+      "trackInventory": true,
+      "preorderOverride": {
+       "enabled": false
+      }
+     },
+     {
+      "id": "b-2",
+      "title": "M / White",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 0,
+      "reserved": 2,
+      "trackInventory": true,
+      "preorderOverride": null
+     },
+     {
+      "id": "b-3",
+      "title": "L / Black",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 1,
+      "reserved": 4,
+      "trackInventory": true,
+      "preorderOverride": null
+     },
+     {
+      "id": "b-4",
+      "title": "L / White",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 5,
+      "reserved": 1,
+      "trackInventory": true,
+      "preorderOverride": null
+     },
+     {
+      "id": "b-5",
+      "title": "XL / Black",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 0,
+      "reserved": 6,
+      "trackInventory": true,
+      "preorderOverride": {
+       "limit": 10,
+       "shipDate": "2099-01-01"
+      }
+     }
+    ]
+   }
+  ],
+  "purchasable": [
+   [
+    false,
+    true,
+    false,
+    true,
+    true
+   ]
+  ],
+  "kept": [
+   "00000000-0000-4000-8000-000000000002"
+  ],
+  "html": "<div class=\"overflow-hidden rounded-[calc(var(--radius)*1.5)] border border-solid border-(--border) bg-(--muted) text-(--foreground) shadow-[0_0.0625rem_0.125rem_rgb(10_10_10/0.04),0_0.75rem_2rem_-0.75rem_rgb(10_10_10/0.12)]\"><p class=\"m-0! border-b border-solid border-(--border) bg-[color-mix(in_srgb,var(--border)_26%,var(--background))] px-4! py-3! text-xs! leading-normal! tracking-[0.06em]! text-(--muted-foreground)! uppercase!\">Complete your setup</p><ul class=\"m-0! flex list-none! flex-col p-0!\"><li class=\"m-0! flex items-center gap-3 px-4! py-3! not-first:border-t not-first:border-solid not-first:border-(--border) hover:bg-[color-mix(in_srgb,var(--border)_20%,var(--background))] has-[input:checked]:bg-[color-mix(in_srgb,var(--primary)_8%,var(--background))] has-[input:checked]:shadow-[inset_0.125rem_0_0_var(--primary)] motion-safe:transition-[background-color] motion-safe:duration-200 max-[29.9375rem]:flex-wrap\"><label class=\"flex min-w-0 flex-auto cursor-pointer items-center gap-3\" for=\"_R_6_\"><input id=\"_R_6_\" type=\"checkbox\" class=\"m-0! size-[1.125rem]! flex-none cursor-pointer accent-(--primary)\"/><span class=\"line-clamp-2 text-sm leading-[1.35]\">Arm sleeve</span></label><select class=\"h-auto! max-w-[40%] flex-none rounded-[calc(var(--radius)*0.5)]! border! border-solid! border-(--border)! bg-(--background)! px-2! py-1! text-[0.8125rem]! text-(--foreground)! max-[29.9375rem]:order-3 max-[29.9375rem]:max-w-full max-[29.9375rem]:min-w-0 max-[29.9375rem]:flex-[1_1_100%]\" aria-label=\"Arm sleeve\"><option value=\"b-1\" disabled=\"\">M / Black (Sold out)</option><option value=\"b-2\" selected=\"\">M / White</option><option value=\"b-3\" disabled=\"\">L / Black (Sold out)</option><option value=\"b-4\">L / White</option><option value=\"b-5\">XL / Black</option></select><span class=\"shopify-section [&amp;_.badge]:rounded-full! [&amp;_.badge]:bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]! [&amp;_.badge]:px-2! [&amp;_.badge]:py-[0.1875rem]! [&amp;_.badge]:text-xs! [&amp;_.badge]:leading-[1.5]! [&amp;_.badge]:font-semibold! [&amp;_.badge]:tracking-[0.01em]! [&amp;_.badge]:text-(--primary)! w-auto! flex-none text-base font-medium tabular-nums\"><div class=\"price price--on-sale\"><span class=\"price__current\">₹499</span><span class=\"price__compare\"><s>₹799</s></span><span class=\"badge badge--sale price__badge\">−38%</span></div></span></li></ul></div>"
+ },
+ {
+  "name": "pre-order off: sold-out variants are gone, all sold out drops the item",
+  "products": [
+   {
+    "id": "00000000-0000-4000-8000-000000000003",
+    "title": "Grip <tape> & co",
+    "soldHere": true,
+    "launchAt": null,
+    "preorderEnabled": false,
+    "preorderLimit": null,
+    "preorderOwn": [],
+    "preorderButtonLabel": "Pre-order",
+    "campaign": null,
+    "variants": [
+     {
+      "id": "c-1",
+      "title": "Small",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 0,
+      "reserved": 0,
+      "trackInventory": true,
+      "preorderOverride": null
+     },
+     {
+      "id": "c-2",
+      "title": "Large",
+      "pricePaise": 59900,
+      "mrpPaise": 79900,
+      "onHand": 2,
+      "reserved": 0,
+      "trackInventory": true,
+      "preorderOverride": null
+     }
+    ]
+   },
+   {
+    "id": "00000000-0000-4000-8000-000000000004",
+    "title": "Dot skates",
+    "soldHere": true,
+    "launchAt": null,
+    "preorderEnabled": false,
+    "preorderLimit": null,
+    "preorderOwn": [],
+    "preorderButtonLabel": "Pre-order",
+    "campaign": null,
+    "variants": [
+     {
+      "id": "d-1",
+      "title": "Default Title",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 0,
+      "reserved": 0,
+      "trackInventory": true,
+      "preorderOverride": null
+     }
+    ]
+   }
+  ],
+  "purchasable": [
+   [
+    false,
+    true
+   ],
+   [
+    false
+   ]
+  ],
+  "kept": [
+   "00000000-0000-4000-8000-000000000003"
+  ],
+  "html": "<div class=\"overflow-hidden rounded-[calc(var(--radius)*1.5)] border border-solid border-(--border) bg-(--muted) text-(--foreground) shadow-[0_0.0625rem_0.125rem_rgb(10_10_10/0.04),0_0.75rem_2rem_-0.75rem_rgb(10_10_10/0.12)]\"><p class=\"m-0! border-b border-solid border-(--border) bg-[color-mix(in_srgb,var(--border)_26%,var(--background))] px-4! py-3! text-xs! leading-normal! tracking-[0.06em]! text-(--muted-foreground)! uppercase!\">Complete your setup</p><ul class=\"m-0! flex list-none! flex-col p-0!\"><li class=\"m-0! flex items-center gap-3 px-4! py-3! not-first:border-t not-first:border-solid not-first:border-(--border) hover:bg-[color-mix(in_srgb,var(--border)_20%,var(--background))] has-[input:checked]:bg-[color-mix(in_srgb,var(--primary)_8%,var(--background))] has-[input:checked]:shadow-[inset_0.125rem_0_0_var(--primary)] motion-safe:transition-[background-color] motion-safe:duration-200 max-[29.9375rem]:flex-wrap\"><label class=\"flex min-w-0 flex-auto cursor-pointer items-center gap-3\" for=\"_R_6_\"><input id=\"_R_6_\" type=\"checkbox\" class=\"m-0! size-[1.125rem]! flex-none cursor-pointer accent-(--primary)\"/><span class=\"line-clamp-2 text-sm leading-[1.35]\">Grip &lt;tape&gt; &amp; co</span></label><select class=\"h-auto! max-w-[40%] flex-none rounded-[calc(var(--radius)*0.5)]! border! border-solid! border-(--border)! bg-(--background)! px-2! py-1! text-[0.8125rem]! text-(--foreground)! max-[29.9375rem]:order-3 max-[29.9375rem]:max-w-full max-[29.9375rem]:min-w-0 max-[29.9375rem]:flex-[1_1_100%]\" aria-label=\"Grip &lt;tape&gt; &amp; co\"><option value=\"c-1\" disabled=\"\">Small (Sold out)</option><option value=\"c-2\" selected=\"\">Large</option></select><span class=\"shopify-section [&amp;_.badge]:rounded-full! [&amp;_.badge]:bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]! [&amp;_.badge]:px-2! [&amp;_.badge]:py-[0.1875rem]! [&amp;_.badge]:text-xs! [&amp;_.badge]:leading-[1.5]! [&amp;_.badge]:font-semibold! [&amp;_.badge]:tracking-[0.01em]! [&amp;_.badge]:text-(--primary)! w-auto! flex-none text-base font-medium tabular-nums\"><div class=\"price price--on-sale\"><span class=\"price__current\">₹599</span><span class=\"price__compare\"><s>₹799</s></span><span class=\"badge badge--sale price__badge\">−25%</span></div></span></li></ul></div>"
+ },
+ {
+  "name": "campaign on the online store turns pre-order on; its limit, or the product keeps its own",
+  "products": [
+   {
+    "id": "00000000-0000-4000-8000-000000000005",
+    "title": "Campaign skates",
+    "soldHere": true,
+    "launchAt": null,
+    "preorderEnabled": false,
+    "preorderLimit": null,
+    "preorderOwn": [],
+    "preorderButtonLabel": "Pre-order",
+    "campaign": {
+     "id": "c1",
+     "name": "Drop",
+     "shipDate": null,
+     "shipsInDays": 21,
+     "paymentMode": "full",
+     "depositPaise": null,
+     "depositPercent": null,
+     "discountType": "none",
+     "discountValue": null,
+     "marketIds": [],
+     "locationIds": [],
+     "mixedCart": "together",
+     "soldOutInCart": "preorder",
+     "design": {},
+     "status": "active",
+     "channels": [
+      "online_store"
+     ],
+     "limit": 2,
+     "content": {
+      "buttonText": "Reserve"
+     }
+    },
+    "variants": [
+     {
+      "id": "e-1",
+      "title": "White",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 0,
+      "reserved": 1,
+      "trackInventory": true,
+      "preorderOverride": null
+     },
+     {
+      "id": "e-2",
+      "title": "Black",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 0,
+      "reserved": 2,
+      "trackInventory": true,
+      "preorderOverride": null
+     }
+    ]
+   },
+   {
+    "id": "00000000-0000-4000-8000-000000000006",
+    "title": "Campaign sleeve (own limit)",
+    "soldHere": true,
+    "launchAt": null,
+    "preorderEnabled": false,
+    "preorderLimit": 5,
+    "preorderOwn": [
+     "limit"
+    ],
+    "preorderButtonLabel": "Pre-order",
+    "campaign": {
+     "id": "c1",
+     "name": "Drop",
+     "shipDate": null,
+     "shipsInDays": 21,
+     "paymentMode": "full",
+     "depositPaise": null,
+     "depositPercent": null,
+     "discountType": "none",
+     "discountValue": null,
+     "marketIds": [
+      "m-jp"
+     ],
+     "locationIds": [],
+     "mixedCart": "together",
+     "soldOutInCart": "preorder",
+     "design": {},
+     "status": "active",
+     "channels": [
+      "online_store",
+      "social"
+     ],
+     "limit": 1,
+     "content": {}
+    },
+    "variants": [
+     {
+      "id": "f-1",
+      "title": "Default Title",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 0,
+      "reserved": 3,
+      "trackInventory": true,
+      "preorderOverride": null
+     }
+    ]
+   }
+  ],
+  "purchasable": [
+   [
+    true,
+    false
+   ],
+   [
+    true
+   ]
+  ],
+  "kept": [
+   "00000000-0000-4000-8000-000000000005",
+   "00000000-0000-4000-8000-000000000006"
+  ],
+  "html": "<div class=\"overflow-hidden rounded-[calc(var(--radius)*1.5)] border border-solid border-(--border) bg-(--muted) text-(--foreground) shadow-[0_0.0625rem_0.125rem_rgb(10_10_10/0.04),0_0.75rem_2rem_-0.75rem_rgb(10_10_10/0.12)]\"><p class=\"m-0! border-b border-solid border-(--border) bg-[color-mix(in_srgb,var(--border)_26%,var(--background))] px-4! py-3! text-xs! leading-normal! tracking-[0.06em]! text-(--muted-foreground)! uppercase!\">Complete your setup</p><ul class=\"m-0! flex list-none! flex-col p-0!\"><li class=\"m-0! flex items-center gap-3 px-4! py-3! not-first:border-t not-first:border-solid not-first:border-(--border) hover:bg-[color-mix(in_srgb,var(--border)_20%,var(--background))] has-[input:checked]:bg-[color-mix(in_srgb,var(--primary)_8%,var(--background))] has-[input:checked]:shadow-[inset_0.125rem_0_0_var(--primary)] motion-safe:transition-[background-color] motion-safe:duration-200 max-[29.9375rem]:flex-wrap\"><label class=\"flex min-w-0 flex-auto cursor-pointer items-center gap-3\" for=\"_R_6_\"><input id=\"_R_6_\" type=\"checkbox\" class=\"m-0! size-[1.125rem]! flex-none cursor-pointer accent-(--primary)\"/><span class=\"line-clamp-2 text-sm leading-[1.35]\">Campaign skates</span></label><select class=\"h-auto! max-w-[40%] flex-none rounded-[calc(var(--radius)*0.5)]! border! border-solid! border-(--border)! bg-(--background)! px-2! py-1! text-[0.8125rem]! text-(--foreground)! max-[29.9375rem]:order-3 max-[29.9375rem]:max-w-full max-[29.9375rem]:min-w-0 max-[29.9375rem]:flex-[1_1_100%]\" aria-label=\"Campaign skates\"><option value=\"e-1\" selected=\"\">White</option><option value=\"e-2\" disabled=\"\">Black (Sold out)</option></select><span class=\"shopify-section [&amp;_.badge]:rounded-full! [&amp;_.badge]:bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]! [&amp;_.badge]:px-2! [&amp;_.badge]:py-[0.1875rem]! [&amp;_.badge]:text-xs! [&amp;_.badge]:leading-[1.5]! [&amp;_.badge]:font-semibold! [&amp;_.badge]:tracking-[0.01em]! [&amp;_.badge]:text-(--primary)! w-auto! flex-none text-base font-medium tabular-nums\"><div class=\"price price--on-sale\"><span class=\"price__current\">₹499</span><span class=\"price__compare\"><s>₹799</s></span><span class=\"badge badge--sale price__badge\">−38%</span></div></span></li><li class=\"m-0! flex items-center gap-3 px-4! py-3! not-first:border-t not-first:border-solid not-first:border-(--border) hover:bg-[color-mix(in_srgb,var(--border)_20%,var(--background))] has-[input:checked]:bg-[color-mix(in_srgb,var(--primary)_8%,var(--background))] has-[input:checked]:shadow-[inset_0.125rem_0_0_var(--primary)] motion-safe:transition-[background-color] motion-safe:duration-200 max-[29.9375rem]:flex-wrap\"><label class=\"flex min-w-0 flex-auto cursor-pointer items-center gap-3\" for=\"_R_a_\"><input id=\"_R_a_\" type=\"checkbox\" class=\"m-0! size-[1.125rem]! flex-none cursor-pointer accent-(--primary)\"/><span class=\"line-clamp-2 text-sm leading-[1.35]\">Campaign sleeve (own limit)</span></label><span class=\"shopify-section [&amp;_.badge]:rounded-full! [&amp;_.badge]:bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]! [&amp;_.badge]:px-2! [&amp;_.badge]:py-[0.1875rem]! [&amp;_.badge]:text-xs! [&amp;_.badge]:leading-[1.5]! [&amp;_.badge]:font-semibold! [&amp;_.badge]:tracking-[0.01em]! [&amp;_.badge]:text-(--primary)! w-auto! flex-none text-base font-medium tabular-nums\"><div class=\"price price--on-sale\"><span class=\"price__current\">₹499</span><span class=\"price__compare\"><s>₹799</s></span><span class=\"badge badge--sale price__badge\">−38%</span></div></span></li></ul></div>"
+ },
+ {
+  "name": "paused campaign, campaign on another channel, product switch off",
+  "products": [
+   {
+    "id": "00000000-0000-4000-8000-000000000007",
+    "title": "Paused drop",
+    "soldHere": true,
+    "launchAt": null,
+    "preorderEnabled": false,
+    "preorderLimit": null,
+    "preorderOwn": [],
+    "preorderButtonLabel": "Pre-order",
+    "campaign": {
+     "id": "c1",
+     "name": "Drop",
+     "shipDate": null,
+     "shipsInDays": 21,
+     "paymentMode": "full",
+     "depositPaise": null,
+     "depositPercent": null,
+     "discountType": "none",
+     "discountValue": null,
+     "marketIds": [],
+     "locationIds": [],
+     "mixedCart": "together",
+     "soldOutInCart": "preorder",
+     "design": {},
+     "status": "paused",
+     "channels": [
+      "online_store"
+     ],
+     "limit": null,
+     "content": {}
+    },
+    "variants": [
+     {
+      "id": "g-1",
+      "title": "Default Title",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 0,
+      "reserved": 0,
+      "trackInventory": true,
+      "preorderOverride": null
+     }
+    ]
+   },
+   {
+    "id": "00000000-0000-4000-8000-000000000008",
+    "title": "Social-only drop",
+    "soldHere": true,
+    "launchAt": null,
+    "preorderEnabled": false,
+    "preorderLimit": null,
+    "preorderOwn": [],
+    "preorderButtonLabel": "Pre-order",
+    "campaign": {
+     "id": "c1",
+     "name": "Drop",
+     "shipDate": null,
+     "shipsInDays": 21,
+     "paymentMode": "full",
+     "depositPaise": null,
+     "depositPercent": null,
+     "discountType": "none",
+     "discountValue": null,
+     "marketIds": [],
+     "locationIds": [],
+     "mixedCart": "together",
+     "soldOutInCart": "preorder",
+     "design": {},
+     "status": "active",
+     "channels": [
+      "social"
+     ],
+     "limit": null,
+     "content": {}
+    },
+    "variants": [
+     {
+      "id": "h-1",
+      "title": "Default Title",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 0,
+      "reserved": 0,
+      "trackInventory": true,
+      "preorderOverride": null
+     },
+     {
+      "id": "h-2",
+      "title": "Two",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 3,
+      "reserved": 0,
+      "trackInventory": true,
+      "preorderOverride": null
+     }
+    ]
+   }
+  ],
+  "purchasable": [
+   [
+    false
+   ],
+   [
+    false,
+    true
+   ]
+  ],
+  "kept": [
+   "00000000-0000-4000-8000-000000000008"
+  ],
+  "html": "<div class=\"overflow-hidden rounded-[calc(var(--radius)*1.5)] border border-solid border-(--border) bg-(--muted) text-(--foreground) shadow-[0_0.0625rem_0.125rem_rgb(10_10_10/0.04),0_0.75rem_2rem_-0.75rem_rgb(10_10_10/0.12)]\"><p class=\"m-0! border-b border-solid border-(--border) bg-[color-mix(in_srgb,var(--border)_26%,var(--background))] px-4! py-3! text-xs! leading-normal! tracking-[0.06em]! text-(--muted-foreground)! uppercase!\">Complete your setup</p><ul class=\"m-0! flex list-none! flex-col p-0!\"><li class=\"m-0! flex items-center gap-3 px-4! py-3! not-first:border-t not-first:border-solid not-first:border-(--border) hover:bg-[color-mix(in_srgb,var(--border)_20%,var(--background))] has-[input:checked]:bg-[color-mix(in_srgb,var(--primary)_8%,var(--background))] has-[input:checked]:shadow-[inset_0.125rem_0_0_var(--primary)] motion-safe:transition-[background-color] motion-safe:duration-200 max-[29.9375rem]:flex-wrap\"><label class=\"flex min-w-0 flex-auto cursor-pointer items-center gap-3\" for=\"_R_6_\"><input id=\"_R_6_\" type=\"checkbox\" class=\"m-0! size-[1.125rem]! flex-none cursor-pointer accent-(--primary)\"/><span class=\"line-clamp-2 text-sm leading-[1.35]\">Social-only drop</span></label><select class=\"h-auto! max-w-[40%] flex-none rounded-[calc(var(--radius)*0.5)]! border! border-solid! border-(--border)! bg-(--background)! px-2! py-1! text-[0.8125rem]! text-(--foreground)! max-[29.9375rem]:order-3 max-[29.9375rem]:max-w-full max-[29.9375rem]:min-w-0 max-[29.9375rem]:flex-[1_1_100%]\" aria-label=\"Social-only drop\"><option value=\"h-1\" disabled=\"\">Default Title (Sold out)</option><option value=\"h-2\" selected=\"\">Two</option></select><span class=\"shopify-section [&amp;_.badge]:rounded-full! [&amp;_.badge]:bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]! [&amp;_.badge]:px-2! [&amp;_.badge]:py-[0.1875rem]! [&amp;_.badge]:text-xs! [&amp;_.badge]:leading-[1.5]! [&amp;_.badge]:font-semibold! [&amp;_.badge]:tracking-[0.01em]! [&amp;_.badge]:text-(--primary)! w-auto! flex-none text-base font-medium tabular-nums\"><div class=\"price price--on-sale\"><span class=\"price__current\">₹499</span><span class=\"price__compare\"><s>₹799</s></span><span class=\"badge badge--sale price__badge\">−38%</span></div></span></li></ul></div>"
+ },
+ {
+  "name": "not launched yet, not sold here, unpriced, untracked",
+  "products": [
+   {
+    "id": "00000000-0000-4000-8000-000000000009",
+    "title": "Coming soon pad",
+    "soldHere": true,
+    "launchAt": "2099-01-01T00:00:00.000Z",
+    "preorderEnabled": true,
+    "preorderLimit": null,
+    "preorderOwn": [],
+    "preorderButtonLabel": "Pre-order",
+    "campaign": null,
+    "variants": [
+     {
+      "id": "i-1",
+      "title": "Default Title",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 9,
+      "reserved": 0,
+      "trackInventory": true,
+      "preorderOverride": null
+     }
+    ]
+   },
+   {
+    "id": "00000000-0000-4000-8000-000000000010",
+    "title": "Other catalog",
+    "soldHere": false,
+    "launchAt": null,
+    "preorderEnabled": true,
+    "preorderLimit": null,
+    "preorderOwn": [],
+    "preorderButtonLabel": "Pre-order",
+    "campaign": null,
+    "variants": [
+     {
+      "id": "j-1",
+      "title": "Default Title",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": 9,
+      "reserved": 0,
+      "trackInventory": true,
+      "preorderOverride": null
+     }
+    ]
+   },
+   {
+    "id": "00000000-0000-4000-8000-000000000011",
+    "title": "Pre-order, one unpriced",
+    "soldHere": true,
+    "launchAt": null,
+    "preorderEnabled": true,
+    "preorderLimit": null,
+    "preorderOwn": [],
+    "preorderButtonLabel": "Pre-order",
+    "campaign": null,
+    "variants": [
+     {
+      "id": "k-1",
+      "title": "Unpriced",
+      "pricePaise": null,
+      "mrpPaise": null,
+      "onHand": 0,
+      "reserved": 0,
+      "trackInventory": true,
+      "preorderOverride": null
+     },
+     {
+      "id": "k-2",
+      "title": "Priced",
+      "pricePaise": 49900,
+      "mrpPaise": null,
+      "onHand": 0,
+      "reserved": 0,
+      "trackInventory": true,
+      "preorderOverride": null
+     }
+    ]
+   },
+   {
+    "id": "00000000-0000-4000-8000-000000000012",
+    "title": "Untracked",
+    "soldHere": true,
+    "launchAt": null,
+    "preorderEnabled": false,
+    "preorderLimit": null,
+    "preorderOwn": [],
+    "preorderButtonLabel": "Pre-order",
+    "campaign": null,
+    "variants": [
+     {
+      "id": "l-1",
+      "title": "Default Title",
+      "pricePaise": 49900,
+      "mrpPaise": 79900,
+      "onHand": null,
+      "reserved": null,
+      "trackInventory": false,
+      "preorderOverride": null
+     }
+    ]
+   }
+  ],
+  "purchasable": [
+   [
+    false
+   ],
+   [
+    false
+   ],
+   [
+    false,
+    true
+   ],
+   [
+    true
+   ]
+  ],
+  "kept": [
+   "00000000-0000-4000-8000-000000000011",
+   "00000000-0000-4000-8000-000000000012"
+  ],
+  "html": "<div class=\"overflow-hidden rounded-[calc(var(--radius)*1.5)] border border-solid border-(--border) bg-(--muted) text-(--foreground) shadow-[0_0.0625rem_0.125rem_rgb(10_10_10/0.04),0_0.75rem_2rem_-0.75rem_rgb(10_10_10/0.12)]\"><p class=\"m-0! border-b border-solid border-(--border) bg-[color-mix(in_srgb,var(--border)_26%,var(--background))] px-4! py-3! text-xs! leading-normal! tracking-[0.06em]! text-(--muted-foreground)! uppercase!\">Complete your setup</p><ul class=\"m-0! flex list-none! flex-col p-0!\"><li class=\"m-0! flex items-center gap-3 px-4! py-3! not-first:border-t not-first:border-solid not-first:border-(--border) hover:bg-[color-mix(in_srgb,var(--border)_20%,var(--background))] has-[input:checked]:bg-[color-mix(in_srgb,var(--primary)_8%,var(--background))] has-[input:checked]:shadow-[inset_0.125rem_0_0_var(--primary)] motion-safe:transition-[background-color] motion-safe:duration-200 max-[29.9375rem]:flex-wrap\"><label class=\"flex min-w-0 flex-auto cursor-pointer items-center gap-3\" for=\"_R_6_\"><input id=\"_R_6_\" type=\"checkbox\" class=\"m-0! size-[1.125rem]! flex-none cursor-pointer accent-(--primary)\"/><span class=\"line-clamp-2 text-sm leading-[1.35]\">Pre-order, one unpriced</span></label><select class=\"h-auto! max-w-[40%] flex-none rounded-[calc(var(--radius)*0.5)]! border! border-solid! border-(--border)! bg-(--background)! px-2! py-1! text-[0.8125rem]! text-(--foreground)! max-[29.9375rem]:order-3 max-[29.9375rem]:max-w-full max-[29.9375rem]:min-w-0 max-[29.9375rem]:flex-[1_1_100%]\" aria-label=\"Pre-order, one unpriced\"><option value=\"k-1\" disabled=\"\">Unpriced (Sold out)</option><option value=\"k-2\" selected=\"\">Priced</option></select><span class=\"shopify-section [&amp;_.badge]:rounded-full! [&amp;_.badge]:bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]! [&amp;_.badge]:px-2! [&amp;_.badge]:py-[0.1875rem]! [&amp;_.badge]:text-xs! [&amp;_.badge]:leading-[1.5]! [&amp;_.badge]:font-semibold! [&amp;_.badge]:tracking-[0.01em]! [&amp;_.badge]:text-(--primary)! w-auto! flex-none text-base font-medium tabular-nums\"><div class=\"price\"><span class=\"price__current\">₹499</span></div></span></li><li class=\"m-0! flex items-center gap-3 px-4! py-3! not-first:border-t not-first:border-solid not-first:border-(--border) hover:bg-[color-mix(in_srgb,var(--border)_20%,var(--background))] has-[input:checked]:bg-[color-mix(in_srgb,var(--primary)_8%,var(--background))] has-[input:checked]:shadow-[inset_0.125rem_0_0_var(--primary)] motion-safe:transition-[background-color] motion-safe:duration-200 max-[29.9375rem]:flex-wrap\"><label class=\"flex min-w-0 flex-auto cursor-pointer items-center gap-3\" for=\"_R_a_\"><input id=\"_R_a_\" type=\"checkbox\" class=\"m-0! size-[1.125rem]! flex-none cursor-pointer accent-(--primary)\"/><span class=\"line-clamp-2 text-sm leading-[1.35]\">Untracked</span></label><span class=\"shopify-section [&amp;_.badge]:rounded-full! [&amp;_.badge]:bg-[color-mix(in_srgb,var(--primary)_14%,transparent)]! [&amp;_.badge]:px-2! [&amp;_.badge]:py-[0.1875rem]! [&amp;_.badge]:text-xs! [&amp;_.badge]:leading-[1.5]! [&amp;_.badge]:font-semibold! [&amp;_.badge]:tracking-[0.01em]! [&amp;_.badge]:text-(--primary)! w-auto! flex-none text-base font-medium tabular-nums\"><div class=\"price price--on-sale\"><span class=\"price__current\">₹499</span><span class=\"price__compare\"><s>₹799</s></span><span class=\"badge badge--sale price__badge\">−38%</span></div></span></li></ul></div>"
+ }
+]

@@ -1222,7 +1222,8 @@ async fn render_in(
         };
         let mut chrome = blocks::chrome::Chrome::load(tx, base, &groups[2].items).await?;
         if let Some(p) = buy_box.as_ref() {
-            chrome.load_product(tx, p, &groups[0].items).await?;
+            let me = shopper.as_ref().map(|s| main_product::reviews_widget::Shopper { id: s.id, email: s.email.as_deref(), name: s.name.as_deref() });
+            chrome.load_product(tx, p, &groups[0].items, me.as_ref()).await?;
         }
         let view = blocks_listing.as_ref().map(|l| &l.view).or(blocks_search.as_ref());
         // The content page blocks' data: the route's page, blog or blog post (`pageView`,

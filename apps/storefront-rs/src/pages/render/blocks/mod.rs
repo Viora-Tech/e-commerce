@@ -58,6 +58,7 @@ pub mod product_breaks;
 pub mod product_emi;
 pub mod product_kit;
 pub mod product_parts;
+pub mod product_reviews;
 pub mod product_script;
 #[cfg(test)]
 mod scan_tests;

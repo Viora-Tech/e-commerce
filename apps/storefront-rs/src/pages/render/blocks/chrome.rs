@@ -50,9 +50,16 @@ impl Chrome {
 
 impl Chrome {
     /// A product page: what its blocks read beyond the buy box data.
-    pub async fn load_product(&mut self, tx: &Tx<'_>, product: &crate::pages::render::main_product::load::Loaded, template: &[Json]) -> Result<(), AnyErr> {
+    /// `shopper`: the signed-in customer, for the Reviews block's write state.
+    pub async fn load_product(
+        &mut self,
+        tx: &Tx<'_>,
+        product: &crate::pages::render::main_product::load::Loaded,
+        template: &[Json],
+        shopper: Option<&crate::pages::render::main_product::reviews_widget::Shopper<'_>>,
+    ) -> Result<(), AnyErr> {
         self.product = super::product::load(tx, &self.base, product, template).await?;
-        self.below = super::product_below::load(tx, &self.base, product, template).await?;
+        self.below = super::product_below::load(tx, &self.base, product, template, shopper).await?;
         Ok(())
     }
 }
