@@ -19,19 +19,19 @@ const COPY =
   'copy for one admin area (data/<feature>.ts, mirrored in data/hi) — split by screen when it next changes'
 
 const ALLOWLIST: Record<string, { lines: number; reason: string }> = {
-  'apps/admin/src/data/affiliates.ts': { lines: 502, reason: COPY },
+  'apps/admin-spa/src/shared/data/affiliates.ts': { lines: 502, reason: COPY },
   'packages/core/src/theme-import/engine.ts': { lines: 525, reason: SPLIT },
   'packages/core/src/theme-import/render.ts': { lines: 502, reason: SPLIT },
-  'apps/admin/src/data/customers.ts': { lines: 508, reason: COPY },
+  'apps/admin-spa/src/shared/data/customers.ts': { lines: 508, reason: COPY },
   'packages/api/src/services/create-shipment.service.ts': { lines: 509, reason: SPLIT },
   'packages/api/src/services/customer.service.ts': { lines: 595, reason: SPLIT },
   'packages/core/src/theme-import/drops.ts': { lines: 544, reason: SPLIT },
-  'apps/admin/src/data/automations.ts': { lines: 675, reason: COPY },
+  'apps/admin-spa/src/shared/data/automations.ts': { lines: 675, reason: COPY },
   'packages/core/src/outbox/types.ts': { lines: 583, reason: SPLIT },
-  'apps/admin/src/data/hi/automations.ts': { lines: 655, reason: COPY },
+  'apps/admin-spa/src/shared/data/hi/automations.ts': { lines: 655, reason: COPY },
   'packages/api/src/services/marketing-overview.service.ts': { lines: 503, reason: SPLIT },
-  'apps/admin/src/data/customize.ts': { lines: 556, reason: COPY },
-  'apps/admin/src/data/settings-search.ts': {
+  'apps/admin-spa/src/shared/data/customize.ts': { lines: 556, reason: COPY },
+  'apps/admin-spa/src/shared/data/settings-search.ts': {
     lines: 505,
     reason:
       'the settings search index, one entry per settings page and field — split by settings group when it next changes',

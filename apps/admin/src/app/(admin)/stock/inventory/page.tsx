@@ -2,7 +2,7 @@ import { siteConfig } from '@commerce/config/site'
 import type { Metadata } from 'next'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
-import InventoryPage from './inventory-page'
+import InventoryPage from '@/app/(admin)/stock/inventory/inventory-page'
 
 export const metadata: Metadata = { title: 'Inventory' }
 

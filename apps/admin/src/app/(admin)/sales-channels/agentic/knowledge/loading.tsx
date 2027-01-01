@@ -1,6 +1,2 @@
-import DetailPageSkeleton from '@/components/layout/detail-page-skeleton'
-
-/** Knowledge base: fact groups, and the status and policies on the side. */
-export default function Loading() {
-  return <DetailPageSkeleton frame="columns" actions={1} main={2} side={2} />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/sales-channels/agentic/knowledge/loading'

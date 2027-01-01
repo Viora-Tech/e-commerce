@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { PURCHASE_ORDER_STATUSES } from '@/data/inventory'
 import { appRouter, call, serverContext } from '@/lib/api'
 import { parseListQuery, type SearchParams } from '@/lib/list-query'
-import PurchaseOrdersPage from './purchase-orders-page'
+import PurchaseOrdersPage from '@/app/(admin)/stock/purchase-orders/purchase-orders-page'
 
 export const metadata: Metadata = { title: 'Purchase orders' }
 

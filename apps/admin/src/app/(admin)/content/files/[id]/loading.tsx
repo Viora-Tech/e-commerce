@@ -1,6 +1,2 @@
-import DetailPageSkeleton from '@/components/layout/detail-page-skeleton'
-
-/* Previous, next, Download, Edit image and More; preview and link; details, alt text and used in. */
-export default function Loading() {
-  return <DetailPageSkeleton actions={5} main={2} side={3} />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/content/files/[id]/loading'

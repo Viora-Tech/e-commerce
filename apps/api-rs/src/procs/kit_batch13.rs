@@ -763,16 +763,14 @@ pub async fn staff_members(ctx: &Ctx<'_>, _i: In) -> R<V> {
     if keys.windows(2).any(|w| w[0] == w[1]) {
         return Err(hand_back("two members joined at the same time (TS order is not fixed)"));
     }
-    // getFullOrganization: members (up to its default limit of 100) with their user.
+    // `organizationDirectory` (TS reads the auth tables since 1 Jan 2027): every member with
+    // their user.
     let dir = query_c(
         ctx,
-        r#"select m.user_id, u.name, u.email, u.image from member m join "user" u on u.id = m.user_id where m.organization_id = $1 limit 101"#,
+        r#"select m.user_id, u.name, u.email, u.image from member m join "user" u on u.id = m.user_id where m.organization_id = $1"#,
         &[&m.organization_id],
     )
     .await?;
-    if dir.len() > 100 {
-        return Err(hand_back("over 100 organisation members (better-auth's page)"));
-    }
     let by: HashMap<String, (Option<String>, Option<String>, Option<String>)> = dir.iter().map(|r| (r.get(0), (r.get(1), r.get(2), r.get(3)))).collect();
     Ok(V::A(
         rows.iter()

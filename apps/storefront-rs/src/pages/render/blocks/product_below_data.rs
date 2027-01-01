@@ -191,22 +191,24 @@ pub(super) async fn collection_cards_up_to(tx: &Tx<'_>, handle: &str, limit: i64
 }
 
 /// `getProductByHandle` as the Accessories loader reads it, or None when the product is not
-/// there. Err when its variants sell on pre-order (their `purchasable` is not ported here).
+/// there. Each variant's `purchasable` is the product page's: sold here, priced, out, and in stock
+/// or selling on pre-order (`purchasableFor` over the product's pre-order switch, its campaign from
+/// `storefrontCampaigns` and the variant's override).
 async fn add_on(tx: &Tx<'_>, handle: &str) -> Result<Result<Option<AddOn>, &'static str>, AnyErr> {
     let sql = format!(
-        "select p.id, p.title, p.launch_at, p.preorder_enabled, p.preorder_campaign_id, {} from product p where p.handle = $1 and p.status = 'active'",
+        "select p.id, p.title, p.launch_at, p.preorder_enabled, p.preorder_campaign_id, {}, p.preorder_limit, p.preorder_own, p.preorder_button_label \
+         from product p where p.handle = $1 and p.status = 'active'",
         sold_in_catalog("p.id")
     );
     let rows = tx.query(&sql, &[&handle]).await?;
     let Some(p) = rows.first() else { return Ok(Ok(None)) };
     let id: Uuid = p.get(0);
     let launch_at: Option<chrono::DateTime<chrono::Utc>> = p.get(2);
-    let pre_enabled: bool = p.get(3);
-    let campaign: Option<Uuid> = p.get(4);
     let sold_here: bool = p.get(5);
-    if pre_enabled || campaign.is_some() {
-        return Ok(Err("blocks:KitAddOns:preorder"));
-    }
+    let own = card_data::Own { enabled: p.get(3), limit: p.get::<_, Option<i32>>(6).map(i64::from), keeps: p.get(7), button: p.get(8) };
+    let campaign_id: Option<Uuid> = p.get(4);
+    let campaigns = card_data::storefront_campaigns(tx, campaign_id.as_slice()).await?;
+    let campaign = campaign_id.and_then(|c| campaigns.get(&c));
     let launched = launch_at.is_none_or(|t| chrono::Utc::now() >= t);
     let vs = tx
         .query(
@@ -220,23 +222,16 @@ async fn add_on(tx: &Tx<'_>, handle: &str) -> Result<Result<Option<AddOn>, &'sta
         .await?;
     let mut variants = vec![];
     for r in &vs {
-        let over: Option<Json> = r.get(7);
-        if over.as_ref().is_some_and(|o| !o.is_null()) {
-            return Ok(Err("blocks:KitAddOns:preorder"));
-        }
-        let track: bool = r.get(6);
-        let on_hand = r.get::<_, Option<i32>>(4).map(i64::from).unwrap_or(0);
-        let reserved = r.get::<_, Option<i32>>(5).map(i64::from).unwrap_or(0);
-        let available = if track { (on_hand - reserved).max(0) } else { 999 };
-        let price: Option<i64> = r.get::<_, Option<i32>>(2).map(i64::from);
-        variants.push(AddOnVariant {
+        let stock = card_data::Variant {
             id: r.get::<_, Uuid>(0).to_string(),
-            title: r.get(1),
-            price_paise: price,
-            mrp_paise: r.get::<_, Option<i32>>(3).map(i64::from),
-            // `purchasableFor` without pre-order: sold here, priced, out, in stock.
-            purchasable: sold_here && price.is_some() && launched && available > 0,
-        });
+            price: r.get::<_, Option<i32>>(2).map(i64::from),
+            mrp: r.get::<_, Option<i32>>(3).map(i64::from),
+            on_hand: r.get::<_, Option<i32>>(4).map(i64::from),
+            reserved: r.get::<_, Option<i32>>(5).map(i64::from),
+            track: r.get(6),
+            over: r.get(7),
+        };
+        variants.push(add_on_variant(&own, campaign, &stock, r.get(1), sold_here, launched));
     }
     let media = tx
         .query(
@@ -263,6 +258,18 @@ async fn add_on(tx: &Tx<'_>, handle: &str) -> Result<Result<Option<AddOn>, &'sta
         break;
     }
     Ok(Ok(Some(AddOn { id: id.to_string(), title: p.get(1), image, variants })))
+}
+
+/// One accessory variant as the loader gives it: `purchasable` is
+/// `soldHere && pricePaise != null && purchasableFor(p, v, launched, campaign)`.
+pub(super) fn add_on_variant(own: &card_data::Own, campaign: Option<&card_data::Campaign>, v: &card_data::Variant, title: String, sold_here: bool, launched: bool) -> AddOnVariant {
+    AddOnVariant {
+        id: v.id.clone(),
+        title,
+        price_paise: v.price,
+        mrp_paise: v.mrp,
+        purchasable: sold_here && v.price.is_some() && card_data::purchasable(own, campaign, v, launched),
+    }
 }
 
 /// `accessoriesFor`: the accessories to tick, best first, with their variants.

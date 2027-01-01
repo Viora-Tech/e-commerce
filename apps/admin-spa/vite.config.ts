@@ -5,66 +5,47 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 
 /**
- * The admin as a static single-page app. Pages and components are imported straight from
- * apps/admin/src (`@/...`), so one copy of each screen serves both admins while they run side
- * by side. Next-only modules are swapped for small adapters (src/adapters, one file each).
+ * The admin as a static single-page app. Pages and components live in src/shared (`@/...`), and
+ * the Next admin imports the same files, so one copy of each screen serves both admins while they
+ * run side by side. Next-only modules are swapped for small adapters (src/adapters, one file each).
  * The API stays where it is: /api/* (oRPC at /api/rpc, Better Auth at /api/auth) goes to the
  * admin server in dev, and to whatever serves the API in production (TS today, api-rs later).
  */
 const here = import.meta.dirname
-const admin = path.resolve(here, '../admin/src')
+const shared = path.resolve(here, 'src/shared')
 const adapter = (name: string) => path.resolve(here, 'src/adapters', name)
 // Where /api/* is answered: today's admin on 3200 unless ADMIN_API_URL points elsewhere.
 const apiTarget = process.env.ADMIN_API_URL ?? 'http://localhost:3200'
 
 /**
- * Server-only admin modules the Next server pages read through, swapped for browser versions
- * (src/adapters/server) wherever they are imported from, `@/lib/...` or a relative path. This is
- * what lets a Next server page run in a route loader (src/lib/server-page.ts).
+ * Server-only admin modules a few of this app's own route files read (the member's language, the
+ * shop's address), swapped for browser versions (src/adapters/server). Shared screens import none
+ * of them (src/shared/lib/spa-shared.test.ts).
  */
 const serverSwaps: Record<string, string> = {
-  'lib/api.ts': 'server/api.ts',
-  'lib/auth.ts': 'server/auth.ts',
-  'lib/copy-server.ts': 'server/copy-server.ts',
-  'lib/store-guard.ts': 'server/store-guard.ts',
-  'lib/shell-data.ts': 'server/shell-data.ts',
-  'lib/storefront-origin.ts': 'server/storefront-origin.ts',
-  'lib/active-store-name.ts': 'server/active-store-name.ts',
-  'lib/platform-access.ts': 'server/platform-access.ts',
-  'app/oauth/authorize/actions.ts': 'server/oauth-consent-actions.ts',
+  'lib/copy-server': 'server/copy-server.ts',
+  'lib/storefront-origin': 'server/storefront-origin.ts',
+  'lib/active-store-name': 'server/active-store-name.ts',
+  // Not a server module: the router calls shared screens make (apps/admin/src/lib/navigation.ts
+  // re-exports next/navigation in the Next admin). Here they run on TanStack Router.
+  'lib/navigation': 'next-navigation.ts',
+  // Nor this: the picture wrapper shared screens use (next/image in the Next admin).
+  'components/layout/app-image': 'next-image.tsx',
 }
 
 /**
- * Wraps every async server component in apps/admin (not pages or layouts, which the route loader
- * calls itself) with `serverComponent` (src/lib/server-component.ts), so it renders once in the
- * browser instead of starting its reads again on every render.
+ * `@/...`: the swapped modules above, else the screens both admins share (src/shared; the Next
+ * admin reads them through its tsconfig `paths`). Same order as this app's tsconfig `paths`.
  */
-const asyncServerComponents: Plugin = {
-  name: 'admin-spa:async-server-components',
-  enforce: 'pre',
-  transform(code, id) {
-    if (!id.startsWith(admin.replaceAll('\\', '/')) && !id.startsWith(admin)) return null
-    if (!id.endsWith('.tsx') || /[\\/](page|layout)\.tsx$/.test(id)) return null
-    const match = code.match(/^export default async function ([A-Z]\w*)\(/m)
-    if (!match) return null
-    const name = match[1]
-    const body = code.replace(match[0], `async function ${name}__server(`)
-    return `${body}
-import { serverComponent as __serverComponent } from '@spa/lib/server-component'
-export default __serverComponent(${name}__server, ${JSON.stringify(path.relative(admin, id))})
-`
-  },
-}
-
-const swapServerModules: Plugin = {
-  name: 'admin-spa:swap-server-modules',
+const sharedAlias: Plugin = {
+  name: 'admin-spa:shared-alias',
   enforce: 'pre',
   async resolveId(source, importer, options) {
-    if (!importer || source.startsWith('\0')) return null
-    const resolved = await this.resolve(source, importer, { ...options, skipSelf: true })
-    if (!resolved) return null
-    const swap = serverSwaps[path.relative(admin, resolved.id).replaceAll('\\', '/')]
-    return swap ? adapter(swap) : null
+    if (!source.startsWith('@/')) return null
+    const rest = source.slice(2)
+    const swap = serverSwaps[rest.replace(/\.tsx?$/, '')]
+    if (swap) return adapter(swap)
+    return this.resolve(path.join(shared, rest), importer, { ...options, skipSelf: true })
   },
 }
 
@@ -110,23 +91,18 @@ export default defineConfig(({ mode }) => ({
         ],
       },
     }),
-    swapServerModules,
-    asyncServerComponents,
+    sharedAlias,
     react(),
   ],
   resolve: {
     alias: [
       { find: /^@spa\//, replacement: `${path.resolve(here, 'src')}/` },
-      { find: /^@\//, replacement: `${admin}/` },
-      // The admin's own copy (this app does not list @orpc/client itself).
-      { find: /^@orpc\/client$/, replacement: path.resolve(admin, '../node_modules/@orpc/client') },
       { find: /^@orpc\/server$/, replacement: adapter('server/orpc-server.ts') },
       { find: /^next\/cache$/, replacement: adapter('server/next-cache.ts') },
       { find: /^next\/headers$/, replacement: adapter('server/next-headers.ts') },
       { find: /^next\/navigation$/, replacement: adapter('next-navigation.ts') },
       { find: /^next\/link$/, replacement: adapter('next-link.tsx') },
       { find: /^next\/image$/, replacement: adapter('next-image.tsx') },
-      { find: /^next\/dynamic$/, replacement: adapter('next-dynamic.tsx') },
       { find: /^server-only$/, replacement: adapter('server-only.ts') },
       // Node built-ins some shared packages import at the top (see src/adapters/node).
       { find: /^node:(http|https|zlib|crypto)$/, replacement: `${adapter('node')}/$1.ts` },

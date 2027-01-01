@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import AdvancedPayments from './advanced-payments'
+import AdvancedPayments from '@/app/(admin)/settings/payments/advanced/advanced-payments'
 
 export const metadata: Metadata = { title: 'Advanced payments' }
 

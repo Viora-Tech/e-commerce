@@ -175,6 +175,8 @@ export type GuardedWorker = {
   concurrency: number
   pause(doNotWaitActive?: boolean): Promise<void>
   resume(): void
+  /** BullMQ's options; `autorun: false` is a queue worker-rs consumes (RUST_WORKER_JOBS). */
+  opts?: { autorun?: boolean | undefined } | undefined
 }
 
 type Watched = {
@@ -219,13 +221,19 @@ export function createMemoryGuard(opts: MemoryGuardOptions) {
   const sample = opts.sample ?? defaultSample
   const now = opts.now ?? Date.now
   const gc = opts.gc ?? defaultGc
-  const watched: Watched[] = opts.workers.map(([worker, label]) => ({
-    worker,
-    label,
-    priority: priorityOf(label),
-    base: worker.concurrency,
-    paused: false,
-  }))
+  // A worker made unstarted because worker-rs consumes its queue is left alone: BullMQ's
+  // `resume()` starts a worker that never ran, so resuming it after a slow spell would have this
+  // process consume the queue next to worker-rs.
+  const handedOver = (w: GuardedWorker) => w.opts?.autorun === false
+  const watched: Watched[] = opts.workers
+    .filter(([worker]) => !handedOver(worker))
+    .map(([worker, label]) => ({
+      worker,
+      label,
+      priority: priorityOf(label),
+      base: worker.concurrency,
+      paused: false,
+    }))
   let level: MemoryLevel = 'normal'
   let overExitSince: number | null = null
   let exiting = false

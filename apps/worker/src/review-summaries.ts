@@ -37,7 +37,7 @@ const STOPPED = {
  * reason is saved on the summary (the admin shows it; Refresh tries again) and the store stops
  * for this tick.
  */
-async function refreshStore(db: Db, storeId: string): Promise<number> {
+export async function refreshStore(db: Db, storeId: string): Promise<number> {
   const ready = await withStore(db, storeId, async (tx) => {
     const settings = await loadReviewsSettings(tx, storeId)
     if (!settings.aiSummary.enabled) return null

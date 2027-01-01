@@ -110,6 +110,44 @@ export async function findOrganizationInvitation(
   return rows[0] ?? null
 }
 
+/**
+ * The organization's people (what Better Auth's `getFullOrganization` listed as `members`, with
+ * their user), read straight from the auth tables in the store transaction. Better Auth's call
+ * needs the caller's session cookie, which an access token or MCP client never has (it threw
+ * and the call answered 500), so the Staff lists read the rows themselves for every caller.
+ */
+export async function organizationDirectory(tx: StoreTx, organizationId: string) {
+  return tx
+    .select({
+      id: authSchema.member.userId,
+      name: authSchema.user.name,
+      email: authSchema.user.email,
+      image: authSchema.user.image,
+    })
+    .from(authSchema.member)
+    .innerJoin(authSchema.user, eq(authSchema.user.id, authSchema.member.userId))
+    .where(eq(authSchema.member.organizationId, organizationId))
+}
+
+/** The organization's invitations, every status (Better Auth's `listInvitations`, no cookie). */
+export async function organizationInvitations(
+  tx: StoreTx,
+  organizationId: string,
+): Promise<AuthInvitation[]> {
+  return tx
+    .select({
+      id: authSchema.invitation.id,
+      email: authSchema.invitation.email,
+      status: authSchema.invitation.status,
+      organizationId: authSchema.invitation.organizationId,
+      inviterId: authSchema.invitation.inviterId,
+      expiresAt: authSchema.invitation.expiresAt,
+      createdAt: authSchema.invitation.createdAt,
+    })
+    .from(authSchema.invitation)
+    .where(eq(authSchema.invitation.organizationId, organizationId))
+}
+
 /** The store's own name, for the invitation email. */
 export async function storeNameOf(tx: StoreTx, storeId: string): Promise<string | null> {
   const [s] = await tx.select({ name: store.name }).from(store).where(eq(store.id, storeId))

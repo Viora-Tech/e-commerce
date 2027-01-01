@@ -173,7 +173,7 @@ pub async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>)
 fn parse(p: &Provider, raw: &str, headers: &HashMap<String, String>) -> Result<Value, AnyErr> {
     let thrown = |_| -> AnyErr { "adapter threw".into() };
     Ok(match &p.keys {
-        Keys::Razorpay { webhook_secret } => crate::actions::webhooks::razorpay(webhook_secret, raw, headers),
+        Keys::Razorpay { webhook_secret, .. } => crate::actions::webhooks::razorpay(webhook_secret, raw, headers),
         Keys::Velocity { webhook_secret } => crate::actions::webhooks::velocity(webhook_secret, raw, headers),
         Keys::Cashfree { secret_key } => gw::cashfree(secret_key, raw, headers, platform::now_ms() as f64).map_err(thrown)?,
         Keys::Decentro { webhook_secret, consumer_urn } => gw::decentro(webhook_secret.as_deref(), consumer_urn, raw, headers).map_err(thrown)?,

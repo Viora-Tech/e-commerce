@@ -116,7 +116,7 @@ const HELPER_OWNERS: Record<string, string[]> = {
   isUniqueViolation: ['packages/db/src/errors.ts'],
   msUntilLaunch: ['packages/core/src/preorder/launch.ts'],
   slugify: ['packages/core/src/catalog/slug.ts'],
-  initials: ['apps/admin/src/lib/initials.ts'],
+  initials: ['apps/admin-spa/src/shared/lib/initials.ts'],
   parseRupees: ['packages/money/src/format.ts'],
   toPaise: [],
   formatSigned: [],
@@ -130,7 +130,7 @@ const HELPER_OWNERS: Record<string, string[]> = {
   IST_MS: [],
   msUntil: ['packages/dates/src/index.ts'],
   formatCountdown: ['packages/dates/src/index.ts'],
-  readTestedFlag: ['apps/admin/src/components/apps/shared/provider-settings.ts'],
+  readTestedFlag: ['apps/admin-spa/src/shared/components/apps/shared/provider-settings.ts'],
 }
 
 /** `file: name` for every declaration of a `HELPER_OWNERS` name outside its owner. */
@@ -241,7 +241,12 @@ export function findPaletteClasses(sf: ts.SourceFile): number[] {
 /* ---------------------------------------------------------------- status-literals */
 
 /** UI roots that must take statuses from core, never restate or import them from the schema. */
-const UI_ROOTS = ['apps/admin/src', 'apps/storefront/src', 'packages/blocks/src']
+const UI_ROOTS = [
+  'apps/admin/src',
+  'apps/admin-spa/src/shared',
+  'apps/storefront/src',
+  'packages/blocks/src',
+]
 
 /**
  * Array/Set literals in UI code that restate one of core's status lists (same members, any
@@ -277,7 +282,11 @@ export async function statusLiteralSites(
 /* ---------------------------------------------------------------- server-only-guard */
 
 /** App `lib/` folders whose server modules must open with `import 'server-only'`. */
-const APP_LIB_ROOTS = ['apps/admin/src/lib', 'apps/storefront/src/lib']
+const APP_LIB_ROOTS = [
+  'apps/admin/src/lib',
+  'apps/admin-spa/src/shared/lib',
+  'apps/storefront/src/lib',
+]
 
 /**
  * App `lib/` modules that value-import a server-only package (or `@commerce/config`, which
@@ -443,14 +452,18 @@ function isHrefPosition(node: ts.Node): boolean {
 }
 
 /**
- * Hardcoded admin paths in `href`s and navigation calls under `apps/admin/src`, counted per
+ * Hardcoded admin paths in `href`s and navigation calls under `apps/admin/src` and the shared
+ * screens (`apps/admin-spa/src/shared`), counted per
  * file (`routes.ts` is the one home). Tests and `data/hi` (keys, not links) are skipped.
  */
 export async function hardcodedAdminHrefs(): Promise<Map<string, number>> {
   const counts = new Map<string, number>()
-  for (const file of await listFiles(['apps/admin/src'])) {
+  for (const file of await listFiles(['apps/admin/src', 'apps/admin-spa/src/shared'])) {
     const rel = toRel(file)
-    if (rel === 'apps/admin/src/lib/routes.ts' || rel.startsWith('apps/admin/src/data/hi/'))
+    if (
+      rel === 'apps/admin-spa/src/shared/lib/routes.ts' ||
+      rel.startsWith('apps/admin-spa/src/shared/data/hi/')
+    )
       continue
     const sf = loadSourceFile(file)
     let n = 0

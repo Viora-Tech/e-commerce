@@ -80,6 +80,14 @@ export {
   inboxSummaryContent,
   inboxSummaryInstructions,
 } from './inbox-assist'
+export {
+  ACTIVE_DISCOUNTS_HEADER,
+  ACTIVE_DISCOUNTS_RULE,
+  discountLine,
+  discountLines,
+  type InboxAiDiscount,
+  namesCode,
+} from './inbox-discounts'
 export type { ProductWriterInput } from './product-writer/prompt'
 export { productWriterContent, productWriterInstructions } from './product-writer/prompt'
 export {

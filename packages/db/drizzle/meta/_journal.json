@@ -2220,6 +2220,13 @@
       "when": 1800300000000,
       "tag": "0332_affiliate_signed_terms",
       "breakpoints": true
+    },
+    {
+      "idx": 317,
+      "version": "7",
+      "when": 1800400000000,
+      "tag": "0333_plan_payment_autopay_payment",
+      "breakpoints": true
     }
   ]
 }

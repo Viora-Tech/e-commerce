@@ -21,6 +21,8 @@ import {
 } from '@commerce/ai'
 import { CommerceError, loadAiSettings, permissions } from '@commerce/core'
 import {
+  ACTIVE_DISCOUNTS_SOURCE,
+  checkDraftCodes,
   type InboxAssistContext,
   type InboxAssistSource,
   inboxAssistContext,
@@ -66,7 +68,9 @@ export async function inboxAiAvailable(context: AiCallContext): Promise<{ availa
 
 /**
  * One to three reply drafts for the shopper's latest message; none when a reply is not due.
- * `sources`: the store text the drafts were given (store search), for chips under them.
+ * `sources`: the store text the drafts were given (store search), for chips under them, led by
+ * "Active discounts" when a draft names a shareable code. A draft naming a code that is not
+ * shareable now (ended, used up, one-off, for some shoppers only) is dropped.
  */
 export async function suggestInboxReplies(
   context: AiCallContext,
@@ -76,6 +80,7 @@ export async function suggestInboxReplies(
   const found = await loadContext(context, conversationId)
   if (!found.awaitsReply) return { replies: [], sources: [] }
   const call = await startAiCall(context, 'assistant')
+  let drafts: string[]
   try {
     const { output, usage } = await generateStructured({
       runtime: call.runtime,
@@ -86,10 +91,19 @@ export async function suggestInboxReplies(
       abortSignal: signal,
     })
     await finishAiCall(context.db, call, usage)
-    return { replies: clampSuggestions(output), sources: found.sources }
+    drafts = clampSuggestions(output)
   } catch {
     throw MODEL_FAILED()
   }
+  // A draft naming a code that is not shareable now (an old one from a past reply) never shows.
+  const { storeId } = context.scope
+  const checked = await withStore(context.db, storeId, (tx) =>
+    checkDraftCodes(tx, drafts, found.input.discounts ?? []),
+  )
+  const sources: InboxAssistSource[] = checked.namesActive
+    ? [{ ...ACTIVE_DISCOUNTS_SOURCE }, ...found.sources]
+    : found.sources
+  return { replies: checked.replies, sources }
 }
 
 /** What the chat is about and what the shopper still waits for, in the member's language. */

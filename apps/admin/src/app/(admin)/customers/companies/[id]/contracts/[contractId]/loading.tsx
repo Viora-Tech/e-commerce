@@ -1,6 +1,2 @@
-import DetailPageSkeleton from '@/components/layout/detail-page-skeleton'
-
-/* A contract: progress and its copy beside the signature, terms and draft order cards. */
-export default function Loading() {
-  return <DetailPageSkeleton frame="detail" actions={1} main={2} side={3} />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/customers/companies/[id]/contracts/[contractId]/loading'

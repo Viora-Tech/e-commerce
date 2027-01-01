@@ -1,0 +1,1050 @@
+//! The account's order page (`/account/orders/<n>`) on a Blocks theme: React's
+//! `AccountOrderPage` (`app/-s/[storeId]/account/(signed-in)/orders/[number]/page.tsx`: `OrderDetail`
+//! with `OrderHelpPanel` and `ReturnsCard`) inside its layout's `MainAccount`, byte-equal with its
+//! server render on `testdata/account_order_cases.json` (`tools/page_parity/gen_account_order.tsx`).
+//!
+//! The page is drawn from one JSON input in the shape of a parity case (the inputs the page reads:
+//! `getCustomerOrder`, the checkout methods, `orderReturnState`, `orderAftercare`,
+//! `shopperOrderActions`, the query, the shopper, the time zone); `load` reads it from the
+//! database for the `wc_customer` session's shopper, exactly as `getCustomerOrder` filters
+//! (number, this customer, not a draft). Another customer's order, an unknown number or a draft
+//! hand back (`account-order:not-found`), and Next answers its own 404.
+//!
+//! Written differently from React on purpose: Buy again posts the order number to
+//! `/theme-actions/reorder` (React's is a server action), as the Orders page's cards do.
+//!
+//! Hands back (`x-plain-skip-reason`) whatever would need React or a write:
+//! - `account-order:signed-out` (Next redirects to sign in), `:not-found`, `:liquid`, `:staff`,
+//!   `:template` (as the Orders page);
+//! - `:self-service`: Cancel / Change address may show (client forms on server actions);
+//! - `:exchange`: exchanges on (the exchange window is not ported yet);
+//! - `:requests`: the order has an exchange or a warranty claim (`RequestsCard`);
+//! - `:returns-list`: the order has a return (`ReturnsCard`'s list with its timeline);
+//! - `:reviews`: the Reviews app may offer "Leave a review" under the items (a client sheet);
+//! - `:balance`: a deposit pre-order with its balance owed (`BalanceDue`, a token and a form);
+//! - `:order-links`: an installed app may add a document (signed links Rust does not mint);
+//! - `:tracking-more`: more than five courier scans (React's "Show all updates" toggle);
+//! - `:methods`: the checkout methods could not be read without a write or a call;
+//! - `:returns-policy`, `:date`, `:time-zone`, `:gst`, `:estimate`, `:branding`,
+//!   `:theme-colour`: a stored value Rust is unsure it reads as TS does.
+
+use super::super::main_product::html::{esc, store_money};
+use super::warranty::{self, Policy};
+use super::{account_date, frame, icon, nav_for, ACCOUNT_LINK, CK_BUTTON_PRIMARY, CK_CARD, CK_LIFT, HEADING, REORDER_ACTION};
+use crate::pages::data::customer::CustomerData;
+use crate::pages::data::db::Tx;
+use crate::AnyErr;
+use chrono::{DateTime, Datelike, NaiveDate, Timelike, Utc};
+use chrono_tz::Tz;
+use serde_json::{json, Value as Json};
+use uuid::Uuid;
+
+const ACCOUNT_TITLE_CLASS: &str = "text-[1.75rem]! leading-[1.15]! font-bold!";
+const CARD_TITLE_CLASS: &str = "text-[1.0625rem]! leading-snug! font-semibold!";
+const CK_BUTTON_SECONDARY: &str = "inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-ck-button! border! border-ck-line! bg-ck-field! px-4 text-[0.9375rem]! font-medium! text-ck-ink! no-underline outline-none transition-colors duration-150 hover:bg-ck-soft! focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] disabled:cursor-not-allowed disabled:opacity-55 motion-reduce:transition-none";
+const ROW: &str = "flex justify-between gap-4 text-[0.9375rem] tabular-nums";
+const BADGE: &str = "inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-2.5 py-0.5 text-[0.75rem] font-semibold leading-5";
+
+fn card() -> String {
+    format!("{CK_CARD} {CK_LIFT} flex flex-col gap-4 p-5 sm:p-6")
+}
+
+fn title() -> String {
+    format!("{HEADING} {CARD_TITLE_CLASS}")
+}
+
+// ---- Reading the input ----
+
+fn s<'a>(v: &'a Json, k: &str) -> Option<&'a str> {
+    v.get(k).and_then(Json::as_str)
+}
+
+fn n(v: &Json, k: &str) -> i64 {
+    v.get(k).and_then(Json::as_i64).unwrap_or(0)
+}
+
+fn arr<'a>(v: &'a Json, k: &str) -> &'a [Json] {
+    v.get(k).and_then(Json::as_array).map_or(&[], Vec::as_slice)
+}
+
+fn instant(v: &Json) -> Option<DateTime<Utc>> {
+    v.as_str().and_then(|s| DateTime::parse_from_rfc3339(s).ok()).map(|d| d.with_timezone(&Utc))
+}
+
+fn money(paise: i64) -> String {
+    esc(&store_money(paise, None))
+}
+
+// ---- Words (`data/account.ts`, `data/aftercare.ts`, `data/returns.ts`) ----
+
+const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sept", "Oct", "Nov", "Dec"];
+
+/// `formatAccountDateTime`: en-IN "24 Dec, 2:42 pm" in the store's time zone.
+pub fn account_date_time(at: DateTime<Utc>, tz: Tz) -> String {
+    let d = at.with_timezone(&tz);
+    let (pm, h) = d.hour12();
+    format!("{} {}, {}:{:02} {}", d.day(), MONTHS[d.month0() as usize], h, d.minute(), if pm { "pm" } else { "am" })
+}
+
+/// `formatAccountDate` of a civil day (`new Date("YYYY-MM-DD")`, UTC midnight).
+fn civil_date(day: &str, tz: Tz) -> Option<String> {
+    let d = NaiveDate::parse_from_str(day, "%Y-%m-%d").ok()?;
+    Some(account_date(d.and_hms_opt(0, 0, 0)?.and_utc(), tz))
+}
+
+fn shipment_label(s: &str) -> &'static str {
+    match s {
+        "unfulfilled" => "Processing",
+        "created" => "Ready to ship",
+        "picked_up" => "Picked up",
+        "in_transit" => "In transit",
+        "out_for_delivery" => "Out for delivery",
+        "delivered" => "Delivered",
+        "rto" => "Returning to seller",
+        _ => "Shipment cancelled",
+    }
+}
+
+fn payment_label(p: &str) -> &'static str {
+    match p {
+        "paid" => "Paid",
+        "pending" => "Payment pending",
+        "cod" => "Cash on delivery",
+        "partly_refunded" => "Partly refunded",
+        "refunded" => "Refunded",
+        _ => "Payment failed",
+    }
+}
+
+/// `StatusPill`.
+fn pill(label: &str, tone: &str) -> String {
+    let t = match tone {
+        "good" => "text-ck-success border-ck-success/30 bg-ck-success-soft",
+        "bad" => "text-ck-danger border-ck-danger/30 bg-ck-danger-soft",
+        _ => "text-ck-ink border-ck-line-strong bg-ck-soft",
+    };
+    format!("<span class=\"inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[0.75rem] font-medium leading-5 {t}\">{}</span>", esc(label))
+}
+
+// ---- Help blocks (`lib/order-help.ts`) ----
+
+struct Block {
+    id: &'static str,
+    title: &'static str,
+    available: bool,
+    reason: String,
+    href: String,
+    button: &'static str,
+}
+
+fn window_reason(kind: &str, why: &str, closes: Option<DateTime<Utc>>, tz: Tz) -> String {
+    let date = closes.map(|d| account_date(d, tz)).unwrap_or_default();
+    match why {
+        "ok" if kind == "Return" => format!("Request a return until {date}."),
+        "ok" => format!("Swap for another size or colour until {date}."),
+        "window_closed" => format!("{kind} window ended on {date}."),
+        "cancelled" => "This order was cancelled.".into(),
+        "nothing_left" => "Every item is already in a request.".into(),
+        "nothing_to_swap" => "No other size or colour to swap to right now.".into(),
+        "disabled" => "Exchanges are not available for this order.".into(),
+        _ => "Not delivered yet.".into(),
+    }
+}
+
+/// `warrantyReason`.
+fn warranty_reason(open: bool, cancelled: bool, lines: &[Json], tz: Tz) -> String {
+    let latest = |it: &mut dyn Iterator<Item = &Json>| it.filter_map(|l| instant(&l["endsAt"])).max();
+    let claimable: Vec<&Json> = lines.iter().filter(|l| l["covered"] == true && n(l, "claimable") > 0).collect();
+    if open {
+        // `latest(...) ?? new Date()`: an open cover always has an end.
+        let end = latest(&mut claimable.iter().copied()).unwrap_or_else(Utc::now);
+        return format!("Covered until {}. Claim if it stops working.", account_date(end, tz));
+    }
+    if cancelled {
+        return "This order was cancelled.".into();
+    }
+    let Some(ends) = latest(&mut lines.iter()) else { return "These items have no warranty.".into() };
+    if !claimable.is_empty() {
+        return "Not delivered yet.".into();
+    }
+    if lines.iter().any(|l| l["covered"] == true) {
+        return "Every item is already in a request.".into();
+    }
+    format!("Warranty ended on {}.", account_date(ends, tz))
+}
+
+/// `orderHelpBlocks` with no self-service blocks (Rust hands those back) and no exchange window.
+fn blocks(input: &Json, tz: Tz) -> Vec<Block> {
+    let o = &input["order"];
+    let number = n(o, "number");
+    let base = format!("/account/orders/{number}");
+    let mut out = vec![];
+    let returns = &input["returns"];
+    if returns["policy"]["enabled"] == true {
+        let e = &returns["eligibility"];
+        let why = s(e, "why").unwrap_or("");
+        if why != "disabled" {
+            out.push(Block {
+                id: "return",
+                title: "Return",
+                available: why == "ok",
+                reason: window_reason("Return", why, instant(&e["closesAt"]), tz),
+                href: format!("{base}/return"),
+                button: "Start return",
+            });
+        }
+    }
+    let cover = &input["aftercare"]["cover"];
+    if cover.is_object() {
+        let open = cover["open"] == true;
+        out.push(Block {
+            id: "warranty",
+            title: "Warranty claim",
+            available: open,
+            reason: warranty_reason(open, s(o, "status") == Some("cancelled"), arr(cover, "lines"), tz),
+            href: format!("{base}/warranty"),
+            button: "Start claim",
+        });
+    }
+    out
+}
+
+/// `OrderHelpPanel` (no Cancel or Change address: those hand back).
+fn help_html(blocks: &[Block]) -> String {
+    let other = "<p class=\"text-[0.8125rem] text-ck-muted\">Something else?<!-- --> <a class=\"font-medium text-ck-ink! underline underline-offset-4 outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\" href=\"/help?tab=contact\">Contact us</a></p>";
+    let head = format!("<section class=\"{}\" aria-labelledby=\"order-help\"><h2 id=\"order-help\" class=\"{}\">Need help with this order?</h2>", card(), title());
+    let icon_of = |id: &str| if id == "return" { "back" } else { "shield" };
+    if blocks.iter().all(|b| !b.available) {
+        let rows: String = blocks
+            .iter()
+            .map(|b| format!("<li class=\"flex items-center gap-3 text-[0.875rem] text-ck-muted\">{}<span><span class=\"font-medium text-ck-ink\">{}</span> · <!-- -->{}</span></li>", icon(icon_of(b.id), "size-4 shrink-0"), b.title, esc(&b.reason)))
+            .collect();
+        return format!("{head}<ul class=\"flex flex-col gap-2\">{rows}</ul>{other}</section>");
+    }
+    let rows: String = blocks
+        .iter()
+        .map(|b| {
+            let button = if b.available {
+                format!("<a class=\"{CK_BUTTON_PRIMARY} h-11! no-underline\" href=\"{}\">{}</a>", esc(&b.href), b.button)
+            } else {
+                format!("<button type=\"button\" disabled=\"\" class=\"{CK_BUTTON_SECONDARY} w-full\">{}</button>", b.button)
+            };
+            format!(
+                "<li class=\"flex flex-col gap-3 rounded-ck border border-ck-line bg-ck-soft/40 p-4\"><div class=\"flex items-start gap-3\"><span class=\"flex size-9 shrink-0 items-center justify-center rounded-ck border border-ck-line bg-ck-field text-ck-ink\">{}</span><div class=\"flex min-w-0 flex-1 flex-col gap-1\"><div class=\"flex flex-wrap items-center justify-between gap-x-2 gap-y-1\"><h3 class=\"font-ck! text-[0.9375rem]! leading-snug! font-semibold! text-ck-ink! normal-case! tracking-normal! opacity-100! translate-none!\">{}</h3><span class=\"{BADGE} {}\">{}</span></div><p class=\"text-[0.8125rem] leading-snug text-ck-muted\">{}</p></div></div>{button}</li>",
+                icon(icon_of(b.id), "size-4"),
+                b.title,
+                if b.available { "bg-ck-success-soft text-ck-success" } else { "bg-ck-line text-ck-muted" },
+                if b.available { "Available" } else { "Unavailable" },
+                esc(&b.reason)
+            )
+        })
+        .collect();
+    format!("{head}<ul class=\"flex flex-col gap-3\">{rows}</ul>{other}</section>")
+}
+
+/// `ReturnsCard` with no returns so far (an order with one hands back).
+fn returns_card(input: &Json, just_sent: bool, list_only: bool, tz: Tz) -> String {
+    let e = &input["returns"]["eligibility"];
+    let mut out = format!("<section class=\"{}\" aria-labelledby=\"order-returns\"><h2 id=\"order-returns\" class=\"{}\">Returns</h2>", card(), title());
+    if just_sent {
+        out.push_str("<p class=\"text-[0.9375rem] text-ck-success\" role=\"status\">We got your return request. We will email you once the shop has looked at it.</p>");
+    }
+    if !list_only {
+        let closes = instant(&e["closesAt"]).map(|d| account_date(d, tz)).unwrap_or_default();
+        let line = match s(e, "why").unwrap_or("") {
+            "ok" if n(e, "daysLeft") == 0 => format!("You can ask for a return until today ({closes})."),
+            "ok" => format!("You can ask for a return until {closes}."),
+            "window_closed" => format!("The time to ask for a return ended on {closes}."),
+            "disabled" => "This shop does not take returns online. Please contact the shop.".into(),
+            "cancelled" => "This order was cancelled, so there is nothing to return.".into(),
+            "nothing_left" => "Every item on this order is already being returned.".into(),
+            _ => "You can ask for a return once your order has been delivered.".into(),
+        };
+        out.push_str(&format!("<p class=\"text-[0.9375rem] text-ck-muted\">{}</p>", esc(&line)));
+        if e["open"] == true {
+            out.push_str(&format!(
+                "<a class=\"{CK_BUTTON_PRIMARY} h-12! sm:w-auto! sm:self-start\" href=\"/account/orders/{}/return\">Return or exchange</a>",
+                n(&input["order"], "number")
+            ));
+        }
+    }
+    out.push_str("</section>");
+    out
+}
+
+// ---- The order (`OrderDetail`) ----
+
+/// `OrderStepBar`.
+fn steps_html(o: &Json) -> String {
+    let status = s(o, "status").unwrap_or("");
+    let ship = s(o, "shipment").unwrap_or("");
+    let reached: i64 = match ship {
+        _ if status == "cancelled" => -10,
+        "unfulfilled" => -1,
+        "created" => 0,
+        "picked_up" | "in_transit" => 1,
+        "out_for_delivery" => 2,
+        "delivered" => 3,
+        "rto" => -20,
+        _ => -10,
+    };
+    if reached == -10 {
+        return format!("<p class=\"flex items-center gap-2 text-[0.9375rem] font-medium text-ck-danger\">{}Order cancelled</p>", icon("alert", "size-4"));
+    }
+    if reached == -20 {
+        return format!("<p class=\"flex items-center gap-2 text-[0.9375rem] font-medium text-ck-warn\">{}Coming back to us</p>", icon("refresh", "size-4"));
+    }
+    const STEPS: [(&str, &str); 4] = [("package", "Packed"), ("truck", "Shipped"), ("pin", "Out for delivery"), ("packageCheck", "Delivered")];
+    let mut out = String::from("<ol aria-label=\"Delivery progress\" class=\"flex items-start\">");
+    for (i, (ic, label)) in STEPS.iter().enumerate() {
+        let i = i as i64;
+        let done = i <= reached;
+        let current = i == reached;
+        let left = if i == 0 { "opacity-0" } else if done { "bg-ck-accent" } else { "bg-ck-line" };
+        let right = if i == 3 { "opacity-0" } else if i < reached { "bg-ck-accent" } else { "bg-ck-line" };
+        let dot = if done { "bg-ck-accent text-ck-accent-ink" } else { "border border-ck-line bg-ck-bg text-ck-muted" };
+        let ring = if current { "[box-shadow:0_0_0_4px_color-mix(in_oklab,var(--ck-accent)_35%,transparent)]" } else { "" };
+        let text = if current { "font-semibold text-ck-ink" } else if done { "font-medium text-ck-ink" } else { "text-ck-muted" };
+        out.push_str(&format!(
+            "<li{} class=\"flex min-w-0 flex-1 flex-col items-center gap-2\"><span class=\"flex w-full items-center\"><span class=\"h-0.5 flex-1 {left}\"></span><span class=\"grid size-10 shrink-0 place-items-center rounded-full sm:size-11 {dot} {ring}\">{}</span><span class=\"h-0.5 flex-1 {right}\"></span></span><span class=\"px-1 text-center text-[0.8125rem] leading-tight {text}\">{label}{}</span></li>",
+            if current { " aria-current=\"step\"" } else { "" },
+            icon(ic, "size-5"),
+            if current { "<span class=\"sr-only\"> (<!-- -->current step<!-- -->)</span>" } else { "" }
+        ));
+    }
+    out.push_str("</ol>");
+    out
+}
+
+/// `TrackingTimeline` (with at most five scans: more hand back).
+fn tracking_html(o: &Json, tz: Tz) -> Result<String, &'static str> {
+    let t = &o["tracking"];
+    if !t.is_object() {
+        let f = s(o, "fulfillmentStatus").unwrap_or("");
+        let text = if ["delivered", "partially_delivered", "returned"].contains(&f) {
+            "Your order was delivered."
+        } else if !f.is_empty() && f != "unfulfilled" {
+            "Your order is on its way. The shop did not add courier tracking."
+        } else {
+            "We will share tracking details as soon as your order ships."
+        };
+        return Ok(format!("<p class=\"text-[0.9375rem] text-ck-muted\">{text}</p>"));
+    }
+    let expected = match s(t, "expectedDate") {
+        Some(d) => format!("<span class=\"text-[1rem] font-semibold\">Expected by {}</span>", civil_date(d, tz).ok_or("account-order:date")?),
+        None => String::new(),
+    };
+    let link = match s(t, "trackingUrl").filter(|u| !u.is_empty()) {
+        Some(u) => format!("<a href=\"{}\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"{CK_BUTTON_SECONDARY} text-[0.875rem]!\">Track with courier{}</a>", esc(u), icon("arrow", "size-3.5 -rotate-45")),
+        None => String::new(),
+    };
+    let events = arr(t, "events");
+    if events.len() > 5 {
+        return Err("account-order:tracking-more");
+    }
+    let body = if events.is_empty() {
+        "<p class=\"text-[0.9375rem] text-ck-muted\">The courier has not reported any scans yet.</p>".to_string()
+    } else {
+        let mut rows = String::new();
+        for (i, e) in events.iter().enumerate() {
+            let at = match e.get("at") {
+                Some(Json::String(a)) => warranty::js_instant(a).map_err(|u| u.0)?.ok_or("account-order:date")?,
+                _ => return Err("account-order:date"),
+            };
+            let place = s(e, "location").filter(|l| !l.is_empty()).map(|l| format!(" · {l}")).unwrap_or_default();
+            let description = match e.get("description") {
+                Some(Json::String(d)) => esc(d),
+                None | Some(Json::Null) => String::new(),
+                _ => return Err("account-order:date"),
+            };
+            rows.push_str(&format!(
+                "<li class=\"relative flex gap-3.5 pb-5 last:pb-0\"><span class=\"relative flex w-3 shrink-0 justify-center\"><span class=\"mt-1.5 size-2.5 rounded-full {}\"></span>{}</span><div class=\"flex min-w-0 flex-col gap-0.5\"><span class=\"text-[0.9375rem] {}\">{description}</span><span class=\"text-[0.8125rem] text-ck-muted\">{}</span></div></li>",
+                if i == 0 { "bg-ck-accent-lift [box-shadow:0_0_0_4px_var(--ck-ring)]" } else { "bg-ck-line-strong" },
+                if i < events.len() - 1 { "<span class=\"absolute top-4 bottom-[-0.25rem] w-px bg-ck-line-strong\"></span>" } else { "" },
+                if i == 0 { "font-semibold text-ck-ink" } else { "text-ck-ink" },
+                esc(&format!("{}{place}", account_date_time(at, tz)))
+            ));
+        }
+        format!("<div class=\"flex flex-col gap-2\"><ol class=\"flex flex-col\" id=\"tracking-events\">{rows}</ol></div>")
+    };
+    Ok(format!(
+        "<div class=\"flex flex-col gap-4\"><div class=\"flex flex-wrap items-start justify-between gap-3\"><div class=\"flex min-w-0 flex-col gap-1\"><span class=\"text-[0.8125rem] break-all text-ck-muted slashed-zero\">Tracking number {}</span>{expected}</div>{link}</div>{body}</div>",
+        esc(s(t, "waybill").unwrap_or(""))
+    ))
+}
+
+/// `OrderParcels` (two or more parcels not cancelled).
+fn parcels_html(o: &Json) -> Result<String, &'static str> {
+    let parcels = super::super::thank_you::parcels(&json!({ "parcels": o["parcels"] })).map_err(|_| "account-order:estimate")?;
+    if parcels.len() < 2 {
+        return Ok(String::new());
+    }
+    let mut rows = String::new();
+    for (i, p) in parcels.iter().enumerate() {
+        let items: String = p.items.iter().map(|(q, t)| format!("<li>{q} × {}</li>", esc(t))).collect();
+        let note = if p.on_hold {
+            "<p class=\"text-[0.8125rem] text-ck-muted\">Pre-order: ships when it arrives</p>".to_string()
+        } else if let Some(r) = &p.date_range {
+            format!("<p class=\"text-[0.8125rem] text-ck-muted\">Arrives {}</p>", esc(r))
+        } else {
+            String::new()
+        };
+        rows.push_str(&format!(
+            "<li class=\"flex flex-col gap-1 py-3 first:pt-0 last:pb-0\"><p class=\"text-[0.9375rem]\"><span class=\"font-semibold\">Parcel {}</span> <span class=\"text-ck-muted\">from {}</span></p><ul class=\"flex flex-col gap-0.5 text-[0.9375rem]\">{items}</ul>{note}</li>",
+            i + 1,
+            esc(&p.from)
+        ));
+    }
+    Ok(format!(
+        "<section class=\"{}\" aria-labelledby=\"order-parcels\"><header class=\"flex flex-col gap-1\"><h2 id=\"order-parcels\" class=\"{}\">Ships in {} parcels</h2><p class=\"text-[0.8125rem] text-ck-muted\">Your order comes from more than one warehouse, so it arrives in separate parcels, each with its own invoice.</p></header><ol class=\"flex flex-col divide-y divide-ck-line\">{rows}</ol></section>",
+        card(),
+        title(),
+        parcels.len()
+    ))
+}
+
+/// `OrderSummaryCard`.
+fn summary_html(o: &Json) -> Result<String, &'static str> {
+    let mut rows = format!("<div class=\"{ROW}\"><span>Subtotal</span><span>{}</span></div>", money(n(o, "subtotalPaise")));
+    if n(o, "discountPaise") > 0 {
+        rows.push_str(&format!("<div class=\"{ROW} text-ck-success\"><span>{}</span><span>−<!-- -->{}</span></div>", esc(s(o, "discountLabel").unwrap_or("Discount")), money(n(o, "discountPaise"))));
+    }
+    let shipping = n(o, "shippingPaise");
+    rows.push_str(&format!("<div class=\"{ROW}\"><span>Shipping</span><span>{}</span></div>", if shipping > 0 { money(shipping) } else { "Free".into() }));
+    let adj = n(o, "paymentAdjustmentPaise");
+    if adj != 0 {
+        let label = s(o, "paymentAdjustmentLabel").map(str::to_string).unwrap_or_else(|| if adj < 0 { "Payment discount".into() } else { "Payment fee".into() });
+        rows.push_str(&format!("<div class=\"{ROW}\"><span>{}</span><span>{}{}</span></div>", esc(&label), if adj < 0 { "−" } else { "+" }, money(adj.abs())));
+    }
+    rows.push_str(&format!("<div class=\"{ROW} mt-1 border-t border-ck-line pt-3 text-[1.0625rem]! font-semibold\"><span>Total</span><span>{}</span></div>", money(n(o, "totalPaise"))));
+    let g = &o["gst"];
+    if g.is_object() {
+        let num = |k: &str| g.get(k).and_then(Json::as_f64).ok_or("account-order:gst");
+        let (tax, rate) = (num("taxPaise")?, num("ratePercent")?);
+        let (c, sg, i) = (num("cgstPaise")?, num("sgstPaise")?, num("igstPaise")?);
+        let inter = g.get("interState").and_then(Json::as_bool).ok_or("account-order:gst")?;
+        if [tax, c, sg, i].iter().any(|v| v.fract() != 0.0) || rate.fract() != 0.0 && (rate * 2.0).fract() != 0.0 {
+            return Err("account-order:gst");
+        }
+        if tax > 0.0 {
+            let pct = |r: f64| if r.fract() == 0.0 { format!("{}", r as i64) } else { format!("{r}") };
+            let half = |r: f64| if r != 0.0 { format!(" ({}%)", pct(r / 2.0)) } else { String::new() };
+            let mut block = format!("<div class=\"flex flex-col gap-1 pt-1 text-[0.8125rem] text-ck-muted\"><span>Includes GST of {}</span>", money(tax as i64));
+            if c > 0.0 || sg > 0.0 || (!inter && i == 0.0) {
+                block.push_str(&format!(
+                    "<div class=\"flex justify-between\"><span>CGST{}</span><span>{}</span></div><div class=\"flex justify-between\"><span>SGST{}</span><span>{}</span></div>",
+                    half(rate),
+                    money(c as i64),
+                    half(rate),
+                    money(sg as i64)
+                ));
+            }
+            if i > 0.0 || (inter && c == 0.0) {
+                block.push_str(&format!("<div class=\"flex justify-between\"><span>IGST{}</span><span>{}</span></div>", if rate != 0.0 { format!(" ({}%)", pct(rate)) } else { String::new() }, money(i as i64)));
+            }
+            block.push_str("</div>");
+            rows.push_str(&block);
+        }
+    }
+    Ok(format!("<section class=\"{}\" aria-labelledby=\"order-summary\"><h2 id=\"order-summary\" class=\"{}\">Summary</h2><div class=\"flex flex-col gap-2\">{rows}</div></section>", card(), title()))
+}
+
+/// The items card.
+fn items_html(o: &Json) -> String {
+    let mut rows = String::new();
+    for l in arr(o, "lines") {
+        let pic = match s(l, "imageUrl").filter(|u| !u.is_empty()) {
+            Some(u) => format!("<div class=\"size-14 shrink-0 overflow-hidden rounded-ck bg-ck-soft sm:size-16\"><img src=\"{}\" alt=\"\" class=\"size-full! object-cover\"/></div>", esc(u)),
+            None => String::new(),
+        };
+        let t = esc(s(l, "title").unwrap_or(""));
+        let name = match s(l, "productHandle").filter(|h| !h.is_empty()) {
+            Some(h) => format!("<a class=\"text-[0.9375rem] font-medium text-ck-ink! no-underline hover:underline\" href=\"/products/{}\">{t}</a>", esc(h)),
+            None => format!("<span class=\"text-[0.9375rem] font-medium\">{t}</span>"),
+        };
+        let variant = match s(l, "variantTitle") {
+            Some(v) if !v.is_empty() && v != "Default" => format!("<span class=\"text-[0.8125rem] text-ck-muted\">{}</span>", esc(v)),
+            _ => String::new(),
+        };
+        rows.push_str(&format!(
+            "<li class=\"flex gap-4 py-4 first:pt-0 last:pb-0\">{pic}<div class=\"flex min-w-0 flex-1 flex-col gap-1\">{name}{variant}<span class=\"text-[0.8125rem] text-ck-muted\">Qty {}<!-- --> × <!-- -->{}</span></div><span class=\"text-[0.9375rem] font-medium tabular-nums\">{}</span></li>",
+            n(l, "quantity"),
+            money(n(l, "unitPricePaise")),
+            money(n(l, "linePaise"))
+        ));
+    }
+    format!("<section class=\"{}\" aria-labelledby=\"order-items\"><h2 id=\"order-items\" class=\"{}\">Items</h2><ul class=\"flex flex-col divide-y divide-ck-line\">{rows}</ul></section>", card(), title())
+}
+
+/// The address and payment card.
+fn address_html(input: &Json) -> String {
+    let o = &input["order"];
+    let a = &o["address"];
+    let payment = s(o, "payment").unwrap_or("");
+    let label = s(o, "paymentMethod").and_then(|m| arr(input, "methods").iter().find(|x| s(x, "id") == Some(m))).and_then(|x| s(x, "label"));
+    let mut out = format!("<section class=\"{}\" aria-labelledby=\"{}\">", card(), if a.is_object() { "order-address" } else { "order-payment" });
+    if a.is_object() {
+        let code = s(a, "stateCode").unwrap_or("");
+        let state = super::super::thank_you::state_name_of(code).unwrap_or(code);
+        let line2 = s(a, "line2").filter(|l| !l.is_empty()).map(|l| format!("<br/>{}", esc(l))).unwrap_or_default();
+        out.push_str(&format!(
+            "<div class=\"flex flex-col gap-2\"><h2 id=\"order-address\" class=\"{}\">Shipping address</h2><address class=\"text-[0.9375rem] leading-relaxed text-ck-muted not-italic\"><span class=\"text-ck-ink\">{}</span><br/>{}{line2}<br/>{}<!-- -->, <!-- -->{}<!-- --> <!-- -->{}<br/>{}</address></div>",
+            title(),
+            esc(s(a, "name").unwrap_or("")),
+            esc(s(a, "line1").unwrap_or("")),
+            esc(s(a, "city").unwrap_or("")),
+            esc(state),
+            esc(s(a, "pincode").unwrap_or("")),
+            esc(s(a, "phone").unwrap_or(""))
+        ));
+    }
+    let shown = label.unwrap_or(payment_label(payment));
+    let extra = match label {
+        Some(l) if l != payment_label(payment) => format!("<span class=\"text-ck-muted\"> · <!-- -->{}</span>", payment_label(payment)),
+        _ => String::new(),
+    };
+    let email = s(o, "email").filter(|e| !e.is_empty()).map(|e| format!("<p class=\"text-[0.8125rem] break-all text-ck-muted\">{}</p>", esc(e))).unwrap_or_default();
+    out.push_str(&format!(
+        "<div class=\"flex flex-col gap-1.5 {}\"><h2 id=\"order-payment\" class=\"{}\">Payment</h2><p class=\"text-[0.9375rem]\">{}{extra}</p>{email}</div></section>",
+        if a.is_object() { "border-t border-ck-line pt-4" } else { "" },
+        if a.is_object() { format!("{} text-[0.9375rem]!", title()) } else { title() },
+        esc(shown)
+    ));
+    out
+}
+
+fn query_value<'a>(input: &'a Json, k: &str) -> Option<&'a str> {
+    input["query"].get(k).and_then(Json::as_str)
+}
+
+/// Why Next must draw this input once it is loaded (the parts only React or a write can do).
+pub fn hand_back(input: &Json) -> Option<&'static str> {
+    let o = &input["order"];
+    if n(o, "balanceDuePaise") > 0 {
+        return Some("account-order:balance");
+    }
+    let ss = &input["selfService"];
+    if ss.is_object() && (["ok", "requested"].contains(&s(&ss["cancel"], "why").unwrap_or("")) || s(&ss["address"], "why") == Some("ok")) {
+        return Some("account-order:self-service");
+    }
+    let after = &input["aftercare"];
+    if after.is_object() && !after["exchange"].is_null() {
+        return Some("account-order:exchange");
+    }
+    if !arr(after, "requests").is_empty() {
+        return Some("account-order:requests");
+    }
+    if arr(&input["returns"], "returns").iter().any(|r| s(r, "kind") == Some("return")) {
+        return Some("account-order:returns-list");
+    }
+    if arr(&o["tracking"], "events").len() > 5 {
+        return Some("account-order:tracking-more");
+    }
+    None
+}
+
+/// The page inside the layout's `<main>`.
+pub fn main_html(input: &Json, style: &str) -> Result<String, &'static str> {
+    if let Some(why) = hand_back(input) {
+        return Err(why);
+    }
+    let o = &input["order"];
+    let tz: Tz = s(input, "timeZone").unwrap_or("Asia/Kolkata").parse().map_err(|_| "account-order:time-zone")?;
+    let number = n(o, "number");
+    let status = s(o, "status").unwrap_or("");
+    let shipment = s(o, "shipment").unwrap_or("");
+    let payment = s(o, "payment").unwrap_or("");
+    let placed = instant(&o["placedAt"]).ok_or("account-order:date")?;
+    let state_pill = if status == "cancelled" {
+        pill("Cancelled", "bad")
+    } else {
+        pill(shipment_label(shipment), match shipment {
+            "delivered" => "good",
+            "rto" | "cancelled" => "bad",
+            _ => "neutral",
+        })
+    };
+    let pay_pill = if !(status == "cancelled" && (payment == "pending" || payment == "cod")) {
+        pill(payment_label(payment), if payment == "paid" { "good" } else if payment == "failed" { "bad" } else { "neutral" })
+    } else {
+        String::new()
+    };
+    let buy_again = if arr(o, "lines").iter().any(|l| l["purchasable"] == true) {
+        format!(
+            "<form action=\"{REORDER_ACTION}\" method=\"post\"><input type=\"hidden\" name=\"number\" value=\"{number}\"/><button type=\"submit\" class=\"{CK_BUTTON_SECONDARY} w-full sm:w-auto\">{}Buy again</button></form>",
+            icon("refresh", "size-4")
+        )
+    } else {
+        String::new()
+    };
+    let reorder_none = if query_value(input, "reorder") == Some("none") {
+        "<p class=\"text-[0.9375rem] text-ck-danger\" role=\"status\">None of these items can be bought right now.</p>"
+    } else {
+        ""
+    };
+    let notice = if status == "cancelled" {
+        "<div class=\"rounded-ck border border-ck-line bg-ck-soft px-4 py-3\" role=\"note\"><p class=\"text-[0.9375rem] font-medium text-ck-ink\">This order was cancelled</p><p class=\"text-[0.8125rem] text-ck-muted\">If you paid online, the refund goes back the way you paid within 5–7 working days.</p></div>".to_string()
+    } else if shipment == "rto" {
+        format!("<div class=\"flex gap-3 rounded-ck border border-ck-danger/40 bg-ck-danger-soft px-4 py-3 text-ck-danger\" role=\"alert\">{}<div class=\"flex flex-col gap-0.5\"><p class=\"text-[0.9375rem] font-medium\">Delivery failed</p><p class=\"text-[0.8125rem]\">The courier could not deliver it, so the parcel is on its way back to us. Message us to send it again.</p></div></div>", icon("alert", "mt-0.5! size-4"))
+    } else {
+        String::new()
+    };
+    let help = blocks(input, tz);
+    let panel = !help.is_empty();
+    let just_sent = query_value(input, "return") == Some("sent");
+    // No requests and no returns so far reach here (those hand back).
+    let plain = !panel || just_sent;
+    let returns = if plain { returns_card(input, just_sent, panel, tz) } else { String::new() };
+    let left = format!(
+        "<section class=\"{}\" aria-labelledby=\"order-tracking\"><h2 id=\"order-tracking\" class=\"{}\">Tracking</h2>{}{}</section>{}{}{}{}{returns}",
+        card(),
+        title(),
+        steps_html(o),
+        tracking_html(o, tz)?,
+        parcels_html(o)?,
+        items_html(o),
+        summary_html(o)?,
+        if panel { help_html(&help) } else { String::new() }
+    );
+    let page = format!(
+        "<div class=\"flex flex-col gap-4 sm:gap-6\"><div class=\"flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between {CK_LIFT}\"><div class=\"flex flex-col gap-1.5\"><a class=\"{ACCOUNT_LINK} -my-2 self-start text-ck-muted!\" href=\"/account\">{}All orders</a><div class=\"flex flex-wrap items-center gap-x-3 gap-y-1.5\"><h1 class=\"{HEADING} {ACCOUNT_TITLE_CLASS}\">Order #{number}</h1>{state_pill}{pay_pill}</div><p class=\"text-[0.875rem] text-ck-muted\">Placed on {}</p></div>{buy_again}</div>{reorder_none}{notice}<div class=\"grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]\"><div class=\"flex flex-col gap-4 sm:gap-6\">{left}</div><div class=\"flex flex-col gap-4 sm:gap-6\">{}</div></div></div>",
+        icon("back", "size-3.5"),
+        account_date(placed, tz),
+        address_html(input)
+    );
+    let me = &input["me"];
+    let email = s(me, "email").or(s(me, "phone")).unwrap_or("");
+    let nav = nav_for(email, s(me, "name"), input["loyalty"]["account"] == true, &format!("/account/orders/{number}"));
+    Ok(super::frame_html(style, &nav, &page))
+}
+
+/// The line pictures React hoists into the head, once each, in page order.
+pub fn preloads(input: &Json) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for l in arr(&input["order"], "lines") {
+        if let Some(u) = s(l, "imageUrl").filter(|u| !u.is_empty()) {
+            if !out.iter().any(|x| x == u) {
+                out.push(u.to_string());
+            }
+        }
+    }
+    out
+}
+
+// ---- Data ----
+
+/// What the store row gives the page.
+pub struct StoreBits<'a> {
+    pub preferences: &'a Json,
+    pub installed: &'a [String],
+}
+
+fn iso(d: DateTime<Utc>) -> String {
+    d.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+}
+
+/// The order page's input for the signed-in shopper, or why Next draws it.
+pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, number: i64, query: &str, store: &StoreBits<'_>, theme: &Json) -> Result<Result<(Json, String), &'static str>, AnyErr> {
+    let Some(me) = shopper else { return Ok(Err("account-order:signed-out")) };
+    // `getCustomerOrder`: this number, this customer, not a draft.
+    let rows = tx
+        .query(
+            "select id, number::int8, placed_at, status::text, payment_status::text, fulfillment_status::text, total_paise::int8, payment_method, \
+             checkout_paid_at is not null, subtotal_paise::int8, shipping_paise::int8, discount_paise::int8, coalesce(discount_code, discount_label), \
+             payment_adjustment_paise::int8, payment_adjustment_label, tax_breakdown, coalesce(balance_due_paise, 0)::int8, balance_paid_at is not null, \
+             email, phone, shipping_address_id \
+             from \"order\" where store_id = $1 and number = $2 and customer_id = $3 and status <> 'draft'",
+            &[&tx.store, &(number as i32), &me.id],
+        )
+        .await?;
+    let Some(r) = rows.first() else { return Ok(Err("account-order:not-found")) };
+    let id: Uuid = r.get(0);
+    let status: String = r.get(3);
+    let fulfillment: String = r.get(5);
+    let method: Option<String> = r.get(7);
+    let checkout_paid: bool = r.get(8);
+    // `balanceOwed` once the deposit is in.
+    let owed = if checkout_paid && status != "cancelled" && !r.get::<_, bool>(17) { r.get::<_, i64>(16).max(0) } else { 0 };
+    let latest = tx
+        .query(
+            "select provider, status::text from payment where order_id = $1 and provider not in ('gift_card', 'store_credit') order by attempt desc limit 1",
+            &[&id],
+        )
+        .await?;
+    let latest = latest.first().map(|p| (p.get::<_, String>(0), p.get::<_, String>(1)));
+    let payment = super::shopper_payment(&r.get::<_, String>(4), checkout_paid, method.as_deref(), latest.as_ref().map(|(a, b)| (a.as_str(), b.as_str())));
+    let own_ship = tx.query("select status::text from shipment where order_id = $1 order by created_at desc limit 1", &[&id]).await?;
+    let shipment = super::shipment_state(&fulfillment, own_ship.first().map(|s| s.get::<_, String>(0)).as_deref());
+    // The lines, each with the variant's picture else its product's first.
+    let line_rows = tx
+        .query(
+            "select l.id, l.variant_id, l.title, l.variant_title, l.quantity::int8, l.unit_price_paise::int8, v.product_id, p.handle, p.status::text, \
+             v.archived_at is not null, m.url from order_line l join variant v on v.id = l.variant_id join product p on p.id = v.product_id \
+             left join media m on m.id = v.media_id where l.order_id = $1 order by l.id asc",
+            &[&id],
+        )
+        .await?;
+    let mut products: Vec<Uuid> = line_rows.iter().map(|l| l.get::<_, Uuid>(6)).collect();
+    products.dedup();
+    let images: Vec<(Uuid, String)> = if products.is_empty() {
+        vec![]
+    } else {
+        tx.query(
+            "select pm.product_id, m.url from product_media pm join media m on m.id = pm.media_id where pm.product_id = any($1) order by pm.position asc",
+            &[&products],
+        )
+        .await?
+        .iter()
+        .map(|x| (x.get(0), x.get(1)))
+        .collect()
+    };
+    let lines: Vec<Json> = line_rows
+        .iter()
+        .map(|l| {
+            let product: Uuid = l.get(6);
+            let active = l.get::<_, String>(8) == "active";
+            let (q, unit): (i64, i64) = (l.get(4), l.get(5));
+            json!({
+                "id": l.get::<_, Uuid>(0).to_string(),
+                "variantId": l.get::<_, Uuid>(1).to_string(),
+                "productHandle": if active { Json::String(l.get(7)) } else { Json::Null },
+                "title": l.get::<_, Option<String>>(2).unwrap_or_default(),
+                "variantTitle": l.get::<_, Option<String>>(3),
+                "quantity": q,
+                "unitPricePaise": unit,
+                "linePaise": q * unit,
+                "imageUrl": l.get::<_, Option<String>>(10).or_else(|| images.iter().find(|(p, _)| *p == product).map(|(_, u)| u.clone())),
+                "purchasable": active && !l.get::<_, bool>(9),
+            })
+        })
+        .collect();
+    let address_id: Option<Uuid> = r.get(20);
+    let address = match address_id {
+        Some(a) => tx
+            .query("select name, line1, line2, city, state_code, pincode, phone from address where id = $1", &[&a])
+            .await?
+            .first()
+            .map(|a| json!({ "name": a.get::<_, String>(0), "line1": a.get::<_, String>(1), "line2": a.get::<_, Option<String>>(2), "city": a.get::<_, String>(3), "stateCode": a.get::<_, String>(4), "pincode": a.get::<_, String>(5), "phone": a.get::<_, String>(6) }))
+            .unwrap_or(Json::Null),
+        None => Json::Null,
+    };
+    // Its own parcel, or the box it went in with another of the shopper's orders (`carriesOrder`).
+    let ship = tx
+        .query(
+            "select s.waybill, s.provider, s.tracking_url, s.tracking from shipment s where (s.order_id = $1 or exists (select 1 from shipment_shared_order sso where sso.shipment_id = s.id and sso.order_id = $1)) order by s.created_at desc limit 1",
+            &[&id],
+        )
+        .await?;
+    let tracking = match ship.first() {
+        Some(t) => {
+            let raw: Option<Json> = t.get(3);
+            let raw = raw.unwrap_or(Json::Null);
+            let url: Option<String> = t.get::<_, Option<String>>(2).or_else(|| raw.get("trackingUrl").and_then(Json::as_str).map(str::to_string));
+            let expected = match raw.get("expectedDate") {
+                None | Some(Json::Null) => None,
+                Some(Json::String(d)) => match calendar_day(d) {
+                    Ok(v) => v,
+                    Err(why) => return Ok(Err(why)),
+                },
+                Some(_) => None,
+            };
+            let mut events: Vec<Json> = raw.get("events").and_then(Json::as_array).cloned().unwrap_or_default();
+            events.reverse();
+            json!({ "waybill": t.get::<_, String>(0), "provider": t.get::<_, String>(1), "trackingUrl": url, "expectedDate": expected, "events": events })
+        }
+        None => Json::Null,
+    };
+    let breakdown: Option<Json> = r.get(15);
+    let gst = match breakdown {
+        Some(g) if g.is_object() && g.get("taxPaise").is_some_and(Json::is_number) => g,
+        _ => Json::Null,
+    };
+    let order = json!({
+        "id": id.to_string(),
+        "number": r.get::<_, i64>(1),
+        "placedAt": iso(r.get(2)),
+        "status": status,
+        "fulfillmentStatus": fulfillment,
+        "payment": payment,
+        "shipment": shipment,
+        "totalPaise": r.get::<_, i64>(6),
+        "subtotalPaise": r.get::<_, i64>(9),
+        "shippingPaise": r.get::<_, i64>(10),
+        "discountPaise": r.get::<_, i64>(11),
+        "discountLabel": r.get::<_, Option<String>>(12),
+        "paymentAdjustmentPaise": r.get::<_, i64>(13),
+        "paymentAdjustmentLabel": r.get::<_, Option<String>>(14),
+        "gst": gst,
+        "paymentMethod": method,
+        "balanceDuePaise": owed,
+        "parcels": super::super::thank_you::load::parcel_views(tx, id).await?,
+        "email": r.get::<_, Option<String>>(18),
+        "phone": r.get::<_, Option<String>>(19),
+        "address": address,
+        "lines": lines,
+        "tracking": tracking,
+    });
+    if owed > 0 {
+        return Ok(Err("account-order:balance"));
+    }
+    // The Reviews app's "Leave a review" (`orderReviews`: a delivered order not cancelled).
+    if store.installed.iter().any(|a| a == "reviews") && status != "cancelled" && shipment == "delivered" {
+        return Ok(Err("account-order:reviews"));
+    }
+    // Links installed apps add (`getRegistries().orderLinks`), as the thank-you page checks them.
+    if store.installed.iter().any(|a| a == "affiliates") {
+        return Ok(Err("account-order:order-links"));
+    }
+    if store.installed.iter().any(|a| a == "gst-invoices") {
+        let docs = tx
+            .query(
+                "select exists (select 1 from invoice where order_id = $1 and kind in ('tax_invoice', 'credit_note') and status = 'issued' and (source <> 'external' or pdf_status <> 'none'))",
+                &[&id],
+            )
+            .await?;
+        if docs.first().is_some_and(|r| r.get::<_, bool>(0)) {
+            return Ok(Err("account-order:order-links"));
+        }
+    }
+    let returns_raw: Option<Json> = tx.query("select returns from store where id = $1", &[&tx.store]).await?.first().and_then(|r| r.get(0));
+    let policy: Policy = match warranty::parse_policy(returns_raw.as_ref()) {
+        Ok(p) => p,
+        Err(u) => return Ok(Err(u.0)),
+    };
+    // Cancel / Change address only ever show on an open order not brought over from elsewhere.
+    if policy.self_cancel || policy.self_address {
+        let open = tx.query("select status = 'open' and imported_from is null from \"order\" where id = $1", &[&id]).await?;
+        if open.first().is_some_and(|r| r.get::<_, bool>(0)) {
+            return Ok(Err("account-order:self-service"));
+        }
+    }
+    if policy.exchanges {
+        return Ok(Err("account-order:exchange"));
+    }
+    let kinds: Vec<String> = tx.query("select distinct kind from return_request where order_id = $1", &[&id]).await?.iter().map(|k| k.get(0)).collect();
+    if kinds.iter().any(|k| k == "exchange" || k == "warranty") {
+        return Ok(Err("account-order:requests"));
+    }
+    if kinds.iter().any(|k| k == "return") {
+        return Ok(Err("account-order:returns-list"));
+    }
+    let now = Utc::now();
+    let after = match warranty::load(tx, &policy, id, now).await? {
+        Ok(a) => a,
+        Err(u) => return Ok(Err(u.0)),
+    };
+    // The store's checkout methods, for the payment's label (`storeCheckoutMethods`, as a shopper).
+    let wtx = crate::actions::db::WTx::over(tx.client(), tx.store);
+    let inputs = crate::actions::checkout::methods::read_inputs(&wtx, tx.store, false).await?;
+    let methods = match crate::actions::checkout::methods::checkout_methods(&inputs, None, secret) {
+        crate::actions::checkout::methods::Methods::Answer(j) => serde_json::from_str::<Json>(&j.stringify()).unwrap_or(Json::Null),
+        crate::actions::checkout::methods::Methods::Fallback(_) => return Ok(Err("account-order:methods")),
+    };
+    let methods: Vec<Json> = methods.as_array().map(|a| a.iter().map(|m| json!({ "id": m["id"], "label": m["label"] })).collect()).unwrap_or_default();
+    let branding = match frame::look_branding(store.preferences, theme) {
+        Ok(b) => b,
+        Err(why) => return Ok(Err(if why == "account:branding" { "account-order:branding" } else { "account-order:theme-colour" })),
+    };
+    let tz_rows = tx.query("select timezone from store where id = $1", &[&tx.store]).await?;
+    let tz_name: String = tz_rows.first().map(|r| r.get(0)).unwrap_or_else(|| "Asia/Kolkata".to_string());
+    if tz_name.parse::<Tz>().is_err() {
+        return Ok(Err("account-order:time-zone"));
+    }
+    let points_nav = if store.installed.iter().any(|a| a == "loyalty") {
+        let raw = tx.query("select apps -> 'settings' -> 'loyalty' from store where id = $1", &[&tx.store]).await?;
+        let raw: Option<Json> = raw.first().and_then(|r| r.get(0));
+        super::loyalty::settings(raw.as_ref()).account
+    } else {
+        false
+    };
+    let e = &after.eligibility;
+    let mut q = serde_json::Map::new();
+    // `searchParams`: a key given twice is an array, which `=== 'none'` / `=== 'sent'` never match.
+    for (k, v) in form_urlencoded::parse(query.trim_start_matches('?').as_bytes()) {
+        if k == "reorder" || k == "return" {
+            let twice = q.contains_key(k.as_ref());
+            q.insert(k.into_owned(), if twice { Json::Array(vec![]) } else { Json::String(v.into_owned()) });
+        }
+    }
+    let input = json!({
+        "query": q,
+        "me": { "id": me.id.to_string(), "email": me.email, "name": me.name, "phone": me.phone },
+        "timeZone": tz_name,
+        "order": order,
+        "methods": methods,
+        "returns": {
+            "policy": { "enabled": policy.enabled, "exchanges": policy.exchanges, "warranty": { "enabled": policy.warranty.enabled } },
+            "eligibility": { "open": e.open, "why": e.why, "closesAt": e.closes_at.map(iso), "daysLeft": e.days_left },
+            "returns": [],
+        },
+        "aftercare": match &after.cover {
+            Some(c) => json!({ "exchange": null, "cover": { "open": c.open, "lines": c.lines.iter().map(|l| json!({ "endsAt": l.ends_at.map(iso), "covered": l.covered, "claimable": l.claimable })).collect::<Vec<_>>() }, "requests": [] }),
+            None => Json::Null,
+        },
+        "selfService": null,
+        "loyalty": { "account": points_nav },
+    });
+    if let Some(why) = hand_back(&input) {
+        return Ok(Err(why));
+    }
+    Ok(Ok((input, frame::branding_style(&branding))))
+}
+
+/// `calendarDayOf(raw)` for the stored expected day: `YYYY-MM-DD` as is, a day JS would read
+/// another way hands back, anything else is no day.
+fn calendar_day(raw: &str) -> Result<Option<String>, &'static str> {
+    let t = raw.trim();
+    let b = t.as_bytes();
+    let plain = b.len() == 10 && b[4] == b'-' && b[7] == b'-' && t.bytes().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit());
+    if plain {
+        return Ok(NaiveDate::parse_from_str(t, "%Y-%m-%d").ok().map(|d| d.format("%Y-%m-%d").to_string()));
+    }
+    // A day first ("30-11-2026"), a time after the day, a zone: `calendarDayOf`'s other readings.
+    if t.chars().next().is_some_and(|c| c.is_ascii_digit()) {
+        return Err("account-order:date");
+    }
+    Ok(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const CASES: &str = include_str!("testdata/account_order_cases.json");
+    const REACT_ACTION: &str = "action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"";
+
+    /// React's page with its hoisted preloads and form-replay script taken off, and its two
+    /// server-action forms (Buy again, Sign out) written as Rust writes them.
+    fn react(html: &str, number: i64) -> (String, Vec<String>) {
+        let mut rest = html;
+        let mut preloads = Vec::new();
+        while let Some(tail) = rest.strip_prefix("<link rel=\"preload\" as=\"image\" href=\"") {
+            let end = tail.find("\"/>").unwrap();
+            preloads.push(tail[..end].replace("&amp;", "&"));
+            rest = &tail[end + 3..];
+        }
+        let rest = match rest.find("<script>addEventListener(\"submit\"") {
+            Some(at) => &rest[..at],
+            None => rest,
+        };
+        let page = rest.replace(
+            &format!("<form {REACT_ACTION}>"),
+            &format!("<form action=\"{REORDER_ACTION}\" method=\"post\"><input type=\"hidden\" name=\"number\" value=\"{number}\"/>"),
+        );
+        (page.replace(REACT_ACTION, &format!("action=\"{}\" method=\"post\"", super::super::SIGN_OUT_ACTION)), preloads)
+    }
+
+    #[test]
+    fn order_page_matches_react() {
+        let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
+        assert!(cases.len() >= 10);
+        for c in &cases {
+            let name = c["name"].as_str().unwrap();
+            let style = frame::branding_style(&frame::branding_of(Some(&c["branding"])).unwrap());
+            let (want, want_preloads) = react(c["html"].as_str().unwrap(), c["order"]["number"].as_i64().unwrap());
+            let got = main_html(c, &style).unwrap();
+            if got != want {
+                let at = got.bytes().zip(want.bytes()).take_while(|(x, y)| x == y).count();
+                let from = at.saturating_sub(150);
+                panic!("{name} differs at {at}:\n rust: {}\nreact: {}", &got[from..(at + 150).min(got.len())], &want[from..(at + 150).min(want.len())]);
+            }
+            assert_eq!(preloads(c), want_preloads, "{name}");
+        }
+    }
+
+    #[test]
+    fn hands_back_what_needs_react() {
+        let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
+        let base = cases[0].clone();
+        let with = |f: &dyn Fn(&mut Json)| {
+            let mut c = base.clone();
+            f(&mut c);
+            hand_back(&c)
+        };
+        assert_eq!(hand_back(&base), None);
+        assert_eq!(with(&|c| c["order"]["balanceDuePaise"] = json!(5000)), Some("account-order:balance"));
+        assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "ok", "mode": "now"}, "address": {"why": "off"}})), Some("account-order:self-service"));
+        assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "requested", "mode": "now"}, "address": {"why": "off"}})), Some("account-order:self-service"));
+        assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "off", "mode": "now"}, "address": {"why": "ok"}})), Some("account-order:self-service"));
+        assert_eq!(with(&|c| c["aftercare"]["exchange"] = json!({"why": "ok", "closesAt": null})), Some("account-order:exchange"));
+        assert_eq!(with(&|c| c["aftercare"]["requests"] = json!([{}])), Some("account-order:requests"));
+        assert_eq!(with(&|c| c["returns"]["returns"] = json!([{"kind": "return"}])), Some("account-order:returns-list"));
+        assert_eq!(with(&|c| c["returns"]["returns"] = json!([{"kind": "rto"}])), None);
+        let six: Vec<Json> = (0..6).map(|i| json!({"at": format!("2026-12-2{i}T00:00:00Z"), "status": "in_transit", "description": "x"})).collect();
+        assert_eq!(with(&|c| c["order"]["tracking"] = json!({"waybill": "W", "events": six.clone()})), Some("account-order:tracking-more"));
+        // A scan time JavaScript may read another way.
+        let mut c = base.clone();
+        c["order"]["tracking"] = json!({"waybill": "W", "events": [{"at": "24-12-2026 10:00", "description": "x"}]});
+        assert_eq!(main_html(&c, ""), Err("account-order:date"));
+    }
+
+    #[test]
+    fn dates_and_days() {
+        let ist: Tz = "Asia/Kolkata".parse().unwrap();
+        let at = |s: &str| DateTime::parse_from_rfc3339(s).unwrap().with_timezone(&Utc);
+        assert_eq!(account_date_time(at("2026-12-20T18:45:00Z"), ist), "21 Dec, 12:15 am");
+        assert_eq!(account_date_time(at("2026-09-04T06:05:00Z"), ist), "4 Sept, 11:35 am");
+        assert_eq!(account_date_time(at("2026-06-01T12:00:00Z"), "America/New_York".parse().unwrap()), "1 Jun, 8:00 am");
+        assert_eq!(calendar_day("2026-12-24"), Ok(Some("2026-12-24".into())));
+        assert_eq!(calendar_day("2026-02-30"), Ok(None));
+        assert_eq!(calendar_day("30-11-2026"), Err("account-order:date"));
+        assert_eq!(calendar_day("soon"), Ok(None));
+    }
+    /// The real-data check: `ACCT_DB_CHECK=<dir>` with `<dir>/orders.json` (`[{storeId, number,
+    /// customerId}]`) and `DATABASE_URL` on a throwaway local copy; writes `<dir>/rust.json` with
+    /// each order's input (or hand-back reason) and page. Skipped without the variable.
+    #[test]
+    fn db_check() {
+        let Ok(dir) = std::env::var("ACCT_DB_CHECK") else { return };
+        let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+        assert!(url.contains("@localhost:") || url.contains("@127.0.0.1:"), "local database only");
+        let secret = std::env::var("SETTINGS_SECRET").unwrap_or_default();
+        let orders: Vec<Json> = serde_json::from_str(&std::fs::read_to_string(format!("{dir}/orders.json")).unwrap()).unwrap();
+        tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async move {
+            let mgr = deadpool_postgres::Manager::from_config(
+                url.parse::<tokio_postgres::Config>().unwrap(),
+                tokio_postgres::NoTls,
+                deadpool_postgres::ManagerConfig { recycling_method: deadpool_postgres::RecyclingMethod::Fast },
+            );
+            let pool = deadpool_postgres::Pool::builder(mgr).max_size(1).build().unwrap();
+            let client = pool.get().await.unwrap();
+            let mut out = vec![];
+            for o in &orders {
+                let store = Uuid::parse_str(o["storeId"].as_str().unwrap()).unwrap();
+                let tx = Tx::begin(&client, store, None).await.unwrap();
+                let row = tx.query("select preferences, apps from store where id = $1", &[&store]).await.unwrap();
+                let prefs: Json = row[0].get::<_, Option<Json>>(0).unwrap_or(Json::Null);
+                let apps: Option<Json> = row[0].get(1);
+                let installed = crate::pages::render::islands::Apps::parse(apps.as_ref()).installed.clone();
+                let theme: Json = tx.query("select settings from theme where role = 'main' limit 1", &[]).await.unwrap().first().and_then(|r| r.get::<_, Option<Json>>(0)).unwrap_or(Json::Null);
+                let me = CustomerData {
+                    id: Uuid::parse_str(o["customerId"].as_str().unwrap()).unwrap(),
+                    email: o["email"].as_str().map(str::to_string),
+                    name: o["name"].as_str().map(str::to_string),
+                    phone: o["phone"].as_str().map(str::to_string),
+                    accepts_marketing: false,
+                    tags: vec![],
+                    orders_count: 0,
+                    total_spent: 0,
+                    default_address: None,
+                    addresses_count: 0,
+                    orders: vec![],
+                };
+                let bits = StoreBits { preferences: &prefs, installed: &installed };
+                let number = o["number"].as_i64().unwrap();
+                let query = o["query"].as_str().unwrap_or("");
+                let got = load(&tx, &secret, Some(&me), number, query, &bits, &theme).await.unwrap();
+                tx.end().await;
+                out.push(match got {
+                    Ok((input, style)) => {
+                        let html = main_html(&input, &style);
+                        json!({ "number": number, "input": input, "style": style, "html": html.as_ref().ok(), "reason": html.err() })
+                    }
+                    Err(why) => json!({ "number": number, "reason": why }),
+                });
+            }
+            std::fs::write(format!("{dir}/rust.json"), serde_json::to_string_pretty(&out).unwrap()).unwrap();
+        });
+    }
+
+}

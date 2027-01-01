@@ -251,6 +251,95 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     expect(wantsRust({ ...page, pathname: '/account/orders' })).toBe(false)
   })
 
+  it('names a draft invoice link for Rust by its one token segment', () => {
+    const invoices = rustPageKinds('invoice')
+    expect(rustPageKind('/checkout/invoice/o1.1700000000000.mac')).toBe('invoice')
+    expect(isRustPage('/checkout/invoice/o1.1700000000000.mac', invoices)).toBe(true)
+    expect(isRustPage('/checkout/invoice/', invoices)).toBe(false)
+    expect(isRustPage('/checkout/invoice/a/b', invoices)).toBe(false)
+    expect(isRustPage('/checkout/invoice/o1.1.mac', kinds)).toBe(false)
+    expect(isRustPage('/checkout/balance/o1.1.mac', invoices)).toBe(false)
+    expect(plainKind('/checkout/invoice/o1.1.mac')).toBeNull()
+  })
+
+  it('names a balance link for Rust by its one token segment', () => {
+    const balances = rustPageKinds('balance')
+    expect(rustPageKind('/checkout/balance/o1.1700000000000.mac')).toBe('balance')
+    expect(isRustPage('/checkout/balance/o1.1700000000000.mac', balances)).toBe(true)
+    expect(isRustPage('/checkout/balance/', balances)).toBe(false)
+    expect(isRustPage('/checkout/balance/a/b', balances)).toBe(false)
+    expect(isRustPage('/checkout/invoice/o1.1.mac', balances)).toBe(false)
+    expect(plainKind('/checkout/balance/o1.1.mac')).toBeNull()
+  })
+
+  it('names the order confirmation page for Rust only by a placed order number', () => {
+    const thanks = rustPageKinds('thank-you')
+    expect(rustPageKind('/checkout/thank-you/2441')).toBe('thank-you')
+    expect(isRustPage('/checkout/thank-you/2441', thanks)).toBe(true)
+    expect(isRustPage('/checkout/thank-you/D57', thanks)).toBe(false)
+    expect(isRustPage('/checkout/thank-you/-57', thanks)).toBe(false)
+    expect(isRustPage('/checkout/thank-you/0', thanks)).toBe(false)
+    expect(isRustPage('/checkout/thank-you/1234567890', thanks)).toBe(false)
+    expect(isRustPage('/checkout/thank-you/2441/x', thanks)).toBe(false)
+    expect(isRustPage('/checkout/pay/2441', thanks)).toBe(false)
+    expect(isRustPage('/checkout', thanks)).toBe(false)
+    expect(isRustPage('/checkout/thank-you/2441', kinds)).toBe(false)
+    expect(plainKind('/checkout/thank-you/2441')).toBeNull()
+    const page = { ...base, pathname: '/checkout/thank-you/2441', pageKinds: thanks }
+    expect(wantsRust(page)).toBe(true)
+    expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
+    expect(wantsRust({ ...page, handedBack: true })).toBe(false)
+  })
+
+  it('names the account Store credit page for Rust only, by its exact path', () => {
+    const credit = rustPageKinds('account-store-credit')
+    expect(rustPageKind('/account/store-credit')).toBe('account-store-credit')
+    expect(isRustPage('/account/store-credit', credit)).toBe(true)
+    expect(isRustPage('/account/store-credit/', credit)).toBe(false)
+    expect(isRustPage('/account', credit)).toBe(false)
+    expect(isRustPage('/account/store-credit', rustPageKinds('account'))).toBe(false)
+    expect(plainKind('/account/store-credit')).toBeNull()
+    const page = { ...base, pathname: '/account/store-credit', pageKinds: credit }
+    expect(wantsRust(page)).toBe(true)
+    expect(wantsRust({ ...page, searchParams: new URLSearchParams('show=20') })).toBe(true)
+    expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
+    expect(wantsRust({ ...page, rsc: true })).toBe(false)
+  })
+
+  it('names the account Addresses page for Rust only, by its exact path', () => {
+    const book = rustPageKinds('account-addresses')
+    expect(rustPageKind('/account/addresses')).toBe('account-addresses')
+    expect(isRustPage('/account/addresses', book)).toBe(true)
+    expect(isRustPage('/account/addresses/', book)).toBe(false)
+    expect(isRustPage('/account/addresses', rustPageKinds('account'))).toBe(false)
+    expect(plainKind('/account/addresses')).toBeNull()
+    const page = { ...base, pathname: '/account/addresses', pageKinds: book }
+    expect(wantsRust(page)).toBe(true)
+    expect(wantsRust({ ...page, searchParams: new URLSearchParams('edit=new') })).toBe(true)
+    expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
+  })
+
+  it('names the account order page for Rust only by an order number, nothing after it', () => {
+    const order = rustPageKinds('account-order')
+    expect(rustPageKind('/account/orders/1042')).toBe('account-order')
+    expect(isRustPage('/account/orders/1042', order)).toBe(true)
+    expect(isRustPage('/account/orders/1042/', order)).toBe(false)
+    expect(isRustPage('/account/orders/0012', order)).toBe(false)
+    expect(isRustPage('/account/orders/1234567890', order)).toBe(false)
+    expect(isRustPage('/account/orders/1042/return', order)).toBe(false)
+    expect(isRustPage('/account/orders/1042/requests/7', order)).toBe(false)
+    expect(isRustPage('/account/orders', order)).toBe(false)
+    expect(isRustPage('/account', order)).toBe(false)
+    expect(isRustPage('/account/orders/1042', rustPageKinds('account'))).toBe(false)
+    expect(plainKind('/account/orders/1042')).toBeNull()
+    const page = { ...base, pathname: '/account/orders/1042', pageKinds: order }
+    expect(wantsRust(page)).toBe(true)
+    expect(wantsRust({ ...page, searchParams: new URLSearchParams('reorder=none') })).toBe(true)
+    expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
+    expect(wantsRust({ ...page, rsc: true })).toBe(false)
+    expect(wantsRust({ ...page, handedBack: true })).toBe(false)
+  })
+
   it('sends listed pages to Rust, in a subfolder market too, never a preview or a client navigation', () => {
     const page = { ...base, pathname: '/collections/glasspads', pageKinds: kinds }
     expect(wantsRust(page)).toBe(true)

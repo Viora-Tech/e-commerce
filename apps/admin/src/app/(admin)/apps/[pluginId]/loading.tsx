@@ -1,5 +1,2 @@
-import AppPageSkeleton from '@/components/apps/app-page-skeleton'
-
-export default function Loading() {
-  return <AppPageSkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/apps/[pluginId]/loading'

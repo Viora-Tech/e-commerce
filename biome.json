@@ -20,6 +20,7 @@
       "!packages/blocks/src/styles",
       "!packages/ui/src/styles.css",
       "!apps/admin/src/app/globals.css",
+      "!apps/admin-spa/src/shared/app/globals.css",
       "!**/next-env.d.ts",
       "!packages/core/src/catalog/product-taxonomy.json",
       "!packages/editor-core/test/fixtures",

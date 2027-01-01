@@ -310,61 +310,78 @@ export async function placeSalesOrder(
     note: (buyer: string) => string
     /** Off the order total, GST-inclusive, shown with its label on the invoice. */
     discount?: { paise: number; label: string } | undefined
+    /** Who is acting when no member is (`app.actor_name`): the AutoPay webhook's system actor. */
+    actorName?: string | undefined
   },
 ): Promise<{ id: string; number: number; totalPaise: number }> {
   const salesStoreId = env.salesStoreId
   if (!salesStoreId) throw new BillingNotReady('no_sales_store')
-  const buyer = await withStore(db, storeId, async (tx) => {
-    const [s] = await tx
-      .select({ name: store.name, email: store.contactEmail, gstin: store.gstin })
-      .from(store)
-      .where(eq(store.id, storeId))
-    return s
-  })
+  const as = { actorName: input.actorName }
+  const buyer = await withStore(
+    db,
+    storeId,
+    async (tx) => {
+      const [s] = await tx
+        .select({ name: store.name, email: store.contactEmail, gstin: store.gstin })
+        .from(store)
+        .where(eq(store.id, storeId))
+      return s
+    },
+    as,
+  )
   // A GST-registered store gets a B2B invoice it can claim input credit on.
   const gst = buyer?.gstin ? validateGstin(buyer.gstin) : null
-  return withStore(db, salesStoreId, async (tx) => {
-    const lines = []
-    for (const line of input.lines) {
-      const v = await variantBySku(tx, line.sku)
-      if (!v) throw new BillingNotReady('no_plan_product')
-      lines.push({
-        variantId: v.id,
-        quantity: 1,
-        ...(line.unitPricePaise === undefined ? {} : { unitPricePaise: line.unitPricePaise }),
+  return withStore(
+    db,
+    salesStoreId,
+    async (tx) => {
+      const lines = []
+      for (const line of input.lines) {
+        const v = await variantBySku(tx, line.sku)
+        if (!v) throw new BillingNotReady('no_plan_product')
+        lines.push({
+          variantId: v.id,
+          quantity: 1,
+          ...(line.unitPricePaise === undefined ? {} : { unitPricePaise: line.unitPricePaise }),
+        })
+      }
+      const gateway = await salesGateway(tx, salesStoreId)
+      if (!gateway) throw new BillingNotReady('no_gateway')
+      const ctx = { storeId: salesStoreId, tx }
+      const draft = await createDraft(ctx, {
+        email: buyer?.email ?? null,
+        customerName: buyer?.name ?? null,
+        lines,
+        discountPaise: input.discount?.paise ?? 0,
+        ...(input.discount ? { discountLabel: input.discount.label } : {}),
+        shippingPaise: 0,
+        note: input.note(buyer?.name ?? storeId),
       })
-    }
-    const gateway = await salesGateway(tx, salesStoreId)
-    if (!gateway) throw new BillingNotReady('no_gateway')
-    const ctx = { storeId: salesStoreId, tx }
-    const draft = await createDraft(ctx, {
-      email: buyer?.email ?? null,
-      customerName: buyer?.name ?? null,
-      lines,
-      discountPaise: input.discount?.paise ?? 0,
-      ...(input.discount ? { discountLabel: input.discount.label } : {}),
-      shippingPaise: 0,
-      note: input.note(buyer?.name ?? storeId),
-    })
-    if (gst?.ok)
-      await tx
-        .update(order)
-        .set({ buyerGstin: gst.gstin, buyerBusinessName: buyer?.name ?? null })
+      if (gst?.ok)
+        await tx
+          .update(order)
+          .set({ buyerGstin: gst.gstin, buyerBusinessName: buyer?.name ?? null })
+          .where(eq(order.id, draft.id))
+      // A plan or app bill ships nothing, so it needs no shipping address.
+      const placed = await convertDraft(ctx, draft.id, {
+        paymentMethod: gateway,
+        requireShippingAddress: false,
+      })
+      if (!placed) throw new Error(`sales order ${draft.id} could not be placed`)
+      const [o] = await tx
+        .select({ id: order.id, number: order.number, totalPaise: order.totalPaise })
+        .from(order)
         .where(eq(order.id, draft.id))
-    // A plan or app bill ships nothing, so it needs no shipping address.
-    const placed = await convertDraft(ctx, draft.id, {
-      paymentMethod: gateway,
-      requireShippingAddress: false,
-    })
-    if (!placed) throw new Error(`sales order ${draft.id} could not be placed`)
-    const [o] = await tx
-      .select({ id: order.id, number: order.number, totalPaise: order.totalPaise })
-      .from(order)
-      .where(eq(order.id, draft.id))
-    if (!o) throw new Error(`sales order ${draft.id} missing`)
-    await createPaymentAttempt(ctx, { orderId: o.id, provider: gateway, amountPaise: o.totalPaise })
-    return o
-  })
+      if (!o) throw new Error(`sales order ${draft.id} missing`)
+      await createPaymentAttempt(ctx, {
+        orderId: o.id,
+        provider: gateway,
+        amountPaise: o.totalPaise,
+      })
+      return o
+    },
+    as,
+  )
 }
 
 /**
@@ -406,7 +423,8 @@ async function salesOrderPaid(db: Db, env: BillingEnv, orderId: string): Promise
  *
  * The fees are claimed in one transaction first, so a fee paid on its own link at the same
  * moment is settled, not billed twice; fees on the bill being replaced move to this one; and a
- * missing fee product only drops the fee line, never the renewal.
+ * missing fee product only drops the fee line, never the renewal. A sales order placed for a
+ * bill that then cannot be saved is cancelled again, so no open order is left without its bill.
  */
 export async function createPlanBill(
   db: Db,
@@ -417,36 +435,46 @@ export async function createPlanBill(
     periodStart: Date
     /** A plan change (`quotePlanChange`): its period; prorated or credited, its plan total. */
     quote?: PlanChargeQuote | undefined
+    /** UPI AutoPay: the Razorpay payment this bill is for (one bill per payment, migration 0333). */
+    autopayPaymentId?: string | undefined
+    /** Who is acting when no member is (`app.actor_name`): the AutoPay webhook's system actor. */
+    actorName?: string | undefined
   },
   env: BillingEnv,
 ): Promise<PlanBill> {
   const { quote } = input
+  const as = { actorName: input.actorName }
   const computed = quote && (quote.prorated || quote.creditPaise > 0) ? quote : null
   const periodEnd = quote ? quote.periodEnd : addInterval(input.periodStart, input.interval)
   // Founding months: a computed quote already holds the founding price; a full month is the
   // normal line less a "Founding offer" discount, so the invoice shows both.
-  const founding = await withStore(db, storeId, (tx) => loadFoundingState(tx, storeId))
+  const founding = await withStore(db, storeId, (tx) => loadFoundingState(tx, storeId), as)
   const isFounding = foundingApplies(founding, input.plan, input.interval)
   const foundingLine = isFounding && !computed
-  const claimed = await withStore(db, storeId, async (tx) => {
-    const replaced = await tx
-      .select({ id: planPayment.salesOrderId })
-      .from(planPayment)
-      .where(and(eq(planPayment.storeId, storeId), eq(planPayment.status, 'due')))
-    await releaseMergedFees(
-      tx,
-      replaced.map((r) => r.id),
-    )
-    return tx
-      .update(usageBill)
-      .set({ status: 'merged', mergedIntoSalesOrderId: null })
-      .where(and(eq(usageBill.storeId, storeId), eq(usageBill.status, 'due')))
-      .returning({
-        id: usageBill.id,
-        totalPaise: usageBill.totalPaise,
-        salesOrderId: usageBill.salesOrderId,
-      })
-  })
+  const claimed = await withStore(
+    db,
+    storeId,
+    async (tx) => {
+      const replaced = await tx
+        .select({ id: planPayment.salesOrderId })
+        .from(planPayment)
+        .where(and(eq(planPayment.storeId, storeId), eq(planPayment.status, 'due')))
+      await releaseMergedFees(
+        tx,
+        replaced.map((r) => r.id),
+      )
+      return tx
+        .update(usageBill)
+        .set({ status: 'merged', mergedIntoSalesOrderId: null })
+        .where(and(eq(usageBill.storeId, storeId), eq(usageBill.status, 'due')))
+        .returning({
+          id: usageBill.id,
+          totalPaise: usageBill.totalPaise,
+          salesOrderId: usageBill.salesOrderId,
+        })
+    },
+    as,
+  )
   const owed: typeof claimed = []
   const paidAlready: string[] = []
   for (const f of claimed) {
@@ -456,9 +484,14 @@ export async function createPlanBill(
   const setFees = (ids: string[], set: Partial<typeof usageBill.$inferInsert>) =>
     ids.length === 0
       ? Promise.resolve()
-      : withStore(db, storeId, async (tx) => {
-          await tx.update(usageBill).set(set).where(inArray(usageBill.id, ids))
-        })
+      : withStore(
+          db,
+          storeId,
+          async (tx) => {
+            await tx.update(usageBill).set(set).where(inArray(usageBill.id, ids))
+          },
+          as,
+        )
   await setFees(paidAlready, { status: 'paid', paidAt: new Date() })
   const owedIds = owed.map((f) => f.id)
   const feesPaise = owed.reduce((n, f) => n + f.totalPaise, 0)
@@ -488,6 +521,7 @@ export async function createPlanBill(
       discount: foundingLine
         ? { paise: foundingDiscountPaise(), label: FOUNDING_OFFER_LABEL }
         : undefined,
+      actorName: input.actorName,
     })
   let withFees = feesPaise > 0
   let sale: Awaited<ReturnType<typeof placeSalesOrder>>
@@ -503,47 +537,104 @@ export async function createPlanBill(
     sale = await placeBill(false)
   }
 
-  const bill = await withStore(db, storeId, async (tx) => {
-    await tx
-      .update(planPayment)
-      .set({ status: 'cancelled' })
-      .where(and(eq(planPayment.storeId, storeId), eq(planPayment.status, 'due')))
-    const [row] = await tx
-      .insert(planPayment)
-      .values({
-        storeId,
-        plan: input.plan,
-        interval: input.interval,
-        salesOrderId: sale.id,
-        salesOrderNumber: sale.number,
-        amountPaise: sale.totalPaise,
-        periodStart: input.periodStart,
-        periodEnd,
-        status: 'due',
-        prorated: quote?.prorated ?? false,
-        creditPaise: quote?.creditPaise ?? 0,
-        foundingOffer: isFounding,
-      })
-      .returning()
-    if (!row) throw new Error('plan bill insert returned nothing')
-    if (withFees)
-      await tx
-        .update(usageBill)
-        .set({ mergedIntoSalesOrderId: sale.id })
-        .where(inArray(usageBill.id, owedIds))
-    return row
-  })
+  let bill: BillRow
+  try {
+    bill = await withStore(
+      db,
+      storeId,
+      async (tx) => {
+        await tx
+          .update(planPayment)
+          .set({ status: 'cancelled' })
+          .where(and(eq(planPayment.storeId, storeId), eq(planPayment.status, 'due')))
+        const [row] = await tx
+          .insert(planPayment)
+          .values({
+            storeId,
+            plan: input.plan,
+            interval: input.interval,
+            salesOrderId: sale.id,
+            salesOrderNumber: sale.number,
+            amountPaise: sale.totalPaise,
+            periodStart: input.periodStart,
+            periodEnd,
+            status: 'due',
+            prorated: quote?.prorated ?? false,
+            creditPaise: quote?.creditPaise ?? 0,
+            foundingOffer: isFounding,
+            ...(input.autopayPaymentId ? { autopayPaymentId: input.autopayPaymentId } : {}),
+          })
+          .returning()
+        if (!row) throw new Error('plan bill insert returned nothing')
+        if (withFees)
+          await tx
+            .update(usageBill)
+            .set({ mergedIntoSalesOrderId: sale.id })
+            .where(inArray(usageBill.id, owedIds))
+        return row
+      },
+      as,
+    )
+  } catch (err) {
+    // The sales order is already placed: cancel it again (best effort), so it cannot be paid
+    // without a bill, and the fees stay owed on their own bills.
+    await cancelSalesOrder(db, env, sale.id, as).catch(() => undefined)
+    if (withFees) await setFees(owedIds, { status: 'due', mergedIntoSalesOrderId: null })
+    throw err
+  }
   // Their old pay links stop working; `cancelUsageBill` leaves a merged bill as it is.
-  const salesStoreId = env.salesStoreId
-  if (salesStoreId && withFees)
-    for (const f of owed) {
-      if (!f.salesOrderId) continue
-      const orderId = f.salesOrderId
-      await withStore(db, salesStoreId, (tx) =>
-        cancelOrder({ storeId: salesStoreId, tx }, orderId, { notifyCustomer: false }),
-      )
-    }
+  if (withFees)
+    for (const f of owed) if (f.salesOrderId) await cancelSalesOrder(db, env, f.salesOrderId, as)
   return toBill(env, bill)
+}
+
+/** `cancelOrder` on the sales store, without telling the buyer; a cancelled order stays as it is. */
+async function cancelSalesOrder(
+  db: Db,
+  env: BillingEnv,
+  orderId: string,
+  as: { actorName?: string | undefined },
+): Promise<void> {
+  const salesStoreId = env.salesStoreId
+  if (!salesStoreId) return
+  await withStore(
+    db,
+    salesStoreId,
+    (tx) => cancelOrder({ storeId: salesStoreId, tx }, orderId, { notifyCustomer: false }),
+    as,
+  )
+}
+
+/**
+ * The own orders of the fee bills merged into the plan bill `salesOrderId` are cancelled, so
+ * their old pay links stop working. Safe to run again (AutoPay resumes a half-made bill with it).
+ */
+export async function cancelMergedFeeOrders(
+  db: Db,
+  env: BillingEnv,
+  storeId: string,
+  salesOrderId: string,
+  actorName?: string | undefined,
+): Promise<void> {
+  const as = { actorName }
+  const fees = await withStore(
+    db,
+    storeId,
+    (tx) =>
+      tx
+        .select({ orderId: usageBill.salesOrderId })
+        .from(usageBill)
+        .where(
+          and(
+            eq(usageBill.storeId, storeId),
+            eq(usageBill.mergedIntoSalesOrderId, salesOrderId),
+            eq(usageBill.status, 'merged'),
+          ),
+        )
+        .orderBy(usageBill.createdAt, usageBill.id),
+    as,
+  )
+  for (const f of fees) if (f.orderId) await cancelSalesOrder(db, env, f.orderId, as)
 }
 
 /** Drops a scheduled downgrade. */

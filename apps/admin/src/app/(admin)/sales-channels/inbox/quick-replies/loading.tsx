@@ -1,5 +1,2 @@
-import InboxListSkeleton from '@/components/inbox/inbox-list-skeleton'
-
-export default function Loading() {
-  return <InboxListSkeleton list="quickReplies" />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/sales-channels/inbox/quick-replies/loading'

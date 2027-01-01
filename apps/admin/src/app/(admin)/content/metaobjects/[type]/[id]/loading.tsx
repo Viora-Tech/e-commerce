@@ -1,6 +1,2 @@
-import DetailPageSkeleton from '@/components/layout/detail-page-skeleton'
-
-/* Duplicate and Delete; the fields card; status and handle. */
-export default function Loading() {
-  return <DetailPageSkeleton actions={2} main={1} side={2} />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/content/metaobjects/[type]/[id]/loading'

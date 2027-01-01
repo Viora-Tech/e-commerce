@@ -2,7 +2,7 @@
  * What the Markets pages read before they render: the same calls the Next server pages make
  * (apps/admin/src/app/(admin)/markets/** and their load.ts files), as React-free query options.
  */
-import type { StoreDefaults } from '@/app/(admin)/markets/load'
+import type { StoreDefaults } from '@/components/markets/store-defaults'
 import type { RolloutPageData } from '@/components/rollouts/rollout-page-data'
 import { api } from '@/lib/api-client'
 import { orGone } from './load-guards'

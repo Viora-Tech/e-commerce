@@ -1,5 +1,5 @@
 //! Inventory reads: `inventory.locations` (core inventory/levels.ts `listLocations`).
-use super::writes::{returning_list, row_v};
+use super::writes::row_v;
 use super::{db_err, R};
 use crate::rpc::V;
 use crate::Ctx;
@@ -7,13 +7,24 @@ use crate::Ctx;
 /// The store's active locations, the default first. Like TS it first calls the
 /// `ensure_default_location` SQL function, which makes the default location only if a store
 /// has none (the same function, so the same write in that one case).
+/// `location` in schema.ts order: (column, key).
+const LOCATION_COLS: &[(&str, &str)] = &[
+    ("id", "id"), ("store_id", "storeId"), ("name", "name"), ("line1", "line1"), ("line2", "line2"), ("city", "city"),
+    ("state_code", "stateCode"), ("pincode", "pincode"), ("country", "country"), ("phone", "phone"), ("is_default", "isDefault"),
+    ("active", "active"), ("fulfils_online_orders", "fulfilsOnlineOrders"), ("priority", "priority"),
+    ("gst_registration_id", "gstRegistrationId"), ("courier_pickup", "courierPickup"), ("local_delivery", "localDelivery"),
+    ("store_pickup", "storePickup"), ("created_at", "createdAt"),
+];
+
 pub async fn locations(ctx: &Ctx<'_>) -> R<V> {
     let sid = ctx.scope.member.store_id;
     ctx.tx
         .query_one("select ensure_default_location($1) as id", &[&sid])
         .await
         .map_err(db_err)?;
-    let cols = returning_list(ctx, "location").await?;
+    // The drizzle table's key order (the database's column order differs: `created_at` came
+    // before the later columns were added).
+    let cols = LOCATION_COLS.iter().map(|(c, k)| format!(r#""{c}" as "{k}""#)).collect::<Vec<_>>().join(", ");
     let rows = ctx
         .tx
         .query(

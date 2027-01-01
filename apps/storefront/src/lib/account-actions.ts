@@ -4,8 +4,6 @@ import 'server-only'
 
 import { loadEnv, settingsSecret } from '@commerce/config'
 import {
-  createAddress,
-  deleteAddress,
   deliverLoginCode,
   linkIdentity,
   openToken,
@@ -13,8 +11,6 @@ import {
   requestLoginCode,
   revokeCustomerSession,
   setCustomerBirthday,
-  setDefaultAddress,
-  updateAddress,
   updateProfile,
   verifyLoginCode,
 } from '@commerce/core'
@@ -23,6 +19,12 @@ import { revalidatePath } from 'next/cache'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { accountContent } from '@/data/account'
+import {
+  defaultShopperAddress,
+  deleteShopperAddress,
+  type FormResult,
+  saveShopperAddress,
+} from './account-answers'
 import { linkAffiliateByProvenEmail } from './affiliate-link'
 import {
   clearCustomerToken,
@@ -166,19 +168,13 @@ export async function recapOtherAccountAction(): Promise<void> {
   redirect('/account/login?return_to=%2Frecap')
 }
 
-type FormResult = { ok: true } | { ok: false; errors: Record<string, string> }
-
 export async function saveAddressAction(
   addressId: string | null,
   input: Record<string, unknown>,
 ): Promise<FormResult> {
   const sid = await storeId()
   const c = await me(sid)
-  const r = await inStore(sid, (tx) =>
-    addressId
-      ? updateAddress({ storeId: sid, tx }, c.id, addressId, input)
-      : createAddress({ storeId: sid, tx }, c.id, input),
-  )
+  const r = await saveShopperAddress(sid, c.id, addressId, input)
   if (!r.ok) return r
   revalidatePath('/account/addresses')
   return { ok: true }
@@ -187,14 +183,14 @@ export async function saveAddressAction(
 export async function deleteAddressAction(addressId: string): Promise<void> {
   const sid = await storeId()
   const c = await me(sid)
-  await inStore(sid, (tx) => deleteAddress({ storeId: sid, tx }, c.id, addressId))
+  await deleteShopperAddress(sid, c.id, addressId)
   revalidatePath('/account/addresses')
 }
 
 export async function defaultAddressAction(addressId: string): Promise<void> {
   const sid = await storeId()
   const c = await me(sid)
-  await inStore(sid, (tx) => setDefaultAddress({ storeId: sid, tx }, c.id, addressId))
+  await defaultShopperAddress(sid, c.id, addressId)
   revalidatePath('/account/addresses')
 }
 

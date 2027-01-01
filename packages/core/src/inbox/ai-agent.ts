@@ -23,6 +23,7 @@ import {
 import { and, desc, eq, inArray } from 'drizzle-orm'
 import { admitAiCall } from '../ai/quota'
 import { recordAiUsage } from '../ai/usage'
+import { staleCodesNamed } from './ai-discounts'
 import { inboxAiPack } from './ai-pack'
 import { aiMayAnswer, asksForHuman } from './ai-rules'
 import { messageEvents, statusEvents } from './events'
@@ -341,6 +342,22 @@ export async function runInboxAiReply(opts: RunInboxAiOptions): Promise<InboxAiR
       handoffReason: 'not_confident',
       summary: 'The AI could not answer this message.',
       confidence: 0,
+    }
+  }
+  // A reply naming a code that is not shareable now (an old one from a past team answer) goes to
+  // a person instead: the shopper must never get a code checkout refuses.
+  if (out.action === 'reply' && out.reply) {
+    const reply = out.reply
+    const stale = await withStore(db, job.storeId, (tx) => staleCodesNamed(tx, [reply], now))
+    if (stale.length > 0) {
+      out = {
+        ...out,
+        action: 'handoff',
+        reply: '',
+        productIds: [],
+        handoffReason: 'not_confident',
+        summary: `The AI wanted to share a discount code that is not valid now (${stale.join(', ')}). Shopper asked: ${l.question.body.slice(0, 200)}`,
+      }
     }
   }
   const unsure = out.confidence < INBOX_AGENT_MIN_CONFIDENCE || !out.reply

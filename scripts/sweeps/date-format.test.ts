@@ -30,13 +30,19 @@ const CORE =
 const STOREFRONT = 'storefront date text — move to formatInZone with the store timezone'
 
 const ALLOWLIST: AllowEntry[] = [
-  { file: 'apps/admin/src/components/home/charts/sales-orders-chart.tsx', reason: ADMIN },
-  { file: 'apps/admin/src/components/notifications/sender-email-card.tsx', reason: ADMIN },
-  { file: 'apps/admin/src/components/products/stock-history-card.tsx', reason: ADMIN },
-  { file: 'apps/admin/src/data/hi/products.ts', reason: ADMIN_LIB },
-  { file: 'apps/admin/src/data/products.ts', reason: ADMIN_LIB },
-  { file: 'apps/admin/src/lib/analytics-range.ts', reason: ADMIN_LIB },
-  { file: 'apps/admin/src/lib/report-format.ts', reason: ADMIN_LIB },
+  {
+    file: 'apps/admin-spa/src/shared/components/home/charts/sales-orders-chart.tsx',
+    reason: ADMIN,
+  },
+  {
+    file: 'apps/admin-spa/src/shared/components/notifications/sender-email-card.tsx',
+    reason: ADMIN,
+  },
+  { file: 'apps/admin-spa/src/shared/components/products/stock-history-card.tsx', reason: ADMIN },
+  { file: 'apps/admin-spa/src/shared/data/hi/products.ts', reason: ADMIN_LIB },
+  { file: 'apps/admin-spa/src/shared/data/products.ts', reason: ADMIN_LIB },
+  { file: 'apps/admin-spa/src/shared/lib/analytics-range.ts', reason: ADMIN_LIB },
+  { file: 'apps/admin-spa/src/shared/lib/report-format.ts', reason: ADMIN_LIB },
   {
     file: 'apps/monitor/src/index.ts',
     reason:

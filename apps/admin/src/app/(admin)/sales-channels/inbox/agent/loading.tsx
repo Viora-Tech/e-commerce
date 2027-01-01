@@ -1,6 +1,2 @@
-import DetailPageSkeleton from '@/components/layout/detail-page-skeleton'
-
-/** Inbox › Agent: one column of cards. */
-export default function Loading() {
-  return <DetailPageSkeleton frame="full" back={false} actions={1} main={3} />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/sales-channels/inbox/agent/loading'

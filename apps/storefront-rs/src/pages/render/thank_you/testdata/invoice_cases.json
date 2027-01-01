@@ -1,0 +1,296 @@
+[
+ {
+  "name": "logo",
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png?w=1&h=2",
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "balance": false,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\"/><div class=\"ck min-h-dvh bg-ck-bg font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [font-feature-settings:&#x27;cv11&#x27;,&#x27;ss01&#x27;] [text-rendering:optimizeLegibility]\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"mx-auto! flex min-h-dvh w-full max-w-[30rem] flex-col gap-10 px-5 py-8 sm:py-14\"><div class=\"text-ck-ink [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Back to the shop\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Back to the shop</span></a></div><p class=\"rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink\">This invoice link is no longer valid. Ask the store for a new one.</p></div></div>"
+ },
+ {
+  "name": "dark-logo",
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png?w=1&h=2",
+   "logoDarkUrl": "https://cdn.shop.in/logo-dark.png",
+   "contactPhone": null
+  },
+  "balance": false,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo-dark.png\"/><div class=\"ck min-h-dvh bg-ck-bg font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [font-feature-settings:&#x27;cv11&#x27;,&#x27;ss01&#x27;] [text-rendering:optimizeLegibility]\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"mx-auto! flex min-h-dvh w-full max-w-[30rem] flex-col gap-10 px-5 py-8 sm:py-14\"><div class=\"text-ck-ink [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Back to the shop\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem] ck-logo-light\"/><img src=\"https://cdn.shop.in/logo-dark.png\" alt=\"Waimers &amp; Co\" class=\"ck-logo-dark h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Back to the shop</span></a></div><p class=\"rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink\">This invoice link is no longer valid. Ask the store for a new one.</p></div></div>"
+ },
+ {
+  "name": "name-only",
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Rohan \"R\" <Keys>",
+   "logoUrl": null,
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "balance": false,
+  "html": "<div class=\"ck min-h-dvh bg-ck-bg font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [font-feature-settings:&#x27;cv11&#x27;,&#x27;ss01&#x27;] [text-rendering:optimizeLegibility]\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"mx-auto! flex min-h-dvh w-full max-w-[30rem] flex-col gap-10 px-5 py-8 sm:py-14\"><div class=\"text-ck-ink [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Back to the shop\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><span class=\"truncate text-[1.125rem] font-semibold tracking-[-0.02em] sm:text-[1.25rem]\">Rohan &quot;R&quot; &lt;Keys&gt;</span><span class=\"sr-only\">, <!-- -->Back to the shop</span></a></div><p class=\"rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink\">This invoice link is no longer valid. Ask the store for a new one.</p></div></div>"
+ },
+ {
+  "name": "no-name",
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "",
+   "logoUrl": null,
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "balance": false,
+  "html": "<div class=\"ck min-h-dvh bg-ck-bg font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [font-feature-settings:&#x27;cv11&#x27;,&#x27;ss01&#x27;] [text-rendering:optimizeLegibility]\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"mx-auto! flex min-h-dvh w-full max-w-[30rem] flex-col gap-10 px-5 py-8 sm:py-14\"><div class=\"text-ck-ink [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Back to the shop\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><span class=\"truncate text-[1.125rem] font-semibold tracking-[-0.02em] sm:text-[1.25rem]\">Checkout</span><span class=\"sr-only\">, <!-- -->Back to the shop</span></a></div><p class=\"rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink\">This invoice link is no longer valid. Ask the store for a new one.</p></div></div>"
+ },
+ {
+  "name": "round-image-summary",
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#0A7D4F",
+    "button": "#F5C518",
+    "font": "inter",
+    "corners": "round",
+    "summary": {
+     "kind": "image",
+     "colour": "#101010",
+     "image": {
+      "mediaId": "m1",
+      "url": "https://cdn.shop.in/bg \"1\".jpg"
+     }
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png?w=1&h=2",
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "balance": false,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\"/><div class=\"ck min-h-dvh bg-ck-bg font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [font-feature-settings:&#x27;cv11&#x27;,&#x27;ss01&#x27;] [text-rendering:optimizeLegibility]\" style=\"--ck-accent:#0A7D4F;--ck-accent-ink:#FFFFFF;--ck-button:#F5C518;--ck-button-ink:#111111;--ck-radius:0.875rem;--ck-radius-button:62.5rem;--ck-font:var(--font-inter, &quot;Inter&quot;), sans-serif;--ck-summary-light:#101010;--ck-summary-ink-light:#FFFFFF;--ck-summary-image:url(&quot;https://cdn.shop.in/bg 1.jpg&quot;)\"><div class=\"mx-auto! flex min-h-dvh w-full max-w-[30rem] flex-col gap-10 px-5 py-8 sm:py-14\"><div class=\"text-ck-ink [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Back to the shop\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Back to the shop</span></a></div><p class=\"rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink\">This invoice link is no longer valid. Ask the store for a new one.</p></div></div>"
+ },
+ {
+  "name": "sharp",
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#FFFFFF",
+    "button": "#6C3BAA",
+    "font": "geist",
+    "corners": "sharp",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png?w=1&h=2",
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "balance": false,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\"/><div class=\"ck min-h-dvh bg-ck-bg font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [font-feature-settings:&#x27;cv11&#x27;,&#x27;ss01&#x27;] [text-rendering:optimizeLegibility]\" style=\"--ck-accent:#FFFFFF;--ck-accent-ink:#111111;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.25rem;--ck-radius-button:0.25rem;--ck-font:var(--font-geist, &quot;Geist&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"mx-auto! flex min-h-dvh w-full max-w-[30rem] flex-col gap-10 px-5 py-8 sm:py-14\"><div class=\"text-ck-ink [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Back to the shop\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Back to the shop</span></a></div><p class=\"rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink\">This invoice link is no longer valid. Ask the store for a new one.</p></div></div>"
+ },
+ {
+  "name": "balance-logo",
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png?w=1&h=2",
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "balance": true,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\"/><div class=\"ck min-h-dvh bg-ck-bg font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [font-feature-settings:&#x27;cv11&#x27;,&#x27;ss01&#x27;] [text-rendering:optimizeLegibility]\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"mx-auto! flex min-h-dvh w-full max-w-[30rem] flex-col gap-10 px-5 py-8 sm:py-14\"><div class=\"text-ck-ink [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Back to the shop\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Back to the shop</span></a></div><p class=\"rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink\">This link is no longer valid. Sign in to your account to see the order.</p></div></div>"
+ },
+ {
+  "name": "balance-dark-logo",
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png?w=1&h=2",
+   "logoDarkUrl": "https://cdn.shop.in/logo-dark.png",
+   "contactPhone": null
+  },
+  "balance": true,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\"/><link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo-dark.png\"/><div class=\"ck min-h-dvh bg-ck-bg font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [font-feature-settings:&#x27;cv11&#x27;,&#x27;ss01&#x27;] [text-rendering:optimizeLegibility]\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"mx-auto! flex min-h-dvh w-full max-w-[30rem] flex-col gap-10 px-5 py-8 sm:py-14\"><div class=\"text-ck-ink [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Back to the shop\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem] ck-logo-light\"/><img src=\"https://cdn.shop.in/logo-dark.png\" alt=\"Waimers &amp; Co\" class=\"ck-logo-dark h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Back to the shop</span></a></div><p class=\"rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink\">This link is no longer valid. Sign in to your account to see the order.</p></div></div>"
+ },
+ {
+  "name": "balance-name-only",
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Rohan \"R\" <Keys>",
+   "logoUrl": null,
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "balance": true,
+  "html": "<div class=\"ck min-h-dvh bg-ck-bg font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [font-feature-settings:&#x27;cv11&#x27;,&#x27;ss01&#x27;] [text-rendering:optimizeLegibility]\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"mx-auto! flex min-h-dvh w-full max-w-[30rem] flex-col gap-10 px-5 py-8 sm:py-14\"><div class=\"text-ck-ink [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Back to the shop\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><span class=\"truncate text-[1.125rem] font-semibold tracking-[-0.02em] sm:text-[1.25rem]\">Rohan &quot;R&quot; &lt;Keys&gt;</span><span class=\"sr-only\">, <!-- -->Back to the shop</span></a></div><p class=\"rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink\">This link is no longer valid. Sign in to your account to see the order.</p></div></div>"
+ },
+ {
+  "name": "balance-no-name",
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#6C3BAA",
+    "button": "#6C3BAA",
+    "font": "plus-jakarta-sans",
+    "corners": "soft",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "",
+   "logoUrl": null,
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "balance": true,
+  "html": "<div class=\"ck min-h-dvh bg-ck-bg font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [font-feature-settings:&#x27;cv11&#x27;,&#x27;ss01&#x27;] [text-rendering:optimizeLegibility]\" style=\"--ck-accent:#6C3BAA;--ck-accent-ink:#FFFFFF;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.625rem;--ck-radius-button:0.75rem;--ck-font:var(--font-plus-jakarta-sans, &quot;Plus Jakarta Sans&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"mx-auto! flex min-h-dvh w-full max-w-[30rem] flex-col gap-10 px-5 py-8 sm:py-14\"><div class=\"text-ck-ink [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Back to the shop\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><span class=\"truncate text-[1.125rem] font-semibold tracking-[-0.02em] sm:text-[1.25rem]\">Checkout</span><span class=\"sr-only\">, <!-- -->Back to the shop</span></a></div><p class=\"rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink\">This link is no longer valid. Sign in to your account to see the order.</p></div></div>"
+ },
+ {
+  "name": "balance-round-image-summary",
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#0A7D4F",
+    "button": "#F5C518",
+    "font": "inter",
+    "corners": "round",
+    "summary": {
+     "kind": "image",
+     "colour": "#101010",
+     "image": {
+      "mediaId": "m1",
+      "url": "https://cdn.shop.in/bg \"1\".jpg"
+     }
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png?w=1&h=2",
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "balance": true,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\"/><div class=\"ck min-h-dvh bg-ck-bg font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [font-feature-settings:&#x27;cv11&#x27;,&#x27;ss01&#x27;] [text-rendering:optimizeLegibility]\" style=\"--ck-accent:#0A7D4F;--ck-accent-ink:#FFFFFF;--ck-button:#F5C518;--ck-button-ink:#111111;--ck-radius:0.875rem;--ck-radius-button:62.5rem;--ck-font:var(--font-inter, &quot;Inter&quot;), sans-serif;--ck-summary-light:#101010;--ck-summary-ink-light:#FFFFFF;--ck-summary-image:url(&quot;https://cdn.shop.in/bg 1.jpg&quot;)\"><div class=\"mx-auto! flex min-h-dvh w-full max-w-[30rem] flex-col gap-10 px-5 py-8 sm:py-14\"><div class=\"text-ck-ink [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Back to the shop\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Back to the shop</span></a></div><p class=\"rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink\">This link is no longer valid. Sign in to your account to see the order.</p></div></div>"
+ },
+ {
+  "name": "balance-sharp",
+  "look": {
+   "branding": {
+    "logo": null,
+    "accent": "#FFFFFF",
+    "button": "#6C3BAA",
+    "font": "geist",
+    "corners": "sharp",
+    "summary": {
+     "kind": "solid",
+     "colour": "#FFFFFF",
+     "image": null
+    },
+    "trustBadges": true
+   },
+   "storeName": "Waimers & Co",
+   "logoUrl": "https://cdn.shop.in/logo.png?w=1&h=2",
+   "logoDarkUrl": null,
+   "contactPhone": null
+  },
+  "balance": true,
+  "html": "<link rel=\"preload\" as=\"image\" href=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\"/><div class=\"ck min-h-dvh bg-ck-bg font-ck text-[0.9375rem] leading-normal text-ck-ink antialiased [font-feature-settings:&#x27;cv11&#x27;,&#x27;ss01&#x27;] [text-rendering:optimizeLegibility]\" style=\"--ck-accent:#FFFFFF;--ck-accent-ink:#111111;--ck-button:#6C3BAA;--ck-button-ink:#FFFFFF;--ck-radius:0.25rem;--ck-radius-button:0.25rem;--ck-font:var(--font-geist, &quot;Geist&quot;), sans-serif;--ck-summary-light:#FFFFFF;--ck-summary-ink-light:#111111;--ck-summary-image:none\"><div class=\"mx-auto! flex min-h-dvh w-full max-w-[30rem] flex-col gap-10 px-5 py-8 sm:py-14\"><div class=\"text-ck-ink [--ck-summary-ink:var(--ck-ink)]\"><a href=\"/\" title=\"Back to the shop\" class=\"flex min-h-9 min-w-0 items-center rounded-sm text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\"><img src=\"https://cdn.shop.in/logo.png?w=1&amp;h=2\" alt=\"Waimers &amp; Co\" class=\"h-8! w-auto! max-w-[11rem] object-contain object-left sm:h-9! sm:max-w-[12rem]\"/><span class=\"sr-only\">, <!-- -->Back to the shop</span></a></div><p class=\"rounded-ck bg-ck-soft px-4 py-3 text-[0.9375rem] text-ck-ink\">This link is no longer valid. Sign in to your account to see the order.</p></div></div>"
+ }
+]

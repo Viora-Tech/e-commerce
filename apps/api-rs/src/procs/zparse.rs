@@ -284,6 +284,11 @@ pub fn parse(node: &Value, input: Option<&Value>) -> Z {
                     return Err(ZErr::Unsupported("object key".into()));
                 };
                 known.insert(k);
+                // zod 4: a missing `z.unknown()` / `z.any()` key is invalid ("nonoptional"); only a
+                // key present as `undefined` passes, and JSON cannot carry that.
+                if sub["t"] == "any" && !o.contains_key(k) {
+                    return Err(ZErr::Invalid);
+                }
                 if let Some(v) = parse(sub, o.get(k))? {
                     out.insert(k.to_string(), v);
                 }

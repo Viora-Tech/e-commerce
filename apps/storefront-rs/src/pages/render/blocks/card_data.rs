@@ -61,18 +61,18 @@ fn js_number(v: Option<&Json>) -> f64 {
 }
 
 /// A campaign that sells on the online store now (`campaignApplies` with no market).
-struct Campaign {
-    limit: Option<i64>,
+pub(super) struct Campaign {
+    pub(super) limit: Option<i64>,
     /// `content.buttonText`, trimmed; None when blank.
-    button: Option<String>,
+    pub(super) button: Option<String>,
 }
 
 /// The product's own pre-order settings, as `resolvePreorderSettings` reads them.
-struct Own {
-    enabled: bool,
-    limit: Option<i64>,
-    button: String,
-    keeps: Vec<String>,
+pub(super) struct Own {
+    pub(super) enabled: bool,
+    pub(super) limit: Option<i64>,
+    pub(super) button: String,
+    pub(super) keeps: Vec<String>,
 }
 
 /// What a card needs of `resolvePreorderSettings`: on, limit, button text.
@@ -104,19 +104,19 @@ fn settings(own: &Own, campaign: Option<&Campaign>, over: Option<&Json>) -> Sett
     }
 }
 
-struct Variant {
-    id: String,
-    price: Option<i64>,
-    mrp: Option<i64>,
-    on_hand: Option<i64>,
-    reserved: Option<i64>,
-    track: bool,
-    over: Option<Json>,
+pub(super) struct Variant {
+    pub(super) id: String,
+    pub(super) price: Option<i64>,
+    pub(super) mrp: Option<i64>,
+    pub(super) on_hand: Option<i64>,
+    pub(super) reserved: Option<i64>,
+    pub(super) track: bool,
+    pub(super) over: Option<Json>,
 }
 
 impl Variant {
     /// `availableFor`.
-    fn available(&self) -> i64 {
+    pub(super) fn available(&self) -> i64 {
         if !self.track {
             return 999;
         }
@@ -125,7 +125,7 @@ impl Variant {
 }
 
 /// `purchasableFor`.
-fn purchasable(own: &Own, campaign: Option<&Campaign>, v: &Variant, launched: bool) -> bool {
+pub(super) fn purchasable(own: &Own, campaign: Option<&Campaign>, v: &Variant, launched: bool) -> bool {
     if !launched {
         return false;
     }
@@ -145,6 +145,37 @@ fn purchasable(own: &Own, campaign: Option<&Campaign>, v: &Variant, launched: bo
 /// `Date.prototype.toISOString`.
 fn iso(t: DateTime<Utc>) -> String {
     t.format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
+}
+
+/// A campaign row as the shop's pages read it: None unless `campaignApplies` (active, on the online
+/// store; the market is left out, as pages are cached per store).
+pub(super) fn campaign_from(status: &str, channels: &[String], limit: Option<i64>, content: Option<&Json>) -> Option<Campaign> {
+    if status != "active" || !channels.iter().any(|c| c == "online_store") {
+        return None;
+    }
+    let button = content
+        .and_then(|c| c.get("buttonText"))
+        .and_then(Json::as_str)
+        .map(super::super::main_product::html::js_trim)
+        .filter(|t| !t.is_empty())
+        .map(String::from);
+    Some(Campaign { limit, button })
+}
+
+/// `storefrontCampaigns`: these pre-order campaigns that sell on the online store now, by id.
+pub(super) async fn storefront_campaigns(tx: &Tx<'_>, campaign_ids: &[Uuid]) -> Result<HashMap<Uuid, Campaign>, AnyErr> {
+    let mut campaigns: HashMap<Uuid, Campaign> = HashMap::new();
+    if campaign_ids.is_empty() {
+        return Ok(campaigns);
+    }
+    for r in tx.query("select id, status, channels, \"limit\", content from preorder_campaign where id = any($1)", &[&campaign_ids]).await? {
+        let channels: Vec<String> = r.get(2);
+        let content: Option<Json> = r.get(4);
+        if let Some(c) = campaign_from(&r.get::<_, String>(1), &channels, r.get::<_, Option<i32>>(3).map(i64::from), content.as_ref()) {
+            campaigns.insert(r.get(0), c);
+        }
+    }
+    Ok(campaigns)
 }
 
 pub async fn load(tx: &Tx<'_>, handles: &[String], pictures: i64) -> Result<Vec<CardProduct>, AnyErr> {
@@ -245,25 +276,7 @@ pub async fn load(tx: &Tx<'_>, handles: &[String], pictures: i64) -> Result<Vec<
         v.dedup();
         v
     };
-    let mut campaigns: HashMap<Uuid, Campaign> = HashMap::new();
-    if !campaign_ids.is_empty() {
-        for r in tx.query("select id, status, channels, \"limit\", content from preorder_campaign where id = any($1)", &[&campaign_ids]).await? {
-            let status: String = r.get(1);
-            let channels: Vec<String> = r.get(2);
-            if status != "active" || !channels.iter().any(|c| c == "online_store") {
-                continue;
-            }
-            let content: Option<Json> = r.get(4);
-            let button = content
-                .as_ref()
-                .and_then(|c| c.get("buttonText"))
-                .and_then(Json::as_str)
-                .map(super::super::main_product::html::js_trim)
-                .filter(|t| !t.is_empty())
-                .map(String::from);
-            campaigns.insert(r.get(0), Campaign { limit: r.get::<_, Option<i32>>(3).map(i64::from), button });
-        }
-    }
+    let campaigns = storefront_campaigns(tx, &campaign_ids).await?;
 
     let now = Utc::now();
     let mut out = Vec::with_capacity(rows.len());

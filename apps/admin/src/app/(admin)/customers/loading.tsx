@@ -1,6 +1,2 @@
-import CustomersListSkeleton from '@/components/customers/customers-list-skeleton'
-
-/* The Customers list's own skeleton: the loaded page's header, stat strip and table. */
-export default function Loading() {
-  return <CustomersListSkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/customers/loading'

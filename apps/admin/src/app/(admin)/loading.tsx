@@ -1,5 +1,2 @@
-import DashboardSkeleton from '@/components/layout/dashboard-skeleton'
-
-export default function Loading() {
-  return <DashboardSkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/loading'

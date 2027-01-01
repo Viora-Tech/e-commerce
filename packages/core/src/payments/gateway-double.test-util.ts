@@ -2,7 +2,9 @@ import type {
   CreatePaymentInput,
   PaymentProvider,
   PaymentStatus,
+  RefundContext,
   WebhookEvent,
+  WebhookVerification,
 } from '@commerce/payments'
 
 /* Test-only gateway for the payments suites. */
@@ -73,7 +75,13 @@ export class GatewayDouble implements PaymentProvider {
     if (this.fetchFails) throw new Error('gateway down')
     return { status: this.status.get(ref) ?? 'pending', providerPaymentId: null, amountPaise: 0 }
   }
-  async refund() {
+  // Typed as `PaymentProvider` declares them, so suites can override with the full signature.
+  async refund(
+    _providerPaymentId: string,
+    _amountPaise: number,
+    _note?: string,
+    _context?: RefundContext,
+  ): Promise<{ providerRefundId: string; status: 'pending' | 'processed' }> {
     return { providerRefundId: 'rf', status: 'processed' as const }
   }
   parseWebhook({
@@ -82,7 +90,7 @@ export class GatewayDouble implements PaymentProvider {
   }: {
     rawBody: string
     headers: Record<string, string | undefined>
-  }) {
+  }): WebhookVerification {
     if (headers.sig !== 'ok') return { ok: false as const, reason: 'bad signature' }
     const d = JSON.parse(rawBody) as Delivery
     const event: WebhookEvent =

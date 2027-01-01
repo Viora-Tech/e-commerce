@@ -8,7 +8,7 @@ import { shipmentLostContent } from '@/data/shipment-lost'
 import { shipmentPartsContent, shipmentsContent } from '@/data/shipments'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { parseRowsPerPage } from '@/lib/rows-per-page'
-import { shipmentColumns } from './shipment-columns'
+import { shipmentColumns } from '@/components/shipments/shipment-columns'
 
 /* The header's four buttons: Book by order number, Pickups, Courier settings, Book selected. */
 const HEADER_ACTIONS = 4

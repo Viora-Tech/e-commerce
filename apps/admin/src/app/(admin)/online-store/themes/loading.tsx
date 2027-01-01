@@ -1,5 +1,2 @@
-import ThemesSkeleton from '@/components/themes/themes-skeleton'
-
-export default function Loading() {
-  return <ThemesSkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/online-store/themes/loading'

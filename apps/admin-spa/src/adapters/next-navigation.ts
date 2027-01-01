@@ -1,13 +1,14 @@
 /**
  * `next/navigation` for the SPA, on TanStack Router. Admin components import this module
- * unchanged (vite.config.ts aliases it), so the same file runs in both admins.
+ * unchanged (vite.config.ts aliases it), so the same file runs in both admins. It also stands in
+ * for `@/lib/navigation`, the neutral module screens moved off Next import instead (serverSwaps in
+ * vite.config.ts): keep the two exporting the same names.
  *
  * Next's `router.refresh()` re-renders server components; here the page's data lives in
  * TanStack Query, so refresh re-fetches the active queries and re-runs the route loaders.
  */
 
 import { queryClient } from '@spa/lib/query-client'
-import { clearServerComponents } from '@spa/lib/server-component'
 import {
   notFound as tanstackNotFound,
   redirect as tanstackRedirect,
@@ -29,7 +30,6 @@ export type AppRouterInstance = {
 
 /** Re-reads the data the page shows: Next's refresh, without a server render. */
 export function refreshPage(router: ReturnType<typeof useTanstackRouter>): void {
-  clearServerComponents()
   void queryClient.invalidateQueries()
   void router.invalidate()
 }

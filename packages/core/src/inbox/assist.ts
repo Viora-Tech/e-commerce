@@ -1,10 +1,11 @@
-/** SOURCE OF TRUTH: inboxAssistContext — WHAT: everything the staff AI help (suggested replies, chat summary) reads about one conversation: the thread with team notes, products the question names and the one the shopper is on, policies, shipping rates, the store notes, the live cart and, for a signed-in shopper and a member who may read orders, their orders with shipments / WHY: one read in one transaction before the model runs, so no transaction stays open during the call, and the same permission rule as the customer panel (an unverified email never reaches the prompt). */
+/** SOURCE OF TRUTH: inboxAssistContext — WHAT: everything the staff AI help (suggested replies, chat summary) reads about one conversation: the thread with team notes, products the question names and the one the shopper is on, policies, shipping rates, the store notes, the codes any shopper may use now, the live cart and, for a signed-in shopper and a member who may read orders, their orders with shipments / WHY: one read in one transaction before the model runs, so no transaction stays open during the call, and the same permission rule as the customer panel (an unverified email never reaches the prompt). */
 import type { InboxAssistInput, InboxAssistOrder } from '@commerce/ai'
 import { inboxConversation, inboxMessage, order, shipment } from '@commerce/db'
 import { and, desc, eq, inArray, ne } from 'drizzle-orm'
 import type { StoreContext } from '../context'
 import { listShippingZones } from '../shipping/rates-service'
 import { type StoreSearchHit, type StoreSearchKind, searchStore } from '../store-search/search'
+import { inboxAiDiscounts } from './ai-discounts'
 import { inboxAiPolicies, inboxAiProducts } from './ai-pack'
 import { assistThread, awaitsReply, latestQuestion, pageOf, shippingRateLines } from './insights'
 import { InboxError } from './messages'
@@ -28,8 +29,13 @@ const SEARCH_SOURCE: Record<StoreSearchKind, string> = {
   reply: 'Past team reply (shopper asked)',
 }
 
-/** One store search hit as the admin shows it under the drafts. */
-export type InboxAssistSource = Pick<StoreSearchHit, 'kind' | 'title' | 'adminPath'>
+/**
+ * One store search hit as the admin shows it under the drafts, or `discount` (ACTIVE DISCOUNTS,
+ * when a draft names one of its codes).
+ */
+export type InboxAssistSource = Pick<StoreSearchHit, 'title' | 'adminPath'> & {
+  kind: StoreSearchKind | 'discount'
+}
 
 export type InboxAssistContext = {
   installed: boolean
@@ -134,6 +140,7 @@ export async function inboxAssistContext(
       knowledge: state.settings.ai.knowledge,
       policies: await inboxAiPolicies(ctx.tx),
       shipping: shippingRateLines(zones),
+      discounts: await inboxAiDiscounts(ctx.tx),
       products: question ? await inboxAiProducts(ctx.tx, question) : [],
       viewing:
         viewing?.active && viewing.minPricePaise !== null

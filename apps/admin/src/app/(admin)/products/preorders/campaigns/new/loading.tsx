@@ -1,5 +1,2 @@
-import DetailPageSkeleton from '@/components/layout/detail-page-skeleton'
-
-export default function Loading() {
-  return <DetailPageSkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/products/preorders/campaigns/new/loading'

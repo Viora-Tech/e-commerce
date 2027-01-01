@@ -29,7 +29,7 @@ import { cache } from 'react'
 import { callViaApiRs } from './api-rs/call'
 import { auth, getSession } from './auth'
 import { db, ownerDb } from './db'
-import { FORBIDDEN_DIGEST } from './forbidden'
+import { FORBIDDEN_DIGEST } from '@/lib/forbidden'
 import { reportError } from './sentry-report'
 
 /** Everything the router needs from this host, minus the request headers. */

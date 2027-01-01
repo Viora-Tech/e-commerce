@@ -1,5 +1,2 @@
-import ListPageSkeleton from '@/components/layout/list-page-skeleton'
-
-export default function Loading() {
-  return <ListPageSkeleton tiles={0} />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/customers/segments/loading'

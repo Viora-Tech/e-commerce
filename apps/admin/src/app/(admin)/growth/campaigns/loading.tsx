@@ -1,6 +1,2 @@
-import CampaignsSkeleton from './campaigns-skeleton'
-
-/* The list's own skeleton: back link, header buttons, tabs and the table with the real columns. */
-export default function Loading() {
-  return <CampaignsSkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/growth/campaigns/loading'

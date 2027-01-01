@@ -2,7 +2,22 @@
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
   "tasks": {
-    "test": { "dependsOn": ["^build", "//#plugin-graph"] },
-    "typecheck": { "dependsOn": ["^build", "//#plugin-graph"] }
+    "build": { "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/admin-spa/src/shared/**"] },
+    "test": {
+      "dependsOn": ["^build", "//#plugin-graph"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/admin-spa/src/shared/**",
+        "$TURBO_ROOT$/.env.test"
+      ]
+    },
+    "typecheck": {
+      "dependsOn": ["^build", "//#plugin-graph"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/admin-spa/src/shared/**",
+        "$TURBO_ROOT$/scripts/typecheck.ts"
+      ]
+    }
   }
 }

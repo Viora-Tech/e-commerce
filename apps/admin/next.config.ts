@@ -39,6 +39,10 @@ const config: NextConfig = {
   // `/api/apps/gst-invoices/fonts`, which reads `packages/invoices/fonts` by path, and without
   // them every preview render fails ("The preview could not be drawn").
   outputFileTracingIncludes: { '/**': [...TRACED_RUNTIME_FILES] },
+  // The screens both admins share live in apps/admin-spa/src/shared (tsconfig `@/*` falls back
+  // there, `@shared/*` points there), outside this folder. Turbopack compiles them because its
+  // root is the monorepo (bun.lock); this does the same for a webpack build.
+  experimental: { externalDir: true },
   // Marketing was renamed to Growth; old links (bookmarks, emails, other apps) keep working.
   async redirects() {
     return [

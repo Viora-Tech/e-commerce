@@ -1,6 +1,6 @@
 /**
  * Sweep: keep what the admin design audit removed from coming back (audit 6.2 step 17, 14 Nov
- * 2026). Over `apps/admin/src` (tests skipped):
+ * 2026). Over `apps/admin/src` and the shared screens (`apps/admin-spa/src/shared`, tests skipped):
  *
  * 1. No arbitrary type sizes (`text-[0.8125rem]`, `text-[11px]` …): the named scale in
  *    `packages/ui/src/styles.css` (`text-body`, `text-caption`, `text-micro`, `text-period`,
@@ -22,37 +22,39 @@ import { describe, expect, it } from 'vitest'
 import { listFiles, ROOT, toRel } from './walk'
 
 const ADMIN = 'apps/admin/src'
+/** The screens both admins share (moved out of apps/admin/src, 2027-01-01). */
+const SHARED = 'apps/admin-spa/src/shared'
 
 /** The theme customizer draws its own compact editor chrome (sidebar, inspector, top bar). */
-const CUSTOMIZER = [`${ADMIN}/components/themes/customize/`, `${ADMIN}/lib/customize-`]
+const CUSTOMIZER = [`${SHARED}/components/themes/customize/`, `${SHARED}/lib/customize-`]
 
 const ARBITRARY_SIZE_ALLOW: Record<string, string> = {
-  [`${ADMIN}/components/settings/checkout-branding-preview.tsx`]:
+  [`${SHARED}/components/settings/checkout-branding-preview.tsx`]:
     'scaled-down miniature of the storefront checkout; sizes are a fraction of the real page',
-  [`${ADMIN}/components/growth/overview/autopilot-illustration.tsx`]: 'SVG illustration text',
-  [`${ADMIN}/components/home/live-now.tsx`]: 'Home live-now hero figure (2.5rem), one of a kind',
-  [`${ADMIN}/components/layout/score-ring.tsx`]: 'score ring figure (2.25rem) sized to the ring',
-  [`${ADMIN}/components/layout/palette-body.tsx`]:
+  [`${SHARED}/components/growth/overview/autopilot-illustration.tsx`]: 'SVG illustration text',
+  [`${SHARED}/components/home/live-now.tsx`]: 'Home live-now hero figure (2.5rem), one of a kind',
+  [`${SHARED}/components/layout/score-ring.tsx`]: 'score ring figure (2.25rem) sized to the ring',
+  [`${SHARED}/components/layout/palette-body.tsx`]:
     'command palette input (1.0625rem), a search box, not a form field',
-  [`${ADMIN}/components/preferences/preferences-previews.tsx`]:
+  [`${SHARED}/components/preferences/preferences-previews.tsx`]:
     'text-size preview in Preferences: shows the larger size the shopper picks',
 }
 
 const RAW_SIZE_ALLOW: Record<string, string> = {
-  [`${ADMIN}/components/assistant/assistant-composer.tsx`]:
+  [`${SHARED}/components/assistant/assistant-composer.tsx`]:
     '1rem on phones so iOS does not zoom into the composer (md:text-body above)',
-  [`${ADMIN}/components/blog/article-seo-card.tsx`]: 'search-result preview mimics Google sizes',
-  [`${ADMIN}/components/products/seo-card.tsx`]: 'search-result preview mimics Google sizes',
-  [`${ADMIN}/components/gift-cards/code-reveal-dialog.tsx`]:
+  [`${SHARED}/components/blog/article-seo-card.tsx`]: 'search-result preview mimics Google sizes',
+  [`${SHARED}/components/products/seo-card.tsx`]: 'search-result preview mimics Google sizes',
+  [`${SHARED}/components/gift-cards/code-reveal-dialog.tsx`]:
     'the gift card code in mono at 1rem, read out to a shopper',
-  [`${ADMIN}/components/themes/theme-swatch.tsx`]: 'preview of the storefront heading font',
-  [`${ADMIN}/components/orders/customer-card.tsx`]:
+  [`${SHARED}/components/themes/theme-swatch.tsx`]: 'preview of the storefront heading font',
+  [`${SHARED}/components/orders/customer-card.tsx`]:
     'order page: wave 3 page pass 2 owns the file; swap text-xs for text-period there',
-  [`${ADMIN}/components/orders/order-lines-table.tsx`]:
+  [`${SHARED}/components/orders/order-lines-table.tsx`]:
     'order page: wave 3 page pass 2 owns the file; swap text-xs for text-period there',
-  [`${ADMIN}/components/orders/payment-card.tsx`]:
+  [`${SHARED}/components/orders/payment-card.tsx`]:
     'order page: wave 3 page pass 2 owns the file; swap text-xs for text-period there',
-  [`${ADMIN}/components/products/variants-card.tsx`]:
+  [`${SHARED}/components/products/variants-card.tsx`]:
     'product page: wave 3 page pass 3 owns the file; swap text-xs for text-period there',
 }
 
@@ -60,16 +62,16 @@ const RAW_SIZE_ALLOW: Record<string, string> = {
 const LIVE_KIT = new Set(['kit-progress', 'kit-thumb'])
 
 const ROUNDED_ALLOW: Record<string, string> = {
-  [`${ADMIN}/components/apps/app-logo.tsx`]: 'app logo tile (4.5rem), an icon shape, not a card',
-  [`${ADMIN}/components/themes/import-theme-screen.tsx`]: 'icon tile, not a card',
-  [`${ADMIN}/components/assistant/assistant-turn.tsx`]: 'chat bubble',
-  [`${ADMIN}/components/inbox/conversations/suggested-replies.tsx`]: 'reply suggestion pills',
-  [`${ADMIN}/components/layout/command-palette.tsx`]: 'command palette glass panel (audit G14)',
-  [`${ADMIN}/components/analytics/live-globe/live-globe-hero.tsx`]:
+  [`${SHARED}/components/apps/app-logo.tsx`]: 'app logo tile (4.5rem), an icon shape, not a card',
+  [`${SHARED}/components/themes/import-theme-screen.tsx`]: 'icon tile, not a card',
+  [`${SHARED}/components/assistant/assistant-turn.tsx`]: 'chat bubble',
+  [`${SHARED}/components/inbox/conversations/suggested-replies.tsx`]: 'reply suggestion pills',
+  [`${SHARED}/components/layout/command-palette.tsx`]: 'command palette glass panel (audit G14)',
+  [`${SHARED}/components/analytics/live-globe/live-globe-hero.tsx`]:
     'floating glass label over the live globe',
-  [`${ADMIN}/components/apps/setup-checklist.tsx`]:
+  [`${SHARED}/components/apps/setup-checklist.tsx`]:
     'setup checklist banner; banners are not cards (audit step 5 left them)',
-  [`${ADMIN}/components/apps/shopify-import/run-issues-card.tsx`]:
+  [`${SHARED}/components/apps/shopify-import/run-issues-card.tsx`]:
     'import issues warning banner; banners are not cards (audit step 5 left them)',
 }
 
@@ -104,7 +106,7 @@ function ratchet(
 const all = (re: RegExp) => (text: string) => [...text.matchAll(re)].map((m) => m[0])
 
 async function adminFiles() {
-  const files = await listFiles([ADMIN])
+  const files = await listFiles([ADMIN, SHARED])
   return files.map((f) => ({ rel: toRel(f), text: readFileSync(f, 'utf8') }))
 }
 
@@ -146,7 +148,7 @@ describe('sweep: design-guard', () => {
       offenders,
       `retired kit part: use Button, Field, SearchField or SimpleTable\n${offenders.join('\n')}`,
     ).toEqual([])
-    const kitDir = path.join(ROOT, ADMIN, 'components/kit')
+    const kitDir = path.join(ROOT, SHARED, 'components/kit')
     const present = existsSync(kitDir)
       ? readdirSync(kitDir).map((f) => f.replace(/\.tsx?$/, ''))
       : []

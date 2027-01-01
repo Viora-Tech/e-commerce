@@ -1,6 +1,2 @@
-import CatalogsSkeleton from '@/components/catalogs/catalogs-skeleton'
-
-/* The list's own skeleton: its title and the real catalogs table, loading. */
-export default function Loading() {
-  return <CatalogsSkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/markets/catalogs/loading'

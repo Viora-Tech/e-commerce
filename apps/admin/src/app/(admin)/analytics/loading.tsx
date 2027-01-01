@@ -1,5 +1,2 @@
-import AnalyticsSkeleton from '@/components/analytics/analytics-skeleton'
-
-export default function Loading() {
-  return <AnalyticsSkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/analytics/loading'

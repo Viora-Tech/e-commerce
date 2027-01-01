@@ -1,6 +1,2 @@
-import EntriesSkeleton from './entries-skeleton'
-
-/* The entries list's own skeleton; the entry and definition pages have their own. */
-export default function Loading() {
-  return <EntriesSkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/content/metaobjects/[type]/loading'

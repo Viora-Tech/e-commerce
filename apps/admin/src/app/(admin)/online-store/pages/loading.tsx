@@ -1,6 +1,2 @@
-import PagesListSkeleton from '@/components/online-store/pages-list-skeleton'
-
-/* The Pages list's own skeleton: the loaded page's header and table. */
-export default function Loading() {
-  return <PagesListSkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/online-store/pages/loading'

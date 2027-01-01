@@ -10,8 +10,8 @@ import 'server-only'
  */
 import { createBlocksConfig } from '@commerce/blocks/puck'
 import { APP_BLOCK_SOURCES } from '../../../../../commerce.blocks.config'
-import type { ConfigLike } from './config'
-import { recipesIn } from './item-summary'
+import type { ConfigLike } from '@/lib/own-editor/config'
+import { recipesIn } from '@/lib/own-editor/item-summary'
 
 const cache = new Map<string, string>()
 

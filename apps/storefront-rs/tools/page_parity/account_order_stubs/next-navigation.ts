@@ -1,0 +1,12 @@
+// `next/navigation` for the account page generators: the page's own path (the case's `path`, else
+// its order's).
+export const usePathname = () => {
+  const c = (globalThis as unknown as { __acct: { path?: string; order?: { number: number } } }).__acct
+  return c.path ?? `/account/orders/${c.order?.number}`
+}
+export function notFound(): never {
+  throw new Error('not found')
+}
+export function redirect(to: string): never {
+  throw new Error(`redirect ${to}`)
+}

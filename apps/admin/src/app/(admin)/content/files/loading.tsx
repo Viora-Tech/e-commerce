@@ -1,6 +1,2 @@
-import MediaLibrarySkeleton from '@/components/media/media-library-skeleton'
-
-/* The library's own skeleton: its header, the toolbar row and the tile grid. */
-export default function Loading() {
-  return <MediaLibrarySkeleton />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/content/files/loading'

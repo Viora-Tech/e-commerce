@@ -1,7 +1,2 @@
-import { BadgePercent } from '@commerce/ui/icons'
-import SectionEmpty from '@/components/layout/section-empty'
-import { discountsContent } from '@/data/discounts'
-
-export default function NotFound() {
-  return <SectionEmpty {...discountsContent.detail} icon={BadgePercent} />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/discounts/[id]/not-found'

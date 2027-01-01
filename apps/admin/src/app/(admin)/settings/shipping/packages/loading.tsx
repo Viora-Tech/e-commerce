@@ -1,5 +1,2 @@
-import SectionPageSkeleton from '@/components/layout/section-page-skeleton'
-
-export default function Loading() {
-  return <SectionPageSkeleton rows={8} />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/settings/shipping/packages/loading'

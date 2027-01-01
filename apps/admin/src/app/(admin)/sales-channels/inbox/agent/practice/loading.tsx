@@ -1,6 +1,2 @@
-import DetailPageSkeleton from '@/components/layout/detail-page-skeleton'
-
-/** Agent › Practice scenarios: the scenario card and the Training list. */
-export default function Loading() {
-  return <DetailPageSkeleton frame="full" back={false} actions={0} main={1} />
-}
+// Next's route file; the screen is shared with the admin SPA (apps/admin-spa/src/shared).
+export { default } from '@shared/app/(admin)/sales-channels/inbox/agent/practice/loading'
