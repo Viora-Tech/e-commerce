@@ -17,6 +17,7 @@
       "@/lib/active-store-name": ["./src/adapters/server/active-store-name.ts"],
       "@/lib/platform-access": ["./src/adapters/server/platform-access.ts"],
       "@/lib/navigation": ["./src/adapters/next-navigation.ts"],
+      "@/components/layout/app-image": ["./src/adapters/next-image.tsx"],
       "@/*": ["../admin/src/*"],
       "next/headers": ["./src/adapters/server/next-headers.ts"],
       "next/cache": ["./src/adapters/server/next-cache.ts"],

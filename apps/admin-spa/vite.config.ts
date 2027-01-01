@@ -35,6 +35,8 @@ const serverSwaps: Record<string, string> = {
   // Not a server module: the router calls shared screens make (apps/admin/src/lib/navigation.ts
   // re-exports next/navigation in the Next admin). Here they run on TanStack Router.
   'lib/navigation.ts': 'next-navigation.ts',
+  // Nor this: the picture wrapper shared screens use (next/image in the Next admin).
+  'components/layout/app-image.tsx': 'next-image.tsx',
 }
 
 /**
