@@ -9,10 +9,12 @@
 //! | `uploads` | `PUT /api/uploads`, `GET /uploads/{*key}` | `apps/admin/src/app/api/uploads/route.ts`, `apps/admin/src/app/uploads/[...key]/route.ts` |
 //! | `mcp` | `/api/mcp/{store}`: transport, auth, lists, catalogue tools, ported reads (`mcp.rs`, `mcp.json`) | `apps/admin/src/app/api/mcp/[store]/route.ts` |
 //! | `v1-read` | `POST /api/v1/{*rest}`, the reads only (`v1.rs`, `v1_list.rs`) | `apps/admin/src/app/api/v1/[[...rest]]/route.ts` |
+//! | `autopay` | `POST /api/billing/autopay-webhook` (`autopay.rs`, the work in `procs/billing2/autopay_hook.rs`) | `apps/admin/src/app/api/billing/autopay-webhook/route.ts` |
 //!
 //! A group that is off, and any request Rust cannot answer exactly like TS, gets the usual
 //! hand-back (`501`, `x-api-rs: fallback`): the admin-spa server (`apps/admin-spa/scripts/serve.ts`)
 //! replays it on the Next admin with the same body, and nothing was done here.
+pub mod autopay;
 pub mod label;
 pub mod mcp;
 pub mod meta_deletion;

@@ -515,6 +515,8 @@ async fn main() {
         .route("/api/apps/google-search-console/oauth/callback", get(next_routes::oauth::search_console))
         .route("/api/apps/razorpay/oauth/callback", get(next_routes::oauth::razorpay))
         .route("/api/platform/meta/deletion", get(next_routes::meta_deletion::get))
+        // Razorpay UPI AutoPay (group `autopay`); the handler checks the body size itself.
+        .route("/api/billing/autopay-webhook", post(next_routes::autopay::post).layer(axum::extract::DefaultBodyLimit::disable()))
         // An mp4 up to 100 MB: the handler reads the body itself and stops at the media's limit.
         .route("/api/uploads", axum::routing::put(next_routes::uploads::put).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/uploads/{*key}", get(next_routes::uploads::get))
