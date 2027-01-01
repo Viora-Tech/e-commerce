@@ -7,14 +7,19 @@
 //! | `oauth` | `GET /api/apps/google-search-console/oauth/callback`, `GET /api/apps/razorpay/oauth/callback` | `apps/admin/src/app/api/apps/*/oauth/callback/route.ts` |
 //! | `meta-deletion` | `GET /api/platform/meta/deletion` | `apps/admin/src/app/api/platform/meta/deletion/route.ts` |
 //! | `uploads` | `PUT /api/uploads`, `GET /uploads/{*key}` | `apps/admin/src/app/api/uploads/route.ts`, `apps/admin/src/app/uploads/[...key]/route.ts` |
+//! | `mcp` | `/api/mcp/{store}`: transport, auth, lists, catalogue tools, ported reads (`mcp.rs`, `mcp.json`) | `apps/admin/src/app/api/mcp/[store]/route.ts` |
+//! | `v1-read` | `POST /api/v1/{*rest}`, the reads only (`v1.rs`, `v1_list.rs`) | `apps/admin/src/app/api/v1/[[...rest]]/route.ts` |
 //!
 //! A group that is off, and any request Rust cannot answer exactly like TS, gets the usual
 //! hand-back (`501`, `x-api-rs: fallback`): the admin-spa server (`apps/admin-spa/scripts/serve.ts`)
 //! replays it on the Next admin with the same body, and nothing was done here.
 pub mod label;
+pub mod mcp;
 pub mod meta_deletion;
 pub mod oauth;
 pub mod uploads;
+pub mod v1;
+pub mod v1_list;
 
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;

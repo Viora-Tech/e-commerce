@@ -46,12 +46,17 @@ pub struct Scope {
     pub is_owner: bool,
     pub permissions: Vec<String>,
     pub needs_approval: Vec<String>,
+    /// An access token's permissions (`/api/v1`, `next_routes::v1`): its member's role ∩ its
+    /// areas. `can` is capped by it like TS's `holds`; `is_owner` and `permissions` stay the
+    /// role's own, as `scope.isOwner` / `scope.permissions` do in TS. None for a session.
+    pub token: Option<Vec<String>>,
 }
 
 impl Scope {
-    /// Owners pass everything; everyone else must hold the grant.
+    /// Owners pass everything; everyone else must hold the grant. A token must also carry it.
     pub fn can(&self, p: &str) -> bool {
-        self.is_owner || self.permissions.iter().any(|x| x == p)
+        (self.is_owner || self.permissions.iter().any(|x| x == p))
+            && self.token.as_ref().is_none_or(|t| t.iter().any(|x| x == p))
     }
     /// `mustAsk`: a non-owner whose role ticks "Needs approval" for `p`.
     pub fn must_ask(&self, p: &str) -> bool {
@@ -87,7 +92,7 @@ pub async fn membership(db: &tokio_postgres::Client, s: &Session) -> Result<Memb
 }
 
 /// `sanitisePermissions`: known grains only, in statement order.
-fn sanitise(values: &[String]) -> Vec<String> {
+pub fn sanitise(values: &[String]) -> Vec<String> {
     ALL_PERMISSIONS
         .iter()
         .filter(|p| values.iter().any(|v| v == *p))
@@ -145,6 +150,7 @@ pub async fn scope_for(
         is_owner,
         permissions: sanitise(&grants),
         needs_approval: sanitise(&ticks),
+        token: None,
     };
     // `canAny`: one of them is enough; the refusal names the first, like TS.
     if let Some(first) = wanted.first() {

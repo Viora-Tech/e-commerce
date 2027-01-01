@@ -522,6 +522,13 @@ fn effective_storage(raw: Option<&Value>) -> Value {
     json!({ "enabled": d.enabled, "providers": Value::Object(d.providers), "migration": migration })
 }
 
+/// The settings in `storageSettingsSchema`'s key order (`enabled`, `providers`, `migration`): a
+/// `serde_json` object sorts its keys, which would put `migration` before `providers`.
+fn storage_j(v: &Value) -> J {
+    let part = |k: &str| J::from_value(v.get(k).unwrap_or(&Value::Null));
+    J::Obj(vec![("enabled".into(), part("enabled")), ("providers".into(), part("providers")), ("migration".into(), part("migration"))])
+}
+
 async fn storage_row(ctx: &Ctx<'_>) -> R<(Option<Value>, Vec<String>)> {
     let row = query_opt_c(ctx, r#"select "apps", "storage" from "store" where "store"."id" = $1"#, &[&store_id(ctx)]).await?;
     let apps: Option<Value> = row.as_ref().and_then(|r| r.get(0));
@@ -558,7 +565,7 @@ pub async fn storage_migration_status(ctx: &Ctx<'_>, _i: In) -> R<V> {
 pub async fn get_storage(ctx: &Ctx<'_>, _i: In) -> R<V> {
     let (raw, installed) = storage_row(ctx).await?;
     let reg = super::settings_reads::registry("storage", &installed);
-    let shown = super::settings_reads::present(ctx, J::from_value(&effective_storage(raw.as_ref())), &reg)?;
+    let shown = super::settings_reads::present(ctx, storage_j(&effective_storage(raw.as_ref())), &reg)?;
     Ok(V::obj().set("settings", V::J(shown.to_value())).set("available", available(&reg)).build())
 }
 
@@ -574,7 +581,7 @@ pub async fn update_storage(ctx: &Ctx<'_>, i: In) -> R<V> {
     let out = match saved {
         Some(r) => {
             let blob: Option<Value> = r.get(0);
-            V::J(super::settings_reads::present(ctx, J::from_value(&effective_storage(blob.as_ref())), &reg)?.to_value())
+            V::J(super::settings_reads::present(ctx, storage_j(&effective_storage(blob.as_ref())), &reg)?.to_value())
         }
         None => V::Null,
     };

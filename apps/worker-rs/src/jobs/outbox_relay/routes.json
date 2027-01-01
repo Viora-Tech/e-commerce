@@ -517,6 +517,11 @@
    "id": "quantity-breaks",
    "hooks": [],
    "jobs": []
+  },
+  {
+   "id": "year-recap",
+   "hooks": [],
+   "jobs": []
   }
  ],
  "emailExtraApps": [

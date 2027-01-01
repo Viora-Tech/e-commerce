@@ -46,6 +46,7 @@ pub(super) async fn scratch(store: uuid::Uuid) -> Option<Scratch> {
         is_owner: true,
         permissions: vec![],
         needs_approval: vec![],
+        token: None,
     };
     let session = crate::auth::Session { user_id: who.get(0), email: "fixture@example.test".into(), name: "Fixture".into(), active_organization_id: None, session_id: "fixture".into() };
     Some(Scratch { client, scope, session, headers: axum::http::HeaderMap::new(), keys: crate::crypto::Keyring::default() })

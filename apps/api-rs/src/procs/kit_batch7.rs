@@ -60,7 +60,8 @@ async fn store_prefs(ctx: &Ctx<'_>) -> R<Value> {
 /// `ai.activity` (`listActivity`). TS first marks past-expiry proposals expired (a write): when
 /// any is waiting for that, the call hands back.
 pub async fn ai_activity(ctx: &Ctx<'_>, i: In) -> R<V> {
-    i.object(true)?;
+    // `z.object({...})` with defaults inside: an object is required (no input is a Zod error).
+    i.object(false)?;
     let page = i.opt_int("page", 1, 9_007_199_254_740_991)?.unwrap_or(1);
     let per = i.opt_int("perPage", 1, PAGE_SIZE_MAX)?.unwrap_or(20);
     let stale = query_opt_c(ctx, r#"select 1 from "ai_action" where ("ai_action"."status" = 'proposed' and "ai_action"."expires_at" < now()) limit 1"#, &[]).await?;
