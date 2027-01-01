@@ -148,7 +148,8 @@ pub(super) fn clock(body: &str) -> String {
     static RE: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     static CREDIT: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
     // The digits go; the shape stays, so a different format (or zone suffix) still fails.
-    let re = RE.get_or_init(|| regex::Regex::new(r#"((?:order_?[dD]ate|"PickupDate)"\s*:\s*")([^"]*)"#).unwrap());
+    // Ekart's `invoice_date` is today too (the fixtures were caught on another day).
+    let re = RE.get_or_init(|| regex::Regex::new(r#"((?:order_?[dD]ate|"PickupDate|invoice_date)"\s*:\s*")([^"]*)"#).unwrap());
     let body = re.replace_all(body, |c: &regex::Captures| format!("{}{}", &c[1], c[2].replace(|ch: char| ch.is_ascii_digit(), "#"))).to_string();
     let credit = CREDIT.get_or_init(|| regex::Regex::new(r#"("CreditReferenceNo"\s*:\s*"\d+-)([0-9a-z]*)"#).unwrap());
     credit.replace_all(&body, |c: &regex::Captures| format!("{}{}", &c[1], "#".repeat(c[2].len()))).to_string()
@@ -434,6 +435,7 @@ async fn create_shipment_on_a_scratch_database() {
         permissions: vec![],
         needs_approval: vec![],
         token: None,
+        via: None,
     };
     let session = crate::auth::Session { user_id: who.get(0), email: "fixture@example.test".into(), name: "Fixture".into(), active_organization_id: None, session_id: "fixture".into() };
     let headers = axum::http::HeaderMap::new();
