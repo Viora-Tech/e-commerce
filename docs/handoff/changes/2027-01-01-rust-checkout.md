@@ -107,9 +107,8 @@ media ref), `:branding` / `:theme-colour`, `:estimate`, `:staff-check`.
 
 - The page script (summary fold-out, sticky summary, Purchase pixel, Google purchase) is checked
   by unit tests on its text, not in a browser.
-- The TS route test (`route.test.ts`) was extended but not run: the worktree has no node_modules and
-  the main checkout's packages are on another branch. Run `bunx vitest run
-  src/lib/storefront-rs/route.test.ts` in apps/storefront on dev.
+- The TS route test (`route.test.ts`, with the `invoice` and `balance` kinds) passed: 26 of 26,
+  run in `wt-spa` with this branch's storefront `lib` files laid over and restored byte for byte.
 
 ## 5. Phase 2 (same day, branch `feat/rust-checkout-2`): steps 1 check, 2, 3, 4, 5
 
