@@ -33,8 +33,8 @@ const SEED_DB = `${BASE}_mcp_seed`
 const PG = 'localhost:5432'
 const ownerUrl = (db: string) => `postgres://postgres:postgres@${PG}/${db}`
 const appUrl = (db: string) => `postgres://app:app@${PG}/${db}`
-const REDIS_TS = 'redis://127.0.0.1:6379/13'
-const REDIS_RS = 'redis://127.0.0.1:6379/14'
+const REDIS_TS = process.env.PARITY_REDIS_TS ?? 'redis://127.0.0.1:6379/13'
+const REDIS_RS = process.env.PARITY_REDIS_RS ?? 'redis://127.0.0.1:6379/14'
 const RS = process.env.API_RS ?? 'http://127.0.0.1:4681'
 
 const postgres = (await import(Bun.resolveSync('postgres', join(SPA, 'packages/db')))).default
@@ -125,8 +125,12 @@ async function clearRedis(url: string) {
   return keys.length
 }
 
-const listedReads = (): string[] =>
-  [...readFileSync(join(import.meta.dir, '../src/next_routes/v1_list.rs'), 'utf8').matchAll(/^ {4}"([^"]+)",$/gm)].map((m) => m[1] as string)
+const listedReads = (): string[] => {
+  // Only the `V1_READS` block: the file also lists the changes (`V1_WRITES`).
+  const list = readFileSync(join(import.meta.dir, '../src/next_routes/v1_list.rs'), 'utf8')
+  const block = list.slice(list.indexOf('pub const V1_READS'), list.indexOf('pub const V1_WRITES'))
+  return [...block.matchAll(/^ {4}"([^"]+)",$/gm)].map((m) => m[1] as string)
+}
 const MCP = JSON.parse(readFileSync(join(import.meta.dir, '../src/next_routes/mcp.json'), 'utf8')) as {
   reads: { name: string }[]
   actions: { name: string }[]
