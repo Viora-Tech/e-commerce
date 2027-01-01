@@ -48,6 +48,8 @@ const CONVERTED = [
   'components/discounts',
   'components/gift-cards',
   'components/growth',
+  // Payments
+  'components/payments',
 ]
 
 /** The wrappers themselves: the one place each Next import is allowed. */

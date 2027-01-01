@@ -7,7 +7,6 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@commerce/ui/shadcn/collapsible'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import DataCard from '@/components/layout/data-card'
@@ -18,6 +17,7 @@ import { addProviderContent } from '@/data/payment-providers'
 import { type gatewayCatalogue, methodNames, paymentsSetupContent } from '@/data/payments-setup'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import GatewayLogo from './gateway-logo'
 import type { GatewayApp } from './types'
