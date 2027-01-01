@@ -253,7 +253,9 @@ const NOW_READS: &[&str] = &[
 ];
 
 pub(super) async fn record_change_noted(ctx: &Ctx<'_>, path: &str, input: &In, output: &V, note: Option<Note>) {
-    if NOW_READS.contains(&path) || NOT_A_CHANGE.contains(&path) || test_name(path) {
+    // `V1_READS` (generated from TS's catalogue by tools/v1_list.ts) is every path TS reads and
+    // never records, so a read TS reclassified since a handler was written is skipped too.
+    if NOW_READS.contains(&path) || NOT_A_CHANGE.contains(&path) || test_name(path) || crate::next_routes::v1_list::V1_READS.binary_search(&path).is_ok() {
         return;
     }
     let raw = input.raw();
