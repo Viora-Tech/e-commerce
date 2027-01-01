@@ -49,6 +49,11 @@
  *   { id, op: 'pixelSend', data, attempt, maxAttempts } -> { id, ok, outcome } (`runPixelSendJob`)
  *   { id, op: 'channelSync', data }                 -> { id, ok, result } (`syncChannelProvider` / `syncMetaAds`)
  *   Outside calls of the last two go to WRS_OUTSIDE_FAKE (tests: the parity fake server) when set.
+ *   { id, op: 'aiBulkWrite', storeId, jobId }       -> { id, ok } (`runAiJob`, `{ai}-bulk-write`)
+ *   { id, op: 'purchaseDocument', storeId, documentId } -> { id, ok } (`readPurchaseDocument`)
+ *   { id, op: 'inboxAiReply', data }                -> { id, ok, done, why?, events } (`runInboxAiReply`;
+ *     events = [{ channel, message }], message the exact JSON.stringify(event) TS would publish)
+ *   The AI SDK picks its provider from env as in TS (AI_PROVIDER, the gateway keys).
  *   { id, op: 'storagePut', storeId, key, file, contentType } / { id, op: 'storageDelete', storeId, key }
  *     -> { id, ok } (render/storage.ts: the store's own storage, for the store export's zip)
  * Money steps of the money sweeps (render/money.ts: `money:unpaidExpire`, `money:draftRecover`,
@@ -57,6 +62,7 @@
  *   order status are written by the same code as the TS worker.
  * An error answers { id, ok: false, error }. Reads DATABASE_URL (the store's look and designs).
  */
+import { resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { storeEmailBrand } from '../../../packages/core/src/notifications/email-brand.ts'
 import { savedTemplateDesign } from '../../../packages/core/src/notifications/email-template-design.ts'
@@ -87,13 +93,17 @@ if (process.env.WRS_FREEZE_DATE === '1' && process.env.WRS_NOW) {
   globalThis.Date = FrozenDate as DateConstructor
 }
 
+// As apps/worker/src/index.ts: local storage resolves relative to the admin app (the purchase
+// documents and writer photos are read from there), unless the env names another folder.
+process.env.LOCAL_UPLOAD_ROOT ??= resolve(import.meta.dir, '../../admin')
+
 const url = process.env.DATABASE_URL
 if (!url) throw new Error('render step: DATABASE_URL is required')
 const db = createDb(url, { max: 2 })
 
 type Request = {
   id: number
-  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert' | 'marketingMessage' | 'automationSteps' | 'automationFacts' | 'marketingEmail' | 'marketingWhatsapp' | 'notificationJob' | 'giftCards' | 'notificationDeliver' | 'pushMessage' | 'webPushRequest' | 'inboxTemplate' | 'pixelSend' | 'channelSync' | 'storagePut' | 'storageDelete'
+  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert' | 'marketingMessage' | 'automationSteps' | 'automationFacts' | 'marketingEmail' | 'marketingWhatsapp' | 'notificationJob' | 'giftCards' | 'notificationDeliver' | 'pushMessage' | 'webPushRequest' | 'inboxTemplate' | 'pixelSend' | 'channelSync' | 'aiBulkWrite' | 'purchaseDocument' | 'inboxAiReply' | 'storagePut' | 'storageDelete'
   runId?: string
   outboxId?: string
   period?: unknown
@@ -543,6 +553,33 @@ async function channelSync(req: Request & Record<string, unknown>) {
   return { ok: true, result }
 }
 
+/** `createAiBulkWriteWorker`'s processor body: one bulk AI run worked through. */
+async function aiBulkWrite(req: Request & { jobId?: string }) {
+  const { runAiJob } = await import('../../../packages/core/src/ai/bulk-write.ts')
+  if (!req.storeId || !req.jobId) throw new Error('storeId and jobId are required')
+  await runAiJob({ db: db as never, storeId: req.storeId, jobId: req.jobId, settingsSecret: process.env.SETTINGS_SECRET ?? '' })
+  return { ok: true }
+}
+
+/** `createPurchaseDocumentWorker`'s processor body: one uploaded bill read. */
+async function purchaseDocument(req: Request & { documentId?: string }) {
+  const { readPurchaseDocument } = await import('../../../packages/core/src/ai/document-read.ts')
+  if (!req.storeId || !req.documentId) throw new Error('storeId and documentId are required')
+  await readPurchaseDocument({ db: db as never, storeId: req.storeId, documentId: req.documentId })
+  return { ok: true }
+}
+
+/**
+ * `createInboxAiReplyWorker`'s processor body up to the publish: the run's outcome, and its
+ * events as the strings `publishInboxEvents` would send (worker-rs publishes them).
+ */
+async function inboxAiReply(req: Request) {
+  const { runInboxAiReply } = await import('../../../packages/core/src/inbox/ai-agent.ts')
+  const result = await runInboxAiReply({ db: db as never, job: req.data as never })
+  if (result.done === 'skipped') return { ok: true, done: result.done, why: result.why, events: [] }
+  return { ok: true, done: result.done, events: result.events.map((e) => ({ channel: e.channel, message: JSON.stringify(e.event) })) }
+}
+
 async function composeReportOp(req: Request) {
   const { composeReport } = await import('../../../packages/core/src/member-account/report-compose.ts')
   return { ok: true, report: composeReport(req.period as never, req.figures as never, req.adminUrl ?? '') }
@@ -569,6 +606,9 @@ async function answer(req: Request): Promise<Record<string, unknown>> {
   if (req.op === 'inboxTemplate') return inboxTemplate(req as never)
   if (req.op === 'pixelSend') return pixelSend(req as never)
   if (req.op === 'channelSync') return channelSync(req as never)
+  if (req.op === 'aiBulkWrite') return aiBulkWrite(req)
+  if (req.op === 'purchaseDocument') return purchaseDocument(req)
+  if (req.op === 'inboxAiReply') return inboxAiReply(req)
   if (req.op === 'storagePut' || req.op === 'storageDelete') return storageOp(db, req as never)
   if (req.op === 'switchable') {
     return { ok: true, templates: MESSAGE_CATALOGUE.map((m) => m.id).filter((id) => messageSwitchable(id)) }

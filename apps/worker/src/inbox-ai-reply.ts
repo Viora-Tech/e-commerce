@@ -13,6 +13,7 @@ import {
   Queue,
   Worker,
 } from '@commerce/queue'
+import { rustWorkerJobs } from './sweeps'
 
 /**
  * Inbox AI agent: one job per shopper message (the storefront's send action queues it). The
@@ -31,7 +32,13 @@ export function createInboxAiReplyWorker(connection: IORedis, db: Db) {
       if (result.done !== 'skipped') await publishInboxEvents(connection, result.events)
       return result.done === 'skipped' ? `skipped: ${result.why}` : result.done
     }),
-    { connection, concurrency: QUEUE_LIMITS.inboxAi.concurrency, ...KEEP_FINISHED },
+    {
+      connection,
+      concurrency: QUEUE_LIMITS.inboxAi.concurrency,
+      // worker-rs takes the queue over when RUST_WORKER_JOBS names `inbox-ai-reply`.
+      autorun: !rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('inbox-ai-reply'),
+      ...KEEP_FINISHED,
+    },
   )
   return { queue, worker }
 }

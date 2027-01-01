@@ -3538,6 +3538,140 @@ OUTGOING |= set(QW_CASES)
 TABLES.update(TABLES_QW)
 
 
+# ---- The AI queues (src/jobs/queue_workers/ai.rs): `{ai}-bulk-write`, `{inbox}-ai-reply`,
+# `{ai}-purchase-documents`. AI_PROVIDER=mock on both sides (the SDK's own fake model, offline):
+# no gateway key reaches a test, and the fake server must record no request at all. ----
+
+AI = {k: u("store-ai-" + k) for k in ("bulk", "bulkoff", "inbox", "inboxoff", "inboxno", "doc", "docoff")}
+# Inbox message ids in the order they were written (the agent reads `order by id desc`).
+AI_MSG = lambda n: f"00000000-0000-7000-8000-{n:012d}"
+AI_DOC_FILES = {"wrs-docs/bill.jpg": b"\xff\xd8\xff\xe0 wrs parity bill \xff\xd9", "wrs-docs/bad.pdf": b"not really a pdf"}
+
+
+def ai_fixtures():
+    """Bulk runs (copy + SEO + tags with a gone product, keywords only, cancelled, a cart
+    suggestions run, a store with the bulk writer off), Inbox chats (answered by the mock, asks
+    for a person, asks for a refund, staff already replied, WhatsApp, a newer message, mode off,
+    Inbox not installed) and purchase documents (a photo, a broken PDF, a missing file, already
+    read, one a crashed run left reading, the reader off)."""
+    storage = local_storage_dir()
+    for key, body in AI_DOC_FILES.items():
+        path = os.path.join(storage, *key.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(body)
+    inbox = lambda mode: {"installed": ["inbox"], "settings": {"inbox": {"ai": {"mode": mode, "knowledge": "We ship in 3 days.", "learn": True, "voice": "", "questions": []}}}}
+    sql = [insert("store", [
+        {"id": AI["bulk"], "slug": "wrs-ai-bulk", "name": "WRS AI Bulk"},
+        {"id": AI["bulkoff"], "slug": "wrs-ai-bulkoff", "name": "WRS AI Off"},
+        {"id": AI["inbox"], "slug": "wrs-ai-inbox", "name": "WRS AI Inbox", "apps": inbox("all")},
+        {"id": AI["inboxoff"], "slug": "wrs-ai-inboxoff", "name": "WRS AI Inbox Off", "apps": inbox("off")},
+        {"id": AI["inboxno"], "slug": "wrs-ai-inboxno", "name": "WRS AI No Inbox"},
+        {"id": AI["doc"], "slug": "wrs-ai-doc", "name": "WRS AI Docs"},
+        {"id": AI["docoff"], "slug": "wrs-ai-docoff", "name": "WRS AI Docs Off"},
+    ])]
+    sql.append(insert("ai_settings", [
+        {"id": u("ai-set-bulkoff"), "store_id": AI["bulkoff"], "features": {"bulkWriter": False}},
+        {"id": u("ai-set-docoff"), "store_id": AI["docoff"], "features": {"documentReader": False}},
+    ]))
+    B = AI["bulk"]
+    prod = lambda k, store, title, **kw: {"id": u("ai-p-" + k), "store_id": store, "handle": "ai-" + k, "title": title, "status": "active", **kw}
+    sql.append(insert("product", [
+        prod("pad", B, "Glass mouse pad", product_type="Pads", vendor="Wrs", tags=pg_arr(["glass", "pad"])),
+        prod("mouse", B, "Light mouse", product_type="Mice", vendor="Wrs", seo_keywords=pg_arr(["light mouse"])),
+        prod("off", AI["bulkoff"], "Off pad"),
+        prod("off2", AI["bulkoff"], "Off mouse"),
+        prod("inb", AI["inbox"], "Pulsar mouse", product_type="Mice"),
+    ]))
+    opts = lambda fields: {"fields": fields, "language": "en", "tone": "friendly"}
+    job = lambda k, store, status, options, kind="productCopy": {"id": u("ai-j-" + k), "store_id": store, "user_id": "user-ai", "kind": kind, "status": status, "options": options, "total": 3, "created_at": ago(0, 1)}
+    sql.append(insert("ai_job", [
+        job("copy", B, "queued", opts(["description", "seo", "tags"])),
+        job("kw", B, "running", opts(["keywords"])),
+        job("cancel", B, "cancelled", opts(["description"])),
+        job("cart", B, "queued", {"scope": "try", "includeApproved": False}, kind="cartSuggestions"),
+        job("off", AI["bulkoff"], "queued", opts(["description"])),
+    ]))
+    item = lambda k, j, store, p, n, status="pending": {"id": u("ai-i-" + k), "store_id": store, "job_id": u("ai-j-" + j), "product_id": p, "position": n, "status": status}
+    sql.append(insert("ai_job_item", [
+        item("copy-0", "copy", B, u("ai-p-pad"), 0), item("copy-1", "copy", B, u("ai-p-mouse"), 1), item("copy-2", "copy", B, u("ai-p-gone"), 2),
+        item("kw-0", "kw", B, u("ai-p-pad"), 0, status="ready"), item("kw-1", "kw", B, u("ai-p-mouse"), 1),
+        item("cancel-0", "cancel", B, u("ai-p-pad"), 0),
+        item("cart-0", "cart", B, u("ai-p-pad"), 0),
+        item("off-0", "off", AI["bulkoff"], u("ai-p-off"), 0), item("off-1", "off", AI["bulkoff"], u("ai-p-off2"), 1),
+    ]))
+    # Inbox
+    conv = lambda k, store, channel="web", **kw: {"id": u("ai-c-" + k), "store_id": store, "channel": channel, "contact_name": "Asha", "created_at": mins(30), "last_message_at": mins(5), **kw}
+    sql.append(insert("inbox_conversation", [
+        conv("ans", AI["inbox"]), conv("human", AI["inbox"]), conv("refund", AI["inbox"]), conv("staff", AI["inbox"]),
+        conv("wa", AI["inbox"], channel="whatsapp", external_thread_id="919876500061"), conv("newer", AI["inbox"]),
+        conv("off", AI["inboxoff"]), conv("no", AI["inboxno"]),
+    ]))
+    msg = lambda n, c, store, body, sender="shopper": {"id": AI_MSG(n), "store_id": store, "conversation_id": u("ai-c-" + c), "sender": sender, "kind": "text", "body": body, "client_id": f"ai-cl-{n}", "created_at": mins(20 - n)}
+    I = AI["inbox"]
+    sql.append(insert("inbox_message", [
+        msg(1, "ans", I, "Hi there"), msg(2, "ans", I, "Hello! How can we help?", sender="ai"),
+        msg(3, "ans", I, "Do you ship the Pulsar mouse to Pune?"),
+        msg(4, "human", I, "Can I talk to a human please"),
+        msg(5, "refund", I, "I want a refund for order 1001"),
+        msg(6, "staff", I, "Is this in stock?"), msg(7, "staff", I, "Yes it is", sender="staff"),
+        msg(8, "wa", I, "Price?"),
+        msg(9, "newer", I, "First question"), msg(10, "newer", I, "Second question"),
+        msg(11, "off", AI["inboxoff"], "Anyone there?"),
+        msg(12, "no", AI["inboxno"], "Hello?"),
+    ]))
+    # Purchase documents
+    D = AI["doc"]
+    po = lambda store: {"id": u("ai-po-" + store), "store_id": store, "number": 1, "supplier_name": "Acme", "location_id": u("ai-loc-" + store), "status": "ordered"}
+    sql.append(insert("purchase_order", [po(D), po(AI["docoff"])]))
+    doc = lambda k, store, kind, key, mime, status="pending": {"id": u("ai-d-" + k), "store_id": store, "purchase_order_id": u("ai-po-" + store), "kind": kind, "file_key": key,
+                                                                "file_name": key.split("/")[-1], "mime_type": mime, "size_bytes": 64, "uploaded_by": "user-ai", "status": status, "created_at": ago(0, 2), "updated_at": ago(0, 2)}
+    sql.append(insert("purchase_document", [
+        doc("img", D, "supplier_invoice", "wrs-docs/bill.jpg", "image/jpeg"),
+        doc("pdf", D, "bill_of_entry", "wrs-docs/bad.pdf", "application/pdf"),
+        doc("gone", D, "freight_bill", "wrs-docs/missing.jpg", "image/jpeg"),
+        doc("done", D, "supplier_invoice", "wrs-docs/bill.jpg", "image/jpeg", status="ready"),
+        doc("crash", D, "freight_bill", "wrs-docs/bill.jpg", "image/png", status="reading"),
+        doc("off", AI["docoff"], "supplier_invoice", "wrs-docs/bill.jpg", "image/jpeg"),
+    ]))
+    return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
+
+
+AI_JOB = lambda store, **kw: {"data": {"storeId": store, **kw}}
+AI_CASES = {
+    "queue:ai-bulk-write": ("{ai}-bulk-write", [AI_JOB(AI["bulk"] if k != "off" else AI["bulkoff"], jobId=u("ai-j-" + k)) for k in ("copy", "kw", "cancel", "cart", "off", "missing")]),
+    "queue:inbox-ai-reply": ("{inbox}-ai-reply", [
+        {**AI_JOB(store, conversationId=u("ai-c-" + c), messageId=AI_MSG(n)), "attempts": 3} for store, c, n in (
+            (AI["inbox"], "ans", 3), (AI["inbox"], "human", 4), (AI["inbox"], "refund", 5), (AI["inbox"], "staff", 6), (AI["inbox"], "wa", 8),
+            (AI["inbox"], "newer", 9), (AI["inbox"], "newer", 10), (AI["inbox"], "missing", 99), (AI["inboxoff"], "off", 11), (AI["inboxno"], "no", 12),
+            (AI["inbox"], "ans", 3))]),
+    "queue:purchase-documents": ("{ai}-purchase-documents", [AI_JOB(AI["doc"] if k != "off" else AI["docoff"], documentId=u("ai-d-" + k)) for k in ("img", "pdf", "gone", "done", "crash", "off", "missing")]),
+}
+AI_USAGE = ("ai_usage", "select store_id, month, feature, calls, input_tokens, output_tokens, credit_millis from ai_usage order by store_id, month, feature")
+TABLES_AI = {
+    "queue:ai-bulk-write": [
+        ("ai_job", "select id, status, total, done, failed, error, started_at, finished_at from ai_job order by id"),
+        ("ai_job_item", "select id, status, error, suggestion from ai_job_item order by id"),
+        ("cart_suggestion", "select store_id, product_id, status, picks, left_out, check_note, live, picked_at from cart_suggestion order by store_id, product_id"),
+        AI_USAGE,
+    ],
+    "queue:inbox-ai-reply": [
+        ("inbox_message", "select conversation_id, sender, kind, body, payload, client_id, created_at from inbox_message order by conversation_id, client_id"),
+        ("inbox_conversation", "select id, status, needs_human, handoff_summary, handoff_at, unread_staff, unread_shopper, last_message_at from inbox_conversation order by id"),
+        ("inbox_ai_event", "select conversation_id, message_id, kind, reason, confidence, input_tokens, output_tokens from inbox_ai_event order by conversation_id, message_id"),
+        AI_USAGE,
+    ],
+    "queue:purchase-documents": [
+        ("purchase_document", "select id, status, extracted, raw_text, error, updated_at from purchase_document order by id"),
+        AI_USAGE,
+    ],
+}
+QW_CASES.update(AI_CASES)
+CASE_SQL.update({k: (lambda: ai_fixtures()) for k in AI_CASES})
+OUTGOING |= set(AI_CASES)
+TABLES.update(TABLES_AI)
+
+
 # ---- Money sweeps (payment-fees, refund-sync, courier-charges, unpaid-order-expiry, preorder-balance,
 # billing-sweep, order-push): gateways on the fake server through their *_BASE_URL seams ----
 
@@ -4203,6 +4337,19 @@ def main():
             env["BACK_IN_STOCK_FREE_EMAIL_QUOTA"] = "3"
             env["WRS_BATCH_PAUSE_MS"] = "10"
             env.pop("BACK_IN_STOCK_FREE_WHATSAPP_QUOTA", None)
+            if sweep in AI_CASES:
+                # Never a real provider: the AI SDK's mock model on both sides (and the render step).
+                env.pop("AI_GATEWAY_API_KEY", None)
+                env.pop("OPENROUTER_API_KEY", None)
+                env.pop("NODE_ENV", None)
+                env.pop("AI_UNLIMITED_STORES", None)
+                env.pop("AI_MODEL", None)
+                env.pop("AI_MODEL_STRONG", None)
+                env["AI_PROVIDER"] = "mock"
+                # The document reader's storage reads SETTINGS_SECRET through the full `loadEnv`, which
+                # also wants these two (the worker has them); never read here, only checked.
+                env["DATABASE_URL_OWNER"] = "postgres://app:app@localhost:5432/wrs_unused"
+                env.setdefault("REDIS_URL", "redis://127.0.0.1:6379")
             queue, jobs = QW_CASES[sweep]
             env["WRS_CASE"] = json.dumps(jobs)
             ts_name = sweep
