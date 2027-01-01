@@ -1,10 +1,10 @@
 'use client'
 
-import dynamic from 'next/dynamic'
 import ChartLoading from '@/components/layout/chart-loading'
 import DataCard from '@/components/layout/data-card'
 import { metaAdsContent } from '@/data/meta-ads'
 import { useCopy, useFormat } from '@/hooks/use-copy'
+import { lazyPart } from '@/lib/lazy-part'
 
 type AdsChartProps = {
   series: { day: string; salesPaise: number; spendWithGstPaise: number }[]
@@ -13,7 +13,7 @@ type AdsChartProps = {
 }
 
 /* recharts is large: it loads only where a chart is drawn. */
-const AdsChartPlot = dynamic(() => import('./ads-chart-plot'), {
+const AdsChartPlot = lazyPart(() => import('./ads-chart-plot'), {
   ssr: false,
   loading: () => <ChartLoading />,
 })

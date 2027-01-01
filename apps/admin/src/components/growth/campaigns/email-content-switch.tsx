@@ -6,12 +6,12 @@ import { cn } from '@commerce/ui/lib/utils'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Dialog } from '@commerce/ui/shadcn/dialog'
 import { Spinner } from '@commerce/ui/shadcn/spinner'
-import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import DataCard from '@/components/layout/data-card'
 import DialogContent from '@/components/layout/dialog-content'
 import { emailBuilderContent } from '@/data/email-builder'
 import { useCopy } from '@/hooks/use-copy'
+import { lazyPart } from '@/lib/lazy-part'
 import EmailContentCard from './email-content-card'
 
 type EmailContentSwitchProps = {
@@ -23,7 +23,7 @@ type EmailContentSwitchProps = {
 }
 
 /* GrapesJS is large; it loads only when the merchant opens the builder, inside its dialog. */
-const VisualBuilder = dynamic(() => import('./visual-builder/visual-builder'), {
+const VisualBuilder = lazyPart(() => import('./visual-builder/visual-builder'), {
   ssr: false,
   loading: () => (
     <div className="flex flex-1 items-center justify-center">

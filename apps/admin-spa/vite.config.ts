@@ -131,7 +131,6 @@ export default defineConfig(({ mode }) => ({
       { find: /^next\/navigation$/, replacement: adapter('next-navigation.ts') },
       { find: /^next\/link$/, replacement: adapter('next-link.tsx') },
       { find: /^next\/image$/, replacement: adapter('next-image.tsx') },
-      { find: /^next\/dynamic$/, replacement: adapter('next-dynamic.tsx') },
       { find: /^server-only$/, replacement: adapter('server-only.ts') },
       // Node built-ins some shared packages import at the top (see src/adapters/node).
       { find: /^node:(http|https|zlib|crypto)$/, replacement: `${adapter('node')}/$1.ts` },

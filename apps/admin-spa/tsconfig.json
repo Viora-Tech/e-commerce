@@ -25,8 +25,7 @@
       "@orpc/server": ["../admin/node_modules/@orpc/server/dist/index.d.mts"],
       "next/navigation": ["./src/adapters/next-navigation.ts"],
       "next/link": ["./src/adapters/next-link.tsx"],
-      "next/image": ["./src/adapters/next-image.tsx"],
-      "next/dynamic": ["./src/adapters/next-dynamic.tsx"]
+      "next/image": ["./src/adapters/next-image.tsx"]
     },
     "resolveJsonModule": true,
     "exactOptionalPropertyTypes": false

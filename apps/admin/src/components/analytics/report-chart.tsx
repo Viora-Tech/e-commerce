@@ -1,13 +1,13 @@
 'use client'
 
 import type { ReportColumn, ReportDefinition, ReportResult } from '@commerce/api'
-import dynamic from 'next/dynamic'
 import ChartLoading from '@/components/layout/chart-loading'
 import DataCard from '@/components/layout/data-card'
 import DeltaChip from '@/components/layout/delta-chip'
 import EmptyState from '@/components/layout/empty-state'
 import { analyticsContent } from '@/data/analytics'
 import { useCopy, useFormat } from '@/hooks/use-copy'
+import { lazyPart } from '@/lib/lazy-part'
 import { change, formatCell, LOWER_IS_BETTER } from '@/lib/report-format'
 
 type ReportChartProps = {
@@ -26,7 +26,7 @@ const SHORT = { day: 'numeric', month: 'short' } as const
 const LONG = { day: 'numeric', month: 'short', year: 'numeric' } as const
 
 /* recharts is large: it loads only where a chart is drawn. */
-const ReportChartPlot = dynamic(() => import('./report-chart-plot'), {
+const ReportChartPlot = lazyPart(() => import('./report-chart-plot'), {
   ssr: false,
   loading: () => <ChartLoading />,
 })

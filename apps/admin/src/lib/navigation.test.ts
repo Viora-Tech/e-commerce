@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * Areas whose screens are already off Next (see lib/navigation.ts). They are shared with the
- * admin SPA, so a direct `next/navigation`, `next/link` or `next/image` import here would tie them
- * back to Next. Add a folder (or a single file) once its area is converted.
+ * admin SPA, so a direct `next/navigation`, `next/link`, `next/image` or `next/dynamic` import here
+ * would tie them back to Next. Add a folder (or a single file) once its area is converted.
  */
 const CONVERTED = [
   // Orders
@@ -94,7 +94,7 @@ const WRAPPERS = new Set([
   'lib/navigation.ts',
 ])
 
-const NEXT_IMPORT = /from ['"]next\/(navigation|link|image)['"]/
+const NEXT_IMPORT = /from ['"]next\/(navigation|link|image|dynamic)['"]/
 
 const src = path.resolve(import.meta.dirname, '..')
 
@@ -125,14 +125,14 @@ const SWAPPED_BY_SPA = new Set([
 ])
 
 describe('screens moved off Next', () => {
-  it('import the router from @/lib/navigation, links and pictures from components/layout', () => {
+  it('import the router from @/lib/navigation, links and pictures from components/layout, lazy parts from @/lib/lazy-part', () => {
     const offenders = CONVERTED.flatMap(sources).filter(
       (f) => !WRAPPERS.has(f) && NEXT_IMPORT.test(readFileSync(path.join(src, f), 'utf8')),
     )
     expect(offenders).toEqual([])
   })
 
-  it('no file the admin SPA reaches imports next/navigation, next/link or next/image', () => {
+  it('no file the admin SPA reaches imports next/navigation, next/link, next/image or next/dynamic', () => {
     const offenders = sources('.')
       .map((f) => f.replace(/^\.\//, ''))
       .filter((f) => !WRAPPERS.has(f) && !SWAPPED_BY_SPA.has(f) && !NEXT_ONLY_FILE.test(f))

@@ -53,7 +53,6 @@ browser ──▶ static files (index.html + hashed /assets/*)       ← any sta
   | `next/navigation` | `next-navigation.ts` | `useRouter` (push/replace/back/refresh/prefetch), `usePathname`, `useSearchParams`, `useParams`, `redirect`, `notFound` on TanStack Router. `router.refresh()` re-fetches the active queries and re-runs loaders (Next re-renders server components). |
   | `next/link` | `next-link.tsx` | TanStack `<Link>`; `prefetch={false}` stays off, otherwise the page code preloads on hover. Off-site, `/api/`, `target=_blank` and downloads stay plain `<a>`. |
   | `next/image` | `next-image.tsx` | plain lazy `<img>` (no image server in a static build). |
-  | `next/dynamic` | `next-dynamic.tsx` | `React.lazy` + `Suspense`, `loading` honoured. |
   | `server-only` | `server-only.ts` | empty. |
   | `node:http/https/zlib/crypto` | `node/*.ts` | shared barrels (`@commerce/shipping`, `@commerce/payments`) import these at the top of files the pages never call; Next gives the browser empty modules, Vite's stand-in throws on first read, so these name the exports and throw only if called. |
   `nuqs` (URL state on the list pages) uses its official TanStack Router adapter

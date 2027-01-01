@@ -6,8 +6,8 @@ import { emailBuilderContent } from '@/data/email-builder'
 import EmailContentSwitch from './email-content-switch'
 
 /* GrapesJS does not run in jsdom: the builder is a stub that can mark the canvas changed. */
-vi.mock('next/dynamic', () => ({
-  default:
+vi.mock('@/lib/lazy-part', () => ({
+  lazyPart:
     () =>
     ({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) => (
       <button type="button" onClick={() => onDirtyChange(true)}>

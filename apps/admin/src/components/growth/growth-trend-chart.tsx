@@ -1,8 +1,8 @@
 'use client'
 
 import { cn } from '@commerce/ui/lib/utils'
-import dynamic from 'next/dynamic'
 import ChartLoading from '@/components/layout/chart-loading'
+import { lazyPart } from '@/lib/lazy-part'
 
 /** One line on the chart. The first non-dashed series is drawn as a filled area. */
 export type TrendSeries = {
@@ -30,7 +30,7 @@ type GrowthTrendChartProps = {
 }
 
 /* recharts is large: it loads only where a chart is drawn. */
-const GrowthTrendPlot = dynamic(() => import('./growth-trend-plot'), {
+const GrowthTrendPlot = lazyPart(() => import('./growth-trend-plot'), {
   ssr: false,
   loading: () => <ChartLoading />,
 })

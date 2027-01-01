@@ -4,12 +4,12 @@ import type { ChannelRow } from '@commerce/api'
 import { TRAFFIC_TYPES, type TrafficType, trafficType } from '@commerce/core/marketing'
 import { Button } from '@commerce/ui/shadcn/button'
 import { Card } from '@commerce/ui/shadcn/card'
-import dynamic from 'next/dynamic'
 import ChartLoading from '@/components/layout/chart-loading'
 import Link from '@/components/layout/link'
 import { CHANNEL_LABELS } from '@/data/growth'
 import { growthAttributionContent, growthHomeContent } from '@/data/growth-home'
 import { useCopy, useFormat } from '@/hooks/use-copy'
+import { lazyPart } from '@/lib/lazy-part'
 import MetricLabel from '../metric-label'
 
 type ChannelsChartCardProps = {
@@ -36,7 +36,7 @@ const DOTS: Record<TrafficType, string> = {
 }
 
 /* recharts is large: it loads only where a chart is drawn. */
-const ChannelsChartPlot = dynamic(() => import('./channels-chart-plot'), {
+const ChannelsChartPlot = lazyPart(() => import('./channels-chart-plot'), {
   ssr: false,
   loading: () => <ChartLoading />,
 })
