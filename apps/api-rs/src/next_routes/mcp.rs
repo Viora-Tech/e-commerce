@@ -28,6 +28,8 @@
 //!   - `customerDetails` while "Let clients read customer details" is off: the `blocked` row; on,
 //!     it hands back. A change tool (`proposeDiscount` …) the grant lacks: "There is no tool…";
 //!     while changes are off: the `blocked` row; on, it hands back (proposal + approval run on TS).
+//! Also the two OAuth metadata documents (`GET /.well-known/oauth-authorization-server`,
+//! `GET /.well-known/oauth-protected-resource/api/mcp/{store}`), same group.
 //! Anything else hands back (`501 x-api-rs: fallback`), before any row is written: a zod failure
 //! (TS's issue text is TS's), a batch holding a `tools/call`, a body that is not plain JSON,
 //! a non-INR / non-India-time store's read tool, no `ADMIN_URL` or `REDIS_URL` on api-rs.
@@ -138,6 +140,67 @@ pub async fn handle(
         Ok(r) => r,
         Err(why) => rpc::fallback(&format!("mcp: {why}")),
     }
+}
+
+/// `GET /.well-known/oauth-authorization-server` (RFC 8414, `authorizationServerMetadata`):
+/// where MCP clients find sign-in, token, registration and revocation. `Response.json` with
+/// `OAUTH_CORS`. Other methods hand back (Next answers them itself).
+pub async fn authorization_server(method: Method) -> Response {
+    if !enabled(GROUP) {
+        return off(GROUP);
+    }
+    if method != Method::GET {
+        return rpc::fallback("mcp: Next answers this method of the metadata route itself");
+    }
+    let Some(origin) = admin_origin() else { return rpc::fallback("mcp: no ADMIN_URL on api-rs") };
+    let scopes: Vec<Value> = data()["apiAreas"]
+        .as_array()
+        .map(|a| a.iter().filter_map(Value::as_str).flat_map(|a| [json!(format!("{a}:read")), json!(format!("{a}:write"))]).collect())
+        .unwrap_or_default();
+    let body = json!({
+        "issuer": origin,
+        "authorization_endpoint": format!("{origin}/oauth/authorize"),
+        "token_endpoint": format!("{origin}/api/oauth/token"),
+        "registration_endpoint": format!("{origin}/api/oauth/register"),
+        "revocation_endpoint": format!("{origin}/api/oauth/revoke"),
+        "response_types_supported": ["code"],
+        "grant_types_supported": ["authorization_code", "refresh_token"],
+        "code_challenge_methods_supported": ["S256"],
+        "token_endpoint_auth_methods_supported": ["none", "client_secret_post", "client_secret_basic"],
+        "scopes_supported": scopes,
+    });
+    respond(200, Some(body.to_string()), &[])
+}
+
+/// `GET /.well-known/oauth-protected-resource/api/mcp/{store}` (RFC 9728,
+/// `protectedResourceMetadata`): which authorization server signs clients in for this address.
+/// A store segment that is not plain (letters, digits, `-._~`) hands back: Next's own decoding
+/// of it is not copied here.
+pub async fn protected_resource(method: Method, slug: Result<Path<String>, axum::extract::rejection::PathRejection>) -> Response {
+    if !enabled(GROUP) {
+        return off(GROUP);
+    }
+    if method != Method::GET {
+        return rpc::fallback("mcp: Next answers this method of the metadata route itself");
+    }
+    let Ok(Path(slug)) = slug else { return rpc::fallback("mcp: store segment does not decode") };
+    if slug.is_empty() || !slug.bytes().all(|b| b.is_ascii_alphanumeric() || b"-._~".contains(&b)) {
+        return rpc::fallback("mcp: a store segment that is not plain");
+    }
+    let Some(origin) = admin_origin() else { return rpc::fallback("mcp: no ADMIN_URL on api-rs") };
+    let body = json!({
+        "resource": format!("{origin}/api/mcp/{slug}"),
+        "authorization_servers": [origin],
+        "bearer_methods_supported": ["header"],
+        "resource_name": format!("{} MCP", data()["brand"].as_str().unwrap_or_default()),
+    });
+    respond(200, Some(body.to_string()), &[])
+}
+
+/// `mcpHost().origin`: `ADMIN_URL` without one trailing slash.
+fn admin_origin() -> Option<String> {
+    let origin = std::env::var("ADMIN_URL").ok().filter(|s| !s.trim().is_empty())?;
+    Some(origin.strip_suffix('/').unwrap_or(&origin).to_string())
 }
 
 async fn post(st: &AppState, slug: &str, headers: &HeaderMap, body: &Bytes) -> Result<Response, Back> {

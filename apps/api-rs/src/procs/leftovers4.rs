@@ -621,7 +621,7 @@ fn iso_input(s: &str) -> R<DateTime<Utc>> {
 }
 
 async fn whatsapp_messages(ctx: &Ctx<'_>, i: In) -> R<V> {
-    i.object(true)?;
+    i.object(false)?; // z.object() (not optional): no input is a 400 in TS
     let raw = i.raw();
     let before = match raw.get("before") {
         None => None,
