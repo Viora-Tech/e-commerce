@@ -199,6 +199,7 @@ export default [
       writing: 'सुझाव लिखे जा रहे हैं…',
       basedOn: 'इनके आधार पर',
       pastReply: 'टीम का पुराना जवाब',
+      activeDiscounts: 'चालू डिस्काउंट',
       none: 'इस मैसेज के लिए कोई सुझाव नहीं।',
       summary: 'चैट का सार',
       pending: 'टीम से इंतज़ार',

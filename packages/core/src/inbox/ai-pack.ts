@@ -4,6 +4,7 @@ import { inboxMessage, page, product, type StoreTx } from '@commerce/db'
 import { and, asc, count, desc, eq, ilike, inArray, isNotNull, ne, or } from 'drizzle-orm'
 import { POLICY_TYPES, policyHandle } from '../policies/client'
 import { publishedFactEntries } from '../sales-channels/knowledge-service'
+import { inboxAiDiscounts } from './ai-discounts'
 import { publishedKnowledge } from './knowledge'
 import { pickKnowledge, questionWords } from './knowledge-rules'
 import { productCards } from './panel'
@@ -120,13 +121,13 @@ const NO_CONVERSATION = '00000000-0000-0000-0000-000000000000'
 
 export type InboxAiPack = Pick<
   InboxAgentInput,
-  'products' | 'answers' | 'policies' | 'pastAnswers' | 'examples'
+  'products' | 'answers' | 'policies' | 'discounts' | 'pastAnswers' | 'examples'
 >
 
 /**
  * What the agent reads for `question` besides the chat itself: matching products, the Knowledge
- * base (Inbox answers first, then the published store facts), policies, the team's past answers
- * (when learning is on) and the replies picked in Practice scenarios. Shared by the shopper chat
+ * base (Inbox answers first, then the published store facts), policies, the codes any shopper
+ * may use now, the team's past answers (when learning is on) and the replies picked in Practice scenarios. Shared by the shopper chat
  * and the admin's practice scenarios, so a preview answers exactly as a shopper would be answered.
  */
 export async function inboxAiPack(
@@ -142,6 +143,7 @@ export async function inboxAiPack(
       question,
     ),
     policies: await inboxAiPolicies(tx),
+    discounts: await inboxAiDiscounts(tx),
     pastAnswers: opts.settings.ai.learn
       ? await loadPastAnswers(tx, question, opts.conversationId ?? NO_CONVERSATION)
       : [],

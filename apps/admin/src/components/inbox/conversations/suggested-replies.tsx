@@ -18,7 +18,10 @@ type SuggestedRepliesProps = {
   onPick: (text: string) => void
 }
 
-/** The store text the drafts were given (store search): a chip each, opening it in the admin. */
+/**
+ * The store text the drafts were given (store search), and "Active discounts" when a draft names
+ * a shareable code: a chip each, opening it in the admin.
+ */
 type Source = { kind: string; title: string; adminPath: string }
 
 /** Chips under the drafts: the best few, not every hit the AI read. */
@@ -135,7 +138,11 @@ export default function SuggestedReplies({
               title={s.title}
               className="max-w-48 truncate rounded-md bg-muted px-1.5 font-medium ring-1 ring-border transition-colors duration-150 hover:bg-secondary hover:text-foreground"
             >
-              {s.kind === 'reply' ? a.pastReply : s.title}
+              {s.kind === 'reply'
+                ? a.pastReply
+                : s.kind === 'discount'
+                  ? a.activeDiscounts
+                  : s.title}
             </Link>
           ))}
         </p>

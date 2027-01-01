@@ -73,6 +73,8 @@ export function startAiFake(port: number) {
       // ai2 (Inbox AI help): the agent's answer (practice scenario; response B when asked for a
       // second version), reply drafts with blanks, repeats and a fourth one, a summary with spaces.
       if ('action' in props) out = text.includes('Write a second version') ? { action: 'reply', reply: ' Version B: yes, we can help. ', productIds: [], handoffReason: null, summary: '', confidence: 80 } : { action: 'reply', reply: '  Yes, we can help with that.  ', productIds: ['not-shown'], handoffReason: null, summary: '', confidence: 91.6 }
+      // A shopper asking for codes: one draft names a live code, one an ended one (dropped after).
+      else if ('replies' in props && text.includes('any discount codes')) out = { replies: ['Use HOLIDAY for 500 off orders above 3,499.', 'Use DIWALI for 10% off.', 'We will check and come back.'] }
       else if ('replies' in props) out = { replies: ['  We ship in 3 days.  ', 'we ship in 3 days.', '   ', 'Yes, it is in stock.', 'A third draft.', 'A fourth draft (dropped).'] }
       else if ('about' in props) out = { about: '  The shopper asks how long delivery takes.  ', pending: ' A delivery date. ' }
       else if ('reply' in props) out = { reply: '  Thank you for the kind words! We are glad it works well for you.  ' }

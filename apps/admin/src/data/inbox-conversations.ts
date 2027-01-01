@@ -203,6 +203,8 @@ export const inboxConversationsContent = {
     /** Before the chips for the store text the drafts were given (store search). */
     basedOn: 'Based on',
     pastReply: 'Past team reply',
+    /** Chip when a draft names a code from the store's active discounts. */
+    activeDiscounts: 'Active discounts',
     summary: 'Chat summary',
     pending: 'Waiting on the team',
     refresh: 'Refresh summary',

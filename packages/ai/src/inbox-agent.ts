@@ -7,6 +7,7 @@
 import { z } from 'zod'
 import type { AiContent } from './engine'
 import { guardData } from './guard-text'
+import { ACTIVE_DISCOUNTS_RULE, discountLines, type InboxAiDiscount } from './inbox-discounts'
 
 /** Marks the call for the offline mock model. */
 export const INBOX_AGENT_MARKER = 'Task: answer a shopper in the store chat'
@@ -54,6 +55,7 @@ export function inboxAgentInstructions(storeName: string): string {
     '- Reply in the shopper’s language: English, Hindi, or Hinglish (Hindi in Latin letters), matching how they wrote.',
     '- Keep replies short and friendly: one to three sentences. No emojis, no em dashes, no markdown.',
     '- Never invent a price, stock level, delivery date, discount, policy or product. If the data does not say it, you do not know it.',
+    ACTIVE_DISCOUNTS_RULE,
     '- Prices are in rupees as given. Say "in stock" or "sold out" only from the data.',
     '- To suggest products, put their ids in productIds (at most 3) and mention them by name.',
     '- Hand off (action "handoff") when: the shopper asks for a person; the answer is not in the data; the shopper needs a refund, cancellation, exchange, address change or has a damaged or missing order; the shopper is upset; or you are not sure.',
@@ -90,6 +92,8 @@ export type InboxAgentInput = {
   /** How the store wants to sound; tone only. */
   voice: string
   policies: { title: string; body: string }[]
+  /** Codes any shopper may use now (ACTIVE DISCOUNTS); left out of the prompt when undefined. */
+  discounts?: InboxAiDiscount[] | undefined
   products: InboxAgentProduct[]
   orders: InboxAgentOrder[] | null
   /** Earlier shopper questions like this one, each with the team's reply. */
@@ -130,6 +134,7 @@ export function inboxAgentContent(input: InboxAgentInput): AiContent[] {
   for (const p of input.policies) {
     lines.push(`Policy: ${guardData(p.title, 80).text}`, `"""${guardData(p.body, 1500).text}"""`)
   }
+  if (input.discounts) lines.push(...discountLines(input.discounts))
   lines.push('STORE PRODUCTS')
   if (input.products.length === 0) lines.push('(none matched the question)')
   for (const p of input.products) {
