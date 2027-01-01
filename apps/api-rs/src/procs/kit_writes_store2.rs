@@ -896,7 +896,7 @@ fn decode_screenshot(data_url: &str) -> R<Shot> {
 }
 
 /// core `scrubSecrets` on ASCII text (None: text api-rs does not scrub like JS's regexes).
-fn scrub_secrets(text: &str) -> Option<String> {
+pub(crate) fn scrub_secrets(text: &str) -> Option<String> {
     if !text.is_ascii() {
         return None;
     }

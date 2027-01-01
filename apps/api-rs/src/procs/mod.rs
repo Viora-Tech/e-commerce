@@ -216,7 +216,7 @@ mod meta_agentic;
 mod kit_writes_wave_o3;
 pub mod kit_writes_store;
 pub mod kit_routes_store;
-mod kit_writes_store2;
+pub(crate) mod kit_writes_store2;
 pub mod kit_routes_store2;
 pub mod leftovers2;
 pub mod leftovers3;
