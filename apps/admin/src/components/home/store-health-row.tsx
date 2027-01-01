@@ -1,9 +1,11 @@
+'use client'
+
 import type { StoreHealthReport } from '@commerce/core/store-health'
 import { Button } from '@commerce/ui/shadcn/button'
 import Link from '@/components/layout/link'
 import { homeSectionsContent } from '@/data/home-sections'
 import { storeHealthContent } from '@/data/store-health'
-import { getCopy } from '@/lib/copy-server'
+import { useCopy } from '@/hooks/use-copy'
 import { routes } from '@/lib/routes'
 import { healthText } from '@/lib/store-health'
 import HomeSlimRow from './home-slim-row'
@@ -17,10 +19,12 @@ type StoreHealthRowProps = {
  * blocks checkout, amber otherwise), "Store health · 2 to fix", the worst problem in plain
  * words and "See what to fix" (Settings → Store health). A quiet green line when all is well.
  */
-export default async function StoreHealthRow({ report }: StoreHealthRowProps) {
+export default function StoreHealthRow({ report }: StoreHealthRowProps) {
+  // Hooks
+  const copy = useCopy(storeHealthContent)
+  const s = useCopy(homeSectionsContent).health
+
   // Early returns
-  const copy = await getCopy(storeHealthContent)
-  const s = (await getCopy(homeSectionsContent)).health
   const worst = report.issues[0]
   const total = report.issues.length
   if (!worst) {
