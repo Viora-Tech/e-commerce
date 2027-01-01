@@ -1,3 +1,5 @@
+'use client'
+
 import type { DashboardSummary } from '@commerce/api'
 import { cn } from '@commerce/ui/lib/utils'
 import { buttonVariants } from '@commerce/ui/shadcn/button'
@@ -8,7 +10,7 @@ import RelativeTime from '@/components/layout/relative-time'
 import StatusChip from '@/components/layout/status-chip'
 import type { ChipTone } from '@/components/status/tone'
 import { homePageContent } from '@/data/home'
-import { getCopy, getLocale } from '@/lib/copy-server'
+import { useCopy, useLocale } from '@/hooks/use-copy'
 import { formatters } from '@/lib/format'
 import { initials } from '@/lib/initials'
 import { routes } from '@/lib/routes'
@@ -48,10 +50,12 @@ function canShip(order: Order): boolean {
 }
 
 /** The five newest orders: who, when, a soft status chip and the amount. */
-export default async function LatestOrders({ orders }: LatestOrdersProps) {
+export default function LatestOrders({ orders }: LatestOrdersProps) {
+  // Hooks
+  const c = useCopy(homePageContent).latest
+  const fmt = formatters(useLocale())
+
   // Render logic
-  const c = (await getCopy(homePageContent)).latest
-  const fmt = formatters(await getLocale())
   const rows = orders.slice(0, LATEST_ROWS)
 
   return (

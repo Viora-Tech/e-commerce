@@ -8,7 +8,6 @@ import RoleEditor, { type EditableRole } from './role-editor'
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn(), replace: vi.fn() }))
 const staff = vi.hoisted(() => ({ saveRole: vi.fn(), saveRoleApprovals: vi.fn() }))
-const revalidateStaff = vi.hoisted(() => vi.fn())
 const access = vi.hoisted(() => ({ isOwner: true }))
 
 vi.mock('next/navigation', () => ({
@@ -17,7 +16,6 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock('@/lib/api-client', () => ({ api: { staff } }))
-vi.mock('@/app/(admin)/settings/staff/actions', () => ({ revalidateStaff }))
 vi.mock('@/hooks/use-permissions', () => ({
   refreshPermissions: vi.fn(),
   usePermissions: () => ({
@@ -55,7 +53,6 @@ beforeEach(() => {
   router.refresh.mockReset()
   staff.saveRole.mockReset().mockResolvedValue({ id: 'r1' })
   staff.saveRoleApprovals.mockReset().mockResolvedValue({ ok: true })
-  revalidateStaff.mockReset().mockResolvedValue(undefined)
   access.isOwner = true
 })
 
@@ -92,7 +89,6 @@ describe('RoleEditor', { timeout: 20_000 }, () => {
     // A built-in role's grants are never sent; only the owner's Ask first ticks are.
     expect(staff.saveRole).not.toHaveBeenCalled()
     expect(staff.saveRoleApprovals).toHaveBeenCalledWith({ roleId: 'r1', permissions: [] })
-    expect(revalidateStaff).toHaveBeenCalledTimes(1)
     expect(router.refresh).toHaveBeenCalled()
   })
 

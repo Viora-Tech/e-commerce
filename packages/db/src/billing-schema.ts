@@ -162,12 +162,20 @@ export const planPayment = pgTable(
     creditPaise: integer('credit_paise').notNull().default(0),
     /** Billed at the founding-merchant price (migration 0272); paid full ones count the months. */
     foundingOffer: boolean('founding_offer').notNull().default(false),
+    /**
+     * The Razorpay payment a UPI AutoPay charge made this bill for (migration 0333), so a retried
+     * webhook resumes the bill instead of billing the payment twice. Null for bills paid by link.
+     */
+    autopayPaymentId: text('autopay_payment_id'),
     paidAt: timestamp('paid_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     index('plan_payment_store').on(t.storeId, t.createdAt),
     uniqueIndex('plan_payment_order').on(t.salesOrderId),
+    uniqueIndex('plan_payment_autopay_payment')
+      .on(t.autopayPaymentId)
+      .where(sql`${t.autopayPaymentId} is not null`),
     check('plan_payment_status', sql`${t.status} in ('due','paid','cancelled')`),
   ],
 )

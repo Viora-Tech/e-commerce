@@ -18,47 +18,20 @@ const adapter = (name: string) => path.resolve(here, 'src/adapters', name)
 const apiTarget = process.env.ADMIN_API_URL ?? 'http://localhost:3200'
 
 /**
- * Server-only admin modules the Next server pages read through, swapped for browser versions
- * (src/adapters/server) wherever they are imported from, `@/lib/...` or a relative path. This is
- * what lets a Next server page run in a route loader (src/lib/server-page.ts).
+ * Server-only admin modules a few of this app's own route files read (the member's language, the
+ * shop's address), swapped for browser versions (src/adapters/server) wherever they are imported
+ * from, `@/lib/...` or a relative path. Shared screens import none of them
+ * (apps/admin/src/lib/spa-shared.test.ts).
  */
 const serverSwaps: Record<string, string> = {
-  'lib/api.ts': 'server/api.ts',
-  'lib/auth.ts': 'server/auth.ts',
   'lib/copy-server.ts': 'server/copy-server.ts',
-  'lib/store-guard.ts': 'server/store-guard.ts',
-  'lib/shell-data.ts': 'server/shell-data.ts',
   'lib/storefront-origin.ts': 'server/storefront-origin.ts',
   'lib/active-store-name.ts': 'server/active-store-name.ts',
-  'lib/platform-access.ts': 'server/platform-access.ts',
-  'app/oauth/authorize/actions.ts': 'server/oauth-consent-actions.ts',
   // Not a server module: the router calls shared screens make (apps/admin/src/lib/navigation.ts
   // re-exports next/navigation in the Next admin). Here they run on TanStack Router.
   'lib/navigation.ts': 'next-navigation.ts',
   // Nor this: the picture wrapper shared screens use (next/image in the Next admin).
   'components/layout/app-image.tsx': 'next-image.tsx',
-}
-
-/**
- * Wraps every async server component in apps/admin (not pages or layouts, which the route loader
- * calls itself) with `serverComponent` (src/lib/server-component.ts), so it renders once in the
- * browser instead of starting its reads again on every render.
- */
-const asyncServerComponents: Plugin = {
-  name: 'admin-spa:async-server-components',
-  enforce: 'pre',
-  transform(code, id) {
-    if (!id.startsWith(admin.replaceAll('\\', '/')) && !id.startsWith(admin)) return null
-    if (!id.endsWith('.tsx') || /[\\/](page|layout)\.tsx$/.test(id)) return null
-    const match = code.match(/^export default async function ([A-Z]\w*)\(/m)
-    if (!match) return null
-    const name = match[1]
-    const body = code.replace(match[0], `async function ${name}__server(`)
-    return `${body}
-import { serverComponent as __serverComponent } from '@spa/lib/server-component'
-export default __serverComponent(${name}__server, ${JSON.stringify(path.relative(admin, id))})
-`
-  },
 }
 
 const swapServerModules: Plugin = {
@@ -116,7 +89,6 @@ export default defineConfig(({ mode }) => ({
       },
     }),
     swapServerModules,
-    asyncServerComponents,
     react(),
   ],
   resolve: {
@@ -131,7 +103,6 @@ export default defineConfig(({ mode }) => ({
       { find: /^next\/navigation$/, replacement: adapter('next-navigation.ts') },
       { find: /^next\/link$/, replacement: adapter('next-link.tsx') },
       { find: /^next\/image$/, replacement: adapter('next-image.tsx') },
-      { find: /^next\/dynamic$/, replacement: adapter('next-dynamic.tsx') },
       { find: /^server-only$/, replacement: adapter('server-only.ts') },
       // Node built-ins some shared packages import at the top (see src/adapters/node).
       { find: /^node:(http|https|zlib|crypto)$/, replacement: `${adapter('node')}/$1.ts` },

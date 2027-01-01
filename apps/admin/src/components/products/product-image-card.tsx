@@ -5,7 +5,6 @@ import { Button } from '@commerce/ui/shadcn/button'
 import { type Announcements, closestCenter, DndContext } from '@dnd-kit/core'
 import { SortableContext, type SortingStrategy } from '@dnd-kit/sortable'
 import { AnimatePresence, motion } from 'motion/react'
-import dynamic from 'next/dynamic'
 import { type DragEvent, useId, useRef, useState } from 'react'
 import DataCard from '@/components/layout/data-card'
 import ImageDragOverlay from '@/components/media/image-drag-overlay'
@@ -17,6 +16,7 @@ import { useCopy } from '@/hooks/use-copy'
 import { IMAGE_ENTER_MS, inOrder, useImageDnd, useLiveOrder } from '@/hooks/use-image-dnd'
 import { useOpenedOnce } from '@/hooks/use-opened-once'
 import { isEditableImage } from '@/lib/image-edit'
+import { lazyPart } from '@/lib/lazy-part'
 import ProductImagePending from './product-image-pending'
 import ProductImageTile, { imageName } from './product-image-tile'
 
@@ -31,11 +31,11 @@ type ProductImageCardProps = {
 const ACCEPT = 'image/*,video/mp4'
 
 /* The dialogs (the image editor brings its cropper) load on first use, not with the page. */
-const AltTextDialog = dynamic(() => import('@/components/media/alt-text-dialog'), { ssr: false })
-const ImageEditorDialog = dynamic(() => import('@/components/media/image-editor-dialog'), {
+const AltTextDialog = lazyPart(() => import('@/components/media/alt-text-dialog'), { ssr: false })
+const ImageEditorDialog = lazyPart(() => import('@/components/media/image-editor-dialog'), {
   ssr: false,
 })
-const MediaPickDialog = dynamic(() => import('@/components/media/media-pick-dialog'), {
+const MediaPickDialog = lazyPart(() => import('@/components/media/media-pick-dialog'), {
   ssr: false,
 })
 

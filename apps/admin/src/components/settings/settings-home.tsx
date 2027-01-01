@@ -1,11 +1,13 @@
+'use client'
+
 import { ChevronRight } from '@commerce/ui/icons'
 import IconBadge from '@/components/layout/icon-badge'
 import Link from '@/components/layout/link'
 import PageHeader from '@/components/layout/page-header'
 import { TILE, type TileTone } from '@/components/status/tile-tone'
 import { SETTINGS_GROUPS, settingsContent, settingsHomeContent } from '@/data/settings'
+import { useLocale } from '@/hooks/use-copy'
 import { localize } from '@/lib/copy'
-import { getLocale } from '@/lib/copy-server'
 import { pageBody, pageName } from '@/lib/page-names'
 import { routes } from '@/lib/routes'
 import SetupChecklistCard from './setup-checklist-card'
@@ -33,9 +35,11 @@ const TONES: Record<string, TileTone> = {
 }
 
 /** `/settings`: the setup checklist, then every settings page as rows under its group. */
-export default async function SettingsHome() {
+export default function SettingsHome() {
+  // Hooks
+  const locale = useLocale()
+
   // Render logic
-  const locale = await getLocale()
   const copy = localize(settingsHomeContent, locale)
   const { groups } = localize(settingsContent, locale)
 

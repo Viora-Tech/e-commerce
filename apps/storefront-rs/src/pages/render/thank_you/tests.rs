@@ -53,10 +53,29 @@ fn hands_back_every_state_with_a_form_or_island() {
     failed["payments"][0]["status"] = json!("failed");
     assert_eq!(hand_back(&failed), Some("thank-you:failed"));
 
-    let mut awaiting = base();
-    awaiting["order"]["checkoutPaidAt"] = Json::Null;
-    awaiting["payments"][0]["status"] = json!("pending");
-    assert_eq!(hand_back(&awaiting), Some("thank-you:awaiting"));
+    // Transfer details, the UPI QR and Pay now (a gateway page not finished) stay Next's.
+    for session in [json!({ "kind": "manual", "instructions": {} }), json!({ "kind": "upi_qr", "qr": {} }), json!({ "kind": "client" }), json!({ "kind": "redirect", "url": "https://gw" })] {
+        let mut awaiting = base();
+        awaiting["order"]["checkoutPaidAt"] = Json::Null;
+        awaiting["payments"][0]["status"] = json!("pending");
+        awaiting["payments"][0]["checkoutSession"] = session;
+        assert_eq!(hand_back(&awaiting), Some("thank-you:awaiting"));
+    }
+    // A link's attempt nobody started (`created`): Pay now.
+    let mut created = base();
+    created["order"]["checkoutPaidAt"] = Json::Null;
+    created["payments"][0]["status"] = json!("created");
+    assert_eq!(hand_back(&created), Some("thank-you:awaiting"));
+    // Confirming: no session, or back from the gateway's own page.
+    let mut confirming = base();
+    confirming["order"]["checkoutPaidAt"] = Json::Null;
+    confirming["payments"][0]["status"] = json!("pending");
+    assert_eq!(hand_back(&confirming), None);
+    assert!(script(&confirming, true).contains("location.reload()"));
+    confirming["payments"][0]["checkoutSession"] = json!({ "kind": "client" });
+    confirming["paidAtGateway"] = json!(true);
+    assert_eq!(hand_back(&confirming), None);
+    assert!(!script(&base(), true).contains("location.reload()"));
 
     let mut draft = base();
     draft["order"]["status"] = json!("draft");
@@ -155,4 +174,10 @@ fn purchase_events_only_for_a_real_sale() {
     assert!(sale.contains("\"value\":4998") && sale.contains("\"price\":1499.5"));
     assert!(sale.contains("wc_gpurchase:o-1"));
     assert!(!sale.contains("</script"));
+}
+
+#[test]
+fn signs_document_links_like_the_invoices_package() {
+    // `documentLinkPath('s', { storeId: 'st', documentId: 'd' }, new Date(100_000))`, by Node's crypto.
+    assert_eq!(load::document_link_path("s", "st", "d", 100), "/documents/d?e=2592100&t=nmplwTjksBrZuKfQMpX8NXrBXjVHVP9O");
 }

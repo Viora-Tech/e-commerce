@@ -437,6 +437,25 @@ pub async fn record_discovery_add(tx: &WTx<'_>, visitor: &str, variant: Uuid) ->
     Ok(())
 }
 
+/// `recordDiscoveryCheckout`: an order placed by a session that added from search or a
+/// recommendation in the last 30 minutes, once per window (the thank-you page's `after()`).
+pub async fn record_discovery_checkout(tx: &WTx<'_>, visitor: &str) -> Result<(), AnyErr> {
+    let key = discovery_session_key(tx.store, visitor);
+    tx.execute(
+        &format!(
+            "insert into discovery_event (id, store_id, session_key, source, kind) \
+             select {NEW_ID}, $1::uuid, $2::text, e.source, 'checkout' \
+             from discovery_event e \
+             where e.session_key = $2 and e.kind = 'add' and e.created_at > now() - interval '30 minutes' \
+             and not exists (select 1 from discovery_event k where k.session_key = $2 and k.kind = 'checkout' and k.created_at > now() - interval '30 minutes') \
+             order by e.created_at desc limit 1"
+        ),
+        &[&tx.store, &key],
+    )
+    .await?;
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

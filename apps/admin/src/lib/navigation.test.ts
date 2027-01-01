@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * Areas whose screens are already off Next (see lib/navigation.ts). They are shared with the
- * admin SPA, so a direct `next/navigation`, `next/link` or `next/image` import here would tie them
- * back to Next. Add a folder (or a single file) once its area is converted.
+ * admin SPA, so a direct `next/navigation`, `next/link`, `next/image` or `next/dynamic` import here
+ * would tie them back to Next. Add a folder (or a single file) once its area is converted.
  */
 const CONVERTED = [
   // Orders
@@ -94,7 +94,7 @@ const WRAPPERS = new Set([
   'lib/navigation.ts',
 ])
 
-const NEXT_IMPORT = /from ['"]next\/(navigation|link|image)['"]/
+const NEXT_IMPORT = /from ['"]next\/(navigation|link|image|dynamic)['"]/
 
 const src = path.resolve(import.meta.dirname, '..')
 
@@ -108,8 +108,9 @@ function sources(entry: string): string[] {
 
 /**
  * Files the admin SPA never runs, so they may keep Next imports: Next's own route files (pages,
- * layouts, API routes; the SPA has its own routes in apps/admin-spa/src/routes) and the server
- * modules the SPA swaps for its adapters (`serverSwaps` in apps/admin-spa/vite.config.ts).
+ * layouts, API routes; the SPA has its own routes in apps/admin-spa/src/routes) and the Next
+ * server modules the Next pages read through (the SPA swaps three of them for adapters,
+ * `serverSwaps` in apps/admin-spa/vite.config.ts; lib/spa-shared.test.ts keeps the rest out).
  */
 const NEXT_ONLY_FILE = /^app\/.*\/(page|layout|route)\.tsx?$/
 const SWAPPED_BY_SPA = new Set([
@@ -121,18 +122,17 @@ const SWAPPED_BY_SPA = new Set([
   'lib/storefront-origin.ts',
   'lib/active-store-name.ts',
   'lib/platform-access.ts',
-  'app/oauth/authorize/actions.ts',
 ])
 
 describe('screens moved off Next', () => {
-  it('import the router from @/lib/navigation, links and pictures from components/layout', () => {
+  it('import the router from @/lib/navigation, links and pictures from components/layout, lazy parts from @/lib/lazy-part', () => {
     const offenders = CONVERTED.flatMap(sources).filter(
       (f) => !WRAPPERS.has(f) && NEXT_IMPORT.test(readFileSync(path.join(src, f), 'utf8')),
     )
     expect(offenders).toEqual([])
   })
 
-  it('no file the admin SPA reaches imports next/navigation, next/link or next/image', () => {
+  it('no file the admin SPA reaches imports next/navigation, next/link, next/image or next/dynamic', () => {
     const offenders = sources('.')
       .map((f) => f.replace(/^\.\//, ''))
       .filter((f) => !WRAPPERS.has(f) && !SWAPPED_BY_SPA.has(f) && !NEXT_ONLY_FILE.test(f))

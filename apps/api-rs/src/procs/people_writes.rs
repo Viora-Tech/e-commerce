@@ -814,14 +814,11 @@ fn app_session(ctx: &Ctx<'_>) -> R<()> {
     Ok(())
 }
 
-/// `staff.invitations`: open invitations (Better Auth `listInvitations` + members), newest first.
+/// `staff.invitations`: open invitations, newest first. TS reads the auth tables directly
+/// (`organizationInvitations` + `organizationDirectory`, not Better Auth's cookie-bound calls
+/// since 1 Jan 2027), so every caller (session, app, access token) gets the same answer.
 async fn staff_invitations(ctx: &Ctx<'_>) -> R<V> {
-    app_session(ctx)?;
     let m = &ctx.scope.member;
-    // Better Auth answers these two calls only for a member of the organization.
-    if query_opt_c(ctx, r#"select 1 from "member" where ("member"."user_id" = $1 and "member"."organization_id" = $2) limit 1"#, &[&m.user_id, &m.organization_id]).await?.is_none() {
-        return Err(fb("not a Better Auth member of the organization (TS words the refusal)"));
-    }
     let inv = query_c(
         ctx,
         r#"select "id", "email", "inviter_id", "expires_at", "created_at" from "invitation" where "invitation"."organization_id" = $1 and "invitation"."status" = 'pending'"#,
@@ -831,10 +828,7 @@ async fn staff_invitations(ctx: &Ctx<'_>) -> R<V> {
     if inv.is_empty() {
         return Ok(V::A(vec![]));
     }
-    let dir = query_c(ctx, r#"select m.user_id, u.email from member m join "user" u on u.id = m.user_id where m.organization_id = $1 limit 101"#, &[&m.organization_id]).await?;
-    if dir.len() > 100 {
-        return Err(fb("over 100 organisation members (better-auth's page)"));
-    }
+    let dir = query_c(ctx, r#"select m.user_id, u.email from member m join "user" u on u.id = m.user_id where m.organization_id = $1"#, &[&m.organization_id]).await?;
     let emails: HashMap<String, Option<String>> = dir.iter().map(|r| (r.get(0), r.get(1))).collect();
     let ids: Vec<String> = inv.iter().map(|r| r.get(0)).collect();
     let mut role_of: HashMap<String, uuid::Uuid> = HashMap::new();

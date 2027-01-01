@@ -5,7 +5,6 @@ import type { HomeMetric } from '@commerce/core/home-metrics'
 import { ChevronDown } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import { Popover, PopoverContent, PopoverTrigger } from '@commerce/ui/shadcn/popover'
-import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { formatMetric, METRIC_META, metricChange } from '@/components/home/analytics/metric-meta'
 import MetricPicker from '@/components/home/analytics/metric-picker'
@@ -13,6 +12,7 @@ import DeltaChip from '@/components/layout/delta-chip'
 import { analyticsDashboardContent } from '@/data/analytics-dashboard'
 import { homePageContent } from '@/data/home'
 import { useCopy, useFormat } from '@/hooks/use-copy'
+import { lazyPart } from '@/lib/lazy-part'
 import { DASH_CARD, DASH_TITLE } from './analytics-styles'
 
 type MetricCardProps = {
@@ -25,7 +25,7 @@ type MetricCardProps = {
 }
 
 /* recharts is large: it loads only where a line is drawn. */
-const OverTimePlot = dynamic(() => import('./over-time-plot'), { ssr: false })
+const OverTimePlot = lazyPart(() => import('./over-time-plot'), { ssr: false })
 
 /**
  * One of the four small cards across the top of Shopify's analytics dashboard: the metric's

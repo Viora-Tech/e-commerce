@@ -2,7 +2,6 @@
 
 import type { DashboardChartsData } from '@commerce/api'
 import { Skeleton } from '@commerce/ui/shadcn/skeleton'
-import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import ChartLoading from '@/components/layout/chart-loading'
 import DataCard from '@/components/layout/data-card'
@@ -11,6 +10,7 @@ import PillTabs from '@/components/layout/pill-tabs'
 import { homeContent } from '@/data/home'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { INTL_LOCALE, type Locale } from '@/lib/i18n'
+import { lazyPart } from '@/lib/lazy-part'
 
 type SalesOrdersChartProps = {
   data: DashboardChartsData
@@ -20,7 +20,7 @@ type SalesOrdersChartProps = {
 type Metric = 'sales' | 'orders'
 
 /* recharts is large: it loads only where a chart is drawn. */
-const SalesOrdersPlot = dynamic(() => import('./sales-orders-plot'), {
+const SalesOrdersPlot = lazyPart(() => import('./sales-orders-plot'), {
   ssr: false,
   loading: () => <ChartLoading />,
 })

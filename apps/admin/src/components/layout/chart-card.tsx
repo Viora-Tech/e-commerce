@@ -2,9 +2,9 @@
 
 import { cn } from '@commerce/ui/lib/utils'
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
-import dynamic from 'next/dynamic'
 import { type ReactNode, useState } from 'react'
 import PillTabs from '@/components/layout/pill-tabs'
+import { lazyPart } from '@/lib/lazy-part'
 import { base, instant } from '@/lib/motion'
 import type { ActionItem } from './action-menu'
 import type { ChartPoint } from './chart-config'
@@ -43,7 +43,7 @@ type ChartCardProps = {
 }
 
 /* recharts is large: it loads only where a chart is drawn. */
-const ChartCardPlot = dynamic(() => import('./chart-card-plot'), {
+const ChartCardPlot = lazyPart(() => import('./chart-card-plot'), {
   ssr: false,
   loading: () => <ChartLoading />,
 })

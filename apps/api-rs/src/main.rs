@@ -464,7 +464,7 @@ async fn note_fallback(req: axum::extract::Request, next: axum::middleware::Next
 async fn rls_gate(State(st): State<Arc<AppState>>, req: axum::extract::Request, next: axum::middleware::Next) -> Response {
     let path = req.uri().path();
     // The plain routes that read the database (next_routes) wait for it too.
-    let db_route = path.starts_with("/api/shipments/") || path.starts_with("/api/apps/") || path == "/api/uploads" || path.starts_with("/api/v1/") || path.starts_with("/api/mcp/");
+    let db_route = path.starts_with("/api/shipments/") || path.starts_with("/api/apps/") || path == "/api/uploads" || path.starts_with("/api/v1/") || path.starts_with("/api/mcp/") || path == "/api/github/webhook" || path.starts_with("/api/channels/");
     if (path.starts_with("/api/rpc/") || path.starts_with("/api/auth/") || db_route) && !RLS.ok(&st.pool).await {
         return rpc::fallback(rls::REASON);
     }
@@ -515,6 +515,8 @@ async fn main() {
         .route("/api/apps/google-search-console/oauth/callback", get(next_routes::oauth::search_console))
         .route("/api/apps/razorpay/oauth/callback", get(next_routes::oauth::razorpay))
         .route("/api/platform/meta/deletion", get(next_routes::meta_deletion::get))
+        // Razorpay UPI AutoPay (group `autopay`); the handler checks the body size itself.
+        .route("/api/billing/autopay-webhook", post(next_routes::autopay::post).layer(axum::extract::DefaultBodyLimit::disable()))
         // An mp4 up to 100 MB: the handler reads the body itself and stops at the media's limit.
         .route("/api/uploads", axum::routing::put(next_routes::uploads::put).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/uploads/{*key}", get(next_routes::uploads::get))
@@ -522,6 +524,10 @@ async fn main() {
         // body size itself and hands a bigger one back (Next sets no limit there).
         .route("/api/v1/{*rest}", axum::routing::any(next_routes::v1::handle).layer(axum::extract::DefaultBodyLimit::disable()))
         // The store's MCP server (group `mcp`); the handler checks the body size itself.
+        .route("/api/channels/{provider}/callback", get(next_routes::channels::get))
+        .route("/api/github/webhook", axum::routing::any(next_routes::github::handle))
+        .route("/.well-known/oauth-authorization-server", axum::routing::any(next_routes::mcp::authorization_server))
+        .route("/.well-known/oauth-protected-resource/api/mcp/{store}", axum::routing::any(next_routes::mcp::protected_resource))
         .route("/api/mcp/{store}", axum::routing::any(next_routes::mcp::handle).layer(axum::extract::DefaultBodyLimit::disable()))
         // Development sign-in code readback (404 unless DEV_LOGIN_OTP=1, never in production).
         .route("/api/dev/otp", get(ba::devotp::handle))

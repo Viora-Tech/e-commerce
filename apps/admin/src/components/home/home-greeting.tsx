@@ -1,6 +1,8 @@
+'use client'
+
 import { wallClock } from '@commerce/dates'
 import { greetingTitle, greetingWord, homeContent, summaryLine } from '@/data/home'
-import { getCopy, getLocale } from '@/lib/copy-server'
+import { useCopy, useLocale } from '@/hooks/use-copy'
 import { formatters } from '@/lib/format'
 import GreetingLine from './greeting-line'
 
@@ -20,20 +22,23 @@ const DATE_OPTIONS = { weekday: 'short', day: 'numeric', month: 'short' } as con
  * today's date (the live-visitor count sits once, on the sales card: audit #3); the sentence's
  * two numbers count up once.
  */
-export default async function HomeGreeting({
+export default function HomeGreeting({
   firstName,
   ordersToday,
   salesTodayPaise,
   toShip,
   now,
 }: HomeGreetingProps) {
+  // Hooks
+  const greetingFor = useCopy(greetingWord)
+  const lineFor = useCopy(summaryLine)
+  const titleFor = useCopy(greetingTitle)
+  const { briefing } = useCopy(homeContent)
+  const fmt = formatters(useLocale())
+
   // Render logic
-  const greetingFor = await getCopy(greetingWord)
-  const lineFor = await getCopy(summaryLine)
-  const titleFor = await getCopy(greetingTitle)
-  const fmt = formatters(await getLocale())
   const hour = wallClock(now).getUTCHours()
-  const name = firstName === (await getCopy(homeContent)).briefing.fallbackName ? '' : firstName
+  const name = firstName === briefing.fallbackName ? '' : firstName
   const salesText = fmt.money(salesTodayPaise)
 
   return (

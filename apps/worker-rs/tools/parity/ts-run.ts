@@ -991,7 +991,9 @@ const sweeps: Record<string, () => Promise<unknown>> = {
       indexNowRemoved: (storeId: string, paths: string[]) => noteIndexNowRemoved(connection as never, storeId, paths),
       salesStoreId: undefined,
     }
-    const storeIds = await storesWithUndispatchedOutboxEvents(db)
+    // A nudge (`{ storeId }`, case outbox-relay:nudge) relays only its store.
+    const nudged = process.env.WRS_RELAY_STORE
+    const storeIds = nudged ? [nudged] : await storesWithUndispatchedOutboxEvents(db)
     let dispatched = 0
     let failed = 0
     for (const storeId of storeIds) {
@@ -1007,6 +1009,7 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     connection.disconnect()
     return { stores: storeIds.length, dispatched, failed }
   },
+  'outbox-relay:nudge': async () => sweeps['outbox-relay']?.(),
   'cart-suggestions': async () => {
     const require = createRequire(join(import.meta.dir, '../../../../packages/queue/package.json'))
     const { Queue } = require('bullmq') as typeof import('bullmq')
@@ -1021,6 +1024,9 @@ const sweeps: Record<string, () => Promise<unknown>> = {
     connection.disconnect()
     return out
   },
+  // AI_PROVIDER=mock (run.py): the SDK's own fake model, no request leaves the machine.
+  'review-summaries': async () =>
+    (await import('../../../worker/src/review-summaries.ts')).createReviewSummarySweep(db).run(),
   'emails-stopped': async () => {
     const endpoint = process.env.SES_ENDPOINT
     if (!endpoint?.startsWith('http://127.0.0.1:')) throw new Error('fake SES only')

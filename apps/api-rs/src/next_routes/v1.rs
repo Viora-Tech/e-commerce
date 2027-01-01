@@ -1,5 +1,10 @@
 //! `POST /api/v1/<router>/<procedure>`: the store API for scripts (Settings → MCP & API →
-//! Access tokens), `apps/admin/src/app/api/v1/[[...rest]]/route.ts`. Group `v1-read`.
+//! Access tokens), `apps/admin/src/app/api/v1/[[...rest]]/route.ts`. Group `v1-read`; group
+//! `v1-write` (1 Jan 2027) adds `apiTokenRefusal`'s 403 (`V1_REFUSED`, before the token is read,
+//! GET or POST) and the changes in `V1_WRITES` that api-rs has ported as writes: the same steps
+//! below, then the handler as the token's member, its `store_activity` row with source `api`
+//! (`mcp` for an OAuth token) and ` · via <token name>`, and the token's `change` row. A change
+//! from a role that ticks any "Needs approval" box hands back (TS may queue it).
 //!
 //! Rust answers only the reads: a path listed in `v1_list.rs` (TS's catalogue calls it a read,
 //! tokens may use it, `recordChange` leaves it alone) that api-rs has ported as a read
@@ -44,6 +49,8 @@ use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
 pub const GROUP: &str = "v1-read";
+/// Changes (`V1_WRITES`) and `apiTokenRefusal`'s 403s (`V1_REFUSED`): switched on separately.
+pub const GROUP_WRITE: &str = "v1-write";
 
 /// `API_RATE_LIMIT` (packages/core/src/api-access/client.ts).
 const RATE_LIMIT: i64 = 120;
@@ -54,11 +61,6 @@ const TOUCH_EVERY_MS: i64 = 60_000;
 const READ_COALESCE_MS: i64 = 10 * 60_000;
 /// The admin's default body limit; a bigger body hands back (Next has none of its own).
 const BODY_MAX: usize = 4 * 1024 * 1024;
-
-/// Listed reads whose TS handler asks Better Auth with the request's cookie
-/// (`context.auth.api.listInvitations` / `getFullOrganization`, routers/staff.ts): a token has
-/// none, so TS fails them; api-rs answers them only for a session, and hands these back.
-const SESSION_ONLY: &[&str] = &["staff.invitations", "staff.members"];
 
 const MISSING: &str = "Send an access token: Authorization: Bearer kmc_live_…";
 const UNKNOWN: &str = "Unknown access token";
@@ -92,6 +94,8 @@ pub(super) struct Principal {
     pub store_id: uuid::Uuid,
     pub store_slug: String,
     pub scopes: Value,
+    /// `kind === 'oauth'` (an MCP client's access token): its changes are logged as `mcp`.
+    pub oauth: bool,
 }
 
 /// The answer the route itself gives: `Response.json({ error }, { status, headers })`.
@@ -117,26 +121,40 @@ pub async fn handle(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if !enabled(GROUP) {
+    let reads_on = enabled(GROUP);
+    let writes_on = enabled(GROUP_WRITE);
+    if !reads_on && !writes_on {
         return off(GROUP);
-    }
-    if method != Method::POST {
-        return rpc::fallback("v1: only POST is answered here (oRPC's GET rules are TS's)");
     }
     // The raw path, as TS reads `new URL(request.url).pathname` (`Path` would decode `%2F`, and
     // `orders%2Flist` is a different procedure name there: refused, not `orders.list`).
     let rest = uri.path().strip_prefix("/api/v1/").unwrap_or("");
-    let Some(path) = listed_path(rest) else {
-        return rpc::fallback("v1: not a listed read");
+    // `apiTokenRefusal` comes first in TS, before the token is read, for GET and POST alike.
+    if let Some(message) = refused_path(rest) {
+        if !writes_on {
+            return off(GROUP_WRITE);
+        }
+        if method != Method::POST && method != Method::GET {
+            return rpc::fallback("v1: only GET and POST reach the route (Next answers the rest)");
+        }
+        return refuse(403, message, None);
+    }
+    if method != Method::POST {
+        return rpc::fallback("v1: only POST is answered here (oRPC's GET rules are TS's)");
+    }
+    let (path, write) = match (listed_path(rest), listed_write(rest)) {
+        (Some(p), _) => (p, false),
+        (None, Some(p)) => (p, true),
+        (None, None) => return rpc::fallback("v1: not a listed read or write"),
     };
+    if !(if write { writes_on } else { reads_on }) {
+        return off(if write { GROUP_WRITE } else { GROUP });
+    }
     let Some(spec) = crate::procs::spec(&path) else {
         return rpc::fallback("v1: not ported");
     };
-    if spec.write {
-        return rpc::fallback("v1: api-rs has it as a write");
-    }
-    if SESSION_ONLY.contains(&path.as_str()) {
-        return rpc::fallback("v1: TS reads it through Better Auth with the caller's cookie (a token gets an error there)");
+    if spec.write != write {
+        return rpc::fallback(if write { "v1: api-rs has it as a read (TS logs it as a change)" } else { "v1: api-rs has it as a write" });
     }
     if body.len() > BODY_MAX {
         return rpc::fallback("v1: body over 4 MiB");
@@ -191,13 +209,29 @@ pub async fn handle(
     rpc::into_response(out)
 }
 
-/// `orders/list` → `orders.list` when it is a plain listed path (no encoding, no empty parts).
-fn listed_path(rest: &str) -> Option<String> {
+/// `orders/list` → `orders.list` for a plain path (no encoding, no empty parts).
+fn plain_path(rest: &str) -> Option<String> {
     if rest.is_empty() || !rest.split('/').all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')) {
         return None;
     }
-    let path = rest.replace('/', ".");
-    super::v1_list::V1_READS.binary_search(&path.as_str()).ok().map(|_| path)
+    Some(rest.replace('/', "."))
+}
+
+/// A plain path listed in `V1_READS`.
+fn listed_path(rest: &str) -> Option<String> {
+    plain_path(rest).filter(|p| super::v1_list::V1_READS.binary_search(&p.as_str()).is_ok())
+}
+
+/// A plain path listed in `V1_WRITES`.
+fn listed_write(rest: &str) -> Option<String> {
+    plain_path(rest).filter(|p| super::v1_list::V1_WRITES.binary_search(&p.as_str()).is_ok())
+}
+
+/// `apiTokenRefusal`'s message for a plain path it refuses (`V1_REFUSED`).
+fn refused_path(rest: &str) -> Option<&'static str> {
+    let p = plain_path(rest)?;
+    let list = super::v1_list::V1_REFUSED;
+    list.binary_search_by(|(k, _)| (*k).cmp(p.as_str())).ok().map(|i| list[i].1)
 }
 
 /// JavaScript's `\s` over ASCII (the header was checked to be ASCII).
@@ -374,6 +408,7 @@ pub(super) async fn authenticate(st: &AppState, token: &str, ip: Option<&str>, n
         store_id,
         store_slug: s.get(1),
         scopes,
+        oauth: g.get::<_, String>("kind") == "oauth",
     }))
 }
 
@@ -389,6 +424,11 @@ pub(super) struct Hit {
 
 /// `checkRateLimit(createRedisRateLimitStore(redis), key, API_RATE_LIMIT)`: the same pipeline.
 pub(super) async fn rate_hit(redis: &crate::redis::Redis, key: &str, now: i64) -> Result<Hit, String> {
+    rate_hit_rule(redis, key, now, RATE_LIMIT, RATE_WINDOW_MS).await
+}
+
+/// `checkRateLimit` on the Redis store for any rule (`{ limit, windowMs }`).
+pub(super) async fn rate_hit_rule(redis: &crate::redis::Redis, key: &str, now: i64, limit: i64, window_ms: i64) -> Result<Hit, String> {
     use aes_gcm::aead::rand_core::RngCore;
     // `${now}-${Math.random().toString(36).slice(2, 8)}`: six base-36 characters.
     let mut raw = [0u8; 6];
@@ -397,11 +437,11 @@ pub(super) async fn rate_hit(redis: &crate::redis::Redis, key: &str, now: i64) -
     let member = format!("{now}-{tail}");
     let s = |x: &str| x.to_string();
     let cmds = vec![
-        vec![s("ZREMRANGEBYSCORE"), s(key), s("0"), (now - RATE_WINDOW_MS).to_string()],
+        vec![s("ZREMRANGEBYSCORE"), s(key), s("0"), (now - window_ms).to_string()],
         vec![s("ZADD"), s(key), now.to_string(), member.clone()],
         vec![s("ZRANGE"), s(key), s("0"), s("0"), s("WITHSCORES")],
         vec![s("ZCARD"), s(key)],
-        vec![s("PEXPIRE"), s(key), RATE_WINDOW_MS.to_string()],
+        vec![s("PEXPIRE"), s(key), window_ms.to_string()],
     ];
     let replies = redis.pipeline(&cmds).await.map_err(|e| format!("v1 redis: {e}"))?;
     use crate::redis::Reply;
@@ -420,8 +460,8 @@ pub(super) async fn rate_hit(redis: &crate::redis::Redis, key: &str, now: i64) -
         _ => None,
     };
     let oldest = oldest.unwrap_or(now as f64);
-    let ok = count <= RATE_LIMIT;
-    let retry_ms = if ok { 0.0 } else { (RATE_WINDOW_MS as f64 - (now as f64 - oldest)).max(0.0) };
+    let ok = count <= limit;
+    let retry_ms = if ok { 0.0 } else { (window_ms as f64 - (now as f64 - oldest)).max(0.0) };
     // `retryAfterSeconds`: rounded up, at least 1.
     let retry_after_s = ((retry_ms / 1000.0).ceil() as i64).max(1);
     Ok(Hit { ok, retry_after_s, member })
@@ -485,6 +525,7 @@ pub(super) async fn run(st: &AppState, path: &str, spec: crate::procs::Spec, p: 
         Err(o) => return o,
     };
     scope.token = Some(p.permissions.clone());
+    scope.via = Some((p.name.clone(), if p.oauth { "mcp" } else { "api" }));
     if wanted.is_empty() {
         return Out::Err(RpcError::forbidden("Access tokens cannot use this"));
     }
@@ -494,6 +535,12 @@ pub(super) async fn run(st: &AppState, path: &str, spec: crate::procs::Spec, p: 
             RpcError::forbidden(format!("Your role does not allow {}", scope::describe(first)))
                 .with_data(json!({ "required": first, "role": scope.role_slug })),
         );
+    }
+    // `waitsForApproval`: TS queues a change whose permission (or an extra grant its input needs,
+    // `alsoHeld`) the role ticks "Needs approval" for, with the token's `approval` row. api-rs
+    // knows only the procedure's own permission, so a change from any role with ticks goes to TS.
+    if spec.write && !scope.is_owner && !scope.needs_approval.is_empty() {
+        return Out::Fallback("v1 write: the role has approval ticks (TS may queue it for approval)".into());
     }
     let ctx = crate::Ctx { tx: &tx, scope: &scope, session: &session, headers, keys: &st.keys, redis: st.redis.as_ref() };
     let ((out, jobs), undo) = crate::procs::after_rollback::scope(crate::procs::run_with_after_commit(crate::procs::call(&ctx, path, input))).await;
@@ -609,6 +656,22 @@ mod tests {
         let mut sorted = super::super::v1_list::V1_READS.to_vec();
         sorted.sort_unstable();
         assert_eq!(sorted, super::super::v1_list::V1_READS, "binary_search needs the list sorted");
+    }
+
+    #[test]
+    fn writes_and_refusals_listed() {
+        assert_eq!(listed_write("orders/addNote").as_deref(), Some("orders.addNote"));
+        assert_eq!(listed_write("orders/list"), None);
+        assert_eq!(listed_path("orders/addNote"), None);
+        assert_eq!(refused_path("staff/invite"), Some("This needs a person: do it in the admin, or ask through MCP so it waits for approval"));
+        assert_eq!(refused_path("staff/invite/"), None);
+        assert_eq!(refused_path("orders/list"), None);
+        let mut w = super::super::v1_list::V1_WRITES.to_vec();
+        w.sort_unstable();
+        assert_eq!(w, super::super::v1_list::V1_WRITES, "binary_search needs the list sorted");
+        let mut r: Vec<&str> = super::super::v1_list::V1_REFUSED.iter().map(|x| x.0).collect();
+        r.sort_unstable();
+        assert_eq!(r, super::super::v1_list::V1_REFUSED.iter().map(|x| x.0).collect::<Vec<_>>());
     }
 
     #[test]

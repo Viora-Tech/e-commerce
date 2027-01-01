@@ -1,17 +1,7 @@
+import type { StoreDefaults } from '@/components/markets/store-defaults'
 import { appRouter, call, type serverContext } from '@/lib/api'
 
 type Context = Awaited<ReturnType<typeof serverContext>>
-
-/**
- * What every market starts from, for the Graph view and the New market page. Each part is read
- * with its own permission; a member who cannot see one gets null and the card says less.
- */
-export type StoreDefaults = {
-  productCount: number | null
-  discountCount: number | null
-  legalName: string | null
-  gstRatePercent: number | null
-}
 
 async function orNull<T>(read: Promise<T>): Promise<T | null> {
   try {

@@ -1,9 +1,9 @@
 'use client'
 
 import { cn } from '@commerce/ui/lib/utils'
-import dynamic from 'next/dynamic'
 import { DASH_CARD } from '@/components/analytics/analytics-styles'
 import DeltaChip from '@/components/layout/delta-chip'
+import { lazyPart } from '@/lib/lazy-part'
 import MetricLabel from './metric-label'
 
 type AttributionTileProps = {
@@ -20,7 +20,7 @@ type AttributionTileProps = {
 }
 
 /* recharts is large: it loads only where a line is drawn. */
-const OverTimePlot = dynamic(() => import('@/components/analytics/over-time-plot'), {
+const OverTimePlot = lazyPart(() => import('@/components/analytics/over-time-plot'), {
   ssr: false,
 })
 

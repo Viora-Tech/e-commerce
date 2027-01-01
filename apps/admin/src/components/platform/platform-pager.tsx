@@ -1,9 +1,11 @@
+'use client'
+
 import { ChevronLeftIcon, ChevronRightIcon } from '@commerce/ui/icons'
 import { cn } from '@commerce/ui/lib/utils'
 import type { ReactNode } from 'react'
 import Link from '@/components/layout/link'
 import { platformContent } from '@/data/platform'
-import { getCopy } from '@/lib/copy-server'
+import { useCopy } from '@/hooks/use-copy'
 import { platformHref } from '@/lib/platform-params'
 
 type PlatformPagerProps = {
@@ -19,14 +21,10 @@ const EDGE =
   'inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-card px-2.5 text-body text-foreground shadow-input transition-[background-color] hover:bg-muted [&_svg]:size-4'
 
 /** "26–50 of 112" with Previous and Next links, under a console list. */
-export default async function PlatformPager({
-  base,
-  params,
-  page,
-  pageSize,
-  total,
-}: PlatformPagerProps) {
-  const copy = await getCopy(platformContent)
+export default function PlatformPager({ base, params, page, pageSize, total }: PlatformPagerProps) {
+  // Hooks
+  const copy = useCopy(platformContent)
+
   // Early returns
   if (total === 0) return null
 

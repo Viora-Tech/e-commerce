@@ -2,12 +2,12 @@
 
 import { AiIcon } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
-import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { aiContent } from '@/data/ai'
 import { useCopy } from '@/hooks/use-copy'
 import { useOpenedOnce } from '@/hooks/use-opened-once'
 import type { CopyPatch } from '@/lib/ai-product-copy'
+import { lazyPart } from '@/lib/lazy-part'
 import type { ProductFormState } from './form-state'
 
 type AiWriterButtonProps = {
@@ -16,7 +16,7 @@ type AiWriterButtonProps = {
 }
 
 /* The writer dialog (options, preview, diff) loads when the chip is first pressed. */
-const AiWriterDialog = dynamic(() => import('./ai-writer-dialog'), { ssr: false })
+const AiWriterDialog = lazyPart(() => import('./ai-writer-dialog'), { ssr: false })
 
 /** The "Write with AI" chip on the product details card, and the dialog it opens. */
 export default function AiWriterButton({ form, onApply }: AiWriterButtonProps) {

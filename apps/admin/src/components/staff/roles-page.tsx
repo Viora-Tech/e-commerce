@@ -5,7 +5,6 @@ import { Plus } from '@commerce/ui/icons'
 import { Button } from '@commerce/ui/shadcn/button'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { revalidateStaff } from '@/app/(admin)/settings/staff/actions'
 import ConfirmDialog from '@/components/layout/confirm-dialog'
 import Link from '@/components/layout/link'
 import PageHeader from '@/components/layout/page-header'
@@ -19,6 +18,7 @@ import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
 import { ADMIN_REFRESH_EVENT } from '@/lib/focus-refresh'
 import { isForbidden } from '@/lib/forbidden'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import type { StaffMemberRow } from './members-card'
 import RolesCard, { type RoleRow } from './roles-card'
@@ -39,6 +39,7 @@ export default function RolesPage() {
   // Hooks
   const copy = useCopy(staffContent)
   const { hasPermission } = usePermissions()
+  const router = useRouter()
   const [data, setData] = useState<Loaded | null>(null)
   const [failed, setFailed] = useState<LoadFailure | false>(false)
   const [pendingDelete, setPendingDelete] = useState<RoleRow | null>(null)
@@ -81,7 +82,8 @@ export default function RolesPage() {
     try {
       await api.staff.deleteRole({ id: target.id })
       toast.success(copy.roles.deleted)
-      void revalidateStaff().catch(() => undefined)
+      // Cached Staff pages: the server's went with the delete, this drops the browser's.
+      router.refresh()
       void reload()
     } catch (err) {
       toast.error(errorText(err, copy.errors.load))

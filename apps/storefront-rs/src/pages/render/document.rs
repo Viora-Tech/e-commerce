@@ -444,7 +444,7 @@ impl Document<'_> {
             Kind::AccountOrder(n) => Seo { title: named(&format!("Order #{n}")), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
             // The thank-you page sets no title of its own (the layout's default) and the checkout
             // layout keeps it out of every index (`NO_INDEX`).
-            Kind::ThankYou(_) => Seo {
+            Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => Seo {
                 title: if seo_title.is_empty() { self.store_name.to_string() } else { seo_title.to_string() },
                 description: fallback_desc.clone(),
                 canonical: String::new(),
