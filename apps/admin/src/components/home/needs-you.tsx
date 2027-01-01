@@ -186,10 +186,11 @@ function buildRows(
  */
 export default function NeedsYou(props: NeedsYouProps) {
   // Hooks
-  const c = useCopy(homeContent).needsYou
+  const home = useCopy(homeContent)
   const sections = useCopy(homeSectionsContent)
 
   // Render logic
+  const c = home.needsYou
   const s = sections.needsYou
   const rows = buildRows(props, c.rows, s)
   const shipShown = rows.some((r) => r.key === 'ship')
