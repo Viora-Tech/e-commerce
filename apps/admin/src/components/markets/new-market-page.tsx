@@ -11,7 +11,6 @@ import {
   Store,
   Truck,
 } from '@commerce/ui/icons'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import type { StoreDefaults } from '@/app/(admin)/markets/load'
@@ -21,6 +20,7 @@ import { marketsContent } from '@/data/markets'
 import { useCopy } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
 import { errorText } from '@/lib/api-errors'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import MarketBadge from './market-badge'
 import { formOf, formProblems, type MarketForm, marketInput, withCountries } from './market-form'

@@ -54,6 +54,13 @@ const CONVERTED = [
   'components/companies',
   'components/contracts',
   'components/customers',
+  // Catalog
+  'components/catalogs',
+  'components/collections',
+  'components/markets',
+  'components/products',
+  'components/rollouts',
+  'components/shipping-zones',
 ]
 
 /** The wrappers themselves: the one place each Next import is allowed. */

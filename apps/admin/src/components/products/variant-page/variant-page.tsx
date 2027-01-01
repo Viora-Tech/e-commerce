@@ -1,7 +1,6 @@
 'use client'
 
 import { productBoxOf, variantTitle } from '@commerce/core/catalog'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import SaveErrorAlert from '@/components/approvals/save-error-alert'
@@ -16,6 +15,7 @@ import { rupees } from '@/data/products'
 import { variantPageContent } from '@/data/variant-page'
 import { useCopy, useFormat } from '@/hooks/use-copy'
 import { api } from '@/lib/api-client'
+import { useRouter } from '@/lib/navigation'
 import { routes } from '@/lib/routes'
 import {
   formErrors,
