@@ -1,8 +1,8 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
 import PageBody from '@/components/layout/page-body'
 import PageState from '@/components/states/page-state'
+import { useRouter } from '@/lib/navigation'
 import type { ReadFailure } from './server-read'
 
 type ReadFailedPageProps = {

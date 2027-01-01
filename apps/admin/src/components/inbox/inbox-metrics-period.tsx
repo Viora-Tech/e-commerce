@@ -7,9 +7,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@commerce/ui/shadcn/select'
-import { usePathname, useRouter } from 'next/navigation'
 import { inboxHomeContent } from '@/data/inbox-home'
 import { useCopy } from '@/hooks/use-copy'
+import { usePathname, useRouter } from '@/lib/navigation'
 
 type InboxMetricsPeriodProps = {
   /** The period shown, in days. */

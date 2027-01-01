@@ -39,6 +39,9 @@ const CONVERTED = [
   'components/notifications',
   'components/settings',
   'components/staff',
+  // Sales channels
+  'components/inbox',
+  'components/sales-channels',
 ]
 
 /** The wrappers themselves: the one place each Next import is allowed. */

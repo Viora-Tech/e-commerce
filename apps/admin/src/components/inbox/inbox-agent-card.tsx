@@ -11,13 +11,13 @@ import {
   SelectValue,
 } from '@commerce/ui/shadcn/select'
 import { Switch } from '@commerce/ui/shadcn/switch'
-import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { inboxHomeContent } from '@/data/inbox-home'
 import { useCopy } from '@/hooks/use-copy'
 import { usePermissions } from '@/hooks/use-permissions'
 import { api } from '@/lib/api-client'
+import { useRouter } from '@/lib/navigation'
 
 type InboxAgentCardProps = { ai: InboxAiSettings }
 
