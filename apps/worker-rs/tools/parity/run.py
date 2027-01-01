@@ -2319,7 +2319,7 @@ class Fake:
 
 
 # Sweeps with Redis state set before each side and read after (setup, state).
-REDIS_STATE = {"import-snapshot-cleanup": (import_setup, import_state), "shopify-token-sweep": (lambda: None, shopify_state), "indexnow": (indexnow_setup, indexnow_state), "outbox-relay": (lambda: redis("del", f"indexnow:removed:{OR1}"), lambda db=None: outbox_redis_state())}
+REDIS_STATE = {"outbox-relay:nudge": (lambda: redis("del", f"indexnow:removed:{OR1}"), lambda db=None: outbox_redis_state()), "import-snapshot-cleanup": (import_setup, import_state), "shopify-token-sweep": (lambda: None, shopify_state), "indexnow": (indexnow_setup, indexnow_state), "outbox-relay": (lambda: redis("del", f"indexnow:removed:{OR1}"), lambda db=None: outbox_redis_state())}
 
 
 MK, MK2, MK3 = u("store-mk"), u("store-mk2"), u("store-mk3")
@@ -3214,7 +3214,7 @@ OUTGOING = {"indexnow", "emails-stopped", *DELIVER, *NOTIFY, *MEMBER_NOW, "inbox
 
 # Sweeps that add jobs: the queue whose jobs are compared (TS and Rust under their own prefix).
 OUTBOX_QUEUES = ["{notifications}-send", "{apps}-events", "{apps}-jobs", "{push}-send", "{push}-mobile", "{inbox}-whatsapp-send", "{domains}-route", "{automations}-trigger", "{pixels}-order", "{back-in-stock}-restock"]
-QUEUES = {"outbox-relay": OUTBOX_QUEUES, "cart-suggestions": "{ai}-bulk-write", "cart-suggestions:off": "{ai}-bulk-write", "media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs", "automations-tick": "{automations}-step", "automations-trigger": "{automations}-step", "automations-step": "{automations}-step", "marketing-tick": "{marketing}-send", "social-routines": "{apps}-jobs"}
+QUEUES = {"outbox-relay": OUTBOX_QUEUES, "outbox-relay:nudge": OUTBOX_QUEUES, "cart-suggestions": "{ai}-bulk-write", "cart-suggestions:off": "{ai}-bulk-write", "media-video-backfill": "{media}-video", "search-console-sweep": "{apps}-jobs", "social-due-posts": "{apps}-jobs", "automations-tick": "{automations}-step", "automations-trigger": "{automations}-step", "automations-step": "{automations}-step", "marketing-tick": "{marketing}-send", "social-routines": "{apps}-jobs"}
 
 # Cart suggestions: runs and items get app-made uuidv7 ids, compared without them.
 CART_TABLES = [
@@ -3259,6 +3259,7 @@ TABLES = {
     "sender-email-verify": [("sender_email", "select store_id, email, domain, status, error, provider, dkim_tokens, dkim_hosted_zone, mail_from_domain, mail_from_status, last_checked_at, verified_at, created_at, updated_at from sender_email order by domain")],
     "sender-email-verify:dev": [("sender_email", "select store_id, email, domain, status, error, provider, dkim_tokens, dkim_hosted_zone, mail_from_domain, mail_from_status, last_checked_at, verified_at, created_at, updated_at from sender_email order by domain")],
     "outbox-relay": [("outbox_event", "select id, store_id, type, dispatched_at, attempts, last_error from outbox_event order by id")],
+    "outbox-relay:nudge": [("outbox_event", "select id, store_id, type, dispatched_at, attempts, last_error from outbox_event order by id")],
     "cart-suggestions": CART_TABLES,
     "cart-suggestions:off": CART_TABLES,
     **{k: [] for k in CART_FACTS},
@@ -3671,6 +3672,70 @@ CASE_SQL.update({k: (lambda: ai_fixtures()) for k in AI_CASES})
 OUTGOING |= set(AI_CASES)
 TABLES.update(TABLES_AI)
 
+
+
+# ---- review-summaries (src/jobs/review_summaries.rs): Rust lists the stores and checks the
+# Reviews app, each store's `refreshStore` runs in the render step. AI_PROVIDER=mock on both sides
+# (the SDK's own fake model, offline): the fake server must record no request. ----
+
+RV = {k: u("store-rv-" + k) for k in ("on", "off", "noapp", "feature", "quota", "nostale")}
+# The AI month in India (`aiMonth`): the quota store has used far more than any plan allows.
+RV_MONTH = (NOW + dt.timedelta(hours=5, minutes=30)).strftime("%Y-%m")
+
+
+def review_summary_fixtures():
+    """Summaries on (3 published reviews with text: written; 2: cleared; 4 with one hidden and one
+    empty body: cleared; a summary already fresh; 21 stale in one store so the 20-per-tick cap
+    shows), summaries off, Reviews not installed, the product writer switched off (error saved,
+    the store stops), out of allowance, and a store whose rows are all fresh."""
+    reviews = lambda on: {"installed": ["reviews"], "settings": {"reviews": {"aiSummary": {"enabled": on}}}}
+    sql = [insert("store", [
+        {"id": RV["on"], "slug": "wrs-rv-on", "name": "WRS Reviews On", "apps": reviews(True)},
+        {"id": RV["off"], "slug": "wrs-rv-off", "name": "WRS Reviews Off", "apps": reviews(False)},
+        {"id": RV["noapp"], "slug": "wrs-rv-noapp", "name": "WRS No Reviews", "apps": {"installed": [], "settings": {"reviews": {"aiSummary": {"enabled": True}}}}},
+        {"id": RV["feature"], "slug": "wrs-rv-feature", "name": "WRS Writer Off", "apps": reviews(True)},
+        {"id": RV["quota"], "slug": "wrs-rv-quota", "name": "WRS Out Of Credit", "apps": reviews(True)},
+        {"id": RV["nostale"], "slug": "wrs-rv-nostale", "name": "WRS All Fresh", "apps": reviews(True)},
+    ])]
+    sql.append(insert("ai_settings", [{"id": u("rv-ai-feature"), "store_id": RV["feature"], "features": {"productWriter": False}}]))
+    sql.append(insert("ai_usage", [{"id": u("rv-usage-quota"), "store_id": RV["quota"], "month": RV_MONTH, "feature": "productWriter", "calls": 9000, "credit_millis": 2_000_000_000}]))
+    products, rows, summaries = [], [], []
+    n = [0]
+
+    def product(store, key, reviews_, stale=True, hours=10):
+        pid = u("rv-p-" + key)
+        products.append({"id": pid, "store_id": store, "handle": "rv-" + key, "title": "Product " + key, "status": "active"})
+        for i, (rating, body, status) in enumerate(reviews_):
+            n[0] += 1
+            rows.append({"id": u(f"rv-r-{key}-{i}"), "store_id": store, "product_id": pid, "rating": rating, "title": f"Title {i}", "body": body,
+                         "reviewer_name": "Asha K.", "status": status, "created_at": ago(1, i)})
+        summaries.append({"id": u("rv-s-" + key), "store_id": store, "product_id": pid, "summary": "Old words" if not stale else "", "stale": stale, "updated_at": ago(0, hours)})
+
+    good = [(5, "Great pad, smooth glide.", "published"), (4, "Nice but pricey.", "published"), (5, "Fast delivery.", "published")]
+    product(RV["on"], "three", good, hours=12)
+    product(RV["on"], "two", good[:2], hours=11)
+    product(RV["on"], "mixed", [*good[:2], (1, "Hidden one", "hidden"), (3, "   ", "published")], hours=10)
+    product(RV["on"], "fresh", good, stale=False)
+    product(RV["off"], "off", good)
+    product(RV["noapp"], "noapp", good)
+    product(RV["feature"], "feat-a", good, hours=9)
+    product(RV["feature"], "feat-b", good, hours=8)
+    product(RV["quota"], "quota", good)
+    product(RV["nostale"], "nostale", good, stale=False)
+    # 21 newer stale products with enough reviews: the tick takes the oldest 20 rows (three, two,
+    # mixed, then 17 of these), the last 4 wait.
+    for i in range(21):
+        product(RV["on"], f"many-{i}", good, hours=5 - i * 0.1)
+    sql += [insert("product", products), insert("review", rows), insert("review_summary", summaries)]
+    return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
+
+
+CASE_SQL["review-summaries"] = lambda: review_summary_fixtures()
+OUTGOING.add("review-summaries")
+TABLES["review-summaries"] = [
+    ("review_summary", "select store_id, product_id, summary, review_count, stale, error, generated_at, updated_at from review_summary order by store_id, product_id"),
+    AI_USAGE,
+]
 
 # ---- Money sweeps (payment-fees, refund-sync, courier-charges, unpaid-order-expiry, preorder-balance,
 # billing-sweep, order-push): gateways on the fake server through their *_BASE_URL seams ----
@@ -4227,7 +4292,12 @@ def main():
             env["SHOPIFY_OAUTH_BASE"] = f"{fake.base}/shopify"
             env["SHOPIFY_APP_CLIENT_ID"] = " wrs-client "
             env["SHOPIFY_APP_CLIENT_SECRET"] = "wrs secret/+"
-        if sweep == "outbox-relay":
+        env.pop("WRS_RELAY_STORE", None)
+        if sweep == "outbox-relay:nudge":
+            # A nudge for OR1 (`nudgeOutboxRelay`): only that store is relayed, the others wait.
+            env["WRS_RELAY_STORE"] = OR1
+            rs_cmd = [exe, "outbox-relay-store", OR1]
+        if sweep in ("outbox-relay", "outbox-relay:nudge"):
             env["VAPID_PUBLIC_KEY"] = "wrs-public"
             env["VAPID_PRIVATE_KEY"] = "wrs-private"
             env.pop("PLATFORM_SALES_STORE_ID", None)
@@ -4354,6 +4424,12 @@ def main():
             env["WRS_CASE"] = json.dumps(jobs)
             ts_name = sweep
             rs_cmd = [exe, "queue-jobs", queue]
+        if sweep == "review-summaries":
+            # Never a real provider: the AI SDK's mock model on both sides (and the render step).
+            for k in ("AI_GATEWAY_API_KEY", "OPENROUTER_API_KEY", "NODE_ENV", "AI_UNLIMITED_STORES", "AI_MODEL", "AI_MODEL_STRONG"):
+                env.pop(k, None)
+            env["AI_PROVIDER"] = "mock"
+            env["AWS_ENDPOINT_URL"] = fake.base
         for k in ("RAZORPAY_BASE_URL", "RAZORPAY_AUTH_BASE_URL", "CASHFREE_BASE_URL", "DECENTRO_BASE_URL", "SNAPMINT_BASE_URL", "RAZORPAY_OAUTH_CLIENT_ID", "RAZORPAY_OAUTH_CLIENT_SECRET"):
             env.pop(k, None)
         if sweep in MONEY_CASES:
