@@ -1,9 +1,11 @@
+'use client'
+
 import { Button } from '@commerce/ui/shadcn/button'
 import { Input } from '@commerce/ui/shadcn/input'
 import SearchField from '@/components/fields/search-field'
 import Link from '@/components/layout/link'
 import { platformContent } from '@/data/platform'
-import { getCopy } from '@/lib/copy-server'
+import { useCopy } from '@/hooks/use-copy'
 
 type FilterField = {
   name: string
@@ -25,13 +27,15 @@ type PlatformFiltersProps = {
 }
 
 /** The console's filter row: a plain GET form, so it works before any script loads. */
-export default async function PlatformFilters({
+export default function PlatformFilters({
   action,
   fields,
   keep = {},
   clearHref,
 }: PlatformFiltersProps) {
-  const copy = await getCopy(platformContent)
+  // Hooks
+  const copy = useCopy(platformContent)
+
   // Render logic
   const hidden = Object.entries(keep).filter(([, v]) => v !== undefined && v !== '')
   const filtered = fields.some((f) => f.value)
