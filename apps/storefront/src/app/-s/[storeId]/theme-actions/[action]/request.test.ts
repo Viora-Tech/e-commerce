@@ -77,7 +77,9 @@ vi.mock('@/lib/rate-limit', () => ({}))
 vi.mock('@/lib/shopper-login', () => ({}))
 vi.mock('@/lib/account-review-actions', () => ({}))
 vi.mock('@/lib/self-service-actions', () => ({}))
+vi.mock('@/lib/return-request-body', () => ({}))
 vi.mock('@/lib/balance-actions', () => ({}))
+vi.mock('@/lib/storefront-rs/theme', () => ({}))
 vi.mock('@/lib/return-actions', () => ({}))
 vi.mock('@/lib/aftercare-actions', () => ({
   answerOfferAction: async (requestId: string, orderNumber: number, yes: boolean) => {
@@ -98,7 +100,7 @@ vi.mock('@/lib/cart-upsell-actions', () => ({ cartUpsellDrawerAction: async () =
 vi.mock('@/lib/contact-actions', () => ({}))
 vi.mock('@/lib/discount-actions', () => ({}))
 vi.mock('@/lib/hono-island/actions', () => ({ islandAction: async () => null }))
-vi.mock('@/lib/hono-island/route', () => ({ sameOrigin: () => false }))
+vi.mock('@/lib/same-origin-json', () => ({ sameOrigin: () => false }))
 vi.mock('@/lib/liquid-editor-sections', () => ({}))
 vi.mock('@/lib/liquid-shim', () => ({ CART_REFUSED_COOKIE: 'x' }))
 vi.mock('@/lib/liquid-static-section', () => ({}))
