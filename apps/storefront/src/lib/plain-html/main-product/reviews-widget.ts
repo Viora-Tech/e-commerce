@@ -1,5 +1,5 @@
 import type { ReviewsWidgetContext } from '@commerce/blocks'
-import { reviewsWidgetContent as copy } from '@commerce/blocks/parts/reviews-plain'
+import { reviewsWidgetContent as copy } from '@commerce/blocks/reviews-plain'
 import { ratingStarsHtml } from '../reviews-tab'
 
 /**
