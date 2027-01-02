@@ -24,7 +24,7 @@ import { addBreakAction, buyBreakNowAction } from '@/lib/quantity-break-actions'
 import { recommendationsResponse } from '@/lib/recommendations-route'
 import { reorderToCart } from '@/lib/reorder'
 import { sameOriginForm } from '@/lib/same-origin-form'
-import { shopperCancelAction } from '@/lib/self-service-actions'
+import { shopperAddressAction, shopperCancelAction } from '@/lib/self-service-actions'
 import { withEvlog } from '@/lib/request-log'
 import { requestedSections, sectionPagePath, validSectionId } from '@/lib/section-rendering'
 import { inStore } from '@/lib/store-context'
@@ -256,6 +256,23 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     return Response.json(
       await shopperCancelAction(number, { reason: text('reason'), note: text('note') }, null),
     )
+  }
+  // "Change address" on the same page: React's address form calls `shopperAddressAction`. The
+  // same action for the session's shopper; errors come back per field (`form` for the whole).
+  if (action === 'order-address') {
+    if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+    const form = await req.formData().catch(() => null)
+    const raw = form?.get('number')
+    const number = typeof raw === 'string' && /^[1-9]\d{0,8}$/.test(raw) ? Number(raw) : 0
+    if (!form || !number) {
+      return Response.json({ ok: false, errors: { form: 'Choose an order.' } })
+    }
+    const values: Record<string, string> = {}
+    for (const k of ['name', 'phone', 'line1', 'line2', 'city', 'stateCode', 'pincode']) {
+      const v = form.get(k)
+      values[k] = typeof v === 'string' ? v : ''
+    }
+    return Response.json(await shopperAddressAction(number, values, null))
   }
   if (action === 'contact') {
     const form = await req.formData().catch(() => null)

@@ -1,4 +1,4 @@
-// Parts Rust hands back (balance due, Change address): never drawn here.
+// Parts Rust hands back (balance due): never drawn here.
 export default function Never(): never {
   throw new Error('drawn only on pages Rust hands back')
 }

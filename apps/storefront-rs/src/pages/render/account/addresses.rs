@@ -100,6 +100,19 @@ pub(crate) fn field(id: &str, label: &str, value: &str, required: bool, extra: &
 
 /// `AddressForm` for the address book (`address` None adds one).
 fn form_html(a: Option<&Json>, default_checked: bool) -> String {
+    address_form(a, default_checked, None)
+}
+
+/// `AddressForm`'s `labels` with an `onSave` (an order's "Change address"): not a plain post,
+/// no hidden id, no default-address switch.
+pub(crate) struct SaveElsewhere<'a> {
+    pub title: &'a str,
+    pub save: &'a str,
+    pub cancel: &'a str,
+}
+
+/// `AddressForm`: the address book's (`elsewhere` None) or one saving elsewhere.
+pub(crate) fn address_form(a: Option<&Json>, default_checked: bool, elsewhere: Option<&SaveElsewhere>) -> String {
     let id = a.and_then(|a| s(a, "id")).unwrap_or("");
     let p = format!("address-{}", if id.is_empty() { "new" } else { id });
     let v = |k: &str| a.and_then(|a| s(a, k)).unwrap_or("");
@@ -115,7 +128,7 @@ fn form_html(a: Option<&Json>, default_checked: bool) -> String {
         esc(shown),
         icon("chevron", "size-4 shrink-0 text-ck-muted")
     );
-    let toggle = if a.is_some_and(|a| a["isDefault"] == true) {
+    let toggle = if elsewhere.is_some() || a.is_some_and(|a| a["isDefault"] == true) {
         String::new()
     } else {
         format!(
@@ -123,16 +136,26 @@ fn form_html(a: Option<&Json>, default_checked: bool) -> String {
             if is_default { " checked=\"\"" } else { "" }
         )
     };
+    // The book's form also works as a plain post; one saving elsewhere does not.
+    let plain = match elsewhere {
+        Some(_) => String::new(),
+        None => format!(" action=\"{SAVE_ACTION}\" method=\"post\"><input type=\"hidden\" name=\"id\" value=\"{}\"/", esc(id)),
+    };
     format!(
-        "<form class=\"{CK_PANEL} {CK_LIFT} flex flex-col gap-4 p-5 sm:p-6\" aria-labelledby=\"{p}-title\" action=\"{SAVE_ACTION}\" method=\"post\"><input type=\"hidden\" name=\"id\" value=\"{}\"/><h2 id=\"{p}-title\" class=\"{HEADING} text-[1.0625rem]! leading-snug! font-semibold!\">{}</h2><div class=\"grid gap-4 md:grid-cols-2\">{}{}</div>{}{}<div class=\"grid grid-cols-2 gap-4 md:grid-cols-3\">{}{}{select}</div>{toggle}<div class=\"flex flex-col-reverse gap-3 sm:flex-row sm:items-center\"><button type=\"button\" class=\"{CK_BUTTON_SECONDARY} h-13! w-full sm:w-auto\">Cancel</button><div class=\"sm:ms-auto sm:min-w-[12rem]\"><button type=\"submit\" class=\"{CK_BUTTON_PRIMARY}\">Save address{}</button></div></div></form>",
-        esc(id),
-        if a.is_some() { "Edit address" } else { "New address" },
+        "<form class=\"{CK_PANEL} {CK_LIFT} flex flex-col gap-4 p-5 sm:p-6\" aria-labelledby=\"{p}-title\"{plain}><h2 id=\"{p}-title\" class=\"{HEADING} text-[1.0625rem]! leading-snug! font-semibold!\">{}</h2><div class=\"grid gap-4 md:grid-cols-2\">{}{}</div>{}{}<div class=\"grid grid-cols-2 gap-4 md:grid-cols-3\">{}{}{select}</div>{toggle}<div class=\"flex flex-col-reverse gap-3 sm:flex-row sm:items-center\"><button type=\"button\" class=\"{CK_BUTTON_SECONDARY} h-13! w-full sm:w-auto\">{}</button><div class=\"sm:ms-auto sm:min-w-[12rem]\"><button type=\"submit\" class=\"{CK_BUTTON_PRIMARY}\">{}{}</button></div></div></form>",
+        match elsewhere {
+            Some(l) => l.title,
+            None if a.is_some() => "Edit address",
+            None => "New address",
+        },
         field(&format!("{p}-name"), "Full name", v("name"), true, "type=\"text\"", "name", None),
         field(&format!("{p}-phone"), "Mobile number", v("phone"), true, "type=\"tel\" inputMode=\"tel\"", "tel", None),
         field(&format!("{p}-line1"), "House, building, street", v("line1"), true, "type=\"text\"", "address-line1", None),
         field(&format!("{p}-line2"), "Area, landmark (optional)", v("line2"), false, "type=\"text\"", "address-line2", None),
         field(&format!("{p}-pincode"), "PIN code", v("pincode"), true, "type=\"text\" inputMode=\"numeric\"", "postal-code", Some(6)),
         field(&format!("{p}-city"), "City", v("city"), true, "type=\"text\"", "address-level2", None),
+        elsewhere.map_or("Cancel", |l| l.cancel),
+        elsewhere.map_or("Save address", |l| l.save),
         icon("arrow", "size-4")
     )
 }
@@ -276,7 +299,7 @@ pub fn script(input: &Json) -> String {
     let pending = format!("{}Saving", icon("spinner", "size-4 animate-spin motion-reduce:animate-none"));
     let states: Vec<Json> = std::iter::once(json!(["", "State"])).chain(STATES.iter().map(|(c, n)| json!([c, n]))).collect();
     format!(
-        "(function(){{var I={},E={},P={},A={},C={},S={},O={};{}}})()",
+        "(function(){{var I={},E={},P={},A={},C={},S={},O={};{}\n{}}})()",
         js(&Json::from(ids)),
         js(&input.get("editing").cloned().unwrap_or(Json::Null)),
         js(&Json::from(pending)),
@@ -284,27 +307,18 @@ pub fn script(input: &Json) -> String {
         js(&Json::from(icon("check", "size-4 shrink-0 text-ck-accent-lift"))),
         js(&Json::from(icon("search", "size-4 shrink-0 text-ck-muted"))),
         js(&Json::from(states)),
+        ADDRESS_FORM_JS,
         SCRIPT
     )
 }
 
-/// The page's behaviour (vanilla; no React on this page).
-const SCRIPT: &str = r#"var d=document,main=d.querySelector('.account-layout__main');if(!main)return;var base='/account/addresses';
-var go=function(u){location.assign(u)};
-var hb=main.querySelector('header button');if(hb)hb.addEventListener('click',function(){go(base+'?edit=new')});
-var ul=main.querySelector('ul');
-var busy=function(on){if(!ul)return;ul.className='grid gap-3 sm:gap-4 md:grid-cols-2 '+(on?'opacity-60 motion-safe:transition-opacity':'');if(on)ul.setAttribute('aria-busy','true');else ul.removeAttribute('aria-busy');ul.querySelectorAll('li > div button').forEach(function(b){b.disabled=on})};
-var post=function(action,body){return fetch('/theme-actions/'+action,{method:'POST',headers:{accept:'application/json','content-type':'application/x-www-form-urlencoded'},body:body,credentials:'same-origin'}).then(function(r){if(!r.ok)throw 0;return r.json()})};
-var quick=function(action,id){busy(true);post(action,'id='+encodeURIComponent(id)).then(function(j){if(j.location&&j.location!==base)go(j.location);else location.reload()}).catch(function(){location.reload()})};
-if(ul)Array.prototype.forEach.call(ul.children,function(li,i){var id=I[i];if(!id||li.querySelector('form'))return;var bs=li.querySelectorAll(':scope > div:last-child > button');var last=bs[bs.length-1];
- bs[0].addEventListener('click',function(){go(base+'?edit='+id)});
- if(bs.length===3)bs[1].addEventListener('click',function(){quick('address-default',id)});
- last.addEventListener('click',function(){if(!confirm('Delete this address?'))return;quick('address-delete',id)})});
-var form=main.querySelector('form[action="/theme-actions/address-save"]');if(!form)return;
+/// `AddressForm`'s behaviour without React, shared with the order page's "Change address":
+/// `addressForm(form, states, check icon, search icon, alert icon, pending label)` wires the state
+/// picker (with search), the field errors (`show({field: words})`, `form` for the whole form), the
+/// pending submit and `check()` (PIN code and state before a round trip: false when not fine).
+pub(crate) const ADDRESS_FORM_JS: &str = r#"function addressForm(form,O,C,S,A,P){var d=document;
 var pre=form.getAttribute('aria-labelledby').replace(/-title$/,'');
 var cancel=form.querySelector('button[type=button]:not([aria-haspopup])'),submit=form.querySelector('button[type=submit]'),rest=submit.innerHTML;
-cancel.addEventListener('click',function(){go(base)});
-var sw=form.querySelector('input[role=switch]');if(sw)sw.addEventListener('change',function(){sw.setAttribute('aria-checked',String(sw.checked))});
 var sel=form.querySelector('select'),trig=d.getElementById(pre+'-state'),root=trig.parentNode,panel=null,act=0,q='';
 var esc=function(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
 var shown=function(){var n=q.trim().toLowerCase();return n?O.filter(function(o){return o[1].toLowerCase().indexOf(n)>=0}):O};
@@ -319,7 +333,26 @@ var FIELDS={name:'name',phone:'phone',line1:'line1',line2:'line2',city:'city',pi
 var clear=function(){form.querySelectorAll('p[id$="-error"],p[role=alert]').forEach(function(p){p.remove()});form.querySelectorAll('[aria-invalid]').forEach(function(el){el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby')})};
 var show=function(errs){clear();Object.keys(errs).forEach(function(k){if(k==='form'){var p=d.createElement('p');p.className='flex items-start gap-2 text-[0.8125rem] leading-snug text-ck-danger';p.setAttribute('role','alert');p.textContent=errs[k];submit.parentNode.parentNode.before(p);return}var f=FIELDS[k];if(!f)return;var el=d.getElementById(pre+'-'+f);if(!el)return;el.setAttribute('aria-invalid','true');el.setAttribute('aria-describedby',pre+'-'+f+'-error');var p=d.createElement('p');p.id=pre+'-'+f+'-error';p.className='flex items-start gap-1.5 text-[0.8125rem] leading-snug text-ck-danger';p.innerHTML=A;p.appendChild(d.createTextNode(errs[k]));(f==='state'?root:el.parentNode.parentNode).appendChild(p)})};
 var pending=function(on){submit.disabled=on;cancel.disabled=on;if(on){submit.setAttribute('aria-busy','true');submit.innerHTML=P}else{submit.removeAttribute('aria-busy');submit.innerHTML=rest}};
-form.addEventListener('submit',function(e){e.preventDefault();var local={};if(!/^[1-9]\d{5}$/.test(d.getElementById(pre+'-pincode').value.trim()))local.pincode='Six digits, for example 110001';if(!sel.value)local.stateCode='Pick your state';if(Object.keys(local).length){show(local);return}clear();pending(true);
+var check=function(){var local={};if(!/^[1-9]\d{5}$/.test(d.getElementById(pre+'-pincode').value.trim()))local.pincode='Six digits, for example 110001';if(!sel.value)local.stateCode='Pick your state';if(Object.keys(local).length){show(local);return false}return true};
+return {cancel:cancel,submit:submit,sel:sel,close:close,clear:clear,show:show,pending:pending,check:check}}"#;
+
+/// The page's behaviour (vanilla; no React on this page).
+const SCRIPT: &str = r#"var d=document,main=d.querySelector('.account-layout__main');if(!main)return;var base='/account/addresses';
+var go=function(u){location.assign(u)};
+var hb=main.querySelector('header button');if(hb)hb.addEventListener('click',function(){go(base+'?edit=new')});
+var ul=main.querySelector('ul');
+var busy=function(on){if(!ul)return;ul.className='grid gap-3 sm:gap-4 md:grid-cols-2 '+(on?'opacity-60 motion-safe:transition-opacity':'');if(on)ul.setAttribute('aria-busy','true');else ul.removeAttribute('aria-busy');ul.querySelectorAll('li > div button').forEach(function(b){b.disabled=on})};
+var post=function(action,body){return fetch('/theme-actions/'+action,{method:'POST',headers:{accept:'application/json','content-type':'application/x-www-form-urlencoded'},body:body,credentials:'same-origin'}).then(function(r){if(!r.ok)throw 0;return r.json()})};
+var quick=function(action,id){busy(true);post(action,'id='+encodeURIComponent(id)).then(function(j){if(j.location&&j.location!==base)go(j.location);else location.reload()}).catch(function(){location.reload()})};
+if(ul)Array.prototype.forEach.call(ul.children,function(li,i){var id=I[i];if(!id||li.querySelector('form'))return;var bs=li.querySelectorAll(':scope > div:last-child > button');var last=bs[bs.length-1];
+ bs[0].addEventListener('click',function(){go(base+'?edit='+id)});
+ if(bs.length===3)bs[1].addEventListener('click',function(){quick('address-default',id)});
+ last.addEventListener('click',function(){if(!confirm('Delete this address?'))return;quick('address-delete',id)})});
+var form=main.querySelector('form[action="/theme-actions/address-save"]');if(!form)return;
+var F=addressForm(form,O,C,S,A,P),cancel=F.cancel,clear=F.clear,show=F.show,pending=F.pending;
+cancel.addEventListener('click',function(){go(base)});
+var sw=form.querySelector('input[role=switch]');if(sw)sw.addEventListener('change',function(){sw.setAttribute('aria-checked',String(sw.checked))});
+form.addEventListener('submit',function(e){e.preventDefault();if(!F.check())return;clear();pending(true);
  post('address-save',new URLSearchParams(new FormData(form)).toString()).then(function(j){if(j.ok){go(j.location);return}pending(false);if(j.location&&j.location.indexOf('/account/login')===0){go(j.location);return}show(j.errors||{})}).catch(function(){pending(false);form.submit()})});"#;
 
 #[cfg(test)]

@@ -17,8 +17,9 @@
 //! Hands back (`x-plain-skip-reason`) whatever would need React or a write:
 //! - `account-order:signed-out` (Next redirects to sign in), `:not-found`, `:liquid`, `:staff`,
 //!   `:template` (as the Orders page);
-//! - `:self-service`: Change address may show (the account's address form on a server action);
-//!   Cancel is drawn, its form is `order_cancel.js` posting to `/theme-actions/order-cancel`;
+//! - Cancel and Change address are drawn: their forms are `order_cancel.js` (posting to
+//!   `/theme-actions/order-cancel`) and `order_address.js` (the account's address form, posting to
+//!   `/theme-actions/order-address`);
 //! - `:reviews-hindi`: the Reviews app offers "Leave a review" in a Hindi market (the sheet's
 //!   words are English here; elsewhere `order_review.js` draws the sheet and posts to
 //!   `/theme-actions/review-leave`);
@@ -136,7 +137,7 @@ struct Block {
     reason: String,
     href: String,
     button: &'static str,
-    /// Cancel opens its form in place (`SelfServiceAction`) instead of a link.
+    /// Cancel and Change address open their form in place (`SelfServiceAction`), not a link.
     action: bool,
 }
 
@@ -176,8 +177,8 @@ fn warranty_reason(open: bool, cancelled: bool, lines: &[Json], tz: Tz) -> Strin
     format!("Warranty ended on {}.", account_date(ends, tz))
 }
 
-/// `orderHelpBlocks` (Change address hands back): Cancel first while it can be used or has been
-/// asked for (`selfServiceBlocks`), then Return, Exchange (exchanges on) and Warranty.
+/// `orderHelpBlocks`: Cancel first while it can be used or has been asked for, then Change address
+/// while it can be used (`selfServiceBlocks`), then Return, Exchange (exchanges on) and Warranty.
 fn blocks(input: &Json, tz: Tz) -> Vec<Block> {
     let o = &input["order"];
     let number = n(o, "number");
@@ -193,6 +194,17 @@ fn blocks(input: &Json, tz: Tz) -> Vec<Block> {
             href: base.clone(),
             button: "Cancel order",
             action: cancel == "ok",
+        });
+    }
+    if s(&input["selfService"]["address"], "why") == Some("ok") {
+        out.push(Block {
+            id: "address",
+            title: "Change address",
+            available: true,
+            reason: "You can change where it goes until it is packed.".into(),
+            href: base.clone(),
+            button: "Change address",
+            action: true,
         });
     }
     let returns = &input["returns"];
@@ -240,8 +252,8 @@ fn blocks(input: &Json, tz: Tz) -> Vec<Block> {
     out
 }
 
-/// `OrderHelpPanel` (no Change address: it hands back). Cancel's button opens its form through
-/// `cancel_script`.
+/// `OrderHelpPanel`. Cancel's and Change address's buttons open their forms through
+/// `cancel_script` and `address_script`.
 fn help_html(blocks: &[Block]) -> String {
     let other = "<p class=\"text-[0.8125rem] text-ck-muted\">Something else?<!-- --> <a class=\"font-medium text-ck-ink! underline underline-offset-4 outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\" href=\"/help?tab=contact\">Contact us</a></p>";
     let head = format!("<section class=\"{}\" aria-labelledby=\"order-help\"><h2 id=\"order-help\" class=\"{}\">Need help with this order?</h2>", card(), title());
@@ -249,6 +261,7 @@ fn help_html(blocks: &[Block]) -> String {
         "return" => "back",
         "exchange" => "refresh",
         "cancel" => "trash",
+        "address" => "pin",
         _ => "shield",
     };
     if blocks.iter().all(|b| !b.available && !b.action) {
@@ -590,7 +603,7 @@ fn event_rows(events: &[Json], tz: Tz) -> Result<String, &'static str> {
 /// `TrackingEvents`' "Show all updates" / "Show less" (React state; no React on this page):
 /// swaps the list between the latest five and every scan. None when five or fewer.
 pub fn script(input: &Json) -> Option<String> {
-    let parts: Vec<String> = [tracking_script(input), review_script(input), cancel_script(input)].into_iter().flatten().collect();
+    let parts: Vec<String> = [tracking_script(input), review_script(input), cancel_script(input), address_script(input)].into_iter().flatten().collect();
     (!parts.is_empty()).then(|| parts.join(";"))
 }
 
@@ -676,6 +689,35 @@ fn cancel_script(input: &Json) -> Option<String> {
         "generic": "That did not work. Please try again or contact the store.",
     });
     Some(include_str!("order_cancel.js").replacen("__DATA__", &super::addresses::js(&data), 1))
+}
+
+/// Change address's form (`order_address.js`) while it can be used: `SelfServiceAction`'s
+/// `AddressForm` started from where the parcel goes now (`startFrom(current)`: id `order`, so the
+/// ids are `address-order-*`; no default switch, no plain post), put in place of the button.
+fn address_script(input: &Json) -> Option<String> {
+    use super::addresses::{address_form, SaveElsewhere, ADDRESS_FORM_JS, STATES};
+    if s(&input["selfService"]["address"], "why") != Some("ok") {
+        return None;
+    }
+    let o = &input["order"];
+    let current = &o["address"];
+    let start = current.is_object().then(|| {
+        let v = |k: &str| current[k].clone();
+        json!({ "id": "order", "name": v("name"), "phone": v("phone"), "line1": v("line1"), "line2": v("line2"), "city": v("city"), "stateCode": v("stateCode"), "pincode": v("pincode"), "isDefault": false })
+    });
+    let labels = SaveElsewhere { title: "New delivery address", save: "Save address", cancel: "Keep this address" };
+    let states: Vec<Json> = std::iter::once(json!(["", "State"])).chain(STATES.iter().map(|(c, n)| json!([c, n]))).collect();
+    let data = json!({
+        "number": n(o, "number"),
+        "form": address_form(start.as_ref(), false, Some(&labels)),
+        "states": states,
+        "check": icon("check", "size-4 shrink-0 text-ck-accent-lift"),
+        "search": icon("search", "size-4 shrink-0 text-ck-muted"),
+        "alert": icon("alert", "mt-px! size-3.5"),
+        "pending": format!("{}Saving", icon("spinner", "size-4 animate-spin motion-reduce:animate-none")),
+        "generic": "That did not work. Please try again or contact the store.",
+    });
+    Some(include_str!("order_address.js").replacen("__FORM__", ADDRESS_FORM_JS, 1).replacen("__DATA__", &super::addresses::js(&data), 1))
 }
 
 /// `ReviewSheet`'s surface: a sheet from the bottom on a phone, a centred dialog from `sm`.
@@ -865,10 +907,6 @@ pub fn hand_back(input: &Json) -> Option<&'static str> {
     let o = &input["order"];
     if n(o, "balanceDuePaise") > 0 {
         return Some("account-order:balance");
-    }
-    // Change address opens the account's address form on a server action (not ported yet).
-    if s(&input["selfService"]["address"], "why") == Some("ok") {
-        return Some("account-order:self-service");
     }
     None
 }
@@ -1537,6 +1575,21 @@ mod tests {
     }
 
     #[test]
+    fn address_form_script() {
+        let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
+        let find = |n: &str| cases.iter().find(|c| c["name"] == n).unwrap();
+        let js = script(find("address-open")).expect("Change address can be used");
+        assert!(js.contains("/theme-actions/order-address") && js.contains("function addressForm") && !js.contains("__DATA__") && !js.contains("__FORM__"));
+        // React's open form: started from the parcel's address, its words, no default switch.
+        assert!(js.contains("address-order-name") && js.contains("New delivery address") && js.contains("Keep this address"));
+        assert!(js.contains("value=\\\"Asha Rao\\\"") && !js.contains("isDefault") && !js.contains("address-save"), "{js}");
+        assert!(js.contains("\\u003coption value=\\\"KA\\\" selected=\\\"\\\"\\u003eKarnataka"));
+        let both = script(find("address-and-cancel-open")).unwrap();
+        assert!(both.contains("/theme-actions/order-cancel") && both.contains("/theme-actions/order-address"));
+        assert!(!script(find("cancel-open")).unwrap().contains("order-address"));
+    }
+
+    #[test]
     fn review_sheet_script() {
         let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
         let find = |n: &str| cases.iter().find(|c| c["name"] == n).unwrap();
@@ -1561,7 +1614,7 @@ mod tests {
         assert_eq!(with(&|c| c["order"]["balanceDuePaise"] = json!(5000)), Some("account-order:balance"));
         assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "ok", "mode": "now"}, "address": {"why": "off"}})), None);
         assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "requested", "mode": "now"}, "address": {"why": "off"}})), None);
-        assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "off", "mode": "now"}, "address": {"why": "ok"}})), Some("account-order:self-service"));
+        assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "off", "mode": "now"}, "address": {"why": "ok"}})), None);
         assert_eq!(with(&|c| c["aftercare"]["exchange"] = json!({"why": "ok", "closesAt": null})), None);
         assert_eq!(with(&|c| c["aftercare"]["requests"] = json!([{}])), None);
         assert_eq!(with(&|c| c["returns"]["returns"] = json!([{"kind": "return"}])), None);

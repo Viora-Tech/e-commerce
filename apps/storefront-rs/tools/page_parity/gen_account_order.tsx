@@ -9,7 +9,7 @@
  * the store's checkout methods (for the payment label), `orderReturnState` (its policy switches,
  * the return window and the returns so far), `orderAftercare` (the exchange window, warranty
  * cover, the exchanges and claims) and `shopperOrderActions`. Rust reads the same inputs from the
- * database and must write the same bytes. The parts Rust hands back (balance due, Change address)
+ * database and must write the same bytes. The parts Rust hands back (balance due)
  * are throwing stubs here: no case reaches them. Document links come from the
  * case (`links`, through the `getRegistries` stub).
  *
@@ -545,6 +545,19 @@ cases.push({
   returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
   aftercare: null,
   selfService: { cancel: { why: 'ok', mode: 'request' }, address: { why: 'shipped' } },
+})
+// "Change address": with Cancel open too, then alone (its button only; the form opens client side).
+cases.push({
+  ...placed,
+  name: 'address-and-cancel-open',
+  selfService: { cancel: { why: 'ok', mode: 'now' }, address: { why: 'ok' } },
+})
+cases.push({
+  ...placed,
+  name: 'address-open',
+  returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
+  aftercare: null,
+  selfService: { cancel: { why: 'off', mode: 'request' }, address: { why: 'ok' } },
 })
 
 // Exchanges on: the Exchange block with its window (open, ended, nothing to swap to).
