@@ -106,16 +106,65 @@ fn render_text(text: &str, format: i64) -> String {
     out
 }
 
+/// One node's markup, and whether it starts and ends with a bare text run (a plain `text` or
+/// an untyped `code-highlight`; the root's fragment passes its children's through). Empty markup
+/// is nothing at all, as React pushes nothing for an empty string.
+struct Piece {
+    html: String,
+    starts: bool,
+    ends: bool,
+}
+
+/// A run of sibling nodes. With `ssr` (React's `renderToString`, as Next streams a page), two
+/// text runs that meet get `<!-- -->` between them, with empty ones in between skipped; an
+/// element between resets it. `renderToStaticMarkup` (`ssr` off) writes no marker.
+fn join(list: &[Json], ssr: bool) -> Piece {
+    let mut out = Piece { html: String::new(), starts: false, ends: false };
+    for c in list {
+        let p = piece(c, ssr);
+        if p.html.is_empty() {
+            continue;
+        }
+        if out.html.is_empty() {
+            out.starts = p.starts;
+        } else if ssr && out.ends && p.starts {
+            out.html.push_str("<!-- -->");
+        }
+        out.ends = p.ends;
+        out.html.push_str(&p.html);
+    }
+    out
+}
+
 /// `renderChildren`: none for no children.
-fn children(list: &[Json]) -> Option<String> {
-    (!list.is_empty()).then(|| list.iter().map(node).collect())
+fn children(list: &[Json], ssr: bool) -> Option<String> {
+    (!list.is_empty()).then(|| join(list, ssr).html)
+}
+
+/// Top-level nodes as `renderToString` writes them inside one element (`<!-- -->` between text
+/// runs that meet): the product write-up and description blocks.
+pub(crate) fn nodes_ssr(list: &[Json]) -> String {
+    join(list, true).html
 }
 
 fn ty(n: &Json) -> &str {
     s(n, "type").unwrap_or("")
 }
 
-pub(crate) fn node(n: &Json) -> String {
+fn piece(n: &Json, ssr: bool) -> Piece {
+    let element = |html: String| Piece { html, starts: false, ends: false };
+    let bare = |html: String| Piece { html, starts: true, ends: true };
+    match ty(n) {
+        "root" => join(kids_of(n), ssr),
+        // No known bit (Lexical's highlight, 128, is none): React returns the string itself.
+        "text" if f(n, "format").map_or(0, |v| v as i64) & 127 == 0 => bare(render_text(s(n, "text").unwrap_or(""), 0)),
+        "code-highlight" if !s(n, "highlightType").is_some_and(|k| !k.is_empty() && k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')) => bare(esc(s(n, "text").unwrap_or(""))),
+        _ => element(element_html(n, ssr)),
+    }
+}
+
+fn element_html(n: &Json, ssr: bool) -> String {
+    let children = |list: &[Json]| children(list, ssr);
     let kids = || children(kids_of(n)).unwrap_or_default();
     match ty(n) {
         "root" => kids(),
@@ -263,7 +312,7 @@ pub fn block_html(body: &Json, class: &str) -> String {
     if list.is_empty() {
         return String::new();
     }
-    format!("<div class=\"{}\">{}</div>", esc(class), list.iter().map(node).collect::<String>())
+    format!("<div class=\"{}\">{}</div>", esc(class), join(list, false).html)
 }
 
 #[cfg(test)]

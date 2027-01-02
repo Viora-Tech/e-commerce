@@ -302,15 +302,16 @@ pub(super) fn description_doc(stored: &str) -> Option<Json> {
     })
 }
 
-/// Whether React would put `<!-- -->` between two text runs somewhere in these nodes (the server
-/// render marks adjacent text; this port's rich text writer does not).
+/// Whether React would put `<!-- -->` between two text runs somewhere in these nodes. `rich`
+/// writes those markers now (the write-up's parity cases); the Description block still hands
+/// these back until it has cases of its own.
 pub(super) fn adjacent_text(nodes: &[Json]) -> bool {
     let plain = |n: &Json| ty(n) == "text" && n.get("format").and_then(Json::as_f64).is_none_or(|f| f == 0.0);
     nodes.windows(2).any(|w| plain(&w[0]) && plain(&w[1])) || nodes.iter().any(|n| adjacent_text(n.get("children").and_then(Json::as_array).map(|a| a.as_slice()).unwrap_or(&[])))
 }
 
 pub(super) fn rich(nodes: &[Json]) -> String {
-    nodes.iter().map(crate::pages::render::own::richtext::node).collect()
+    crate::pages::render::own::richtext::nodes_ssr(nodes)
 }
 
 fn rows_html(rows: &[Row]) -> String {
@@ -338,10 +339,6 @@ pub(super) fn product_write_up(p: &Props, cx: Cx<'_>, out: &mut String) {
     let said = parts.iter().any(|p| said_re.is_match(&p.title));
     let boxed = if said { vec![] } else { label_rows(&contents) };
     if intro.len() + parts.len() + boxed.len() == 0 {
-        return;
-    }
-    if adjacent_text(&intro) || parts.iter().any(|p| adjacent_text(&p.nodes)) {
-        cx.skip("KitProductWriteUp:text-runs");
         return;
     }
     out.push_str(&format!("<div class=\"{}\">", esc(write_up::ROOT)));
