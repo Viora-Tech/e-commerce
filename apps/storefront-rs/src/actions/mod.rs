@@ -282,6 +282,8 @@ async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<
         // Back in stock's Notify me on a page drawn without React (Next's
         // `theme-actions/island-notify`, notify.rs).
         ("POST", "theme/notify") => notify::notify(ctx, body).await,
+        // The stop-review-emails button (Next's `theme-actions/review-stop`, theme_forms.rs).
+        ("POST", "theme/review-stop") => theme_forms::review_stop(ctx, body).await,
         // The account pages' plain forms (Next's `theme-actions/address-*`, account.rs).
         ("POST", "account/address-save" | "account/address-delete" | "account/address-default") => {
             account::address(ctx, &action["account/".len()..], body).await

@@ -2,6 +2,7 @@ import 'server-only'
 
 import { rememberOrderPage } from './order-view-cookie'
 import { sameOriginForm } from './same-origin-form'
+import { themeActionFromRust } from './storefront-rs/theme'
 import {
   findReturnsOrder,
   leaveReturnsOrder,
@@ -60,6 +61,12 @@ const field = (form: FormData, name: string): string => {
 export async function plainFormAction(req: Request, action: string): Promise<Response | null> {
   if (!PLAIN_FORM_ACTIONS.has(action)) return null
   if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+  // `STOREFRONT_RS_ACTIONS=theme`: the Rust server stops review emails (`storefront-rs`
+  // `actions/theme_forms.rs`, the same as `stopReviewEmails`); null means Next does it here.
+  if (action === 'review-stop') {
+    const rust = await themeActionFromRust(req, 'theme/review-stop')
+    if (rust) return rust
+  }
   const form = (await req.formData().catch(() => null)) ?? new FormData()
   const token = field(form, 'token')
 

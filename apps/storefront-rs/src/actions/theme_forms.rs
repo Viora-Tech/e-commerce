@@ -10,6 +10,12 @@
 //!   `subscribeAction` in `lib/newsletter-actions.ts` → `requestNewsletterSignup` in
 //!   `packages/core/src/customers/newsletter.ts`).
 //!
+//! - `POST theme/review-stop`: the stop-review-emails button (Reviews app) on the page Rust
+//!   draws (`plainFormAction`'s `review-stop` in `lib/plain-form-actions.ts` → `stopReviewEmails`
+//!   in `lib/token-page-answers.ts` → `openUnsubscribeToken` / `optOutOfReviewEmails` in
+//!   `packages/plugin-reviews`); Next checks the same origin before asking. 303 (or `{location}`
+//!   for `accept: application/json`) to `/reviews/unsubscribe?t=<token>&done=1`.
+//!
 //! Same answers as Next: a 303 back to the page the form was on (`backTo`: the referer on this
 //! host, else `/`) with Shopify's `form_posted` flag (`contact` / `contact_error`, `customer` /
 //! `customer_error`); the same rate limits on the same Redis sorted sets (`contact:ip` 5 per 10
@@ -381,6 +387,82 @@ pub(super) async fn newsletter(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyEr
     Ok(if sent { with_outbox(back("customer")) } else { back("customer") })
 }
 
+// ---------- stop review emails ----------
+
+/// JS `encodeURIComponent`.
+fn encode_uri_component(s: &str) -> String {
+    const KEEP: &[u8] = b"-_.!~*'()";
+    let mut out = String::new();
+    for b in s.bytes() {
+        if b.is_ascii_alphanumeric() || KEEP.contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+/// `go(req, location)` (`plain-form-actions.ts`): `{ location }` for a script, else a 303.
+fn go(headers: &HeaderMap, location: &str) -> Response {
+    let wants_json = headers.get(header::ACCEPT).and_then(|v| v.to_str().ok()).unwrap_or("").contains("application/json");
+    if wants_json {
+        return super::json_res(StatusCode::OK, &json!({ "location": location }));
+    }
+    Response::builder().status(StatusCode::SEE_OTHER).header(header::LOCATION, location).body(Body::empty()).unwrap()
+}
+
+/// `POST theme/review-stop`.
+pub(super) async fn review_stop(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let ctype = ctx.headers.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).unwrap_or("");
+    // `(await req.formData().catch(() => null)) ?? new FormData()`, then `field(form, 'token')`.
+    let form = match form_data(ctype, body) {
+        Ok(f) => f.unwrap_or_default(),
+        Err(why) => return Ok(fallback(why)),
+    };
+    let token = match js_slice(get(&form, "token").unwrap_or(""), 512) {
+        Ok(t) => t.to_string(),
+        Err(_) => return Ok(fallback("theme:surrogate")),
+    };
+    let now = now_ms() as f64;
+    let request = crate::pages::render::token_pages::open_review_unsubscribe(&ctx.st.secret, &token, &ctx.store.to_string(), now);
+    let request: Option<uuid::Uuid> = match request {
+        None => None,
+        Some(serde_json::Value::String(r)) if r.is_empty() => None,
+        Some(serde_json::Value::String(r)) if crate::actions::visitor::is_uuid_text(&r) => Some(uuid::Uuid::parse_str(&r)?),
+        // Not one of our tokens' shapes (Postgres would read the id its own way): Next's.
+        Some(_) => return Ok(fallback("theme:review-request")),
+    };
+    if let Some(id) = request {
+        let c = ctx.st.pool.get().await?;
+        let back: Option<&'static str> = write_tx!(&c, ctx.store, ctx.catalog, |tx| async {
+            let rows = tx.query("select email, phone from review_request where id = $1", &[&id]).await?;
+            let Some(r) = rows.first() else { return Ok::<_, AnyErr>(None) };
+            let email: Option<String> = r.get(0);
+            let phone: Option<String> = r.get(1);
+            // `r.email?.toLowerCase()` against SQL `lower()`: the same only for ASCII.
+            if email.as_deref().is_some_and(|e| !e.is_ascii()) {
+                return Ok(Some("theme:review-email"));
+            }
+            let email = email.map(|e| e.to_ascii_lowercase()).filter(|e| !e.is_empty());
+            let phone = phone.filter(|p| !p.is_empty());
+            let at = iso(now_ms());
+            tx.execute(
+                "update review_request set opted_out_at = $1::text::timestamptz where (id = $2 \
+                 or ($3::text is not null and lower(email) = $3) or ($4::text is not null and phone = $4)) \
+                 and opted_out_at is null",
+                &[&at, &id, &email, &phone],
+            )
+            .await?;
+            Ok(None)
+        })?;
+        if let Some(why) = back {
+            return Ok(fallback(why));
+        }
+    }
+    Ok(go(&ctx.headers, &format!("/reviews/unsubscribe?t={}&done=1", encode_uri_component(&token))))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -456,6 +538,12 @@ mod tests {
         assert_eq!(newsletter_email(""), None);
         let long = format!("{}@b.co", "a".repeat(250));
         assert_eq!(newsletter_email(&long), None);
+    }
+
+    #[test]
+    fn uri_component_like_js() {
+        assert_eq!(encode_uri_component("eyJ.a-b_c~"), "eyJ.a-b_c~");
+        assert_eq!(encode_uri_component("a b/&=é"), "a%20b%2F%26%3D%C3%A9");
     }
 
     #[test]

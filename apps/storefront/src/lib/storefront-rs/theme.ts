@@ -10,12 +10,17 @@ import { rustEnv } from './state'
  * `theme/newsletter`), done by the Rust server (`apps/storefront-rs/src/actions/theme_forms.rs`:
  * the same checks, rate limits, rows, outbox events and 303 back with `form_posted`), and Back in
  * stock's Notify me from a page drawn without React (`theme/notify`, `actions/notify.rs`, the
- * same JSON as `notifyMeAction`; the caller checks the same origin first), while
+ * same JSON as `notifyMeAction`) and the stop-review-emails button (`theme/review-stop`, as
+ * `stopReviewEmails`); for those two the caller checks the same origin first. All while
  * `STOREFRONT_RS_ACTIONS` names `theme`. When Rust wrote an outbox row it says so with
  * `x-rs-outbox: 1`; the relay is nudged here, as `submitContact` / `subscribeAction` do, and the
  * header is not passed on. Null: Next does it (Rust off, unreachable, slow or handing it back).
  */
-export type RustThemeAction = 'theme/contact' | 'theme/newsletter' | 'theme/notify'
+export type RustThemeAction =
+  | 'theme/contact'
+  | 'theme/newsletter'
+  | 'theme/notify'
+  | 'theme/review-stop'
 
 export async function themeActionFromRust(
   req: Request,
