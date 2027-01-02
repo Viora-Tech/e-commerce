@@ -12,7 +12,9 @@
 //! hand back (`account-order:not-found`), and Next answers its own 404.
 //!
 //! Written differently from React on purpose: Buy again posts the order number to
-//! `/theme-actions/reorder` (React's is a server action), as the Orders page's cards do.
+//! `/theme-actions/reorder` (React's is a server action), as the Orders page's cards do; a
+//! deposit pre-order's "Pay balance" (`BalanceDue`) posts it to `/theme-actions/balance-pay`,
+//! which runs the same `payBalanceAction` for the signed-in owner.
 //!
 //! Hands back (`x-plain-skip-reason`) whatever would need React or a write:
 //! - `account-order:signed-out` (Next redirects to sign in), `:not-found`, `:liquid`, `:staff`,
@@ -23,7 +25,6 @@
 //! - `:reviews-hindi`: the Reviews app offers "Leave a review" in a Hindi market (the sheet's
 //!   words are English here; elsewhere `order_review.js` draws the sheet and posts to
 //!   `/theme-actions/review-leave`);
-//! - `:balance`: a deposit pre-order with its balance owed (`BalanceDue`, a token and a form);
 //! - `:order-links`: Affiliates' "Share and earn" invite is on, or the GST invoices app says
 //!   `storefrontLink: false` (its signed downloads are drawn here otherwise);
 //! - `:methods`: the checkout methods could not be read without a write or a call;
@@ -902,12 +903,64 @@ fn query_value<'a>(input: &'a Json, k: &str) -> Option<&'a str> {
     input["query"].get(k).and_then(Json::as_str)
 }
 
-/// Why Next must draw this input once it is loaded (the parts only React or a write can do).
-pub fn hand_back(input: &Json) -> Option<&'static str> {
-    let o = &input["order"];
-    if n(o, "balanceDuePaise") > 0 {
-        return Some("account-order:balance");
+/// Where the account page's "Pay balance" posts: `payBalanceAction` for the signed-in owner
+/// (React's form is that server action with the order number and view token sealed in).
+pub const BALANCE_ACTION: &str = "/theme-actions/balance-pay";
+
+/// `balanceView` (`lib/preorder.ts`) over the order row the page reads when `balanceDuePaise > 0`
+/// (`balanceOrder`) and the store's pre-order rules (`preorder`, `storePreorderPolicy`):
+/// owed, paid up front, the pay-by day and the non-refundable days. None when nothing is owed.
+fn balance_view(input: &Json) -> Result<Option<(i64, i64, Option<DateTime<Utc>>, Option<i64>)>, &'static str> {
+    let raw = &input["balanceOrder"];
+    if n(&input["order"], "balanceDuePaise") <= 0 || !raw.is_object() {
+        return Ok(None);
     }
+    // `o.checkoutPaidAt ? balanceOwed(o) : 0`
+    let status = s(raw, "status").unwrap_or("");
+    let owed = if raw["checkoutPaidAt"].is_null() || status == "cancelled" || status == "draft" || !raw["balancePaidAt"].is_null() {
+        0
+    } else {
+        n(raw, "balanceDuePaise").max(0)
+    };
+    if owed <= 0 {
+        return Ok(None);
+    }
+    // An order edit's balance (no deposit) follows none of the pre-order deadlines or deposit rules.
+    let deposit = !raw["depositPaise"].is_null();
+    let (unpaid, days) = super::super::main_product::load::preorder_balance_rules(Some(&input["preorder"]));
+    // `balancePayBy`: the request plus `payWithinDays`, unless the store does nothing about it.
+    let pay_by = match &raw["balanceRequestedAt"] {
+        Json::Null => None,
+        v => {
+            let at = instant(v).ok_or("account-order:date")?;
+            (deposit && unpaid != "none").then(|| at + chrono::Duration::days(days))
+        }
+    };
+    let non_refundable = (deposit && unpaid == "cancel_keep").then_some(days);
+    Ok(Some((owed, n(raw, "totalPaise") - owed, pay_by, non_refundable)))
+}
+
+/// `BalanceDue` (`components/checkout/balance-due.tsx`) with no open transfer (the account page
+/// passes no session): paid, owed, the pay-by day, the deposit rule and "Pay balance".
+fn balance_html(input: &Json, tz: Tz) -> Result<String, &'static str> {
+    let Some((owed, paid, pay_by, non_refundable)) = balance_view(input)? else { return Ok(String::new()) };
+    let owed = money(owed);
+    let pay_by = pay_by.map(|d| format!("<p class=\"text-small\">Please pay by {}.</p>", account_date(d, tz))).unwrap_or_default();
+    let non_refundable = non_refundable
+        .filter(|d| *d != 0)
+        .map(|d| format!("<p class=\"text-small\">The deposit is non-refundable if the balance is not paid within {d} days of our request.</p>"))
+        .unwrap_or_default();
+    Ok(format!(
+        "<section class=\"cart-summary balance-due\" aria-labelledby=\"balance-due-heading\"><h2 id=\"balance-due-heading\" class=\"cart-summary__heading h4\">Balance due</h2><div class=\"cart-summary__row\"><span>Paid up front: {}</span></div><div class=\"cart-summary__row cart-summary__row--total\"><span>Balance due: {owed}</span></div>{pay_by}{non_refundable}<form action=\"{BALANCE_ACTION}\" method=\"post\"><input type=\"hidden\" name=\"number\" value=\"{}\"/><button type=\"submit\" class=\"btn btn--primary\">Pay balance {owed}</button></form></section>",
+        money(paid),
+        n(&input["order"], "number")
+    ))
+}
+
+/// Why Next must draw this input once it is loaded (the parts only React or a write can do).
+/// Nothing left on this page needs React; loader-time hand-backs (unsure values, Hindi reviews,
+/// links) come back from `load`.
+pub fn hand_back(_input: &Json) -> Option<&'static str> {
     None
 }
 
@@ -999,13 +1052,14 @@ pub fn main_html(input: &Json, style: &str) -> Result<String, &'static str> {
     let returns = if plain { returns_card(input, just_sent, panel || asked, tz) } else { String::new() };
     let returns = format!("{requests}{returns}");
     let left = format!(
-        "<section class=\"{}\" aria-labelledby=\"order-tracking\"><h2 id=\"order-tracking\" class=\"{}\">Tracking</h2>{}{}</section>{}{}{}{}{returns}",
+        "<section class=\"{}\" aria-labelledby=\"order-tracking\"><h2 id=\"order-tracking\" class=\"{}\">Tracking</h2>{}{}</section>{}{}{}{}{}{returns}",
         card(),
         title(),
         steps_html(o),
         tracking_html(o, tz)?,
         parcels_html(o)?,
         items_html(o, &input["reviews"]),
+        balance_html(input, tz)?,
         summary_html(o)?,
         if panel { help_html(&help) } else { String::new() }
     );
@@ -1284,9 +1338,37 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
         "lines": lines,
         "tracking": tracking,
     });
-    if owed > 0 {
-        return Ok(Err("account-order:balance"));
-    }
+    // A deposit pre-order with its balance still owed: the page reads the order row and the
+    // store's pre-order rules for `balanceView` (`BalanceDue`).
+    let (balance_order, preorder) = if owed > 0 {
+        let b = tx
+            .query(
+                "select o.total_paise::int8, o.checkout_paid_at, o.status::text, o.balance_due_paise::int8, o.balance_paid_at, o.deposit_paise::int8, o.balance_requested_at, \
+                 (select preorder from store where id = o.store_id) from \"order\" o where o.id = $1",
+                &[&id],
+            )
+            .await?;
+        match b.first() {
+            Some(b) => {
+                let at = |i: usize| b.get::<_, Option<DateTime<Utc>>>(i).map(iso);
+                (
+                    json!({
+                        "totalPaise": b.get::<_, i64>(0),
+                        "checkoutPaidAt": at(1),
+                        "status": b.get::<_, String>(2),
+                        "balanceDuePaise": b.get::<_, Option<i64>>(3),
+                        "balancePaidAt": at(4),
+                        "depositPaise": b.get::<_, Option<i64>>(5),
+                        "balanceRequestedAt": at(6),
+                    }),
+                    b.get::<_, Option<Json>>(7).unwrap_or(Json::Null),
+                )
+            }
+            None => (Json::Null, Json::Null),
+        }
+    } else {
+        (Json::Null, Json::Null)
+    };
     // The Reviews app's "Leave a review" (`orderReviews`: a delivered order not cancelled).
     let reviews = if store.installed.iter().any(|a| a == "reviews") && status != "cancelled" && shipment == "delivered" {
         // The sheet's words are English here; Hindi ones are React's (`accountReviewWords`).
@@ -1383,6 +1465,8 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
             Json::Null
         },
         "selfService": self_service,
+        "balanceOrder": balance_order,
+        "preorder": preorder,
         "loyalty": { "account": points_nav },
         "reviews": reviews,
     });
@@ -1508,8 +1592,8 @@ mod tests {
     const CASES: &str = include_str!("testdata/account_order_cases.json");
     const REACT_ACTION: &str = "action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"";
 
-    /// React's page with its hoisted preloads and form-replay script taken off, and its two
-    /// server-action forms (Buy again, Sign out) written as Rust writes them.
+    /// React's page with its hoisted preloads and form-replay script taken off, and its
+    /// server-action forms (Pay balance, Buy again, Sign out) written as Rust writes them.
     fn react(html: &str, number: i64) -> (String, Vec<String>) {
         let mut rest = html;
         let mut preloads = Vec::new();
@@ -1523,6 +1607,10 @@ mod tests {
             None => rest,
         };
         let page = rest.replace(
+            &format!("<form {REACT_ACTION}><button type=\"submit\" class=\"btn btn--primary\">Pay balance "),
+            &format!("<form action=\"{BALANCE_ACTION}\" method=\"post\"><input type=\"hidden\" name=\"number\" value=\"{number}\"/><button type=\"submit\" class=\"btn btn--primary\">Pay balance "),
+        );
+        let page = page.replace(
             &format!("<form {REACT_ACTION}>"),
             &format!("<form action=\"{REORDER_ACTION}\" method=\"post\"><input type=\"hidden\" name=\"number\" value=\"{number}\"/>"),
         );
@@ -1562,6 +1650,21 @@ mod tests {
             }
             assert_eq!(preloads(c), want_preloads, "{name}");
         }
+    }
+
+    #[test]
+    fn balance_card() {
+        let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
+        let find = |n: &str| cases.iter().find(|c| c["name"] == n).unwrap();
+        let style = frame::branding_style(&frame::branding_of(Some(&find("balance-due-plain")["branding"])).unwrap());
+        let html = main_html(find("balance-due-keeps-deposit"), &style).unwrap();
+        assert!(html.contains(&format!("<form action=\"{BALANCE_ACTION}\" method=\"post\"><input type=\"hidden\" name=\"number\" value=\"2441\"/>")));
+        assert!(html.contains("Please pay by 5 Jan 2027."));
+        assert!(!main_html(find("balance-due-paid-meanwhile"), &style).unwrap().contains("balance-due"));
+        // A stored request day Rust cannot read hands back.
+        let mut odd = find("balance-due-keeps-deposit").clone();
+        odd["balanceOrder"]["balanceRequestedAt"] = json!("soon");
+        assert_eq!(main_html(&odd, &style), Err("account-order:date"));
     }
 
     #[test]
@@ -1611,7 +1714,7 @@ mod tests {
             hand_back(&c)
         };
         assert_eq!(hand_back(&base), None);
-        assert_eq!(with(&|c| c["order"]["balanceDuePaise"] = json!(5000)), Some("account-order:balance"));
+        assert_eq!(with(&|c| c["order"]["balanceDuePaise"] = json!(5000)), None);
         assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "ok", "mode": "now"}, "address": {"why": "off"}})), None);
         assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "requested", "mode": "now"}, "address": {"why": "off"}})), None);
         assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "off", "mode": "now"}, "address": {"why": "ok"}})), None);

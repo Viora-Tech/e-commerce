@@ -8,8 +8,10 @@
  * (`reorder`, `return`), the checkout branding, the store's time zone, `getCustomerOrder`'s answer,
  * the store's checkout methods (for the payment label), `orderReturnState` (its policy switches,
  * the return window and the returns so far), `orderAftercare` (the exchange window, warranty
- * cover, the exchanges and claims) and `shopperOrderActions`. Rust reads the same inputs from the
- * database and must write the same bytes. The parts Rust hands back (balance due)
+ * cover, the exchanges and claims) and `shopperOrderActions`; for a balance still owed, the order
+ * row and `store.preorder` the page reads for `balanceView` (`balanceOrder`, `preorder`: the real
+ * `balanceView` and `BalanceDue` run on them). Rust reads the same inputs from the database and
+ * must write the same bytes. Nothing on this page is handed back any more
  * are throwing stubs here: no case reaches them. Document links come from the
  * case (`links`, through the `getRegistries` stub).
  *
@@ -50,6 +52,18 @@ type Case = {
   } | null
   selfService: { cancel: { why: string; mode: string }; address: { why: string } } | null
   loyalty?: { account: boolean }
+  /** The order row `balanceView` reads when `order.balanceDuePaise > 0`. */
+  balanceOrder?: {
+    totalPaise: number
+    checkoutPaidAt: string | null
+    status: string
+    balanceDuePaise: number | null
+    balancePaidAt: string | null
+    depositPaise: number | null
+    balanceRequestedAt: string | null
+  } | null
+  /** `store.preorder` (valid settings only: the stub's `parsePreorderStoreSettings` fills defaults). */
+  preorder?: Json | null
   /** The GST invoices app's signed downloads (`getRegistries().orderLinks`), as the page gets them. */
   links?: { label: string; url: string }[]
 }
@@ -650,6 +664,61 @@ cases.push({
     requests: [request({ id: 'q5', number: 40, label: 'R-40', kind: 'warranty', status: 'in_transit' })],
   },
   selfService: shut,
+})
+
+// A deposit pre-order with its balance owed (`BalanceDue` under the items, its "Pay balance"
+// form beside Buy again): no rules; a store that keeps the deposit (pay-by day in the store's
+// zone, the next day in India); one that refunds it (pay-by day only); an order edit's balance
+// (no deposit: no deadline); a balance already paid (no card).
+const preorderOrder = (requestedAt: string | null, over: Json = {}) => ({
+  totalPaise: 249900,
+  checkoutPaidAt: '2026-12-20T18:46:00.000Z',
+  status: 'open',
+  balanceDuePaise: 175000,
+  balancePaidAt: null,
+  depositPaise: 74900,
+  balanceRequestedAt: requestedAt,
+  ...over,
+})
+const owing = {
+  ...placed,
+  order: order({ balanceDuePaise: 175000 }),
+  selfService: { cancel: { why: 'preorder', mode: 'request' }, address: { why: 'preorder' } },
+}
+cases.push({ ...owing, name: 'balance-due-plain', balanceOrder: preorderOrder(null), preorder: null })
+cases.push({
+  ...owing,
+  name: 'balance-due-keeps-deposit',
+  balanceOrder: preorderOrder('2026-12-28T20:00:00.000Z'),
+  preorder: { unpaidAction: 'cancel_keep', payWithinDays: 7 },
+})
+cases.push({
+  ...owing,
+  name: 'balance-due-keeps-deposit-abroad-zone',
+  timeZone: 'America/New_York',
+  balanceOrder: preorderOrder('2026-12-28T20:00:00.000Z'),
+  preorder: { unpaidAction: 'cancel_keep', payWithinDays: 7, reminderDays: [2] },
+})
+cases.push({
+  ...owing,
+  name: 'balance-due-refunds-deposit',
+  returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
+  aftercare: null,
+  balanceOrder: preorderOrder('2026-12-29T05:00:00.000Z'),
+  preorder: { unpaidAction: 'cancel_refund', payWithinDays: 10 },
+})
+cases.push({
+  ...owing,
+  name: 'balance-due-order-edit',
+  order: order({ balanceDuePaise: 50000, totalPaise: 299900, lines: [line(1, { purchasable: false })] }),
+  balanceOrder: preorderOrder('2026-12-29T05:00:00.000Z', { totalPaise: 299900, balanceDuePaise: 50000, depositPaise: null }),
+  preorder: { unpaidAction: 'cancel_keep', payWithinDays: 5 },
+})
+cases.push({
+  ...owing,
+  name: 'balance-due-paid-meanwhile',
+  balanceOrder: preorderOrder(null, { balancePaidAt: '2026-12-30T10:00:00.000Z' }),
+  preorder: null,
 })
 
 const g = globalThis as { __acct?: Case; __links?: { label: string; url: string }[] }

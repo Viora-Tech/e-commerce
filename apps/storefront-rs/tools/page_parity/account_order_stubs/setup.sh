@@ -24,9 +24,21 @@ awk '/^export function formatDeliveryRange/,/^}/' "$repo/packages/shipping/src/d
 awk '/^export function gstRowsToShow/,/^}$/' "$repo/packages/core/src/tax/gst.ts" > "$dir/stubs/gst.ts"
 awk '/^export function returnTimeline/,/^}$/' "$repo/packages/core/src/returns/policy.ts" | sed 's/(r: ReturnTimes): TimelineStep\[\]/(r: any): { key: string; at: Date | string | null; done: boolean }[]/; s/: TimelineStep = /: { key: string; at: Date | string | null; done: boolean } = /' > "$dir/stubs/returns-timeline.ts"
 grep -q "export function returnTimeline" "$dir/stubs/returns-timeline.ts" || { echo "returnTimeline not found"; exit 1; }
-# Client parts only on pages Rust hands back: swapped for a throwing stub.
-for f in components/checkout/balance-due.tsx; do
-  cp "$here/never.tsx" "$dir/sf/$f"
+# The real `balanceOwed`, `balancePayBy` and `depositIsNonRefundable` for the real `balanceView`
+# (`lib/preorder.ts`), after the case-driven core stub.
+{
+  echo
+  awk '/^export function balanceOwed/,/^}/' "$repo/packages/core/src/preorder/balance.ts"
+  awk '/^export const defaultPreorderStoreSettings/,/^}/' "$repo/packages/core/src/preorder/store-settings.ts"
+  awk '/^export const depositIsNonRefundable/,/cancel_keep/' "$repo/packages/core/src/preorder/store-settings.ts"
+  grep '^const DAY_MS' "$repo/packages/core/src/preorder/store-settings.ts"
+  awk '/^export function balancePayBy/,/^}/' "$repo/packages/core/src/preorder/store-settings.ts"
+  echo '// zod is not here: the cases keep valid settings, the defaults fill what they leave out.'
+  echo 'export const parsePreorderStoreSettings = (raw: unknown) => ({ ...defaultPreorderStoreSettings, ...(raw && typeof raw === "object" ? raw : {}) })'
+  echo 'export const cartDepositLaterPaise = () => 0'
+} >> "$dir/stubs/commerce-core.ts"
+for fn in balanceOwed defaultPreorderStoreSettings depositIsNonRefundable DAY_MS balancePayBy; do
+  grep -q "$fn" "$dir/stubs/commerce-core.ts" || { echo "$fn not found"; exit 1; }
 done
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_order.tsx" > "$dir/gen-account-order.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_store_credit.tsx" > "$dir/gen-account-store-credit.tsx"
@@ -67,6 +79,8 @@ cat > "$dir/tsconfig.json" <<JSON
       "@/lib/account-reviews": ["./stubs/account-reviews.ts"],
       "@/lib/account-review-actions": ["./stubs/never.tsx"],
       "@/lib/self-service-actions": ["./stubs/never.tsx"],
+      "@/lib/balance-actions": ["./stubs/never.tsx"],
+      "qrcode": ["$nm/qrcode"],
       "@commerce/ui/lib/utils": ["$nm/@commerce/ui/src/lib/utils.ts"],
       "@commerce/ui/shadcn/dialog": ["./stubs/closed-dialog.tsx"],
       "@commerce/ui/shadcn/input": ["./stubs/closed-dialog.tsx"],
@@ -74,7 +88,6 @@ cat > "$dir/tsconfig.json" <<JSON
       "@commerce/ui/shadcn/radio-group": ["./stubs/closed-dialog.tsx"],
       "@/lib/order-aftercare": ["./stubs/order-aftercare.ts"],
       "@/lib/payments": ["./stubs/payments.ts"],
-      "@/lib/preorder": ["./stubs/never.tsx"],
       "@/lib/markets": ["./stubs/never.tsx"],
       "@/lib/template-render": ["./stubs/template-render.tsx"],
       "@/lib/account-actions": ["./stubs/never.tsx"],

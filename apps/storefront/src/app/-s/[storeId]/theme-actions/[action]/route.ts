@@ -3,6 +3,7 @@ import { resolveThemeVariantId, revokeCustomerSession } from '@commerce/core'
 import { revalidatePath } from 'next/cache'
 import { ACCOUNT_FORM_ACTIONS, accountFormAction } from '@/lib/account-form-actions'
 import { leaveReviewAction } from '@/lib/account-review-actions'
+import { payBalanceAction } from '@/lib/balance-actions'
 import { openBuyNow } from '@/lib/buy-now'
 import { addLineAction, cartCountAction, setQuantityAction } from '@/lib/cart-actions'
 import { requestCartWords } from '@/lib/cart-refusal'
@@ -52,6 +53,16 @@ function backTo(req: Request, posted: string | null): Response {
   }
   if (posted) target.searchParams.set('form_posted', posted)
   return new Response(null, { status: 303, headers: { location: target.pathname + target.search } })
+}
+
+/**
+ * Where a server action's `redirect()` was sending the browser (its `NEXT_REDIRECT;type;url;status;`
+ * digest), so a plain form post can follow it with a 303. Null for any other error.
+ */
+function redirectTarget(err: unknown): string | null {
+  const digest = (err as { digest?: unknown } | null)?.digest
+  if (typeof digest !== 'string' || !digest.startsWith('NEXT_REDIRECT;')) return null
+  return digest.split(';').slice(2, -2).join(';') || null
 }
 
 const wantsJson = (req: Request) => (req.headers.get('accept') ?? '').includes('application/json')
@@ -273,6 +284,25 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
       values[k] = typeof v === 'string' ? v : ''
     }
     return Response.json(await shopperAddressAction(number, values, null))
+  }
+  // "Pay balance" on an account order page the Rust storefront draws: React's form is a server
+  // action with the order number and view token sealed in (`payBalanceAction`). The same action
+  // for the session's shopper (no token: it serves only the signed-in owner, `accessibleOrderId`);
+  // where its `redirect()` goes (the gateway, the pay page or the thank-you page) as a 303, so the
+  // browser follows it with GET as it does after a server action.
+  if (action === 'balance-pay') {
+    if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+    const raw = (await req.formData().catch(() => null))?.get('number')
+    const number = typeof raw === 'string' && /^[1-9]\d{0,8}$/.test(raw) ? Number(raw) : 0
+    if (!number) return new Response('Choose an order', { status: 422 })
+    try {
+      await payBalanceAction(number, null)
+    } catch (err) {
+      const to = redirectTarget(err)
+      if (!to) throw err
+      return new Response(null, { status: 303, headers: { location: to } })
+    }
+    return new Response(null, { status: 303, headers: { location: `/account/orders/${number}` } })
   }
   if (action === 'contact') {
     const form = await req.formData().catch(() => null)
