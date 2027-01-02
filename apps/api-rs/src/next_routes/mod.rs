@@ -19,7 +19,8 @@
 //! does not): `RS_ADMIN_OAUTH` (`admin_oauth.rs`: `/api/oauth/register`, `/token`, `/revoke`),
 //! `RS_ADMIN_MCP_DOWNLOAD` (`mcp_download.rs`: `GET /api/mcp/{store}/download`),
 //! `RS_ADMIN_SHOPIFY_INSTALL` (`shopify_install.rs`: the Shopify app's launch, callback and claim routes,
-//! plus the `completeAppInstall` / `claimAppInstall` procedures in `procs/shopify_app_install.rs`).
+//! plus the `completeAppInstall` / `claimAppInstall` procedures in `procs/shopify_app_install.rs`)),
+//! `RS_ADMIN_API_WRITES` (`v1.rs`: MCP `runAction` writes and the listed reads api-rs files as writes).
 //!
 //! A group that is off, and any request Rust cannot answer exactly like TS, gets the usual
 //! hand-back (`501`, `x-api-rs: fallback`): the admin-spa server (`apps/admin-spa/scripts/serve.ts`)

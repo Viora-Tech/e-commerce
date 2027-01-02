@@ -170,6 +170,10 @@ pub async fn handle(
         if write && !spec.write {
             return rpc::fallback("v1: api-rs has it as a read (TS logs it as a change)");
         }
+        // A read api-rs files as a write (it may call a courier) runs in Rust only with the switch.
+        if !write && spec.write && !api_writes_on() {
+            return rpc::fallback("v1: api-rs files this read as a write (RS_ADMIN_API_WRITES off)");
+        }
         if body.len() > BODY_MAX {
             return rpc::fallback("v1: body over 4 MiB");
         }
@@ -555,6 +559,14 @@ pub(super) fn js_slice(s: &str, n: usize) -> Option<String> {
 /// The store procedure as the token's member: `memberProcedure` + `storeProcedureWith`.
 pub(super) async fn run(st: &AppState, path: &str, spec: crate::procs::Spec, p: &Principal, headers: &HeaderMap, input: Value) -> Out {
     run_checked(st, path, spec, p, headers, input, None).await
+}
+
+/// Switch `RS_ADMIN_API_WRITES=1` (off by default): MCP `runAction` writes, and the listed reads
+/// api-rs files as writes, run in Rust. Off, they hand back to Next as before 3 Jan 2027.
+pub const API_WRITES_SWITCH: &str = "RS_ADMIN_API_WRITES";
+
+pub(super) fn api_writes_on() -> bool {
+    super::switch(API_WRITES_SWITCH)
 }
 
 /// A caller's say before the call's outcome is final (MCP `runAction`): `ok` sees a successful

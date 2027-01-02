@@ -894,6 +894,9 @@ async fn run_action(st: &AppState, p: &Principal, env: &Env, a: &Map<String, Val
         return Err("runAction: zod refuses {} (TS words it)".into());
     }
     if kind == "write" {
+        if !v1::api_writes_on() {
+            return Err(format!("runAction {path}: changes run on TS (RS_ADMIN_API_WRITES off)"));
+        }
         return run_write(st, p, &path, input, known_ok).await;
     }
     if super::v1_list::V1_READS.binary_search(&path.as_str()).is_err() {
@@ -902,6 +905,9 @@ async fn run_action(st: &AppState, p: &Principal, env: &Env, a: &Map<String, Val
     // A read api-rs files as a write (it calls a courier, or TS once logged it) runs the same:
     // `record_change` skips every `V1_READS` path, and `v1::run` asks for no approval for one.
     let Some(spec) = crate::procs::spec(&path) else { return Err(format!("runAction {path}: not ported")) };
+    if spec.write && !v1::api_writes_on() {
+        return Err(format!("runAction {path}: api-rs files it as a write (RS_ADMIN_API_WRITES off)"));
+    }
     // Shaped before the commit: a read that writes (a courier's label) hands back with nothing kept.
     let ok = |v: &V| shape(v).err();
     let err = |e: &rpc::RpcError| refusal_back(e, known_ok);

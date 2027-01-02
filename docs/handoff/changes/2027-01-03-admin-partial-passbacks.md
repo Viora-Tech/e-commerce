@@ -126,6 +126,11 @@ but config-only: no `ADMIN_URL` / `SETTINGS_SECRET` on api-rs.
 
 ## What this branch ported
 
+**Switch (added at merge).** The MCP `runAction` writes and the 14 listed reads api-rs files as
+writes run in Rust only with `RS_ADMIN_API_WRITES=1` (off by default; off, they hand back to
+Next exactly as before). Turn it on only after `tools/v1_parity.ts` / `tools/mcp_parity.ts` pass
+with those cases. The GET refusals, the cross-origin 403 and the GitHub 404 are not switched.
+
 1. `/api/rpc` single GET (`main.rs` `rpc_get` / `get_answer`, `rpc::strict_get_refusal`): oRPC
    1.15's `RPCHandler` turns on `StrictGetMethodPlugin`; no procedure in `appRouter` is marked
    `method: 'GET'`, so TS answers 405 `METHOD_NOT_SUPPORTED` after decoding `?data=` (a `null`
