@@ -979,7 +979,7 @@ async fn render_in(
                 skip!("account-order:template");
             }
         }
-        let bits = account::order::StoreBits { preferences: &store.prefs, installed: &store.apps };
+        let bits = account::order::StoreBits { preferences: &store.prefs, installed: &store.apps, locale: header_str(req.headers, "x-market-locale") };
         match account::order::load(tx, secret, shopper.as_ref(), *number, req.query, &bits, &theme_settings).await? {
             Ok(v) => Some(v),
             Err(why) => return Ok(Err(why)),

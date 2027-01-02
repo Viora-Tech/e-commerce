@@ -19,8 +19,9 @@
 //! - `:self-service`: Cancel / Change address may show (client forms on server actions);
 //! - `:exchange`: exchanges on (the exchange window is not ported yet);
 //! - `:requests`: the order has an exchange or a warranty claim (`RequestsCard`);
-//! - `:returns-list`: the order has a return (`ReturnsCard`'s list with its timeline);
-//! - `:reviews`: the Reviews app may offer "Leave a review" under the items (a client sheet);
+//! - `:reviews-hindi`: the Reviews app offers "Leave a review" in a Hindi market (the sheet's
+//!   words are English here; elsewhere `order_review.js` draws the sheet and posts to
+//!   `/theme-actions/review-leave`);
 //! - `:balance`: a deposit pre-order with its balance owed (`BalanceDue`, a token and a form);
 //! - `:order-links`: Affiliates' "Share and earn" invite is on, or the GST invoices app says
 //!   `storefrontLink: false` (its signed downloads are drawn here otherwise);
@@ -504,6 +505,51 @@ fn event_rows(events: &[Json], tz: Tz) -> Result<String, &'static str> {
 /// `TrackingEvents`' "Show all updates" / "Show less" (React state; no React on this page):
 /// swaps the list between the latest five and every scan. None when five or fewer.
 pub fn script(input: &Json) -> Option<String> {
+    let parts: Vec<String> = [tracking_script(input), review_script(input)].into_iter().flatten().collect();
+    (!parts.is_empty()).then(|| parts.join(";"))
+}
+
+/// The review sheet's script (`order_review.js`) when some item still offers "Leave a review":
+/// the items in button order, the order number, the name to prefill, the icons and classes.
+fn review_script(input: &Json) -> Option<String> {
+    let reviews = &input["reviews"];
+    let offered = arr(reviews, "items");
+    let items: Vec<Json> = arr(&input["order"], "lines")
+        .iter()
+        .filter_map(|l| {
+            let i = offered.iter().find(|i| i["lineId"] == l["id"] && i["reviewed"].is_null())?;
+            let variant = s(l, "variantTitle").filter(|v| !v.is_empty() && *v != "Default");
+            Some(json!({ "productId": i["productId"], "title": s(l, "title").unwrap_or(""), "variant": variant, "image": s(l, "imageUrl").filter(|u| !u.is_empty()) }))
+        })
+        .collect();
+    if items.is_empty() {
+        return None;
+    }
+    let icons: serde_json::Map<String, Json> = ["star", "plus", "check", "spinner", "camera", "alert"].iter().map(|k| (k.to_string(), Json::from(super::icon_inner(k)))).collect();
+    let data = json!({
+        "items": items,
+        "order": n(&input["order"], "number"),
+        "name": s(reviews, "knownName").unwrap_or(""),
+        "max": reviews["maxPhotos"].as_i64().unwrap_or(5),
+        "icons": icons,
+        "cls": {
+            "popup": format!("fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl ring-1 outline-none {REVIEW_SURFACE}"),
+            "title": format!("{HEADING} leading-snug! font-semibold! text-[1.125rem]! sm:text-[1.25rem]!"),
+            "sec": CK_BUTTON_SECONDARY,
+            "pri": CK_BUTTON_PRIMARY,
+            "input": super::addresses::CK_INPUT,
+            "label": super::addresses::CK_LABEL,
+            "err": "flex items-start gap-2 text-[0.8125rem] leading-snug text-ck-danger",
+        },
+    });
+    Some(include_str!("order_review.js").replacen("__DATA__", &super::addresses::js(&data), 1))
+}
+
+/// `ReviewSheet`'s surface: a sheet from the bottom on a phone, a centred dialog from `sm`.
+const REVIEW_SURFACE: &str = "gap-4.5 bg-ck-bg! shadow-[0_1.5rem_3rem_rgb(0_0_0/0.5)] font-ck text-[0.9375rem] text-ck-ink! ring-ck-line! max-h-[92dvh] overflow-y-auto overscroll-contain p-5 pt-2.5 pb-7 max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-t-[1.25rem] max-sm:rounded-b-none sm:max-w-[30rem] sm:rounded-[0.75rem] sm:p-7";
+
+/// "Show all updates" for a courier journey longer than five scans.
+fn tracking_script(input: &Json) -> Option<String> {
     let events = arr(&input["order"]["tracking"], "events");
     if events.len() <= SHOWN_EVENTS {
         return None;
@@ -596,10 +642,27 @@ fn summary_html(o: &Json) -> Result<String, &'static str> {
     Ok(format!("<section class=\"{}\" aria-labelledby=\"order-summary\"><h2 id=\"order-summary\" class=\"{}\">Summary</h2><div class=\"flex flex-col gap-2\">{rows}</div></section>", card(), title()))
 }
 
-/// The items card.
-fn items_html(o: &Json) -> String {
+/// `OrderLineReview` under a delivered item: the stars already given ("You reviewed this"), or
+/// the "Leave a review" button (its sheet is `review_script`'s; React's stays closed on the server).
+fn review_extra(item: &Json) -> String {
+    match item["reviewed"].as_i64() {
+        Some(r) => {
+            let stars: String = (1..=5).map(|k| icon("star", if k <= r { "size-3.5 text-ck-star fill-current" } else { "size-3.5 text-ck-star opacity-60" })).collect();
+            format!("<p class=\"flex items-center gap-2 pt-1 text-[0.8125rem] text-ck-muted\"><span role=\"img\" aria-label=\"You gave it {r} of 5 stars\" class=\"inline-flex items-center gap-0.5\">{stars}</span>You reviewed this</p>")
+        }
+        None => format!("<div class=\"pt-1.5\"><button type=\"button\" class=\"{CK_BUTTON_SECONDARY} h-10! self-start whitespace-nowrap\">{}Leave a review</button></div>", icon("star", "size-4")),
+    }
+}
+
+/// The items card, with the Reviews app's line under each item it offers (`reviews.items`).
+fn items_html(o: &Json, reviews: &Json) -> String {
+    let offered = arr(reviews, "items");
     let mut rows = String::new();
     for l in arr(o, "lines") {
+        let extra = match offered.iter().find(|i| i["lineId"] == l["id"]) {
+            Some(i) => review_extra(i),
+            None => String::new(),
+        };
         let pic = match s(l, "imageUrl").filter(|u| !u.is_empty()) {
             Some(u) => format!("<div class=\"size-14 shrink-0 overflow-hidden rounded-ck bg-ck-soft sm:size-16\"><img src=\"{}\" alt=\"\" class=\"size-full! object-cover\"/></div>", esc(u)),
             None => String::new(),
@@ -614,7 +677,7 @@ fn items_html(o: &Json) -> String {
             _ => String::new(),
         };
         rows.push_str(&format!(
-            "<li class=\"flex gap-4 py-4 first:pt-0 last:pb-0\">{pic}<div class=\"flex min-w-0 flex-1 flex-col gap-1\">{name}{variant}<span class=\"text-[0.8125rem] text-ck-muted\">Qty {}<!-- --> × <!-- -->{}</span></div><span class=\"text-[0.9375rem] font-medium tabular-nums\">{}</span></li>",
+            "<li class=\"flex gap-4 py-4 first:pt-0 last:pb-0\">{pic}<div class=\"flex min-w-0 flex-1 flex-col gap-1\">{name}{variant}<span class=\"text-[0.8125rem] text-ck-muted\">Qty {}<!-- --> × <!-- -->{}</span>{extra}</div><span class=\"text-[0.9375rem] font-medium tabular-nums\">{}</span></li>",
             n(l, "quantity"),
             money(n(l, "unitPricePaise")),
             money(n(l, "linePaise"))
@@ -764,7 +827,7 @@ pub fn main_html(input: &Json, style: &str) -> Result<String, &'static str> {
         steps_html(o),
         tracking_html(o, tz)?,
         parcels_html(o)?,
-        items_html(o),
+        items_html(o, &input["reviews"]),
         summary_html(o)?,
         if panel { help_html(&help) } else { String::new() }
     );
@@ -799,6 +862,48 @@ pub fn preloads(input: &Json) -> Vec<String> {
 pub struct StoreBits<'a> {
     pub preferences: &'a Json,
     pub installed: &'a [String],
+    /// The market's language (`x-market-locale`).
+    pub locale: Option<&'a str>,
+}
+
+/// `orderReviews`: each item of a delivered order the shopper can review, with the stars of the
+/// review they already wrote for its product (by their account or their email, as
+/// `buyerReviews` matches), plus what the sheet needs (`maxPhotos`, the name to prefill).
+async fn order_reviews(tx: &Tx<'_>, me: Uuid, email: Option<&str>, lines: &[Json], known_name: &str) -> Result<Json, AnyErr> {
+    let variants: Vec<Uuid> = lines.iter().filter_map(|l| l["variantId"].as_str().and_then(|v| v.parse().ok())).collect();
+    let products: Vec<(Uuid, Uuid)> = if variants.is_empty() {
+        vec![]
+    } else {
+        tx.query("select id, product_id from variant where id = any($1)", &[&variants]).await?.iter().map(|r| (r.get(0), r.get(1))).collect()
+    };
+    let ids: Vec<Uuid> = products.iter().map(|(_, p)| *p).collect();
+    let email = email.map(|e| e.trim().to_lowercase()).filter(|e| !e.is_empty());
+    let mut done: Vec<(Uuid, i32)> = vec![];
+    if !ids.is_empty() {
+        for r in tx
+            .query(
+                "select product_id, rating from review where product_id = any($1) and (customer_id = $2 or ($3::text is not null and lower(reviewer_email) = $3))",
+                &[&ids, &me, &email],
+            )
+            .await?
+        {
+            let p: Option<Uuid> = r.get(0);
+            if let Some(p) = p.filter(|p| !done.iter().any(|(d, _)| d == p)) {
+                done.push((p, r.get(1)));
+            }
+        }
+    }
+    let mut items = vec![];
+    for l in lines {
+        let Some(product) = l["variantId"].as_str().and_then(|v| v.parse::<Uuid>().ok()).and_then(|v| products.iter().find(|(x, _)| *x == v).map(|(_, p)| *p)) else { continue };
+        let rating = done.iter().find(|(p, _)| *p == product).map(|(_, r)| *r);
+        // An archived product has no page to show a review on: no button.
+        if l["productHandle"].as_str().is_none_or(str::is_empty) && rating.is_none() {
+            continue;
+        }
+        items.push(json!({ "lineId": l["id"], "productId": product.to_string(), "reviewed": rating }));
+    }
+    Ok(json!({ "items": items, "maxPhotos": 5, "knownName": known_name }))
 }
 
 fn iso(d: DateTime<Utc>) -> String {
@@ -950,9 +1055,17 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
         return Ok(Err("account-order:balance"));
     }
     // The Reviews app's "Leave a review" (`orderReviews`: a delivered order not cancelled).
-    if store.installed.iter().any(|a| a == "reviews") && status != "cancelled" && shipment == "delivered" {
-        return Ok(Err("account-order:reviews"));
-    }
+    let reviews = if store.installed.iter().any(|a| a == "reviews") && status != "cancelled" && shipment == "delivered" {
+        // The sheet's words are English here; Hindi ones are React's (`accountReviewWords`).
+        if store.locale == Some("hi") {
+            return Ok(Err("account-order:reviews-hindi"));
+        }
+        let email = me.email.clone().or_else(|| order["email"].as_str().map(str::to_string));
+        let known = me.name.clone().or_else(|| order["address"]["name"].as_str().map(str::to_string)).unwrap_or_default();
+        order_reviews(tx, me.id, email.as_deref(), order["lines"].as_array().map(Vec::as_slice).unwrap_or(&[]), &known).await?
+    } else {
+        Json::Null
+    };
     // Links installed apps add (`getRegistries().orderLinks`), as the thank-you page checks them.
     if store.installed.iter().any(|a| a == "affiliates") && super::super::thank_you::load::affiliate_invites_on(tx).await? {
         return Ok(Err("account-order:order-links"));
@@ -1040,6 +1153,7 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
         },
         "selfService": null,
         "loyalty": { "account": points_nav },
+        "reviews": reviews,
     });
     if let Some(why) = hand_back(&input) {
         return Ok(Err(why));
@@ -1146,7 +1260,7 @@ mod tests {
     fn show_all_updates_script() {
         let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
         for c in &cases {
-            let js = script(c);
+            let js = tracking_script(c);
             if c["name"] == "tracking-seven-scans" {
                 let js = js.expect("seven scans get the toggle");
                 assert!(js.contains("Show all updates (7)") && js.contains("Left New Delhi") && js.contains("Picked up"));
@@ -1175,6 +1289,18 @@ mod tests {
             }
             assert_eq!(preloads(c), want_preloads, "{name}");
         }
+    }
+
+    #[test]
+    fn review_sheet_script() {
+        let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
+        let find = |n: &str| cases.iter().find(|c| c["name"] == n).unwrap();
+        let js = script(find("reviews-mixed")).expect("a review to leave");
+        // Only the item still to review, with what the sheet shows; nothing for the reviewed one.
+        assert!(js.contains("\"productId\":\"p1\"") && !js.contains("\"p2\""), "{js}");
+        assert!(js.contains("\"name\":\"Asha Rao\"") && js.contains("/theme-actions/review-leave"));
+        assert!(!js.contains("__DATA__"));
+        assert_eq!(script(find("reviews-all-done")), None);
     }
 
     #[test]
@@ -1255,7 +1381,7 @@ mod tests {
                     addresses_count: 0,
                     orders: vec![],
                 };
-                let bits = StoreBits { preferences: &prefs, installed: &installed };
+                let bits = StoreBits { preferences: &prefs, installed: &installed, locale: None };
                 let number = o["number"].as_i64().unwrap();
                 let query = o["query"].as_str().unwrap_or("");
                 let got = load(&tx, &secret, Some(&me), number, query, &bits, &theme).await.unwrap();

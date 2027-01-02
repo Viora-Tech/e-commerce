@@ -9,7 +9,7 @@
  * the store's checkout methods (for the payment label), `orderReturnState` (its policy switches,
  * the return window and the returns so far), `orderAftercare` (warranty cover; exchanges stay
  * off) and `shopperOrderActions`. Rust reads the same inputs from the database and must write the
- * same bytes. The parts Rust hands back (balance due, reviews, requests, the self-service forms)
+ * same bytes. The parts Rust hands back (balance due, requests, the self-service forms)
  * are throwing stubs here: no case reaches them. Document links come from the
  * case (`links`, through the `getRegistries` stub).
  *
@@ -34,6 +34,7 @@ type Case = {
   timeZone: string
   order: Json
   methods: { id: string; label: string }[]
+  reviews?: { items: { lineId: string; productId: string; reviewed: number | null }[]; maxPhotos: number; knownName: string }
   returns: {
     policy: { enabled: boolean; exchanges: boolean; warranty: { enabled: boolean } }
     eligibility: { open: boolean; why: string; closesAt: string | null; daysLeft: number | null }
@@ -495,6 +496,35 @@ cases.push({
   }),
   returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
   aftercare: null,
+})
+
+// "Leave a review" (the Reviews app): a button under an item not reviewed yet, the stars under
+// one already reviewed, nothing under an item it does not offer (`orderReviews`).
+const reviewBase = cases.find((c) => c.name === 'delivered-return-open')!
+cases.push({
+  ...reviewBase,
+  name: 'reviews-mixed',
+  order: order({
+    shipment: 'delivered',
+    fulfillmentStatus: 'delivered',
+    subtotalPaise: 649700,
+    totalPaise: 649700,
+    lines: [line(1), line(2, { variantTitle: 'Black / Large' }), line(3, { imageUrl: null })],
+  }),
+  reviews: {
+    items: [
+      { lineId: 'l1', productId: 'p1', reviewed: null },
+      { lineId: 'l2', productId: 'p2', reviewed: 4 },
+    ],
+    maxPhotos: 5,
+    knownName: 'Asha Rao',
+  },
+})
+cases.push({
+  ...reviewBase,
+  name: 'reviews-all-done',
+  order: order({ shipment: 'delivered', fulfillmentStatus: 'delivered', lines: [line(1)] }),
+  reviews: { items: [{ lineId: 'l1', productId: 'p1', reviewed: 1 }], maxPhotos: 5, knownName: '' },
 })
 
 const g = globalThis as { __acct?: Case; __links?: { label: string; url: string }[] }

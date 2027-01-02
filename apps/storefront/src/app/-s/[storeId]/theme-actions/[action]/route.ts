@@ -2,6 +2,7 @@ import type { NewsletterState } from '@commerce/blocks/puck'
 import { resolveThemeVariantId, revokeCustomerSession } from '@commerce/core'
 import { revalidatePath } from 'next/cache'
 import { ACCOUNT_FORM_ACTIONS, accountFormAction } from '@/lib/account-form-actions'
+import { leaveReviewAction } from '@/lib/account-review-actions'
 import { openBuyNow } from '@/lib/buy-now'
 import { addLineAction, cartCountAction, setQuantityAction } from '@/lib/cart-actions'
 import { requestCartWords } from '@/lib/cart-refusal'
@@ -228,6 +229,15 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     const me = await currentCustomer(storeId)
     const to = me ? await reorderToCart(storeId, me.id, number) : '/account/login'
     return new Response(null, { status: 303, headers: { location: to } })
+  }
+  // "Leave a review" on an account order page the Rust storefront draws: React's sheet calls a
+  // server action (`leaveReviewAction`), which a plain script cannot. The same action for the
+  // session's shopper (it checks the order, the product and the app again); its answer as JSON.
+  if (action === 'review-leave') {
+    if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+    const form = await req.formData().catch(() => null)
+    if (!form) return Response.json({ ok: false, error: 'generic' })
+    return Response.json(await leaveReviewAction(form))
   }
   if (action === 'contact') {
     const form = await req.formData().catch(() => null)

@@ -1,8 +1,7 @@
-// Parts Rust hands back (balance due, reviews, requests, self-service forms): never drawn here.
+// Parts Rust hands back (balance due, requests, self-service forms): never drawn here.
 export default function Never(): never {
   throw new Error('drawn only on pages Rust hands back')
 }
-export const orderReviews = async () => null
 export const balanceView = () => null
 export const storePreorderPolicy = async () => null
 export const MARKET_HEADERS = { locale: 'x-market-locale' }
@@ -12,3 +11,5 @@ export const signOutAction = async () => {}
 export const saveAddressAction = async () => ({ ok: true })
 export const deleteAddressAction = async () => {}
 export const defaultAddressAction = async () => {}
+// The review sheet's server action: the sheet stays closed, nothing posts.
+export const leaveReviewAction = async () => ({ ok: false, error: 'generic' })

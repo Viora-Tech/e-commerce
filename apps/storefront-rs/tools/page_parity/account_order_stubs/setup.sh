@@ -25,7 +25,7 @@ awk '/^export function gstRowsToShow/,/^}$/' "$repo/packages/core/src/tax/gst.ts
 awk '/^export function returnTimeline/,/^}$/' "$repo/packages/core/src/returns/policy.ts" | sed 's/(r: ReturnTimes): TimelineStep\[\]/(r: any): { key: string; at: Date | string | null; done: boolean }[]/; s/: TimelineStep = /: { key: string; at: Date | string | null; done: boolean } = /' > "$dir/stubs/returns-timeline.ts"
 grep -q "export function returnTimeline" "$dir/stubs/returns-timeline.ts" || { echo "returnTimeline not found"; exit 1; }
 # Client parts only on pages Rust hands back: swapped for a throwing stub.
-for f in components/account/self-service-action.tsx components/account/order-line-review.tsx \
+for f in components/account/self-service-action.tsx \
   components/account/requests-card.tsx components/checkout/balance-due.tsx; do
   cp "$here/never.tsx" "$dir/sf/$f"
 done
@@ -65,7 +65,13 @@ cat > "$dir/tsconfig.json" <<JSON
       "@/lib/db": ["./stubs/db.ts"],
       "@/lib/store-context": ["./stubs/store-context.ts"],
       "@/lib/account": ["./stubs/account.ts"],
-      "@/lib/account-reviews": ["./stubs/never.tsx"],
+      "@/lib/account-reviews": ["./stubs/account-reviews.ts"],
+      "@/lib/account-review-actions": ["./stubs/never.tsx"],
+      "@commerce/ui/lib/utils": ["$nm/@commerce/ui/src/lib/utils.ts"],
+      "@commerce/ui/shadcn/dialog": ["./stubs/closed-dialog.tsx"],
+      "@commerce/ui/shadcn/input": ["./stubs/closed-dialog.tsx"],
+      "@commerce/ui/shadcn/textarea": ["./stubs/closed-dialog.tsx"],
+      "@commerce/ui/shadcn/radio-group": ["./stubs/closed-dialog.tsx"],
       "@/lib/order-aftercare": ["./stubs/order-aftercare.ts"],
       "@/lib/payments": ["./stubs/payments.ts"],
       "@/lib/preorder": ["./stubs/never.tsx"],
