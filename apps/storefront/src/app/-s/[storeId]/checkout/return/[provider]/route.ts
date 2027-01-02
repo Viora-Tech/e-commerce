@@ -8,7 +8,7 @@ import {
 import { order, payment } from '@commerce/db'
 import { logger } from '@commerce/observability/logging'
 import { eq } from 'drizzle-orm'
-import type { NextRequest } from 'next/server'
+import { after, type NextRequest, type NextResponse } from 'next/server'
 import { nudgeOutbox } from '@/lib/outbox'
 import { storeStartedPaymentProviders } from '@/lib/payments'
 import { clientIp, rateLimited } from '@/lib/rate-limit'
@@ -16,6 +16,7 @@ import { redirectTo } from '@/lib/redirect'
 import { withEvlog } from '@/lib/request-log'
 import { BACK_QUERY, WAIT_QUERY } from '@/lib/returned-payment'
 import { inStore } from '@/lib/store-context'
+import { routesShadowOn, shadowReturn } from '@/lib/storefront-rs/routes-shadow'
 
 type Params = { params: Promise<{ storeId: string; provider: string }> }
 
@@ -25,11 +26,16 @@ const RETURN_IP_RULE = { limit: 30, windowMs: 60_000 }
 /** Bigger posts are not a gateway's return. */
 const MAX_BODY_CHARS = 64_000
 
-/** The gateway's fields: the query string, then a form or JSON body over it. */
-async function returnFields(request: NextRequest): Promise<Record<string, string>> {
+/**
+ * The gateway's fields: the query string, then a form or JSON body over it. `raw` is the body as
+ * read (cut to its cap), kept for the Rust shadow compare (step 9), which reads it the same way.
+ */
+async function returnFields(
+  request: NextRequest,
+): Promise<{ fields: Record<string, string>; raw: string }> {
   const out: Record<string, string> = {}
   for (const [k, v] of request.nextUrl.searchParams) out[k] = v
-  if (request.method !== 'POST') return out
+  if (request.method !== 'POST') return { fields: out, raw: '' }
   const raw = (await request.text().catch(() => '')).slice(0, MAX_BODY_CHARS)
   const type = request.headers.get('content-type') ?? ''
   if (type.includes('application/json')) {
@@ -43,10 +49,10 @@ async function returnFields(request: NextRequest): Promise<Record<string, string
     } catch {
       // Not JSON after all: nothing more to read.
     }
-    return out
+    return { fields: out, raw }
   }
   for (const [k, v] of new URLSearchParams(raw)) out[k] = v
-  return out
+  return { fields: out, raw }
 }
 
 /**
@@ -61,7 +67,30 @@ async function handleReturn(request: NextRequest, { params }: Params) {
   const { storeId, provider: providerId } = await params
   const limit = await rateLimited('payment-return:ip', clientIp(request.headers), RETURN_IP_RULE)
   if (!limit.ok) return redirectTo('/', 303)
-  const fields = await returnFields(request)
+  const { fields, raw } = await returnFields(request)
+  let confirmFailed = false
+  // Step 9 shadow (off unless STOREFRONT_RS_CHECKOUT_ROUTES_SHADOW=1): after the shopper has this
+  // answer, Rust's plan is asked for the same return and the two redirects compared. Changes nothing.
+  const answer = (res: NextResponse): NextResponse => {
+    if (routesShadowOn()) {
+      const location = res.headers.get('location')
+      after(() =>
+        shadowReturn(
+          storeId,
+          request.headers,
+          {
+            provider: providerId,
+            method: request.method,
+            query: request.nextUrl.search,
+            contentType: request.headers.get('content-type') ?? '',
+            body: raw,
+          },
+          { location, confirmFailed },
+        ),
+      )
+    }
+    return res
+  }
 
   const outcome = await inStore(storeId, async (tx) => {
     const providers = await storeStartedPaymentProviders(tx, storeId)
@@ -81,6 +110,7 @@ async function handleReturn(request: NextRequest, { params }: Params) {
     ).catch((err: unknown) => {
       // The gateway's status API is down: the webhook or the unpaid-order check records it later.
       logger.warn('payment return could not be confirmed', { storeId, providerId, error: err })
+      confirmFailed = true
       return null
     })
     // Read after the capture: a paid checkout draft has just become a numbered order.
@@ -101,18 +131,20 @@ async function handleReturn(request: NextRequest, { params }: Params) {
       : null
   })
 
-  if (!outcome) return redirectTo('/', 303)
+  if (!outcome) return answer(redirectTo('/', 303))
   if (outcome.captured) await nudgeOutbox(storeId)
   const { order: o } = outcome
   if (!outcome.verified) {
     const page = `/checkout/thank-you/${o.number < 0 ? `D${-o.number}` : o.number}`
-    return redirectTo(outcome.paid ? page : `${page}?${BACK_QUERY}=1`, 303)
+    return answer(redirectTo(outcome.paid ? page : `${page}?${BACK_QUERY}=1`, 303))
   }
   // The proxy moves `?t=` into the order page's cookie before the page renders.
   const token = orderViewToken(o.id, settingsSecret())
-  if (!outcome.paid && !outcome.waiting) return redirectTo(checkoutBackPath(o.number, token), 303)
+  if (!outcome.paid && !outcome.waiting) {
+    return answer(redirectTo(checkoutBackPath(o.number, token), 303))
+  }
   const page = thankYouPath(o.number, token)
-  return redirectTo(outcome.paid ? page : `${page}&${WAIT_QUERY}=1`, 303)
+  return answer(redirectTo(outcome.paid ? page : `${page}&${WAIT_QUERY}=1`, 303))
 }
 
 export const GET = withEvlog(handleReturn)

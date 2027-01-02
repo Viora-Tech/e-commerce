@@ -31,8 +31,9 @@ pub const FACTORIES: [Factory; 6] = [
     Factory { id: "velocity", plugin: "velocity", credentials_from: None, webhook_id: None },
 ];
 
-/// What a webhook needs from a validated config.
-#[derive(Debug, Clone, PartialEq)]
+/// What a webhook needs from a validated config. `Debug` names the gateway only: the keys
+/// never reach a log line, even by a stray `{:?}`.
+#[derive(Clone, PartialEq)]
 pub enum Keys {
     /// `key_secret` checks the browser handler's signature (`confirm`); None when connected by
     /// OAuth (then TS asks Razorpay instead). Never logged or returned.
@@ -40,7 +41,20 @@ pub enum Keys {
     Cashfree { secret_key: String },
     Decentro { webhook_secret: Option<String>, consumer_urn: String },
     Snapmint { merchant_token: String, merchant_key: String },
-    Velocity { webhook_secret: String },
+    /// `api_secret` keys our own signed `state` on the shopper's return (`readVelocityState`).
+    Velocity { webhook_secret: String, api_secret: String },
+}
+
+impl std::fmt::Debug for Keys {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Keys::Razorpay { .. } => "Keys::Razorpay(..)",
+            Keys::Cashfree { .. } => "Keys::Cashfree(..)",
+            Keys::Decentro { .. } => "Keys::Decentro(..)",
+            Keys::Snapmint { .. } => "Keys::Snapmint(..)",
+            Keys::Velocity { .. } => "Keys::Velocity(..)",
+        })
+    }
 }
 
 pub struct Provider {
@@ -109,7 +123,7 @@ fn validate(id: &str, cfg: &HashMap<String, String>) -> Option<Keys> {
                     return None;
                 }
             }
-            Some(Keys::Velocity { webhook_secret: f("webhookSecret")?.into() })
+            Some(Keys::Velocity { webhook_secret: f("webhookSecret")?.into(), api_secret: f("apiSecret")?.into() })
         }
         _ => None,
     }

@@ -5,7 +5,7 @@ import {
   storefrontOriginFor,
   verifyRecoveryToken,
 } from '@commerce/core'
-import { type NextRequest, NextResponse } from 'next/server'
+import { after, type NextRequest, NextResponse } from 'next/server'
 import { writeBuyNowCartId } from '@/lib/buy-now-cookie'
 import { CART_COOKIE, readCartId } from '@/lib/cart-cookie'
 import { checkoutHandoffTarget } from '@/lib/checkout-handoff'
@@ -13,6 +13,7 @@ import { MARKET_HEADERS } from '@/lib/markets'
 import { redirectTo } from '@/lib/redirect'
 import { withEvlog } from '@/lib/request-log'
 import { inStore } from '@/lib/store-context'
+import { type RecoverGo, routesShadowOn, shadowRecover } from '@/lib/storefront-rs/routes-shadow'
 
 type Params = { params: Promise<{ storeId: string; token: string }> }
 
@@ -29,15 +30,24 @@ const CART_MAX_AGE = 60 * 60 * 24 * 30
  */
 export const GET = withEvlog(async (request: NextRequest, { params }: Params) => {
   const { storeId, token } = await params
+  // Step 9 shadow (off unless STOREFRONT_RS_CHECKOUT_ROUTES_SHADOW=1): after the shopper has this
+  // answer, Rust's plan for the same link is asked and the two choices compared. Changes nothing.
+  const answer = (res: NextResponse, go: RecoverGo, cartId: string | null): NextResponse => {
+    if (routesShadowOn())
+      after(() => shadowRecover(storeId, request.headers, token, { go, cartId }))
+    return res
+  }
   const verified = verifyRecoveryToken(token, settingsSecret())
-  if (!verified.ok) return redirectTo('/')
+  if (!verified.ok) return answer(redirectTo('/'), 'home', null)
 
   const own = await readCartId()
   const { recovered, ownCart } = await inStore(storeId, async (tx) => ({
     recovered: await getCart({ storeId, tx }, verified.cartId),
     ownCart: own && own !== verified.cartId ? await getCart({ storeId, tx }, own) : null,
   }))
-  if (recovered?.status !== 'open' || recovered.lines.length === 0) return redirectTo('/')
+  if (recovered?.status !== 'open' || recovered.lines.length === 0) {
+    return answer(redirectTo('/'), 'home', null)
+  }
 
   if (ownCart?.status === 'open' && ownCart.lines.length > 0) {
     const env = loadEnv(process.env)
@@ -65,7 +75,11 @@ export const GET = withEvlog(async (request: NextRequest, { params }: Params) =>
       secret: settingsSecret(),
       buyNow: true,
     })
-    return target.startsWith('http') ? NextResponse.redirect(target, 307) : redirectTo(target)
+    return answer(
+      target.startsWith('http') ? NextResponse.redirect(target, 307) : redirectTo(target),
+      'buy-now',
+      verified.cartId,
+    )
   }
 
   const response = redirectTo('/checkout')
@@ -75,5 +89,5 @@ export const GET = withEvlog(async (request: NextRequest, { params }: Params) =>
     path: '/',
     maxAge: CART_MAX_AGE,
   })
-  return response
+  return answer(response, 'checkout', verified.cartId)
 })
