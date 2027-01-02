@@ -34,6 +34,23 @@ describe('pageRows', () => {
     ])
   })
 
+  it('keeps a signed-in page out of the HTML row', () => {
+    const rows = pageRows({
+      plan: {
+        same: false,
+        differs: [{ field: 'methods', ts: '[]', rs: '[{"id":"cod"}]' }],
+        html: { same: false, at: 9, ts: '<p>Asha Verma', rs: '<p>98123 45670' },
+      },
+      fallback: null,
+      private: true,
+    })
+    expect(rows).toEqual([
+      ['page-plan', 'differs'],
+      ['page-plan:methods', 'ts=[] rs=[{"id":"cod"}]'],
+      ['page-plan:html', 'at=9 ts=* rs=*'],
+    ])
+  })
+
   it('keeps each side short', () => {
     const long = 'x'.repeat(500)
     const rows = pageRows({

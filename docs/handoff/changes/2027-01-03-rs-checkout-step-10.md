@@ -184,3 +184,87 @@ Not verified:
 - The 64 KB action body cap: raise it for `checkout/page-plan`, or send less, if `status-413`
   shows up.
 - A DB parity test for `checkout/page-plan`, like `tools/actions_parity/pay.parity.test.ts`.
+
+## Step 10b: EMI offers and signed-in shoppers (branch `agent-step10b`)
+
+The two most common Waimers hand-backs, `emi-offers` and `signed-in`, are now drawn by Rust.
+The switch is unchanged: `STOREFRONT_RS_CHECKOUT_PAGE_SHADOW`, off.
+
+What Rust draws now:
+- **The EMI app's plans line** (`emiOffers`). `checkout_page/offers.rs` reads the
+  `EmiOffersConfig` into the product page's `Emi`. The payment step then shows `emi::line`
+  under the ways to pay. It shows only when one of them is an EMI way to pay (Razorpay,
+  Cashfree, Snapmint or Velocity) and is not blocked, and cards do not cover the order. The
+  summary's monthly amount is `emi::cheapest_monthly` (`emiOfferFor(...).monthlyPaise`). If
+  the config has a shape Rust is unsure of, it hands back `checkout-page:emi-shape`.
+- **A signed-in shopper's first paint** (`checkout_page/signed_in.rs`):
+  - The form is filled from the account and the first saved address (`prefillCheckout`). It
+    is checked as `checkoutFieldErrors` checks it, with the PIN code prefix → state table
+    ported.
+  - The page opens on the first step that is not done. A link's `?step=` wins when the steps
+    before it are done (`resolveStep`). Shipping is never done at first paint.
+  - Drawn with it: the done steps in the stepper, "Back to …", the review rows, and the contact
+    panel ("Signed in as …", phone, email, opt-ins).
+  - Saved addresses show as cards with "Add new address". With none, the prefilled fields show
+    with "Save this address as".
+  - Also drawn: "Dates shown are for …" and the Continue buttons.
+  - Lenders show once the phone is a 10-digit Indian mobile. They are marked
+    `blocked: "amount"` outside Snapmint's limits or the method's own limits, as
+    `useLenderVisibility` does before any lender answers.
+- **The phone picker** is a `lazy` component in a Suspense boundary. Next's stream
+  (`renderToReadableStream`, default progressive chunk size) *outlines* it even when it is
+  loaded:
+  - In place: `<!--$?--><template id="B:0"></template><input … aria-busy>`.
+  - After the page: the picker in `<div hidden id="S:0">…</div>`, with React's swap scripts.
+  - Rust draws the fallback in `main_html` and the segment in `checkout_page::segments`. The
+    parity test splits React's stream the same way; React's scripts are not compared.
+
+Hand-backs added: `checkout-page:payment-step` (signed in and opening on Payment: the pay
+button, agreement and pay note are not drawn yet), `checkout-page:phone` (a saved number that
+is not empty or ten digits, as the picker would format it), `checkout-page:emi-shape`. A
+signed-in account or address in an unexpected shape is `checkout-page:shape`.
+`checkout-page:signed-in` and `checkout-page:emi-offers` are gone.
+
+Privacy:
+- Next now sends a signed-in shopper's props, with their account and saved addresses, in the
+  same signed `askRustAction` call. It also sends the page's `step`. Nothing logs the body.
+- On a signed-in page, Rust cuts the HTML snippets in its answer down to tag and attribute
+  names (`page_plan::masked`).
+- Next's row drops them anyway: `pageRows({ private: true })` writes `page-plan:html` as
+  `at=N ts=* rs=*`, the same as place-shadow's `PRIVATE_FIELDS`.
+- The `methods` and `discount` rows are unchanged. They hold no shopper details.
+- `BORROWED` now also names `emiOffers`, `customer` and `addresses`.
+
+Parity cases: 19. These are the first 7, unchanged, plus 12 new ones:
+- 5 EMI cases: Razorpay estimate with No Cost months; several providers with their own terms;
+  Velocity only with Cashfree; below the minimum; COD-only, which shows the summary line but
+  no plans line.
+- 7 signed-in cases: no address with order sharing; no phone with split name; phone only with
+  a default address; many addresses with lenders, one blocked by amount; a saved address with
+  a short PIN code and no city; `?step=address`; `/checkout/now` with `?step=delivery&pay=snapmint` and COD
+  blocked for the PIN code.
+
+The generator now renders with `renderToReadableStream`. It writes the India flag into
+`assets.json` (`phoneFlag`) and uses the real `EmiOffersBlock` and phone picker (the
+`never.tsx` stub is gone).
+
+Tests (10b):
+- `cargo test checkout`: 96 passed. This includes all 19 parity cases,
+  `hands_back_a_signed_in_shopper_sent_to_payment`, `keeps_the_shopper_out_of_a_signed_in_row`
+  and the unit tests in `offers.rs` and `signed_in.rs`.
+- Full crate: `test result: ok. 545 passed; 0 failed; 6 ignored`.
+- TS: `tsc --noEmit` on apps/storefront is clean. `checkout-page-compare.test.ts` passes 6 of 6.
+
+Not verified (10b):
+- React numbers the boundary `B:0`/`S:0` only when it is the first out-of-order boundary on
+  the page. Next's layout (a `loading.tsx`, other Suspense parts) may shift the number; the
+  parity cases render `CheckoutForm` alone. Any such difference would show up in the shadow
+  log only as a segment mismatch. Next's final HTML is not compared at all: Rust compares
+  against its own drawing from Next's props.
+- Phone shapes other than empty and ten digits (a leading 0, 91 or +) hand back rather than
+  being checked against `react-phone-number-input`.
+- No DB run, no dev server, no live page.
+
+Still handed back: the payment step for signed-in shoppers, `returned`, `phone-code`, store
+credit, deposits, abroad and market prices, sign-in options beyond the defaults, and a guest
+with addresses.

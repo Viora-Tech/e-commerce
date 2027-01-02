@@ -1,7 +1,13 @@
-//! `POST checkout/page-plan` `{path, marketPricing, props}`: the checkout form page in shadow
-//! (Rust checkout step 10, `STOREFRONT_RS_CHECKOUT_PAGE_SHADOW` in Next). Next still serves the
-//! page; after it has answered, it sends the props it gave `CheckoutForm` here, and whether the
-//! layout's market prices are on (they are not in the props; on, Rust hands back).
+//! `POST checkout/page-plan` `{path, step, marketPricing, props}`: the checkout form page in
+//! shadow (Rust checkout step 10, `STOREFRONT_RS_CHECKOUT_PAGE_SHADOW` in Next). Next still
+//! serves the page; after it has answered, it sends the props it gave `CheckoutForm` here, the
+//! page's `?step=` (a signed-in shopper may open on it), and whether the layout's market prices
+//! are on (they are not in the props; on, Rust hands back).
+//!
+//! A signed-in shopper's props carry their account and saved addresses (names, phones, emails,
+//! addresses). They come only over the signed internal call, are never logged, and never come
+//! back: on a signed-in page the HTML snippets are cut down to tag and attribute names
+//! (`masked`).
 //!
 //! Rust then
 //! - hands back (501 + `x-rs-fallback: checkout-page:<why>`) what it does not draw
@@ -32,7 +38,8 @@ use axum::response::Response;
 use serde_json::{json, Value};
 
 /// The props this plan takes from Next as they are.
-pub const BORROWED: [&str; 8] = ["cart", "settings", "look", "policies", "signIn", "text", "methodRules", "emiMinPaise"];
+pub const BORROWED: [&str; 11] =
+    ["cart", "settings", "look", "policies", "signIn", "text", "methodRules", "emiMinPaise", "emiOffers", "customer", "addresses"];
 
 /// A cut of the two drawings around where they part, for the shadow row.
 const SNIPPET: usize = 120;
@@ -71,9 +78,29 @@ fn cut(s: &str, from: usize, to: usize) -> &str {
     &s[a..b.max(a)]
 }
 
+/// A piece of a signed-in page with nothing of the shopper left: each tag as its name and its
+/// attribute names (`<input type id value>`), text and attribute values dropped, a tag cut at
+/// either end left out.
+fn masked(s: &str) -> String {
+    static TAG: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    static ATTR: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let tag = TAG.get_or_init(|| regex::Regex::new(r"<(/?[A-Za-z][A-Za-z0-9-]*)([^<>]*)>").unwrap());
+    let attr = ATTR.get_or_init(|| regex::Regex::new(r#"\s([A-Za-z][A-Za-z0-9:-]*)(?:="[^"]*")?"#).unwrap());
+    tag.captures_iter(s)
+        .map(|c| {
+            let names: Vec<&str> = attr.captures_iter(&c[2]).map(|a| a.get(1).unwrap().as_str()).collect();
+            if names.is_empty() {
+                format!("<{}>", &c[1])
+            } else {
+                format!("<{} {}>", &c[1], names.join(" "))
+            }
+        })
+        .collect()
+}
+
 /// The compare, pure: Next's props against Rust's own reads (None = Rust has no read of it here).
-pub fn compare(props: &Value, path: &str, rust_methods: Option<&Value>, rust_discount: Option<&Value>) -> Result<Value, &'static str> {
-    if let Some(why) = checkout_page::hand_back(props, path) {
+pub fn compare(props: &Value, path: &str, step: Option<&str>, rust_methods: Option<&Value>, rust_discount: Option<&Value>) -> Result<Value, &'static str> {
+    if let Some(why) = checkout_page::hand_back(props, path, step) {
         return Err(why);
     }
     let Some(branding) = branding_of(props.pointer("/look/branding")) else { return Err("checkout-page:branding") };
@@ -90,12 +117,15 @@ pub fn compare(props: &Value, path: &str, rust_methods: Option<&Value>, rust_dis
         }
         ours[field] = rs.clone();
     }
-    let next_html = checkout_page::main_html(props, path, &style);
+    let next_html = checkout_page::main_html(props, path, step, &style);
     // Rust's own reads may move the page out of what it draws (a way to pay abroad, say).
-    let rust_html = match checkout_page::hand_back(&ours, path) {
-        None => checkout_page::main_html(&ours, path, &style),
+    let rust_html = match checkout_page::hand_back(&ours, path, step) {
+        None => checkout_page::main_html(&ours, path, step, &style),
         Some(why) => format!("hand-back {why}"),
     };
+    let private = props.get("customer").is_some_and(|c| !c.is_null() && c != &Value::Bool(false));
+    // A hand-back reason is one of ours, never the shopper's: it stays readable.
+    let show = |s: &str| if private && !s.starts_with("hand-back ") { masked(s) } else { s.to_string() };
     let html = if next_html == rust_html {
         json!({ "same": true })
     } else {
@@ -104,8 +134,8 @@ pub fn compare(props: &Value, path: &str, rust_methods: Option<&Value>, rust_dis
         json!({
             "same": false,
             "at": at,
-            "ts": cut(&next_html, from, at + SNIPPET / 2),
-            "rs": cut(&rust_html, from, at + SNIPPET / 2),
+            "ts": show(cut(&next_html, from, at + SNIPPET / 2)),
+            "rs": show(cut(&rust_html, from, at + SNIPPET / 2)),
         })
     };
     let same = differs.is_empty() && html["same"] == true;
@@ -123,13 +153,14 @@ pub fn compare(props: &Value, path: &str, rust_methods: Option<&Value>, rust_dis
 pub(super) async fn route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(fallback("body not an object")) };
     let path = input.get("path").and_then(Value::as_str).unwrap_or("");
+    let step = input.get("step").and_then(Value::as_str);
     let props = input.get("props").cloned().unwrap_or(Value::Null);
     // Hand back before any read: nothing is read for a page Rust does not draw. The layout's
     // market prices are not in the props: Next says whether they are on.
     if input.get("marketPricing") != Some(&Value::Bool(false)) {
         return Ok(fallback("checkout-page:market-pricing"));
     }
-    if let Some(why) = checkout_page::hand_back(&props, path) {
+    if let Some(why) = checkout_page::hand_back(&props, path, step) {
         return Ok(fallback(why));
     }
     let marker = cookie(&ctx.headers, "wc_staff_as") == Some("1");
@@ -141,7 +172,7 @@ pub(super) async fn route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     let reads = read(&tx, ctx, marker, token.as_deref(), cart, &secret).await;
     tx.rollback().await;
     let (rust_methods, rust_discount) = reads?;
-    Ok(match compare(&props, path, rust_methods.as_ref(), rust_discount.as_ref()) {
+    Ok(match compare(&props, path, step, rust_methods.as_ref(), rust_discount.as_ref()) {
         Ok(v) => json_res(StatusCode::OK, &v),
         Err(why) => fallback(why),
     })
@@ -186,7 +217,7 @@ mod tests {
     #[test]
     fn same_when_the_reads_agree() {
         let (p, path) = case("guest-razorpay-cod");
-        let v = compare(&p, &path, Some(&p["methods"]), Some(&p["discount"])).unwrap();
+        let v = compare(&p, &path, None, Some(&p["methods"]), Some(&p["discount"])).unwrap();
         assert_eq!(v["same"], true, "{v}");
         assert_eq!(v["read"], json!(["methods", "discount"]));
         // `1.0` and `1` are one amount.
@@ -194,7 +225,7 @@ mod tests {
         floats[0]["adjustment"] = json!({ "type": "percent", "value": -200.0 });
         let mut ints = p.clone();
         ints["methods"][0]["adjustment"] = json!({ "type": "percent", "value": -200 });
-        assert_eq!(compare(&ints, &path, Some(&floats), None).unwrap()["same"], true);
+        assert_eq!(compare(&ints, &path, None, Some(&floats), None).unwrap()["same"], true);
     }
 
     #[test]
@@ -202,28 +233,52 @@ mod tests {
         let (p, path) = case("guest-razorpay-cod");
         let mut methods = p["methods"].clone();
         methods.as_array_mut().unwrap().pop();
-        let v = compare(&p, &path, Some(&methods), None).unwrap();
+        let v = compare(&p, &path, None, Some(&methods), None).unwrap();
         assert_eq!(v["same"], false);
         assert_eq!(v["differs"][0]["field"], "methods");
         assert_eq!(v["html"]["same"], false);
         assert!(v["html"]["at"].as_u64().unwrap() > 0);
         // No read is not a difference.
-        assert_eq!(compare(&p, &path, None, None).unwrap()["same"], true);
+        assert_eq!(compare(&p, &path, None, None, None).unwrap()["same"], true);
     }
 
     #[test]
     fn hands_back_before_comparing() {
         let (mut p, path) = case("guest-razorpay-cod");
         p["customer"] = json!({ "id": "c" });
-        assert_eq!(compare(&p, &path, None, None), Err("checkout-page:signed-in"));
+        p["addresses"] = Value::Null;
+        assert_eq!(compare(&p, &path, None, None, None), Err("checkout-page:shape"));
         let (mut p, path) = case("guest-razorpay-cod");
         p["look"]["branding"] = json!("not an object");
-        assert_eq!(compare(&p, &path, None, None), Err("checkout-page:branding"));
+        assert_eq!(compare(&p, &path, None, None, None), Err("checkout-page:branding"));
         // A read that moves the page out of what Rust draws is a difference, not a crash.
         let (p, path) = case("guest-razorpay-cod");
         let abroad = json!([{ "id": "razorpay", "label": "Razorpay", "abroad": { "currency": "USD" } }]);
-        let v = compare(&p, &path, Some(&abroad), None).unwrap();
+        let v = compare(&p, &path, None, Some(&abroad), None).unwrap();
         assert_eq!(v["same"], false);
         assert!(v["html"]["rs"].as_str().unwrap().contains("hand-back"), "{v}");
+    }
+
+    #[test]
+    fn keeps_the_shopper_out_of_a_signed_in_row() {
+        let (p, path) = case("signed-in-many-addresses-lenders");
+        assert_eq!(compare(&p, &path, None, Some(&p["methods"]), None).unwrap()["same"], true);
+        // A read that changes the page: the parting is named by tags only.
+        let mut methods = p["methods"].clone();
+        methods.as_array_mut().unwrap().pop();
+        let v = compare(&p, &path, None, Some(&methods), None).unwrap();
+        assert_eq!(v["html"]["same"], false);
+        let text = v["html"].to_string();
+        for private in ["Asha", "Verma", "asha.v", "98123", "9812345670", "Rajpath", "Jaipur", "302001"] {
+            assert!(!text.contains(private), "{private} in {text}");
+        }
+        // The whole page masked keeps no shopper detail either.
+        let page = checkout_page::main_html(&p, &path, None, "");
+        let all = masked(&page);
+        assert!(all.contains("<input "), "{}", &all[..200.min(all.len())]);
+        for private in ["Asha", "asha.v", "98123", "Rajpath", "Jaipur", "302001"] {
+            assert!(page.contains(private) && !all.contains(private), "{private}");
+        }
+        assert_eq!(masked(r#"ut" id="x">Asha <b class="a">V</b><input value="9" readOnly=""/><sp"#), "<b class></b><input value readOnly>");
     }
 }

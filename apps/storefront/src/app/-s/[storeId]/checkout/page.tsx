@@ -55,13 +55,17 @@ import {
 
 type Params = {
   params: Promise<{ storeId: string }>
-  /** `pay`: the way to pay to open on, from the EMI sheet's "Buy with this plan" (`checkout-pay.ts`). */
-  searchParams: Promise<{ pay?: string | string[] }>
+  /**
+   * `pay`: the way to pay to open on, from the EMI sheet's "Buy with this plan" (`checkout-pay.ts`).
+   * `step`: the step the link asks for (`checkout-sections.ts`); only the shadow reads it here.
+   */
+  searchParams: Promise<{ pay?: string | string[]; step?: string | string[] }>
 }
 
 export default async function CheckoutPage({ params, searchParams }: Params) {
   const { storeId } = await params
-  const pay = parseCheckoutPay((await searchParams).pay)
+  const query = await searchParams
+  const pay = parseCheckoutPay(query.pay)
   // On the checkout origin the cart rides in the host-only checkout session; on the store origin it
   // rides in the cart cookie. With a branded checkout origin configured (D-01 phase B) and no
   // session yet, this is the store origin, so bounce through the hand-off rather than serve the
@@ -249,7 +253,9 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
   // Step 10 in shadow (off unless STOREFRONT_RS_CHECKOUT_PAGE_SHADOW=1): Rust draws the same page
   // from these props after the shopper has it; nothing here waits on it.
   if (checkoutPageShadowOn() && !isPrefetch(requestHeaders)) {
-    after(() => shadowCheckoutPage(storeId, requestHeaders, formProps))
+    // `useSearchParams().get('step')`: the first value.
+    const step = Array.isArray(query.step) ? query.step[0] : query.step
+    after(() => shadowCheckoutPage(storeId, requestHeaders, formProps, step ?? null))
   }
   return (
     <>

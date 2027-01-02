@@ -17,9 +17,10 @@ import { rustEnv } from './state'
  * path `page-plan`, reason `same`, `differs` (plus `page-plan:<read>` and `page-plan:html`
  * rows, checkout-page-compare.ts), or the hand-back reason.
  *
- * A signed-in shopper's page is a hand-back Rust does not draw, so their props (addresses,
- * contact) are never sent: the row is written here. Off, nothing is asked; every failure is
- * swallowed.
+ * A signed-in shopper's props hold their account and saved addresses (name, phone, email,
+ * address). They go to Rust only in this signed internal call and are never logged; Rust cuts
+ * its HTML snippets for such a page down to tag names, and the row drops them anyway
+ * (`pageRows` with `private`). Off, nothing is asked; every failure is swallowed.
  */
 
 const PLAN_TIMEOUT_MS = 3000
@@ -34,9 +35,9 @@ export async function shadowCheckoutPage(
   storeId: string,
   requestHeaders: Headers,
   props: { customer: unknown } & Record<string, unknown>,
+  step: string | null,
 ): Promise<void> {
   try {
-    if (props.customer) return await logRow('page-plan', 'checkout-page:signed-in')
     const { url } = rustEnv()
     const out = new Headers(requestHeaders)
     out.set('content-type', 'application/json')
@@ -53,7 +54,7 @@ export async function shadowCheckoutPage(
       action: 'checkout/page-plan',
       method: 'POST',
       body: new TextEncoder().encode(
-        JSON.stringify({ path, marketPricing: pricing !== null, props }),
+        JSON.stringify({ path, step, marketPricing: pricing !== null, props }),
       ).buffer as ArrayBuffer,
       headers: out,
     })
@@ -68,7 +69,9 @@ export async function shadowCheckoutPage(
       : result.response
         ? `status-${result.response.status}`
         : (result.reason ?? 'no answer')
-    for (const [row, reason] of pageRows({ plan, fallback })) await logRow(row, reason)
+    for (const [row, reason] of pageRows({ plan, fallback, private: !!props.customer })) {
+      await logRow(row, reason)
+    }
   } catch (err) {
     console.warn('[rust] page-plan shadow failed', err instanceof Error ? err.message : err)
   }

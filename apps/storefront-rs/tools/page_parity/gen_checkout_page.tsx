@@ -24,7 +24,9 @@
  */
 import { writeFileSync } from 'node:fs'
 import { defaultCheckoutSettings } from '@commerce/core/checkout-settings'
-import { renderToString } from 'react-dom/server'
+import type { ReactElement } from 'react'
+import { renderToReadableStream, renderToString } from 'react-dom/server'
+import flags from 'react-phone-number-input/flags'
 import CheckoutForm from '../../../storefront/src/components/checkout/checkout-form'
 import CheckoutIcon from '../../../storefront/src/components/checkout/checkout-icon'
 import { PAYMENT_LOGOS } from '../../../storefront/src/lib/payment-logos'
@@ -450,13 +452,224 @@ const cases: Case[] = [
   },
 ]
 
-const rendered = cases.map((c) => {
-  ;(globalThis as { CK_PATH?: string }).CK_PATH = c.path ?? '/checkout'
-  ;(globalThis as { CK_SEARCH?: string }).CK_SEARCH = c.search ?? ''
-  // biome-ignore lint/suspicious/noExplicitAny: the props are the page's, as JSON.
-  const html = renderToString(<CheckoutForm {...(c.props as any)} />)
-  return { name: c.name, path: c.path ?? '/checkout', search: c.search ?? '', props: c.props, html }
-})
+/*
+ * Step 10b: the EMI & pay later app's plans line in the payment step, and a signed-in shopper
+ * (their contact filled in, their saved addresses as cards). Every name, number and address
+ * below is made up.
+ */
+const guestBase = cases[0]?.props as Row
+
+/** The first case's props with some replaced. */
+function guest(over: Row): Row {
+  return { ...structuredClone(guestBase), ...over }
+}
+
+const display = {
+  noCostMonths: [3, 6],
+  offersText: 'Extra 5% off with HDFC cards',
+  securedBy: true,
+  showDownPayment: true,
+  cardKinds: { credit: true, debit: true },
+  laterAtPayment: false,
+}
+const placements = { productPage: true, cart: true, checkout: true, tiles: false, offersLine: true, securedBy: true }
+
+const customer = {
+  id: 'cu-1',
+  email: 'asha.v@example.in',
+  name: 'Asha Verma',
+  phone: '+919812345670',
+  acceptsMarketing: true,
+  acceptsWhatsapp: false,
+  acceptsSms: false,
+}
+
+function address(over: Row): Row {
+  return {
+    id: 'a-1',
+    name: 'Asha Verma',
+    line1: '14 Rajpath Colony',
+    line2: 'C-Scheme',
+    city: 'Jaipur',
+    stateCode: 'RJ',
+    pincode: '302001',
+    phone: '9812345670',
+    label: 'home',
+    isDefault: true,
+    isDefaultBilling: false,
+    businessName: null,
+    gstin: null,
+    ...over,
+  }
+}
+
+cases.push(
+  {
+    name: 'emi-razorpay-estimate-no-cost',
+    props: guest({
+      emiOffers: {
+        minPricePaise: 100000,
+        providers: [{ id: 'razorpay', razorpayKeyId: 'rzp_live_Abc123Def456', banks: null, minPaise: 300000 }],
+        display,
+        placements,
+      },
+    }),
+  },
+  {
+    name: 'emi-several-offers-own-terms',
+    props: guest({
+      methods: [
+        { ...razorpay, methods: ['upi', 'card', 'emi'] },
+        { id: 'snapmint', label: 'Snapmint' },
+        { id: 'velocity', label: 'Velocity' },
+        cod,
+      ],
+      emiOffers: {
+        minPricePaise: 50000,
+        providers: [
+          {
+            id: 'razorpay',
+            razorpayKeyId: 'rzp_live_Abc123Def456',
+            banks: [
+              { code: 'HDFC', minAmountPaise: 300000, plans: [{ months: 3, ratePct: 15 }, { months: 6, ratePct: 15 }, { months: 12, ratePct: 16 }] },
+              { code: 'ICIC_DC', minAmountPaise: 500000, plans: [{ months: 6, ratePct: 14 }] },
+            ],
+            minPaise: 300000,
+          },
+          {
+            id: 'snapmint',
+            terms: [
+              { months: 3, downPaymentPercent: 33.34, instalmentPercent: 33.33, minRupees: 1000, maxRupees: 100000 },
+              { months: 6, downPaymentPercent: 20, instalmentPercent: 14, minRupees: 3000, maxRupees: 100000 },
+            ],
+            minPaise: 100000,
+            fee: false,
+          },
+          { id: 'velocity', parts: 4, minPaise: null, maxPaise: 2000000, fee: true },
+          { id: 'cashfree' },
+        ],
+        display: { ...display, noCostMonths: [], cardKinds: { credit: true, debit: false }, offersText: null },
+        placements,
+      },
+    }),
+  },
+  {
+    name: 'emi-velocity-only-cashfree',
+    props: guest({
+      methods: [{ id: 'cashfree', label: 'Cashfree', methods: ['upi', 'card'] }, cod],
+      emiOffers: { minPricePaise: 0, providers: [{ id: 'velocity', parts: 3, minPaise: 100000, maxPaise: null, fee: false }] },
+    }),
+  },
+  {
+    name: 'emi-below-minimum',
+    props: guest({
+      emiOffers: { minPricePaise: 1000000, providers: [{ id: 'cashfree' }], display, placements },
+    }),
+  },
+  {
+    name: 'emi-cod-only-summary-line',
+    props: guest({
+      methods: [cod],
+      emiOffers: { minPricePaise: 100000, providers: [{ id: 'cashfree' }], display, placements },
+    }),
+  },
+  {
+    name: 'signed-in-no-address',
+    props: guest({ customer, addresses: [], orderSharing: true }),
+  },
+  {
+    name: 'signed-in-no-phone-split-name',
+    props: guest({
+      customer: { ...customer, phone: null, name: 'Rahul Dev Sharma' },
+      addresses: [],
+      settings: settings({ email: 'optional', fields: { name: 'split', company: 'optional', line2: 'optional' } }),
+      signIn: { methods: ['email', 'sms'], checkout: 'account_required', options: { truecaller: false, social: ['google'], passkeys: false } },
+    }),
+  },
+  {
+    name: 'signed-in-phone-only-default-address',
+    props: guest({
+      customer: { ...customer, email: null, phone: '9812345670' },
+      addresses: [address({ label: null, line2: null })],
+      settings: settings({ email: 'optional', gstin: true, orderNotes: true }),
+    }),
+  },
+  {
+    name: 'signed-in-many-addresses-lenders',
+    props: guest({
+      customer,
+      addresses: [
+        address({}),
+        address({ id: 'a-2', name: 'Asha V. <Office>', line1: 'Plot 7, Sector 44', line2: null, city: 'Gurugram', stateCode: 'HR', pincode: '122003', phone: '9812300000', label: 'office', isDefault: false }),
+        address({ id: 'a-3', name: 'Ma', line1: '3 Lake Road', line2: 'Near the temple', city: 'Kolkata', stateCode: 'WB', pincode: '700029', phone: '9830011122', label: 'other', isDefault: false }),
+      ],
+      methods: [
+        { id: 'snapmint', label: 'Snapmint' },
+        { id: 'velocity', label: 'Velocity', limits: { minPaise: 1000000, maxPaise: null } },
+        { ...razorpay, methods: ['upi', 'card'] },
+        cod,
+      ],
+      emiOffers: {
+        minPricePaise: 100000,
+        providers: [{ id: 'snapmint', terms: null, minPaise: 100000, fee: true }, { id: 'razorpay', razorpayKeyId: null }],
+        display,
+      },
+      policies,
+    }),
+  },
+  {
+    name: 'signed-in-bad-saved-address',
+    props: guest({
+      customer,
+      addresses: [address({ pincode: '30200', city: '' })],
+    }),
+  },
+  {
+    name: 'signed-in-step-address-link',
+    search: 'step=address',
+    props: guest({ customer, addresses: [address({})] }),
+  },
+  {
+    name: 'signed-in-step-delivery-now',
+    path: '/checkout/now',
+    search: 'step=delivery&pay=snapmint',
+    props: guest({
+      customer: { ...customer, phone: null },
+      addresses: [address({ phone: '98123 45670' })],
+      methods: [{ id: 'snapmint', label: 'Snapmint' }, cod],
+      pay: 'snapmint',
+      settings: settings({ cod: { blockedPincodes: ['302001'] } }),
+    }),
+  },
+)
+
+/**
+ * The page's HTML as Next streams it: `renderToReadableStream` with React's default progressive
+ * chunk size, every boundary resolved (`allReady`). The phone picker is `lazy`, so each case is
+ * drawn twice and the second kept (a running storefront has it loaded). Even loaded, React
+ * outlines that boundary (it sits past the chunk size): the fallback stays in place as
+ * `<!--$?--><template id="B:0">…<!--/$-->` and the picker follows the page in a
+ * `<div hidden id="S:0">` segment with React's swap scripts. The Rust test splits that off and
+ * checks the segment against `checkout_page::segments`. (`renderToString` would write the
+ * fallback with a client-render marker instead, which Next never serves.)
+ */
+async function draw(node: ReactElement): Promise<string> {
+  const stream = await renderToReadableStream(node)
+  await stream.allReady
+  return new Response(stream).text()
+}
+
+const rendered: Row[] = []
+for (const pass of [1, 2]) {
+  for (const c of cases) {
+    ;(globalThis as { CK_PATH?: string }).CK_PATH = c.path ?? '/checkout'
+    ;(globalThis as { CK_SEARCH?: string }).CK_SEARCH = c.search ?? ''
+    // biome-ignore lint/suspicious/noExplicitAny: the props are the page's, as JSON.
+    const html = await draw(<CheckoutForm {...(c.props as any)} />)
+    if (pass === 1) continue
+    rendered.push({ name: c.name, path: c.path ?? '/checkout', search: c.search ?? '', props: c.props, html })
+  }
+}
 
 const icons = Object.fromEntries(
   ICONS.map((name) => {
@@ -467,5 +680,8 @@ const icons = Object.fromEntries(
 )
 
 writeFileSync(out, `${JSON.stringify(rendered, null, 1)}\n`)
-writeFileSync(assetsOut, `${JSON.stringify({ icons, logos: PAYMENT_LOGOS }, null, 1)}\n`)
+// The phone picker's one flag (the checkout's number is Indian only), as its `Flag` draws it.
+const phoneFlag = renderToString(<flags.IN title="India" />)
+
+writeFileSync(assetsOut, `${JSON.stringify({ icons, logos: PAYMENT_LOGOS, phoneFlag }, null, 1)}\n`)
 console.log(`wrote ${rendered.length} cases to ${out}`)

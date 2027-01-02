@@ -18,11 +18,15 @@
 //! Written differently from React on purpose: `useId` ids (the summary fold-out, the discount
 //! input) are fixed (`SUMMARY_ID`, `DISCOUNT_ID`); the parity test maps React's to them.
 
+mod offers;
+mod signed_in;
 #[cfg(test)]
 mod tests;
 
 use super::account::addresses::STATES;
+use super::main_product::emi::{self as emi_app, Emi};
 use super::main_product::html::{esc, store_money};
+use signed_in::Form;
 use crate::actions::checkout::summary::checkout_totals;
 use serde_json::{json, Value as Json};
 use std::sync::OnceLock;
@@ -215,9 +219,42 @@ impl Words<'_> {
     }
 }
 
+/// String-or-null fields, each present or absent.
+fn strings_or_null(v: &Json, keys: &[&str]) -> bool {
+    keys.iter().all(|k| matches!(v.get(*k), None | Some(Json::Null) | Some(Json::String(_))))
+}
+
+/// A signed-in shopper's account and saved addresses in the shapes the page reads.
+fn account_shape_ok(p: &Json) -> bool {
+    let c = &p["customer"];
+    c.is_object()
+        && strings_or_null(c, &["email", "name", "phone"])
+        && p.get("addresses").is_some_and(Json::is_array)
+        && arr(p, "addresses").iter().all(|a| {
+            a.is_object()
+                && ["id", "name", "line1", "city", "stateCode", "pincode", "phone"].iter().all(|k| a.get(*k).is_some_and(Json::is_string))
+                && strings_or_null(a, &["line2", "label"])
+        })
+}
+
+/// What the form holds and the step it opens on at first paint: a guest starts empty on
+/// Contact; a signed-in shopper starts from their account and first saved address.
+fn opening(p: &Json, step: Option<&str>) -> (Form, usize) {
+    if !truthy(p.get("customer")) {
+        return (Form { state: "HR".into(), ..Default::default() }, 0);
+    }
+    let settings = &p["settings"];
+    let split = settings.pointer("/fields/name").and_then(Json::as_str) == Some("split");
+    let form = signed_in::prefill(&p["customer"], arr(p, "addresses").first(), split);
+    let (contact_bad, any_bad) = signed_in::wrong(&form, settings, &p["customer"]);
+    let at = signed_in::opening_step(!contact_bad, !any_bad, step);
+    (form, at)
+}
+
 /// Why Rust does not draw this page from these props, or None when it does. Every answer is a
-/// hand-back to Next, never a guess.
-pub fn hand_back(p: &Json, path: &str) -> Option<&'static str> {
+/// hand-back to Next, never a guess. `step`: the page's `?step=` (a signed-in shopper may open
+/// on it).
+pub fn hand_back(p: &Json, path: &str, step: Option<&str>) -> Option<&'static str> {
     if !p.is_object() || !p["cart"].is_object() || !p["settings"].is_object() || !p["look"].is_object() {
         return Some("checkout-page:shape");
     }
@@ -225,9 +262,19 @@ pub fn hand_back(p: &Json, path: &str) -> Option<&'static str> {
         return Some("checkout-page:path");
     }
     if truthy(p.get("customer")) {
-        return Some("checkout-page:signed-in");
-    }
-    if !arr(p, "addresses").is_empty() {
+        if !account_shape_ok(p) {
+            return Some("checkout-page:shape");
+        }
+        let (form, at) = opening(p, step);
+        // The phone picker's number, as `react-phone-number-input` formats it.
+        if signed_in::national(&form.phone).is_none() {
+            return Some("checkout-page:phone");
+        }
+        // Pay unlocked, the agreement and the pay note: not drawn yet.
+        if at == 3 {
+            return Some("checkout-page:payment-step");
+        }
+    } else if !arr(p, "addresses").is_empty() {
         return Some("checkout-page:addresses");
     }
     if truthy(p.get("returned")) {
@@ -244,8 +291,8 @@ pub fn hand_back(p: &Json, path: &str) -> Option<&'static str> {
     if num(deposit, "laterPaise") != 0.0 || truthy(deposit.get("nonRefundableDays")) {
         return Some("checkout-page:deposit");
     }
-    if truthy(p.get("emiOffers")) {
-        return Some("checkout-page:emi-offers");
+    if offers::config(p.get("emiOffers")).is_err() {
+        return Some("checkout-page:emi-shape");
     }
     if p.get("emiMinPaise").is_some_and(|v| !v.is_null() && v.as_f64().is_none_or(|f| f.fract() != 0.0)) {
         return Some("checkout-page:shape");
@@ -298,6 +345,12 @@ struct Ck<'a> {
     p: &'a Json,
     words: Words<'a>,
     now: bool,
+    signed_in: bool,
+    form: Form,
+    /// The step on screen: 0 Contact, 1 Address, 2 Delivery (Payment is handed back).
+    at: usize,
+    /// The EMI app's config (`emiOffers`), read by `hand_back` already.
+    emi: Option<Emi>,
     totals: Json,
     pay_now: String,
     pay_label: String,
@@ -307,7 +360,40 @@ struct Ck<'a> {
     item_count: f64,
 }
 
-fn model<'a>(p: &'a Json, path: &str) -> Ck<'a> {
+/// `LIMITS` (`lib/lender-block.ts`): Snapmint's smallest and largest order.
+const SNAPMINT_LIMITS: (f64, f64) = (19_900.0, 10_000_000.0);
+
+/// `useLenderVisibility` at first paint: without a 10-digit Indian mobile the lenders are left
+/// out; with one each stays, marked `blocked: "amount"` when the order is outside its limits
+/// (`lenderBlockFor` with no answer from the lender yet).
+fn lenders_shown(methods: &[Json], phone: &str, order_paise: f64) -> Vec<Json> {
+    if signed_in::normalise_mobile(phone).is_none() {
+        return methods.iter().filter(|m| !is_lender(id_of(m))).cloned().collect();
+    }
+    methods
+        .iter()
+        .map(|m| {
+            let id = id_of(m);
+            if !is_lender(id) {
+                return m.clone();
+            }
+            let own = |k: &str| m.get("limits").and_then(|l| l.get(k)).and_then(Json::as_f64);
+            let outside = (id == "snapmint" && (order_paise < SNAPMINT_LIMITS.0 || order_paise > SNAPMINT_LIMITS.1))
+                || own("minPaise").is_some_and(|min| order_paise < min)
+                || own("maxPaise").is_some_and(|max| order_paise > max);
+            let mut m = m.clone();
+            if outside {
+                m["blocked"] = json!("amount");
+            }
+            m
+        })
+        .collect()
+}
+
+fn model<'a>(p: &'a Json, path: &str, step: Option<&str>) -> Ck<'a> {
+    let (form, at) = opening(p, step);
+    let signed_in = truthy(p.get("customer"));
+    let emi = offers::config(p.get("emiOffers")).ok().flatten();
     let cart = &p["cart"];
     let methods = arr(p, "methods");
     let settings = &p["settings"];
@@ -319,9 +405,8 @@ fn model<'a>(p: &'a Json, path: &str) -> Ck<'a> {
         .map(|(_, id)| *id)
         .filter(|id| offered_ids.contains(id));
     let picked = preset.or(offered_ids.first().copied()).unwrap_or("cod");
-    // `useLenderVisibility` with no phone yet: the lenders stay hidden.
-    let shown: Vec<Json> = methods.iter().filter(|m| !is_lender(id_of(m))).cloned().collect();
     let discount_paise = p.pointer("/discount/amountPaise").and_then(Json::as_f64).unwrap_or(0.0);
+    let shown = lenders_shown(methods, &form.phone, (num(cart, "subtotalPaise") - discount_paise).max(0.0));
     let totals = checkout_totals(&json!({
         "cart": cart,
         "methods": shown,
@@ -331,7 +416,7 @@ fn model<'a>(p: &'a Json, path: &str) -> Ck<'a> {
         "rate": null,
         "giftCards": [],
         "picked": picked,
-        "pincode": "",
+        "pincode": form.pincode.clone(),
         "laterPaise": 0,
         "methodRules": p.get("methodRules").cloned().unwrap_or(Json::Null),
         "abroad": false,
@@ -349,8 +434,12 @@ fn model<'a>(p: &'a Json, path: &str) -> Ck<'a> {
     } else {
         format!("Pay {pay_now}")
     };
+    // `payView`: the EMI app's cheapest monthly amount, else the older hint's common tenures.
     let emi_min = p.get("emiMinPaise").and_then(Json::as_f64);
-    let emi_monthly = emi_min.filter(|min| pay_now_paise >= *min && pay_now_paise > 0.0).map(|_| money((pay_now_paise / 12.0).ceil()));
+    let emi_monthly = match emi.as_ref().and_then(|e| emi_app::cheapest_monthly(e, pay_now_paise.round() as i64)) {
+        Some(monthly) => Some(money(monthly as f64)),
+        None => emi_min.filter(|min| pay_now_paise >= *min && pay_now_paise > 0.0).map(|_| money((pay_now_paise / 12.0).ceil())),
+    };
     let short = num(&totals, "shortfallPaise");
     let shortfall = (short > 0.0).then(|| {
         format!("The minimum order is {}. Add {} more to check out.", money(num(settings, "minimumOrderPaise")), money(short))
@@ -371,7 +460,7 @@ fn model<'a>(p: &'a Json, path: &str) -> Ck<'a> {
         v
     };
     let item_count = arr(cart, "lines").iter().map(|l| num(l, "quantity")).sum();
-    Ck { p, words, now: path == "/checkout/now", totals, pay_now, pay_label, emi_monthly, shortfall, names, item_count }
+    Ck { p, words, now: path == "/checkout/now", signed_in, form, at, emi, totals, pay_now, pay_label, emi_monthly, shortfall, names, item_count }
 }
 
 /// `whatsAppHelp`: a wa.me link for the shop's phone, or None.
@@ -521,20 +610,29 @@ fn contact(ck: &Ck) -> String {
     h + "</div>"
 }
 
-/// `CheckoutField` with an empty value, no error, hint, prefix or trailing part.
+/// `CheckoutField` with no error, hint, prefix or trailing part.
 struct Field<'a> {
     id: &'a str,
     label: &'a str,
+    /// The input's `type`.
+    kind: &'a str,
     required: bool,
     input_mode: Option<&'a str>,
     auto: &'a str,
     placeholder: Option<&'a str>,
     max: Option<u32>,
+    read_only: bool,
+    value: &'a str,
+}
+
+/// A plain text field (`CheckoutField` with `type="text"`).
+fn text<'a>(id: &'a str, label: &'a str, required: bool, auto: &'a str, placeholder: Option<&'a str>, value: &'a str) -> Field<'a> {
+    Field { id, label, kind: "text", required, input_mode: None, auto, placeholder, max: None, read_only: false, value }
 }
 
 fn field(f: Field) -> String {
     let star = if f.required { "<span aria-hidden=\"true\" class=\"ms-0.5 text-ck-danger\">*</span>" } else { "" };
-    let mut input = format!("<input id=\"{}\" class=\"{} h-13  \" type=\"text\"", f.id, esc(CK_INPUT));
+    let mut input = format!("<input id=\"{}\" class=\"{} h-13  \" type=\"{}\"", f.id, esc(CK_INPUT), f.kind);
     if let Some(m) = f.input_mode {
         input += &format!(" inputMode=\"{m}\"");
     }
@@ -548,7 +646,10 @@ fn field(f: Field) -> String {
     if let Some(m) = f.max {
         input += &format!(" maxLength=\"{m}\"");
     }
-    input += &format!(" name=\"{}\" value=\"\"/>", f.id);
+    if f.read_only {
+        input += " readOnly=\"\"";
+    }
+    input += &format!(" name=\"{}\" value=\"{}\"/>", f.id, esc(f.value));
     format!(
         "<div class=\"flex min-w-0 flex-col gap-2\"><label for=\"{}\" class=\"{CK_LABEL}\">{}{star}</label><div class=\"relative\">{input}</div></div>",
         f.id,
@@ -556,9 +657,23 @@ fn field(f: Field) -> String {
     )
 }
 
-/// `CheckoutAddressFields` and `CheckoutGstFields` inside the address panel, for a guest in India.
+/// `CheckoutGstFields` closed (the business box unticked), when the store asks for GST numbers.
+fn gst(ck: &Ck) -> String {
+    if !truthy(ck.p["settings"].get("gstin")) {
+        return String::new();
+    }
+    format!(
+        "<div class=\"flex flex-col gap-3 pt-1\"><label class=\"flex w-fit cursor-pointer items-center gap-2 text-[0.8125rem] text-ck-ink/85\"><input type=\"checkbox\" class=\"size-4 cursor-pointer rounded accent-[var(--ck-accent)]\"/>{}</label></div>",
+        esc(&ck.words.get("business", "This is a business address (add GST)"))
+    )
+}
+
+/// `CheckoutAddressFields` and `CheckoutGstFields` inside the address panel, in India, filled in
+/// from the form (a signed-in shopper with no saved address starts with their name, and tags
+/// the new address). No PIN code line: the PIN code is empty on this path.
 fn address(ck: &Ck) -> String {
     let w = &ck.words;
+    let f = &ck.form;
     let fields = &ck.p["settings"]["fields"];
     let name_mode = s(fields, "name");
     let company = s(fields, "company");
@@ -567,64 +682,61 @@ fn address(ck: &Ck) -> String {
     h += &field(Field {
         id: "checkout-pincode",
         label: &w.get("fields.pincode", "PIN code"),
+        kind: "text",
         required: true,
         input_mode: Some("numeric"),
         auto: "postal-code",
         placeholder: Some("110001"),
         max: Some(7),
+        read_only: false,
+        value: &f.pincode,
     });
     h += "<div aria-live=\"polite\" class=\"-mt-1 empty:hidden sm:mt-0 sm:flex sm:h-13 sm:items-center\"></div></div>";
     if name_mode == Some("split") {
         h += "<div class=\"grid gap-3 sm:grid-cols-2\">";
-        h += &field(Field { id: "checkout-name", label: &w.get("fields.firstName", "First name"), required: true, input_mode: None, auto: "given-name", placeholder: None, max: None });
-        h += &field(Field { id: "checkout-lastName", label: &w.get("fields.lastName", "Last name"), required: true, input_mode: None, auto: "family-name", placeholder: None, max: None });
+        h += &field(text("checkout-name", &w.get("fields.firstName", "First name"), true, "given-name", None, &f.name));
+        h += &field(text("checkout-lastName", &w.get("fields.lastName", "Last name"), true, "family-name", None, f.last_name.as_deref().unwrap_or("")));
         h += "</div>";
     } else {
-        h += &field(Field { id: "checkout-name", label: &w.get("fields.name", "Full name"), required: true, input_mode: None, auto: "name", placeholder: Some("As on your ID"), max: None });
+        h += &field(text("checkout-name", &w.get("fields.name", "Full name"), true, "name", Some("As on your ID"), &f.name));
     }
     if company != Some("hidden") {
         let required = company == Some("required");
         let label = if required { w.get("fields.company", "Company name") } else { w.get("fields.companyOptional", "Company name (optional)") };
-        h += &field(Field { id: "checkout-businessName", label: &label, required, input_mode: None, auto: "organization", placeholder: None, max: None });
+        h += &field(text("checkout-businessName", &label, required, "organization", None, ""));
     }
-    h += &field(Field {
-        id: "checkout-line1",
-        label: &w.get("fields.line1", "House number, street, area"),
-        required: true,
-        input_mode: None,
-        auto: "address-line1",
-        placeholder: Some(&w.get("fields.line1Placeholder", "Flat 4B, Palm Residency, Sector 14")),
-        max: None,
-    });
+    let line1_placeholder = w.get("fields.line1Placeholder", "Flat 4B, Palm Residency, Sector 14");
+    h += &field(text("checkout-line1", &w.get("fields.line1", "House number, street, area"), true, "address-line1", Some(&line1_placeholder), &f.line1));
     h += &format!("<div class=\"grid grid-cols-2 gap-3 sm:gap-4 {}\">", if line2 == Some("hidden") { "" } else { "sm:grid-cols-3" });
     if line2 != Some("hidden") {
         let required = line2 == Some("required");
         let label = if required { w.get("fields.line2Required", "Landmark") } else { w.get("fields.line2", "Landmark (optional)") };
         h += "<div class=\"col-span-2 sm:col-span-1\">";
-        h += &field(Field { id: "checkout-line2", label: &label, required, input_mode: None, auto: "address-line2", placeholder: Some("Near the metro"), max: None });
+        h += &field(text("checkout-line2", &label, required, "address-line2", Some("Near the metro"), &f.line2));
         h += "</div>";
     }
-    h += &field(Field { id: "checkout-city", label: &w.get("fields.city", "City"), required: true, input_mode: None, auto: "address-level2", placeholder: None, max: None });
-    // `CheckoutSelect` for the state, closed, on Haryana (`EMPTY_FORM`).
+    h += &field(text("checkout-city", &w.get("fields.city", "City"), true, "address-level2", None, &f.city));
+    // `CheckoutSelect` for the state, closed, on the form's state (Haryana to start, `EMPTY_FORM`).
     h += &format!(
         "<div class=\"relative flex min-w-0 flex-col gap-2\"><span id=\"checkout-stateCode-label\" class=\"{CK_LABEL}\">{}<span aria-hidden=\"true\" class=\"ms-0.5 text-ck-danger\">*</span></span><select aria-hidden=\"true\" tabindex=\"-1\" name=\"checkout-stateCode\" autoComplete=\"address-level1\" class=\"sr-only\">",
         esc(&w.get("fields.state", "State"))
     );
     for (code, name) in STATES {
-        h += &format!("<option value=\"{code}\"{}>{}</option>", if code == "HR" { " selected=\"\"" } else { "" }, esc(name));
+        h += &format!("<option value=\"{code}\"{}>{}</option>", if code == f.state { " selected=\"\"" } else { "" }, esc(name));
     }
+    let shown = STATES.iter().find(|(c, _)| *c == f.state).map_or("", |(_, n)| n);
     h += &format!(
-        "</select><button id=\"checkout-stateCode\" type=\"button\" aria-haspopup=\"listbox\" aria-expanded=\"false\" aria-labelledby=\"checkout-stateCode-label checkout-stateCode\" class=\"{} h-13 flex cursor-pointer items-center gap-2 text-left\"><span class=\"min-w-0 flex-1 truncate\">Haryana</span>{}</button></div>",
+        "</select><button id=\"checkout-stateCode\" type=\"button\" aria-haspopup=\"listbox\" aria-expanded=\"false\" aria-labelledby=\"checkout-stateCode-label checkout-stateCode\" class=\"{} h-13 flex cursor-pointer items-center gap-2 text-left\"><span class=\"min-w-0 flex-1 truncate\">{}</span>{}</button></div>",
         esc(CK_INPUT),
+        esc(shown),
         icon("chevron", "size-4 shrink-0 text-ck-muted")
     );
-    h += "</div></div></div>";
-    if truthy(ck.p["settings"].get("gstin")) {
-        h += &format!(
-            "<div class=\"flex flex-col gap-3 pt-1\"><label class=\"flex w-fit cursor-pointer items-center gap-2 text-[0.8125rem] text-ck-ink/85\"><input type=\"checkbox\" class=\"size-4 cursor-pointer rounded accent-[var(--ck-accent)]\"/>{}</label></div>",
-            esc(&w.get("business", "This is a business address (add GST)"))
-        );
+    h += "</div>";
+    if ck.signed_in {
+        h += &signed_in::label_picker(&f.label);
     }
+    h += "</div></div>";
+    h += &gst(ck);
     h + "</div>"
 }
 
@@ -718,8 +830,17 @@ fn payment_methods(ck: &Ck, recommended: Option<&str>) -> String {
         let id = id_of(m);
         let (title, hint, view_icon, brand) = method_view(m);
         let checked = selected == id;
-        let blocked = id == "cod" && cod_blocked;
-        let note = if id == "cod" { cod_note } else { None };
+        let lender_block = truthy_str(m, "blocked");
+        let blocked = lender_block.is_some() || (id == "cod" && cod_blocked);
+        // `lenderBlockNote`: only the amount is known at first paint (no lender has answered).
+        let lender_note = lender_block.map(|_| {
+            if id == "velocity" {
+                "Velocity pay later can't take this order amount. Please choose another way to pay."
+            } else {
+                "Snapmint EMI is for orders from ₹199 to ₹1,00,000. Please choose another way to pay."
+            }
+        });
+        let note = if lender_note.is_some() { lender_note } else if id == "cod" { cod_note } else { None };
         let adj = m.get("adjustment").filter(|a| a.is_object() && num(a, "value") != 0.0);
         let adjustment = adj.map(format_adjustment);
         let saving = m.get("adjustment").map_or(0.0, |a| num(a, "value")) < 0.0;
@@ -836,7 +957,11 @@ fn recommended_id<'a>(offered: &'a [Json], chosen: &str, cod_blocked: bool) -> O
     offered.iter().find(|m| id_of(m) == chosen && !truthy(m.get("blocked"))).map(|m| id_of(m))
 }
 
-/// `CheckoutPaymentStep` (no market pricing, no EMI app, nothing paid by cards yet).
+/// `EMI_METHODS` (`checkout-payment-step.tsx`): the ways to pay the EMI line is about.
+const EMI_METHODS: [&str; 4] = ["razorpay", "cashfree", "snapmint", "velocity"];
+
+/// `CheckoutPaymentStep` (no market pricing, nothing paid by cards yet), with the EMI app's
+/// plans line under the ways to pay when one of them is an EMI way to pay.
 fn payment(ck: &Ck) -> String {
     let t = &ck.totals;
     let offered = arr(t, "offered");
@@ -848,6 +973,12 @@ fn payment(ck: &Ck) -> String {
     } else {
         let chosen = s(&ck.p["settings"], "recommendedMethod").map(str::trim).unwrap_or("");
         h += &payment_methods(ck, recommended_id(offered, chosen, truthy(t.get("codBlocked"))));
+    }
+    if let Some(e) = &ck.emi {
+        let emi_way = offered.iter().any(|m| EMI_METHODS.contains(&id_of(m)) && !truthy(m.get("blocked")));
+        if !truthy(t.get("coveredByCards")) && emi_way {
+            h += &emi_app::line(e, num(t, "payNowPaise").round() as i64);
+        }
     }
     if truthy(ck.p["settings"].get("orderNotes")) {
         h += &format!(
@@ -1064,10 +1195,22 @@ fn trust(ck: &Ck) -> String {
     h + "</div>"
 }
 
+/// What React writes after the page for its Suspense boundaries that were not ready in place
+/// (`<div hidden id="S:n">` segments, in order): a signed-in shopper's phone picker. React's own
+/// swap scripts around them are not drawn here.
+pub fn segments(p: &Json, path: &str, step: Option<&str>) -> Vec<String> {
+    let ck = model(p, path, step);
+    if !ck.signed_in {
+        return vec![];
+    }
+    signed_in::phone_segment(&ck.form).into_iter().collect()
+}
+
 /// `CheckoutForm`'s server HTML (inside the storefront layout's `<main>`), React's hoisted
-/// preloads left out (`preloads`). Call `hand_back` first: this draws only what it accepts.
-pub fn main_html(p: &Json, path: &str, style: &str) -> String {
-    let ck = model(p, path);
+/// preloads left out (`preloads`) and its late segments too (`segments`). Call `hand_back`
+/// first: this draws only what it accepts.
+pub fn main_html(p: &Json, path: &str, step: Option<&str>, style: &str) -> String {
+    let ck = model(p, path, step);
     let look = &p["look"];
     let w = &ck.words;
     let trust_badges = truthy(look.pointer("/branding/trustBadges"));
@@ -1130,14 +1273,25 @@ pub fn main_html(p: &Json, path: &str, style: &str) -> String {
         h += &format!("<div class=\"hidden pt-4 lg:block\">{}</div>", trust(&ck));
     }
     h += "</aside><div class=\"flex min-w-0 flex-col gap-3 sm:gap-4 lg:col-start-1 lg:row-start-1\"><form id=\"checkout-form\" noValidate=\"\" class=\"flex flex-col gap-6 \"><h1 class=\"sr-only\">Checkout</h1>";
-    h += &format!("<div class=\"flex flex-col gap-3\">{}</div>", stepper(&labels));
-    h += &card("contact", "Sign in or create your account", Some(sign_in_body), true, "", &contact(&ck));
-    h += &card("address", "Where should we deliver?", Some("Choose an address or add a new one."), false, "", &address(&ck));
+    let at = ck.at;
+    h += &format!(
+        "<div class=\"flex flex-col gap-3\">{}{}</div>",
+        if at > 0 { signed_in::back(&labels[at - 1]) } else { String::new() },
+        if ck.signed_in { signed_in::stepper(&labels, at) } else { stepper(&labels) }
+    );
+    h += &signed_in::review(&ck.form, at);
+    if ck.signed_in {
+        h += &card("contact", "Your contact details", Some("We send your order updates here."), at == 0, "", &signed_in::contact(p, w, &ck.form));
+    } else {
+        h += &card("contact", "Sign in or create your account", Some(sign_in_body), true, "", &contact(&ck));
+    }
+    let book = if ck.signed_in && !arr(p, "addresses").is_empty() { signed_in::address_book(p, &gst(&ck)) } else { address(&ck) };
+    h += &card("address", "Where should we deliver?", Some("Choose an address or add a new one."), at == 1, "", &book);
     h += &card(
         "shipping",
         "How would you like it delivered?",
-        Some("Pick what suits you."),
-        false,
+        Some(&signed_in::shipping_body(&ck.form)),
+        at == 2,
         "",
         &format!(
             "<div class=\"flex min-h-16 items-center gap-3 rounded-ck border border-dashed border-ck-line-strong bg-ck-bg px-4 text-[0.875rem] text-ck-muted\">{}Enter your PIN code to see delivery options.</div>",
@@ -1152,7 +1306,20 @@ pub fn main_html(p: &Json, path: &str, style: &str) -> String {
         "<span class=\"text-[0.75rem] text-ck-muted max-sm:hidden\">Encrypted and secure</span>",
         &payment(&ck),
     );
-    h += "<div aria-live=\"assertive\" class=\"empty:absolute\"></div></form></div></div>";
+    // Continue: "Continue" on Contact, "Continue to <next step>" after it. On a computer it sits
+    // under the form, but not while a guest signs in (their code button is the way on).
+    let next = &labels[at + 1];
+    let cont = format!(
+        "<button type=\"submit\" form=\"checkout-form\" class=\"{CK_BUTTON_PRIMARY} {}\">{}{}</button>",
+        if at == 0 { "lg:w-auto" } else { "" },
+        if at == 0 { "Continue".to_string() } else { esc(&format!("Continue to {}", next.to_lowercase())) },
+        if at == 0 { String::new() } else { icon("chevron", "size-4 -rotate-90") }
+    );
+    h += "<div aria-live=\"assertive\" class=\"empty:absolute\"></div>";
+    if ck.signed_in {
+        h += &format!("<div class=\"hidden lg:flex {}\">{cont}</div>", if at == 0 { "justify-end" } else { "" });
+    }
+    h += "</form></div></div>";
     h += "<nav aria-label=\"Policies\" class=\"mx-auto! flex w-full max-w-[70rem] flex-wrap gap-x-5 gap-y-2 px-4 py-5 text-[0.75rem] text-ck-faint sm:px-6 xl:px-0 pb-40 lg:pb-5\">";
     for pol in arr(p, "policies") {
         h += &format!(
@@ -1163,7 +1330,7 @@ pub fn main_html(p: &Json, path: &str, style: &str) -> String {
     }
     h += &format!("<span>{}</span></nav>", joined("© ", s(look, "storeName").unwrap_or("")));
     h += &format!(
-        "<div class=\"fixed inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 border-t border-ck-line bg-ck-bg px-4 pt-3 pb-[max(1.125rem,env(safe-area-inset-bottom))] [box-shadow:0_-8px_24px_rgb(0_0_0/0.06)] lg:hidden\">{shortfall_note}<button type=\"submit\" form=\"checkout-form\" class=\"{CK_BUTTON_PRIMARY} lg:w-auto\">Continue</button></div></div>"
+        "<div class=\"fixed inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 border-t border-ck-line bg-ck-bg px-4 pt-3 pb-[max(1.125rem,env(safe-area-inset-bottom))] [box-shadow:0_-8px_24px_rgb(0_0_0/0.06)] lg:hidden\">{shortfall_note}{cont}</div></div>"
     );
     h
 }

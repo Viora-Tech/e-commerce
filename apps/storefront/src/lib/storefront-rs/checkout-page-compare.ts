@@ -13,7 +13,11 @@ export type PagePlan = {
   html?: { same: boolean; at?: number; ts?: string; rs?: string }
 }
 
-export type PageAsk = { plan: PagePlan | null; fallback: string | null }
+/**
+ * `private`: a signed-in shopper's page, whose HTML holds their name, phone, email and
+ * addresses: its HTML row keeps where the drawings part, never what they say there.
+ */
+export type PageAsk = { plan: PagePlan | null; fallback: string | null; private?: boolean }
 
 /** Longest side of a difference kept in a row (the reason column is cut again when stored). */
 const SIDE_MAX = 200
@@ -32,7 +36,8 @@ export function pageRows(ask: PageAsk): [string, string][] {
   }
   const html = ask.plan.html
   if (html && html.same === false) {
-    rows.push([`${path}:html`, `at=${html.at ?? '?'} ts=${side(html.ts)} rs=${side(html.rs)}`])
+    const sides = ask.private ? 'ts=* rs=*' : `ts=${side(html.ts)} rs=${side(html.rs)}`
+    rows.push([`${path}:html`, `at=${html.at ?? '?'} ${sides}`])
   }
   return rows
 }

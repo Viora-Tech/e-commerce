@@ -61,7 +61,7 @@ Object.assign(paths, {
   "server-only": ["./stubs/server-only.ts"],
   "@commerce/blocks": ["./stubs/blocks.ts"],
   "@commerce/blocks/loyalty": ["./stubs/loyalty.ts"],
-  "@commerce/blocks/phone-input-lazy": ["./stubs/never.tsx"],
+  "@commerce/blocks/phone-input-lazy": ["./pk/blocks/src/components/store-phone-input-lazy.tsx"],
   "input-otp": ["./stubs/input-otp.tsx"],
   "react": [`${main}/apps/storefront/node_modules/react`],
   "react/*": [`${main}/apps/storefront/node_modules/react/*`],
