@@ -964,8 +964,9 @@ async fn run_now(
 
 /// The change was made (its answer could not be shaped like TS's `JSON.stringify`).
 const SENT_DONE: &str = "Done. The change was made, but its answer cannot be shown here; check it in the admin.";
-/// The procedure sent a request outside, then could not finish in api-rs (its rows rolled back).
-const SENT_UNFINISHED: &str = "It was sent, but could not be finished here. Check it in the admin before trying again.";
+/// The procedure sent a request outside, then could not finish in api-rs (its rows rolled back):
+/// the same words `/api/rpc` and `/api/v1` answer with (`procs::sent_out::settle`).
+const SENT_UNFINISHED: &str = crate::procs::sent_out::UNFINISHED;
 
 /// The answer for a call that already sent a request that may change something outside (a
 /// courier booking, a message, a gateway call): it is never handed back, since TS's replay would
@@ -979,6 +980,7 @@ async fn answer_sent(st: &AppState, p: &Principal, path: &str, out: Out) -> Call
         Out::Err(_) => "The action failed.".to_string(),
         Out::Fallback(why) => {
             eprintln!("[mcp] runAction {path}: sent outside, then {why}; answered, not handed back");
+            crate::gaps::record(path, &format!("sent outside, then: {why} (MCP answered, not replayed)"));
             SENT_UNFINISHED.to_string()
         }
     };

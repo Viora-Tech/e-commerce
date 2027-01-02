@@ -96,14 +96,30 @@ Tests: `sent_out::tests::marks_only_inside_watch_and_only_changes`,
 What this costs: in the rare case above, the words of a refusal are Rust's, not TS's zod issue
 text. That is the trade the courier code already makes.
 
-### MEDIUM 2 — the same replay risk on `/api/v1` and `/api/rpc` for a procedure's own hand-back (reported, not changed)
+### MEDIUM 2 — the same replay risk on `/api/rpc` and `/api/v1` for a procedure's own hand-back (fixed, follow-up commit)
 
-A procedure that returns `Out::Fallback` **after** an outside request (outside `changing`) is
-replayed by TS on every route (`rpc::fallback` → admin-spa replays). Courier code already avoids
-it; I did not find other cases by reading, but it is not enforced. Suggest: in `main.rs`
-`run_inner` and `v1::handle`, use `sent_out::watch` and turn a post-send `Fallback` into a 500
-with a "check before trying again" message, plus a `gaps` counter. Not in this switch's scope, so
-left for the owner to decide.
+Live since 2 Jan night: admin.koomerce.app runs admin-spa, whose `/api/rpc` goes to api-rs, and
+admin-spa replays every `501 x-api-rs: fallback` on Next. A procedure that returned
+`Out::Fallback` **after** an outside request (outside courier `changing`) would have been sent a
+second time by TS. I found no such case by reading, but nothing enforced it.
+
+**Fix**: `procs::sent_out::run_settled` / `settle`. main.rs `run` (so `run_inner`, single calls and
+every `__batch__` item) and `v1::run` (so `/api/v1` and the MCP download link) run the procedure
+under `sent_out::watch`; a `Fallback` after a marked send becomes oRPC's internal error,
+`500 {"defined":false,"code":"INTERNAL_SERVER_ERROR","status":500,"message":"It was sent, but
+could not be finished here. Check it in the admin before trying again."}`, with no
+`x-api-rs: fallback` header, so admin-spa shows a normal failure and never replays it. Each one is
+counted in `gaps` (`sent outside, then: <reason> (answered 500, not replayed)`) and logged
+(`[api-rs] <path>: sent outside, then …`). A hand-back before any send (and after a GET-only
+outside read) is unchanged. The transaction was already rolled back; `after_rollback` notes are
+not written for these (they were a hand-back inside the call). MCP's `answer_sent` uses the same
+words (`sent_out::UNFINISHED`) and the same `gaps` reason.
+Tests (`procs::sent_out::tests`): `a_hand_back_after_a_send_is_a_500_never_replayed` (POST mark,
+and a courier `changing` send, then a fallback → 500, no fallback header) and
+`a_hand_back_before_any_send_is_unchanged` (plain fallback and GET-then-fallback stay 501
+`x-api-rs: fallback`; refusals pass through). They call `run_settled` / `settle`, the same
+functions `/api/rpc` and `/api/v1` call; there is no DB-backed end-to-end test of a real
+procedure doing this.
 
 ### MEDIUM 3 — some money/stock writes run for MCP without approval (policy, same as TS)
 
@@ -123,8 +139,10 @@ Rust reads kinds (write vs sensitive) from the generated `mcp.json`. If `SENSITI
 prefixes change in TS and `mcp_gen.ts` is not re-run, Rust would run a newly sensitive action at
 once. Today they match (`action-catalogue.ts` last changed 27 Dec, `mcp.json` generated 1 Jan). A
 new TS procedure not in `mcp.json` is refused ("There is no action called …") where TS would run
-it: safe, but different. Suggest a check in the release steps (re-run `mcp_gen.ts`, `git diff
---exit-code mcp.json`).
+it: safe, but different. Release step (the generator already has it): `cd apps/api-rs/tools &&
+PARCELS_WT=<checkout> PARCELS_SPA=<installed checkout> bun --no-env-file --preload
+./v1_db/preload.ts ./mcp_gen.ts --check` fails when `mcp.json` is stale; run it before a release
+that touches `packages/api/src/mcp` or the routers.
 
 ### LOW 5 — behaviour differences that stay
 
@@ -170,6 +188,9 @@ What to watch on live after each step:
 - `[mcp] runAction …: sent outside, then …` and `blocked row not written` (new lines from this
   fix): each one is a call that reached a courier/gateway/mail and then failed; check that parcel
   or message by hand.
+- `gaps` reasons starting `sent outside, then:` and log lines `[api-rs] <path>: sent outside, then …`
+  (also from `/api/rpc`, live today): a procedure that sent something and then could not finish;
+  check that record by hand, and port the reason so it no longer happens.
 - Settings → MCP & API → Activity: one `change` row per call, ` · via <token>` on the store's
   activity row, no doubles.
 - Courier panels for duplicate bookings on the days step 5 is on.
@@ -186,6 +207,6 @@ writes, 0 routed as reads, 0 guard differences (the one apparent difference,
 
 ## Checks run
 
-`cargo test` in `apps/api-rs` (shared target dir): 504 passed, 0 failed, 7 ignored (the new tests
-included). No TS
+`cargo test` in `apps/api-rs` (shared target dir): 506 passed, 0 failed, 7 ignored after the MEDIUM 2
+follow-up (504 with the first commit). No TS
 was changed, so no TS checks were run.

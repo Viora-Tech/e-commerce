@@ -558,7 +558,9 @@ pub(super) fn js_slice(s: &str, n: usize) -> Option<String> {
 
 /// The store procedure as the token's member: `memberProcedure` + `storeProcedureWith`.
 pub(super) async fn run(st: &AppState, path: &str, spec: crate::procs::Spec, p: &Principal, headers: &HeaderMap, input: Value) -> Out {
-    run_checked(st, path, spec, p, headers, input, None).await
+    // A hand-back after something was sent outside is a 500, never a replay (procs::sent_out).
+    let (out, sent) = run_checked_sent(st, path, spec, p, headers, input, None).await;
+    crate::procs::sent_out::settle(path, out, sent)
 }
 
 /// Switch `RS_ADMIN_API_WRITES=1` (off by default): MCP `runAction` writes, and the listed reads
@@ -597,12 +599,7 @@ pub(super) struct Check<'a> {
     pub err: &'a (dyn Fn(&RpcError) -> Option<String> + Sync),
 }
 
-/// `run`, with the caller's `check` (see [`Check`]).
-pub(super) async fn run_checked(st: &AppState, path: &str, spec: crate::procs::Spec, p: &Principal, headers: &HeaderMap, input: Value, check: Option<Check<'_>>) -> Out {
-    run_checked_sent(st, path, spec, p, headers, input, check).await.0
-}
-
-/// [`run_checked`], and whether the procedure sent a request that may change something outside
+/// `run` with the caller's `check` (see [`Check`]), and whether the procedure sent a request that may change something outside
 /// (`procs::sent_out`); then `check` was not asked and the outcome stands.
 pub(super) async fn run_checked_sent(st: &AppState, path: &str, spec: crate::procs::Spec, p: &Principal, headers: &HeaderMap, input: Value, check: Option<Check<'_>>) -> (Out, bool) {
     let (out, sent) = crate::procs::sent_out::watch(run_checked_inner(st, path, spec, p, headers, input, check)).await;

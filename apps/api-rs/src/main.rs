@@ -183,7 +183,9 @@ async fn handle(
 /// oRPC's own 400 "Input validation failed" with zod's issues where `zissues` can prove them.
 pub(crate) async fn run(st: &AppState, path: &str, headers: &HeaderMap, input: serde_json::Value) -> Out {
     let kept = zissues::has(path).then(|| input.clone());
-    let out = run_inner(st, path, headers, input).await;
+    // A hand-back after a courier booking, a message or a gateway call would make TS send it again
+    // (admin-spa replays every 501 fallback): it becomes a plain 500 instead (procs::sent_out).
+    let out = procs::sent_out::run_settled(path, run_inner(st, path, headers, input)).await;
     match (&out, kept) {
         (Out::Fallback(r), Some(input)) if zissues::input_reason(r) => zissues::answer(path, &input).unwrap_or(out),
         _ => out,
