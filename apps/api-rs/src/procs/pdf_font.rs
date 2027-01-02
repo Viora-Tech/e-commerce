@@ -388,7 +388,8 @@ pub(crate) async fn serve_preview_font(axum::extract::Path(file): axum::extract:
     use axum::http::{header, StatusCode};
     use axum::response::IntoResponse;
     let Some((_, _, rel)) = FILES.iter().find(|(_, _, f)| *f == file) else {
-        return (StatusCode::NOT_FOUND, "Not found").into_response();
+        // `new Response('Not found')`: Node's content type for a string body.
+        return (StatusCode::NOT_FOUND, [(header::CONTENT_TYPE, "text/plain;charset=UTF-8")], "Not found").into_response();
     };
     let Some(dir) = fonts_dir() else { return crate::rpc::fallback("invoice fonts not found (INVOICE_FONTS_DIR)") };
     let path = dir.join(rel);
@@ -427,6 +428,7 @@ mod tests {
     async fn preview_font_route_like_ts() {
         let r = serve_preview_font(P("OFL.txt".to_string())).await;
         assert_eq!(r.status(), StatusCode::NOT_FOUND);
+        assert_eq!(r.headers()["content-type"], "text/plain;charset=UTF-8");
         let r = serve_preview_font(P("inter/../inter/Inter-Regular.ttf".to_string())).await;
         assert_eq!(r.status(), StatusCode::NOT_FOUND);
         // `cargo test` runs in apps/api-rs, so the repo's packages/invoices/fonts is found.
