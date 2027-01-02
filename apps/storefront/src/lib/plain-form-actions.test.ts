@@ -25,6 +25,7 @@ const m = vi.hoisted(() => ({
   deliverCode: vi.fn(),
   verifyCode: vi.fn(),
   revoke: vi.fn(),
+  rust: vi.fn(),
 }))
 
 /** A query builder whose `where` answers the next queued rows. */
@@ -90,6 +91,7 @@ vi.mock('./liquid-static-section', () => ({ renderStaticLiquidSection: vi.fn() }
 vi.mock('./contact-actions', () => ({ submitContact: vi.fn() }))
 vi.mock('./privacy-actions', () => ({ recordConsentAction: vi.fn() }))
 vi.mock('./recommendations-route', () => ({ recommendationsResponse: vi.fn() }))
+vi.mock('./storefront-rs/theme', () => ({ themeActionFromRust: m.rust }))
 
 const { GET, POST } = await import('../app/-s/[storeId]/theme-actions/[action]/route')
 const { answerCodAction } = await import('./cod-actions')
@@ -125,6 +127,8 @@ beforeEach(() => {
   m.limited.mockResolvedValue({ ok: true })
   m.currentCustomer.mockResolvedValue(null)
   m.cookieOrder.mockResolvedValue(null)
+  // Rust off (`STOREFRONT_RS_ACTIONS` without `theme`): Next does every action itself.
+  m.rust.mockResolvedValue(null)
   // Core's COD answer checks the signed token; here only "good" is a valid one.
   m.codAnswer.mockImplementation(async (_ctx: unknown, token: string) =>
     token === 'good' ? { ok: true, status: 'confirmed' } : { ok: false, reason: 'invalid' },
@@ -312,6 +316,31 @@ describe('track-order', () => {
     m.limited.mockResolvedValue({ ok: false })
     const limited = await post('track-order', { number: '1042', contact: ORDER.email })
     expect(location(limited)).toBe('/track-order?error=limited')
+  })
+})
+
+describe('the Rust server (STOREFRONT_RS_ACTIONS=theme)', () => {
+  it.each([
+    ['unsubscribe', 'theme/unsubscribe'],
+    ['resubscribe', 'theme/resubscribe'],
+    ['track-order', 'theme/track-order'],
+    ['review-stop', 'theme/review-stop'],
+  ])('%s takes its answer when it gives one, and Next does nothing', async (action, name) => {
+    m.rust.mockResolvedValueOnce(new Response(null, { status: 303, headers: { location: '/x' } }))
+    const r = await post(action, { token: 'good', number: '1', contact: 'a@b.co' })
+    expect(m.rust).toHaveBeenCalledWith(expect.any(Request), name)
+    expect(location(r)).toBe('/x')
+    expect(m.unsubscribe).not.toHaveBeenCalled()
+    expect(m.resubscribe).not.toHaveBeenCalled()
+    expect(m.optOut).not.toHaveBeenCalled()
+    expect(m.limited).not.toHaveBeenCalled()
+  })
+
+  it('is never asked for a post from another site, nor for the actions it does not do', async () => {
+    await post('unsubscribe', { token: 'good' }, 'https://evil.example')
+    await post('cod-answer', { token: 'good', answer: 'confirm' })
+    await post('newsletter-confirm', { token: 'good' })
+    expect(m.rust).not.toHaveBeenCalled()
   })
 })
 

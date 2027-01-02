@@ -19,6 +19,8 @@
 //! - `POST /rs/actions/theme/contact`, `theme/newsletter`: a theme's contact and signup forms
 //!   (theme_forms.rs).
 //! - `POST /rs/actions/theme/notify`: Back in stock's Notify me (`notifyMeAction`, notify.rs).
+//! - `POST /rs/actions/theme/unsubscribe`, `theme/resubscribe`, `theme/track-order`: the
+//!   unsubscribe page's buttons and the track-order form (theme_links.rs).
 //!
 //! Adds read `wc_attr` / `wc_ref` / `wc_vid` and Buy it now / checkout-session carts (visitor.rs).
 //! Anything that needs a piece of Next not ported here answers `501` with
@@ -43,6 +45,7 @@ pub mod preorder;
 pub mod redis;
 pub mod segments;
 pub mod theme_forms;
+pub mod theme_links;
 pub mod tier;
 pub mod visitor;
 pub mod webhooks;
@@ -284,6 +287,11 @@ async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<
         ("POST", "theme/notify") => notify::notify(ctx, body).await,
         // The stop-review-emails button (Next's `theme-actions/review-stop`, theme_forms.rs).
         ("POST", "theme/review-stop") => theme_forms::review_stop(ctx, body).await,
+        // The unsubscribe page's buttons and the track-order form (Next's `theme-actions/unsubscribe`,
+        // `resubscribe`, `track-order`, theme_links.rs).
+        ("POST", "theme/unsubscribe") => theme_links::subscription(ctx, body, true).await,
+        ("POST", "theme/resubscribe") => theme_links::subscription(ctx, body, false).await,
+        ("POST", "theme/track-order") => theme_links::track_order(ctx, body).await,
         // The account pages' plain forms (Next's `theme-actions/address-*`, account.rs).
         ("POST", "account/address-save" | "account/address-delete" | "account/address-default") => {
             account::address(ctx, &action["account/".len()..], body).await

@@ -2,7 +2,7 @@ import 'server-only'
 
 import { rememberOrderPage } from './order-view-cookie'
 import { sameOriginForm } from './same-origin-form'
-import { themeActionFromRust } from './storefront-rs/theme'
+import { type RustThemeAction, themeActionFromRust } from './storefront-rs/theme'
 import {
   findReturnsOrder,
   leaveReturnsOrder,
@@ -41,6 +41,14 @@ export const PLAIN_FORM_ACTIONS = new Set([
   'returns-leave',
 ])
 
+/** The plain actions the Rust server also does while `STOREFRONT_RS_ACTIONS` names `theme`. */
+const RUST_PLAIN: Record<string, RustThemeAction | undefined> = {
+  'review-stop': 'theme/review-stop',
+  unsubscribe: 'theme/unsubscribe',
+  resubscribe: 'theme/resubscribe',
+  'track-order': 'theme/track-order',
+}
+
 /** Tokens are short signed strings; anything longer is not one of ours. */
 const MAX_FIELD = 512
 
@@ -63,8 +71,11 @@ export async function plainFormAction(req: Request, action: string): Promise<Res
   if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
   // `STOREFRONT_RS_ACTIONS=theme`: the Rust server stops review emails (`storefront-rs`
   // `actions/theme_forms.rs`, the same as `stopReviewEmails`); null means Next does it here.
-  if (action === 'review-stop') {
-    const rust = await themeActionFromRust(req, 'theme/review-stop')
+  // Likewise the unsubscribe page's buttons and the track-order form (`actions/theme_links.rs`,
+  // the same as `changeSubscription` and `findTrackedOrder` + `rememberOrderPage`).
+  const rustName = RUST_PLAIN[action]
+  if (rustName) {
+    const rust = await themeActionFromRust(req, rustName)
     if (rust) return rust
   }
   const form = (await req.formData().catch(() => null)) ?? new FormData()

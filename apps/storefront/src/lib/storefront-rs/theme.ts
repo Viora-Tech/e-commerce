@@ -11,7 +11,10 @@ import { rustEnv } from './state'
  * the same checks, rate limits, rows, outbox events and 303 back with `form_posted`), and Back in
  * stock's Notify me from a page drawn without React (`theme/notify`, `actions/notify.rs`, the
  * same JSON as `notifyMeAction`) and the stop-review-emails button (`theme/review-stop`, as
- * `stopReviewEmails`); for those two the caller checks the same origin first. All while
+ * `stopReviewEmails`), the unsubscribe page's buttons (`theme/unsubscribe`, `theme/resubscribe`,
+ * as `changeSubscription`) and the track-order form (`theme/track-order`, as `findTrackedOrder`
+ * + `rememberOrderPage`: the `wc_ov` cookie comes back from Rust); for these the caller checks
+ * the same origin first. All while
  * `STOREFRONT_RS_ACTIONS` names `theme`. When Rust wrote an outbox row it says so with
  * `x-rs-outbox: 1`; the relay is nudged here, as `submitContact` / `subscribeAction` do, and the
  * header is not passed on. Null: Next does it (Rust off, unreachable, slow or handing it back).
@@ -21,6 +24,9 @@ export type RustThemeAction =
   | 'theme/newsletter'
   | 'theme/notify'
   | 'theme/review-stop'
+  | 'theme/unsubscribe'
+  | 'theme/resubscribe'
+  | 'theme/track-order'
 
 export async function themeActionFromRust(
   req: Request,
@@ -29,8 +35,10 @@ export async function themeActionFromRust(
   const { url, timeoutMs, actions } = rustEnv()
   if (!url || !actions.has('theme')) return null
   const h = await headers()
-  // Read a copy: when Rust hands it back, Next's own route reads the original body.
-  const body = await req.clone().arrayBuffer()
+  // A GET (the market suggestion) goes with its query and no body. A POST: read a copy, so when
+  // Rust hands it back Next's own route reads the original body.
+  const get = req.method === 'GET'
+  const body = get ? null : await req.clone().arrayBuffer()
   const storeId = h.get('x-store-id') ?? ''
   const result = await askRustAction({
     url,
@@ -38,8 +46,8 @@ export async function themeActionFromRust(
     secret: settingsSecret(),
     storeId,
     host: h.get('host') ?? '',
-    action,
-    method: 'POST',
+    action: get ? `${action}${new URL(req.url).search}` : action,
+    method: get ? 'GET' : 'POST',
     body,
     headers: h,
   })

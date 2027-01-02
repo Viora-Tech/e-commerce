@@ -101,7 +101,7 @@ pub(crate) fn form_data(ctype: &str, body: &[u8]) -> Result<Option<Vec<(String, 
 }
 
 /// `form.get(name)`: the first value.
-fn get<'a>(form: &'a [(String, String)], name: &str) -> Option<&'a str> {
+pub(crate) fn get<'a>(form: &'a [(String, String)], name: &str) -> Option<&'a str> {
     form.iter().find(|(k, _)| k == name).map(|(_, v)| v.as_str())
 }
 
@@ -166,12 +166,12 @@ fn with_outbox(mut res: Response) -> Response {
     res
 }
 
-fn now_ms() -> i64 {
+pub(crate) fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
 
 /// `Date#toISOString()` of a millisecond time.
-fn iso(ms: i64) -> String {
+pub(crate) fn iso(ms: i64) -> String {
     chrono::DateTime::from_timestamp_millis(ms).unwrap_or_default().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string()
 }
 
@@ -390,7 +390,7 @@ pub(super) async fn newsletter(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyEr
 // ---------- stop review emails ----------
 
 /// JS `encodeURIComponent`.
-fn encode_uri_component(s: &str) -> String {
+pub(crate) fn encode_uri_component(s: &str) -> String {
     const KEEP: &[u8] = b"-_.!~*'()";
     let mut out = String::new();
     for b in s.bytes() {
@@ -404,7 +404,7 @@ fn encode_uri_component(s: &str) -> String {
 }
 
 /// `go(req, location)` (`plain-form-actions.ts`): `{ location }` for a script, else a 303.
-fn go(headers: &HeaderMap, location: &str) -> Response {
+pub(crate) fn go(headers: &HeaderMap, location: &str) -> Response {
     let wants_json = headers.get(header::ACCEPT).and_then(|v| v.to_str().ok()).unwrap_or("").contains("application/json");
     if wants_json {
         return super::json_res(StatusCode::OK, &json!({ "location": location }));
