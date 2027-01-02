@@ -4,7 +4,7 @@
 //!
 //! Only what merchant copy really holds is handled: input this port is not sure about (a
 //! named entity it does not know, a legacy entity without its `;`, `<svg>`, `<iframe>`,
-//! `<noscript>`, Lexical JSON, a tag cut off at the end) gives `None`, and the page hands back to
+//! `<noscript>`, Lexical JSON the TS would throw on, a tag cut off at the end) gives `None`, and the page hands back to
 //! Next rather than risk a different byte.
 
 /// `RICHTEXT_TAGS`.
@@ -611,12 +611,12 @@ fn plain_to_html(text: &str) -> String {
 
 /// `richtextHtml` for a stored string; `None` when this port cannot be sure of Next's bytes.
 pub fn richtext_html(value: &str) -> Option<String> {
-    // Lexical JSON (the retired field): Next converts it; not ported.
-    // `asLexical`: only an object whose `root` is a `type: "root"` node; other JSON is text.
-    if value.trim_start().starts_with('{')
-        && serde_json::from_str::<serde_json::Value>(value).is_ok_and(|v| v.pointer("/root/type").and_then(|t| t.as_str()) == Some("root"))
-    {
-        return None;
+    // Lexical JSON (the retired field): `asLexical` (only an object whose `root` is a
+    // `type: "root"` node; other JSON is text), then `lexicalToHtml` through the allow-list.
+    match super::lexical::as_lexical_str(value) {
+        super::lexical::Lexical::Doc(doc) => return lexical_html(&doc),
+        super::lexical::Lexical::Unsure => return None,
+        super::lexical::Lexical::Not => {}
     }
     if super::html::js_trim(value).is_empty() {
         return Some(String::new());
@@ -625,6 +625,12 @@ pub fn richtext_html(value: &str) -> Option<String> {
         return Some(plain_to_html(value));
     }
     sanitize(value)
+}
+
+/// `richtextHtml` for a Lexical document (`asLexical` already true): `lexicalToHtml`, then the
+/// allow-list; `None` where the TS throws or the sanitiser here is unsure.
+pub fn lexical_html(doc: &serde_json::Value) -> Option<String> {
+    sanitize(&super::lexical::to_html(doc).ok()?)
 }
 
 /// `rich` (settings.ts): blank stays blank, else sanitised.
@@ -662,9 +668,10 @@ mod tests {
         assert_eq!(richtext_html("<p>A &unknownthing; b</p>"), None);
         assert_eq!(richtext_html("<p>&ampx</p>"), None);
         assert_eq!(richtext_html("<svg><a>x</a></svg>"), None);
-        // Lexical JSON (`asLexical`: a `type: "root"` root) is Next's; other JSON is plain text
-        // (`odd_settings_match_react` holds React's bytes for it).
-        assert_eq!(richtext_html(r#"{"root":{"type":"root","children":[]}}"#), None);
+        // Lexical JSON (`asLexical`: a `type: "root"` root) is converted (`lexical_html_matches_ts`);
+        // other JSON is plain text (`odd_settings_match_react` holds React's bytes for it).
+        assert_eq!(richtext_html(r#"{"root":{"type":"root","children":[]}}"#).as_deref(), Some(""));
+        assert_eq!(richtext_html(r#"{"root":{"type":"root","children":[null]}}"#), None);
         assert!(richtext_html("{\"root\":{}}").is_some_and(|h| h.starts_with("<p>")));
         assert_eq!(richtext_html("<p>AT&T &amp; R&D</p>").as_deref(), Some("<p>AT&amp;T &amp; R&amp;D</p>"));
     }

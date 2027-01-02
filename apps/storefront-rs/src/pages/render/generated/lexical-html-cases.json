@@ -1,0 +1,7209 @@
+[
+ {
+  "name": "empty-root",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "root-no-children",
+  "input": {
+   "root": {
+    "type": "root"
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "root-null-children",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": null
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "root-string-children",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": "x"
+   }
+  },
+  "lexical": "<THROW>",
+  "html": "<THROW>",
+  "stringHtml": "<THROW>"
+ },
+ {
+  "name": "root-object-children",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": {
+     "a": 1
+    }
+   }
+  },
+  "lexical": "<THROW>",
+  "html": "<THROW>",
+  "stringHtml": "<THROW>"
+ },
+ {
+  "name": "root-wrong-type",
+  "input": {
+   "root": {
+    "type": "paragraph",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ]
+   }
+  },
+  "lexical": null,
+  "html": "",
+  "stringHtml": "<p>{&quot;root&quot;:{&quot;type&quot;:&quot;paragraph&quot;,&quot;children&quot;:[{&quot;type&quot;:&quot;paragraph&quot;,&quot;children&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;x&quot;,&quot;format&quot;:0,&quot;detail&quot;:0,&quot;mode&quot;:&quot;normal&quot;,&quot;style&quot;:&quot;&quot;,&quot;version&quot;:1}],&quot;version&quot;:1}]}}</p>"
+ },
+ {
+  "name": "root-array",
+  "input": {
+   "root": []
+  },
+  "lexical": null,
+  "html": "",
+  "stringHtml": "<p>{&quot;root&quot;:[]}</p>"
+ },
+ {
+  "name": "no-root",
+  "input": {
+   "children": [
+    {
+     "type": "paragraph",
+     "children": [
+      {
+       "type": "text",
+       "text": "x",
+       "format": 0,
+       "detail": 0,
+       "mode": "normal",
+       "style": "",
+       "version": 1
+      }
+     ],
+     "version": 1
+    }
+   ]
+  },
+  "lexical": null,
+  "html": "",
+  "stringHtml": "<p>{&quot;children&quot;:[{&quot;type&quot;:&quot;paragraph&quot;,&quot;children&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;x&quot;,&quot;format&quot;:0,&quot;detail&quot;:0,&quot;mode&quot;:&quot;normal&quot;,&quot;style&quot;:&quot;&quot;,&quot;version&quot;:1}],&quot;version&quot;:1}]}</p>"
+ },
+ {
+  "name": "extra-keys",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "Hi",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   },
+   "other": 1
+  },
+  "lexical": "<p>Hi</p>",
+  "html": "<p>Hi</p>",
+  "stringHtml": "<p>Hi</p>"
+ },
+ {
+  "name": "one-paragraph",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "Hello world",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>Hello world</p>",
+  "html": "<p>Hello world</p>",
+  "stringHtml": "<p>Hello world</p>"
+ },
+ {
+  "name": "empty-paragraph",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><br></p>",
+  "html": "<p><br /></p>",
+  "stringHtml": "<p><br /></p>"
+ },
+ {
+  "name": "empty-text-paragraph",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><br></p>",
+  "html": "<p><br /></p>",
+  "stringHtml": "<p><br /></p>"
+ },
+ {
+  "name": "paragraph-no-children",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><br></p>",
+  "html": "<p><br /></p>",
+  "stringHtml": "<p><br /></p>"
+ },
+ {
+  "name": "paragraphs",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "One",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     },
+     {
+      "type": "paragraph",
+      "children": [],
+      "version": 1
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "Two",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>One</p><p><br></p><p>Two</p>",
+  "html": "<p>One</p><p><br /></p><p>Two</p>",
+  "stringHtml": "<p>One</p><p><br /></p><p>Two</p>"
+ },
+ {
+  "name": "text-at-root",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "text",
+      "text": "bare",
+      "format": 0,
+      "detail": 0,
+      "mode": "normal",
+      "style": "",
+      "version": 1
+     },
+     {
+      "type": "text",
+      "text": " text",
+      "format": 1,
+      "detail": 0,
+      "mode": "normal",
+      "style": "",
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "bare<strong> text</strong>",
+  "html": "bare<strong> text</strong>",
+  "stringHtml": "bare<strong> text</strong>"
+ },
+ {
+  "name": "text-number",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": 42,
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><br></p>",
+  "html": "<p><br /></p>",
+  "stringHtml": "<p><br /></p>"
+ },
+ {
+  "name": "text-null",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": null,
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><br></p>",
+  "html": "<p><br /></p>",
+  "stringHtml": "<p><br /></p>"
+ },
+ {
+  "name": "text-missing",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "format": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong></strong></p>",
+  "html": "<p><strong></strong></p>",
+  "stringHtml": "<p><strong></strong></p>"
+ },
+ {
+  "name": "format-0",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "format-1",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 1,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong>x</strong></p>",
+  "html": "<p><strong>x</strong></p>",
+  "stringHtml": "<p><strong>x</strong></p>"
+ },
+ {
+  "name": "format-2",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 2,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><em>x</em></p>",
+  "html": "<p><em>x</em></p>",
+  "stringHtml": "<p><em>x</em></p>"
+ },
+ {
+  "name": "format-3",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 3,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong><em>x</em></strong></p>",
+  "html": "<p><strong><em>x</em></strong></p>",
+  "stringHtml": "<p><strong><em>x</em></strong></p>"
+ },
+ {
+  "name": "format-4",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 4,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><s>x</s></p>",
+  "html": "<p><s>x</s></p>",
+  "stringHtml": "<p><s>x</s></p>"
+ },
+ {
+  "name": "format-5",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 5,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong><s>x</s></strong></p>",
+  "html": "<p><strong><s>x</s></strong></p>",
+  "stringHtml": "<p><strong><s>x</s></strong></p>"
+ },
+ {
+  "name": "format-6",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 6,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><em><s>x</s></em></p>",
+  "html": "<p><em><s>x</s></em></p>",
+  "stringHtml": "<p><em><s>x</s></em></p>"
+ },
+ {
+  "name": "format-7",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 7,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong><em><s>x</s></em></strong></p>",
+  "html": "<p><strong><em><s>x</s></em></strong></p>",
+  "stringHtml": "<p><strong><em><s>x</s></em></strong></p>"
+ },
+ {
+  "name": "format-8",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 8,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><u>x</u></p>",
+  "html": "<p><u>x</u></p>",
+  "stringHtml": "<p><u>x</u></p>"
+ },
+ {
+  "name": "format-9",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 9,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong><u>x</u></strong></p>",
+  "html": "<p><strong><u>x</u></strong></p>",
+  "stringHtml": "<p><strong><u>x</u></strong></p>"
+ },
+ {
+  "name": "format-10",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 10,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><em><u>x</u></em></p>",
+  "html": "<p><em><u>x</u></em></p>",
+  "stringHtml": "<p><em><u>x</u></em></p>"
+ },
+ {
+  "name": "format-11",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 11,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong><em><u>x</u></em></strong></p>",
+  "html": "<p><strong><em><u>x</u></em></strong></p>",
+  "stringHtml": "<p><strong><em><u>x</u></em></strong></p>"
+ },
+ {
+  "name": "format-12",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 12,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><u><s>x</s></u></p>",
+  "html": "<p><u><s>x</s></u></p>",
+  "stringHtml": "<p><u><s>x</s></u></p>"
+ },
+ {
+  "name": "format-13",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 13,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong><u><s>x</s></u></strong></p>",
+  "html": "<p><strong><u><s>x</s></u></strong></p>",
+  "stringHtml": "<p><strong><u><s>x</s></u></strong></p>"
+ },
+ {
+  "name": "format-14",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 14,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><em><u><s>x</s></u></em></p>",
+  "html": "<p><em><u><s>x</s></u></em></p>",
+  "stringHtml": "<p><em><u><s>x</s></u></em></p>"
+ },
+ {
+  "name": "format-15",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 15,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong><em><u><s>x</s></u></em></strong></p>",
+  "html": "<p><strong><em><u><s>x</s></u></em></strong></p>",
+  "stringHtml": "<p><strong><em><u><s>x</s></u></em></strong></p>"
+ },
+ {
+  "name": "format-16",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 16,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "format-17",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 17,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong>x</strong></p>",
+  "html": "<p><strong>x</strong></p>",
+  "stringHtml": "<p><strong>x</strong></p>"
+ },
+ {
+  "name": "format-32",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 32,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "format-64",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 64,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "format-128",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 128,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "format-129",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 129,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong>x</strong></p>",
+  "html": "<p><strong>x</strong></p>",
+  "stringHtml": "<p><strong>x</strong></p>"
+ },
+ {
+  "name": "format-255",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 255,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong><em><u><s>x</s></u></em></strong></p>",
+  "html": "<p><strong><em><u><s>x</s></u></em></strong></p>",
+  "stringHtml": "<p><strong><em><u><s>x</s></u></em></strong></p>"
+ },
+ {
+  "name": "format-1023",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 1023,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong><em><u><s>x</s></u></em></strong></p>",
+  "html": "<p><strong><em><u><s>x</s></u></em></strong></p>",
+  "stringHtml": "<p><strong><em><u><s>x</s></u></em></strong></p>"
+ },
+ {
+  "name": "format-negative",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": -1,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong><em><u><s>x</s></u></em></strong></p>",
+  "html": "<p><strong><em><u><s>x</s></u></em></strong></p>",
+  "stringHtml": "<p><strong><em><u><s>x</s></u></em></strong></p>"
+ },
+ {
+  "name": "format-float",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 3.9,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong><em>x</em></strong></p>",
+  "html": "<p><strong><em>x</em></strong></p>",
+  "stringHtml": "<p><strong><em>x</em></strong></p>"
+ },
+ {
+  "name": "format-big",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 4294967297,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong>x</strong></p>",
+  "html": "<p><strong>x</strong></p>",
+  "stringHtml": "<p><strong>x</strong></p>"
+ },
+ {
+  "name": "format-2-31",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 2147483657,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong><u>x</u></strong></p>",
+  "html": "<p><strong><u>x</u></strong></p>",
+  "stringHtml": "<p><strong><u>x</u></strong></p>"
+ },
+ {
+  "name": "format-string",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": "1",
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "format-null",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": null,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "format-bool",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": true,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "escaping",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "5 < 6 & \"quotes\" 'apos' >",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>5 &lt; 6 &amp; &quot;quotes&quot; 'apos' &gt;</p>",
+  "html": "<p>5 &lt; 6 &amp; \"quotes\" 'apos' &gt;</p>",
+  "stringHtml": "<p>5 &lt; 6 &amp; \"quotes\" 'apos' &gt;</p>"
+ },
+ {
+  "name": "entities-in-text",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "&amp; &lt;b&gt; &#39; &nbsp; &copy;",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>&amp;amp; &amp;lt;b&amp;gt; &amp;#39; &amp;nbsp; &amp;copy;</p>",
+  "html": "<p>&amp;amp; &amp;lt;b&amp;gt; &amp;#39; &amp;nbsp; &amp;copy;</p>",
+  "stringHtml": "<p>&amp;amp; &amp;lt;b&amp;gt; &amp;#39; &amp;nbsp; &amp;copy;</p>"
+ },
+ {
+  "name": "tags-in-text",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "<script>alert(1)</script><b>x</b>",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>&lt;script&gt;alert(1)&lt;/script&gt;&lt;b&gt;x&lt;/b&gt;</p>",
+  "html": "<p>&lt;script&gt;alert(1)&lt;/script&gt;&lt;b&gt;x&lt;/b&gt;</p>",
+  "stringHtml": "<p>&lt;script&gt;alert(1)&lt;/script&gt;&lt;b&gt;x&lt;/b&gt;</p>"
+ },
+ {
+  "name": "unicode",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "नमस्ते 😀 café — “curly” ‘single’ … ₹1,999",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>नमस्ते 😀 café — “curly” ‘single’ … ₹1,999</p>",
+  "html": "<p>नमस्ते 😀 café — “curly” ‘single’ … ₹1,999</p>",
+  "stringHtml": "<p>नमस्ते 😀 café — “curly” ‘single’ … ₹1,999</p>"
+ },
+ {
+  "name": "rtl-and-zero-width",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "مرحبا​‍⁠x",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>مرحبا​‍⁠x</p>",
+  "html": "<p>مرحبا​‍⁠x</p>",
+  "stringHtml": "<p>مرحبا​‍⁠x</p>"
+ },
+ {
+  "name": "nbsp-and-odd-spaces",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "a b c　d",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>a b c　d</p>",
+  "html": "<p>a b c　d</p>",
+  "stringHtml": "<p>a b c　d</p>"
+ },
+ {
+  "name": "line-separators",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "a b c",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>a b c</p>",
+  "html": "<p>a b c</p>",
+  "stringHtml": "<p>a b c</p>"
+ },
+ {
+  "name": "newlines-in-text",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "line one\nline two\r\nthree\ttab",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>line one\nline two\r\nthree\ttab</p>",
+  "html": "<p>line one\nline two\r\nthree\ttab</p>",
+  "stringHtml": "<p>line one\nline two\r\nthree\ttab</p>"
+ },
+ {
+  "name": "bom-in-text",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "﻿start",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>﻿start</p>",
+  "html": "<p>﻿start</p>",
+  "stringHtml": "<p>﻿start</p>"
+ },
+ {
+  "name": "astral",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "𝒜𝓁𝓅𝒽𝒶 🏳️‍🌈 👩🏽‍💻",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>𝒜𝓁𝓅𝒽𝒶 🏳️‍🌈 👩🏽‍💻</p>",
+  "html": "<p>𝒜𝓁𝓅𝒽𝒶 🏳️‍🌈 👩🏽‍💻</p>",
+  "stringHtml": "<p>𝒜𝓁𝓅𝒽𝒶 🏳️‍🌈 👩🏽‍💻</p>"
+ },
+ {
+  "name": "control-chars",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "a\u0001bc",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>a\u0001bc</p>",
+  "html": "<p>a\u0001bc</p>",
+  "stringHtml": "<p>a\u0001bc</p>"
+ },
+ {
+  "name": "nul-char",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "a\u0000b",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>a\u0000b</p>",
+  "html": "<p>a\u0000b</p>",
+  "stringHtml": "<p>a\u0000b</p>"
+ },
+ {
+  "name": "linebreaks",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "a",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "linebreak",
+        "version": 1
+       },
+       {
+        "type": "text",
+        "text": "b",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "linebreak",
+        "version": 1
+       },
+       {
+        "type": "linebreak",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>a<br>b<br><br></p>",
+  "html": "<p>a<br />b<br /><br /></p>",
+  "stringHtml": "<p>a<br />b<br /><br /></p>"
+ },
+ {
+  "name": "only-linebreak",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "linebreak",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><br></p>",
+  "html": "<p><br /></p>",
+  "stringHtml": "<p><br /></p>"
+ },
+ {
+  "name": "tab",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "a",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "tab",
+        "version": 1
+       },
+       {
+        "type": "text",
+        "text": "b",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>a b</p>",
+  "html": "<p>a b</p>",
+  "stringHtml": "<p>a b</p>"
+ },
+ {
+  "name": "only-tab",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "tab",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p> </p>",
+  "html": "<p> </p>",
+  "stringHtml": "<p> </p>"
+ },
+ {
+  "name": "heading-h1",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": "h1",
+      "children": [
+       {
+        "type": "text",
+        "text": "Title",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h2>Title</h2>",
+  "html": "<h2>Title</h2>",
+  "stringHtml": "<h2>Title</h2>"
+ },
+ {
+  "name": "heading-h2",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": "h2",
+      "children": [
+       {
+        "type": "text",
+        "text": "Title",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h2>Title</h2>",
+  "html": "<h2>Title</h2>",
+  "stringHtml": "<h2>Title</h2>"
+ },
+ {
+  "name": "heading-h3",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": "h3",
+      "children": [
+       {
+        "type": "text",
+        "text": "Title",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h3>Title</h3>",
+  "html": "<h3>Title</h3>",
+  "stringHtml": "<h3>Title</h3>"
+ },
+ {
+  "name": "heading-h4",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": "h4",
+      "children": [
+       {
+        "type": "text",
+        "text": "Title",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h4>Title</h4>",
+  "html": "<h4>Title</h4>",
+  "stringHtml": "<h4>Title</h4>"
+ },
+ {
+  "name": "heading-h5",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": "h5",
+      "children": [
+       {
+        "type": "text",
+        "text": "Title",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h4>Title</h4>",
+  "html": "<h4>Title</h4>",
+  "stringHtml": "<h4>Title</h4>"
+ },
+ {
+  "name": "heading-h6",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": "h6",
+      "children": [
+       {
+        "type": "text",
+        "text": "Title",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h4>Title</h4>",
+  "html": "<h4>Title</h4>",
+  "stringHtml": "<h4>Title</h4>"
+ },
+ {
+  "name": "heading-H3",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": "H3",
+      "children": [
+       {
+        "type": "text",
+        "text": "Title",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h2>Title</h2>",
+  "html": "<h2>Title</h2>",
+  "stringHtml": "<h2>Title</h2>"
+ },
+ {
+  "name": "heading-p",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": "p",
+      "children": [
+       {
+        "type": "text",
+        "text": "Title",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h2>Title</h2>",
+  "html": "<h2>Title</h2>",
+  "stringHtml": "<h2>Title</h2>"
+ },
+ {
+  "name": "heading-",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": "",
+      "children": [
+       {
+        "type": "text",
+        "text": "Title",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h2>Title</h2>",
+  "html": "<h2>Title</h2>",
+  "stringHtml": "<h2>Title</h2>"
+ },
+ {
+  "name": "heading-null",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": null,
+      "children": [
+       {
+        "type": "text",
+        "text": "Title",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h2>Title</h2>",
+  "html": "<h2>Title</h2>",
+  "stringHtml": "<h2>Title</h2>"
+ },
+ {
+  "name": "heading-3",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": 3,
+      "children": [
+       {
+        "type": "text",
+        "text": "Title",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h2>Title</h2>",
+  "html": "<h2>Title</h2>",
+  "stringHtml": "<h2>Title</h2>"
+ },
+ {
+  "name": "heading-missing-tag",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "children": [
+       {
+        "type": "text",
+        "text": "T",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h2>T</h2>",
+  "html": "<h2>T</h2>",
+  "stringHtml": "<h2>T</h2>"
+ },
+ {
+  "name": "heading-empty",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": "h2",
+      "children": [],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h2></h2>",
+  "html": "<h2></h2>",
+  "stringHtml": "<h2></h2>"
+ },
+ {
+  "name": "heading-formats",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": "h3",
+      "children": [
+       {
+        "type": "text",
+        "text": "Big",
+        "format": 1,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "text",
+        "text": " and ",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "text",
+        "text": "small",
+        "format": 2,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h3><strong>Big</strong> and <em>small</em></h3>",
+  "html": "<h3><strong>Big</strong> and <em>small</em></h3>",
+  "stringHtml": "<h3><strong>Big</strong> and <em>small</em></h3>"
+ },
+ {
+  "name": "quote",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "quote",
+      "children": [
+       {
+        "type": "text",
+        "text": "Said ",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "text",
+        "text": "so",
+        "format": 1,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<blockquote><p>Said <strong>so</strong></p></blockquote>",
+  "html": "<blockquote><p>Said <strong>so</strong></p></blockquote>",
+  "stringHtml": "<blockquote><p>Said <strong>so</strong></p></blockquote>"
+ },
+ {
+  "name": "quote-empty",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "quote",
+      "children": []
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<blockquote><p></p></blockquote>",
+  "html": "<blockquote><p></p></blockquote>",
+  "stringHtml": "<blockquote><p></p></blockquote>"
+ },
+ {
+  "name": "quote-with-paragraph",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "quote",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "inside",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<blockquote><p><p>inside</p></p></blockquote>",
+  "html": "<blockquote><p></p><p>inside</p><p></p></blockquote>",
+  "stringHtml": "<blockquote><p></p><p>inside</p><p></p></blockquote>"
+ },
+ {
+  "name": "list-bullet",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "list",
+      "listType": "bullet",
+      "children": [
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "One",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1
+       },
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "Two",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1
+       }
+      ],
+      "start": 1,
+      "tag": "ul",
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<ul><li>One</li><li>Two</li></ul>",
+  "html": "<ul><li>One</li><li>Two</li></ul>",
+  "stringHtml": "<ul><li>One</li><li>Two</li></ul>"
+ },
+ {
+  "name": "list-number",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "list",
+      "listType": "number",
+      "children": [
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "First",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1
+       },
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "Second",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1
+       }
+      ],
+      "start": 1,
+      "tag": "ul",
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<ol><li>First</li><li>Second</li></ol>",
+  "html": "<ol><li>First</li><li>Second</li></ol>",
+  "stringHtml": "<ol><li>First</li><li>Second</li></ol>"
+ },
+ {
+  "name": "list-check",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "list",
+      "listType": "check",
+      "children": [
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "Done",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1,
+        "checked": true
+       },
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "Open",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1,
+        "checked": false
+       }
+      ],
+      "start": 1,
+      "tag": "ul",
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<ul><li>Done</li><li>Open</li></ul>",
+  "html": "<ul><li>Done</li><li>Open</li></ul>",
+  "stringHtml": "<ul><li>Done</li><li>Open</li></ul>"
+ },
+ {
+  "name": "list-missing-type",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "list",
+      "children": [
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<ul><li>x</li></ul>",
+  "html": "<ul><li>x</li></ul>",
+  "stringHtml": "<ul><li>x</li></ul>"
+ },
+ {
+  "name": "list-Number-caps",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "list",
+      "listType": "Number",
+      "children": [
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1
+       }
+      ],
+      "start": 1,
+      "tag": "ul",
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<ul><li>x</li></ul>",
+  "html": "<ul><li>x</li></ul>",
+  "stringHtml": "<ul><li>x</li></ul>"
+ },
+ {
+  "name": "list-nested",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "list",
+      "listType": "number",
+      "children": [
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "Outer",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "list",
+          "listType": "bullet",
+          "children": [
+           {
+            "type": "listitem",
+            "children": [
+             {
+              "type": "text",
+              "text": "Inner",
+              "format": 0,
+              "detail": 0,
+              "mode": "normal",
+              "style": "",
+              "version": 1
+             }
+            ],
+            "value": 1,
+            "version": 1
+           }
+          ],
+          "start": 1,
+          "tag": "ul",
+          "version": 1
+         }
+        ]
+       }
+      ],
+      "start": 1,
+      "tag": "ul",
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<ol><li>Outer<ul><li>Inner</li></ul></li></ol>",
+  "html": "<ol><li>Outer<ul><li>Inner</li></ul></li></ol>",
+  "stringHtml": "<ol><li>Outer<ul><li>Inner</li></ul></li></ol>"
+ },
+ {
+  "name": "list-empty",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "list",
+      "listType": "bullet",
+      "children": [],
+      "start": 1,
+      "tag": "ul",
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<ul></ul>",
+  "html": "<ul></ul>",
+  "stringHtml": "<ul></ul>"
+ },
+ {
+  "name": "listitem-empty",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "list",
+      "listType": "bullet",
+      "children": [
+       {
+        "type": "listitem",
+        "children": [],
+        "value": 1,
+        "version": 1
+       }
+      ],
+      "start": 1,
+      "tag": "ul",
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<ul><li></li></ul>",
+  "html": "<ul><li></li></ul>",
+  "stringHtml": "<ul><li></li></ul>"
+ },
+ {
+  "name": "listitem-outside-list",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "listitem",
+      "children": [
+       {
+        "type": "text",
+        "text": "loose",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "value": 1,
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<li>loose</li>",
+  "html": "<li>loose</li>",
+  "stringHtml": "<li>loose</li>"
+ },
+ {
+  "name": "list-with-links",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "list",
+      "listType": "bullet",
+      "children": [
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "link",
+          "url": "/a",
+          "children": [
+           {
+            "type": "text",
+            "text": "A",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1
+       },
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "B",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1
+       }
+      ],
+      "start": 1,
+      "tag": "ul",
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<ul><li><a href=\"/a\">A</a></li><li>B</li></ul>",
+  "html": "<ul><li><a href=\"/a\">A</a></li><li>B</li></ul>",
+  "stringHtml": "<ul><li><a href=\"/a\">A</a></li><li>B</li></ul>"
+ },
+ {
+  "name": "link-https",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "See ",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "link",
+        "url": "https://example.com/a?b=1&c=2",
+        "children": [
+         {
+          "type": "text",
+          "text": "here",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       },
+       {
+        "type": "text",
+        "text": ".",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>See <a href=\"https://example.com/a?b=1&amp;c=2\">here</a>.</p>",
+  "html": "<p>See <a href=\"https://example.com/a?b=1&amp;c=2\">here</a>.</p>",
+  "stringHtml": "<p>See <a href=\"https://example.com/a?b=1&amp;c=2\">here</a>.</p>"
+ },
+ {
+  "name": "link-http",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "http://example.com",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"http://example.com\">x</a></p>",
+  "html": "<p><a href=\"http://example.com\">x</a></p>",
+  "stringHtml": "<p><a href=\"http://example.com\">x</a></p>"
+ },
+ {
+  "name": "link-mailto",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "mailto:hi@example.com",
+        "children": [
+         {
+          "type": "text",
+          "text": "mail",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"mailto:hi@example.com\">mail</a></p>",
+  "html": "<p><a href=\"mailto:hi@example.com\">mail</a></p>",
+  "stringHtml": "<p><a href=\"mailto:hi@example.com\">mail</a></p>"
+ },
+ {
+  "name": "link-tel",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "tel:+919355074123",
+        "children": [
+         {
+          "type": "text",
+          "text": "call",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"tel:+919355074123\">call</a></p>",
+  "html": "<p><a href=\"tel:+919355074123\">call</a></p>",
+  "stringHtml": "<p><a href=\"tel:+919355074123\">call</a></p>"
+ },
+ {
+  "name": "link-root-relative",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "/products/pad",
+        "children": [
+         {
+          "type": "text",
+          "text": "pad",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"/products/pad\">pad</a></p>",
+  "html": "<p><a href=\"/products/pad\">pad</a></p>",
+  "stringHtml": "<p><a href=\"/products/pad\">pad</a></p>"
+ },
+ {
+  "name": "link-relative",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "products/pad",
+        "children": [
+         {
+          "type": "text",
+          "text": "pad",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"products/pad\">pad</a></p>",
+  "html": "<p><a href=\"products/pad\">pad</a></p>",
+  "stringHtml": "<p><a href=\"products/pad\">pad</a></p>"
+ },
+ {
+  "name": "link-hash",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "#specs",
+        "children": [
+         {
+          "type": "text",
+          "text": "specs",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"#specs\">specs</a></p>",
+  "html": "<p><a href=\"#specs\">specs</a></p>",
+  "stringHtml": "<p><a href=\"#specs\">specs</a></p>"
+ },
+ {
+  "name": "link-query",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "?page=2",
+        "children": [
+         {
+          "type": "text",
+          "text": "next",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"?page=2\">next</a></p>",
+  "html": "<p><a href=\"?page=2\">next</a></p>",
+  "stringHtml": "<p><a href=\"?page=2\">next</a></p>"
+ },
+ {
+  "name": "link-protocol-relative",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "//evil.example.com",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"//evil.example.com\">x</a></p>",
+  "html": "<p><a>x</a></p>",
+  "stringHtml": "<p><a>x</a></p>"
+ },
+ {
+  "name": "link-javascript",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "javascript:alert(1)",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "link-javascript-caps",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "JavaScript:alert(1)",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "link-javascript-space",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": " javascript:alert(1)",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "link-javascript-tab",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "java\tscript:alert(1)",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "link-data",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "data:text/html,<b>x</b>",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "link-ftp",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "ftp://example.com/f",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "link-other-scheme",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "foo:bar",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": "<p>x</p>"
+ },
+ {
+  "name": "link-https-caps",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "HTTPS://EXAMPLE.COM/A",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"HTTPS://EXAMPLE.COM/A\">x</a></p>",
+  "html": "<p><a href=\"HTTPS://EXAMPLE.COM/A\">x</a></p>",
+  "stringHtml": "<p><a href=\"HTTPS://EXAMPLE.COM/A\">x</a></p>"
+ },
+ {
+  "name": "link-quote-in-url",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "https://example.com/?q=\"x\"&y=<z>",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"https://example.com/?q=&quot;x&quot;&amp;y=&lt;z&gt;\">x</a></p>",
+  "html": "<p><a href=\"https://example.com/?q=&quot;x&quot;&amp;y=&lt;z&gt;\">x</a></p>",
+  "stringHtml": "<p><a href=\"https://example.com/?q=&quot;x&quot;&amp;y=&lt;z&gt;\">x</a></p>"
+ },
+ {
+  "name": "link-space-in-url",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "https://example.com/a b",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"https://example.com/a b\">x</a></p>",
+  "html": "<p><a href=\"https://example.com/a b\">x</a></p>",
+  "stringHtml": "<p><a href=\"https://example.com/a b\">x</a></p>"
+ },
+ {
+  "name": "link-unicode-url",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "https://example.com/ü/नमस्ते",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"https://example.com/ü/नमस्ते\">x</a></p>",
+  "html": "<p><a href=\"https://example.com/ü/नमस्ते\">x</a></p>",
+  "stringHtml": "<p><a href=\"https://example.com/ü/नमस्ते\">x</a></p>"
+ },
+ {
+  "name": "link-colon-in-path",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "a/b:c",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"a/b:c\">x</a></p>",
+  "html": "<p><a href=\"a/b:c\">x</a></p>",
+  "stringHtml": "<p><a href=\"a/b:c\">x</a></p>"
+ },
+ {
+  "name": "link-empty-url",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "",
+        "children": [
+         {
+          "type": "text",
+          "text": "plain",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>plain</p>",
+  "html": "<p>plain</p>",
+  "stringHtml": "<p>plain</p>"
+ },
+ {
+  "name": "link-missing-url",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "children": [
+         {
+          "type": "text",
+          "text": "plain",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ]
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>plain</p>",
+  "html": "<p>plain</p>",
+  "stringHtml": "<p>plain</p>"
+ },
+ {
+  "name": "link-number-url",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": 5,
+        "children": [
+         {
+          "type": "text",
+          "text": "plain",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>plain</p>",
+  "html": "<p>plain</p>",
+  "stringHtml": "<p>plain</p>"
+ },
+ {
+  "name": "link-blank-target",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "https://example.com",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1,
+        "target": "_blank"
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\">x</a></p>",
+  "html": "<p><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\">x</a></p>",
+  "stringHtml": "<p><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\">x</a></p>"
+ },
+ {
+  "name": "link-self-target",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "https://example.com",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1,
+        "target": "_self"
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"https://example.com\">x</a></p>",
+  "html": "<p><a href=\"https://example.com\">x</a></p>",
+  "stringHtml": "<p><a href=\"https://example.com\">x</a></p>"
+ },
+ {
+  "name": "link-rel-given",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "https://example.com",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1,
+        "rel": "nofollow",
+        "target": null
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"https://example.com\">x</a></p>",
+  "html": "<p><a href=\"https://example.com\">x</a></p>",
+  "stringHtml": "<p><a href=\"https://example.com\">x</a></p>"
+ },
+ {
+  "name": "link-no-children",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "https://example.com",
+        "children": [],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"https://example.com\"></a></p>",
+  "html": "<p><a href=\"https://example.com\"></a></p>",
+  "stringHtml": "<p><a href=\"https://example.com\"></a></p>"
+ },
+ {
+  "name": "autolink",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "autolink",
+        "url": "https://example.com",
+        "children": [
+         {
+          "type": "text",
+          "text": "example.com",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ]
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"https://example.com\">example.com</a></p>",
+  "html": "<p><a href=\"https://example.com\">example.com</a></p>",
+  "stringHtml": "<p><a href=\"https://example.com\">example.com</a></p>"
+ },
+ {
+  "name": "link-formatted",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "/a",
+        "children": [
+         {
+          "type": "text",
+          "text": "bold",
+          "format": 1,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": " it",
+          "format": 2,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"/a\"><strong>bold</strong><em> it</em></a></p>",
+  "html": "<p><a href=\"/a\"><strong>bold</strong><em> it</em></a></p>",
+  "stringHtml": "<p><a href=\"/a\"><strong>bold</strong><em> it</em></a></p>"
+ },
+ {
+  "name": "link-nested-link",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "/a",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "link",
+          "url": "/b",
+          "children": [
+           {
+            "type": "text",
+            "text": "y",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"/a\">x<a href=\"/b\">y</a></a></p>",
+  "html": "<p><a href=\"/a\">x</a><a href=\"/b\">y</a></p>",
+  "stringHtml": "<p><a href=\"/a\">x</a><a href=\"/b\">y</a></p>"
+ },
+ {
+  "name": "link-unsafe-formatted",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "javascript:x",
+        "children": [
+         {
+          "type": "text",
+          "text": "kept",
+          "format": 1,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong>kept</strong></p>",
+  "html": "<p><strong>kept</strong></p>",
+  "stringHtml": "<p><strong>kept</strong></p>"
+ },
+ {
+  "name": "link-mailto-odd",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "mailto:",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"mailto:\">x</a></p>",
+  "html": "<p><a href=\"mailto:\">x</a></p>",
+  "stringHtml": "<p><a href=\"mailto:\">x</a></p>"
+ },
+ {
+  "name": "link-trailing-space",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "https://example.com/ ",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"https://example.com/ \">x</a></p>",
+  "html": "<p><a href=\"https://example.com/ \">x</a></p>",
+  "stringHtml": "<p><a href=\"https://example.com/ \">x</a></p>"
+ },
+ {
+  "name": "link-backslash",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "/\\evil.com",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"/\\evil.com\">x</a></p>",
+  "html": "<p><a>x</a></p>",
+  "stringHtml": "<p><a>x</a></p>"
+ },
+ {
+  "name": "horizontalrule",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "a",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     },
+     {
+      "type": "horizontalrule"
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "b",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>a</p><hr><p>b</p>",
+  "html": "<p>a</p><hr /><p>b</p>",
+  "stringHtml": "<p>a</p><hr /><p>b</p>"
+ },
+ {
+  "name": "horizontalrule-in-paragraph",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "a",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "horizontalrule"
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>a<hr></p>",
+  "html": "<p>a</p><hr /><p></p>",
+  "stringHtml": "<p>a</p><hr /><p></p>"
+ },
+ {
+  "name": "code-block",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "code",
+      "language": "js",
+      "children": [
+       {
+        "type": "code-highlight",
+        "text": "let x = 1 < 2",
+        "highlightType": "keyword"
+       },
+       {
+        "type": "linebreak",
+        "version": 1
+       },
+       {
+        "type": "code-highlight",
+        "text": "&& \"y\""
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>let x = 1 &lt; 2<br>&amp;&amp; &quot;y&quot;</p>",
+  "html": "<p>let x = 1 &lt; 2<br />&amp;&amp; \"y\"</p>",
+  "stringHtml": "<p>let x = 1 &lt; 2<br />&amp;&amp; \"y\"</p>"
+ },
+ {
+  "name": "code-empty",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "code",
+      "children": []
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p></p>",
+  "html": "<p></p>",
+  "stringHtml": "<p></p>"
+ },
+ {
+  "name": "code-text-itself",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "code",
+      "text": "own text",
+      "children": [
+       {
+        "type": "text",
+        "text": "ignored",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>own text</p>",
+  "html": "<p>own text</p>",
+  "stringHtml": "<p>own text</p>"
+ },
+ {
+  "name": "code-nested",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "code",
+      "children": [
+       {
+        "type": "x",
+        "children": [
+         {
+          "type": "text",
+          "text": "deep",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "linebreak",
+          "version": 1
+         }
+        ]
+       },
+       {
+        "type": "tab",
+        "version": 1
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>deep<br></p>",
+  "html": "<p>deep<br /></p>",
+  "stringHtml": "<p>deep<br /></p>"
+ },
+ {
+  "name": "code-primitive-kids",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "code",
+      "children": [
+       5,
+       "str",
+       true,
+       [],
+       {
+        "type": "text",
+        "text": "ok",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>ok</p>",
+  "html": "<p>ok</p>",
+  "stringHtml": "<p>ok</p>"
+ },
+ {
+  "name": "code-null-kid",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "code",
+      "children": [
+       {
+        "type": "text",
+        "text": "a",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       null
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<THROW>",
+  "html": "<THROW>",
+  "stringHtml": "<THROW>"
+ },
+ {
+  "name": "code-bad-kids",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "code",
+      "children": [
+       {
+        "type": "x",
+        "children": "nope"
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<THROW>",
+  "html": "<THROW>",
+  "stringHtml": "<THROW>"
+ },
+ {
+  "name": "table",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "table",
+      "children": [
+       {
+        "type": "tablerow",
+        "children": [
+         {
+          "type": "tablecell",
+          "headerState": 0,
+          "children": [
+           {
+            "type": "paragraph",
+            "children": [
+             {
+              "type": "text",
+              "text": "Head",
+              "format": 0,
+              "detail": 0,
+              "mode": "normal",
+              "style": "",
+              "version": 1
+             }
+            ],
+            "version": 1
+           }
+          ]
+         },
+         {
+          "type": "tablecell",
+          "headerState": 0,
+          "children": [
+           {
+            "type": "paragraph",
+            "children": [
+             {
+              "type": "text",
+              "text": "Er",
+              "format": 0,
+              "detail": 0,
+              "mode": "normal",
+              "style": "",
+              "version": 1
+             }
+            ],
+            "version": 1
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tablerow",
+        "children": [
+         {
+          "type": "tablecell",
+          "headerState": 0,
+          "children": [
+           {
+            "type": "paragraph",
+            "children": [
+             {
+              "type": "text",
+              "text": "a & b",
+              "format": 0,
+              "detail": 0,
+              "mode": "normal",
+              "style": "",
+              "version": 1
+             }
+            ],
+            "version": 1
+           }
+          ]
+         },
+         {
+          "type": "tablecell",
+          "headerState": 0,
+          "children": [
+           {
+            "type": "paragraph",
+            "children": [
+             {
+              "type": "text",
+              "text": "c",
+              "format": 0,
+              "detail": 0,
+              "mode": "normal",
+              "style": "",
+              "version": 1
+             },
+             {
+              "type": "linebreak",
+              "version": 1
+             },
+             {
+              "type": "text",
+              "text": "d",
+              "format": 0,
+              "detail": 0,
+              "mode": "normal",
+              "style": "",
+              "version": 1
+             }
+            ],
+            "version": 1
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>Head · Er</p><p>a &amp; b · c<br>d</p>",
+  "html": "<p>Head · Er</p><p>a &amp; b · c<br />d</p>",
+  "stringHtml": "<p>Head · Er</p><p>a &amp; b · c<br />d</p>"
+ },
+ {
+  "name": "table-empty-row",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "table",
+      "children": [
+       {
+        "type": "tablerow",
+        "children": []
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p></p>",
+  "html": "<p></p>",
+  "stringHtml": "<p></p>"
+ },
+ {
+  "name": "table-one-cell",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "table",
+      "children": [
+       {
+        "type": "tablerow",
+        "children": [
+         {
+          "type": "tablecell",
+          "headerState": 0,
+          "children": [
+           {
+            "type": "paragraph",
+            "children": [
+             {
+              "type": "text",
+              "text": "only",
+              "format": 0,
+              "detail": 0,
+              "mode": "normal",
+              "style": "",
+              "version": 1
+             }
+            ],
+            "version": 1
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>only</p>",
+  "html": "<p>only</p>",
+  "stringHtml": "<p>only</p>"
+ },
+ {
+  "name": "table-row-text-kids",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "table",
+      "children": [
+       {
+        "type": "tablerow",
+        "children": [
+         {
+          "type": "text",
+          "text": "x",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "linebreak",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "y",
+          "format": 1,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>x · <br> · y</p>",
+  "html": "<p>x · <br /> · y</p>",
+  "stringHtml": "<p>x · <br /> · y</p>"
+ },
+ {
+  "name": "table-empty-cells",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "table",
+      "children": [
+       {
+        "type": "tablerow",
+        "children": [
+         {
+          "type": "tablecell",
+          "headerState": 0,
+          "children": []
+         },
+         {
+          "type": "tablecell",
+          "headerState": 0,
+          "children": []
+         },
+         {
+          "type": "tablecell",
+          "headerState": 0,
+          "children": [
+           {
+            "type": "paragraph",
+            "children": [
+             {
+              "type": "text",
+              "text": "z",
+              "format": 0,
+              "detail": 0,
+              "mode": "normal",
+              "style": "",
+              "version": 1
+             }
+            ],
+            "version": 1
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p> ·  · z</p>",
+  "html": "<p> ·  · z</p>",
+  "stringHtml": "<p> ·  · z</p>"
+ },
+ {
+  "name": "table-odd-children",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "table",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "not a row",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       },
+       {
+        "type": "tablerow",
+        "children": [
+         {
+          "type": "tablecell",
+          "headerState": 0,
+          "children": [
+           {
+            "type": "paragraph",
+            "children": [
+             {
+              "type": "text",
+              "text": "r",
+              "format": 0,
+              "detail": 0,
+              "mode": "normal",
+              "style": "",
+              "version": 1
+             }
+            ],
+            "version": 1
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>not a row</p><p>r</p>",
+  "html": "<p>not a row</p><p>r</p>",
+  "stringHtml": "<p>not a row</p><p>r</p>"
+ },
+ {
+  "name": "tablerow-at-root",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "tablerow",
+      "children": [
+       {
+        "type": "tablecell",
+        "headerState": 0,
+        "children": [
+         {
+          "type": "paragraph",
+          "children": [
+           {
+            "type": "text",
+            "text": "loose",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         }
+        ]
+       },
+       {
+        "type": "tablecell",
+        "headerState": 0,
+        "children": [
+         {
+          "type": "paragraph",
+          "children": [
+           {
+            "type": "text",
+            "text": "row",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>loose · row</p>",
+  "html": "<p>loose · row</p>",
+  "stringHtml": "<p>loose · row</p>"
+ },
+ {
+  "name": "table-null-cell",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "table",
+      "children": [
+       {
+        "type": "tablerow",
+        "children": [
+         {
+          "type": "tablecell",
+          "headerState": 0,
+          "children": [
+           {
+            "type": "paragraph",
+            "children": [
+             {
+              "type": "text",
+              "text": "a",
+              "format": 0,
+              "detail": 0,
+              "mode": "normal",
+              "style": "",
+              "version": 1
+             }
+            ],
+            "version": 1
+           }
+          ]
+         },
+         null
+        ]
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<THROW>",
+  "html": "<THROW>",
+  "stringHtml": "<THROW>"
+ },
+ {
+  "name": "collapsible",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "collapsible-container",
+      "open": true,
+      "children": [
+       {
+        "type": "collapsible-title",
+        "children": [
+         {
+          "type": "text",
+          "text": "Title & <more>",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ]
+       },
+       {
+        "type": "collapsible-content",
+        "children": [
+         {
+          "type": "paragraph",
+          "children": [
+           {
+            "type": "text",
+            "text": "Body",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong>Title &amp; &lt;more&gt;</strong></p><p>Body</p>",
+  "html": "<p><strong>Title &amp; &lt;more&gt;</strong></p><p>Body</p>",
+  "stringHtml": "<p><strong>Title &amp; &lt;more&gt;</strong></p><p>Body</p>"
+ },
+ {
+  "name": "collapsible-empty-title",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "collapsible-container",
+      "children": [
+       {
+        "type": "collapsible-title",
+        "children": []
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong></strong></p>",
+  "html": "<p><strong></strong></p>",
+  "stringHtml": "<p><strong></strong></p>"
+ },
+ {
+  "name": "collapsible-title-formats",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "collapsible-title",
+      "children": [
+       {
+        "type": "text",
+        "text": "B",
+        "format": 1,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "linebreak",
+        "version": 1
+       },
+       {
+        "type": "text",
+        "text": "c",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><strong>B<br>c</strong></p>",
+  "html": "<p><strong>B<br />c</strong></p>",
+  "stringHtml": "<p><strong>B<br />c</strong></p>"
+ },
+ {
+  "name": "image",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "https://cdn.example.com/a.png",
+      "altText": "A pad"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\">",
+  "html": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "image-in-paragraph",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "Look: ",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "image",
+        "src": "https://cdn.example.com/a.png",
+        "altText": "A pad",
+        "width": 300,
+        "height": 200
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>Look: <img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"300\" height=\"200\"></p>",
+  "html": "<p>Look: <img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"300\" height=\"200\" loading=\"lazy\" decoding=\"async\" /></p>",
+  "stringHtml": "<p>Look: <img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"300\" height=\"200\" loading=\"lazy\" decoding=\"async\" /></p>"
+ },
+ {
+  "name": "image-http",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "http://cdn.example.com/a.png",
+      "altText": "A pad"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"http://cdn.example.com/a.png\" alt=\"A pad\">",
+  "html": "<img src=\"http://cdn.example.com/a.png\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"http://cdn.example.com/a.png\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "image-root-relative",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "/media/a.png",
+      "altText": "A pad"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"/media/a.png\" alt=\"A pad\">",
+  "html": "<img src=\"/media/a.png\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"/media/a.png\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "image-protocol-relative",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "//cdn.example.com/a.png",
+      "altText": "A pad"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "image-relative",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "media/a.png",
+      "altText": "A pad"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "image-data",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "data:image/png;base64,AAAA",
+      "altText": "A pad"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "image-javascript",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "javascript:alert(1)",
+      "altText": "A pad"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "image-caps-scheme",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "HTTPS://cdn.example.com/a.png",
+      "altText": "A pad"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "image-missing-src",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "altText": "x"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "image-number-src",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": 5,
+      "altText": "A pad"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "image-alt-escaping",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "https://cdn.example.com/a.png",
+      "altText": "A \"quoted\" <alt> & 'more'"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"https://cdn.example.com/a.png\" alt=\"A &quot;quoted&quot; &lt;alt&gt; &amp; 'more'\">",
+  "html": "<img src=\"https://cdn.example.com/a.png\" alt=\"A &quot;quoted&quot; &lt;alt&gt; &amp; 'more'\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"https://cdn.example.com/a.png\" alt=\"A &quot;quoted&quot; &lt;alt&gt; &amp; 'more'\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "image-alt-missing",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "/a.png"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"/a.png\" alt=\"\">",
+  "html": "<img src=\"/a.png\" alt=\"\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"/a.png\" alt=\"\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "image-alt-number",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "https://cdn.example.com/a.png",
+      "altText": 7
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"https://cdn.example.com/a.png\" alt=\"\">",
+  "html": "<img src=\"https://cdn.example.com/a.png\" alt=\"\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"https://cdn.example.com/a.png\" alt=\"\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "image-src-escaping",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "https://cdn.example.com/a.png?x=1&y=\"2\"",
+      "altText": "A pad"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"https://cdn.example.com/a.png?x=1&amp;y=&quot;2&quot;\" alt=\"A pad\">",
+  "html": "<img src=\"https://cdn.example.com/a.png?x=1&amp;y=&quot;2&quot;\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"https://cdn.example.com/a.png?x=1&amp;y=&quot;2&quot;\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "image-width-round-up",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "https://cdn.example.com/a.png",
+      "altText": "A pad",
+      "width": 100.5,
+      "height": 50.4
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"101\" height=\"50\">",
+  "html": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"101\" height=\"50\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"101\" height=\"50\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "image-width-small",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "https://cdn.example.com/a.png",
+      "altText": "A pad",
+      "width": 0.4,
+      "height": 0.5
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"0\" height=\"1\">",
+  "html": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"0\" height=\"1\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"0\" height=\"1\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "image-width-zero",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "https://cdn.example.com/a.png",
+      "altText": "A pad",
+      "width": 0,
+      "height": -5
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\">",
+  "html": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "image-width-string",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "https://cdn.example.com/a.png",
+      "altText": "A pad",
+      "width": "100",
+      "height": "inherit"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\">",
+  "html": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "image-width-huge",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "https://cdn.example.com/a.png",
+      "altText": "A pad",
+      "width": 1e+21,
+      "height": 123456789012
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"1e+21\" height=\"123456789012\">",
+  "html": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"1e+21\" height=\"123456789012\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"1e+21\" height=\"123456789012\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "image-width-tiny-fraction",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "https://cdn.example.com/a.png",
+      "altText": "A pad",
+      "width": 0.49999999999999994,
+      "height": 2.5
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"0\" height=\"3\">",
+  "html": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"0\" height=\"3\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"https://cdn.example.com/a.png\" alt=\"A pad\" width=\"0\" height=\"3\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "image-unicode-src",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "image",
+      "src": "https://cdn.example.com/ü a.png",
+      "altText": "A pad"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<img src=\"https://cdn.example.com/ü a.png\" alt=\"A pad\">",
+  "html": "<img src=\"https://cdn.example.com/ü a.png\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": "<img src=\"https://cdn.example.com/ü a.png\" alt=\"A pad\" loading=\"lazy\" decoding=\"async\" />"
+ },
+ {
+  "name": "youtube",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "youtube",
+      "videoID": "dQw4w9WgXcQ",
+      "format": ""
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\">https://www.youtube.com/watch?v=dQw4w9WgXcQ</a></p>",
+  "html": "<p><a href=\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\">https://www.youtube.com/watch?v=dQw4w9WgXcQ</a></p>",
+  "stringHtml": "<p><a href=\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\">https://www.youtube.com/watch?v=dQw4w9WgXcQ</a></p>"
+ },
+ {
+  "name": "youtube-short-id",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "youtube",
+      "videoID": "abc",
+      "format": ""
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "youtube-6",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "youtube",
+      "videoID": "abc_-1",
+      "format": ""
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"https://www.youtube.com/watch?v=abc_-1\">https://www.youtube.com/watch?v=abc_-1</a></p>",
+  "html": "<p><a href=\"https://www.youtube.com/watch?v=abc_-1\">https://www.youtube.com/watch?v=abc_-1</a></p>",
+  "stringHtml": "<p><a href=\"https://www.youtube.com/watch?v=abc_-1\">https://www.youtube.com/watch?v=abc_-1</a></p>"
+ },
+ {
+  "name": "youtube-20",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "youtube",
+      "videoID": "aaaaaaaaaaaaaaaaaaaa",
+      "format": ""
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"https://www.youtube.com/watch?v=aaaaaaaaaaaaaaaaaaaa\">https://www.youtube.com/watch?v=aaaaaaaaaaaaaaaaaaaa</a></p>",
+  "html": "<p><a href=\"https://www.youtube.com/watch?v=aaaaaaaaaaaaaaaaaaaa\">https://www.youtube.com/watch?v=aaaaaaaaaaaaaaaaaaaa</a></p>",
+  "stringHtml": "<p><a href=\"https://www.youtube.com/watch?v=aaaaaaaaaaaaaaaaaaaa\">https://www.youtube.com/watch?v=aaaaaaaaaaaaaaaaaaaa</a></p>"
+ },
+ {
+  "name": "youtube-21",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "youtube",
+      "videoID": "aaaaaaaaaaaaaaaaaaaaa",
+      "format": ""
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "youtube-bad-chars",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "youtube",
+      "videoID": "dQw4w9W<gXcQ",
+      "format": ""
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "youtube-number",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "youtube",
+      "videoID": 12345678,
+      "format": ""
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "youtube-missing",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "youtube"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "youtube-newline",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "youtube",
+      "videoID": "dQw4w9WgXcQ\n",
+      "format": ""
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "",
+  "html": "",
+  "stringHtml": ""
+ },
+ {
+  "name": "youtube-in-paragraph",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "Watch",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "youtube",
+        "videoID": "dQw4w9WgXcQ",
+        "format": ""
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>Watch<p><a href=\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\">https://www.youtube.com/watch?v=dQw4w9WgXcQ</a></p></p>",
+  "html": "<p>Watch</p><p><a href=\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\">https://www.youtube.com/watch?v=dQw4w9WgXcQ</a></p><p></p>",
+  "stringHtml": "<p>Watch</p><p><a href=\"https://www.youtube.com/watch?v=dQw4w9WgXcQ\">https://www.youtube.com/watch?v=dQw4w9WgXcQ</a></p><p></p>"
+ },
+ {
+  "name": "unknown-with-children",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "mystery",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "kept",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>kept</p>",
+  "html": "<p>kept</p>",
+  "stringHtml": "<p>kept</p>"
+ },
+ {
+  "name": "unknown-with-text",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "mystery",
+        "text": "dropped"
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><br></p>",
+  "html": "<p><br /></p>",
+  "stringHtml": "<p><br /></p>"
+ },
+ {
+  "name": "untyped-node",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "x",
+  "html": "x",
+  "stringHtml": "x"
+ },
+ {
+  "name": "type-number",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": 5,
+      "children": [
+       {
+        "type": "text",
+        "text": "x",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "x",
+  "html": "x",
+  "stringHtml": "x"
+ },
+ {
+  "name": "hashtag-and-mention",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "hashtag",
+        "text": "#tag"
+       },
+       {
+        "type": "mention",
+        "text": "@me",
+        "children": []
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><br></p>",
+  "html": "<p><br /></p>",
+  "stringHtml": "<p><br /></p>"
+ },
+ {
+  "name": "overflow-node",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "overflow",
+        "children": [
+         {
+          "type": "text",
+          "text": "over",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ]
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>over</p>",
+  "html": "<p>over</p>",
+  "stringHtml": "<p>over</p>"
+ },
+ {
+  "name": "mark-node",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "mark",
+        "ids": [
+         "a"
+        ],
+        "children": [
+         {
+          "type": "text",
+          "text": "marked",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ]
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>marked</p>",
+  "html": "<p>marked</p>",
+  "stringHtml": "<p>marked</p>"
+ },
+ {
+  "name": "layout-container",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "layout-container",
+      "children": [
+       {
+        "type": "layout-item",
+        "children": [
+         {
+          "type": "paragraph",
+          "children": [
+           {
+            "type": "text",
+            "text": "col 1",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         }
+        ]
+       },
+       {
+        "type": "layout-item",
+        "children": [
+         {
+          "type": "paragraph",
+          "children": [
+           {
+            "type": "text",
+            "text": "col 2",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>col 1</p><p>col 2</p>",
+  "html": "<p>col 1</p><p>col 2</p>",
+  "stringHtml": "<p>col 1</p><p>col 2</p>"
+ },
+ {
+  "name": "primitive-kids",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     5,
+     "str",
+     true,
+     false,
+     [],
+     [
+      {
+       "type": "paragraph",
+       "children": [
+        {
+         "type": "text",
+         "text": "in array",
+         "format": 0,
+         "detail": 0,
+         "mode": "normal",
+         "style": "",
+         "version": 1
+        }
+       ],
+       "version": 1
+      }
+     ],
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "real",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>real</p>",
+  "html": "<p>real</p>",
+  "stringHtml": "<p>real</p>"
+ },
+ {
+  "name": "null-kid",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "a",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     },
+     null
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<THROW>",
+  "html": "<THROW>",
+  "stringHtml": "<THROW>"
+ },
+ {
+  "name": "null-kid-deep",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "a",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       null
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<THROW>",
+  "html": "<THROW>",
+  "stringHtml": "<THROW>"
+ },
+ {
+  "name": "children-string",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": "abc"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<THROW>",
+  "html": "<THROW>",
+  "stringHtml": "<THROW>"
+ },
+ {
+  "name": "children-number",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": "h2",
+      "children": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<THROW>",
+  "html": "<THROW>",
+  "stringHtml": "<THROW>"
+ },
+ {
+  "name": "children-false",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "list",
+      "children": false
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<THROW>",
+  "html": "<THROW>",
+  "stringHtml": "<THROW>"
+ },
+ {
+  "name": "children-object",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "quote",
+      "children": {
+       "0": {
+        "type": "text",
+        "text": "x",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      }
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<THROW>",
+  "html": "<THROW>",
+  "stringHtml": "<THROW>"
+ },
+ {
+  "name": "aligned-and-indented",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "Centre",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1,
+      "format": "center",
+      "indent": 2
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>Centre</p>",
+  "html": "<p>Centre</p>",
+  "stringHtml": "<p>Centre</p>"
+ },
+ {
+  "name": "direction-rtl",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "مرحبا",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1,
+      "direction": "rtl"
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p>مرحبا</p>",
+  "html": "<p>مرحبا</p>",
+  "stringHtml": "<p>مرحبا</p>"
+ },
+ {
+  "name": "deep-nesting",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "link",
+        "url": "/a",
+        "children": [
+         {
+          "type": "mystery",
+          "children": [
+           {
+            "type": "mystery",
+            "children": [
+             {
+              "type": "text",
+              "text": "deep",
+              "format": 3,
+              "detail": 0,
+              "mode": "normal",
+              "style": "",
+              "version": 1
+             }
+            ]
+           }
+          ]
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<p><a href=\"/a\"><strong><em>deep</em></strong></a></p>",
+  "html": "<p><a href=\"/a\"><strong><em>deep</em></strong></a></p>",
+  "stringHtml": "<p><a href=\"/a\"><strong><em>deep</em></strong></a></p>"
+ },
+ {
+  "name": "full-description",
+  "input": {
+   "root": {
+    "type": "root",
+    "children": [
+     {
+      "type": "heading",
+      "tag": "h2",
+      "children": [
+       {
+        "type": "text",
+        "text": "Shape & feel",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "Small, ",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "text",
+        "text": "flat",
+        "format": 1,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "text",
+        "text": " and ",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "text",
+        "text": "fast",
+        "format": 2,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "text",
+        "text": ".",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     },
+     {
+      "type": "list",
+      "listType": "bullet",
+      "children": [
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "Weight: 60 g",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1
+       },
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "Cable: ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "link",
+          "url": "/cables",
+          "children": [
+           {
+            "type": "text",
+            "text": "1.8 m paracord",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1
+       }
+      ],
+      "start": 1,
+      "tag": "ul",
+      "version": 1
+     },
+     {
+      "type": "quote",
+      "children": [
+       {
+        "type": "text",
+        "text": "The best pad I have used.",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ]
+     },
+     {
+      "type": "horizontalrule"
+     },
+     {
+      "type": "heading",
+      "tag": "h3",
+      "children": [
+       {
+        "type": "text",
+        "text": "In the box",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       }
+      ],
+      "version": 1
+     },
+     {
+      "type": "list",
+      "listType": "number",
+      "children": [
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "Pad",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1
+       },
+       {
+        "type": "listitem",
+        "children": [
+         {
+          "type": "text",
+          "text": "Sleeve",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "value": 1,
+        "version": 1
+       }
+      ],
+      "start": 1,
+      "tag": "ul",
+      "version": 1
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "image",
+        "src": "/media/box.jpg",
+        "altText": "Box",
+        "width": 800,
+        "height": 600
+       }
+      ],
+      "version": 1
+     },
+     {
+      "type": "paragraph",
+      "children": [
+       {
+        "type": "text",
+        "text": "Questions? ",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "link",
+        "url": "mailto:help@example.com",
+        "children": [
+         {
+          "type": "text",
+          "text": "Write to us",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       },
+       {
+        "type": "text",
+        "text": " or ",
+        "format": 0,
+        "detail": 0,
+        "mode": "normal",
+        "style": "",
+        "version": 1
+       },
+       {
+        "type": "link",
+        "url": "https://wa.me/919355074123",
+        "children": [
+         {
+          "type": "text",
+          "text": "WhatsApp",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1,
+        "target": "_blank"
+       }
+      ],
+      "version": 1
+     }
+    ],
+    "direction": "ltr",
+    "format": "",
+    "indent": 0,
+    "version": 1
+   }
+  },
+  "lexical": "<h2>Shape &amp; feel</h2><p>Small, <strong>flat</strong> and <em>fast</em>.</p><ul><li>Weight: 60 g</li><li>Cable: <a href=\"/cables\">1.8 m paracord</a></li></ul><blockquote><p>The best pad I have used.</p></blockquote><hr><h3>In the box</h3><ol><li>Pad</li><li>Sleeve</li></ol><p><img src=\"/media/box.jpg\" alt=\"Box\" width=\"800\" height=\"600\"></p><p>Questions? <a href=\"mailto:help@example.com\">Write to us</a> or <a href=\"https://wa.me/919355074123\" target=\"_blank\" rel=\"noopener noreferrer\">WhatsApp</a></p>",
+  "html": "<h2>Shape &amp; feel</h2><p>Small, <strong>flat</strong> and <em>fast</em>.</p><ul><li>Weight: 60 g</li><li>Cable: <a href=\"/cables\">1.8 m paracord</a></li></ul><blockquote><p>The best pad I have used.</p></blockquote><hr /><h3>In the box</h3><ol><li>Pad</li><li>Sleeve</li></ol><p><img src=\"/media/box.jpg\" alt=\"Box\" width=\"800\" height=\"600\" loading=\"lazy\" decoding=\"async\" /></p><p>Questions? <a href=\"mailto:help@example.com\">Write to us</a> or <a href=\"https://wa.me/919355074123\" target=\"_blank\" rel=\"noopener noreferrer\">WhatsApp</a></p>",
+  "stringHtml": "<h2>Shape &amp; feel</h2><p>Small, <strong>flat</strong> and <em>fast</em>.</p><ul><li>Weight: 60 g</li><li>Cable: <a href=\"/cables\">1.8 m paracord</a></li></ul><blockquote><p>The best pad I have used.</p></blockquote><hr /><h3>In the box</h3><ol><li>Pad</li><li>Sleeve</li></ol><p><img src=\"/media/box.jpg\" alt=\"Box\" width=\"800\" height=\"600\" loading=\"lazy\" decoding=\"async\" /></p><p>Questions? <a href=\"mailto:help@example.com\">Write to us</a> or <a href=\"https://wa.me/919355074123\" target=\"_blank\" rel=\"noopener noreferrer\">WhatsApp</a></p>"
+ },
+ {
+  "name": "string-doc",
+  "input": "{\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"Saved as text\",\"format\":0,\"detail\":0,\"mode\":\"normal\",\"style\":\"\",\"version\":1},{\"type\":\"text\",\"text\":\" & bold\",\"format\":1,\"detail\":0,\"mode\":\"normal\",\"style\":\"\",\"version\":1}],\"version\":1}],\"direction\":\"ltr\",\"format\":\"\",\"indent\":0,\"version\":1}}",
+  "lexical": "<p>Saved as text<strong> &amp; bold</strong></p>",
+  "html": "<p>Saved as text<strong> &amp; bold</strong></p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-leading-space",
+  "input": "  \n\t{\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"x\",\"format\":0,\"detail\":0,\"mode\":\"normal\",\"style\":\"\",\"version\":1}],\"version\":1}],\"direction\":\"ltr\",\"format\":\"\",\"indent\":0,\"version\":1}}",
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-trailing-space",
+  "input": "{\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"x\",\"format\":0,\"detail\":0,\"mode\":\"normal\",\"style\":\"\",\"version\":1}],\"version\":1}],\"direction\":\"ltr\",\"format\":\"\",\"indent\":0,\"version\":1}}\n  ",
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-nbsp-lead",
+  "input": " {\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"x\",\"format\":0,\"detail\":0,\"mode\":\"normal\",\"style\":\"\",\"version\":1}],\"version\":1}],\"direction\":\"ltr\",\"format\":\"\",\"indent\":0,\"version\":1}}",
+  "lexical": null,
+  "html": "<p>{&quot;root&quot;:{&quot;type&quot;:&quot;root&quot;,&quot;children&quot;:[{&quot;type&quot;:&quot;paragraph&quot;,&quot;children&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;x&quot;,&quot;format&quot;:0,&quot;detail&quot;:0,&quot;mode&quot;:&quot;normal&quot;,&quot;style&quot;:&quot;&quot;,&quot;version&quot;:1}],&quot;version&quot;:1}],&quot;direction&quot;:&quot;ltr&quot;,&quot;format&quot;:&quot;&quot;,&quot;indent&quot;:0,&quot;version&quot;:1}}</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-bom-lead",
+  "input": "﻿{\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"x\",\"format\":0,\"detail\":0,\"mode\":\"normal\",\"style\":\"\",\"version\":1}],\"version\":1}],\"direction\":\"ltr\",\"format\":\"\",\"indent\":0,\"version\":1}}",
+  "lexical": null,
+  "html": "<p>{&quot;root&quot;:{&quot;type&quot;:&quot;root&quot;,&quot;children&quot;:[{&quot;type&quot;:&quot;paragraph&quot;,&quot;children&quot;:[{&quot;type&quot;:&quot;text&quot;,&quot;text&quot;:&quot;x&quot;,&quot;format&quot;:0,&quot;detail&quot;:0,&quot;mode&quot;:&quot;normal&quot;,&quot;style&quot;:&quot;&quot;,&quot;version&quot;:1}],&quot;version&quot;:1}],&quot;direction&quot;:&quot;ltr&quot;,&quot;format&quot;:&quot;&quot;,&quot;indent&quot;:0,&quot;version&quot;:1}}</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-pretty",
+  "input": "{\n  \"root\": {\n    \"type\": \"root\",\n    \"children\": [\n      {\n        \"type\": \"paragraph\",\n        \"children\": [\n          {\n            \"type\": \"text\",\n            \"text\": \"pretty\",\n            \"format\": 0,\n            \"detail\": 0,\n            \"mode\": \"normal\",\n            \"style\": \"\",\n            \"version\": 1\n          }\n        ],\n        \"version\": 1\n      }\n    ],\n    \"direction\": \"ltr\",\n    \"format\": \"\",\n    \"indent\": 0,\n    \"version\": 1\n  }\n}",
+  "lexical": "<p>pretty</p>",
+  "html": "<p>pretty</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-escapes",
+  "input": "{\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"\\u00e9\\u0026\\n\\\"q\\\" \\ud83d\\ude00 \\/\",\"format\":1}]}]}}",
+  "lexical": "<p><strong>é&amp;\n&quot;q&quot; 😀 /</strong></p>",
+  "html": "<p><strong>é&amp;\n\"q\" 😀 /</strong></p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-empty",
+  "input": "{\"root\":{\"type\":\"root\",\"children\":[]}}",
+  "lexical": "",
+  "html": "",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-no-children",
+  "input": "{\"root\":{\"type\":\"root\"}}",
+  "lexical": "",
+  "html": "",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-throws",
+  "input": "{\"root\":{\"type\":\"root\",\"children\":[null]}}",
+  "lexical": "<THROW>",
+  "html": "<THROW>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-dup-keys",
+  "input": "{\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"first\"}]}]},\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"second\"}]}]}}",
+  "lexical": "<p>second</p>",
+  "html": "<p>second</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-big-number",
+  "input": "{\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"image\",\"src\":\"/a.png\",\"altText\":\"\",\"width\":12345678901234567890}]}}",
+  "lexical": "<img src=\"/a.png\" alt=\"\" width=\"12345678901234567000\">",
+  "html": "<img src=\"/a.png\" alt=\"\" width=\"12345678901234567000\" loading=\"lazy\" decoding=\"async\" />",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-exp-number",
+  "input": "{\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"x\",\"format\":1e0}]}]}}",
+  "lexical": "<p><strong>x</strong></p>",
+  "html": "<p><strong>x</strong></p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-neg-zero",
+  "input": "{\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"x\",\"format\":-0}]}]}}",
+  "lexical": "<p>x</p>",
+  "html": "<p>x</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-invalid-json",
+  "input": "{\"root\":{\"type\":\"root\",\"children\":[",
+  "lexical": null,
+  "html": "<p>{&quot;root&quot;:{&quot;type&quot;:&quot;root&quot;,&quot;children&quot;:[</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-invalid-json-html",
+  "input": "{\"root\": <b>x</b>",
+  "lexical": null,
+  "html": "{\"root\": <b>x</b>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-trailing-comma",
+  "input": "{\"root\":{\"type\":\"root\",\"children\":[],}}",
+  "lexical": null,
+  "html": "<p>{&quot;root&quot;:{&quot;type&quot;:&quot;root&quot;,&quot;children&quot;:[],}}</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-single-quotes",
+  "input": "{'root':{'type':'root'}}",
+  "lexical": null,
+  "html": "<p>{'root':{'type':'root'}}</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-other-json",
+  "input": "{\"title\":\"Not lexical\",\"body\":\"<p>x</p>\"}",
+  "lexical": null,
+  "html": "{\"title\":\"Not lexical\",\"body\":\"<p>x</p>\"}",
+  "stringHtml": null
+ },
+ {
+  "name": "string-root-string",
+  "input": "{\"root\":\"root\"}",
+  "lexical": null,
+  "html": "<p>{&quot;root&quot;:&quot;root&quot;}</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-root-no-type",
+  "input": "{\"root\":{}}",
+  "lexical": null,
+  "html": "<p>{&quot;root&quot;:{}}</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-array-json",
+  "input": "[{\"root\":{\"type\":\"root\"}}]",
+  "lexical": null,
+  "html": "<p>[{&quot;root&quot;:{&quot;type&quot;:&quot;root&quot;}}]</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-brace-text",
+  "input": "{curly} text & more",
+  "lexical": null,
+  "html": "<p>{curly} text &amp; more</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-html",
+  "input": "<p>Plain <strong>HTML</strong> copy</p>",
+  "lexical": null,
+  "html": "<p>Plain <strong>HTML</strong> copy</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-plain",
+  "input": "Plain copy\nwith a line\n\nand a paragraph",
+  "lexical": null,
+  "html": "<p>Plain copy<br>with a line</p><p>and a paragraph</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "string-blank",
+  "input": "   ",
+  "lexical": null,
+  "html": "",
+  "stringHtml": null
+ },
+ {
+  "name": "string-empty",
+  "input": "",
+  "lexical": null,
+  "html": "",
+  "stringHtml": null
+ },
+ {
+  "name": "string-doc-html-inside",
+  "input": "{\"root\":{\"type\":\"root\",\"children\":[{\"type\":\"paragraph\",\"children\":[{\"type\":\"text\",\"text\":\"<p>not html</p>\",\"format\":0,\"detail\":0,\"mode\":\"normal\",\"style\":\"\",\"version\":1}],\"version\":1}],\"direction\":\"ltr\",\"format\":\"\",\"indent\":0,\"version\":1}}",
+  "lexical": "<p>&lt;p&gt;not html&lt;/p&gt;</p>",
+  "html": "<p>&lt;p&gt;not html&lt;/p&gt;</p>",
+  "stringHtml": null
+ },
+ {
+  "name": "object-other",
+  "input": {
+   "title": "x"
+  },
+  "lexical": null,
+  "html": "",
+  "stringHtml": "<p>{&quot;title&quot;:&quot;x&quot;}</p>"
+ },
+ {
+  "name": "object-root-null",
+  "input": {
+   "root": null
+  },
+  "lexical": null,
+  "html": "",
+  "stringHtml": "<p>{&quot;root&quot;:null}</p>"
+ }
+]

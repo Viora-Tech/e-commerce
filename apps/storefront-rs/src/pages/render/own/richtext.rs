@@ -57,7 +57,7 @@ fn style_attr(n: &Json) -> String {
 }
 
 /// `sanitizeHref`: relative URLs pass; absolute ones only for http(s), mailto and tel.
-fn sanitize_href(url: &str) -> String {
+pub(crate) fn sanitize_href(url: &str) -> String {
     if url.is_empty() {
         return String::new();
     }
@@ -71,7 +71,7 @@ fn sanitize_href(url: &str) -> String {
     }
 }
 
-fn sanitize_image_src(src: &str) -> &str {
+pub(crate) fn sanitize_image_src(src: &str) -> &str {
     if src.starts_with("https://") || src.starts_with("http://") || (src.starts_with('/') && !src.starts_with("//")) {
         src
     } else {
