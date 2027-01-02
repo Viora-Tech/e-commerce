@@ -10,7 +10,6 @@ import {
   otpLimiterId,
   requestLoginCode,
   revokeCustomerSession,
-  setCustomerBirthday,
   updateProfile,
   verifyLoginCode,
 } from '@commerce/core'
@@ -20,10 +19,12 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { accountContent } from '@/data/account'
 import {
+  type BirthdayResult,
   defaultShopperAddress,
   deleteShopperAddress,
   type FormResult,
   saveShopperAddress,
+  saveShopperBirthday,
 } from './account-answers'
 import { linkAffiliateByProvenEmail } from './affiliate-link'
 import {
@@ -209,17 +210,13 @@ export async function saveProfileAction(input: Record<string, unknown>): Promise
  * Loyalty points: the shopper adds their birthday once (`YYYY-MM-DD` from the date field; only
  * the month and day are kept), so it cannot be moved to collect birthday points again.
  */
-export async function saveBirthdayAction(
-  birthday: string,
-): Promise<{ ok: true; birthday: string | null } | { ok: false; reason: string }> {
+export async function saveBirthdayAction(birthday: string): Promise<BirthdayResult> {
   const sid = await storeId()
   const c = await me(sid)
-  const r = await inStore(sid, (tx) =>
-    setCustomerBirthday({ storeId: sid, tx }, c.id, birthday, 'shopper'),
-  )
-  if (!r.ok) return { ok: false, reason: r.reason }
+  const r = await saveShopperBirthday(sid, c.id, birthday)
+  if (!r.ok) return r
   revalidatePath('/account/points')
-  return { ok: true, birthday: r.birthday }
+  return r
 }
 
 /** "Buy again": put the order's still-available lines in the cart and open it (`lib/reorder.ts`). */

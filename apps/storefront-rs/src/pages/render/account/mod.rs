@@ -27,6 +27,7 @@ pub mod frame;
 pub mod loyalty;
 pub mod addresses;
 pub mod order;
+pub mod points;
 pub mod store_credit;
 pub mod warranty;
 #[cfg(test)]

@@ -1,7 +1,12 @@
 import 'server-only'
 
 import { revalidatePath } from 'next/cache'
-import { defaultShopperAddress, deleteShopperAddress, saveShopperAddress } from './account-answers'
+import {
+  defaultShopperAddress,
+  deleteShopperAddress,
+  saveShopperAddress,
+  saveShopperBirthday,
+} from './account-answers'
 import { currentCustomer } from './customer-session'
 import { sameOriginForm } from './same-origin-form'
 import { accountActionFromRust } from './storefront-rs/account'
@@ -19,6 +24,12 @@ import { accountActionFromRust } from './storefront-rs/account'
  */
 
 export const ACCOUNT_FORM_ACTIONS = new Set(['address-save', 'address-delete', 'address-default'])
+
+/**
+ * The account pages' script-only twins (JSON answers, no plain-form 303): the Points page's
+ * birthday card. Next does them; the Rust server is not asked.
+ */
+export const ACCOUNT_JSON_ACTIONS = new Set(['birthday-save'])
 
 /** The longest value read from a field; the checks refuse anything near it anyway. */
 const MAX_FIELD = 2000
@@ -90,4 +101,25 @@ export async function accountFormAction(
   }
   revalidatePath('/account/addresses')
   return go(req, '/account/addresses', { ok: true })
+}
+
+/**
+ * The script-only twin of one account server action (`ACCOUNT_JSON_ACTIONS`), or null when
+ * `action` is not one of them. Same origin, the session's shopper; the server action's answer as
+ * JSON (`{ ok: false, location }` without a session, as its `redirect` to sign in).
+ */
+export async function accountJsonAction(
+  req: Request,
+  storeId: string,
+  action: string,
+): Promise<Response | null> {
+  if (!ACCOUNT_JSON_ACTIONS.has(action)) return null
+  if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+  const form = (await req.formData().catch(() => null)) ?? new FormData()
+  const me = await currentCustomer(storeId)
+  if (!me) return Response.json({ ok: false, location: '/account/login' })
+  // `saveBirthdayAction`.
+  const r = await saveShopperBirthday(storeId, me.id, field(form, 'birthday'))
+  if (r.ok) revalidatePath('/account/points')
+  return Response.json(r)
 }

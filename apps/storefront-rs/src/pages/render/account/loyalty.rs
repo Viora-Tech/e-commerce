@@ -33,9 +33,26 @@ pub struct Settings {
     /// `programStatus === 'live'`.
     pub live: bool,
     pub exclude_tags: Vec<String>,
+    /// `testEmails` (trimmed, lower case): who may use a paused program.
+    pub test_emails: Vec<String>,
+    /// The Points page's "How you earn points" and birthday card.
+    pub points_per_100: i64,
+    pub review_points: i64,
+    pub birthday_points: i64,
+    pub expiry_months: i64,
 }
 
-const DEFAULTS: Settings = Settings { account: true, account_status: true, live: true, exclude_tags: Vec::new() };
+const DEFAULTS: Settings = Settings {
+    account: true,
+    account_status: true,
+    live: true,
+    exclude_tags: Vec::new(),
+    test_emails: Vec::new(),
+    points_per_100: 1,
+    review_points: 25,
+    birthday_points: 100,
+    expiry_months: 12,
+};
 
 // ---- `LoyaltySettingsSchema.safeParse` ----
 
@@ -147,6 +164,8 @@ pub fn settings(raw: Option<&Json>) -> Settings {
         return DEFAULTS;
     }
     let page = |k: &str| o.get("pages").and_then(|p| p.get(k)).and_then(Json::as_bool).unwrap_or(true);
+    // Checked whole numbers in range (`valid`), else the default.
+    let num = |k: &str, d: i64| o.get(k).and_then(Json::as_f64).map_or(d, |f| f as i64);
     Settings {
         account: page("account"),
         account_status: page("accountStatus"),
@@ -156,7 +175,29 @@ pub fn settings(raw: Option<&Json>) -> Settings {
             .and_then(Json::as_array)
             .map(|a| a.iter().filter_map(Json::as_str).map(|t| js_trim(t).to_string()).collect())
             .unwrap_or_default(),
+        test_emails: o
+            .get("testEmails")
+            .and_then(Json::as_array)
+            .map(|a| a.iter().filter_map(Json::as_str).map(|t| js_trim(t).to_lowercase()).collect())
+            .unwrap_or_default(),
+        points_per_100: num("pointsPer100", DEFAULTS.points_per_100),
+        review_points: num("reviewPoints", DEFAULTS.review_points),
+        birthday_points: num("birthdayPoints", DEFAULTS.birthday_points),
+        expiry_months: num("expiryMonths", DEFAULTS.expiry_months),
     }
+}
+
+/// `programOpenTo`: no excluded tag, and a test account while the program is paused.
+pub fn open_to(s: &Settings, email: Option<&str>, tags: &[String]) -> bool {
+    let excluded: Vec<String> = s.exclude_tags.iter().map(|t| t.to_lowercase()).collect();
+    if tags.iter().any(|t| excluded.contains(&t.to_lowercase())) {
+        return false;
+    }
+    if !s.live {
+        let email = js_trim(email.unwrap_or("")).to_lowercase();
+        return !email.is_empty() && s.test_emails.contains(&email);
+    }
+    true
 }
 
 // ---- The card's arithmetic ----
@@ -293,6 +334,11 @@ pub struct LedgerLine {
 
 /// `replayLedgerLots(lines, now)`: the points left of each ledger-only credit, summed.
 pub fn ledger_points(lines: &[LedgerLine], now_ms: i64) -> i64 {
+    ledger_lots(lines, now_ms).iter().map(|l| l.0).sum()
+}
+
+/// `replayLedgerLots(lines, now)`: each ledger-only credit still open, as (points left, expires ms).
+pub fn ledger_lots(lines: &[LedgerLine], now_ms: i64) -> Vec<(i64, Option<i64>)> {
     let mut sorted: Vec<&LedgerLine> = lines.iter().collect();
     sorted.sort_by(|a, b| a.created_ms.cmp(&b.created_ms).then_with(|| a.id.cmp(&b.id)));
     // (entry id, points left, expires ms)
@@ -322,7 +368,7 @@ pub fn ledger_points(lines: &[LedgerLine], now_ms: i64) -> i64 {
             owed -= take;
         }
     }
-    lots.iter().filter(|l| l.1 > 0 && l.2.is_none_or(|e| e > now_ms)).map(|l| l.1).sum()
+    lots.iter().filter(|l| l.1 > 0 && l.2.is_none_or(|e| e > now_ms)).map(|l| (l.1, l.2)).collect()
 }
 
 // ---- Data ----

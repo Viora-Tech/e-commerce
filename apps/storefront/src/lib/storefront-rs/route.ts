@@ -91,6 +91,8 @@ const OWN_RUST_PAGES: ReadonlyMap<string, string> = new Map([
   // The account's read-only Store credit page (`render/account/store_credit.rs`).
   ['/account/store-credit', 'account-store-credit'],
   ['/account/addresses', 'account-addresses'],
+  // The Loyalty points page for a shopper outside the program (`render/account/points.rs`).
+  ['/account/points', 'account-points'],
   // Stop review emails (`?t=<token>`) and the guest order lookup (signed in: Next's).
   ['/reviews/unsubscribe', 'review-emails'],
   ['/track-order', 'track'],

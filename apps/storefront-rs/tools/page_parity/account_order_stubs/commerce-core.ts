@@ -21,10 +21,14 @@ export const orderReturnState = async () => {
 export const orderViewToken = () => 'token'
 export const shopperOrderActions = async () => acct().selfService
 export const storefrontOriginFor = async () => 'https://shop.in'
+// The Points page reads the app's numbers too (`settings`: pointsPer100, birthdayPoints...).
 export const loyaltyState = async () => {
-  const l = acct().loyalty
+  const l = acct().loyalty as { account: boolean; settings?: Record<string, unknown> } | undefined
   return l
-    ? { installed: true, settings: { pages: { account: l.account, accountStatus: false } } }
+    ? {
+        installed: true,
+        settings: { ...(l.settings ?? {}), pages: { account: l.account, accountStatus: false } },
+      }
     : { installed: false, settings: { pages: {} } }
 }
 export const storeCheckoutLook = async () => ({ branding: acct().branding })
@@ -40,3 +44,12 @@ export const shopperStoreCredit = async (_ctx: unknown, _id: string, limit: numb
 // The address book (`listAddresses`): the case's addresses, as the query orders them.
 export const listAddresses = async () =>
   (globalThis as unknown as { __acct: { addresses: unknown[] } }).__acct.addresses
+// The Points page (`shopperPoints`): the case's summary, birthday and lines, cut to the page's
+// `limit` as the query is.
+export const shopperPoints = async (_ctx: unknown, _id: string, limit: number) => {
+  const p = (globalThis as unknown as { __acct: { points: { entries: Record<string, unknown>[] } & Record<string, unknown> } }).__acct.points
+  return {
+    ...p,
+    entries: p.entries.slice(0, limit).map((e) => ({ ...e, createdAt: date(e.createdAt), availableAt: date(e.availableAt) })),
+  }
+}

@@ -1,7 +1,12 @@
 import type { NewsletterState } from '@commerce/blocks/puck'
 import { resolveThemeVariantId, revokeCustomerSession } from '@commerce/core'
 import { revalidatePath } from 'next/cache'
-import { ACCOUNT_FORM_ACTIONS, accountFormAction } from '@/lib/account-form-actions'
+import {
+  ACCOUNT_FORM_ACTIONS,
+  ACCOUNT_JSON_ACTIONS,
+  accountFormAction,
+  accountJsonAction,
+} from '@/lib/account-form-actions'
 import { leaveReviewAction } from '@/lib/account-review-actions'
 import { payBalanceAction } from '@/lib/balance-actions'
 import { openBuyNow } from '@/lib/buy-now'
@@ -346,6 +351,9 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
   // the same functions the React pages' server actions run, for the session's shopper.
   const account = await accountFormAction(req, storeId, action)
   if (account) return account
+  // Their script-only twins (the Points page's birthday card...): JSON answers.
+  const accountJson = await accountJsonAction(req, storeId, action)
+  if (accountJson) return accountJson
   // The buy box island on a Hono product page (`lib/hono-island/actions.ts`).
   const island = await islandAction(req, action)
   if (island) return island
@@ -355,7 +363,11 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
 export const GET = withEvlog(async (req: Request, { params }: Params) => {
   const { storeId, action } = await params
   // A plain form action changes something, so it never answers a GET (a link scanner's visit).
-  if (PLAIN_FORM_ACTIONS.has(action) || ACCOUNT_FORM_ACTIONS.has(action)) {
+  if (
+    PLAIN_FORM_ACTIONS.has(action) ||
+    ACCOUNT_FORM_ACTIONS.has(action) ||
+    ACCOUNT_JSON_ACTIONS.has(action)
+  ) {
     return new Response('Method not allowed', { status: 405, headers: { allow: 'POST' } })
   }
   if (action === 'cart') {

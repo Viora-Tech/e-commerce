@@ -319,6 +319,19 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
   })
 
+  it('names the account Points page for Rust only, by its exact path', () => {
+    const points = rustPageKinds('account-points')
+    expect(rustPageKind('/account/points')).toBe('account-points')
+    expect(isRustPage('/account/points', points)).toBe(true)
+    expect(isRustPage('/account/points/', points)).toBe(false)
+    expect(isRustPage('/account/points', rustPageKinds('account'))).toBe(false)
+    expect(plainKind('/account/points')).toBeNull()
+    const page = { ...base, pathname: '/account/points', pageKinds: points }
+    expect(wantsRust(page)).toBe(true)
+    expect(wantsRust({ ...page, searchParams: new URLSearchParams('show=20') })).toBe(true)
+    expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
+  })
+
   it('names the account order page for Rust only by an order number, nothing after it', () => {
     const order = rustPageKinds('account-order')
     expect(rustPageKind('/account/orders/1042')).toBe('account-order')

@@ -18,3 +18,12 @@ export const payBalanceAction = async () => {}
 // Cancel / Change address server actions: their forms stay closed, nothing posts.
 export const shopperCancelAction = async () => ({ ok: false, error: '' })
 export const shopperAddressAction = async () => ({ ok: false, errors: {} })
+// The Points page's birthday card: drawn, nothing posts.
+export const saveBirthdayAction = async () => ({ ok: false, reason: 'failed' })
+// The Profile page's form and the Security card (drawn only on pages Rust hands back): nothing posts.
+export const saveProfileAction = async () => ({ ok: true })
+export const passkeyRegisterAction = async () => ({ ok: false })
+export const passkeyRegisterOptionsAction = async () => ({ ok: false })
+export const removeIdentityAction = async () => ({ ok: false })
+export const removePasskeyAction = async () => ({ ok: false })
+export const startRegistration = async () => ({})

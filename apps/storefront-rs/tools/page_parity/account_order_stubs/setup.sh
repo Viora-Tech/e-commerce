@@ -9,8 +9,14 @@ dir=${1:?scratch dir}
 here=$(cd "$(dirname "$0")" && pwd)
 repo=$(cd "$here/../../../../.." && pwd)
 nm=${NODE_MODULES:-E:/Viora-Tech/e-commerce/main/apps/storefront/node_modules}
+# The phone picker's packages (the Profile page): installed beside `@commerce/blocks` and `@commerce/phone`.
+bnm=${BLOCKS_NODE_MODULES:-E:/Viora-Tech/e-commerce/main/packages/blocks/node_modules}
+pnm=${PHONE_NODE_MODULES:-E:/Viora-Tech/e-commerce/main/packages/phone/node_modules}
 mkdir -p "$dir/sf" "$dir/core/checkout" "$dir/core/theme" "$dir/money" "$dir/stubs"
 cp -r "$repo/apps/storefront/src/." "$dir/sf/"
+mkdir -p "$dir/blocks" "$dir/phone"
+cp "$repo/packages/blocks/src/components/store-phone-input-lazy.tsx" "$repo/packages/blocks/src/components/store-phone-input.tsx" "$dir/blocks/"
+cp "$repo/packages/phone/src/index.ts" "$dir/phone/index.ts"
 cp "$repo/packages/core/src/checkout/branding-vars.ts" "$dir/core/checkout/"
 cp "$repo/packages/core/src/theme/contrast.ts" "$repo/packages/core/src/theme/fonts.ts" "$dir/core/theme/"
 cp "$repo/packages/core/src/returns/reasons.ts" "$dir/core/"
@@ -43,6 +49,7 @@ done
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_order.tsx" > "$dir/gen-account-order.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_store_credit.tsx" > "$dir/gen-account-store-credit.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_addresses.tsx" > "$dir/gen-account-addresses.tsx"
+sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_points.tsx" > "$dir/gen-account-points.tsx"
 # The address book opens with the case's form open (`editing`), as a click would leave it.
 sed -i "s#useState<string | 'new' | null>(null)#useState<string | 'new' | null>((globalThis as { __acct?: { editing?: string } }).__acct?.editing ?? null)#" "$dir/sf/components/account/address-book.tsx"
 grep -q "__acct?.editing" "$dir/sf/components/account/address-book.tsx" || { echo "address-book: editing hook not found"; exit 1; }
@@ -91,6 +98,19 @@ cat > "$dir/tsconfig.json" <<JSON
       "@/lib/markets": ["./stubs/never.tsx"],
       "@/lib/template-render": ["./stubs/template-render.tsx"],
       "@/lib/account-actions": ["./stubs/never.tsx"],
+      "@/lib/loyalty-view": ["./stubs/loyalty-view.ts"],
+      "@commerce/blocks/loyalty": ["./stubs/blocks-loyalty.tsx"],
+      "@/lib/seo": ["./stubs/seo.ts"],
+      "@commerce/blocks/phone-input-lazy": ["./blocks/store-phone-input-lazy.tsx"],
+      "@commerce/phone": ["./phone/index.ts"],
+      "react-phone-number-input": ["$bnm/react-phone-number-input"],
+      "react-phone-number-input/*": ["$bnm/react-phone-number-input/*"],
+      "libphonenumber-js/*": ["$pnm/libphonenumber-js/*"],
+      "@commerce/core/customer-accounts": ["./stubs/customer-accounts.ts"],
+      "@/lib/shopper-login": ["./stubs/shopper-login.ts"],
+      "@/lib/sign-in-methods": ["./stubs/sign-in-methods.ts"],
+      "@/lib/login-actions": ["./stubs/never.tsx"],
+      "@simplewebauthn/browser": ["./stubs/never.tsx"],
       "@/*": ["./sf/*"]
     }
   }
