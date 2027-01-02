@@ -337,6 +337,98 @@ fn email_re() -> &'static regex::Regex {
     })
 }
 
+// ---- Tracking -----------------------------------------------------------------------------------
+
+/// `trackingDataOf`: GET /courier/track/awb/{awb} puts `tracking_data` at the top level; only the
+/// bulk endpoint keys it by AWB, still read as a fallback (`rec[waybill]`, then the first value).
+fn tracking_data_of<'a>(data: &'a Value, waybill: &str) -> CResult<Option<&'a Value>> {
+    let of = |v: Option<&'a Value>| match v {
+        Some(Value::Object(m)) => m.get("tracking_data"),
+        _ => None,
+    };
+    let (top, keyed, first) = match data {
+        Value::Object(m) => (m.get("tracking_data"), of(m.get(waybill)), of(first_value(data)?)),
+        Value::Array(a) => (None, of(index_key(waybill).and_then(|i| a.get(i as usize))), of(a.first())),
+        _ => (None, None, None),
+    };
+    let found = coalesce(coalesce(top, keyed), first);
+    Ok(found.filter(|v| matches!(v, Value::Object(_) | Value::Array(_))))
+}
+
+/// The body of `track` after the fetch: Shiprocket's reply as our Tracking.
+fn tracking_from(waybill: &str, data: &Value) -> CResult<Value> {
+    let Some(entry) = tracking_data_of(data, waybill)? else {
+        return Err(CourierErr::courier(Kind::BadResponse, ID, "Shiprocket has no record of this AWB."));
+    };
+    let entry = Some(entry);
+    let scans = prop(entry, "shipment_track_activities")?;
+    let has_scans = matches!(scans, Some(Value::Array(a)) if !a.is_empty());
+    let no_track = matches!(prop(entry, "track_status")?, Some(Value::Number(n)) if n.as_f64() == Some(0.0));
+    let error = prop(entry, "error")?;
+    if no_track || (!has_scans && truthy(error)) {
+        // "Aahh! There is no activities found in our DB..." or "Ohh! AWB has been cancelled."
+        let said = match error {
+            Some(Value::String(e)) => js_trim(e),
+            _ => "",
+        };
+        let message = if said.is_empty() {
+            "Shiprocket has no tracking scans for this AWB yet.".to_string()
+        } else if said.encode_utf16().count() > NO_TRACK_MESSAGE_MAX {
+            format!("{}\u{2026}", slice16(said, NO_TRACK_MESSAGE_MAX - 1)?)
+        } else {
+            said.to_string()
+        };
+        return Err(CourierErr::courier(Kind::BadResponse, ID, message));
+    }
+    let mut events: Vec<(String, Value)> = Vec::new();
+    match scans {
+        None | Some(Value::Null) => {}
+        Some(Value::Array(acts)) => {
+            for s in acts {
+                let date = match prop(Some(s), "date")? {
+                    None | Some(Value::Null) => None,
+                    Some(Value::String(d)) => Some(d.as_str()),
+                    Some(_) => return Err(port("scan date is not text (a TypeError in TS)")),
+                };
+                // India time with no offset; an unreadable date sorts first.
+                let at = courier_time_to_iso(date)?.unwrap_or_else(|| "1970-01-01T00:00:00.000Z".to_string());
+                let st = s.get("status");
+                // Shiprocket's own word for the scan; `status` is often a courier code.
+                let label = s.get("sr-status-label").filter(|l| matches!(l, Value::String(t) if !t.is_empty() && t != "NA"));
+                let mut ev = Map::new();
+                ev.insert("at".into(), json!(at));
+                ev.insert("status".into(), json!(map_status(label.or(st))?));
+                let empty = json!("");
+                ev.insert("description".into(), or(or(s.get("activity"), st), Some(&empty)).cloned().unwrap_or(empty.clone()));
+                put(&mut ev, "location", s.get("location"));
+                events.push((at, Value::Object(ev)));
+            }
+        }
+        Some(_) => return Err(port("shipment_track_activities is not a list")),
+    }
+    events.sort_by(|a, b| a.0.cmp(&b.0));
+    // `current_status` lives on `shipment_track[0]`; tracking_data's own is the fallback.
+    let first = match prop(entry, "shipment_track")? {
+        Some(Value::Array(a)) => a.first(),
+        _ => None,
+    };
+    let mut out = Map::new();
+    out.insert("waybill".into(), json!(waybill));
+    out.insert("status".into(), json!(map_status(or(oprop(first, "current_status"), prop(entry, "current_status")?))?));
+    out.insert("events".into(), Value::Array(events.into_iter().map(|e| e.1).collect()));
+    put(&mut out, "trackingUrl", prop(entry, "track_url")?);
+    match prop(entry, "etd")? {
+        None | Some(Value::Null) => {}
+        Some(Value::String(e)) => {
+            out.insert("expectedDate".into(), json!(slice16(e, 10)?));
+        }
+        Some(_) => return Err(port("etd is not text")),
+    }
+    Ok(Value::Object(out))
+}
+
+const NO_TRACK_MESSAGE_MAX: usize = 200;
+
 // ---- validateConfig -----------------------------------------------------------------------------
 
 fn make(raw: &Value) -> Result<Box<dyn Courier>, Vec<String>> {
@@ -1077,48 +1169,7 @@ impl Courier for Shiprocket {
         Box::pin(async move {
             self.ready()?;
             let data = self.get_json(&format!("/courier/track/awb/{}", enc(waybill))).await?;
-            let entry = oprop(first_value(&data)?, "tracking_data");
-            if !truthy(entry) {
-                return Err(CourierErr::courier(Kind::BadResponse, ID, "Shiprocket has no record of this AWB."));
-            }
-            let mut events: Vec<(String, Value)> = Vec::new();
-            match prop(entry, "shipment_track_activities")? {
-                None | Some(Value::Null) => {}
-                Some(Value::Array(acts)) => {
-                    for s in acts {
-                        let date = match prop(Some(s), "date")? {
-                            None | Some(Value::Null) => None,
-                            Some(Value::String(d)) => Some(d.as_str()),
-                            Some(_) => return Err(port("scan date is not text (a TypeError in TS)")),
-                        };
-                        // India time with no offset; an unreadable date sorts first.
-                        let at = courier_time_to_iso(date)?.unwrap_or_else(|| "1970-01-01T00:00:00.000Z".to_string());
-                        let st = s.get("status");
-                        let mut ev = Map::new();
-                        ev.insert("at".into(), json!(at));
-                        ev.insert("status".into(), json!(map_status(st)?));
-                        let empty = json!("");
-                        ev.insert("description".into(), or(or(s.get("activity"), st), Some(&empty)).cloned().unwrap_or(empty.clone()));
-                        put(&mut ev, "location", s.get("location"));
-                        events.push((at, Value::Object(ev)));
-                    }
-                }
-                Some(_) => return Err(port("shipment_track_activities is not a list")),
-            }
-            events.sort_by(|a, b| a.0.cmp(&b.0));
-            let mut out = Map::new();
-            out.insert("waybill".into(), json!(waybill));
-            out.insert("status".into(), json!(map_status(prop(entry, "current_status")?)?));
-            out.insert("events".into(), Value::Array(events.into_iter().map(|e| e.1).collect()));
-            put(&mut out, "trackingUrl", prop(entry, "track_url")?);
-            match prop(entry, "etd")? {
-                None | Some(Value::Null) => {}
-                Some(Value::String(e)) => {
-                    out.insert("expectedDate".into(), json!(slice16(e, 10)?));
-                }
-                Some(_) => return Err(port("etd is not text")),
-            }
-            Ok(Value::Object(out))
+            tracking_from(waybill, &data)
         })
     }
 
@@ -1249,5 +1300,100 @@ impl Courier for Shiprocket {
             };
             Ok(json!({ "ok": false, "message": message }))
         })
+    }
+}
+
+#[cfg(test)]
+mod track_tests {
+    use super::*;
+
+    fn message(r: CResult<Value>) -> String {
+        match r {
+            Err(CourierErr::Courier { kind: Kind::BadResponse, message, .. }) => message,
+            other => panic!("expected a bad_response error, got {other:?}"),
+        }
+    }
+
+    fn statuses(t: &Value) -> Vec<&str> {
+        t["events"].as_array().unwrap().iter().map(|e| e["status"].as_str().unwrap()).collect()
+    }
+
+    #[test]
+    fn reads_the_documented_top_level_shape() {
+        let t = tracking_from(
+            "SR999",
+            &json!({ "tracking_data": {
+                "track_status": 1, "shipment_status": 18,
+                "shipment_track": [{ "awb_code": "SR999", "courier_company_id": 51, "current_status": "In Transit" }],
+                "track_url": "https://track/SR999", "etd": "2026-09-28 12:00:00",
+                "shipment_track_activities": [
+                    { "date": "2026-09-22 08:00:00", "status": "In Transit", "activity": "In Transit", "location": "Delhi Hub" },
+                    { "date": "2026-09-21 18:00:00", "status": "Picked Up", "activity": "Picked Up", "location": "Sonipat" }
+                ]
+            }}),
+        )
+        .unwrap();
+        assert_eq!(t["status"], "in_transit");
+        assert_eq!(t["expectedDate"], "2026-09-28");
+        assert_eq!(t["trackingUrl"], "https://track/SR999");
+        assert_eq!(statuses(&t), ["picked_up", "in_transit"]);
+        assert_eq!(t["events"][1]["at"], "2026-09-22T02:30:00.000Z");
+    }
+
+    #[test]
+    fn status_from_shipment_track_and_scan_words_from_the_label() {
+        let t = tracking_from(
+            "141123221084922",
+            &json!({ "tracking_data": {
+                "track_status": 1, "shipment_status": 7,
+                "shipment_track": [{ "awb_code": "141123221084922", "current_status": "Delivered" }],
+                "shipment_track_activities": [
+                    { "date": "2026-12-31 11:37:00", "status": "000-T-DL", "activity": "SHIPMENT DELIVERED", "location": "DELHI", "sr-status": 7, "sr-status-label": "DELIVERED" },
+                    { "date": "2026-12-30 20:28:00", "status": "015-S-PU", "activity": "PICKUP DONE", "location": "SONIPAT", "sr-status": 42, "sr-status-label": "PICKED UP" },
+                    { "date": "2026-12-30 19:00:00", "status": "X", "activity": "Manifested", "sr-status-label": "NA" }
+                ]
+            }}),
+        )
+        .unwrap();
+        assert_eq!(t["status"], "delivered");
+        assert_eq!(statuses(&t), ["in_transit", "picked_up", "delivered"]);
+        assert_eq!(t["events"][2]["description"], "SHIPMENT DELIVERED");
+    }
+
+    #[test]
+    fn still_reads_the_awb_keyed_shape() {
+        let keyed = tracking_from("SR999", &json!({ "SR999": { "tracking_data": { "current_status": "Out For Delivery", "shipment_track_activities": [] } } })).unwrap();
+        assert_eq!(keyed["status"], "out_for_delivery");
+        let other = tracking_from("SR999", &json!({ "SR111": { "tracking_data": { "current_status": "Delivered", "shipment_track_activities": [] } } })).unwrap();
+        assert_eq!(other["status"], "delivered");
+    }
+
+    #[test]
+    fn passes_on_shiprockets_words_when_there_are_no_scans() {
+        let aahh = "Aahh! There is no activities found in our DB. Please have some patience it will be updated soon.";
+        assert_eq!(message(tracking_from("SR1", &json!({ "tracking_data": { "track_status": 0, "error": aahh } }))), aahh);
+        assert_eq!(message(tracking_from("SR1", &json!({ "tracking_data": { "track_status": 0, "error": "Ohh! AWB has been cancelled." } }))), "Ohh! AWB has been cancelled.");
+        assert_eq!(message(tracking_from("SR1", &json!({ "tracking_data": { "track_status": 0 } }))), "Shiprocket has no tracking scans for this AWB yet.");
+        let long = message(tracking_from("SR1", &json!({ "tracking_data": { "track_status": 0, "error": "x".repeat(500) } })));
+        assert_eq!(long.encode_utf16().count(), 200);
+        assert!(long.ends_with('\u{2026}'));
+    }
+
+    #[test]
+    fn no_record_only_without_tracking_data() {
+        assert_eq!(message(tracking_from("SR1", &json!({}))), "Shiprocket has no record of this AWB.");
+        assert_eq!(message(tracking_from("SR1", &json!({ "tracking_data": null }))), "Shiprocket has no record of this AWB.");
+    }
+
+    #[test]
+    fn keeps_tracking_when_a_scan_date_cannot_be_read() {
+        let t = tracking_from(
+            "SR999",
+            &json!({ "tracking_data": { "track_status": 1, "shipment_track": [{ "current_status": "In Transit" }], "shipment_track_activities": [{ "date": "not a date", "status": "In Transit" }] } }),
+        )
+        .unwrap();
+        assert_eq!(t["status"], "in_transit");
+        assert_eq!(t["events"].as_array().unwrap().len(), 1);
+        assert_eq!(t["events"][0]["at"], "1970-01-01T00:00:00.000Z");
     }
 }
