@@ -1,4 +1,4 @@
-import { HONO_FORWARD_HEADER, HONO_HOST_HEADER, honoForwardToken } from '../hono-island/route'
+import { RUST_FORWARD_HEADER, RUST_HOST_HEADER, rustForwardToken } from '../rust-forward'
 import { RUST_RENDER, type RustAnswer, type RustVerdict, rustVerdict } from './route'
 
 /**
@@ -20,8 +20,8 @@ const DROP_REQUEST = new Set([
   'content-security-policy',
   'content-security-policy-report-only',
   'host',
-  HONO_FORWARD_HEADER,
-  HONO_HOST_HEADER,
+  RUST_FORWARD_HEADER,
+  RUST_HOST_HEADER,
 ])
 
 /** Response headers never passed back (fetch already decoded the body). */
@@ -64,8 +64,8 @@ export async function askRust(ask: RustAsk): Promise<RustResult> {
   ask.headers.forEach((value, name) => {
     if (!DROP_REQUEST.has(name)) out.set(name, value)
   })
-  out.set(HONO_HOST_HEADER, host)
-  out.set(HONO_FORWARD_HEADER, honoForwardToken(secret, { storeId, host, nonce }))
+  out.set(RUST_HOST_HEADER, host)
+  out.set(RUST_FORWARD_HEADER, rustForwardToken(secret, { storeId, host, nonce }))
   // The timeout covers the answer's head only: a feed may take longer to stream.
   const abort = new AbortController()
   const timer = setTimeout(

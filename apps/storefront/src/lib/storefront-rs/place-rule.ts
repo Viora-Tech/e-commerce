@@ -19,7 +19,7 @@
  *   order" and taps Pay again (a second Pay finds the cart converted and gets the same order).
  */
 import { randomUUID } from 'node:crypto'
-import { HONO_FORWARD_HEADER, HONO_HOST_HEADER, honoForwardToken } from '../hono-island/route'
+import { RUST_FORWARD_HEADER, RUST_HOST_HEADER, rustForwardToken } from '../rust-forward'
 
 /** `PlaceOrderResult` as Rust answers it (the same shape as core's). */
 export type RustPlaced = {
@@ -121,8 +121,8 @@ const DROP = new Set([
   'keep-alive',
   'upgrade',
   'host',
-  HONO_FORWARD_HEADER,
-  HONO_HOST_HEADER,
+  RUST_FORWARD_HEADER,
+  RUST_HOST_HEADER,
 ])
 
 /** `POST /rs/actions/checkout/place`, signed like every Rust action, read by the rule. */
@@ -132,11 +132,11 @@ export async function askRustPlace(ask: RustPlaceAsk): Promise<RustPlaceOutcome>
     if (!DROP.has(name)) out.set(name, value)
   })
   out.set('content-type', 'application/json')
-  out.set(HONO_HOST_HEADER, ask.host)
+  out.set(RUST_HOST_HEADER, ask.host)
   const nonce = randomUUID().replaceAll('-', '')
   out.set(
-    HONO_FORWARD_HEADER,
-    honoForwardToken(ask.secret, { storeId: ask.storeId, host: ask.host, nonce }),
+    RUST_FORWARD_HEADER,
+    rustForwardToken(ask.secret, { storeId: ask.storeId, host: ask.host, nonce }),
   )
   const abort = new AbortController()
   const timer = setTimeout(

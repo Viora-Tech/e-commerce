@@ -2,7 +2,7 @@ import 'server-only'
 import { settingsSecret } from '@commerce/config'
 import { after } from 'next/server'
 import { NONCE_HEADER } from '../csp'
-import { HONO_FORWARD_HEADER, HONO_HOST_HEADER, honoForwardToken } from '../hono-island/route'
+import { RUST_FORWARD_HEADER, RUST_HOST_HEADER, rustForwardToken } from '../rust-forward'
 import { rustEnv } from '../storefront-rs/state'
 import {
   compareShadow,
@@ -32,8 +32,8 @@ const DROP = new Set([
   'keep-alive',
   'upgrade',
   'host',
-  HONO_FORWARD_HEADER,
-  HONO_HOST_HEADER,
+  RUST_FORWARD_HEADER,
+  RUST_HOST_HEADER,
 ])
 
 let rate: number | null = null
@@ -56,8 +56,8 @@ async function askRustPage(
   h.forEach((value, name) => {
     if (!DROP.has(name)) out.set(name, value)
   })
-  out.set(HONO_HOST_HEADER, host)
-  out.set(HONO_FORWARD_HEADER, honoForwardToken(secret, { storeId, host, nonce }))
+  out.set(RUST_HOST_HEADER, host)
+  out.set(RUST_FORWARD_HEADER, rustForwardToken(secret, { storeId, host, nonce }))
   try {
     const res = await fetch(`${url}${path}`, {
       headers: out,

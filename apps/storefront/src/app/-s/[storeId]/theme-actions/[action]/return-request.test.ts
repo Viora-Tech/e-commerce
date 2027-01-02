@@ -100,7 +100,7 @@ vi.mock('@/lib/cart-upsell-actions', () => ({ cartUpsellDrawerAction: async () =
 vi.mock('@/lib/contact-actions', () => ({}))
 vi.mock('@/lib/discount-actions', () => ({}))
 vi.mock('@/lib/hono-island/actions', () => ({ islandAction: async () => null }))
-vi.mock('@/lib/hono-island/route', () => ({ sameOrigin: () => false }))
+vi.mock('@/lib/same-origin-json', () => ({ sameOrigin: () => false }))
 vi.mock('@/lib/liquid-editor-sections', () => ({}))
 vi.mock('@/lib/liquid-shim', () => ({ CART_REFUSED_COOKIE: 'x' }))
 vi.mock('@/lib/liquid-static-section', () => ({}))

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { HONO_FORWARD_HEADER, HONO_HOST_HEADER, honoForwardToken } from '../hono-island/route'
+import { RUST_FORWARD_HEADER, RUST_HOST_HEADER, rustForwardToken } from '../rust-forward'
 
 /**
  * A shopper action (a cart add...) asked of the Rust server (`apps/storefront-rs/src/actions`),
@@ -19,8 +19,8 @@ const DROP_REQUEST = new Set([
   'keep-alive',
   'upgrade',
   'host',
-  HONO_FORWARD_HEADER,
-  HONO_HOST_HEADER,
+  RUST_FORWARD_HEADER,
+  RUST_HOST_HEADER,
 ])
 
 /** Response headers never passed back (fetch already decoded the body; cookies go one by one). */
@@ -67,9 +67,9 @@ export async function askRustAction(ask: RustActionAsk): Promise<RustActionResul
   ask.headers.forEach((value, name) => {
     if (!DROP_REQUEST.has(name)) out.set(name, value)
   })
-  out.set(HONO_HOST_HEADER, host)
+  out.set(RUST_HOST_HEADER, host)
   const nonce = randomUUID().replaceAll('-', '')
-  out.set(HONO_FORWARD_HEADER, honoForwardToken(secret, { storeId, host, nonce }))
+  out.set(RUST_FORWARD_HEADER, rustForwardToken(secret, { storeId, host, nonce }))
   const abort = new AbortController()
   const timer = setTimeout(
     () => abort.abort(new DOMException('timeout', 'TimeoutError')),
