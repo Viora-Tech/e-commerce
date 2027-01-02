@@ -42,7 +42,7 @@ the route hands back to Next (`501` + `x-api-rs: fallback`) and nothing changes.
 
 ## Before switching on
 
-1. `cd apps/api-rs && cargo test admin_oauth mcp_download shopify` (all with local fakes; no
+1. `cd apps/api-rs` and run `cargo test admin_oauth`, `cargo test mcp_download`, `cargo test shopify` (local fakes; no
    network).
 2. On the test server with a real MCP client (Claude): turn on `RS_ADMIN_OAUTH=1`, connect, refresh
    after an hour, disconnect; check `x-api-rs` is not `fallback` on `/api/oauth/*`.
