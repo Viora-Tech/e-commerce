@@ -757,6 +757,7 @@ fn rzp_base() -> String {
 /// One call as the razorpay SDK makes it (`/v1` paths, basic auth or the OAuth bearer token);
 /// Err on a network failure or any non-2xx answer (the SDK rejects).
 async fn rzp_call(k: &Rzp, method: reqwest::Method, path: &str, query: &[(&str, String)], body: Option<&Value>) -> Result<Value, ()> {
+    super::sent_out::mark_method(&method);
     let mut req = http().request(method, format!("{}/v1{path}", rzp_base())).header("User-Agent", "koomerce-api-rs");
     req = match &k.access_token {
         Some(t) => req.bearer_auth(t),

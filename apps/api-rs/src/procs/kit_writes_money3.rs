@@ -112,6 +112,7 @@ struct Reply {
 }
 
 async fn send(req: reqwest::RequestBuilder, who: &str) -> Result<Reply, ()> {
+    super::sent_out::mark();
     let res = match req.timeout(GATEWAY_TIMEOUT).send().await {
         Ok(r) => r,
         Err(e) => {

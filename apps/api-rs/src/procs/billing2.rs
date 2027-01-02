@@ -949,6 +949,7 @@ fn js_string(v: &Value) -> String {
 /// `null` answer is TS's TypeError → 500).
 async fn rzp(cfg: &AutopayCfg, path: &str, body: &Value) -> Result<Value, Out> {
     let base = super::kit_writes_money2::test_base("RAZORPAY_BASE_URL").unwrap_or_else(|| "https://api.razorpay.com".into());
+    super::sent_out::mark();
     let res = super::kit_writes_money2::http()
         .post(format!("{base}/v1{path}"))
         .basic_auth(&cfg.key_id, Some(&cfg.key_secret))

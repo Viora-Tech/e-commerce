@@ -344,7 +344,11 @@ tokio::task_local! {
 
 /// A request is about to leave for the courier (call it right before `.send()`).
 pub fn mark_sent() {
-    let _ = SENT.try_with(|c| c.set(true));
+    // Inside `changing` it is a change at the courier: the whole call has sent something outside.
+    let _ = SENT.try_with(|c| {
+        c.set(true);
+        super::sent_out::mark();
+    });
 }
 
 /// Runs a courier call that changes something at the courier (cancel, NDR answer, pickup,

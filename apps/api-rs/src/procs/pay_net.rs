@@ -69,6 +69,7 @@ fn bun_words(e: &reqwest::Error, host: &str) -> String {
 pub(super) async fn send(method: &str, url: &str, headers: &[(&str, String)], body: Option<String>, timeout: Duration) -> Result<Got, NetErr> {
     let host = url::Url::parse(url).ok().and_then(|u| u.host_str().map(str::to_string)).unwrap_or_default();
     let m = reqwest::Method::from_bytes(method.as_bytes()).unwrap_or(reqwest::Method::GET);
+    super::sent_out::mark_method(&m);
     let mut req = client().request(m, url);
     for (k, v) in headers {
         req = req.header(*k, v);

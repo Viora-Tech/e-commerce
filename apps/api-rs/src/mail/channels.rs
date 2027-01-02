@@ -68,7 +68,9 @@ impl Endpoints {
     }
 }
 
+/// Every request made with it sends a message (SES, Resend, WhatsApp): marked for `sent_out`.
 fn http() -> &'static reqwest::Client {
+    crate::procs::sent_out::mark();
     static C: OnceLock<reqwest::Client> = OnceLock::new();
     C.get_or_init(|| reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).timeout(Duration::from_secs(15)).build().unwrap_or_default())
 }
