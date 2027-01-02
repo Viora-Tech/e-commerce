@@ -126,3 +126,14 @@ export function platformHandbacksQuery(f: ReturnType<typeof handbacksFilters>) {
     },
   }
 }
+
+/** The storefront's Rust checkout shadow rows (last 7 days), shown above the hand-back list. */
+export function platformCheckoutShadowQuery() {
+  return {
+    queryKey: queryKeys.platform.checkoutShadow(),
+    queryFn: async () => {
+      await guard()
+      return api.platform.checkoutShadow()
+    },
+  }
+}

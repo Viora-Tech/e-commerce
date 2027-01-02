@@ -13,14 +13,15 @@ export default async function PlatformHandbacksPage({ searchParams }: HandbacksP
   const sp = await searchParams
   const period = oneOf(sp.days, RUST_HANDBACK_PERIODS) ?? '30'
   const service = oneOf(sp.service, RUST_HANDBACK_SERVICES)
-  const list = await call(
-    appRouter.platform.rustHandbacks,
-    { days: Number(period), service },
-    await platformCallOptions(),
-  )
+  const options = await platformCallOptions()
+  const [list, shadow] = await Promise.all([
+    call(appRouter.platform.rustHandbacks, { days: Number(period), service }, options),
+    call(appRouter.platform.checkoutShadow, undefined, options),
+  ])
   return (
     <PlatformHandbacksView
       list={list}
+      shadow={shadow}
       copy={await getCopy(platformContent)}
       period={period}
       service={service}

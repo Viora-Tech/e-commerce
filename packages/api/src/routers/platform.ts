@@ -1,5 +1,6 @@
 import { loadEnv } from '@commerce/config'
 import {
+  listCheckoutShadow,
   listPlatformAudit,
   listPlatformStores,
   listPlatformUsers,
@@ -116,4 +117,11 @@ export const platformRouter = {
       await context.platform.audit('rustHandbacks.list', { target: describe(input) })
       return result
     }),
+
+  // The storefront's Rust checkout shadow rows (Rust compared with Next, before Rust takes payments).
+  checkoutShadow: platformProcedure.handler(async ({ context }) => {
+    const result = await listCheckoutShadow(context.platform.db)
+    await context.platform.audit('checkoutShadow.list')
+    return result
+  }),
 }

@@ -17,6 +17,7 @@ import PageBody from '@/components/layout/page-body'
 import PageHeader from '@/components/layout/page-header'
 import RelativeTime from '@/components/layout/relative-time'
 import StatusChip from '@/components/layout/status-chip'
+import PlatformCheckoutShadowCard from '@/components/platform/platform-checkout-shadow-card'
 import PlatformTabs from '@/components/platform/platform-tabs'
 import type { platformContent } from '@/data/platform'
 import type { api } from '@/lib/api-client'
@@ -25,6 +26,8 @@ import { routes } from '@/lib/routes'
 
 type PlatformHandbacksViewProps = {
   list: Awaited<ReturnType<typeof api.platform.rustHandbacks>>
+  /** The storefront's Rust checkout shadow rows (last 7 days), shown above the list. */
+  shadow: Awaited<ReturnType<typeof api.platform.checkoutShadow>>
   copy: typeof platformContent
   period: RustHandbackPeriod
   /** Undefined: both servers. */
@@ -33,10 +36,12 @@ type PlatformHandbacksViewProps = {
 
 /**
  * Platform console → Rust hand-backs: what api-rs and storefront-rs handed to Next, added up per
- * path and reason, busiest first (staff only). Shared by the Next page and the SPA route.
+ * path and reason, busiest first, under the checkout shadow's per-step comparison (staff only).
+ * Shared by the Next page and the SPA route.
  */
 export default function PlatformHandbacksView({
   list,
+  shadow,
   copy,
   period,
   service,
@@ -60,6 +65,7 @@ export default function PlatformHandbacksView({
   return (
     <PageBody>
       <PageHeader title={t.title} summary={t.summary} />
+      <PlatformCheckoutShadowCard rows={shadow.rows} copy={copy} />
       <DataCard title={t.totals(list.totalHits, list.total)} flush>
         <PlatformTabs items={periodTabs} />
         <PlatformTabs items={serviceTabs} />

@@ -11,7 +11,8 @@
 //!
 //! Every read runs in a READ ONLY transaction on the owner connection (`platformRead`), then one
 //! access-log row is written on it (`recordPlatformAccess`). `platform.rustHandbacks` reads the
-//! `rust_handback` table (gaps.rs writes it). `platform.overview` (platform_overview.rs) also asks
+//! `rust_handback` table (gaps.rs writes it); `platform.checkoutShadow` reads the checkout shadow's
+//! rows of it (storefront place-shadow.ts `logRow`). `platform.overview` (platform_overview.rs) also asks
 //! Redis for the queue counts and GitHub for open bug reports; without either it hands back.
 #[path = "platform_overview.rs"]
 mod overview;
@@ -76,7 +77,7 @@ pub async fn call(st: &crate::AppState, path: &str, headers: &axum::http::Header
         };
         github = Some((token, repo));
     }
-    if !matches!(path, "platform.whoami" | "platform.overview" | "platform.stores.list" | "platform.stores.get" | "platform.users.list" | "platform.audit.list" | "platform.rustHandbacks") {
+    if !matches!(path, "platform.whoami" | "platform.overview" | "platform.stores.list" | "platform.stores.get" | "platform.users.list" | "platform.audit.list" | "platform.rustHandbacks" | "platform.checkoutShadow") {
         return back("not ported");
     }
     if headers.contains_key(axum::http::header::AUTHORIZATION) {
@@ -128,6 +129,7 @@ pub async fn call(st: &crate::AppState, path: &str, headers: &axum::http::Header
         "platform.users.list" => users_list(&mut owner, &actor, &input).await,
         "platform.audit.list" => audit_list(&mut owner, &actor, &input).await,
         "platform.rustHandbacks" => rust_handbacks(&mut owner, &actor, &input).await,
+        "platform.checkoutShadow" => checkout_shadow(&mut owner, &actor).await,
         "platform.overview" => match (st.redis.as_ref(), github.as_ref()) {
             (Some(redis), Some((token, repo))) => overview::overview(&mut owner, &actor, redis, token, repo).await,
             _ => Err(back("platform.overview: no Redis or GitHub settings")),
@@ -813,6 +815,56 @@ async fn rust_handbacks(owner: &mut Owner, actor: &Actor, input: &Value) -> Resu
     Ok(V::obj().set("rows", V::A(out)).set("totalHits", num(&sum, 0)).set("total", num(&sum, 1)).build())
 }
 
+// ---- platform.checkoutShadow ----------------------------------------------------------------------
+
+/// The checkout shadow's paths in `rust_handback` (core platform/checkout-shadow.ts
+/// `CHECKOUT_SHADOW_PATHS`): a step's tally (`page-plan`, `place-order`, `pay-plan:retry`, ...) or
+/// one of its difference rows (`<tally>:<field>`). `place` (Rust really placing) is not a shadow.
+const CHECKOUT_SHADOW_PATHS: &str = "^((start|return|recover|back|page|place)-plan|place-order|pay-plan:[a-z-]+)(:|$)";
+/// Rows read at most; tallies sort first, so only difference rows can be cut.
+const CHECKOUT_SHADOW_LIMIT: i64 = 2000;
+
+/// The read `listCheckoutShadow(owner)` runs (core platform/handbacks.ts): storefront-rs rows of
+/// the last 7 days (India days, today included), per path and reason, with today's hits apart.
+fn checkout_shadow_sql() -> String {
+    format!(
+        "select path, reason,
+        coalesce(sum(hits) filter (where day = (now() at time zone 'Asia/Kolkata')::date), 0)::text as today,
+        sum(hits)::text as week, max(last_at) as last_at
+      from rust_handback
+      where service = 'storefront-rs'
+        and day > (now() at time zone 'Asia/Kolkata')::date - 7
+        and path ~ '{CHECKOUT_SHADOW_PATHS}'
+      group by path, reason
+      order by (path ~ '^((start|return|recover|back|page|place)-plan|place-order|pay-plan:[a-z-]+)$') desc,
+        sum(hits) desc, path, reason
+      limit {CHECKOUT_SHADOW_LIMIT}"
+    )
+}
+
+/// `listCheckoutShadow(owner)`, then one access-log row. The grouping into steps is the admin's
+/// (core `summarizeCheckoutShadow`), so both servers only hand over rows.
+async fn checkout_shadow(owner: &mut Owner, actor: &Actor) -> Result<V, Out> {
+    let tx = owner.build_transaction().read_only(true).start().await.map_err(db)?;
+    // rust-api-ok: the console's own fixed SQL; no input
+    let rows = tx.query(&checkout_shadow_sql(), &[]).await.map_err(db)?;
+    tx.commit().await.map_err(db)?;
+    let out: Vec<V> = rows
+        .iter()
+        .map(|r| {
+            V::obj()
+                .set("path", text_v(r, 0))
+                .set("reason", text_v(r, 1))
+                .set("today", num(r, 2))
+                .set("week", num(r, 3))
+                .set("lastAt", date_v(r, 4))
+                .build()
+        })
+        .collect();
+    audit(owner, actor, "checkoutShadow.list", None, None).await?;
+    Ok(V::obj().set("rows", V::A(out)).build())
+}
+
 // ---- platform.audit.list --------------------------------------------------------------------------
 
 async fn audit_list(owner: &mut Owner, actor: &Actor, input: &Value) -> Result<V, Out> {
@@ -914,6 +966,47 @@ mod tests {
         assert!(matches!(handback_input(&json!({ "days": 1, "extra": true })), Ok((1, None))));
         for bad in [json!({}), json!({ "days": 0 }), json!({ "days": 91 }), json!({ "days": 1.5 }), json!({ "days": "7" }), json!({ "days": 7, "service": "worker-rs" }), json!(null)] {
             assert!(is_back(&handback_input(&bad)), "{bad}");
+        }
+    }
+
+    #[test]
+    fn checkout_shadow_paths_pick_the_shadow_rows_only() {
+        let re = regex::Regex::new(CHECKOUT_SHADOW_PATHS).unwrap();
+        for yes in [
+            "page-plan",
+            "page-plan:html",
+            "page-plan:methods",
+            "back-plan",
+            "back-plan:location",
+            "recover-plan:go",
+            "return-plan",
+            "start-plan:location",
+            "place-plan",
+            "place-plan:order.totalPaise",
+            "place-order",
+            "place-order:money.totalPaise",
+            "place-order:start.razorpay.amount",
+            "pay-plan:retry",
+            "pay-plan:shopper-paid:status",
+        ] {
+            assert!(re.is_match(yes), "{yes}");
+        }
+        // `place` is Rust really placing (place-rule.ts), not a shadow; the rest are hand-backs.
+        for no in ["place", "place:unknown", "checkout/place", "/products/x", "pay-plan", "page-planx", "x-page-plan", "order-plan"] {
+            assert!(!re.is_match(no), "{no}");
+        }
+    }
+
+    #[test]
+    fn checkout_shadow_sql_is_read_only_storefront_week() {
+        let q = checkout_shadow_sql();
+        assert!(q.contains("service = 'storefront-rs'"));
+        assert!(q.contains("- 7"));
+        assert!(q.contains(CHECKOUT_SHADOW_PATHS));
+        assert!(q.contains(&format!("limit {CHECKOUT_SHADOW_LIMIT}")));
+        let lower = q.to_ascii_lowercase();
+        for w in ["insert ", "update ", "delete ", "$1"] {
+            assert!(!lower.contains(w), "{w}");
         }
     }
 
