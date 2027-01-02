@@ -459,6 +459,7 @@ impl Document<'_> {
             Kind::AccountAddresses => Seo { title: named("Addresses"), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
             Kind::AccountStoreCredit => Seo { title: named("Store credit"), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
             Kind::AccountPage(p) => Seo { title: named(p.title()), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
+            Kind::AccountForm(n, _) => Seo { title: named(&format!("Order #{n}")), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
             Kind::AccountOrder(n) => Seo { title: named(&format!("Order #{n}")), description: None, canonical: String::new(), json_ld: None, noindex: true, noindex_follow: false },
             // The thank-you page sets no title of its own (the layout's default) and the checkout
             // layout keeps it out of every index (`NO_INDEX`).
