@@ -52,6 +52,9 @@ sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_addresses.tsx" > "
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_points.tsx" > "$dir/gen-account-points.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_profile.tsx" > "$dir/gen-account-profile.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_privacy.tsx" > "$dir/gen-account-privacy.tsx"
+sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_return.tsx" > "$dir/gen-account-return.tsx"
+# The return form's upload limit (`RETURN_PHOTO_MAX_BYTES`), alone.
+grep '^export const RETURN_PHOTO_MAX_BYTES' "$repo/packages/storage/src/keys.ts" > "$dir/stubs/storage-keys.ts"
 # The address book opens with the case's form open (`editing`), as a click would leave it.
 sed -i "s#useState<string | 'new' | null>(null)#useState<string | 'new' | null>((globalThis as { __acct?: { editing?: string } }).__acct?.editing ?? null)#" "$dir/sf/components/account/address-book.tsx"
 grep -q "__acct?.editing" "$dir/sf/components/account/address-book.tsx" || { echo "address-book: editing hook not found"; exit 1; }
@@ -114,6 +117,9 @@ cat > "$dir/tsconfig.json" <<JSON
       "@/lib/login-actions": ["./stubs/never.tsx"],
       "@/lib/privacy-actions": ["./stubs/never.tsx"],
       "@simplewebauthn/browser": ["./stubs/never.tsx"],
+      "@/lib/return-actions": ["./stubs/never.tsx"],
+      "@commerce/storage/keys": ["./stubs/storage-keys.ts"],
+      "@commerce/ui/shadcn/checkbox": ["$nm/@commerce/ui/src/components/shadcn/checkbox.tsx"],
       "@/*": ["./sf/*"]
     }
   }

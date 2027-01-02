@@ -34,6 +34,10 @@ pub struct Policy {
     pub warranty: Warranty,
     pub self_cancel: bool,
     pub self_address: bool,
+    /// `reasons`: the built-in codes the store takes, in `RETURN_REASONS` order.
+    pub reasons: Vec<String>,
+    /// `customReasons`: the store's own words, trimmed, each once.
+    pub custom_reasons: Vec<String>,
 }
 
 /// `WarrantyRules` as the order page reads them.
@@ -53,15 +57,26 @@ pub const DEFAULT_POLICY: Policy = Policy {
     warranty: Warranty { enabled: false, length: 12, unit: String::new(), ask_serial: true },
     self_cancel: false,
     self_address: false,
+    reasons: Vec::new(),
+    custom_reasons: Vec::new(),
 };
 
 fn default_policy() -> Policy {
     let mut p = DEFAULT_POLICY;
     p.warranty.unit = "months".into();
+    p.reasons = DEFAULT_REASONS.iter().map(|r| r.to_string()).collect();
     p
 }
 
 const RETURN_REASONS: [&str; 7] = ["damaged", "wrong_item", "not_as_described", "quality", "size", "changed_mind", "other"];
+
+/// `DEFAULT_RETURN_REASONS`.
+const DEFAULT_REASONS: [&str; 5] = ["damaged", "wrong_item", "not_as_described", "quality", "other"];
+
+/// JavaScript's `trim()` on a reason `custom_reasons` already let through (no unusual white space).
+fn js_trim(s: &str) -> &str {
+    s.trim_matches(|c: char| c == ' ' || c == '\t' || c == '\n' || c == '\r')
+}
 
 /// `z.number().int().min(lo).max(hi)`.
 fn int_in(v: &Json, lo: f64, hi: f64) -> bool {
@@ -103,7 +118,7 @@ fn custom_reasons(v: &Json) -> Result<bool, Unsure> {
     }
     for r in a {
         let Some(s) = r.as_str() else { return Ok(false) };
-        let t = s.trim_matches(|c: char| c == ' ' || c == '\t' || c == '\n' || c == '\r');
+        let t = js_trim(s);
         if t.chars().next().is_some_and(char::is_whitespace) || t.chars().last().is_some_and(char::is_whitespace) || t.contains('\u{feff}') {
             return Err(Unsure("account-order:returns-policy"));
         }
@@ -202,6 +217,20 @@ pub fn parse_policy(raw: Option<&Json>) -> Result<Policy, Unsure> {
         },
         self_cancel: b(ss.and_then(|s| s.get("cancel")), false),
         self_address: b(ss.and_then(|s| s.get("changeAddress")), false),
+        reasons: match o.get("reasons").and_then(Json::as_array) {
+            Some(a) => RETURN_REASONS.iter().filter(|c| a.iter().any(|r| r.as_str() == Some(**c))).map(|c| c.to_string()).collect(),
+            None => DEFAULT_REASONS.iter().map(|r| r.to_string()).collect(),
+        },
+        custom_reasons: {
+            let mut out: Vec<String> = Vec::new();
+            for r in o.get("customReasons").and_then(Json::as_array).map_or(&[][..], Vec::as_slice) {
+                let t = js_trim(r.as_str().unwrap_or("")).to_string();
+                if !out.contains(&t) {
+                    out.push(t);
+                }
+            }
+            out
+        },
     })
 }
 
@@ -287,7 +316,7 @@ pub struct OrderFacts {
     pub import_meta: Option<Json>,
 }
 
-async fn facts(tx: &Tx<'_>, id: Uuid) -> Result<Option<OrderFacts>, AnyErr> {
+pub(crate) async fn facts(tx: &Tx<'_>, id: Uuid) -> Result<Option<OrderFacts>, AnyErr> {
     let rows = tx.query("select id, status::text, delivered_at, placed_at, imported_from is not null, import_meta from \"order\" where id = $1", &[&id]).await?;
     Ok(rows.first().map(|r| OrderFacts { id: r.get(0), status: r.get(1), delivered_at: r.get(2), placed_at: r.get(3), imported: r.get(4), import_meta: r.get(5) }))
 }
@@ -316,7 +345,7 @@ pub async fn delivered_at(tx: &Tx<'_>, o: &OrderFacts) -> Result<Result<Option<D
 }
 
 /// `alreadyReturning`: units of each line in a live return, exchange or claim.
-async fn already_returning(tx: &Tx<'_>, order: Uuid) -> Result<HashMap<Uuid, i64>, AnyErr> {
+pub(crate) async fn already_returning(tx: &Tx<'_>, order: Uuid) -> Result<HashMap<Uuid, i64>, AnyErr> {
     let rows = tx
         .query(
             "select l.order_line_id, l.quantity::int8 from return_request_line l join return_request r on r.id = l.return_request_id \
@@ -333,7 +362,7 @@ async fn already_returning(tx: &Tx<'_>, order: Uuid) -> Result<HashMap<Uuid, i64
     Ok(out)
 }
 
-async fn lines(tx: &Tx<'_>, order: Uuid) -> Result<Vec<Line>, AnyErr> {
+pub(crate) async fn lines(tx: &Tx<'_>, order: Uuid) -> Result<Vec<Line>, AnyErr> {
     Ok(tx
         .query(
             "select l.id, v.product_id, l.quantity::int8, l.fulfilled_quantity::int8, l.gift_card from order_line l \

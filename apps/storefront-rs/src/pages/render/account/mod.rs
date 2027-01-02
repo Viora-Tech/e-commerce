@@ -30,6 +30,7 @@ pub mod order;
 pub mod points;
 pub mod privacy;
 pub mod profile;
+pub mod forms;
 pub mod store_credit;
 pub mod warranty;
 #[cfg(test)]

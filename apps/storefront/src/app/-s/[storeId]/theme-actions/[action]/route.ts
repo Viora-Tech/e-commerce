@@ -29,6 +29,8 @@ import { recordConsentAction } from '@/lib/privacy-actions'
 import { addBreakAction, buyBreakNowAction } from '@/lib/quantity-break-actions'
 import { recommendationsResponse } from '@/lib/recommendations-route'
 import { reorderToCart } from '@/lib/reorder'
+import { submitReturnAction, uploadReturnPhotoAction } from '@/lib/return-actions'
+import { returnRequestInput } from '@/lib/return-request-body'
 import { sameOriginForm } from '@/lib/same-origin-form'
 import { shopperAddressAction, shopperCancelAction } from '@/lib/self-service-actions'
 import { withEvlog } from '@/lib/request-log'
@@ -69,6 +71,10 @@ function redirectTarget(err: unknown): string | null {
   if (typeof digest !== 'string' || !digest.startsWith('NEXT_REDIRECT;')) return null
   return digest.split(';').slice(2, -2).join(';') || null
 }
+
+/** `returnsContent.form.errors` words the return form's theme actions answer with themselves. */
+const RETURN_PHOTO_FAILED = 'The photo could not be uploaded. Please try again.'
+const RETURN_GENERIC = 'Something went wrong. Please try again.'
 
 const wantsJson = (req: Request) => (req.headers.get('accept') ?? '').includes('application/json')
 
@@ -308,6 +314,38 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
       return new Response(null, { status: 303, headers: { location: to } })
     }
     return new Response(null, { status: 303, headers: { location: `/account/orders/${number}` } })
+  }
+  // The return request form on an account page the Rust storefront draws: React's form calls
+  // server actions, which a plain script cannot. The same actions for the session's shopper (the
+  // store from the proxy, the shopper from the session, never from the post); answers as JSON.
+  // A photo (`uploadReturnPhotoAction`: its rate limit, types and size) as soon as it is picked:
+  if (action === 'return-photo') {
+    if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+    const form = await req.formData().catch(() => null)
+    if (!form) return Response.json({ ok: false, error: RETURN_PHOTO_FAILED })
+    try {
+      return Response.json(await uploadReturnPhotoAction(form))
+    } catch (err) {
+      // Signed out meanwhile: the action sends the shopper to sign in.
+      const to = redirectTarget(err)
+      if (!to) throw err
+      return Response.json({ ok: false, error: RETURN_PHOTO_FAILED, to })
+    }
+  }
+  // ...and the request (`submitReturnAction`, which checks every rule again and, once sent,
+  // redirects to the order with its notice: that address comes back as `to`).
+  if (action === 'return-request') {
+    if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+    const input = returnRequestInput(await req.json().catch(() => null))
+    if (!input) return Response.json({ ok: false, error: RETURN_GENERIC })
+    try {
+      const r = await submitReturnAction(input)
+      return Response.json({ ok: false, error: r?.error ?? RETURN_GENERIC })
+    } catch (err) {
+      const to = redirectTarget(err)
+      if (!to) throw err
+      return Response.json({ ok: true, to })
+    }
   }
   if (action === 'contact') {
     const form = await req.formData().catch(() => null)

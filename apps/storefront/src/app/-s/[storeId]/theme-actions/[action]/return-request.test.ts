@@ -1,0 +1,210 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+/*
+ * `POST /theme-actions/return-photo` and `/theme-actions/return-request`: the return request form
+ * on an account page the Rust storefront draws (`render/account/return_form.js`). They call the
+ * React form's own server actions (`uploadReturnPhotoAction`, `submitReturnAction`, faked here:
+ * their rules have their own tests) with what the script posts, read by the real
+ * `returnRequestInput`. Compared: what reaches the action and the JSON answer. Then the refusals the
+ * route adds: another site, no Origin, a body of the wrong shape.
+ */
+
+const STORE = '0b6c2f4e-7d1a-4c3b-9e8f-1a2b3c4d5e6f'
+const HOST = 'shop.example.in'
+const LINE = '01a2a000-0000-7000-8000-000000000002'
+
+class Redirected extends Error {
+  readonly digest: string
+  constructor(readonly to: string) {
+    super('NEXT_REDIRECT')
+    this.digest = `NEXT_REDIRECT;replace;${to};307;`
+  }
+}
+
+const state = {
+  upload: { ok: true, url: 'https://cdn.shop.in/r/1.jpg' } as
+    | { ok: true; url: string }
+    | { ok: false; error: string },
+  submit: null as { error: string } | null,
+  signedOut: false,
+}
+const log = { uploads: [] as (File | null)[], submits: [] as unknown[] }
+
+vi.mock('@/lib/return-actions', () => ({
+  uploadReturnPhotoAction: async (form: FormData) => {
+    if (state.signedOut) throw new Redirected('/account/login')
+    const f = form.get('photo')
+    log.uploads.push(f instanceof File ? f : null)
+    return state.upload
+  },
+  submitReturnAction: async (input: { orderNumber: number }) => {
+    if (state.signedOut) throw new Redirected('/account/login')
+    log.submits.push(input)
+    if (state.submit) return state.submit
+    throw new Redirected(`/account/orders/${input.orderNumber}?return=sent`)
+  },
+}))
+vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-store-id': STORE }) }))
+vi.mock('next/cache', () => ({ revalidatePath: () => {} }))
+vi.mock('@commerce/core', () => ({
+  resolveThemeVariantId: async () => null,
+  revokeCustomerSession: async () => {},
+}))
+vi.mock('@/lib/customer-session', () => ({
+  currentCustomer: async () => null,
+  readCustomerToken: async () => null,
+  clearCustomerToken: async () => {},
+}))
+vi.mock('@/lib/store-context', () => ({
+  inStore: async (_id: string, fn: (tx: unknown) => unknown) => fn({}),
+}))
+vi.mock('@/lib/request-log', () => ({ withEvlog: (fn: unknown) => fn }))
+vi.mock('@/lib/account-review-actions', () => ({}))
+vi.mock('@/lib/self-service-actions', () => ({}))
+vi.mock('@/lib/balance-actions', () => ({}))
+vi.mock('@/lib/buy-now', () => ({}))
+vi.mock('@/lib/cart-actions', () => ({}))
+vi.mock('@/lib/cart-refusal', () => ({}))
+vi.mock('@/lib/cart-upsell-actions', () => ({ cartUpsellDrawerAction: async () => null }))
+vi.mock('@/lib/contact-actions', () => ({}))
+vi.mock('@/lib/discount-actions', () => ({}))
+vi.mock('@/lib/hono-island/actions', () => ({ islandAction: async () => null }))
+vi.mock('@/lib/hono-island/route', () => ({ sameOrigin: () => false }))
+vi.mock('@/lib/liquid-editor-sections', () => ({}))
+vi.mock('@/lib/liquid-shim', () => ({ CART_REFUSED_COOKIE: 'x' }))
+vi.mock('@/lib/liquid-static-section', () => ({}))
+vi.mock('@/lib/market-pricing', () => ({}))
+vi.mock('@/lib/market-switch', () => ({}))
+vi.mock('@/lib/newsletter-actions', () => ({}))
+vi.mock('@/lib/plain-form-actions', () => ({
+  PLAIN_FORM_ACTIONS: new Set<string>(),
+  plainFormAction: async () => null,
+}))
+vi.mock('@/lib/account-form-actions', () => ({
+  ACCOUNT_FORM_ACTIONS: new Set<string>(),
+  accountFormAction: async () => null,
+}))
+vi.mock('@/lib/privacy-actions', () => ({}))
+vi.mock('@/lib/quantity-break-actions', () => ({}))
+vi.mock('@/lib/recommendations-route', () => ({}))
+vi.mock('@/lib/reorder', () => ({}))
+vi.mock('@/lib/section-rendering', () => ({}))
+vi.mock('@/lib/storefront-rs/cart', () => ({}))
+
+const { POST } = await import('./route')
+
+const SAME = { origin: `https://${HOST}` }
+
+async function post(action: string, body: BodyInit, headers: Record<string, string> = SAME) {
+  const req = new Request(`https://${HOST}/theme-actions/${action}`, {
+    method: 'POST',
+    headers: { host: HOST, ...headers },
+    body,
+  })
+  const res = await (POST as (r: Request, c: unknown) => Promise<Response>)(req, {
+    params: Promise.resolve({ storeId: STORE, action }),
+  })
+  const type = res.headers.get('content-type') ?? ''
+  return { status: res.status, json: type.includes('json') ? await res.json() : null }
+}
+
+const request = (over: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    orderNumber: 2441,
+    lines: [{ orderLineId: LINE, quantity: 2 }],
+    reason: 'custom:Too loud',
+    note: 'The left button clicks twice.',
+    photos: ['https://cdn.shop.in/r/1.jpg'],
+    preference: 'exchange',
+    exchange: [{ orderLineId: LINE, variantId: 'v9' }],
+    ...over,
+  })
+
+beforeEach(() => {
+  state.upload = { ok: true, url: 'https://cdn.shop.in/r/1.jpg' }
+  state.submit = null
+  state.signedOut = false
+  log.uploads = []
+  log.submits = []
+})
+
+describe('POST /theme-actions/return-request', () => {
+  it('hands submitReturnAction the request and answers where it sends the shopper', async () => {
+    const r = await post('return-request', request(), { ...SAME, 'content-type': 'application/json' })
+    expect(r).toEqual({ status: 200, json: { ok: true, to: '/account/orders/2441?return=sent' } })
+    // A money-back return, as the account form asks: the script cannot ask for a swap here.
+    expect(log.submits).toEqual([
+      {
+        orderNumber: 2441,
+        lines: [{ orderLineId: LINE, quantity: 2 }],
+        reason: 'custom:Too loud',
+        note: 'The left button clicks twice.',
+        photos: ['https://cdn.shop.in/r/1.jpg'],
+        preference: 'refund',
+        exchange: [],
+      },
+    ])
+  })
+
+  it("answers the action's refusal as the form shows it", async () => {
+    state.submit = { error: 'Add at least 1 photo of the item.' }
+    const r = await post('return-request', request({ photos: [] }))
+    expect(r.json).toEqual({ ok: false, error: 'Add at least 1 photo of the item.' })
+  })
+
+  it('sends a signed-out shopper to sign in', async () => {
+    state.signedOut = true
+    expect((await post('return-request', request())).json).toEqual({ ok: true, to: '/account/login' })
+  })
+
+  it('refuses another site and a post with no Origin, without calling the action', async () => {
+    expect((await post('return-request', request(), { origin: 'https://evil.example' })).status).toBe(403)
+    expect((await post('return-request', request(), {})).status).toBe(403)
+    expect(log.submits).toEqual([])
+  })
+
+  it('refuses a body of the wrong shape, without calling the action', async () => {
+    const bad = [
+      'not json',
+      request({ orderNumber: '2441' }),
+      request({ orderNumber: 0 }),
+      request({ lines: [{ orderLineId: 'l1; drop', quantity: 1 }] }),
+      request({ lines: [{ orderLineId: LINE, quantity: 1.5 }] }),
+      request({ photos: ['a', 'b', 'c', 'd'] }),
+      request({ reason: 7 }),
+      request({ note: 'x'.repeat(5001) }),
+    ]
+    for (const body of bad) {
+      expect((await post('return-request', body)).json).toEqual({
+        ok: false,
+        error: 'Something went wrong. Please try again.',
+      })
+    }
+    expect(log.submits).toEqual([])
+  })
+})
+
+describe('POST /theme-actions/return-photo', () => {
+  it('hands uploadReturnPhotoAction the picked file and answers as it does', async () => {
+    const form = new FormData()
+    form.set('photo', new File([new Uint8Array([1, 2, 3])], 'a.jpg', { type: 'image/jpeg' }))
+    const r = await post('return-photo', form)
+    expect(r).toEqual({ status: 200, json: { ok: true, url: 'https://cdn.shop.in/r/1.jpg' } })
+    expect(log.uploads.map((f) => [f?.name, f?.type, f?.size])).toEqual([['a.jpg', 'image/jpeg', 3]])
+    state.upload = { ok: false, error: 'Each photo must be under 2 MB.' }
+    expect((await post('return-photo', form)).json).toEqual({ ok: false, error: 'Each photo must be under 2 MB.' })
+  })
+
+  it('refuses another site, and says a signed-out upload failed', async () => {
+    const form = new FormData()
+    form.set('photo', new File([new Uint8Array([1])], 'a.jpg', { type: 'image/jpeg' }))
+    expect((await post('return-photo', form, { origin: 'https://evil.example' })).status).toBe(403)
+    state.signedOut = true
+    expect((await post('return-photo', form)).json).toEqual({
+      ok: false,
+      error: 'The photo could not be uploaded. Please try again.',
+      to: '/account/login',
+    })
+    expect(log.uploads).toEqual([])
+  })
+})

@@ -31,3 +31,6 @@ export const startRegistration = async () => ({})
 export const requestDataCopyAction = async () => ({ ok: false })
 export const requestDeletionCodeAction = async () => ({ ok: false })
 export const confirmDeletionAction = async () => undefined
+// The return request form's server actions (`lib/return-actions`): drawn, nothing uploads or posts.
+export const uploadReturnPhotoAction = async () => ({ ok: false, error: '' })
+export const submitReturnAction = async () => undefined
