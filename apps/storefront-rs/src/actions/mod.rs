@@ -22,6 +22,8 @@
 //! - `POST /rs/actions/theme/unsubscribe`, `theme/resubscribe`, `theme/track-order`: the
 //!   unsubscribe page's buttons and the track-order form (theme_links.rs); `theme/cod-answer`
 //!   the COD confirm page's confirm button (cancel is Next's).
+//! - `POST /rs/actions/theme/localization`, `GET theme/market-suggestion`: the country and
+//!   language selector and the "Shopping from …?" banner (localization.rs).
 //!
 //! Adds read `wc_attr` / `wc_ref` / `wc_vid` and Buy it now / checkout-session carts (visitor.rs).
 //! Anything that needs a piece of Next not ported here answers `501` with
@@ -41,6 +43,7 @@ pub mod delivery_estimate;
 pub mod discounts;
 pub mod drawer;
 pub mod forms;
+pub mod localization;
 pub mod notify;
 pub mod preorder;
 pub mod redis;
@@ -196,6 +199,8 @@ struct Ctx {
     headers: HeaderMap,
     market: Option<Uuid>,
     catalog: Option<Uuid>,
+    /// The request's query (`GET theme/market-suggestion?path=`), without the `?`.
+    query: String,
 }
 
 /// Entry from main.rs for every `/rs/actions/` path (any method).
@@ -203,6 +208,7 @@ pub async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>)
     let mut headers = req.headers().clone();
     let method = req.method().clone();
     let path = req.uri().path().to_string();
+    let query = req.uri().query().unwrap_or("").to_string();
     let forwarded = match forward::check(&st.secret, st.allow_unsigned, &mut headers) {
         Check::Forwarded(f) => Some(f.store),
         Check::Direct => None,
@@ -235,7 +241,7 @@ pub async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>)
         };
         let (market, _) = market::resolve(&st, store, &headers, "/", forwarded.is_some()).await?;
         let catalog = market::catalog_for(&st, store, market).await?;
-        let ctx = Ctx { st, store, headers, market, catalog };
+        let ctx = Ctx { st, store, headers, market, catalog, query };
         let res = route(&ctx, &method, &path[PREFIX.len()..], &body).await?;
         Ok::<_, AnyErr>((res, Some(store)))
     });
@@ -294,6 +300,10 @@ async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<
         ("POST", "theme/resubscribe") => theme_links::subscription(ctx, body, false).await,
         ("POST", "theme/track-order") => theme_links::track_order(ctx, body).await,
         ("POST", "theme/cod-answer") => theme_links::cod_answer(ctx, body).await,
+        // The theme's country and language selector and the "Shopping from …?" banner (Next's
+        // `theme-actions/localization`, `market-suggestion`, localization.rs).
+        ("POST", "theme/localization") => localization::localization(ctx, body).await,
+        ("GET", "theme/market-suggestion") => localization::market_suggestion_get(ctx, &ctx.query).await,
         // The account pages' plain forms (Next's `theme-actions/address-*`, account.rs).
         ("POST", "account/address-save" | "account/address-delete" | "account/address-default") => {
             account::address(ctx, &action["account/".len()..], body).await

@@ -77,6 +77,18 @@ describe('themeActionFromRust', () => {
     expect(m.nudge).not.toHaveBeenCalled()
   })
 
+  it('asks a GET with its query and no body (the market suggestion)', async () => {
+    const res = Response.json({ suggestion: null }, { headers: { 'cache-control': 'private, no-store' } })
+    m.ask.mockResolvedValue({ response: res, reason: null })
+    const req = new Request('http://shop.test/theme-actions/market-suggestion?path=%2Fae%2Fx')
+    const out = await themeActionFromRust(req, 'theme/market-suggestion')
+    expect(await out?.json()).toEqual({ suggestion: null })
+    const ask = m.ask.mock.calls[0]?.[0]
+    expect(ask.action).toBe('theme/market-suggestion?path=%2Fae%2Fx')
+    expect(ask.method).toBe('GET')
+    expect(ask.body).toBeNull()
+  })
+
   it('hands back to Next', async () => {
     m.ask.mockResolvedValue({ response: null, reason: 'theme:redis' })
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)

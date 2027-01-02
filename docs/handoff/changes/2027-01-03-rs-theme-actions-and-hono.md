@@ -138,3 +138,76 @@ Nothing deleted. In order:
    drop Hono cases in `hono-island/route.test.ts`; `scripts/sweeps/service-layer.test.ts`
    allowlist entries for `apps/storefront-hono/src/*`.
 8. Then delete `apps/storefront-hono` and retire `docs/research/2026-11-storefront-hono-pilot.md`.
+
+## 4. Second batch (branch `agent-actions2`, on top of `agent-actions`)
+
+Same group `theme`, still **off**; not pushed. Every one hands back (`501` + `x-rs-fallback`)
+before a limit is counted or a row written when unsure, and Next keeps its code as the fallback.
+
+| Action | Method | Rust route | Rust file | TS it copies |
+| --- | --- | --- | --- | --- |
+| `unsubscribe`, `resubscribe` | POST | `theme/unsubscribe`, `theme/resubscribe` | `theme_links.rs` | `changeSubscription` → `verifyUnsubscribeToken`, `withdrawAllMarketing` / `setMarketingConsent` |
+| `track-order` | POST | `theme/track-order` | `theme_links.rs` | `findTrackedOrder` + `rememberOrderPage` |
+| `cod-answer` (confirm only) | POST | `theme/cod-answer` | `theme_links.rs` | `answerCod` → `answerCodConfirmation` (confirm branch) |
+| `localization` | POST | `theme/localization` | `localization.rs` | `localizationAction` → `switchMarket` / `pickMarket` / `rootOf` |
+| `market-suggestion` | GET | `theme/market-suggestion?path=` | `localization.rs` | `marketSuggestionAction` → `marketSuggestion`, `isBotUserAgent` |
+
+- **unsubscribe / resubscribe**: token store must equal the request's store; per channel (email,
+  whatsapp, sms) the same skip rules as `setMarketingConsent` (anonymised, already so, a yes over an
+  old unsubscribe), one `marketing_consent_event` per change (`unsubscribe_link` /
+  `unsubscribe_page`, actor `customer`), `unsubscribed_at = coalesce(...)`, and
+  `customer.subscribed` in the outbox on a resubscribe. TS does not nudge the relay here, so Rust
+  sends no `x-rs-outbox` either (the relay picks the row up on its next tick). Its
+  `revalidatePath` is for a page drawn per request, so nothing is lost. Hands back: a customer id
+  that is not a uuid (Next 500s), no secret.
+- **track-order**: `ratelimit:track-order:ip:<ip>` 10/min, `orderNumberFrom`, `contactMatches`
+  (email compare via Rust's Unicode lower case for the stored address; typed contact outside ASCII
+  hands back before the count), `orderViewToken` (`back_start::thank_you_location`), then the
+  `wc_ov` cookie (`Path=/checkout/thank-you/<n>; Max-Age=1800; HttpOnly; SameSite=Lax`, `Secure`
+  on `x-forwarded-proto: https`) and 303 / `{location}` to the page without `?t=`; errors
+  `/track-order?error=not-found|limited` (+ `{status}` for JSON). Cookie has no `Expires` (Next's
+  `cookies().set` adds one; browsers use `Max-Age`).
+- **cod-answer**: a bad `answer` → 422 `Choose confirm or cancel` (as TS, before any count);
+  `answer=cancel` **hands back before the count** (it runs `cancelOrder`: stock, payments, messages
+  stay Next's). Confirm: `ratelimit:cod-answer:ip:<ip>` 10/10 min, `cod-confirm` token, order
+  `for update`, `cod_verification='confirmed'`, `cod_verified_at`, `cod-unconfirmed` tag dropped,
+  order note; `/cod/<token>?done=confirmed|cancelled|invalid`. An order already cancelled answers
+  `cancelled` and sends `x-rs-outbox: 1`, because TS nudges on any `cancelled` result.
+- **localization**: `return_to`, else a same-host referer; `storeMarkets` (`market::load_routes`,
+  `.catch(() => [])`) + `resolve_host(...).primary_hostname`; the full `pickMarket` (prefix,
+  domain, saved choice with language, fallback India market when the store has no rows),
+  `rootOf`, `savedChoice`; `wc_market` set `encodeURIComponent`ed (`AE%3Aar`), `HttpOnly`,
+  `Secure` on https or `NODE_ENV=production`. Hands back: country/language text outside ASCII,
+  a `wc_market` cookie sent twice or percent-encoded beyond `%3A`.
+- **market-suggestion**: GET; `themeActionFromRust` now asks a GET with the request's query and no
+  body (Rust's `Ctx` gained `query`). `x-visitor-country`, `wc_market` (any value = already chose),
+  bot user agents (`BOT_USER_AGENT`; a non-ASCII agent hands back, Rust's `(?i)` folds more than
+  JS `/i`), checkout/account paths in any market copy, fewer than two live markets.
+  `?country=` outside production (Next's test stand-in) hands back. `cache-control: private, no-store`.
+
+Tests: `cargo test actions::` (new: `theme_links::tests::{order_number_like_ts, contact_like_ts,
+order_page_cookie_like_remember_order_page, field_like_plain_form_actions}`,
+`localization::tests::{switches_like_switch_market, switch_market_ts_cases (markets.test.ts's
+cases on its fixture), no_markets_is_india, same_site_path_like_url, cookie_like_next,
+suggests_like_market_suggestion}`). Vitest: `plain-form-actions.test.ts` (Rust asked for
+unsubscribe / resubscribe / track-order / review-stop / cod-answer after the same-origin check, its
+answer used, Next's code not run; never asked cross-site or for newsletter-confirm),
+`storefront-rs/theme.test.ts` (GET with query). **No DB parity run** for any of these (same gap as
+section 2): the SQL (consent rows, order lookup, COD update) is unverified against a database.
+
+### Still Next-only after this batch, and why
+
+- `cod-answer` **cancel**: `cancelOrder` (stock back, payment state, cancellation message); too
+  much of order status to copy safely. Rust hands it back.
+- `newsletter-confirm`: `confirmNewsletterSignup` + `grantNewsletterConsent` (zod `Email`,
+  `cleanNewsletterInterests`, the ordered tag-merge upsert, `customer.tags_changed` with JS
+  case rules) + `enrolSubscriber` (locks the store row via `lockAutomationsEngineMode`; on legacy
+  stores enrols marketing automations). Porting means copying the legacy automation enrol or a
+  lock-order change; left for a helper with a parity run.
+- `consent`: needs `currentCustomer` (session), `loadCustomerPrivacySettings`,
+  `recordCookieConsent`, `encodeConsent`, the attribution cookie decode/re-encode
+  (`forgetStoredAdClick`) and both cart ids (`readCartId`, `checkoutCartId`) — several cookies
+  and session reads Rust does not have in one place yet.
+- `recommendations` (GET shim): the section branch renders Liquid (`renderRecommendations`),
+  Next-only; the JSON branch is an old-page shim the store-domain route replaced. Not worth a port.
+- `editor-sections`, `section`: theme editor / Liquid static section renderer — Next-only.

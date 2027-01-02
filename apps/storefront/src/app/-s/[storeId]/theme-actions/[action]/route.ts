@@ -433,7 +433,13 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
   // Customize's "Theme scripts" canvas: unsaved sections rendered here (`lib/liquid-editor-sections.ts`).
   if (action === 'editor-sections') return editorSectionsResponse(req, storeId)
   // The theme's country and language selector: the shopper's market (`lib/market-switch.ts`).
-  if (action === 'localization') return localizationAction(req, storeId)
+  if (action === 'localization') {
+    // `STOREFRONT_RS_ACTIONS=theme`: the Rust server does it (`storefront-rs`
+    // `actions/localization.rs`, the same as `switchMarket`); null means Next does it here.
+    const rust = await themeActionFromRust(req, 'theme/localization')
+    if (rust) return rust
+    return localizationAction(req, storeId)
+  }
   // The PIN code check on a plain or Rust-drawn product page: the Rust server answers it while
   // `STOREFRONT_RS_ACTIONS` names `delivery` (`storefront-rs` `actions/delivery_estimate.rs`, the
   // same answer as `estimateDeliveryAction`); null means Next answers it below.
@@ -497,7 +503,13 @@ export const GET = withEvlog(async (req: Request, { params }: Params) => {
     })
   }
   // The "Shopping from …?" banner: this visitor's market suggestion, never cached.
-  if (action === 'market-suggestion') return marketSuggestionAction(req, storeId)
+  if (action === 'market-suggestion') {
+    // `STOREFRONT_RS_ACTIONS=theme`: from the Rust server (`actions/localization.rs`, the same
+    // answer as `marketSuggestion`); null means Next answers it here.
+    const rust = await themeActionFromRust(req, 'theme/market-suggestion')
+    if (rust) return rust
+    return marketSuggestionAction(req, storeId)
+  }
   // Older pages' shim sent recommendations here; the store-domain route answers them now.
   if (action === 'recommendations') return recommendationsResponse(req, storeId, false)
   if (action === 'section') {

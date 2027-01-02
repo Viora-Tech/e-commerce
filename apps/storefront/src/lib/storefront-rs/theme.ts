@@ -15,7 +15,9 @@ import { rustEnv } from './state'
  * as `changeSubscription`) and the track-order form (`theme/track-order`, as `findTrackedOrder`
  * + `rememberOrderPage`: the `wc_ov` cookie comes back from Rust) and the COD confirm button
  * (`theme/cod-answer`, as `answerCod`; a cancel is handed back); for these the caller checks
- * the same origin first. All while
+ * the same origin first. Also the theme's country and language selector (`theme/localization`, as
+ * `localizationAction`: the `wc_market` cookie comes back from Rust) and the "Shopping from …?"
+ * banner (`theme/market-suggestion`, a GET asked with its query, as `marketSuggestionAction`). All while
  * `STOREFRONT_RS_ACTIONS` names `theme`. When Rust wrote an outbox row it says so with
  * `x-rs-outbox: 1`; the relay is nudged here, as `submitContact` / `subscribeAction` do, and the
  * header is not passed on. Null: Next does it (Rust off, unreachable, slow or handing it back).
@@ -29,6 +31,8 @@ export type RustThemeAction =
   | 'theme/resubscribe'
   | 'theme/track-order'
   | 'theme/cod-answer'
+  | 'theme/localization'
+  | 'theme/market-suggestion'
 
 export async function themeActionFromRust(
   req: Request,
