@@ -28,7 +28,7 @@ use serde_json::{json, Value};
 use std::collections::HashMap;
 use uuid::Uuid;
 
-pub const ROUTES: &[(&str, Spec)] = &[("salesChannels.testQuery", Spec { required: Some("online_store.read"), any: &[], write: false })];
+pub const ROUTES: &[(&str, Spec)] = &[("salesChannels.testQuery", Spec { required: Some("online_store.read"), any: &[], write: true })];
 
 pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
     Some(match path {

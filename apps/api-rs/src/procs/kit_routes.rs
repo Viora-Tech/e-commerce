@@ -20,7 +20,7 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("blog.counts", read("content.read")),
     ("blog.defaults", read("content.read")),
     ("blog.tags", read("content.read")),
-    ("blog.authors", read("content.read")),
+    ("blog.authors", Spec { required: Some("content.read"), any: &[], write: true }),
     ("blog.get", read("content.read")),
     ("blog.list", read("content.read")),
     // Online Store › Pages, Menus, URL redirects
@@ -98,9 +98,9 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("affiliates.creatives.list", read("marketing.read")),
     ("affiliates.payouts.list", read("marketing.read")),
     // apps group 8 (kit_writes_apps8 / apps6, unswept)
-    ("affiliates.payouts.candidates", read("marketing.read")),
-    ("affiliates.trend", read("marketing.read")),
-    ("affiliates.ledgerCsv", read("marketing.read")),
+    ("affiliates.payouts.candidates", Spec { required: Some("marketing.read"), any: &[], write: true }),
+    ("affiliates.trend", Spec { required: Some("marketing.read"), any: &[], write: true }),
+    ("affiliates.ledgerCsv", Spec { required: Some("marketing.read"), any: &[], write: true }),
     ("affiliates.commissions.list", read("marketing.read")),
     // apps group 9 "apps rest" (reads in TS's list, unswept)
     ("affiliates.payouts.exportCsv", read("settings.manage")),
@@ -110,7 +110,7 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("marketing.campaigns.list", read("marketing.read")),
     ("giftCards.get", read("products.read")),
     ("themes.import.report", read("online_store.read")),
-    ("themes.import.editor", read("online_store.read")),
+    ("themes.import.editor", Spec { required: Some("online_store.read"), any: &[], write: true }),
     ("metaobjects.definition", read("content.read")),
     ("giftCards.forCustomer", read("customers.read")),
     ("rollouts.holds", read("rollouts.read")),
@@ -373,7 +373,7 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("analytics.targets.setOnDashboard", Spec { required: Some("analytics.read"), any: &[], write: true }),
     ("analytics.targets.delete", Spec { required: Some("analytics.read"), any: &[], write: true }),
     ("analytics.targets.suggestions", Spec { required: Some("analytics.read"), any: &[], write: false }),
-    ("markets.suggestions", Spec { required: Some("settings.read"), any: &[], write: false }),
+    ("markets.suggestions", Spec { required: Some("settings.read"), any: &[], write: true }),
     ("analytics.saveReport", Spec { required: Some("analytics.read"), any: &[], write: true }),
     ("analytics.updateSavedQuery", Spec { required: Some("analytics.read"), any: &[], write: true }),
     ("analytics.targets.create", Spec { required: Some("analytics.read"), any: &[], write: true }),
@@ -428,7 +428,7 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("salesChannels.knowledgePublish", Spec { required: Some("online_store.write"), any: &[], write: true }),
     ("salesChannels.knowledgeScan", Spec { required: Some("online_store.write"), any: &[], write: true }),
     // canDetached on TS: never queued for approval, so no `write`; the activity row is still kept.
-    ("social.captionPreview", Spec { required: Some("marketing.write"), any: &[], write: false }),
+    ("social.captionPreview", Spec { required: None, any: &["marketing.write"], write: true }),
     ("social.settings", Spec { required: Some("marketing.read"), any: &[], write: false }),
     ("social.saveAutomation", Spec { required: Some("marketing.write"), any: &[], write: true }),
     ("social.createPost", Spec { required: Some("marketing.write"), any: &[], write: true }),

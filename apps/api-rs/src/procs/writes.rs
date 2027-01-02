@@ -200,10 +200,53 @@ fn note_diff(before: &Value, after: &Value) -> Value {
 /// `recordChange` with the handler's note.
 /// Reads TS now lists in READ_PATHS (#1927, #1930, #1932, #1937, #1940, #1941, #1946): they
 /// write no activity row. Their handlers still call `record_change`; it does nothing for these.
-/// TS `NOT_A_CHANGE` (procedures/activity.ts): calls that change nothing worth logging.
+/// TS `NOT_A_CHANGE` (procedures/activity.ts), in its order: calls named like a change that TS's
+/// activity log leaves out (previews, AI drafts, read receipts, hand-offs). Kept equal to TS's set
+/// by the `not_a_change_matches_ts` test.
 const NOT_A_CHANGE: &[&str] = &[
+    "store.verifyShipping",
+    "store.verifyStorage",
+    "themes.thumbnail",
+    "themes.proposeSection",
+    "products.generateHandle",
+    "billing.usageBillCsv",
+    "blog.authors",
+    "orders.refundOptions",
+    "orders.editPreview",
+    "orders.whatsappChat",
+    "customers.whatsappChat",
+    "inbox.markSeen",
+    "inbox.aiAvailable",
+    "inbox.suggestReplies",
+    "inbox.summarise",
+    "inbox.typing",
+    "inbox.streamAccess",
+    "marketing.campaignPerformance",
+    "marketing.recommendations",
+    "shortLinks.trend",
+    "affiliates.trend",
+    "affiliates.ledgerCsv",
+    "affiliates.payouts.candidates",
+    "affiliates.payouts.tdsReport",
+    "codRto.orders",
+    "codRto.returnReasons",
+    "deliveryOptions.option",
+    "deliveryOptions.tryPin",
+    "platformApps.whatsapp",
+    "analytics.refineQuery",
+    "ai.writeProduct",
+    "ai.suggestKeywords",
+    "ai.assistant",
+    "approvals.waiting",
+    "approvals.mine",
+    "media.presign",
+    "media.usedIn",
+    "gstInvoices.bulkPrint",
+    "reviews.writeReply",
     "searchConsole.connectStart",
     "payments.razorpayOAuthStart",
+    "bugReports.unreadCount",
+    "bugReports.markSeen",
 ];
 
 /// TS `isRecordedChange`: a procedure named `test` or `testX` is never logged.
@@ -252,10 +295,15 @@ const NOW_READS: &[&str] = &[
     "media.posterFor",
 ];
 
+/// TS `isRecordedChange`: true when a successful call to `path` writes a `store_activity` row.
+/// `V1_READS` (generated from TS's catalogue by tools/v1_list.ts) is every path TS reads and
+/// never records, so a read TS reclassified since a handler was written is skipped too.
+pub(crate) fn recorded(path: &str) -> bool {
+    !(path.is_empty() || NOW_READS.contains(&path) || NOT_A_CHANGE.contains(&path) || test_name(path) || crate::next_routes::v1_list::V1_READS.binary_search(&path).is_ok())
+}
+
 pub(super) async fn record_change_noted(ctx: &Ctx<'_>, path: &str, input: &In, output: &V, note: Option<Note>) {
-    // `V1_READS` (generated from TS's catalogue by tools/v1_list.ts) is every path TS reads and
-    // never records, so a read TS reclassified since a handler was written is skipped too.
-    if NOW_READS.contains(&path) || NOT_A_CHANGE.contains(&path) || test_name(path) || crate::next_routes::v1_list::V1_READS.binary_search(&path).is_ok() {
+    if !recorded(path) {
         return;
     }
     let raw = input.raw();
@@ -359,6 +407,50 @@ mod tests {
         assert_eq!(human_name("orders.setTags"), "Orders: set tags");
         assert_eq!(human_name("purchaseOrders.markOrdered"), "Purchase orders: mark ordered");
         assert_eq!(camel("presentment_total_minor"), "presentmentTotalMinor");
+    }
+
+    /// TS's `NOT_A_CHANGE` set, read from its source: the same paths, in the same order.
+    #[test]
+    fn not_a_change_matches_ts() {
+        let ts = include_str!("../../../../packages/api/src/procedures/activity.ts");
+        let start = ts.find("const NOT_A_CHANGE = new Set([").expect("NOT_A_CHANGE in activity.ts");
+        let block = &ts[start..];
+        let block = &block[..block.find("])").expect("end of NOT_A_CHANGE")];
+        let paths: Vec<&str> = block.split('\'').skip(1).step_by(2).collect();
+        assert_eq!(paths, NOT_A_CHANGE);
+    }
+
+    /// The five `/api/v1` writes api-rs had as reads: TS records each (no read name, not in
+    /// `NOT_A_CHANGE`). The other fifteen MCP writes it had as reads: TS records none of them.
+    #[test]
+    fn reads_as_writes_recorded_like_ts() {
+        for p in ["marketing.automations.mode", "markets.suggestions", "social.captionPreview", "themes.import.editor", "themes.webPerformance"] {
+            assert!(recorded(p), "{p}: TS records it");
+        }
+        for p in [
+            "products.generateHandle",
+            "blog.authors",
+            "salesChannels.testQuery",
+            "orders.editPreview",
+            "inbox.aiAvailable",
+            "marketing.campaignPerformance",
+            "marketing.recommendations",
+            "shortLinks.trend",
+            "gstInvoices.bulkPrint",
+            "affiliates.trend",
+            "affiliates.ledgerCsv",
+            "affiliates.payouts.candidates",
+            "codRto.orders",
+            "codRto.returnReasons",
+            "media.usedIn",
+        ] {
+            assert!(!recorded(p), "{p}: TS records nothing");
+        }
+        // NOT_A_CHANGE entries api-rs handlers used to record (TS never did).
+        for p in ["ai.writeProduct", "ai.suggestKeywords", "themes.proposeSection"] {
+            assert!(!recorded(p), "{p}");
+        }
+        assert!(!recorded(""));
     }
 
     #[test]

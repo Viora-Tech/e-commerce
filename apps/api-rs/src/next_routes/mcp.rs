@@ -1042,6 +1042,36 @@ mod tests {
         assert!(exclusion_reason("constructor").is_err());
     }
 
+    /// Every write TS's catalogue lists (MCP `kind` write, `/api/v1` `V1_WRITES`) is a write in
+    /// `procs::spec` when api-rs routes it: the role's "Needs approval" tick and the grant's write
+    /// access apply, and neither route hands it back as "api-rs has it as a read". The twenty
+    /// listed in docs/handoff/changes/2027-01-03-rs-admin-reads-as-writes.md were reads before.
+    #[test]
+    fn catalogue_writes_are_spec_writes() {
+        let mut reads = vec![];
+        for e in data()["catalogue"].as_array().unwrap() {
+            let (Some(path), Some(kind)) = (e["path"].as_str(), e["kind"].as_str()) else { continue };
+            if kind == "write" && crate::procs::spec(path).is_some_and(|s| !s.write) {
+                reads.push(path.to_string());
+            }
+        }
+        for path in super::super::v1_list::V1_WRITES {
+            if crate::procs::spec(path).is_some_and(|s| !s.write) {
+                reads.push(format!("v1 {path}"));
+            }
+        }
+        assert!(reads.is_empty(), "catalogue writes api-rs files as reads: {reads:?}");
+        for p in ["marketing.automations.mode", "markets.suggestions", "social.captionPreview", "themes.import.editor", "themes.webPerformance", "orders.editPreview", "media.usedIn"] {
+            assert!(crate::procs::spec(p).is_some_and(|s| s.write), "{p}");
+        }
+        // `canDetached` on TS: never held for approval, so no `required` for main.rs's check.
+        for (p, perm) in [("social.captionPreview", "marketing.write"), ("inbox.aiAvailable", "inbox.read")] {
+            let s = crate::procs::spec(p).unwrap();
+            assert!(s.required.is_none() && s.any == [perm], "{p}");
+        }
+        assert_eq!(crate::procs::spec("orders.editPreview").unwrap().required, Some("orders.write"));
+    }
+
     #[test]
     fn write_refusals_answered_only_when_ts_words_them_the_same() {
         let e = |code: &'static str, status: u16, m: &str| rpc::RpcError::new(code, status, m);
