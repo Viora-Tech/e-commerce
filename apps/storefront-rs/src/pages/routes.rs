@@ -103,6 +103,8 @@ pub enum Form {
     Return,
     /// `/exchange`: `ExchangeForm`.
     Exchange,
+    /// `/warranty`: `WarrantyForm`.
+    Warranty,
 }
 
 impl Form {
@@ -111,6 +113,7 @@ impl Form {
         match seg {
             "return" => Some(Form::Return),
             "exchange" => Some(Form::Exchange),
+            "warranty" => Some(Form::Warranty),
             _ => None,
         }
     }
@@ -285,6 +288,7 @@ mod tests {
         assert_eq!(kind_of("/account/orders/1234567890"), None);
         assert_eq!(kind_of("/account/orders/12/return"), Some(Kind::AccountForm(12, Form::Return)));
         assert_eq!(kind_of("/account/orders/12/exchange"), Some(Kind::AccountForm(12, Form::Exchange)));
+        assert_eq!(kind_of("/account/orders/12/warranty"), Some(Kind::AccountForm(12, Form::Warranty)));
         assert_eq!(kind_of("/account/orders/12/return/"), None);
         assert_eq!(kind_of("/account/orders/012/return"), None);
         assert_eq!(kind_of("/account/orders/12/requests"), None);

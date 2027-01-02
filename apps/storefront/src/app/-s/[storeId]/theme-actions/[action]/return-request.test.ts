@@ -1,12 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /*
- * `POST /theme-actions/return-photo`, `/theme-actions/return-request` and
- * `/theme-actions/exchange-request`: the return and exchange forms on account pages the Rust
- * storefront draws (`render/account/return_form.js`, `exchange_form.js`). They call the React
- * forms' own server actions (`uploadReturnPhotoAction`, `submitReturnAction`,
- * `submitExchangeAction`, faked here: their rules have their own tests) with what the scripts
- * post, read by the real `returnRequestInput` / `exchangeRequestInput`. Compared: what reaches the action and the JSON answer. Then the refusals the
+ * `POST /theme-actions/return-photo`, `/return-request`, `/exchange-request`, `/claim-video` and
+ * `/warranty-request`: the return, exchange and warranty claim forms on account pages the Rust
+ * storefront draws (`render/account/return_form.js`, `exchange_form.js`, `warranty_form.js`).
+ * They call the React forms' own server actions (`uploadReturnPhotoAction`, `submitReturnAction`,
+ * `submitExchangeAction`, `startClaimVideoAction`, `submitWarrantyAction`, faked here: their rules
+ * have their own tests) with what the scripts post, read by the real body readers
+ * (`lib/return-request-body.ts`). Compared: what reaches the action and the JSON answer. Then the refusals the
  * route adds: another site, no Origin, a body of the wrong shape.
  */
 
@@ -30,9 +31,16 @@ const state = {
     | { ok: false; error: string },
   submit: null as { error: string } | null,
   exchange: null as { error: string; soldOut?: string } | null,
+  claim: null as { error: string } | null,
   signedOut: false,
 }
-const log = { uploads: [] as (File | null)[], submits: [] as unknown[], exchanges: [] as unknown[] }
+const log = {
+  uploads: [] as (File | null)[],
+  submits: [] as unknown[],
+  exchanges: [] as unknown[],
+  claims: [] as unknown[],
+  videos: [] as unknown[],
+}
 
 vi.mock('@/lib/return-actions', () => ({
   uploadReturnPhotoAction: async (form: FormData) => {
@@ -54,6 +62,16 @@ vi.mock('@/lib/aftercare-actions', () => ({
     log.exchanges.push(input)
     if (state.exchange) return state.exchange
     throw new Redirected(`/account/orders/${input.orderNumber}/requests/14?sent=1`)
+  },
+  submitWarrantyAction: async (input: { orderNumber: number }) => {
+    if (state.signedOut) throw new Redirected('/account/login')
+    log.claims.push(input)
+    if (state.claim) return state.claim
+    throw new Redirected(`/account/orders/${input.orderNumber}/requests/15?sent=1`)
+  },
+  startClaimVideoAction: async (file: { type: string; size: number }) => {
+    log.videos.push(file)
+    return { ok: true, url: 'https://cdn.shop.in/c/v.mp4', upload: { url: 'https://s3/put', method: 'PUT', headers: {} } }
   },
 }))
 vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-store-id': STORE }) }))
@@ -136,10 +154,13 @@ beforeEach(() => {
   state.upload = { ok: true, url: 'https://cdn.shop.in/r/1.jpg' }
   state.submit = null
   state.exchange = null
+  state.claim = null
   state.signedOut = false
   log.uploads = []
   log.submits = []
   log.exchanges = []
+  log.claims = []
+  log.videos = []
 })
 
 describe('POST /theme-actions/return-request', () => {
@@ -294,5 +315,89 @@ describe('POST /theme-actions/exchange-request', () => {
       })
     }
     expect(log.exchanges).toEqual([])
+  })
+})
+
+const claim = (over: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    orderNumber: 2441,
+    orderLineId: LINE,
+    problem: 'clicks',
+    note: 'Left button double clicks.',
+    photos: ['https://cdn.shop.in/c/1.jpg'],
+    videoUrl: 'https://cdn.shop.in/c/v.mp4',
+    links: ['https://drive.example.in/x'],
+    serialNumber: 'SN-1',
+    wantedPickup: 'courier',
+    addressId: null,
+    ...over,
+  })
+
+describe('POST /theme-actions/warranty-request', () => {
+  it("hands submitWarrantyAction the claim and answers the request's page", async () => {
+    const r = await post('warranty-request', claim())
+    expect(r).toEqual({ status: 200, json: { ok: true, to: '/account/orders/2441/requests/15?sent=1' } })
+    expect(log.claims).toEqual([
+      {
+        orderNumber: 2441,
+        orderLineId: LINE,
+        problem: 'clicks',
+        note: 'Left button double clicks.',
+        photos: ['https://cdn.shop.in/c/1.jpg'],
+        videoUrl: 'https://cdn.shop.in/c/v.mp4',
+        links: ['https://drive.example.in/x'],
+        serialNumber: 'SN-1',
+        wantedPickup: 'courier',
+        addressId: null,
+      },
+    ])
+  })
+
+  it("answers the action's refusal, sends a signed-out shopper to sign in, refuses another site", async () => {
+    state.claim = { error: 'A claim on this item was already declined.' }
+    expect((await post('warranty-request', claim())).json).toEqual({
+      ok: false,
+      error: 'A claim on this item was already declined.',
+    })
+    state.signedOut = true
+    expect((await post('warranty-request', claim())).json).toEqual({ ok: true, to: '/account/login' })
+    state.signedOut = false
+    expect((await post('warranty-request', claim(), { origin: 'https://evil.example' })).status).toBe(403)
+  })
+
+  it('refuses a body of the wrong shape, without calling the action', async () => {
+    log.claims = []
+    state.claim = null
+    const bad = [
+      'not json',
+      claim({ problem: 'exploded' }),
+      claim({ orderLineId: 'x y' }),
+      claim({ photos: ['a', 'b', 'c', 'd'] }),
+      claim({ links: [5] }),
+      claim({ videoUrl: '' }),
+      claim({ serialNumber: null }),
+      claim({ wantedPickup: 'drone' }),
+    ]
+    for (const body of bad) {
+      expect((await post('warranty-request', body)).json).toEqual({
+        ok: false,
+        error: 'Something went wrong. Please try again.',
+      })
+    }
+    expect(log.claims).toEqual([])
+  })
+})
+
+describe('POST /theme-actions/claim-video', () => {
+  it("hands startClaimVideoAction the video's type and size and answers its ticket", async () => {
+    const r = await post('claim-video', JSON.stringify({ type: 'video/mp4', size: 9_500_000, extra: 1 }))
+    expect(r.json).toMatchObject({ ok: true, url: 'https://cdn.shop.in/c/v.mp4' })
+    expect(log.videos).toEqual([{ type: 'video/mp4', size: 9_500_000 }])
+    expect((await post('claim-video', JSON.stringify({ type: 'video/mp4', size: 0 }))).json).toEqual({
+      ok: false,
+      error: 'Something went wrong. Please try again.',
+    })
+    expect((await post('claim-video', JSON.stringify({ type: 'video/mp4', size: 5 }), {})).status).toBe(403)
+    expect(log.videos).toHaveLength(1)
   })
 })

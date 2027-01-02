@@ -66,6 +66,11 @@ pub struct Warranty {
     pub length: i64,
     pub unit: String,
     pub ask_serial: bool,
+    /// `proof.photos` / `proof.video`: what a claim must carry.
+    pub proof_photos: bool,
+    pub proof_video: bool,
+    /// `limit`: at most `claims` claims in `months` months, when on.
+    pub limit: Option<(i64, i64)>,
 }
 
 pub const DEFAULT_POLICY: Policy = Policy {
@@ -74,7 +79,7 @@ pub const DEFAULT_POLICY: Policy = Policy {
     exchanges: false,
     exchange_window_days: 7,
     exchange_rules: ExchangeRules { free_per_order: 1, fee_paise: 9900, send_when: "arrives", hold_days: 7 },
-    warranty: Warranty { enabled: false, length: 12, unit: String::new(), ask_serial: true },
+    warranty: Warranty { enabled: false, length: 12, unit: String::new(), ask_serial: true, proof_photos: true, proof_video: true, limit: None },
     self_cancel: false,
     self_address: false,
     reasons: Vec::new(),
@@ -248,6 +253,13 @@ pub fn parse_policy(raw: Option<&Json>) -> Result<Policy, Unsure> {
             length: w.and_then(|w| w.get("length")).and_then(Json::as_f64).map_or(12, |n| n as i64),
             unit: w.and_then(|w| w.get("unit")).and_then(Json::as_str).unwrap_or("months").to_string(),
             ask_serial: b(w.and_then(|w| w.get("askSerial")), true),
+            proof_photos: b(w.and_then(|w| w.get("proof")).and_then(|p| p.get("photos")), true),
+            proof_video: b(w.and_then(|w| w.get("proof")).and_then(|p| p.get("video")), true),
+            limit: {
+                let l = w.and_then(|w| w.get("limit"));
+                let int = |k: &str, d: i64| l.and_then(|l| l.get(k)).and_then(Json::as_f64).map_or(d, |n| n as i64);
+                b(l.and_then(|l| l.get("enabled")), false).then(|| (int("claims", 3), int("months", 12)))
+            },
         },
         self_cancel: b(ss.and_then(|s| s.get("cancel")), false),
         self_address: b(ss.and_then(|s| s.get("changeAddress")), false),
@@ -446,6 +458,9 @@ pub fn eligibility(policy: &Policy, status: &str, delivered: Option<DateTime<Utc
 /// One item's cover as the help column reads it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CoverLine {
+    pub id: Uuid,
+    /// The rule's (or the store's) "Ask for the serial number".
+    pub ask_serial: bool,
     pub ends_at: Option<DateTime<Utc>>,
     pub covered: bool,
     pub claimable: i64,
@@ -454,6 +469,8 @@ pub struct CoverLine {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cover {
     pub open: bool,
+    /// No delivery day on record: cover counts from the order day (`startFrom === 'ordered'`).
+    pub from_order: bool,
     pub lines: Vec<CoverLine>,
 }
 
@@ -466,24 +483,31 @@ pub struct Rule {
     pub collection: Option<Uuid>,
     pub length: Option<i64>,
     pub unit: Option<String>,
+    pub ask_serial: bool,
 }
 
 /// `aftercareRuleFor(...).term`: (length, unit) or no warranty.
 pub fn term_for(w: &Warranty, rules: &[Rule], product: Uuid, brand: Option<&str>, collections: &[Uuid]) -> Option<(i64, String)> {
+    rule_for(w, rules, product, brand, collections).0
+}
+
+/// `warrantyFor`: the term and whether the serial number is asked.
+pub fn rule_for(w: &Warranty, rules: &[Rule], product: Uuid, brand: Option<&str>, collections: &[Uuid]) -> (Option<(i64, String)>, bool) {
     let brand = brand.map(|b| b.trim().to_lowercase());
     let rule = rules
         .iter()
         .find(|r| r.kind == "product" && r.product == Some(product))
         .or_else(|| rules.iter().find(|r| r.kind == "collection" && r.collection.is_some_and(|c| collections.contains(&c))))
         .or_else(|| brand.as_ref().filter(|b| !b.is_empty()).and_then(|b| rules.iter().find(|r| r.kind == "brand" && r.brand.as_ref().map(|x| x.trim().to_lowercase()).as_ref() == Some(b))));
-    let (length, unit) = match rule {
-        Some(r) => (r.length, r.unit.clone()),
-        None => (Some(w.length), Some(w.unit.clone())),
+    let (length, unit, ask) = match rule {
+        Some(r) => (r.length, r.unit.clone(), r.ask_serial),
+        None => (Some(w.length), Some(w.unit.clone()), w.ask_serial),
     };
-    match (length, unit) {
+    let term = match (length, unit) {
         (Some(l), Some(u)) if l > 0 && !u.is_empty() => Some((l, u)),
         _ => None,
-    }
+    };
+    (term, ask)
 }
 
 /// `firstOrderOf`: the order this one replaced, back to the first (at most 10 steps).
@@ -521,10 +545,10 @@ pub async fn cover(tx: &Tx<'_>, policy: &Policy, o: &OrderFacts, now: DateTime<U
     };
     let (starts_at, from_delivery) = (delivered.unwrap_or(start.placed_at), delivered.is_some());
     let rules: Vec<Rule> = tx
-        .query("select kind, brand, product_id, collection_id, length::int8, unit from warranty_rule where store_id = $1 order by created_at asc, id asc", &[&tx.store])
+        .query("select kind, brand, product_id, collection_id, length::int8, unit, ask_serial from warranty_rule where store_id = $1 order by created_at asc, id asc", &[&tx.store])
         .await?
         .iter()
-        .map(|r| Rule { kind: r.get(0), brand: r.get(1), product: r.get(2), collection: r.get(3), length: r.get(4), unit: r.get(5) })
+        .map(|r| Rule { kind: r.get(0), brand: r.get(1), product: r.get(2), collection: r.get(3), length: r.get(4), unit: r.get(5), ask_serial: r.get(6) })
         .collect();
     let lines = lines(tx, o.id).await?;
     let returning = already_returning(tx, o.id).await?;
@@ -558,16 +582,16 @@ pub async fn cover(tx: &Tx<'_>, policy: &Policy, o: &OrderFacts, now: DateTime<U
         .filter(|l| !l.gift_card)
         .map(|l| {
             let brand = brands.get(&l.product_id).cloned().flatten().filter(|b| !b.is_empty());
-            let term = term_for(&policy.warranty, &rules, l.product_id, brand.as_deref(), collections.get(&l.product_id).map_or(&[][..], |v| v.as_slice()));
+            let (term, ask_serial) = rule_for(&policy.warranty, &rules, l.product_id, brand.as_deref(), collections.get(&l.product_id).map_or(&[][..], |v| v.as_slice()));
             let ends_at = term.map(|(len, unit)| warranty_ends_at(starts_at, len, &unit, tz));
             let sent = if o.imported { l.quantity } else { l.fulfilled.min(l.quantity) };
-            CoverLine { ends_at, covered: ends_at.is_some_and(|e| now <= e), claimable: (sent - returning.get(&l.id).copied().unwrap_or(0)).max(0) }
+            CoverLine { id: l.id, ask_serial, ends_at, covered: ends_at.is_some_and(|e| now <= e), claimable: (sent - returning.get(&l.id).copied().unwrap_or(0)).max(0) }
         })
         .collect();
     let live = o.status != "cancelled" && o.status != "draft";
     let arrived = if inherited { reached.is_some() } else { from_delivery };
     let open = policy.warranty.enabled && live && (arrived || (o.imported && imported_delivered(o.import_meta.as_ref()))) && views.iter().any(|l| l.covered && l.claimable > 0);
-    Ok(Ok(Cover { open, lines: views }))
+    Ok(Ok(Cover { open, from_order: !from_delivery, lines: views }))
 }
 
 // ---- The exchange window (`exchangeState`) ----
@@ -744,9 +768,9 @@ mod tests {
 
     #[test]
     fn rule_order() {
-        let w = Warranty { enabled: true, length: 12, unit: "months".into(), ask_serial: true };
+        let w = Warranty { enabled: true, length: 12, unit: "months".into(), ask_serial: true, proof_photos: true, proof_video: true, limit: None };
         let (p, c) = (Uuid::from_u128(1), Uuid::from_u128(2));
-        let rule = |kind: &str, len: Option<i64>| Rule { kind: kind.into(), brand: Some(" ZeRo ".into()), product: Some(p), collection: Some(c), length: len, unit: Some("years".into()) };
+        let rule = |kind: &str, len: Option<i64>| Rule { kind: kind.into(), brand: Some(" ZeRo ".into()), product: Some(p), collection: Some(c), length: len, unit: Some("years".into()), ask_serial: false };
         assert_eq!(term_for(&w, &[], p, None, &[]), Some((12, "months".into())));
         assert_eq!(term_for(&w, &[rule("brand", Some(2))], p, Some("zero"), &[]), Some((2, "years".into())));
         assert_eq!(term_for(&w, &[rule("brand", Some(2)), rule("collection", Some(3))], p, Some("zero"), &[c]), Some((3, "years".into())));

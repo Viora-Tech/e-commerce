@@ -37,3 +37,6 @@ export const submitReturnAction = async () => undefined
 // The exchange and warranty forms' server actions (`lib/aftercare-actions`): nothing posts.
 export const submitExchangeAction = async () => ({ error: '' })
 export const submitWarrantyAction = async () => ({ error: '' })
+export const startClaimVideoAction = async () => ({ ok: false, error: '' })
+// `lib/returns-view` (server only): the claims-closed page's contact, never drawn here.
+export const returnsContact = async () => ({ whatsapp: null, email: null })

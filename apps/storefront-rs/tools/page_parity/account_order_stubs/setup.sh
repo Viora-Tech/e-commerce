@@ -54,11 +54,15 @@ sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_profile.tsx" > "$d
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_privacy.tsx" > "$dir/gen-account-privacy.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_return.tsx" > "$dir/gen-account-return.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_exchange.tsx" > "$dir/gen-account-exchange.tsx"
+sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_warranty.tsx" > "$dir/gen-account-warranty.tsx"
 # The return form's upload limit (`RETURN_PHOTO_MAX_BYTES`), alone.
 grep '^export const RETURN_PHOTO_MAX_BYTES' "$repo/packages/storage/src/keys.ts" > "$dir/stubs/storage-keys.ts"
 # The address book opens with the case's form open (`editing`), as a click would leave it.
 sed -i "s#useState<string | 'new' | null>(null)#useState<string | 'new' | null>((globalThis as { __acct?: { editing?: string } }).__acct?.editing ?? null)#" "$dir/sf/components/account/address-book.tsx"
 grep -q "__acct?.editing" "$dir/sf/components/account/address-book.tsx" || { echo "address-book: editing hook not found"; exit 1; }
+# The claim upload helper reaches the server actions by a relative path: send it to the stub too.
+sed -i "s#from './aftercare-actions'#from '@/lib/aftercare-actions'#" "$dir/sf/lib/upload-claim-file.ts"
+grep -q "from '@/lib/aftercare-actions'" "$dir/sf/lib/upload-claim-file.ts" || { echo "upload-claim-file: import not found"; exit 1; }
 cat > "$dir/tsconfig.json" <<JSON
 {
   "compilerOptions": {
@@ -120,6 +124,7 @@ cat > "$dir/tsconfig.json" <<JSON
       "@simplewebauthn/browser": ["./stubs/never.tsx"],
       "@/lib/return-actions": ["./stubs/never.tsx"],
       "@/lib/aftercare-actions": ["./stubs/never.tsx"],
+      "@/lib/returns-view": ["./stubs/never.tsx"],
       "@commerce/storage/keys": ["./stubs/storage-keys.ts"],
       "@commerce/ui/shadcn/checkbox": ["$nm/@commerce/ui/src/components/shadcn/checkbox.tsx"],
       "@/*": ["./sf/*"]

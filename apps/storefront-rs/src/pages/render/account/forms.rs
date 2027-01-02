@@ -5,18 +5,24 @@
 //!   `testdata/account_return_cases.json` (`tools/page_parity/gen_account_return.tsx`).
 //! - `/account/orders/<n>/exchange`: `AccountExchangePage` (`ExchangeForm`, `SwapPicker`,
 //!   `SendBackFields`), on `testdata/account_exchange_cases.json` (`gen_account_exchange.tsx`).
+//! - `/account/orders/<n>/warranty`: `AccountWarrantyPage` (`WarrantyForm`, `ClaimFiles`,
+//!   `SendBackFields`), on `testdata/account_warranty_cases.json` (`gen_account_warranty.tsx`).
 //!
 //! Each page is drawn from one JSON input in the shape of its parity case (what the React page
 //! reads); `load_*` reads it from the database for the `wc_customer` session's shopper, as
 //! `getCustomerOrder` filters (number, this customer, not a draft).
 //!
-//! The client parts are vanilla scripts (`return_form.js`, `exchange_form.js`): React's state
+//! The client parts are vanilla scripts (`return_form.js`, `exchange_form.js`,
+//! `warranty_form.js`): React's state
 //! without React. Their posts go to JSON theme actions that call the same server actions for the
 //! session's shopper: photos to `/theme-actions/return-photo` (`uploadReturnPhotoAction`), the
 //! return to `/theme-actions/return-request` (`submitReturnAction`, which checks every rule
-//! again), the exchange to `/theme-actions/exchange-request` (`submitExchangeAction`).
+//! again), the exchange to `/theme-actions/exchange-request` (`submitExchangeAction`), claim files
+//! to `/account/claim-files` (a big video's ticket from `/theme-actions/claim-video`) and the claim
+//! to `/theme-actions/warranty-request` (`submitWarrantyAction`).
 //!
-//! Hands back (`x-plain-skip-reason`, `account-return:*` / `account-exchange:*`): `:signed-out`
+//! Hands back (`x-plain-skip-reason`, `account-return:*` / `account-exchange:*` /
+//! `account-warranty:*`; a shopper closed to claims is `account-warranty:claims-closed`): `:signed-out`
 //! (Next sends the shopper to sign in), `:not-found` (another shopper's order, a draft, an
 //! unknown number: Next's 404), `:closed` (the window is not open: Next redirects to the order),
 //! and the stored values Rust is unsure it reads as TS does (`:returns-policy`, `:date`,
@@ -575,6 +581,43 @@ fn choice_card(title: &str, body: &str) -> String {
     )
 }
 
+/// `SendBackFields` at tree context `at`: where (the order's address, else the saved ones to pick
+/// from) and how it goes back (courier picked).
+fn send_back_html(input: &Json, title: &str, at: &TreeId) -> (String, String) {
+    let original = &input["order"]["address"];
+    let place = if original.is_object() {
+        format!(
+            "<address class=\"text-[0.9375rem] leading-relaxed text-ck-muted not-italic\">{}<br/>{}<br/>{}<!-- -->, <!-- -->{}<!-- --> <!-- -->{}<br/>{}</address><button type=\"button\" class=\"{ACCOUNT_LINK} -my-2 self-start underline!\">Change address</button>",
+            esc(s(original, "name").unwrap_or("")),
+            esc(&[s(original, "line1"), s(original, "line2")].into_iter().flatten().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ")),
+            esc(s(original, "city").unwrap_or("")),
+            esc(super::addresses::state_name(s(original, "stateCode").unwrap_or(""))),
+            esc(s(original, "pincode").unwrap_or("")),
+            esc(s(original, "phone").unwrap_or(""))
+        )
+    } else {
+        let base = at.push(2, 0).push(2, 1).push(3, 1);
+        let saved = arr(input, "addresses");
+        let rows: String = saved.iter().enumerate().map(|(i, a)| radio_row(&base.push(saved.len(), i), "address", s(a, "name").unwrap_or(""), Some(&one_line(a)), "", false)).collect();
+        format!("<div class=\"flex flex-col gap-2\">{rows}<a class=\"{ACCOUNT_LINK} self-start underline!\" href=\"/account/addresses\">Add an address to your account</a></div>")
+    };
+    let address = format!(
+        "<section class=\"{}\" aria-labelledby=\"send-back-address\"><h2 id=\"send-back-address\" class=\"{HEADING} {CARD_TITLE}\">{}</h2>{place}</section>",
+        account_card(),
+        esc(title)
+    );
+    let pick = at.push(2, 1).push(3, 2);
+    let pickup = choice_card(
+        "How will you send it back?",
+        &format!(
+            "<div class=\"flex flex-col gap-2\">{}{}</div>",
+            radio_row(&pick.push(2, 0), "pickup", "A courier picks it up", Some("From the address above. Keep it packed with the tags on."), "", true),
+            radio_row(&pick.push(2, 1), "pickup", "I will send it myself", Some("We will email you the address."), "", false)
+        ),
+    );
+    (address, pickup)
+}
+
 /// The page's intro: until when, and what this exchange costs.
 fn exchange_intro(until: &str, fee: i64, used: i64) -> String {
     if fee > 0 || used == 0 {
@@ -635,37 +678,7 @@ pub fn exchange_html(input: &Json, style: &str) -> Result<String, &'static str> 
         String::new()
     };
 
-    // Where: the order's address, else the saved ones to pick from.
-    let original = &input["order"]["address"];
-    let place = if original.is_object() {
-        format!(
-            "<address class=\"text-[0.9375rem] leading-relaxed text-ck-muted not-italic\">{}<br/>{}<br/>{}<!-- -->, <!-- -->{}<!-- --> <!-- -->{}<br/>{}</address><button type=\"button\" class=\"{ACCOUNT_LINK} -my-2 self-start underline!\">Change address</button>",
-            esc(s(original, "name").unwrap_or("")),
-            esc(&[s(original, "line1"), s(original, "line2")].into_iter().flatten().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ")),
-            esc(s(original, "city").unwrap_or("")),
-            esc(super::addresses::state_name(s(original, "stateCode").unwrap_or(""))),
-            esc(s(original, "pincode").unwrap_or("")),
-            esc(s(original, "phone").unwrap_or(""))
-        )
-    } else {
-        let base = at(5).push(2, 0).push(2, 1).push(3, 1);
-        let saved = arr(input, "addresses");
-        let rows: String = saved.iter().enumerate().map(|(i, a)| radio_row(&base.push(saved.len(), i), "address", s(a, "name").unwrap_or(""), Some(&one_line(a)), "", false)).collect();
-        format!("<div class=\"flex flex-col gap-2\">{rows}<a class=\"{ACCOUNT_LINK} self-start underline!\" href=\"/account/addresses\">Add an address to your account</a></div>")
-    };
-    let address = format!(
-        "<section class=\"{}\" aria-labelledby=\"send-back-address\"><h2 id=\"send-back-address\" class=\"{HEADING} {CARD_TITLE}\">Pick up and deliver here</h2>{place}</section>",
-        account_card()
-    );
-    let pick = at(5).push(2, 1).push(3, 2);
-    let pickup = choice_card(
-        "How will you send it back?",
-        &format!(
-            "<div class=\"flex flex-col gap-2\">{}{}</div>",
-            radio_row(&pick.push(2, 0), "pickup", "A courier picks it up", Some("From the address above. Keep it packed with the tags on."), "", true),
-            radio_row(&pick.push(2, 1), "pickup", "I will send it myself", Some("We will email you the address."), "", false)
-        ),
-    );
+    let (address, pickup) = send_back_html(input, "Pick up and deliver here", &at(5));
 
     let money: String = [("Price difference", rupees(0)), ("Exchange fee", if fee > 0 { rupees(fee) } else { "Free".to_string() })]
         .iter()
@@ -757,6 +770,161 @@ pub fn exchange_script(input: &Json) -> String {
     include_str!("exchange_form.js").replacen("__DATA__", &super::addresses::js(&data), 1)
 }
 
+// ---- Warranty claim (`WarrantyForm`, `ClaimSection`, `ClaimFiles`) ----
+
+/// The claim form's two columns (the form, then its grid, then each column), as on the return form.
+const CLAIM_LEFT: TreeId = RETURN_LEFT;
+const CLAIM_RIGHT: TreeId = TreeId::at((1 << 6) | 42);
+
+/// `WARRANTY_PROBLEMS` with `WARRANTY_PROBLEM_LABELS`, in the order the shopper sees them.
+const PROBLEMS: [(&str, &str); 4] = [
+    ("not_on", "It does not turn on"),
+    ("clicks", "It clicks twice or misses clicks"),
+    ("wireless", "The wireless keeps dropping"),
+    ("other", "Something else"),
+];
+
+/// `WarrantyFormLine`s: the covered lines with units left to claim, each with its cover line.
+fn claim_lines(input: &Json, tz: Tz) -> Result<Vec<Json>, &'static str> {
+    let mut out = vec![];
+    for l in arr(&input["warranty"], "lines") {
+        if l["covered"] != true || n(l, "claimable") <= 0 {
+            continue;
+        }
+        let title = [s(l, "title"), s(l, "variantTitle").filter(|v| *v != "Default")].into_iter().flatten().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
+        let covered = match &l["endsAt"] {
+            Json::Null => String::new(),
+            v => format!("Covered until {}", account_date(instant(v).ok_or("account-warranty:date")?, tz)),
+        };
+        out.push(json!({ "id": l["id"], "title": title, "imageUrl": l["imageUrl"], "covered": covered, "askSerial": l["askSerial"] == true }));
+    }
+    Ok(out)
+}
+
+fn claim_tz(input: &Json) -> Result<Tz, &'static str> {
+    s(input, "timeZone").unwrap_or("Asia/Kolkata").parse().map_err(|_| "account-warranty:time-zone")
+}
+
+/// The claim form inside the layout's `<main>`.
+pub fn warranty_html(input: &Json, style: &str) -> Result<String, &'static str> {
+    let tz = claim_tz(input)?;
+    let number = n(&input["order"], "number");
+    let lines = claim_lines(input, tz)?;
+    if lines.is_empty() {
+        return Err("account-warranty:closed");
+    }
+    // One line is picked already; with several the shopper picks.
+    let picked = if lines.len() == 1 { lines.first() } else { None };
+
+    let items_at = CLAIM_LEFT.push(4, 0).push(4, 2).push(2, 0);
+    let rows: String = lines
+        .iter()
+        .enumerate()
+        .map(|(i, l)| radio_row(&items_at.push(lines.len(), i), "item", s(l, "title").unwrap_or(""), s(l, "covered"), &picture_html(s(l, "imageUrl")), picked.is_some()))
+        .collect();
+    let from_order = if s(&input["warranty"], "startFrom") == Some("ordered") {
+        "<p class=\"text-[0.8125rem] text-ck-muted\">We do not have the delivery date, so this counts from the day you ordered.</p>"
+    } else {
+        ""
+    };
+    let items = section_html("claim-item", "Which item?", true, &format!("{rows}{from_order}"));
+
+    let problems_at = CLAIM_LEFT.push(4, 1).push(4, 2).push(3, 0);
+    let radios: String = PROBLEMS.iter().enumerate().map(|(i, (_, label))| radio_row(&problems_at.push(PROBLEMS.len(), i), "problem", label, None, "", false)).collect();
+    let note = format!(
+        "<label class=\"flex flex-col gap-2\" for=\"claim-note\"><span class=\"{}\">Tell us more (required)</span><textarea id=\"claim-note\" class=\"{} min-h-24 py-3\" rows=\"4\" maxLength=\"1000\" required=\"\" aria-required=\"true\" placeholder=\"Left button double clicks since last week.\"></textarea></label>",
+        super::addresses::CK_LABEL,
+        ck_input()
+    );
+    let problem = section_html("claim-problem", "What is wrong?", true, &format!("<div class=\"flex flex-col\">{radios}</div>{note}"));
+
+    let media = section_html(
+        "claim-media",
+        "Photos and video",
+        false,
+        &format!(
+            "<ul class=\"flex flex-wrap gap-2\"><li><label class=\"{TILE} cursor-pointer border-dashed border-ck-line-strong focus-within:[box-shadow:0_0_0_3px_var(--ck-ring)] has-disabled:cursor-not-allowed\">{}Add<input type=\"file\" multiple=\"\" accept=\"{CLAIM_ACCEPT}\" class=\"sr-only\"/></label></li></ul><p class=\"text-[0.8125rem] text-ck-muted\">Photos up to 2 MB each, 1 video up to 10 MB.</p>",
+            icon("plus", "size-5")
+        ),
+    );
+    let serial = if picked.is_some_and(|l| l["askSerial"] == true) { serial_html() } else { String::new() };
+
+    let (address, pickup) = send_back_html(input, "Pick up from here", &CLAIM_RIGHT.push(4, 0));
+    let page = format!(
+        "<form noValidate=\"\" class=\"flex flex-col gap-4 sm:gap-6\">{}<div class=\"grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]\"><div class=\"flex min-w-0 flex-col gap-4 sm:gap-6\">{items}{problem}{media}{serial}</div><div class=\"flex min-w-0 flex-col gap-4 sm:gap-6 lg:sticky lg:top-6\">{address}{pickup}<p class=\"text-[0.9375rem] text-ck-muted\">{CLAIM_PROMISE}</p><button type=\"submit\" class=\"{CK_BUTTON_PRIMARY} w-full\">Send claim</button></div></div></form>",
+        head_html(number, "Warranty claim", "For an item that stopped working or has a fault.")
+    );
+    Ok(framed(input, style, &format!("/account/orders/{number}/warranty"), &page))
+}
+
+const CLAIM_ACCEPT: &str = "image/jpeg,image/png,image/webp,video/mp4,video/quicktime";
+const CLAIM_PROMISE: &str = "We test the item when it arrives. If it is faulty, we replace it, repair it or give store credit.";
+
+/// The serial number card (`CheckoutField`, empty, with its hint).
+fn serial_html() -> String {
+    format!(
+        "<div id=\"claim-serial\" class=\"{} scroll-mt-6 \"><div class=\"flex min-w-0 flex-col gap-2\"><label for=\"claim-serial-number\" class=\"{}\">Serial number<span aria-hidden=\"true\" class=\"ms-0.5 text-ck-danger\">*</span></label><div class=\"relative\"><input id=\"claim-serial-number\" class=\"{}  \" type=\"text\" required=\"\" aria-required=\"true\" autoComplete=\"off\" maxLength=\"100\" aria-describedby=\"claim-serial-number-hint\" name=\"claim-serial-number\" value=\"\"/></div><p id=\"claim-serial-number-hint\" class=\"text-[0.8125rem] leading-snug text-ck-muted\">It is on the sticker under the item, after &quot;S/N&quot;.</p></div></div>",
+        account_card(),
+        super::addresses::CK_LABEL,
+        super::addresses::CK_INPUT
+    )
+}
+
+/// The item pictures React hoists into the head, in page order.
+pub fn warranty_preloads(input: &Json) -> Vec<String> {
+    let lines = claim_tz(input).and_then(|tz| claim_lines(input, tz)).unwrap_or_default();
+    preloads_of(&lines, "imageUrl")
+}
+
+/// Where the claim form posts: small files to the account's own upload route (`uploadClaimFile`),
+/// a big video's upload ticket and the claim to theme actions.
+pub const CLAIM_FILE_ROUTE: &str = "/account/claim-files";
+pub const CLAIM_VIDEO_ACTION: &str = "/theme-actions/claim-video";
+pub const WARRANTY_REQUEST_ACTION: &str = "/theme-actions/warranty-request";
+
+/// `WarrantyForm`'s state without React (`warranty_form.js`).
+pub fn warranty_script(input: &Json) -> String {
+    let lines: Vec<Json> = claim_tz(input)
+        .and_then(|tz| claim_lines(input, tz))
+        .unwrap_or_default()
+        .iter()
+        .map(|l| json!({ "id": l["id"], "askSerial": l["askSerial"] }))
+        .collect();
+    let original = &input["order"]["address"];
+    let saved: Vec<Json> = arr(input, "addresses").iter().map(|a| json!({ "id": a["id"], "name": s(a, "name").unwrap_or(""), "hint": one_line(a), "lines": address_lines(a) })).collect();
+    let data = json!({
+        "number": n(&input["order"], "number"),
+        "lines": lines,
+        "proof": { "photos": input["proof"]["photos"] == true, "video": input["proof"]["video"] == true },
+        "original": if original.is_object() { json!({ "hint": one_line(original), "lines": address_lines(original) }) } else { Json::Null },
+        "saved": saved,
+        "fileRoute": CLAIM_FILE_ROUTE,
+        "videoAction": CLAIM_VIDEO_ACTION,
+        "requestAction": WARRANTY_REQUEST_ACTION,
+        "serial": serial_html(),
+        "card": account_card(),
+        "title": format!("{HEADING} {CARD_TITLE}"),
+        "link": ACCOUNT_LINK,
+        "linkDanger": ACCOUNT_LINK.replace("text-ck-ink!", "text-ck-danger!"),
+        "secondary": super::addresses::CK_BUTTON_SECONDARY,
+        "label": super::addresses::CK_LABEL,
+        "input": super::addresses::CK_INPUT,
+        "choice": CHOICE,
+        "radio": RADIO,
+        "tile": TILE,
+        "invalid": ACCOUNT_CARD_INVALID,
+        "err": ACCOUNT_ERROR,
+        "icons": {
+            "alert": icon("alert", "mt-0.5! size-4"),
+            "fieldAlert": icon("alert", "mt-px! size-3.5"),
+            "plus": icon("plus", "size-5"),
+            "upload": icon("spinner", "size-5 animate-spin motion-reduce:animate-none"),
+            "spinner": icon("spinner", "size-4 animate-spin motion-reduce:animate-none"),
+        },
+    });
+    include_str!("warranty_form.js").replacen("__DATA__", &super::addresses::js(&data), 1)
+}
+
 // ---- Data ----
 
 /// What the store row gives the forms.
@@ -783,8 +951,10 @@ fn skip(page: &str, why: &str) -> &'static str {
     const WHYS: [&str; 8] = ["signed-out", "not-found", "closed", "branding", "theme-colour", "time-zone", "returns-policy", "date"];
     const RETURN: [&str; 8] = ["account-return:signed-out", "account-return:not-found", "account-return:closed", "account-return:branding", "account-return:theme-colour", "account-return:time-zone", "account-return:returns-policy", "account-return:date"];
     const EXCHANGE: [&str; 8] = ["account-exchange:signed-out", "account-exchange:not-found", "account-exchange:closed", "account-exchange:branding", "account-exchange:theme-colour", "account-exchange:time-zone", "account-exchange:returns-policy", "account-exchange:date"];
+    const WARRANTY: [&str; 8] = ["account-warranty:signed-out", "account-warranty:not-found", "account-warranty:closed", "account-warranty:branding", "account-warranty:theme-colour", "account-warranty:time-zone", "account-warranty:returns-policy", "account-warranty:date"];
     let table = match page {
         "exchange" => &EXCHANGE,
+        "warranty" => &WARRANTY,
         _ => &RETURN,
     };
     WHYS.iter().position(|w| *w == why).map_or("account-form:unknown", |i| table[i])
@@ -1004,6 +1174,31 @@ async fn exchanges_used(tx: &Tx<'_>, order: Uuid) -> Result<i64, AnyErr> {
     Ok(used)
 }
 
+/// `getCustomerOrder`'s `address`: the order's shipping address, or null.
+async fn order_address(tx: &Tx<'_>, order: Uuid) -> Result<Json, AnyErr> {
+    Ok(tx
+        .query("select a.name, a.line1, a.line2, a.city, a.state_code, a.pincode, a.phone from \"order\" o join address a on a.id = o.shipping_address_id where o.id = $1", &[&order])
+        .await?
+        .first()
+        .map_or(Json::Null, |r| {
+            json!({ "name": r.get::<_, String>(0), "line1": r.get::<_, String>(1), "line2": r.get::<_, Option<String>>(2), "city": r.get::<_, String>(3), "stateCode": r.get::<_, String>(4), "pincode": r.get::<_, String>(5), "phone": r.get::<_, String>(6) })
+        }))
+}
+
+/// `listAddresses`: the shopper's saved addresses, the default first, then the newest.
+async fn saved_addresses(tx: &Tx<'_>, customer: Uuid) -> Result<Vec<Json>, AnyErr> {
+    Ok(tx
+        .query(
+            "select id, name, line1, line2, city, state_code, pincode, phone from customer_address \
+             where customer_id = $1 order by is_default desc, created_at desc, id asc",
+            &[&customer],
+        )
+        .await?
+        .iter()
+        .map(|r| json!({ "id": r.get::<_, Uuid>(0).to_string(), "name": r.get::<_, String>(1), "line1": r.get::<_, String>(2), "line2": r.get::<_, Option<String>>(3), "city": r.get::<_, String>(4), "stateCode": r.get::<_, String>(5), "pincode": r.get::<_, String>(6), "phone": r.get::<_, String>(7) }))
+        .collect())
+}
+
 /// The exchange form's input for the signed-in shopper, or why Next draws it.
 pub async fn load_exchange(tx: &Tx<'_>, shopper: Option<&CustomerData>, number: i64, store: &StoreBits<'_>, theme: &Json) -> Result<Result<(Json, String), &'static str>, AnyErr> {
     let c = match common(tx, shopper, number, store, theme, "exchange").await? {
@@ -1043,13 +1238,7 @@ pub async fn load_exchange(tx: &Tx<'_>, shopper: Option<&CustomerData>, number: 
         .collect();
     let used = exchanges_used(tx, c.order).await?;
     // `getCustomerOrder`'s address and line prices; `orderReturnState`'s window; `listAddresses`.
-    let address = tx
-        .query("select a.name, a.line1, a.line2, a.city, a.state_code, a.pincode, a.phone from \"order\" o join address a on a.id = o.shipping_address_id where o.id = $1", &[&c.order])
-        .await?
-        .first()
-        .map_or(Json::Null, |r| {
-            json!({ "name": r.get::<_, String>(0), "line1": r.get::<_, String>(1), "line2": r.get::<_, Option<String>>(2), "city": r.get::<_, String>(3), "stateCode": r.get::<_, String>(4), "pincode": r.get::<_, String>(5), "phone": r.get::<_, String>(6) })
-        });
+    let address = order_address(tx, c.order).await?;
     let prices: Vec<Json> = tx
         .query(
             "select l.id, l.unit_price_paise, case when p.status = 'active' then p.handle end from order_line l \
@@ -1060,16 +1249,7 @@ pub async fn load_exchange(tx: &Tx<'_>, shopper: Option<&CustomerData>, number: 
         .iter()
         .map(|r| json!({ "id": r.get::<_, Uuid>(0).to_string(), "unitPricePaise": r.get::<_, i32>(1), "productHandle": r.get::<_, Option<String>>(2) }))
         .collect();
-    let saved: Vec<Json> = tx
-        .query(
-            "select id, name, line1, line2, city, state_code, pincode, phone from customer_address \
-             where customer_id = $1 order by is_default desc, created_at desc, id asc",
-            &[&me.id],
-        )
-        .await?
-        .iter()
-        .map(|r| json!({ "id": r.get::<_, Uuid>(0).to_string(), "name": r.get::<_, String>(1), "line1": r.get::<_, String>(2), "line2": r.get::<_, Option<String>>(3), "city": r.get::<_, String>(4), "stateCode": r.get::<_, String>(5), "pincode": r.get::<_, String>(6), "phone": r.get::<_, String>(7) }))
-        .collect();
+    let saved = saved_addresses(tx, me.id).await?;
     let e = warranty::eligibility(&c.policy, &o.status, delivered, &lines, &returning, now);
     let rules = &c.policy.exchange_rules;
     let mut input = c.input;
@@ -1084,6 +1264,65 @@ pub async fn load_exchange(tx: &Tx<'_>, shopper: Option<&CustomerData>, number: 
         json!({ "policy": { "exchange": { "sendWhen": rules.send_when, "holdDays": rules.hold_days } }, "eligibility": { "open": e.open, "closesAt": e.closes_at.map(iso) } }),
     );
     input.insert("addresses".into(), json!(saved));
+    Ok(Ok((Json::Object(input), c.style)))
+}
+
+/// `shopperClaimsClosed`: blocked from claims, or at the shop's "at most N claims in M months".
+async fn claims_closed(tx: &Tx<'_>, policy: &Policy, customer: Uuid) -> Result<bool, AnyErr> {
+    let blocked = tx.query("select 1 from customer where store_id = $1 and id = $2 and claims_blocked_at is not null", &[&tx.store, &customer]).await?;
+    if !blocked.is_empty() {
+        return Ok(true);
+    }
+    let Some((claims, months)) = policy.warranty.limit else { return Ok(false) };
+    let rows = tx
+        .query(
+            "select count(*)::int from return_request r join \"order\" o on o.id = r.order_id \
+             where r.store_id = $1 and o.customer_id = $2 and r.kind = 'warranty' and r.status <> 'cancelled' \
+             and r.requested_at >= now() - make_interval(months => $3::int)",
+            &[&tx.store, &customer, &(months as i32)],
+        )
+        .await?;
+    let made: i32 = rows.first().map_or(0, |r| r.get(0));
+    Ok(i64::from(made) >= claims)
+}
+
+/// The claim form's input for the signed-in shopper, or why Next draws it.
+pub async fn load_warranty(tx: &Tx<'_>, shopper: Option<&CustomerData>, number: i64, store: &StoreBits<'_>, theme: &Json) -> Result<Result<(Json, String), &'static str>, AnyErr> {
+    let c = match common(tx, shopper, number, store, theme, "warranty").await? {
+        Ok(c) => c,
+        Err(w) => return Ok(Err(w)),
+    };
+    let Some(me) = shopper else { return Ok(Err("account-warranty:signed-out")) };
+    let Some(o) = warranty::facts(tx, c.order).await? else { return Ok(Err("account-warranty:not-found")) };
+    // `warrantyState`: where cover counts from, each line's end, serial and units left.
+    let cover = match warranty::cover(tx, &c.policy, &o, Utc::now()).await? {
+        Ok(cv) => cv,
+        Err(u) => return Ok(Err(if u.0.ends_with("time-zone") { "account-warranty:time-zone" } else { "account-warranty:date" })),
+    };
+    if !cover.open {
+        return Ok(Err("account-warranty:closed"));
+    }
+    // Blocked, or past the claim limit: React shows "Please contact us" (`ReturnsClosed`).
+    if claims_closed(tx, &c.policy, me.id).await? {
+        return Ok(Err("account-warranty:claims-closed"));
+    }
+    let views = line_views(tx, c.order).await?;
+    // In `orderLinesWithImages` order (line id), gift cards left out as `warrantyState` does.
+    let lines: Vec<Json> = views
+        .iter()
+        .filter_map(|v| {
+            let l = cover.lines.iter().find(|l| s(v, "id") == Some(l.id.to_string().as_str()))?;
+            Some(json!({
+                "id": v["id"], "title": v["title"], "variantTitle": v["variantTitle"], "imageUrl": v["imageUrl"],
+                "endsAt": l.ends_at.map(iso), "covered": l.covered, "claimable": l.claimable, "askSerial": l.ask_serial,
+            }))
+        })
+        .collect();
+    let mut input = c.input;
+    input.insert("order".into(), json!({ "number": number, "address": order_address(tx, c.order).await? }));
+    input.insert("warranty".into(), json!({ "open": true, "startFrom": if cover.from_order { "ordered" } else { "delivered" }, "lines": lines }));
+    input.insert("proof".into(), json!({ "photos": c.policy.warranty.proof_photos, "video": c.policy.warranty.proof_video }));
+    input.insert("addresses".into(), json!(saved_addresses(tx, me.id).await?));
     Ok(Ok((Json::Object(input), c.style)))
 }
 
@@ -1183,6 +1422,44 @@ mod tests {
             same(name, &exchange_html(c, &style).unwrap(), &want);
             assert_eq!(exchange_preloads(c), want_preloads, "{name}");
         }
+    }
+
+    const WARRANTY_CASES: &str = include_str!("testdata/account_warranty_cases.json");
+
+    #[test]
+    fn warranty_form_matches_react() {
+        let cases: Vec<Json> = serde_json::from_str(WARRANTY_CASES).unwrap();
+        assert!(cases.len() >= 3);
+        for c in &cases {
+            let name = c["name"].as_str().unwrap();
+            let style = frame::branding_style(&frame::branding_of(Some(&c["branding"])).unwrap());
+            let (want, want_preloads) = react(c["html"].as_str().unwrap());
+            same(name, &warranty_html(c, &style).unwrap(), &want);
+            assert_eq!(warranty_preloads(c), want_preloads, "{name}");
+        }
+    }
+
+    #[test]
+    fn warranty_tree_ids() {
+        assert_eq!(CLAIM_RIGHT, TreeId::at(6).push(2, 1).push(2, 1));
+        assert_eq!(CLAIM_LEFT.push(4, 0).push(4, 2).push(2, 0).push(2, 0).use_id(), "_R_liq_");
+        assert_eq!(CLAIM_RIGHT.push(4, 0).push(2, 1).push(3, 2).push(2, 0).use_id(), "_R_f3a_");
+        assert_eq!(CLAIM_RIGHT.push(4, 0).push(2, 0).push(2, 1).push(3, 1).push(2, 0).use_id(), "_R_1kja_");
+    }
+
+    #[test]
+    fn warranty_script_data() {
+        let cases: Vec<Json> = serde_json::from_str(WARRANTY_CASES).unwrap();
+        let day = cases.iter().find(|c| c["name"] == "choose-from-order-day").unwrap();
+        let js = warranty_script(day);
+        let data: Json = serde_json::from_str(js.split("var D=").nth(1).unwrap().split(",d=document").next().unwrap()).unwrap();
+        // Only covered lines with units left, in page order; no order address, two saved ones.
+        assert_eq!(data["lines"], json!([{ "id": "l1", "askSerial": true }, { "id": "l4", "askSerial": false }]));
+        assert_eq!(data["proof"], json!({ "photos": true, "video": false }));
+        assert!(data["original"].is_null());
+        assert_eq!(data["saved"].as_array().unwrap().len(), 2);
+        assert_eq!(data["requestAction"], "/theme-actions/warranty-request");
+        assert!(!js.contains("__DATA__"));
     }
 
     #[test]

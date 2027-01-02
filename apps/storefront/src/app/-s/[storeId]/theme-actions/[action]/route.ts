@@ -8,7 +8,11 @@ import {
   accountJsonAction,
 } from '@/lib/account-form-actions'
 import { leaveReviewAction } from '@/lib/account-review-actions'
-import { submitExchangeAction } from '@/lib/aftercare-actions'
+import {
+  startClaimVideoAction,
+  submitExchangeAction,
+  submitWarrantyAction,
+} from '@/lib/aftercare-actions'
 import { payBalanceAction } from '@/lib/balance-actions'
 import { openBuyNow } from '@/lib/buy-now'
 import { addLineAction, cartCountAction, setQuantityAction } from '@/lib/cart-actions'
@@ -31,7 +35,12 @@ import { addBreakAction, buyBreakNowAction } from '@/lib/quantity-break-actions'
 import { recommendationsResponse } from '@/lib/recommendations-route'
 import { reorderToCart } from '@/lib/reorder'
 import { submitReturnAction, uploadReturnPhotoAction } from '@/lib/return-actions'
-import { exchangeRequestInput, returnRequestInput } from '@/lib/return-request-body'
+import {
+  claimVideoInput,
+  exchangeRequestInput,
+  returnRequestInput,
+  warrantyRequestInput,
+} from '@/lib/return-request-body'
 import { sameOriginForm } from '@/lib/same-origin-form'
 import { shopperAddressAction, shopperCancelAction } from '@/lib/self-service-actions'
 import { withEvlog } from '@/lib/request-log'
@@ -362,6 +371,30 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
           ? { ok: false, error: r.error, soldOut: r.soldOut }
           : { ok: false, error: r?.error || RETURN_GENERIC },
       )
+    } catch (err) {
+      const to = redirectTarget(err)
+      if (!to) throw err
+      return Response.json({ ok: true, to })
+    }
+  }
+  // The warranty claim form: a video over the relay size gets its upload ticket here
+  // (`startClaimVideoAction`: the shop's claim gate, type and size) and goes straight to storage;
+  // smaller files post to `/account/claim-files` as React's form does.
+  if (action === 'claim-video') {
+    if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+    const input = claimVideoInput(await req.json().catch(() => null))
+    if (!input) return Response.json({ ok: false, error: RETURN_GENERIC })
+    return Response.json(await startClaimVideoAction(input))
+  }
+  // ...and the claim (`submitWarrantyAction`: the cover, the claim rules, the proof, the shopper's
+  // own address). Sent, it redirects to the request's page (`to`).
+  if (action === 'warranty-request') {
+    if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+    const input = warrantyRequestInput(await req.json().catch(() => null))
+    if (!input) return Response.json({ ok: false, error: RETURN_GENERIC })
+    try {
+      const r = await submitWarrantyAction(input)
+      return Response.json({ ok: false, error: r?.error || RETURN_GENERIC })
     } catch (err) {
       const to = redirectTarget(err)
       if (!to) throw err

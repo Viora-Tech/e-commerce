@@ -67,3 +67,13 @@ export const exchangeState = async () => {
   return { ...x, closesAt: date(x.closesAt) }
 }
 export const exchangesUsed = async () => (globalThis as unknown as { __acct: { used: number } }).__acct.used
+// The warranty claim form: the case's `warrantyState`, its proof rules (`loadReturnPolicy`) and
+// an open shopper (`shopperClaimsClosed`: a closed one is handed back, not drawn).
+export const warrantyState = async () => {
+  const w = (globalThis as unknown as { __acct: { warranty: { lines: { endsAt: string | null }[] } } }).__acct.warranty
+  return { ...w, lines: w.lines.map((l) => ({ ...l, endsAt: date(l.endsAt) })) }
+}
+export const loadReturnPolicy = async () => ({
+  warranty: { proof: (globalThis as unknown as { __acct: { proof: unknown } }).__acct.proof },
+})
+export const shopperClaimsClosed = async () => null

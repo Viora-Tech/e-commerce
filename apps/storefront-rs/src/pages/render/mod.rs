@@ -997,6 +997,9 @@ async fn render_in(
             (Form::Exchange, "liquid") => "account-exchange:liquid",
             (Form::Exchange, "staff") => "account-exchange:staff",
             (Form::Exchange, _) => "account-exchange:template",
+            (Form::Warranty, "liquid") => "account-warranty:liquid",
+            (Form::Warranty, "staff") => "account-warranty:staff",
+            (Form::Warranty, _) => "account-warranty:template",
         };
         if !blocks_theme {
             return Ok(Err(why("liquid")));
@@ -1017,6 +1020,7 @@ async fn render_in(
         let loaded = match form {
             Form::Return => account::forms::load_return(tx, shopper.as_ref(), *number, &bits, &theme_settings).await?,
             Form::Exchange => account::forms::load_exchange(tx, shopper.as_ref(), *number, &bits, &theme_settings).await?,
+            Form::Warranty => account::forms::load_warranty(tx, shopper.as_ref(), *number, &bits, &theme_settings).await?,
         };
         match loaded {
             Ok((input, style)) => Some((*form, input, style)),
@@ -1612,11 +1616,12 @@ async fn render_in(
         if let (Some(parts), Some(js)) = (blocks_parts.as_mut(), account_order_view.as_ref().and_then(|(input, _)| account::order::script(input))) {
             parts.scripts.push(js);
         }
-        // The request form's client parts (`return_form.js`, `exchange_form.js`).
+        // The request form's client parts (`return_form.js`, `exchange_form.js`, `warranty_form.js`).
         if let (Some(parts), Some((form, input, _))) = (blocks_parts.as_mut(), form_view.as_ref()) {
             parts.scripts.push(match form {
                 Form::Return => account::forms::return_script(input),
                 Form::Exchange => account::forms::exchange_script(input),
+                Form::Warranty => account::forms::warranty_script(input),
             });
         }
         // The Addresses page's client parts (`AddressBook` / `AddressForm` state).
@@ -1993,6 +1998,7 @@ async fn render_in(
         let (title, preloads) = match form {
             Form::Return => (format!("Return items from order #{number}"), account::forms::return_preloads(input)),
             Form::Exchange => ("Exchange an item".to_string(), account::forms::exchange_preloads(input)),
+            Form::Warranty => ("Warranty claim".to_string(), account::forms::warranty_preloads(input)),
         };
         let mut seo = own::OwnSeo { title, description: None, canonical: String::new(), json_ld: None, og_type: "website", extra_head: String::new(), images: None, noindex: true, noindex_follow: false };
         for href in preloads {
@@ -2083,6 +2089,7 @@ async fn render_in(
             _ if form_view.is_some() => match form_view.as_ref().map(|(form, input, style)| match form {
                 Form::Return => account::forms::return_html(input, style),
                 Form::Exchange => account::forms::exchange_html(input, style),
+                Form::Warranty => account::forms::warranty_html(input, style),
             }) {
                 Some(Ok(h)) => h,
                 Some(Err(why)) => return Ok(Err(why)),
