@@ -9,8 +9,8 @@
  * the store's checkout methods (for the payment label), `orderReturnState` (its policy switches,
  * the return window and the returns so far), `orderAftercare` (warranty cover; exchanges stay
  * off) and `shopperOrderActions`. Rust reads the same inputs from the database and must write the
- * same bytes. The parts Rust hands back (balance due, reviews, requests, the self-service forms,
- * a returns list) are throwing stubs here: no case reaches them. Document links come from the
+ * same bytes. The parts Rust hands back (balance due, reviews, requests, the self-service forms)
+ * are throwing stubs here: no case reaches them. Document links come from the
  * case (`links`, through the `getRegistries` stub).
  *
  *   apps/storefront-rs/tools/page_parity/account_order_stubs/setup.sh <dir>
@@ -403,6 +403,77 @@ const cases: Case[] = [
     ],
   },
 ]
+
+
+/** A shopper's return as `orderReturnState` gives it (`returnsWithLines`), only the fields the card reads. */
+const ret = (over: Json): Json => ({
+  id: 'r1',
+  label: 'R-12',
+  kind: 'return',
+  status: 'requested',
+  resolution: null,
+  refundAmountPaise: null,
+  decisionNote: null,
+  pickupMethod: null,
+  pickupWaybill: null,
+  requestedAt: '2026-12-20T06:30:00.000Z',
+  approvedAt: null,
+  rejectedAt: null,
+  pickupArrangedAt: null,
+  receivedAt: null,
+  resolvedAt: null,
+  lines: [{ returnLineId: 'rl1', title: 'Hachiware Elisa Glasspad', variantTitle: 'Default', returnQuantity: 1 }],
+  ...over,
+})
+const delivered = { open: true, why: 'ok', closesAt: '2027-01-05T18:29:59.000Z', daysLeft: 3 }
+cases.push(
+  {
+    // Returns turned off since: no help column, the plain card with its window line and every return so far.
+    ...cases[0]!,
+    name: 'returns-list-plain',
+    order: order({ fulfillmentStatus: 'fulfilled', shipment: 'delivered' }),
+    returns: {
+      policy: returnsOff,
+      eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null },
+      returns: [
+        ret({ id: 'r2', label: 'R-14', status: 'in_transit', approvedAt: '2026-12-21T04:00:00.000Z', pickupArrangedAt: '2026-12-21T05:00:00.000Z', pickupMethod: 'courier', pickupWaybill: 'DL998877', lines: [{ returnLineId: 'rl2', title: 'Wooting 80HE', variantTitle: 'ISO / Black', returnQuantity: 2 }] }),
+        ret({ id: 'r3', label: 'R-13', status: 'resolved', resolution: 'refund', refundAmountPaise: 1299900, approvedAt: '2026-12-20T07:00:00.000Z', pickupArrangedAt: '2026-12-20T08:00:00.000Z', receivedAt: '2026-12-22T09:00:00.000Z', resolvedAt: '2026-12-22T10:00:00.000Z' }),
+        ret({ id: 'r4', label: 'R-12', status: 'rejected', decisionNote: 'Used & scratched <pad>', rejectedAt: '2026-12-20T09:00:00.000Z' }),
+        ret({ id: 'r5', label: 'R-11', status: 'cancelled', resolvedAt: '2026-12-19T09:00:00.000Z' }),
+        ret({ id: 'r6', label: 'R-10', status: 'approved', approvedAt: '2026-12-18T09:00:00.000Z', pickupMethod: 'customer' }),
+        ret({ id: 'r7', label: 'R-9', status: 'resolved', resolution: 'store_credit', refundAmountPaise: 50000, resolvedAt: '2026-12-17T09:00:00.000Z' }),
+        ret({ id: 'r8', label: 'R-8', status: 'received', receivedAt: '2026-12-16T09:00:00.000Z' }),
+        ret({ id: 'rto', label: 'R-7', kind: 'rto' }),
+      ],
+    },
+    aftercare: null,
+  },
+  {
+    // A return so far beside the help column (returns on): the card only lists, no window line.
+    ...cases[0]!,
+    name: 'returns-list-with-help',
+    order: order({ fulfillmentStatus: 'fulfilled', shipment: 'delivered' }),
+    returns: {
+      policy: { enabled: true, exchanges: false, warranty: { enabled: false } },
+      eligibility: delivered,
+      returns: [ret({ status: 'resolved', resolution: 'exchange', resolvedAt: '2026-12-21T09:00:00.000Z' })],
+    },
+    aftercare: null,
+  },
+  {
+    // Just sent: the thank-you line over the list.
+    ...cases[0]!,
+    name: 'returns-list-just-sent',
+    query: { return: 'sent' },
+    order: order({ fulfillmentStatus: 'fulfilled', shipment: 'delivered' }),
+    returns: {
+      policy: { enabled: true, exchanges: false, warranty: { enabled: false } },
+      eligibility: { open: false, why: 'nothing_left', closesAt: '2027-01-05T18:29:59.000Z', daysLeft: 3 },
+      returns: [ret({})],
+    },
+    aftercare: null,
+  },
+)
 
 const g = globalThis as { __acct?: Case; __links?: { label: string; url: string }[] }
 

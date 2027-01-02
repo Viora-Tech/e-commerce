@@ -22,6 +22,8 @@ cp "$here"/*.ts "$here"/*.tsx "$dir/stubs/"
 # The real `formatDeliveryRange` and `gstRowsToShow`, alone.
 awk '/^export function formatDeliveryRange/,/^}/' "$repo/packages/shipping/src/delivery-date.ts" > "$dir/stubs/shipping.ts"
 awk '/^export function gstRowsToShow/,/^}$/' "$repo/packages/core/src/tax/gst.ts" > "$dir/stubs/gst.ts"
+awk '/^export function returnTimeline/,/^}$/' "$repo/packages/core/src/returns/policy.ts" | sed 's/(r: ReturnTimes): TimelineStep\[\]/(r: any): { key: string; at: Date | string | null; done: boolean }[]/; s/: TimelineStep = /: { key: string; at: Date | string | null; done: boolean } = /' > "$dir/stubs/returns-timeline.ts"
+grep -q "export function returnTimeline" "$dir/stubs/returns-timeline.ts" || { echo "returnTimeline not found"; exit 1; }
 # Client parts only on pages Rust hands back: swapped for a throwing stub.
 for f in components/account/self-service-action.tsx components/account/order-line-review.tsx \
   components/account/requests-card.tsx components/checkout/balance-due.tsx; do
@@ -50,7 +52,7 @@ cat > "$dir/tsconfig.json" <<JSON
       "@commerce/core": ["./stubs/commerce-core.ts"],
       "@commerce/core/registries": ["./stubs/registries.ts"],
       "@commerce/core/gst": ["./stubs/gst.ts"],
-      "@commerce/core/returns": ["./stubs/never.tsx"],
+      "@commerce/core/returns": ["./stubs/returns-timeline.ts"],
       "@commerce/core/return-reasons": ["./core/reasons.ts"],
       "@commerce/core/account-patterns": ["./core/account-patterns.ts"],
       "@commerce/core/checkout-settings": ["./core/checkout/branding-vars.ts"],

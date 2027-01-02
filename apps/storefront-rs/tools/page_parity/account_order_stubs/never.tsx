@@ -6,9 +6,6 @@ export const orderReviews = async () => null
 export const balanceView = () => null
 export const storePreorderPolicy = async () => null
 export const MARKET_HEADERS = { locale: 'x-market-locale' }
-export const returnTimeline = (): never => {
-  throw new Error('returns list: handed back')
-}
 export const reorderAction = async () => {}
 export const signOutAction = async () => {}
 // The address book's server actions: the generators draw the page, nothing posts.

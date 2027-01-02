@@ -243,7 +243,7 @@ fn help_html(blocks: &[Block]) -> String {
     format!("{head}<ul class=\"flex flex-col gap-3\">{rows}</ul>{other}</section>")
 }
 
-/// `ReturnsCard` with no returns so far (an order with one hands back).
+/// `ReturnsCard`: the window, a start button, and every return so far.
 fn returns_card(input: &Json, just_sent: bool, list_only: bool, tz: Tz) -> String {
     let e = &input["returns"]["eligibility"];
     let mut out = format!("<section class=\"{}\" aria-labelledby=\"order-returns\"><h2 id=\"order-returns\" class=\"{}\">Returns</h2>", card(), title());
@@ -269,7 +269,120 @@ fn returns_card(input: &Json, just_sent: bool, list_only: bool, tz: Tz) -> Strin
             ));
         }
     }
+    // RTO tasks are the shop's business; shoppers only see their own requests.
+    let rows: Vec<&Json> = arr(&input["returns"], "returns").iter().filter(|r| s(r, "kind") == Some("return")).collect();
+    if !rows.is_empty() {
+        out.push_str("<ul class=\"flex flex-col divide-y divide-ck-line\">");
+        for r in rows {
+            out.push_str(&return_row(r, tz));
+        }
+        out.push_str("</ul>");
+    }
     out.push_str("</section>");
+    out
+}
+
+/// One return in `ReturnsCard`'s list: label, count, status, items, outcome and `ReturnTimeline`.
+fn return_row(r: &Json, tz: Tz) -> String {
+    let status = s(r, "status").unwrap_or("");
+    let lines = arr(r, "lines");
+    let count: i64 = lines.iter().map(|l| n(l, "returnQuantity")).sum();
+    let items = format!("{count} {}", if count == 1 { "item" } else { "items" });
+    let label = match status {
+        "requested" => "Waiting for the shop",
+        "approved" => "Approved",
+        "rejected" => "Not accepted",
+        "in_transit" => "On its way back",
+        "received" => "Received by the shop",
+        "resolved" => "Done",
+        "cancelled" => "Cancelled",
+        _ => "",
+    };
+    let tone = match status {
+        "rejected" | "cancelled" => "bad",
+        "resolved" => "good",
+        _ => "neutral",
+    };
+    let list: String = lines
+        .iter()
+        .map(|l| {
+            // React's text pieces: title, variant (when shown), " ", "× ", quantity.
+            let variant = match s(l, "variantTitle") {
+                Some(v) if v != "Default" && !v.is_empty() => format!("<!-- --> / {}", esc(v)),
+                _ => String::new(),
+            };
+            format!("<li>{}{variant}<!-- --> <!-- -->× <!-- -->{}</li>", esc(s(l, "title").unwrap_or("")), n(l, "returnQuantity"))
+        })
+        .collect();
+    let amount = || money(n(r, "refundAmountPaise"));
+    let note: Option<String> = match status {
+        "rejected" => s(r, "decisionNote").filter(|x| !x.is_empty()).map(|x| esc(&format!("Reason: {x}"))),
+        "resolved" => match s(r, "resolution") {
+            Some("refund") => Some(format!("Refund of {} sent to the way you paid.", amount())),
+            Some("store_credit") => Some(format!("Store credit of {} sent to your email.", amount())),
+            Some("exchange") => Some("A replacement is being prepared.".into()),
+            _ => None,
+        },
+        "in_transit" | "approved" => match (s(r, "pickupMethod"), s(r, "pickupWaybill").filter(|w| !w.is_empty())) {
+            (Some("courier"), Some(w)) => Some(esc(&format!("A courier will collect it. Tracking number {w}."))),
+            (Some("customer"), _) => Some("Please pack the items and send them back to the shop.".into()),
+            _ => None,
+        },
+        _ => None,
+    };
+    let note = note.map(|x| format!("<p class=\"text-[0.8125rem]\">{x}</p>")).unwrap_or_default();
+    format!(
+        "<li class=\"flex flex-col gap-3 py-4 first:pt-0 last:pb-0\"><div class=\"flex flex-wrap items-center justify-between gap-2\"><span class=\"text-[0.9375rem] font-medium\">{}<!-- --> · <!-- -->{items}</span>{}</div><ul class=\"flex flex-col gap-1 text-[0.8125rem] text-ck-muted\">{list}</ul>{note}{}</li>",
+        esc(s(r, "label").unwrap_or("")),
+        pill(label, tone),
+        timeline_html(r, tz)
+    )
+}
+
+/// `ReturnTimeline` over `returnTimeline` (a shopper's own return, never an RTO).
+fn timeline_html(r: &Json, tz: Tz) -> String {
+    let status = s(r, "status").unwrap_or("");
+    let at = |k: &str| instant(&r[k]);
+    let requested = ("requested", at("requestedAt"), true);
+    let steps: Vec<(&str, Option<DateTime<Utc>>, bool)> = match status {
+        "rejected" => vec![requested, ("rejected", at("rejectedAt"), true)],
+        "cancelled" => vec![requested, ("cancelled", at("resolvedAt"), true)],
+        _ => vec![
+            requested,
+            ("approved", at("approvedAt"), at("approvedAt").is_some()),
+            ("in_transit", at("pickupArrangedAt"), at("pickupArrangedAt").is_some()),
+            ("received", at("receivedAt"), at("receivedAt").is_some()),
+            ("resolved", at("resolvedAt"), status == "resolved"),
+        ],
+    };
+    let mut out = String::from("<ol class=\"flex flex-col gap-2\">");
+    for (key, when, done) in steps {
+        let dot = if !done {
+            "border-line bg-surface"
+        } else if key == "rejected" || key == "cancelled" {
+            "border-danger bg-danger"
+        } else {
+            "border-success bg-success"
+        };
+        let words = match key {
+            "requested" => "You asked for a return",
+            "approved" => "The shop approved it",
+            "rejected" => "The shop did not accept it",
+            "in_transit" => "On its way back",
+            "received" => "The shop received it",
+            "resolved" => "Refund or exchange done",
+            _ => "Cancelled",
+        };
+        let date = match (done, when) {
+            (true, Some(d)) => format!("<span class=\"text-small text-muted\">{}</span>", account_date(d, tz)),
+            _ => String::new(),
+        };
+        out.push_str(&format!(
+            "<li class=\"flex items-start gap-3\"><span aria-hidden=\"true\" class=\"mt-1.5 size-2.5 shrink-0 rounded-full border {dot}\"></span><span class=\"flex flex-col\"><span class=\"text-small {}\">{words}</span>{date}</span></li>",
+            if done { "text-ink" } else { "text-muted" }
+        ));
+    }
+    out.push_str("</ol>");
     out
 }
 
@@ -535,9 +648,6 @@ pub fn hand_back(input: &Json) -> Option<&'static str> {
     if !arr(after, "requests").is_empty() {
         return Some("account-order:requests");
     }
-    if arr(&input["returns"], "returns").iter().any(|r| s(r, "kind") == Some("return")) {
-        return Some("account-order:returns-list");
-    }
     if arr(&o["tracking"], "events").len() > 5 {
         return Some("account-order:tracking-more");
     }
@@ -613,8 +723,9 @@ pub fn main_html(input: &Json, style: &str) -> Result<String, &'static str> {
     let help = blocks(input, tz);
     let panel = !help.is_empty();
     let just_sent = query_value(input, "return") == Some("sent");
-    // No requests and no returns so far reach here (those hand back).
-    let plain = !panel || just_sent;
+    // No requests reach here (those hand back); a return so far always shows the list.
+    let has_return = arr(&input["returns"], "returns").iter().any(|r| s(r, "kind") == Some("return"));
+    let plain = !panel || just_sent || has_return;
     let returns = if plain { returns_card(input, just_sent, panel, tz) } else { String::new() };
     let left = format!(
         "<section class=\"{}\" aria-labelledby=\"order-tracking\"><h2 id=\"order-tracking\" class=\"{}\">Tracking</h2>{}{}</section>{}{}{}{}{returns}",
@@ -842,9 +953,7 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
     if kinds.iter().any(|k| k == "exchange" || k == "warranty") {
         return Ok(Err("account-order:requests"));
     }
-    if kinds.iter().any(|k| k == "return") {
-        return Ok(Err("account-order:returns-list"));
-    }
+    let returns = if kinds.iter().any(|k| k == "return") { return_views(tx, id, order["lines"].as_array().map(Vec::as_slice).unwrap_or(&[])).await? } else { vec![] };
     let now = Utc::now();
     let after = match warranty::load(tx, &policy, id, now).await? {
         Ok(a) => a,
@@ -893,7 +1002,7 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
         "returns": {
             "policy": { "enabled": policy.enabled, "exchanges": policy.exchanges, "warranty": { "enabled": policy.warranty.enabled } },
             "eligibility": { "open": e.open, "why": e.why, "closesAt": e.closes_at.map(iso), "daysLeft": e.days_left },
-            "returns": [],
+            "returns": returns,
         },
         "aftercare": match &after.cover {
             Some(c) => json!({ "exchange": null, "cover": { "open": c.open, "lines": c.lines.iter().map(|l| json!({ "endsAt": l.ends_at.map(iso), "covered": l.covered, "claimable": l.claimable })).collect::<Vec<_>>() }, "requests": [] }),
@@ -922,6 +1031,57 @@ fn calendar_day(raw: &str) -> Result<Option<String>, &'static str> {
         return Err("account-order:date");
     }
     Ok(None)
+}
+
+/// `returnsWithLines` for one order: its returns newest first, each with the order lines it sends back.
+async fn return_views(tx: &Tx<'_>, order: Uuid, lines: &[Json]) -> Result<Vec<Json>, AnyErr> {
+    let rows = tx
+        .query(
+            "select id, number::int8, kind, status, resolution, refund_amount_paise::int8, decision_note, pickup_method, pickup_waybill, \
+             requested_at, approved_at, rejected_at, pickup_arranged_at, received_at, resolved_at \
+             from return_request where order_id = $1 order by requested_at desc",
+            &[&order],
+        )
+        .await?;
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.get(0)).collect();
+    let line_rows = tx
+        .query("select id, return_request_id, order_line_id, quantity::int8 from return_request_line where return_request_id = any($1)", &[&ids])
+        .await?;
+    let ts = |r: &tokio_postgres::Row, i: usize| r.get::<_, Option<DateTime<Utc>>>(i).map(iso);
+    Ok(rows
+        .iter()
+        .map(|r| {
+            let rid: Uuid = r.get(0);
+            let mine: Vec<Json> = line_rows
+                .iter()
+                .filter(|l| l.get::<_, Uuid>(1) == rid)
+                .filter_map(|l| {
+                    let ol = l.get::<_, Uuid>(2).to_string();
+                    lines.iter().find(|x| s(x, "id") == Some(ol.as_str())).map(|x| {
+                        json!({ "returnLineId": l.get::<_, Uuid>(0).to_string(), "title": x["title"], "variantTitle": x["variantTitle"], "returnQuantity": l.get::<_, i64>(3) })
+                    })
+                })
+                .collect();
+            json!({
+                "id": rid.to_string(),
+                "label": format!("R-{}", r.get::<_, i64>(1)),
+                "kind": r.get::<_, String>(2),
+                "status": r.get::<_, String>(3),
+                "resolution": r.get::<_, Option<String>>(4),
+                "refundAmountPaise": r.get::<_, Option<i64>>(5),
+                "decisionNote": r.get::<_, Option<String>>(6),
+                "pickupMethod": r.get::<_, Option<String>>(7),
+                "pickupWaybill": r.get::<_, Option<String>>(8),
+                "requestedAt": ts(r, 9),
+                "approvedAt": ts(r, 10),
+                "rejectedAt": ts(r, 11),
+                "pickupArrangedAt": ts(r, 12),
+                "receivedAt": ts(r, 13),
+                "resolvedAt": ts(r, 14),
+                "lines": mine,
+            })
+        })
+        .collect())
 }
 
 #[cfg(test)]
@@ -986,7 +1146,7 @@ mod tests {
         assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "off", "mode": "now"}, "address": {"why": "ok"}})), Some("account-order:self-service"));
         assert_eq!(with(&|c| c["aftercare"]["exchange"] = json!({"why": "ok", "closesAt": null})), Some("account-order:exchange"));
         assert_eq!(with(&|c| c["aftercare"]["requests"] = json!([{}])), Some("account-order:requests"));
-        assert_eq!(with(&|c| c["returns"]["returns"] = json!([{"kind": "return"}])), Some("account-order:returns-list"));
+        assert_eq!(with(&|c| c["returns"]["returns"] = json!([{"kind": "return"}])), None);
         assert_eq!(with(&|c| c["returns"]["returns"] = json!([{"kind": "rto"}])), None);
         let six: Vec<Json> = (0..6).map(|i| json!({"at": format!("2026-12-2{i}T00:00:00Z"), "status": "in_transit", "description": "x"})).collect();
         assert_eq!(with(&|c| c["order"]["tracking"] = json!({"waybill": "W", "events": six.clone()})), Some("account-order:tracking-more"));
