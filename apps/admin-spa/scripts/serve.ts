@@ -8,6 +8,8 @@
  */
 import { appendFile } from 'node:fs/promises'
 import path from 'node:path'
+import { injectEarlySession, injectShellData, isShellPath } from '../src/lib/shell-inline'
+import { isPageLoad, prefetchShell } from '../src/lib/shell-prefetch'
 
 // The own editor's field list is built from the section configs (admin's field-manifest.ts),
 // which is marked `server-only`; that guard only matters inside Next, so it loads as empty here.
@@ -26,6 +28,38 @@ const fallback = process.env.ADMIN_FALLBACK_URL
 /** One line per hand-back (time, path, Rust's reason), so the frequent ones can be moved next. */
 const fallbackLog = process.env.FALLBACK_LOG
 const index = Bun.file(path.join(dist, 'index.html'))
+
+/** How long a page load waits for the shell's data before it is sent without it. */
+const SHELL_TIMEOUT_MS = Number(process.env.SHELL_PREFETCH_MS ?? 300)
+
+/**
+ * `index.html` for an app address. For a page load of an admin page the member's shell
+ * (session, stores, sidebar counts) rides along inside it (src/lib/shell-prefetch.ts), so the
+ * sidebar paints on the first frame; when that is slow or fails, or nobody is signed in, the
+ * page goes as before plus an early session read. Such a page is one member's: never cached.
+ */
+async function page(req: Request, url: URL): Promise<Response> {
+  if (!isShellPath(url.pathname) || !isPageLoad(req)) {
+    return new Response(index, { headers: { 'cache-control': 'no-cache' } })
+  }
+  const [html, prefetched] = await Promise.all([
+    indexHtml(),
+    prefetchShell(req, { api, fallback, timeoutMs: SHELL_TIMEOUT_MS }),
+  ])
+  const headers = new Headers({
+    'content-type': 'text/html; charset=utf-8',
+    'cache-control': 'private, no-store',
+    vary: 'Cookie',
+  })
+  // The session read may renew the session cookie: passed on as the browser's own read would.
+  for (const c of prefetched?.setCookies ?? []) headers.append('set-cookie', c)
+  const body = prefetched ? injectShellData(html, prefetched.payload) : injectEarlySession(html)
+  return new Response(body, { headers })
+}
+
+let indexText: Promise<string> | undefined
+/** dist/index.html, read once (the build does not change under a running server). */
+const indexHtml = () => (indexText ??= index.text())
 
 /** Hashed build files never change: cached for a year. */
 const IMMUTABLE = 'public, max-age=31536000, immutable'
@@ -65,7 +99,7 @@ Bun.serve({
       const hashed = url.pathname.startsWith('/assets/')
       return new Response(file, { headers: hashed ? { 'cache-control': IMMUTABLE } : {} })
     }
-    return new Response(index, { headers: { 'cache-control': 'no-cache' } })
+    return page(req, url)
   },
 })
 console.log(`admin-spa on http://localhost:${port} (API ${api})`)
