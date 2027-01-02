@@ -155,13 +155,16 @@ pub fn js_trim(s: &str) -> &str {
     s.trim_matches(|c: char| c != '\u{85}' && (c.is_whitespace() || c == '\u{feff}'))
 }
 
-fn utf16_len(s: &str) -> usize {
-    s.encode_utf16().count()
+/// zod 4.6's string length (`util.codePointLength`, used by `.min`/`.max`/`.length`): code
+/// points, not UTF-16 units, so "😀" is 1 here as in zod (JS `.length` would say 2). A Rust
+/// `str` holds no lone surrogates, so `chars` is exactly zod's count.
+fn zod_len(s: &str) -> usize {
+    s.chars().count()
 }
 
 /// A zod schema, the parts these settings use.
 pub enum Z {
-    /// `z.string()` with `.trim()`, `.toUpperCase()`, `.min()`, `.max()` (UTF-16 units) and a
+    /// `z.string()` with `.trim()`, `.toUpperCase()`, `.min()`, `.max()` (code points, as zod 4.6) and a
     /// test (regex / refine) on the result.
     Str { trim: bool, upper: bool, min: usize, max: usize, test: Option<fn(&str) -> bool> },
     /// `z.number()` with `.int()`, `.min()`, `.max()`.
@@ -257,7 +260,7 @@ impl Z {
                 if *upper {
                     s = s.to_uppercase();
                 }
-                let n = utf16_len(&s);
+                let n = zod_len(&s);
                 if n < *min || n > *max || test.is_some_and(|t| !t(&s)) {
                     return Err(());
                 }
@@ -377,5 +380,16 @@ mod tests {
         assert_eq!(out.stringify(), r#"{"name":"hi","speed":"a","max":null,"note":null}"#);
         let bad: Value = serde_json::from_str(r#"{"name":"   "}"#).unwrap();
         assert!(z.parse(Some(&J::from_value(&bad))).is_err());
+    }
+
+    #[test]
+    fn string_length_in_code_points_like_zod() {
+        // zod 4.6 `z.string().min(2).max(2)`: "😀" is 1 code point (2 UTF-16 units).
+        let z = Z::str(2, 2);
+        let s = |v: &str| z.parse(Some(&J::Str(v.into())));
+        assert!(s("😀😀").is_ok());
+        assert!(s("a😀").is_ok());
+        assert!(s("😀").is_err());
+        assert!(s("😀😀😀").is_err());
     }
 }

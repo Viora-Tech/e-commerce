@@ -91,7 +91,8 @@ function walk() {
   return { reached: [...seen], unresolved }
 }
 
-describe('the screens shared by both admins', () => {
+// Walks every shared file's imports from disk: slow on a cold Windows cache, so 30 s per test.
+describe('the screens shared by both admins', { timeout: 30_000 }, () => {
   const files = sources(shared)
   const name = (f: string) => rel(shared, f)
   const text = (f: string) => readFileSync(f, 'utf8')
