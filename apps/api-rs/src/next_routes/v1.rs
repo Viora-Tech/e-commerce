@@ -6,9 +6,13 @@
 //! (`mcp` for an OAuth token) and ` · via <token name>`, and the token's `change` row. A change
 //! from a role that ticks any "Needs approval" box hands back (TS may queue it).
 //!
+//! A `GET` to a listed path (read or write) goes through steps 1-3 below and is then refused
+//! like oRPC's `StrictGetMethodPlugin` (405 `METHOD_NOT_SUPPORTED`, or 400 when `?data=` is
+//! `null`); a `data` value TS could decode differently hands back.
+//!
 //! Rust answers only the reads: a path listed in `v1_list.rs` (TS's catalogue calls it a read,
 //! tokens may use it, `recordChange` leaves it alone) that api-rs has ported as a read
-//! (`procs::spec`, `write: false`). Every other path, every GET (oRPC's GET rules are TS's), any
+//! (`procs::spec`, `write: false`). Every other path, any
 //! other method, a write and anything below that Rust cannot do exactly like TS hands back
 //! (`501 x-api-rs: fallback`) and the admin-spa server replays it on the Next route.
 //!
@@ -139,8 +143,12 @@ pub async fn handle(
         }
         return refuse(403, message, None);
     }
-    if method != Method::POST {
-        return rpc::fallback("v1: only POST is answered here (oRPC's GET rules are TS's)");
+    // A GET runs every step of the route (token, rate limit), then oRPC refuses it: no procedure
+    // is marked `method: 'GET'` (`rpc::strict_get_refusal`). The procedure never runs, so a GET
+    // needs neither its Rust port nor the body.
+    let get = method == Method::GET;
+    if method != Method::POST && !get {
+        return rpc::fallback("v1: only GET and POST reach the route (Next answers the rest)");
     }
     let (path, write) = match (listed_path(rest), listed_write(rest)) {
         (Some(p), _) => (p, false),
@@ -150,15 +158,23 @@ pub async fn handle(
     if !(if write { writes_on } else { reads_on }) {
         return off(if write { GROUP_WRITE } else { GROUP });
     }
-    let Some(spec) = crate::procs::spec(&path) else {
-        return rpc::fallback("v1: not ported");
+    let spec = if get {
+        None
+    } else {
+        let Some(spec) = crate::procs::spec(&path) else {
+            return rpc::fallback("v1: not ported");
+        };
+        // A listed read api-rs files as a write (it calls a courier, or TS once logged it) runs
+        // the same: `record_change` skips every `V1_READS` path and `run` asks no approval for
+        // one. A listed write api-rs has as a read would miss TS's change row: TS answers it.
+        if write && !spec.write {
+            return rpc::fallback("v1: api-rs has it as a read (TS logs it as a change)");
+        }
+        if body.len() > BODY_MAX {
+            return rpc::fallback("v1: body over 4 MiB");
+        }
+        Some(spec)
     };
-    if spec.write != write {
-        return rpc::fallback(if write { "v1: api-rs has it as a read (TS logs it as a change)" } else { "v1: api-rs has it as a write" });
-    }
-    if body.len() > BODY_MAX {
-        return rpc::fallback("v1: body over 4 MiB");
-    }
     let Some(redis) = st.redis.as_ref() else {
         return rpc::fallback("v1: no REDIS_URL on api-rs (the rate limit is TS's)");
     };
@@ -185,6 +201,19 @@ pub async fn handle(
     if !hit.ok {
         return refuse(429, TOO_MANY, Some(hit.retry_after_s));
     }
+    let Some(spec) = spec else {
+        // GET: TS counted the call too, so the hit stays unless TS has to answer.
+        return match rpc::strict_get_refusal(uri.query()) {
+            Ok(e) => {
+                println!("v1 GET {path} {}", e.code);
+                rpc::into_response(Out::Err(e))
+            }
+            Err(r) => {
+                unhit(redis, &key, &hit.member).await;
+                rpc::fallback(&format!("v1: {r}"))
+            }
+        };
+    };
     let input = match rpc::input_of(&body) {
         Ok(v) => v,
         Err(r) => {
@@ -525,6 +554,20 @@ pub(super) fn js_slice(s: &str, n: usize) -> Option<String> {
 
 /// The store procedure as the token's member: `memberProcedure` + `storeProcedureWith`.
 pub(super) async fn run(st: &AppState, path: &str, spec: crate::procs::Spec, p: &Principal, headers: &HeaderMap, input: Value) -> Out {
+    run_checked(st, path, spec, p, headers, input, None).await
+}
+
+/// A caller's say before the call's outcome is final (MCP `runAction`): `ok` sees a successful
+/// answer before anything is committed, `err` a refusal before its after-rollback notes are
+/// written. A reason from either rolls everything back and hands the call to TS with nothing
+/// written, so TS's replay is the only run.
+pub(super) struct Check<'a> {
+    pub ok: &'a (dyn Fn(&crate::rpc::V) -> Option<String> + Sync),
+    pub err: &'a (dyn Fn(&RpcError) -> Option<String> + Sync),
+}
+
+/// `run`, with the caller's `check` (see [`Check`]).
+pub(super) async fn run_checked(st: &AppState, path: &str, spec: crate::procs::Spec, p: &Principal, headers: &HeaderMap, input: Value, check: Option<Check<'_>>) -> Out {
     let session = Session {
         user_id: p.user_id.clone(),
         email: p.email.clone(),
@@ -575,11 +618,24 @@ pub(super) async fn run(st: &AppState, path: &str, spec: crate::procs::Spec, p: 
     // `waitsForApproval`: TS queues a change whose permission (or an extra grant its input needs,
     // `alsoHeld`) the role ticks "Needs approval" for, with the token's `approval` row. api-rs
     // knows only the procedure's own permission, so a change from any role with ticks goes to TS.
-    if spec.write && !scope.is_owner && !scope.needs_approval.is_empty() {
+    // A `V1_READS` path is a read by `isReadPath` too, which a tick never holds back.
+    let change = spec.write && super::v1_list::V1_READS.binary_search(&path).is_err();
+    if change && !scope.is_owner && !scope.needs_approval.is_empty() {
         return Out::Fallback("v1 write: the role has approval ticks (TS may queue it for approval)".into());
     }
     let ctx = crate::Ctx { tx: &tx, scope: &scope, session: &session, headers, keys: &st.keys, redis: st.redis.as_ref() };
     let ((out, jobs), undo) = crate::procs::after_rollback::scope(crate::procs::run_with_after_commit(crate::procs::call(&ctx, path, input))).await;
+    if let Some(c) = &check {
+        let why = match &out {
+            Out::Ok(v) => (c.ok)(v),
+            Out::Err(e) => (c.err)(e),
+            Out::Fallback(_) => None,
+        };
+        if let Some(why) = why {
+            drop(tx);
+            return Out::Fallback(why);
+        }
+    }
     let out = match out {
         Out::Ok(v) => match log_call(&tx, scope.member.store_id, p, path, &wanted).await {
             Err(o) => o,
@@ -717,3 +773,4 @@ mod tests {
         assert_eq!(js_slice("a😀b", 2), None);
     }
 }
+
