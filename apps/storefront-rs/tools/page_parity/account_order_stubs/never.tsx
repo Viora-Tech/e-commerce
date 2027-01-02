@@ -27,3 +27,7 @@ export const passkeyRegisterOptionsAction = async () => ({ ok: false })
 export const removeIdentityAction = async () => ({ ok: false })
 export const removePasskeyAction = async () => ({ ok: false })
 export const startRegistration = async () => ({})
+// The "Your data" page's buttons: drawn, nothing posts.
+export const requestDataCopyAction = async () => ({ ok: false })
+export const requestDeletionCodeAction = async () => ({ ok: false })
+export const confirmDeletionAction = async () => undefined

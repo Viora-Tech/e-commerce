@@ -332,6 +332,17 @@ describe('STOREFRONT_RS_PAGES (pages Rust draws for shoppers)', () => {
     expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
   })
 
+  it('names the account "Your data" page for Rust only, by its exact path', () => {
+    const data = rustPageKinds('account-privacy')
+    expect(rustPageKind('/account/privacy')).toBe('account-privacy')
+    expect(isRustPage('/account/privacy', data)).toBe(true)
+    expect(isRustPage('/account/privacy/x', data)).toBe(false)
+    expect(isRustPage('/account/privacy', rustPageKinds('account-profile'))).toBe(false)
+    const page = { ...base, pathname: '/account/privacy', pageKinds: data }
+    expect(wantsRust(page)).toBe(true)
+    expect(wantsRust({ ...page, method: 'POST' })).toBe(false)
+  })
+
   it('names the account Profile page for Rust only, by its exact path', () => {
     const profile = rustPageKinds('account-profile')
     expect(rustPageKind('/account/profile')).toBe('account-profile')

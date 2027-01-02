@@ -95,6 +95,8 @@ const OWN_RUST_PAGES: ReadonlyMap<string, string> = new Map([
   ['/account/points', 'account-points'],
   // The Profile page while it has no Security card (`render/account/profile.rs`).
   ['/account/profile', 'account-profile'],
+  // "Your data": data requests and account deletion (`render/account/privacy.rs`).
+  ['/account/privacy', 'account-privacy'],
   // Stop review emails (`?t=<token>`) and the guest order lookup (signed in: Next's).
   ['/reviews/unsubscribe', 'review-emails'],
   ['/track-order', 'track'],

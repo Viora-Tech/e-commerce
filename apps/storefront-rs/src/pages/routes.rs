@@ -67,6 +67,8 @@ pub enum AccountPage {
     Points,
     /// `/account/profile`: name, mobile and offers (`account::profile`).
     Profile,
+    /// `/account/privacy`: "Your data", data requests and account deletion (`account::privacy`).
+    Data,
 }
 
 impl AccountPage {
@@ -75,6 +77,7 @@ impl AccountPage {
         match path {
             "/account/points" => Some(AccountPage::Points),
             "/account/profile" => Some(AccountPage::Profile),
+            "/account/privacy" => Some(AccountPage::Data),
             _ => None,
         }
     }
@@ -84,6 +87,7 @@ impl AccountPage {
         match self {
             AccountPage::Points => "Points",
             AccountPage::Profile => "Profile",
+            AccountPage::Data => "Your data",
         }
     }
 }
@@ -247,6 +251,7 @@ mod tests {
         assert_eq!(kind_of("/account/points"), Some(Kind::AccountPage(AccountPage::Points)));
         assert_eq!(kind_of("/account/points/"), None);
         assert_eq!(kind_of("/account/profile"), Some(Kind::AccountPage(AccountPage::Profile)));
+        assert_eq!(kind_of("/account/privacy"), Some(Kind::AccountPage(AccountPage::Data)));
         assert_eq!(kind_of("/account/store-credit/"), None);
         assert_eq!(kind_of("/account/orders/2441/"), None);
         assert_eq!(kind_of("/account/orders/0012"), None);

@@ -53,3 +53,9 @@ export const shopperPoints = async (_ctx: unknown, _id: string, limit: number) =
     entries: p.entries.slice(0, limit).map((e) => ({ ...e, createdAt: date(e.createdAt), availableAt: date(e.availableAt) })),
   }
 }
+// The "Your data" page (`customerDataRequests`): the case's requests, newest first.
+export const customerDataRequests = async () =>
+  (globalThis as unknown as { __acct: { requests: Record<string, unknown>[] } }).__acct.requests.map((r) => ({
+    ...r,
+    createdAt: date(r.createdAt),
+  }))

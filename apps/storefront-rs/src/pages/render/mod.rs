@@ -1050,6 +1050,9 @@ async fn render_in(
                 (Ap::Profile, "liquid") => "profile:liquid",
                 (Ap::Profile, "staff") => "profile:staff",
                 (Ap::Profile, _) => "profile:template",
+                (Ap::Data, "liquid") => "privacy:liquid",
+                (Ap::Data, "staff") => "privacy:staff",
+                (Ap::Data, _) => "privacy:template",
             }
         };
         if !blocks_theme {
@@ -1075,6 +1078,10 @@ async fn render_in(
             },
             Ap::Profile => match account::profile::load(tx, shopper.as_ref(), &bits, &theme_settings).await? {
                 Ok((input, style)) => account::profile::main_html(&input, &style).map(|h| (h, Some(account::profile::script()))),
+                Err(why) => Err(why),
+            },
+            Ap::Data => match account::privacy::load(tx, shopper.as_ref(), &bits, &theme_settings).await? {
+                Ok((input, style)) => account::privacy::main_html(&input, &style).map(|h| (h, Some(account::privacy::script()))),
                 Err(why) => Err(why),
             },
         };
