@@ -18,6 +18,7 @@ const WORKER_URL = import.meta.env.VITE_WORKER_URL ?? ''
  * The admin shell: the Next `(admin)/layout.tsx` plus `template.tsx`, in the browser. The
  * route's loader has already read the session, stores and `store.shell`, so this renders at
  * once; the page below fades in on every navigation (keyed by path, like a Next template).
+ * Pages' loading shapes hold still for people who ask for reduced motion.
  */
 export default function AdminLayout() {
   // Hooks
@@ -37,7 +38,7 @@ export default function AdminLayout() {
             <WorkerUrlProvider url={WORKER_URL}>
               <div
                 key={pathname}
-                className={`min-h-full animate-in fade-in-0 slide-in-from-bottom-1 duration-150 ease-out motion-reduce:animate-none ${PAGE_FILL_CHAIN}`}
+                className={`min-h-full animate-in fade-in-0 slide-in-from-bottom-1 duration-150 ease-out motion-reduce:animate-none motion-reduce:[&_[data-slot=skeleton]]:animate-none ${PAGE_FILL_CHAIN}`}
               >
                 <Outlet />
               </div>
