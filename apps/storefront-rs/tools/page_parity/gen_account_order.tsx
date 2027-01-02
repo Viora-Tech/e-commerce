@@ -9,7 +9,7 @@
  * the store's checkout methods (for the payment label), `orderReturnState` (its policy switches,
  * the return window and the returns so far), `orderAftercare` (warranty cover; exchanges stay
  * off) and `shopperOrderActions`. Rust reads the same inputs from the database and must write the
- * same bytes. The parts Rust hands back (balance due, requests, the self-service forms)
+ * same bytes. The parts Rust hands back (balance due, requests, Change address)
  * are throwing stubs here: no case reaches them. Document links come from the
  * case (`links`, through the `getRegistries` stub).
  *
@@ -525,6 +525,26 @@ cases.push({
   name: 'reviews-all-done',
   order: order({ shipment: 'delivered', fulfillmentStatus: 'delivered', lines: [line(1)] }),
   reviews: { items: [{ lineId: 'l1', productId: 'p1', reviewed: 1 }], maxPhotos: 5, knownName: '' },
+})
+
+// "Cancel order" (shop self-service): open, with its button; then already asked for (no button).
+const placed = cases.find((c) => c.name === 'processing-not-delivered')!
+cases.push({
+  ...placed,
+  name: 'cancel-open',
+  selfService: { cancel: { why: 'ok', mode: 'now' }, address: { why: 'off' } },
+})
+cases.push({
+  ...placed,
+  name: 'cancel-requested',
+  selfService: { cancel: { why: 'requested', mode: 'request' }, address: { why: 'requested' } },
+})
+cases.push({
+  ...placed,
+  name: 'cancel-open-returns-off',
+  returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
+  aftercare: null,
+  selfService: { cancel: { why: 'ok', mode: 'request' }, address: { why: 'shipped' } },
 })
 
 const g = globalThis as { __acct?: Case; __links?: { label: string; url: string }[] }

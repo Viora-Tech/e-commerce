@@ -72,7 +72,7 @@ pub(crate) const CK_BUTTON_PRIMARY: &str = "inline-flex h-13 w-full items-center
 const CK_PANEL: &str = "rounded-[calc(var(--ck-radius)*1.2)] bg-ck-bg [--ck-field:var(--ck-canvas)] [box-shadow:var(--ck-section-shadow)]";
 pub(crate) const CK_INPUT: &str = "block w-full rounded-ck border border-ck-line bg-ck-field px-3.5 text-[1rem]! text-ck-ink! outline-none lg:text-[0.9375rem]! transition-[border-color,box-shadow] duration-150 placeholder:text-ck-muted/70 hover:border-ck-muted/50 focus:border-ck-accent-lift focus:[box-shadow:0_0_0_1px_var(--ck-accent-lift)] focus-within:border-ck-accent-lift focus-within:[box-shadow:0_0_0_1px_var(--ck-accent-lift)] disabled:opacity-60 motion-reduce:transition-none aria-invalid:border-ck-danger aria-invalid:focus:[box-shadow:0_0_0_3px_var(--ck-danger-ring)] [&amp;:is(input):read-only]:bg-ck-soft [&amp;:is(input):read-only]:text-ck-muted! h-13";
 pub(crate) const CK_LABEL: &str = "text-[0.8125rem] font-medium text-ck-ink";
-const REQUIRED: &str = "<span aria-hidden=\"true\" class=\"ms-0.5 text-ck-danger\">*</span>";
+pub(crate) const REQUIRED: &str = "<span aria-hidden=\"true\" class=\"ms-0.5 text-ck-danger\">*</span>";
 const SWITCH_TRACK: &str = "<span aria-hidden=\"true\" class=\"flex h-6 w-10 shrink-0 items-center rounded-full bg-ck-soft p-0.5 inset-ring inset-ring-ck-line-strong transition-colors duration-150 ease-out peer-checked:bg-ck-button peer-checked:inset-ring-transparent peer-focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] peer-checked:[&amp;&gt;span]:translate-x-4 peer-checked:[&amp;&gt;span]:bg-ck-button-ink motion-reduce:transition-none\"><span class=\"size-5 rounded-full bg-ck-muted transition-[translate,background-color] duration-150 ease-out motion-reduce:transition-none\"></span></span>";
 
 /// Where the form posts (`ADDRESS_SAVE`, the theme-actions route's plain twin of
@@ -88,7 +88,7 @@ fn state_name(code: &str) -> &str {
 }
 
 /// `CheckoutField` (text input, no error: the server's come back through the script).
-fn field(id: &str, label: &str, value: &str, required: bool, extra: &str, auto: &str, max: Option<u32>) -> String {
+pub(crate) fn field(id: &str, label: &str, value: &str, required: bool, extra: &str, auto: &str, max: Option<u32>) -> String {
     let req_attr = if required { " required=\"\" aria-required=\"true\"" } else { "" };
     let max = max.map(|m| format!(" maxLength=\"{m}\"")).unwrap_or_default();
     format!(

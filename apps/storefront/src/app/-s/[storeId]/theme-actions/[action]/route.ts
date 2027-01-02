@@ -24,6 +24,7 @@ import { addBreakAction, buyBreakNowAction } from '@/lib/quantity-break-actions'
 import { recommendationsResponse } from '@/lib/recommendations-route'
 import { reorderToCart } from '@/lib/reorder'
 import { sameOriginForm } from '@/lib/same-origin-form'
+import { shopperCancelAction } from '@/lib/self-service-actions'
 import { withEvlog } from '@/lib/request-log'
 import { requestedSections, sectionPagePath, validSectionId } from '@/lib/section-rendering'
 import { inStore } from '@/lib/store-context'
@@ -238,6 +239,23 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     const form = await req.formData().catch(() => null)
     if (!form) return Response.json({ ok: false, error: 'generic' })
     return Response.json(await leaveReviewAction(form))
+  }
+  // "Cancel order" on an account order page the Rust storefront draws: React's form calls a
+  // server action (`shopperCancelAction`). The same action for the session's shopper (it checks
+  // every rule again under a lock); its answer as JSON.
+  if (action === 'order-cancel') {
+    if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+    const form = await req.formData().catch(() => null)
+    const raw = form?.get('number')
+    const number = typeof raw === 'string' && /^[1-9]\d{0,8}$/.test(raw) ? Number(raw) : 0
+    if (!form || !number) return Response.json({ ok: false, error: 'Choose an order.' })
+    const text = (k: string) => {
+      const v = form.get(k)
+      return typeof v === 'string' ? v : ''
+    }
+    return Response.json(
+      await shopperCancelAction(number, { reason: text('reason'), note: text('note') }, null),
+    )
   }
   if (action === 'contact') {
     const form = await req.formData().catch(() => null)

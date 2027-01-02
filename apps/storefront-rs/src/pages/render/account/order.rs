@@ -16,7 +16,8 @@
 //! Hands back (`x-plain-skip-reason`) whatever would need React or a write:
 //! - `account-order:signed-out` (Next redirects to sign in), `:not-found`, `:liquid`, `:staff`,
 //!   `:template` (as the Orders page);
-//! - `:self-service`: Cancel / Change address may show (client forms on server actions);
+//! - `:self-service`: Change address may show (the account's address form on a server action);
+//!   Cancel is drawn, its form is `order_cancel.js` posting to `/theme-actions/order-cancel`;
 //! - `:exchange`: exchanges on (the exchange window is not ported yet);
 //! - `:requests`: the order has an exchange or a warranty claim (`RequestsCard`);
 //! - `:reviews-hindi`: the Reviews app offers "Leave a review" in a Hindi market (the sheet's
@@ -136,6 +137,8 @@ struct Block {
     reason: String,
     href: String,
     button: &'static str,
+    /// Cancel opens its form in place (`SelfServiceAction`) instead of a link.
+    action: bool,
 }
 
 fn window_reason(kind: &str, why: &str, closes: Option<DateTime<Utc>>, tz: Tz) -> String {
@@ -174,12 +177,25 @@ fn warranty_reason(open: bool, cancelled: bool, lines: &[Json], tz: Tz) -> Strin
     format!("Warranty ended on {}.", account_date(ends, tz))
 }
 
-/// `orderHelpBlocks` with no self-service blocks (Rust hands those back) and no exchange window.
+/// `orderHelpBlocks` (Change address hands back, and no exchange window): Cancel first while it
+/// can be used or has been asked for (`selfServiceBlocks`), then Return and Warranty.
 fn blocks(input: &Json, tz: Tz) -> Vec<Block> {
     let o = &input["order"];
     let number = n(o, "number");
     let base = format!("/account/orders/{number}");
     let mut out = vec![];
+    let cancel = s(&input["selfService"]["cancel"], "why").unwrap_or("");
+    if cancel == "ok" || cancel == "requested" {
+        out.push(Block {
+            id: "cancel",
+            title: "Cancel order",
+            available: cancel == "ok",
+            reason: if cancel == "ok" { "You can cancel until your order is packed.".into() } else { "You asked to cancel. We will cancel and refund within 1 to 2 days.".into() },
+            href: base.clone(),
+            button: "Cancel order",
+            action: cancel == "ok",
+        });
+    }
     let returns = &input["returns"];
     if returns["policy"]["enabled"] == true {
         let e = &returns["eligibility"];
@@ -192,6 +208,7 @@ fn blocks(input: &Json, tz: Tz) -> Vec<Block> {
                 reason: window_reason("Return", why, instant(&e["closesAt"]), tz),
                 href: format!("{base}/return"),
                 button: "Start return",
+                action: false,
             });
         }
     }
@@ -205,17 +222,23 @@ fn blocks(input: &Json, tz: Tz) -> Vec<Block> {
             reason: warranty_reason(open, s(o, "status") == Some("cancelled"), arr(cover, "lines"), tz),
             href: format!("{base}/warranty"),
             button: "Start claim",
+            action: false,
         });
     }
     out
 }
 
-/// `OrderHelpPanel` (no Cancel or Change address: those hand back).
+/// `OrderHelpPanel` (no Change address: it hands back). Cancel's button opens its form through
+/// `cancel_script`.
 fn help_html(blocks: &[Block]) -> String {
     let other = "<p class=\"text-[0.8125rem] text-ck-muted\">Something else?<!-- --> <a class=\"font-medium text-ck-ink! underline underline-offset-4 outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\" href=\"/help?tab=contact\">Contact us</a></p>";
     let head = format!("<section class=\"{}\" aria-labelledby=\"order-help\"><h2 id=\"order-help\" class=\"{}\">Need help with this order?</h2>", card(), title());
-    let icon_of = |id: &str| if id == "return" { "back" } else { "shield" };
-    if blocks.iter().all(|b| !b.available) {
+    let icon_of = |id: &str| match id {
+        "return" => "back",
+        "cancel" => "trash",
+        _ => "shield",
+    };
+    if blocks.iter().all(|b| !b.available && !b.action) {
         let rows: String = blocks
             .iter()
             .map(|b| format!("<li class=\"flex items-center gap-3 text-[0.875rem] text-ck-muted\">{}<span><span class=\"font-medium text-ck-ink\">{}</span> · <!-- -->{}</span></li>", icon(icon_of(b.id), "size-4 shrink-0"), b.title, esc(&b.reason)))
@@ -225,7 +248,9 @@ fn help_html(blocks: &[Block]) -> String {
     let rows: String = blocks
         .iter()
         .map(|b| {
-            let button = if b.available {
+            let button = if b.action {
+                format!("<button type=\"button\" class=\"{CK_BUTTON_PRIMARY} h-11! w-full\">{}</button>", b.button)
+            } else if b.available {
                 format!("<a class=\"{CK_BUTTON_PRIMARY} h-11! no-underline\" href=\"{}\">{}</a>", esc(&b.href), b.button)
             } else {
                 format!("<button type=\"button\" disabled=\"\" class=\"{CK_BUTTON_SECONDARY} w-full\">{}</button>", b.button)
@@ -505,7 +530,7 @@ fn event_rows(events: &[Json], tz: Tz) -> Result<String, &'static str> {
 /// `TrackingEvents`' "Show all updates" / "Show less" (React state; no React on this page):
 /// swaps the list between the latest five and every scan. None when five or fewer.
 pub fn script(input: &Json) -> Option<String> {
-    let parts: Vec<String> = [tracking_script(input), review_script(input)].into_iter().flatten().collect();
+    let parts: Vec<String> = [tracking_script(input), review_script(input), cancel_script(input)].into_iter().flatten().collect();
     (!parts.is_empty()).then(|| parts.join(";"))
 }
 
@@ -543,6 +568,54 @@ fn review_script(input: &Json) -> Option<String> {
         },
     });
     Some(include_str!("order_review.js").replacen("__DATA__", &super::addresses::js(&data), 1))
+}
+
+/// Cancel's form (`order_cancel.js`) while Cancel can be used: `SelfServiceAction`'s open form,
+/// drawn here and put in place of the button by the script.
+fn cancel_script(input: &Json) -> Option<String> {
+    let cancel = &input["selfService"]["cancel"];
+    if s(cancel, "why") != Some("ok") {
+        return None;
+    }
+    let number = n(&input["order"], "number");
+    let id = format!("cancel-reason-{number}");
+    const LABEL: &str = "Why are you cancelling?";
+    let options: Vec<(&str, &str)> = vec![
+        ("", "Choose a reason"),
+        ("changed_mind", "I changed my mind"),
+        ("ordered_by_mistake", "I ordered by mistake"),
+        ("found_cheaper", "I found it cheaper elsewhere"),
+        ("delivery_too_slow", "Delivery is too slow"),
+        ("wrong_address", "Wrong address or details"),
+        ("other", "Something else"),
+    ];
+    let opts: String = options.iter().map(|(v, t)| format!("<option value=\"{v}\">{t}</option>")).collect();
+    let select = format!(
+        "<div class=\"relative flex min-w-0 flex-col gap-2\"><span id=\"{id}-label\" class=\"{}\">{LABEL}{}</span><select aria-hidden=\"true\" tabindex=\"-1\" name=\"{id}\" class=\"sr-only\">{opts}</select><button id=\"{id}\" type=\"button\" aria-haspopup=\"listbox\" aria-expanded=\"false\" aria-labelledby=\"{id}-label {id}\" class=\"{} h-13 flex cursor-pointer items-center gap-2 text-left\"><span class=\"min-w-0 flex-1 truncate\">Choose a reason</span>{}</button></div>",
+        super::addresses::CK_LABEL,
+        super::addresses::REQUIRED,
+        super::addresses::CK_INPUT,
+        icon("chevron", "size-4 shrink-0 text-ck-muted")
+    );
+    let note = super::addresses::field(&format!("cancel-note-{number}"), "Anything else? (optional)", "", false, "type=\"text\"", "off", Some(500));
+    let words = if s(cancel, "mode") == Some("now") { "Your order will be cancelled straight away." } else { "We will cancel and refund within 1 to 2 days." };
+    let form = format!(
+        "<form class=\"flex flex-col gap-4\">{select}{note}<p class=\"text-[0.8125rem] leading-snug text-ck-muted\">{words}</p><div class=\"contents\" data-err=\"\"></div><div class=\"flex flex-col-reverse gap-3 sm:flex-row sm:items-center\"><button type=\"button\" data-keep=\"\" class=\"{CK_BUTTON_SECONDARY} h-13! w-full sm:w-auto\">Keep my order</button><div class=\"sm:ms-auto sm:min-w-[12rem]\"><button type=\"submit\" class=\"{CK_BUTTON_PRIMARY}\">Yes, cancel my order{}</button></div></div></form>",
+        icon("arrow", "size-4")
+    );
+    let data = json!({
+        "number": number,
+        "id": id,
+        "label": LABEL,
+        "options": options.iter().map(|(v, t)| json!([v, t])).collect::<Vec<_>>(),
+        "form": form,
+        "check": icon("check", "size-4 shrink-0 text-ck-accent-lift"),
+        "spinner": icon("spinner", "size-4 animate-spin motion-reduce:animate-none"),
+        "arrow": icon("arrow", "size-4"),
+        "err": "flex items-start gap-2 text-[0.8125rem] leading-snug text-ck-danger",
+        "generic": "That did not work. Please try again or contact the store.",
+    });
+    Some(include_str!("order_cancel.js").replacen("__DATA__", &super::addresses::js(&data), 1))
 }
 
 /// `ReviewSheet`'s surface: a sheet from the bottom on a phone, a centred dialog from `sm`.
@@ -733,8 +806,8 @@ pub fn hand_back(input: &Json) -> Option<&'static str> {
     if n(o, "balanceDuePaise") > 0 {
         return Some("account-order:balance");
     }
-    let ss = &input["selfService"];
-    if ss.is_object() && (["ok", "requested"].contains(&s(&ss["cancel"], "why").unwrap_or("")) || s(&ss["address"], "why") == Some("ok")) {
+    // Change address opens the account's address form on a server action (not ported yet).
+    if s(&input["selfService"]["address"], "why") == Some("ok") {
         return Some("account-order:self-service");
     }
     let after = &input["aftercare"];
@@ -864,6 +937,61 @@ pub struct StoreBits<'a> {
     pub installed: &'a [String],
     /// The market's language (`x-market-locale`).
     pub locale: Option<&'a str>,
+}
+
+/// `UNFULFILLED_STATUSES`: units still to pack.
+const UNFULFILLED: [&str; 2] = ["unfulfilled", "partially_fulfilled"];
+
+/// `shopperOrderActions` (`order/shopper-self-service.ts`): `selfServiceFacts` read as the
+/// core reads them, then `selfServiceState` with the store's switches.
+async fn self_service_state(tx: &Tx<'_>, id: Uuid, policy: &Policy) -> Result<Json, AnyErr> {
+    let rows = tx
+        .query(
+            "select o.status::text, o.fulfillment_status::text, o.payment_status::text, o.imported_from is not null, \
+             coalesce(o.balance_due_paise, 0) > 0 or coalesce(o.deposit_paise, 0) > 0, a.id is not null and a.country is distinct from 'IN', \
+             exists (select 1 from shipment s where s.order_id = o.id and s.status <> 'cancelled'), \
+             exists (select 1 from order_line l where l.order_id = o.id and l.preorder), \
+             exists (select 1 from fulfillment_order f where f.order_id = o.id and f.held_at is not null and f.hold_code = 'customer_request' and starts_with(f.hold_reason, 'Customer asked to cancel')) \
+             from \"order\" o left join address a on a.id = o.shipping_address_id where o.id = $1",
+            &[&id],
+        )
+        .await?;
+    let Some(r) = rows.first() else { return Ok(Json::Null) };
+    let (status, fulfillment, payment): (String, String, String) = (r.get(0), r.get(1), r.get(2));
+    let (imported, deposit, abroad, booked, preorder_line, requested): (bool, bool, bool, bool, bool, bool) = (r.get(3), r.get(4), r.get(5), r.get(6), r.get(7), r.get(8));
+    let common = if status != "open" || imported {
+        "closed"
+    } else if fulfillment != "unfulfilled" || booked {
+        "shipped"
+    } else if preorder_line || deposit {
+        "preorder"
+    } else {
+        "ok"
+    };
+    // `cancelsWithoutRefund`: worked here, open and nothing packed, no money held.
+    let unshipped = status == "open" && UNFULFILLED.contains(&fulfillment.as_str());
+    let mode = if !imported && unshipped && (payment == "unpaid" || payment == "refunded") { "now" } else { "request" };
+    let cancel = if !policy.self_cancel {
+        "off"
+    } else if common != "ok" {
+        common
+    } else if requested {
+        "requested"
+    } else {
+        "ok"
+    };
+    let address = if !policy.self_address {
+        "off"
+    } else if common != "ok" {
+        common
+    } else if requested {
+        "requested"
+    } else if abroad {
+        "abroad"
+    } else {
+        "ok"
+    };
+    Ok(json!({ "cancel": { "why": cancel, "mode": mode }, "address": { "why": address } }))
 }
 
 /// `orderReviews`: each item of a delivered order the shopper can review, with the stars of the
@@ -1082,13 +1210,8 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
         Ok(p) => p,
         Err(u) => return Ok(Err(u.0)),
     };
-    // Cancel / Change address only ever show on an open order not brought over from elsewhere.
-    if policy.self_cancel || policy.self_address {
-        let open = tx.query("select status = 'open' and imported_from is null from \"order\" where id = $1", &[&id]).await?;
-        if open.first().is_some_and(|r| r.get::<_, bool>(0)) {
-            return Ok(Err("account-order:self-service"));
-        }
-    }
+    // Cancel / Change address (`shopperOrderActions`).
+    let self_service = self_service_state(tx, id, &policy).await?;
     if policy.exchanges {
         return Ok(Err("account-order:exchange"));
     }
@@ -1151,7 +1274,7 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
             Some(c) => json!({ "exchange": null, "cover": { "open": c.open, "lines": c.lines.iter().map(|l| json!({ "endsAt": l.ends_at.map(iso), "covered": l.covered, "claimable": l.claimable })).collect::<Vec<_>>() }, "requests": [] }),
             None => Json::Null,
         },
-        "selfService": null,
+        "selfService": self_service,
         "loyalty": { "account": points_nav },
         "reviews": reviews,
     });
@@ -1292,6 +1415,16 @@ mod tests {
     }
 
     #[test]
+    fn cancel_form_script() {
+        let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
+        let find = |n: &str| cases.iter().find(|c| c["name"] == n).unwrap();
+        let js = script(find("cancel-open")).expect("Cancel can be used");
+        assert!(js.contains("/theme-actions/order-cancel") && js.contains("straight away") && js.contains("cancel-reason-") && !js.contains("__DATA__"));
+        assert!(script(find("cancel-open-returns-off")).unwrap().contains("within 1 to 2 days"));
+        assert_eq!(script(find("cancel-requested")), None);
+    }
+
+    #[test]
     fn review_sheet_script() {
         let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
         let find = |n: &str| cases.iter().find(|c| c["name"] == n).unwrap();
@@ -1314,8 +1447,8 @@ mod tests {
         };
         assert_eq!(hand_back(&base), None);
         assert_eq!(with(&|c| c["order"]["balanceDuePaise"] = json!(5000)), Some("account-order:balance"));
-        assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "ok", "mode": "now"}, "address": {"why": "off"}})), Some("account-order:self-service"));
-        assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "requested", "mode": "now"}, "address": {"why": "off"}})), Some("account-order:self-service"));
+        assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "ok", "mode": "now"}, "address": {"why": "off"}})), None);
+        assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "requested", "mode": "now"}, "address": {"why": "off"}})), None);
         assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "off", "mode": "now"}, "address": {"why": "ok"}})), Some("account-order:self-service"));
         assert_eq!(with(&|c| c["aftercare"]["exchange"] = json!({"why": "ok", "closesAt": null})), Some("account-order:exchange"));
         assert_eq!(with(&|c| c["aftercare"]["requests"] = json!([{}])), Some("account-order:requests"));
