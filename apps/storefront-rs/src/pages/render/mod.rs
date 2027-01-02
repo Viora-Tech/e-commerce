@@ -35,6 +35,7 @@ pub mod broken_links;
 pub mod policy;
 pub mod token_pages;
 pub mod thank_you;
+pub mod checkout_page;
 pub mod product_ld;
 
 use crate::liquid::runtime::ThemeRuntime;

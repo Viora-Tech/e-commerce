@@ -32,6 +32,10 @@
 //! - `POST /rs/actions/checkout/back-plan` and `checkout/start-plan`: the redirects of
 //!   `/checkout/back/<number>` and `/checkout/start`, the same way (back_start.rs, step 9b).
 //!
+//! - `POST /rs/actions/checkout/page-plan` `{path, marketPricing, props}`: the checkout form page
+//!   drawn from the props Next gave it, with Rust's own ways to pay and discount line compared,
+//!   for Next's shadow compare (`STOREFRONT_RS_CHECKOUT_PAGE_SHADOW`, step 10, page_plan.rs).
+//!
 //! See docs/actions-plan.md.
 pub mod back_start;
 pub mod delivery_db;
@@ -40,6 +44,7 @@ pub mod handoff;
 pub mod gst;
 pub mod live;
 pub mod methods;
+pub mod page_plan;
 pub mod pay_settings;
 pub mod pay_actions;
 pub mod place_decision;
@@ -79,6 +84,7 @@ pub(super) async fn route(ctx: &Ctx, method: &str, action: &str, body: &[u8]) ->
         ("POST", "checkout/recover-plan") => recover_plan_route(ctx, body).await,
         ("POST", "checkout/back-plan") => back_plan_route(ctx, body).await,
         ("POST", "checkout/start-plan") => start_plan_route(ctx, body).await,
+        ("POST", "checkout/page-plan") => page_plan::route(ctx, body).await,
         _ => return None,
     })
 }
