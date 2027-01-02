@@ -1,7 +1,7 @@
 //! Queue workers (Table 2 of docs/jobs.md) that `worker-rs run` can take over from apps/worker:
 //! `notifications`, `push`, `mobile-push`, `inbox-whatsapp-send`, `pixels-order`, `pixels-send`,
 //! `channel-sync`, `back-in-stock`, `store-export` (jobs/store_export) and the AI queues
-//! `ai-bulk-write`, `inbox-ai-reply`, `purchase-documents` (ai.rs). The switch is the one the marketing and automation queues
+//! `ai-bulk-write`, `inbox-ai-reply`, `purchase-documents` (ai.rs), `app-events` and `app-jobs` (app_events.rs). The switch is the one the marketing and automation queues
 //! use: the name on `RUST_WORKER_JOBS` (both workers) makes the TS Worker start unstarted
 //! (`autorun: false`) and Rust consume the queue with the same concurrency and per-store limits.
 //! Schedulers (channel sync's 6 h / 24 h sweeps) stay where TS puts them.
@@ -11,6 +11,7 @@
 //! `{ data, attemptsMade?, attempts? }`) runs jobs in turn for the parity harness.
 
 pub mod ai;
+pub mod app_events;
 pub mod channel_sync;
 pub mod inbox_whatsapp;
 pub mod mobile_push;
@@ -27,7 +28,7 @@ use serde_json::{json, Value as Json};
 use std::sync::Arc;
 
 pub const NOTIFICATIONS_QUEUE: &str = "{notifications}-send";
-pub const APP_EVENTS_QUEUE: &str = "{apps}-events";
+pub use app_events::{APP_EVENTS_QUEUE, APP_JOBS_QUEUE};
 pub const PUSH_QUEUE: &str = "{push}-send";
 pub const MOBILE_PUSH_QUEUE: &str = "{push}-mobile";
 pub const INBOX_WHATSAPP_QUEUE: &str = "{inbox}-whatsapp-send";
@@ -37,7 +38,7 @@ pub const CHANNEL_SYNC_QUEUE: &str = "{channels}-sync";
 pub const BACK_IN_STOCK_QUEUE: &str = "{back-in-stock}-restock";
 
 /// The `RUST_WORKER_JOBS` names of these queues.
-pub const NAMES: [&str; 12] = [
+pub const NAMES: [&str; 14] = [
     "notifications",
     "push",
     "mobile-push",
@@ -50,6 +51,8 @@ pub const NAMES: [&str; 12] = [
     "ai-bulk-write",
     "inbox-ai-reply",
     "purchase-documents",
+    "app-events",
+    "app-jobs",
 ];
 
 /// What a run needs from the BullMQ job besides its data.
@@ -160,6 +163,8 @@ pub async fn run_job(ctx: &Ctx, render: &Arc<Renderer>, queue: &str, data: &Json
         ai::AI_BULK_QUEUE => ai::bulk_write(render, data).await.map_err(fail),
         ai::INBOX_AI_QUEUE => ai::inbox_reply(ctx, render, data, attempt).await.map_err(fail),
         ai::PURCHASE_DOCUMENT_QUEUE => ai::purchase_document(render, data).await.map_err(fail),
+        APP_EVENTS_QUEUE => app_events::run_event(render, data).await,
+        APP_JOBS_QUEUE => app_events::run_job(render, data, attempt).await,
         other => Err(JobError::Fail(format!("worker-rs has no queue worker for {other}"))),
     }
 }
@@ -197,6 +202,9 @@ pub fn workers() -> Vec<(&'static str, &'static str, WorkerOpts)> {
         (ai::AI_BULK_QUEUE, "ai-bulk-write", WorkerOpts { lock_duration: 120_000, ..fair("aiBulkWrite", (2, 1)) }),
         (ai::INBOX_AI_QUEUE, "inbox-ai-reply", fair("inboxAi", (6, 2))),
         (ai::PURCHASE_DOCUMENT_QUEUE, "purchase-documents", WorkerOpts { lock_duration: 180_000, ..fair("purchaseDocuments", (2, 1)) }),
+        // The app queues; their `failed` listeners are added in `allowed` (they need the render step).
+        (APP_EVENTS_QUEUE, "app-events", fair("appEvents", (3, 2))),
+        (APP_JOBS_QUEUE, "app-jobs", fair("appJobs", (4, 2))),
     ]
 }
 
@@ -211,6 +219,10 @@ pub fn allowed(ctx: Arc<Ctx>, render: Arc<Renderer>, allow: &std::collections::H
         if name == "push" && !push::vapid_set() {
             eprintln!("worker-rs: push is on RUST_WORKER_JOBS but VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY are not set; not started");
             continue;
+        }
+        let mut opts = opts;
+        if queue == APP_EVENTS_QUEUE || queue == APP_JOBS_QUEUE {
+            opts.on_failed = Some(app_events::on_failed(render.clone(), queue));
         }
         out.push((queue, opts, processor(ctx.clone(), render.clone(), queue)));
     }

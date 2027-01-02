@@ -29,6 +29,7 @@ import {
   QUEUE_LIMITS,
   Worker,
 } from '@commerce/queue'
+import { rustWorkerJobs } from './sweeps'
 
 type AppOpts = {
   settingsSecret: string
@@ -127,7 +128,13 @@ export function createAppEventWorker(connection: IORedis, db: Db, opts: AppOpts)
     fairProcessor(connection, APP_EVENTS_QUEUE, { perStore }, async (job) =>
       dispatchAppEvent(deps, job.data),
     ),
-    { connection, concurrency, ...KEEP_FINISHED },
+    {
+      connection,
+      concurrency,
+      ...KEEP_FINISHED,
+      // worker-rs takes the queue over when RUST_WORKER_JOBS names `app-events`.
+      autorun: !rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('app-events'),
+    },
   )
   // A hook that threw on every retry shows as the app's problem on the Installed apps list.
   worker.on('failed', (job, error) => {
@@ -189,7 +196,13 @@ export function createAppJobWorker(connection: IORedis, db: Db, opts: AppOpts) {
         throw error
       }
     }),
-    { connection, concurrency, ...KEEP_FINISHED },
+    {
+      connection,
+      concurrency,
+      ...KEEP_FINISHED,
+      // worker-rs takes the queue over when RUST_WORKER_JOBS names `app-jobs`.
+      autorun: !rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('app-jobs'),
+    },
   )
   worker.on('failed', (job, error) => {
     if (!job?.data || !isFinalJobFailure(job, error)) return
