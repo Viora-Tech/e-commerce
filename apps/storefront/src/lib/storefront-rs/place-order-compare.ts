@@ -4,7 +4,9 @@
  * (`POST /rs/actions/checkout/place-decision`, apps/storefront-rs/src/actions/checkout/
  * place_decision.rs), as log rows / WHY: placing orders moves to Rust only after the two agree on
  * real Pay presses, refusals included; rows carry money figures, codes and ways to pay only, never
- * a name, phone, email, address or note (owner rule). No Next imports, so it is unit tested.
+ * a name, phone, email, address or note (owner rule). The gateway start (what TS asked the gateway
+ * when it started the payment) is compared as masked views (gateway-start-view.ts). No Next
+ * imports, so it is unit tested.
  */
 import {
   CheckoutRuleViolation,
@@ -13,6 +15,7 @@ import {
   DuplicateCheckout,
   TotalWentUp,
 } from '@commerce/core'
+import { compareViews, type View } from './gateway-start-view'
 
 /** Why a refusal's message reads as it does: the code, the rule / kind / reason, the amount. */
 export type Refusal = { code: string; sub: string | null; amountPaise: number | null }
@@ -36,7 +39,14 @@ export type RsDecision =
       money: Money
       paymentMethod: string
       draft: { holdMinutes: number; reuse: boolean } | null
-      gateway: { provider: string | null; amountPaise: number; offline: boolean } | null
+      gateway: {
+        provider: string | null
+        amountPaise: number
+        offline: boolean
+        /** What the start would send: the core request and the gateway's call, as views. */
+        start?: View | null
+        params?: View | null
+      } | null
     }
   | { outcome: 'refused'; refusal: Refusal }
   | { outcome: 'replay'; orderId: string; draft: boolean; startsGateway: boolean }
@@ -49,7 +59,13 @@ export type TsDecision =
       paymentMethod: string
       /** An open checkout draft written again (`resumedDraft`). */
       reuse: boolean
-      gateway: { provider: string; amountPaise: number } | null
+      gateway: {
+        provider: string
+        amountPaise: number
+        /** What TS's start sent, as views; unset when it could not be read back. */
+        start?: View | null
+        params?: View | null
+      } | null
     }
   | { outcome: 'refused'; refusal: Refusal }
   | { outcome: 'replay'; orderId: string }
@@ -132,6 +148,16 @@ export function compareDecision(ts: TsDecision, rs: RsDecision): DecisionDiff[] 
     check('draft.reuse', String(ts.reuse), String(rs.draft?.reuse === true))
     check('gateway.provider', ts.gateway?.provider ?? 'none', rs.gateway?.provider ?? 'none')
     check('gateway.amountPaise', num(ts.gateway?.amountPaise), num(rs.gateway?.amountPaise))
+    // The gateway start, leaf by leaf, when both sides have it and agree on the gateway (another
+    // gateway's call is already the provider row above).
+    if (
+      ts.gateway?.start &&
+      rs.gateway?.start &&
+      ts.gateway.provider === (rs.gateway.provider ?? 'none')
+    ) {
+      diffs.push(...compareViews('start', ts.gateway.start, rs.gateway.start))
+      diffs.push(...compareViews('params', ts.gateway.params ?? null, rs.gateway.params ?? null))
+    }
   }
   return diffs
 }

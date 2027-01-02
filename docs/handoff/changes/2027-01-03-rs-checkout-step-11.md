@@ -133,3 +133,93 @@ Known differences that are expected:
   place test orders, a COD over the limit, a refused code, a double tap, and an unpaid draft tried
   again. Read the rows daily. After one clean week on dev, do one on live. Only then does
   `STOREFRONT_RS_PLACE=1` get the owner's yes.
+
+## Step 11b: the gateway start compared too (same switch, off)
+
+Branch `agent-step11b` (from `origin/dev` 3859ad2a3). Same switch
+`STOREFRONT_RS_PLACE_ORDER_SHADOW`, still off everywhere; no environment variable changed, no
+migration. Rust still calls no gateway, reads no key and writes nothing.
+
+### What it adds
+
+**Rust** (`apps/storefront-rs/src/actions/checkout/gateway_start.rs`, wired in
+`place_decision.rs`). For `order` / `draft`, the decision's `gateway` now also carries:
+- `start`: the core request TS hands every adapter (`CreatePaymentInput`): provider, amount,
+  currency, market charge, `ref` (order or draft), the attempt key's shape (`uuid:2`), which contact
+  fields are given, the delivery address's fields as given or not, billing, the store origin, the
+  lines (sorted), the store name, the routed methods and manual capture.
+- `params`: what the covered gateway's own create call would carry:
+  - Razorpay `orders.create`: amount, currency, receipt shape (`order-#-2`, `draft-D#`),
+    `payment_capture`, the notes (keys, shapes, the basket line).
+  - Cashfree `POST /orders`: order id shape (`o#_hex8_1`), rupees, which `customer_details` keys
+    are sent, `payment_methods`, tags, order note, the idempotency header.
+  - Snapmint `POST /api/pub/carts`: order id shape, order value, products, the two return URLs,
+    which name parts, mobile, email and IP are sent, billing = shipping.
+  - Velocity `POST /merchant/api/orders`: order id shape, rupees, line items with the "Shipping
+    and other charges" gap line or the discount, which customer fields are sent.
+  - Decentro `POST /v3/payments/upi/link`: reference id shape, rupees, purpose, expiry.
+  - A request the adapter would refuse answers `{error}` with the adapter's fixed text (no
+    10-digit mobile, no IP, no address, under ₹5, …).
+  - Cash on delivery, bank transfer and the QR-only ways have no gateway call (`params: null`).
+
+It reads, on the same read-only snapshot: the store's name and payment settings
+(`methodsForGateway` without `supports`, `captureModeFor`), the primary domain plus
+`STOREFRONT_URL` (`storefrontOriginFor`), the variants' SKUs, the cart's tracking IP, and for a
+draft written again its newest attempt number. Next now sends `shopperIp` in the ask.
+
+**Core** (`packages/core/src/payments/attempts.ts`). `claimAttempt`'s request building moved
+into an exported read-only `paymentRequestFor(ctx, attempt, options)`. `claimAttempt` calls it,
+then writes the market charge as before. The behaviour is the same, only the order of two
+statements inside the claim transaction changed (the charge is written after the request is
+built; nothing reads it in between).
+
+**Adapters.** `buildCashfreeOrder(input, notifyUrl)` is Cashfree's create-order body and headers,
+moved out of `createPayment` unchanged; the 68 Cashfree tests pass. Razorpay's index now exports
+`buildReceipt` and `buildOrderNotes` (they already existed).
+
+**Next** (`gateway-start-view.ts`, used by `place-order-shadow.ts` and `place-order-compare.ts`).
+After TS has started the payment, in `after()`, the shadow rebuilds the request read only from the
+attempt TS recorded (`paymentRequestFor`, in its own transaction; a failure only leaves the start
+out). It then runs each covered adapter's own pure builder on it (`buildReceipt`,
+`buildOrderNotes`, `buildCashfreeOrder`, `buildSnapmintCart`, `buildVelocityOrder`,
+`decentroReferenceId`) and turns the result into the same view. The compare flattens both views and
+logs one row per differing leaf: `place-order:start.<path>` or `place-order:params.<path>`, with
+`ts=… rs=…`. This only happens when both sides have a start and name the same gateway.
+
+### Privacy
+
+- Name, phone, email, IP and every address field are only `*` (given) or `null`, in both views.
+- `flattenView` masks those leaves again before any row is written, even if a view forgot to.
+- Order ids, order and draft numbers and attempt keys are shapes.
+- Nothing from a gateway's saved settings is read or compared: keys, merchant id, consumer URN,
+  notify URL, display name, EMI type. Those parts of a call are left out on both sides.
+- An adapter error that is not one of the fixed refusals is logged by its name only.
+
+### Expected differences
+
+- `start.storefrontOrigin` and Snapmint's return URLs differ when the Rust server's
+  `STOREFRONT_URL` differs from Next's.
+- `params.notes.basket` (Razorpay): the line order as TS reads the order lines back. Lines in the
+  other views are sorted.
+- A draft that is paid before `after()` reads it back now has an order number: `ref`, the receipt
+  and the ids show the order shape.
+- Snapmint in local development: TS uses `127.0.0.1` for a missing IP, Rust does not.
+- Not compared: the browser side of a start (Razorpay/Cashfree Checkout options, prefill,
+  display blocks), because it depends on saved settings. Gateway fallbacks are not compared
+  either, because each is its own attempt row.
+
+### Tests
+
+- Rust: 12 new unit tests with fakes, no DB and no network.
+  - `gateway_start.rs`: one per gateway, plus the JavaScript number and UTF-16 clip rules,
+    mobiles and IPs, routing and capture read without keys, and offline ways.
+  - `place_decision.rs`: the decision carries the start, masked.
+  - Every gateway's view is checked against one shared fixture
+    (`gateway_start_fixture.json`); Next's test checks its own views against the same file.
+  - `cargo test checkout::`: 94 passed. Full crate: see the report.
+- TS, run in the `wt-tsc` copy:
+  - `gateway-start-view.test.ts` (new, 6 tests) and `place-order-compare.test.ts`: 14 passed.
+  - `payments-cashfree`: 68 passed.
+  - `tsc --noEmit` on the storefront is clean, and Biome is clean on the eight files.
+- Not run: the DB-backed core tests (`payments/attempts.test.ts`, `order/place-order.test.ts`),
+  which need the test database. The refactor keeps the same queries and writes.

@@ -301,7 +301,7 @@ impl Settings {
         [order, rest].concat()
     }
     /// `methodsForGateway`.
-    fn methods_for_gateway(&self, gateway: &str, supports: &dyn Fn(&str) -> Option<&'static [&'static str]>) -> Option<Vec<&'static str>> {
+    pub(crate) fn methods_for_gateway(&self, gateway: &str, supports: &dyn Fn(&str) -> Option<&'static [&'static str]>) -> Option<Vec<&'static str>> {
         let saved_methods = matches!(self.j.get("methods"), Some(J::Arr(a)) if !a.is_empty());
         if self.routing().is_none() && !saved_methods {
             return None;

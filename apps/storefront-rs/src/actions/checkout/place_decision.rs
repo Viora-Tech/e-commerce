@@ -16,11 +16,19 @@
 //! - `replay`: the cart was already converted (a double submit): TS gives the same order back
 //!   (`lockCartOrReplay`), and starts its gateway only when the attempt is still `created`.
 //!
+//! With `order` / `draft`, `gateway.start` and `gateway.params` are what TS would ask the gateway
+//! when it starts the payment (gateway_start.rs): the common request and the gateway's own create
+//! call, as masked views (no name, phone, email, IP, address or key; ids and numbers as shapes).
+//!
 //! Handed back (501 + `x-rs-fallback`): everything place_plan.rs hands back, and the cart's
 //! order waiting to be written again with another way to pay (`orderAwaitingAnotherMethod`,
 //! which TS rewrites in place).
 use super::super::db::WTx;
 use super::back_start::{unpaid_checkout_attempt, Checkout, Pay};
+use super::gateway_start::{self, Addr, Line, Start};
+use super::handoff::{primary_store_hostname, storefront_origin};
+use super::methods::Settings;
+use super::pay_settings::parse_payment_settings;
 use super::place_plan::{self, Plan};
 use crate::AnyErr;
 use serde_json::{json, Value};
@@ -223,6 +231,96 @@ async fn earlier_order(tx: &WTx<'_>, cart: Uuid) -> Result<Option<Earlier>, AnyE
     Ok(Some(Earlier { id, order, pays }))
 }
 
+/// `decide`'s answer with what the gateway start would send (`gateway.start`, `gateway.params`).
+pub fn with_start(mut decision: Value, start: Option<&Start>) -> Value {
+    if let (Some(s), Some(g)) = (start, decision.get_mut("gateway").and_then(Value::as_object_mut)) {
+        g.insert("start".into(), gateway_start::start_view(s));
+        g.insert("params".into(), gateway_start::params_view(s).unwrap_or(Value::Null));
+    }
+    decision
+}
+
+/// The delivery address the order will point at (`upsertCheckoutCustomer`: the checkout's name and
+/// address; the country is India, as place_plan.rs hands back any other).
+pub fn checkout_addr(checkout: Option<&Value>) -> Option<Addr> {
+    let co = checkout.filter(|c| c.is_object())?;
+    let a = co.get("address").filter(|a| a.is_object())?;
+    let text = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_string();
+    Some(Addr {
+        name: text(co, "name"),
+        line1: text(a, "line1"),
+        line2: a.get("line2").and_then(Value::as_str).map(String::from),
+        city: text(a, "city"),
+        state: text(a, "stateCode"),
+        postal: text(a, "pincode"),
+        country: "IN".into(),
+    })
+}
+
+/// The facts `paymentRequestFor` would build the start from, once the planned order is written.
+/// None when the plan records no payment attempt.
+async fn start_facts(tx: &WTx<'_>, input: &Value, plan: &Value) -> Result<Option<Start>, AnyErr> {
+    let Some(attempt) = plan.get("attempt").filter(|a| a.is_object()) else { return Ok(None) };
+    let provider = text_of(attempt.get("provider")).unwrap_or_default();
+    let order = plan.get("order").cloned().unwrap_or(Value::Null);
+    // `createPaymentAttempt`: the next number after the order's newest gateway attempt.
+    let reuse = plan.get("draft").and_then(|d| d.get("reuseId")).and_then(Value::as_str).and_then(|u| Uuid::parse_str(u).ok());
+    let before: i32 = match reuse {
+        Some(id) => {
+            let split: Vec<&str> = SPLIT_TENDER.to_vec();
+            tx.query("select coalesce(max(attempt), 0)::int4 from payment where order_id = $1 and provider <> all($2)", &[&id, &split]).await?[0].get(0)
+        }
+        None => 0,
+    };
+    // `shopperIp ?? order.tracking.ip` (the order keeps the cart's tracking).
+    let ip = match input.get("shopperIp").and_then(Value::as_str) {
+        Some(ip) => Some(ip.to_string()),
+        None => match input.get("cartId").and_then(Value::as_str).and_then(|c| Uuid::parse_str(c).ok()) {
+            Some(cart) => tx.query("select tracking->>'ip' from cart where id = $1", &[&cart]).await?.first().and_then(|r| r.get::<_, Option<String>>(0)),
+            None => None,
+        },
+    };
+    let planned: Vec<&Value> = plan.get("lines").and_then(Value::as_array).map(|a| a.iter().collect()).unwrap_or_default();
+    let ids: Vec<Uuid> = planned.iter().filter_map(|l| l.get("variantId").and_then(Value::as_str).and_then(|v| Uuid::parse_str(v).ok())).collect();
+    let skus: Vec<(Uuid, Option<String>)> = tx.query("select id, sku from variant where id = any($1)", &[&ids]).await?.iter().map(|r| (r.get(0), r.get(1))).collect();
+    let lines = planned
+        .iter()
+        .map(|l| {
+            let id = l.get("variantId").and_then(Value::as_str).and_then(|v| Uuid::parse_str(v).ok());
+            Line {
+                title: text_of(l.get("title")).unwrap_or_default(),
+                variant_title: text_of(l.get("variantTitle")),
+                quantity: l.get("quantity").and_then(Value::as_i64).unwrap_or(0),
+                unit: l.get("unitPricePaise").and_then(Value::as_i64).unwrap_or(0),
+                sku: skus.iter().find(|(v, _)| Some(*v) == id).and_then(|(_, s)| s.clone()),
+            }
+        })
+        .collect();
+    let st = tx.query("select name, payments from store where id = $1", &[&tx.store]).await?;
+    let name: Option<String> = st.first().and_then(|r| r.get(0));
+    let payments: Option<Value> = st.first().and_then(|r| r.get(1));
+    let settings = Settings { j: parse_payment_settings(payments.as_ref()) };
+    let (merchant_name, methods, capture_manual) = gateway_start::gateway_options(&provider, name.as_deref(), &settings);
+    // `storefrontOriginFor(…, process.env.STOREFRONT_URL ?? 'http://localhost:3100')`.
+    let fallback = std::env::var("STOREFRONT_URL").unwrap_or_else(|_| "http://localhost:3100".into());
+    let origin = storefront_origin(primary_store_hostname(tx).await?.as_deref(), &fallback).ok();
+    Ok(Some(Start {
+        provider,
+        amount: attempt.get("amountPaise").and_then(Value::as_i64).unwrap_or(0),
+        draft: order.get("status").and_then(Value::as_str) == Some("draft"),
+        attempt: i64::from(before) + 1,
+        email: text_of(order.get("email")),
+        phone: text_of(order.get("phone")),
+        ip,
+        ship: checkout_addr(input.get("checkout")),
+        lines,
+        origin,
+        merchant_name,
+        methods,
+        capture_manual,
+    }))
+}
+
 /// The decision for this placeOrder input, on the caller's read-only snapshot.
 pub async fn place_decision(tx: &WTx<'_>, input: &Value) -> Result<Plan, AnyErr> {
     let Some(cart) = input.get("cartId").and_then(Value::as_str).and_then(|c| Uuid::parse_str(c).ok()) else {
@@ -235,7 +333,10 @@ pub async fn place_decision(tx: &WTx<'_>, input: &Value) -> Result<Plan, AnyErr>
         });
     }
     Ok(match place_plan::place_plan(tx, input).await? {
-        Plan::Answer(v) => Plan::Answer(decide(&v)),
+        Plan::Answer(v) => {
+            let start = if v.get("refused").is_some_and(|r| !r.is_null()) { None } else { start_facts(tx, input, &v).await? };
+            Plan::Answer(with_start(decide(&v), start.as_ref()))
+        }
         Plan::Fallback(why) => Plan::Fallback(why),
     })
 }
@@ -369,6 +470,51 @@ mod tests {
         assert_eq!(d["gateway"]["offline"], true);
         let d = decide(&plan("razorpay", "draft", [1, 0, 0, 0, 1], [0.0; 4], json!({ "holdMinutes": 30, "reuseId": "0190" })));
         assert_eq!(d["draft"]["reuse"], true);
+    }
+
+    #[test]
+    fn the_decision_carries_the_gateway_start_masked() {
+        let checkout = json!({
+            "name": "Asha Verma", "email": "a@b.in", "phone": "9876543210",
+            "address": { "line1": "12 MG Road", "city": "Pune", "stateCode": "MH", "pincode": "411001", "countryCode": "IN" },
+        });
+        let ship = checkout_addr(Some(&checkout)).unwrap();
+        assert_eq!((ship.name.as_str(), ship.line2.as_deref(), ship.country.as_str()), ("Asha Verma", None, "IN"));
+        assert!(checkout_addr(Some(&json!({ "name": "x" }))).is_none(), "no address, no delivery address");
+        assert!(checkout_addr(None).is_none());
+        let start = Start {
+            provider: "razorpay".into(),
+            amount: 94_100,
+            draft: true,
+            attempt: 1,
+            email: Some("a@b.in".into()),
+            phone: Some("9876543210".into()),
+            ip: Some("203.0.113.9".into()),
+            ship: Some(ship),
+            lines: vec![Line { title: "Kunai".into(), variant_title: None, quantity: 1, unit: 94_100, sku: Some("K1".into()) }],
+            origin: Some("https://shop.example.in".into()),
+            merchant_name: Some("Waimers".into()),
+            methods: None,
+            capture_manual: false,
+        };
+        let d = with_start(decide(&plan("razorpay", "draft", [100_000, 10_000, 5_000, -900, 94_100], [0.0; 4], json!({ "holdMinutes": 30, "reuseId": null }))), Some(&start));
+        assert_eq!(d["gateway"]["provider"], "razorpay");
+        assert_eq!(d["gateway"]["start"]["ref"], "draft");
+        assert_eq!(d["gateway"]["start"]["amountPaise"], 94_100);
+        assert_eq!(d["gateway"]["params"]["receipt"], "draft-D#");
+        let text = d.to_string();
+        for private in ["a@b.in", "9876543210", "Asha", "MG Road", "Pune", "411001", "203.0.113"] {
+            assert!(!text.contains(private), "{private} in {text}");
+        }
+        // Cash on delivery: the common request, no gateway call.
+        let mut cod = start.clone();
+        cod.provider = "cod".into();
+        let d = with_start(decide(&plan("cod", "open", [1, 0, 0, 0, 1], [0.0; 4], Value::Null)), Some(&cod));
+        assert_eq!(d["gateway"]["params"], Value::Null);
+        assert_eq!(d["gateway"]["start"]["provider"], "cod");
+        // A refusal has no gateway to add to.
+        let r = with_start(decide(&json!({ "refused": { "code": "OUT_OF_STOCK", "detail": {} } })), Some(&start));
+        assert!(r.get("gateway").is_none());
     }
 
     #[test]

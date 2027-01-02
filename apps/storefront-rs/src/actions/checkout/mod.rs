@@ -40,6 +40,7 @@
 pub mod back_start;
 pub mod delivery_db;
 pub mod discount_view;
+pub mod gateway_start;
 pub mod handoff;
 pub mod gst;
 pub mod live;
