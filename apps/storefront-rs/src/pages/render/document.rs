@@ -246,10 +246,26 @@ fn decode_consent(raw: Option<&str>) -> Option<(bool, bool, u64)> {
 
 /// `liquidThemeLogoUrl`: the header's logo setting, else the theme settings'.
 fn liquid_logo(header: &[Json], bundle: &ThemeBundle) -> Option<String> {
-    static LOGO: OnceLock<Regex> = OnceLock::new();
     static VARIANT: OnceLock<Regex> = OnceLock::new();
-    let logo = LOGO.get_or_init(|| Regex::new(r"(?i)logo").unwrap());
     let variant = VARIANT.get_or_init(|| Regex::new(r"(?i)transparent|inverse|invert|mobile|sticky|footer|white|light|dark|alt|secondary").unwrap());
+    let found = theme_logos(header, bundle);
+    found.iter().find(|(id, _)| !variant.is_match(id)).or(found.first()).map(|(_, u)| u.clone())
+}
+
+/// `liquidThemeLogoUrl` and `liquidThemeDarkLogoUrl` (theme-import/logo.ts) together: the
+/// imported theme's header logo and its logo for dark backgrounds (`withThemeLogo`).
+pub(crate) fn liquid_logo_pair(header: &[Json], bundle: &ThemeBundle) -> (Option<String>, Option<String>) {
+    static DARK: OnceLock<Regex> = OnceLock::new();
+    let dark = DARK.get_or_init(|| Regex::new(r"(?i)dark").unwrap());
+    let found = theme_logos(header, bundle);
+    (liquid_logo(header, bundle), found.iter().find(|(id, _)| dark.is_match(id)).map(|(_, u)| u.clone()))
+}
+
+/// `themeLogos`: every logo image setting with a usable url, header sections first (in order),
+/// then the theme settings.
+fn theme_logos(header: &[Json], bundle: &ThemeBundle) -> Vec<(String, String)> {
+    static LOGO: OnceLock<Regex> = OnceLock::new();
+    let logo = LOGO.get_or_init(|| Regex::new(r"(?i)logo").unwrap());
     let url_of = |v: Option<&Json>| -> Option<String> {
         let raw = match v? {
             Json::String(s) => s.clone(),
@@ -303,7 +319,7 @@ fn liquid_logo(header: &[Json], bundle: &ThemeBundle) -> Option<String> {
             }
         }
     }
-    found.iter().find(|(id, _)| !variant.is_match(id)).or(found.first()).map(|(_, u)| u.clone())
+    found
 }
 
 /// `new URL(url, origin).href` for the addresses we see (absolute, protocol-relative, rooted).

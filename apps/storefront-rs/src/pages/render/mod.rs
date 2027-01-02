@@ -1037,6 +1037,15 @@ async fn render_in(
     } else {
         None
     };
+    // `withThemeLogo`'s fallback for the checkout pages: the imported theme's own header logo
+    // (its header template's raw content, hidden sections too, as `loadTemplate` gives it).
+    let theme_logos = if matches!(kind, Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_)) {
+        let header = template_row(tx, theme_id, "header", "").await?;
+        let items = header.as_ref().and_then(|h| h.get("content")).and_then(Json::as_array).cloned().unwrap_or_default();
+        document::liquid_logo_pair(&items, &bundle)
+    } else {
+        (None, None)
+    };
     // The order confirmation page (`thank_you::`): a settled order the viewer may see, or why
     // Next draws it (`thank-you:*`).
     let thank_you_view = if let Kind::ThankYou(number) = &kind {
@@ -1052,7 +1061,7 @@ async fn render_in(
             cart_preview: cookie(req.headers, "wc_cart_preview").is_some_and(|v| !v.is_empty()),
             shopper: shopper.as_ref().map(|c| c.id),
         };
-        let bits = thank_you::load::Store { name: &store.name, phone: store.phone.as_deref(), preferences: &store.prefs, theme: &theme_settings, installed: &store.apps };
+        let bits = thank_you::load::Store { name: &store.name, phone: store.phone.as_deref(), preferences: &store.prefs, theme: &theme_settings, installed: &store.apps, theme_logos: &theme_logos };
         match thank_you::load::load(tx, secret, *number, &ask, &bits).await? {
             Ok(v) => {
                 discovery_out.clone_from(&v.discovery);
@@ -1074,7 +1083,7 @@ async fn render_in(
         if cookie(req.headers, "wc_staff_as") == Some("1") {
             return Ok(Err(link.reason("staff")));
         }
-        let bits = thank_you::load::Store { name: &store.name, phone: store.phone.as_deref(), preferences: &store.prefs, theme: &theme_settings, installed: &store.apps };
+        let bits = thank_you::load::Store { name: &store.name, phone: store.phone.as_deref(), preferences: &store.prefs, theme: &theme_settings, installed: &store.apps, theme_logos: &theme_logos };
         match thank_you::invoice::load(tx, secret, link, token, &bits).await? {
             Ok(thank_you::invoice::View::Redirect(to)) => {
                 return Ok(Ok(Response::builder()

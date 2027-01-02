@@ -22,7 +22,8 @@
 //! - `:returns-list`: the order has a return (`ReturnsCard`'s list with its timeline);
 //! - `:reviews`: the Reviews app may offer "Leave a review" under the items (a client sheet);
 //! - `:balance`: a deposit pre-order with its balance owed (`BalanceDue`, a token and a form);
-//! - `:order-links`: an installed app may add a document (signed links Rust does not mint);
+//! - `:order-links`: Affiliates' "Share and earn" invite is on, or the GST invoices app says
+//!   `storefrontLink: false` (its signed downloads are drawn here otherwise);
 //! - `:tracking-more`: more than five courier scans (React's "Show all updates" toggle);
 //! - `:methods`: the checkout methods could not be read without a write or a call;
 //! - `:returns-policy`, `:date`, `:time-zone`, `:gst`, `:estimate`, `:branding`,
@@ -544,6 +545,26 @@ pub fn hand_back(input: &Json) -> Option<&'static str> {
 }
 
 /// The page inside the layout's `<main>`.
+/// The "Documents" card: links installed apps add (the GST invoices app's signed downloads).
+fn documents_html(input: &Json) -> String {
+    let links = input.get("links").and_then(Json::as_array).map(Vec::as_slice).unwrap_or(&[]);
+    if links.is_empty() {
+        return String::new();
+    }
+    let rows: String = links
+        .iter()
+        .map(|l| {
+            format!(
+                "<li><a href=\"{}\" class=\"{CK_BUTTON_SECONDARY} w-full\">{}{}</a></li>",
+                esc(l.get("url").and_then(Json::as_str).unwrap_or("")),
+                icon("download", "size-4"),
+                esc(l.get("label").and_then(Json::as_str).unwrap_or(""))
+            )
+        })
+        .collect();
+    format!("<section class=\"{}\" aria-labelledby=\"order-documents\"><h2 id=\"order-documents\" class=\"{}\">Documents</h2><ul class=\"flex flex-col gap-2\">{rows}</ul></section>", card(), title())
+}
+
 pub fn main_html(input: &Json, style: &str) -> Result<String, &'static str> {
     if let Some(why) = hand_back(input) {
         return Err(why);
@@ -610,7 +631,7 @@ pub fn main_html(input: &Json, style: &str) -> Result<String, &'static str> {
         "<div class=\"flex flex-col gap-4 sm:gap-6\"><div class=\"flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between {CK_LIFT}\"><div class=\"flex flex-col gap-1.5\"><a class=\"{ACCOUNT_LINK} -my-2 self-start text-ck-muted!\" href=\"/account\">{}All orders</a><div class=\"flex flex-wrap items-center gap-x-3 gap-y-1.5\"><h1 class=\"{HEADING} {ACCOUNT_TITLE_CLASS}\">Order #{number}</h1>{state_pill}{pay_pill}</div><p class=\"text-[0.875rem] text-ck-muted\">Placed on {}</p></div>{buy_again}</div>{reorder_none}{notice}<div class=\"grid items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]\"><div class=\"flex flex-col gap-4 sm:gap-6\">{left}</div><div class=\"flex flex-col gap-4 sm:gap-6\">{}</div></div></div>",
         icon("back", "size-3.5"),
         account_date(placed, tz),
-        address_html(input)
+        format!("{}{}", address_html(input), documents_html(input))
     );
     let me = &input["me"];
     let email = s(me, "email").or(s(me, "phone")).unwrap_or("");
@@ -792,18 +813,14 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
         return Ok(Err("account-order:reviews"));
     }
     // Links installed apps add (`getRegistries().orderLinks`), as the thank-you page checks them.
-    if store.installed.iter().any(|a| a == "affiliates") {
+    if store.installed.iter().any(|a| a == "affiliates") && super::super::thank_you::load::affiliate_invites_on(tx).await? {
         return Ok(Err("account-order:order-links"));
     }
+    let mut links: Vec<Json> = vec![];
     if store.installed.iter().any(|a| a == "gst-invoices") {
-        let docs = tx
-            .query(
-                "select exists (select 1 from invoice where order_id = $1 and kind in ('tax_invoice', 'credit_note') and status = 'issued' and (source <> 'external' or pdf_status <> 'none'))",
-                &[&id],
-            )
-            .await?;
-        if docs.first().is_some_and(|r| r.get::<_, bool>(0)) {
-            return Ok(Err("account-order:order-links"));
+        match super::super::thank_you::load::gst_links(tx, secret, id).await? {
+            Some(l) => links = l,
+            None => return Ok(Err("account-order:order-links")),
         }
     }
     let returns_raw: Option<Json> = tx.query("select returns from store where id = $1", &[&tx.store]).await?.first().and_then(|r| r.get(0));
@@ -867,6 +884,7 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
         }
     }
     let input = json!({
+        "links": links,
         "query": q,
         "me": { "id": me.id.to_string(), "email": me.email, "name": me.name, "phone": me.phone },
         "timeZone": tz_name,
