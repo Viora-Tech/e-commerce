@@ -109,6 +109,7 @@ vi.mock('@/lib/quantity-break-actions', () => ({}))
 vi.mock('@/lib/recommendations-route', () => ({}))
 vi.mock('@/lib/section-rendering', () => ({}))
 vi.mock('@/lib/storefront-rs/cart', () => ({}))
+vi.mock('@/lib/storefront-rs/theme', () => ({}))
 
 const { POST, GET } = await import('./route')
 const { signOutAction } = await import('@/lib/account-actions')

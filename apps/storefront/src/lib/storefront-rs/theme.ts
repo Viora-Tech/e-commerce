@@ -1,0 +1,49 @@
+import 'server-only'
+import { settingsSecret } from '@commerce/config'
+import { headers } from 'next/headers'
+import { nudgeOutbox } from '../outbox'
+import { askRustAction } from './action'
+import { rustEnv } from './state'
+
+/**
+ * An imported theme's plain form posts that are not cart actions (`theme/contact`,
+ * `theme/newsletter`), done by the Rust server (`apps/storefront-rs/src/actions/theme_forms.rs`:
+ * the same checks, rate limits, rows, outbox events and 303 back with `form_posted`) while
+ * `STOREFRONT_RS_ACTIONS` names `theme`. When Rust wrote an outbox row it says so with
+ * `x-rs-outbox: 1`; the relay is nudged here, as `submitContact` / `subscribeAction` do, and the
+ * header is not passed on. Null: Next does it (Rust off, unreachable, slow or handing it back).
+ */
+export type RustThemeAction = 'theme/contact' | 'theme/newsletter'
+
+export async function themeActionFromRust(
+  req: Request,
+  action: RustThemeAction,
+): Promise<Response | null> {
+  const { url, timeoutMs, actions } = rustEnv()
+  if (!url || !actions.has('theme')) return null
+  const h = await headers()
+  // Read a copy: when Rust hands it back, Next's own route reads the original body.
+  const body = await req.clone().arrayBuffer()
+  const storeId = h.get('x-store-id') ?? ''
+  const result = await askRustAction({
+    url,
+    timeoutMs,
+    secret: settingsSecret(),
+    storeId,
+    host: h.get('host') ?? '',
+    action,
+    method: 'POST',
+    body,
+    headers: h,
+  })
+  const res = result.response
+  if (!res) {
+    if (result.reason) console.info(`[rust] ${action} to Next: ${result.reason}`)
+    return null
+  }
+  if (res.headers.get('x-rs-outbox') === '1') {
+    res.headers.delete('x-rs-outbox')
+    await nudgeOutbox(storeId)
+  }
+  return res
+}

@@ -47,6 +47,7 @@ import { withEvlog } from '@/lib/request-log'
 import { requestedSections, sectionPagePath, validSectionId } from '@/lib/section-rendering'
 import { inStore } from '@/lib/store-context'
 import { cartActionFromRust, cartAddFromRust } from '@/lib/storefront-rs/cart'
+import { themeActionFromRust } from '@/lib/storefront-rs/theme'
 
 type Params = { params: Promise<{ storeId: string; action: string }> }
 
@@ -233,6 +234,9 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     return Response.json({ ok: true })
   }
   if (action === 'newsletter') {
+    // `STOREFRONT_RS_ACTIONS=theme`: the Rust server does it; null means Next does it here.
+    const rust = await themeActionFromRust(req, 'theme/newsletter')
+    if (rust) return rust
     const form = await req.formData().catch(() => null)
     const email = form?.get('contact[email]') ?? form?.get('email')
     const data = new FormData()
@@ -402,6 +406,9 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     }
   }
   if (action === 'contact') {
+    // `STOREFRONT_RS_ACTIONS=theme`: the Rust server does it; null means Next does it here.
+    const rust = await themeActionFromRust(req, 'theme/contact')
+    if (rust) return rust
     const form = await req.formData().catch(() => null)
     if (!form) return backTo(req, 'contact_error')
     const referer = req.headers.get('referer')

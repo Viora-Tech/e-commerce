@@ -16,6 +16,8 @@
 //! - `POST /rs/actions/theme/delivery`: `estimateDeliveryAction` (delivery_estimate.rs).
 //! - `POST /rs/actions/forms/<slug>/submit`: a built form's post (`submitCustomForm`, forms.rs).
 //! - `GET  /rs/actions/theme/cart-drawer`: `cartUpsellDrawerAction`'s drawer data (drawer/).
+//! - `POST /rs/actions/theme/contact`, `theme/newsletter`: a theme's contact and signup forms
+//!   (theme_forms.rs).
 //!
 //! Adds read `wc_attr` / `wc_ref` / `wc_vid` and Buy it now / checkout-session carts (visitor.rs).
 //! Anything that needs a piece of Next not ported here answers `501` with
@@ -38,6 +40,7 @@ pub mod forms;
 pub mod preorder;
 pub mod redis;
 pub mod segments;
+pub mod theme_forms;
 pub mod tier;
 pub mod visitor;
 pub mod webhooks;
@@ -270,6 +273,10 @@ async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<
         ("POST", "theme/delivery") => delivery_estimate::estimate(ctx, body).await,
         // The Cart drawer & upsells app's drawer data (Next's `theme-actions/cart-drawer`).
         ("GET", "theme/cart-drawer") => drawer::drawer(ctx).await,
+        // An imported theme's contact and newsletter forms (Next's `theme-actions/contact`,
+        // `theme-actions/newsletter`, theme_forms.rs).
+        ("POST", "theme/contact") => theme_forms::contact(ctx, body).await,
+        ("POST", "theme/newsletter") => theme_forms::newsletter(ctx, body).await,
         // The account pages' plain forms (Next's `theme-actions/address-*`, account.rs).
         ("POST", "account/address-save" | "account/address-delete" | "account/address-default") => {
             account::address(ctx, &action["account/".len()..], body).await

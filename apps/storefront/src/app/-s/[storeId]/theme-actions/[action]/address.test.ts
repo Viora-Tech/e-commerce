@@ -115,6 +115,7 @@ vi.mock('@/lib/quantity-break-actions', () => ({}))
 vi.mock('@/lib/recommendations-route', () => ({}))
 vi.mock('@/lib/section-rendering', () => ({}))
 vi.mock('@/lib/storefront-rs/cart', () => ({}))
+vi.mock('@/lib/storefront-rs/theme', () => ({}))
 vi.mock('@/lib/storefront-rs/account', () => ({
   accountActionFromRust: async () => state.rust,
 }))
