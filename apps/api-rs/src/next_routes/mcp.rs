@@ -637,7 +637,8 @@ fn js_space(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
 }
 
-fn entry(path: &str) -> Option<&'static Value> {
+/// The catalogue row for a procedure path (`mcp.json`), if MCP lists it.
+pub(super) fn entry(path: &str) -> Option<&'static Value> {
     static BY: std::sync::OnceLock<std::collections::HashMap<String, usize>> = std::sync::OnceLock::new();
     let cat = data()["catalogue"].as_array()?;
     let by = BY.get_or_init(|| cat.iter().enumerate().map(|(i, e)| (e["path"].as_str().unwrap_or_default().to_string(), i)).collect());

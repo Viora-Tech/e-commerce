@@ -352,6 +352,49 @@ pub(super) async fn authenticate(st: &AppState, token: &str, ip: Option<&str>, n
             return Err("v1: expired token (TS notes it and answers)".into());
         }
     }
+    let Some(p) = principal_of(&tx, store_id, grant_id, &g).await? else { return Ok(None) };
+    let last_used: Option<DateTime<Utc>> = g.get("last_used_at");
+    if last_used.is_none_or(|t| now.timestamp_millis() - t.timestamp_millis() > TOUCH_EVERY_MS) {
+        let last_ip: Option<String> = g.get("last_ip");
+        let masked = mask_ip(ip).or(last_ip);
+        tx.execute("update api_grant set last_used_at = $1, last_ip = $2 where id = $3", &[&now, &masked, &grant_id]).await.map_err(db)?;
+    }
+    tx.commit().await.map_err(db)?;
+    Ok(Some(p))
+}
+
+/// `principalForGrant` (core api-access): a grant still in force, by id (an MCP download link
+/// carries the grant, not the token). Revoked, or lapsed (a token's access expiry, an OAuth
+/// grant's refresh expiry): None. Nothing is written (no touch, unlike `authenticate`).
+pub(super) async fn principal_for_grant(st: &AppState, store_id: uuid::Uuid, grant_id: uuid::Uuid, now: DateTime<Utc>) -> Result<Option<Principal>, String> {
+    let db = |e: tokio_postgres::Error| format!("grant db: {e}");
+    let mut client = st.pool.get().await.map_err(|e| format!("grant pool: {e}"))?;
+    let tx = client.transaction().await.map_err(db)?;
+    tx.query("select set_config('app.store_id', $1, true)", &[&store_id.to_string()]).await.map_err(db)?;
+    let Some(g) = tx
+        .query_opt("select kind, name, user_id, scopes, access_expires_at, refresh_expires_at, revoked_at from api_grant where id = $1", &[&grant_id])
+        .await
+        .map_err(db)?
+    else {
+        return Ok(None);
+    };
+    if g.get::<_, Option<DateTime<Utc>>>("revoked_at").is_some() {
+        return Ok(None);
+    }
+    let kind: String = g.get("kind");
+    let lapsed: Option<DateTime<Utc>> = if kind == "token" { g.get("access_expires_at") } else { g.get("refresh_expires_at") };
+    if lapsed.is_some_and(|t| t.timestamp_millis() <= now.timestamp_millis()) {
+        return Ok(None);
+    }
+    let p = principal_of(&tx, store_id, grant_id, &g).await?;
+    tx.commit().await.map_err(db)?;
+    Ok(p)
+}
+
+/// `principalOf`: the grant's member (still on the team), their role ∩ the grant's areas. Reads
+/// `kind`, `name`, `user_id` and `scopes` of the grant row `g`.
+async fn principal_of(tx: &deadpool_postgres::Transaction<'_>, store_id: uuid::Uuid, grant_id: uuid::Uuid, g: &tokio_postgres::Row) -> Result<Option<Principal>, String> {
+    let db = |e: tokio_postgres::Error| format!("v1 db: {e}");
     let user_id: String = g.get("user_id");
     // `principalOf`: `memberAccess`, the user, the store's organization.
     let Some(role) = tx
@@ -390,13 +433,6 @@ pub(super) async fn authenticate(st: &AppState, token: &str, ip: Option<&str>, n
         return Err("v1: grant scopes are null (TS throws)".into());
     };
     let permissions: Vec<String> = allowed.iter().filter(|p| held.iter().any(|h| h == *p)).map(|p| p.to_string()).collect();
-    let last_used: Option<DateTime<Utc>> = g.get("last_used_at");
-    if last_used.is_none_or(|t| now.timestamp_millis() - t.timestamp_millis() > TOUCH_EVERY_MS) {
-        let last_ip: Option<String> = g.get("last_ip");
-        let masked = mask_ip(ip).or(last_ip);
-        tx.execute("update api_grant set last_used_at = $1, last_ip = $2 where id = $3", &[&now, &masked, &grant_id]).await.map_err(db)?;
-    }
-    tx.commit().await.map_err(db)?;
     Ok(Some(Principal {
         grant_id,
         name: g.get("name"),

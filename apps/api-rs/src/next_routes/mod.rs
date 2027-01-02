@@ -16,7 +16,8 @@
 //!
 //!
 //! The sensitive routes have their own switch each (exactly `1` turns it on; `API_RS_ROUTES=all`
-//! does not): `RS_ADMIN_OAUTH` (`admin_oauth.rs`: `/api/oauth/register`, `/token`, `/revoke`).
+//! does not): `RS_ADMIN_OAUTH` (`admin_oauth.rs`: `/api/oauth/register`, `/token`, `/revoke`),
+//! `RS_ADMIN_MCP_DOWNLOAD` (`mcp_download.rs`: `GET /api/mcp/{store}/download`).
 //!
 //! A group that is off, and any request Rust cannot answer exactly like TS, gets the usual
 //! hand-back (`501`, `x-api-rs: fallback`): the admin-spa server (`apps/admin-spa/scripts/serve.ts`)
@@ -27,6 +28,7 @@ pub mod channels;
 pub mod github;
 pub mod label;
 pub mod mcp;
+pub mod mcp_download;
 pub mod meta_deletion;
 pub mod oauth;
 pub mod uploads;
