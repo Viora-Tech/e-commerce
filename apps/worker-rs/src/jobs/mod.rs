@@ -47,6 +47,8 @@ pub mod order_push;
 pub mod loyalty;
 pub mod store_export;
 pub mod review_summaries;
+pub mod edge_purge;
+pub mod storefront_warmup;
 
 /// `siteConfig.brand.name` (packages/config/src/site.ts).
 pub const BRAND_NAME: &str = "Koomerce";
@@ -89,6 +91,57 @@ pub fn queue_jobs() -> Vec<&'static str> {
     // pixels-send, channel-sync, back-in-stock, store-export.
     v.extend(queue_workers::NAMES);
     v
+}
+
+/// Listeners inside the worker process, not BullMQ jobs (apps/worker/src/index.ts starts them
+/// next to the webhook server): listed in `RUST_WORKER_JOBS` like the rest, and the TS worker then
+/// does not start its own. Both listen on `storefront_cache` over one shared connection here.
+pub fn listener_jobs() -> Vec<&'static str> {
+    vec!["edge-purge", "storefront-warmup"]
+}
+
+fn env_var(k: &str) -> Option<String> {
+    std::env::var(k).ok().filter(|v| !v.is_empty())
+}
+
+/// Starts the listed listeners (`listener_jobs`) with the same conditions as TS: edge purge only
+/// with `CLOUDFLARE_CACHE_PURGE_TOKEN` and `CLOUDFLARE_ZONE_ID`, the warm-up only with
+/// `NODE_ENV=production`. Listens on `DATABASE_URL_DIRECT`, else `DATABASE_URL`. Returns the names
+/// started.
+pub fn start_listeners(ctx: &Ctx, allow: &HashSet<String>) -> anyhow::Result<Vec<&'static str>> {
+    type Handler = Box<dyn Fn(&crate::store_changes::Event) + Send + Sync>;
+    let mut handlers: Vec<Handler> = vec![];
+    let mut started = vec![];
+    if allow.contains("edge-purge") {
+        match edge_purge::config_from(env_var("CLOUDFLARE_CACHE_PURGE_TOKEN").as_deref(), env_var("CLOUDFLARE_ZONE_ID").as_deref()) {
+            Some(config) => {
+                let state = Arc::new(Mutex::new(edge_purge::State::default()));
+                let send = edge_purge::http_send()?;
+                tokio::spawn(edge_purge::run_ticks(ctx.pool.clone(), state.clone(), config.clone(), send.clone()));
+                handlers.push(Box::new(edge_purge::listener(state, config, send)));
+                started.push("edge-purge");
+            }
+            None => eprintln!("worker-rs: edge-purge listed but CLOUDFLARE_CACHE_PURGE_TOKEN / CLOUDFLARE_ZONE_ID unset; off (as in TS)"),
+        }
+    }
+    if allow.contains("storefront-warmup") {
+        if env_var("NODE_ENV").as_deref() == Some("production") {
+            handlers.push(Box::new(storefront_warmup::listener(ctx.pool.clone(), storefront_warmup::http_fetch()?)));
+            started.push("storefront-warmup");
+        } else {
+            eprintln!("worker-rs: storefront-warmup listed but NODE_ENV is not production; off (as in TS)");
+        }
+    }
+    if !handlers.is_empty() {
+        let url = env_var("DATABASE_URL_DIRECT").or_else(|| env_var("DATABASE_URL")).unwrap_or_else(|| "postgres://app:app@localhost:5432/commerce".into());
+        let cfg: tokio_postgres::Config = url.parse()?;
+        tokio::spawn(crate::store_changes::run(cfg, move |ev| {
+            for h in &handlers {
+                h(&ev);
+            }
+        }));
+    }
+    Ok(started)
 }
 
 pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
@@ -143,7 +196,7 @@ pub async fn run(ctx: &Ctx, name: &str) -> anyhow::Result<Json> {
 
 /// `RUST_WORKER_JOBS` as a set; names this build cannot run are dropped with a warning.
 pub fn allow_list(raw: Option<&str>) -> HashSet<String> {
-    let known: HashSet<&str> = names().into_iter().chain(queue_jobs()).collect();
+    let known: HashSet<&str> = names().into_iter().chain(queue_jobs()).chain(listener_jobs()).collect();
     raw.unwrap_or("")
         .split(',')
         .map(str::trim)
@@ -210,5 +263,8 @@ mod tests {
         assert!(allow_list(None).is_empty());
         // fx-rates is a sweep in TS (apps/worker/src/index.ts sweepList): listing it must keep it.
         assert!(allow_list(Some("fx-rates")).contains("fx-rates"));
+        // The two listeners (edge purge, storefront warm-up) are listed the same way.
+        let l = allow_list(Some("edge-purge,storefront-warmup"));
+        assert!(l.contains("edge-purge") && l.contains("storefront-warmup"));
     }
 }
