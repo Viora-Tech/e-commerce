@@ -20,7 +20,8 @@
 //!   (theme_forms.rs).
 //! - `POST /rs/actions/theme/notify`: Back in stock's Notify me (`notifyMeAction`, notify.rs).
 //! - `POST /rs/actions/theme/unsubscribe`, `theme/resubscribe`, `theme/track-order`: the
-//!   unsubscribe page's buttons and the track-order form (theme_links.rs).
+//!   unsubscribe page's buttons and the track-order form (theme_links.rs); `theme/cod-answer`
+//!   the COD confirm page's confirm button (cancel is Next's).
 //!
 //! Adds read `wc_attr` / `wc_ref` / `wc_vid` and Buy it now / checkout-session carts (visitor.rs).
 //! Anything that needs a piece of Next not ported here answers `501` with
@@ -292,6 +293,7 @@ async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<
         ("POST", "theme/unsubscribe") => theme_links::subscription(ctx, body, true).await,
         ("POST", "theme/resubscribe") => theme_links::subscription(ctx, body, false).await,
         ("POST", "theme/track-order") => theme_links::track_order(ctx, body).await,
+        ("POST", "theme/cod-answer") => theme_links::cod_answer(ctx, body).await,
         // The account pages' plain forms (Next's `theme-actions/address-*`, account.rs).
         ("POST", "account/address-save" | "account/address-delete" | "account/address-default") => {
             account::address(ctx, &action["account/".len()..], body).await

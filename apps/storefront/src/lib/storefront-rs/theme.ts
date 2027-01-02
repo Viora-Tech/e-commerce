@@ -13,7 +13,8 @@ import { rustEnv } from './state'
  * same JSON as `notifyMeAction`) and the stop-review-emails button (`theme/review-stop`, as
  * `stopReviewEmails`), the unsubscribe page's buttons (`theme/unsubscribe`, `theme/resubscribe`,
  * as `changeSubscription`) and the track-order form (`theme/track-order`, as `findTrackedOrder`
- * + `rememberOrderPage`: the `wc_ov` cookie comes back from Rust); for these the caller checks
+ * + `rememberOrderPage`: the `wc_ov` cookie comes back from Rust) and the COD confirm button
+ * (`theme/cod-answer`, as `answerCod`; a cancel is handed back); for these the caller checks
  * the same origin first. All while
  * `STOREFRONT_RS_ACTIONS` names `theme`. When Rust wrote an outbox row it says so with
  * `x-rs-outbox: 1`; the relay is nudged here, as `submitContact` / `subscribeAction` do, and the
@@ -27,6 +28,7 @@ export type RustThemeAction =
   | 'theme/unsubscribe'
   | 'theme/resubscribe'
   | 'theme/track-order'
+  | 'theme/cod-answer'
 
 export async function themeActionFromRust(
   req: Request,

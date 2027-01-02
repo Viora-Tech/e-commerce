@@ -17,6 +17,12 @@
 //!   `thankYouPath`), then `rememberOrderPage` (`lib/order-view-cookie.ts`): the token goes into
 //!   the `wc_ov` cookie scoped to that order page, and the browser goes to the page without it.
 //!
+//! - `POST theme/cod-answer` with `answer=confirm`: the COD confirm page's confirm button
+//!   (`answerCod` → `answerCodConfirmation`): `cod-answer:ip` 10 per 10 minutes per IP, the
+//!   order locked, `cod_verification = 'confirmed'`, the `cod-unconfirmed` tag dropped, the
+//!   order note; 303 to `/cod/<token>?done=<status|reason>`. `answer=cancel` is Next's (it
+//!   cancels the order: stock, payments, messages).
+//!
 //! Hands back (`501` + `x-rs-fallback`) before anything is counted or written when it cannot be
 //! sure to act like Next: a body `formData()` reads differently, a cut inside a surrogate pair,
 //! a customer id Postgres would refuse (Next answers 500), typed contact text outside ASCII,
@@ -146,6 +152,111 @@ pub(super) async fn subscription(ctx: &Ctx, body: &[u8], unsubscribe: bool) -> R
         })?;
     }
     Ok(go(&ctx.headers, &format!("/unsubscribe/{}", encode_uri_component(&token))))
+}
+
+// ---------- COD answer ----------
+
+/// `COD_ANSWER_RULE` (`token-page-answers.ts`).
+const COD_LIMIT: i64 = 10;
+const COD_WINDOW_MS: i64 = 10 * 60_000;
+/// `COD_RTO_TAGS.unconfirmed` (`cod-rto/settings.ts`).
+const COD_UNCONFIRMED_TAG: &str = "cod-unconfirmed";
+
+/// What `answerCodConfirmation` answers for a confirm: `done=` of the page.
+#[derive(Debug, PartialEq)]
+enum CodDone {
+    Confirmed,
+    Cancelled,
+    Invalid,
+}
+
+/// `POST theme/cod-answer`: the confirm button of the COD confirm page (`answerCod` in
+/// `token-page-answers.ts` → `answerCodConfirmation` in `packages/core/src/cod-rto/confirm.ts`).
+/// Cancel cancels the order (`cancelOrder`: stock, payments, messages): Next's, handed back before
+/// the rate limit is counted.
+pub(super) async fn cod_answer(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let form = match read_form(ctx, body) {
+        Ok(f) => f,
+        Err(why) => return Ok(fallback(why)),
+    };
+    let (token, answer) = match (field(&form, "token"), field(&form, "answer")) {
+        (Ok(t), Ok(a)) => (t, a),
+        _ => return Ok(fallback("theme:surrogate")),
+    };
+    if answer != "confirm" && answer != "cancel" {
+        return Ok(Response::builder()
+            .status(StatusCode::UNPROCESSABLE_ENTITY)
+            .header(header::CONTENT_TYPE, "text/plain;charset=UTF-8")
+            .body(Body::from("Choose confirm or cancel"))?);
+    }
+    if answer == "cancel" {
+        return Ok(fallback("theme:cod-cancel"));
+    }
+    if ctx.st.secret.is_empty() {
+        return Ok(fallback("theme:secret"));
+    }
+    // `verifiedOrderId`: pure, so checked before the count; an id Postgres would refuse is Next's.
+    let order_id = crate::pages::render::token_pages::verify_order_token("cod-confirm", &token, &ctx.st.secret, now_ms() as f64);
+    let order_id = match order_id {
+        None => None,
+        Some(id) if crate::actions::visitor::is_uuid_text(&id) => Some(uuid::Uuid::parse_str(&id)?),
+        Some(_) => return Ok(fallback("theme:cod-order-id")),
+    };
+    let page = format!("/cod/{}", encode_uri_component(&token));
+    let ip = ratelimit::client_ip(Some(&ctx.headers));
+    match ratelimit::hit(format!("ratelimit:cod-answer:ip:{ip}"), COD_LIMIT, COD_WINDOW_MS).await {
+        Err(_) => return Ok(fallback("theme:redis")),
+        Ok(v) if !v.ok => return Ok(go(&ctx.headers, &page)),
+        Ok(_) => {}
+    }
+    let done = match order_id {
+        None => CodDone::Invalid,
+        Some(id) => {
+            let at = iso(now_ms());
+            let c = ctx.st.pool.get().await?;
+            write_tx!(&c, ctx.store, ctx.catalog, |tx| async {
+                let rows = tx
+                    .query(r#"select payment_method, cod_verification, status, tags from "order" where id = $1 for update"#, &[&id])
+                    .await?;
+                let Some(r) = rows.first() else { return Ok::<_, AnyErr>(CodDone::Invalid) };
+                let (method, verification, status, tags): (Option<String>, Option<String>, String, Vec<String>) = (r.get(0), r.get(1), r.get(2), r.get(3));
+                if method.as_deref() != Some("cod") {
+                    return Ok(CodDone::Invalid);
+                }
+                match verification.as_deref() {
+                    Some("confirmed") => return Ok(CodDone::Confirmed),
+                    Some("cancelled") => return Ok(CodDone::Cancelled),
+                    _ => {}
+                }
+                if status == "cancelled" {
+                    return Ok(CodDone::Cancelled);
+                }
+                let tags: Vec<String> = tags.into_iter().filter(|t| t != COD_UNCONFIRMED_TAG).collect();
+                tx.execute(
+                    r#"update "order" set cod_verification = 'confirmed', cod_verified_at = $2::text::timestamptz, tags = $3 where id = $1"#,
+                    &[&id, &at, &tags],
+                )
+                .await?;
+                let sql = format!("insert into order_note (id, store_id, order_id, body, author) values ({}, $1, $2, $3, null)", super::NEW_ID);
+                tx.execute(&sql, &[&tx.store, &id, &"The customer confirmed this cash on delivery order from the link."]).await?;
+                Ok(CodDone::Confirmed)
+            })?
+        }
+    };
+    let word = match done {
+        CodDone::Confirmed => "confirmed",
+        CodDone::Cancelled => "cancelled",
+        CodDone::Invalid => "invalid",
+    };
+    let res = go(&ctx.headers, &format!("{page}?done={word}"));
+    // `if (result.ok && result.status === 'cancelled') await nudgeOutbox(storeId)`: an order
+    // already cancelled is answered `cancelled` too, and TS nudges then as well.
+    Ok(if done == CodDone::Cancelled { with_outbox(res) } else { res })
+}
+
+fn with_outbox(mut res: Response) -> Response {
+    res.headers_mut().insert("x-rs-outbox", HeaderValue::from_static("1"));
+    res
 }
 
 // ---------- track order ----------

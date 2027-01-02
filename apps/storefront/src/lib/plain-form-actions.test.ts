@@ -325,20 +325,21 @@ describe('the Rust server (STOREFRONT_RS_ACTIONS=theme)', () => {
     ['resubscribe', 'theme/resubscribe'],
     ['track-order', 'theme/track-order'],
     ['review-stop', 'theme/review-stop'],
+    ['cod-answer', 'theme/cod-answer'],
   ])('%s takes its answer when it gives one, and Next does nothing', async (action, name) => {
     m.rust.mockResolvedValueOnce(new Response(null, { status: 303, headers: { location: '/x' } }))
-    const r = await post(action, { token: 'good', number: '1', contact: 'a@b.co' })
+    const r = await post(action, { token: 'good', number: '1', contact: 'a@b.co', answer: 'confirm' })
     expect(m.rust).toHaveBeenCalledWith(expect.any(Request), name)
     expect(location(r)).toBe('/x')
     expect(m.unsubscribe).not.toHaveBeenCalled()
     expect(m.resubscribe).not.toHaveBeenCalled()
     expect(m.optOut).not.toHaveBeenCalled()
+    expect(m.codAnswer).not.toHaveBeenCalled()
     expect(m.limited).not.toHaveBeenCalled()
   })
 
   it('is never asked for a post from another site, nor for the actions it does not do', async () => {
     await post('unsubscribe', { token: 'good' }, 'https://evil.example')
-    await post('cod-answer', { token: 'good', answer: 'confirm' })
     await post('newsletter-confirm', { token: 'good' })
     expect(m.rust).not.toHaveBeenCalled()
   })

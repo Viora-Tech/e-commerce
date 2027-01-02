@@ -47,6 +47,8 @@ const RUST_PLAIN: Record<string, RustThemeAction | undefined> = {
   unsubscribe: 'theme/unsubscribe',
   resubscribe: 'theme/resubscribe',
   'track-order': 'theme/track-order',
+  // Confirm only; Rust hands a cancel back (it cancels the order).
+  'cod-answer': 'theme/cod-answer',
 }
 
 /** Tokens are short signed strings; anything longer is not one of ours. */
@@ -71,8 +73,9 @@ export async function plainFormAction(req: Request, action: string): Promise<Res
   if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
   // `STOREFRONT_RS_ACTIONS=theme`: the Rust server stops review emails (`storefront-rs`
   // `actions/theme_forms.rs`, the same as `stopReviewEmails`); null means Next does it here.
-  // Likewise the unsubscribe page's buttons and the track-order form (`actions/theme_links.rs`,
-  // the same as `changeSubscription` and `findTrackedOrder` + `rememberOrderPage`).
+  // Likewise the unsubscribe page's buttons, the track-order form and the COD confirm button
+  // (`actions/theme_links.rs`, the same as `changeSubscription`, `findTrackedOrder` +
+  // `rememberOrderPage` and `answerCod`).
   const rustName = RUST_PLAIN[action]
   if (rustName) {
     const rust = await themeActionFromRust(req, rustName)
