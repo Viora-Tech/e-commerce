@@ -440,6 +440,31 @@ describe('ShiprocketProvider tracking', () => {
     expect(t.events[2]?.description).toBe('SHIPMENT DELIVERED')
   })
 
+  it('marks an RTO Delivered parcel as a return, not delivered', async () => {
+    const t = await track({
+      tracking_data: {
+        track_status: 1,
+        shipment_track: [{ current_status: 'RTO Delivered' }],
+        shipment_track_activities: [
+          {
+            date: '2027-01-01 10:00:00',
+            status: '000-T-DL',
+            activity: 'RTO DELIVERED',
+            'sr-status-label': 'RTO DELIVERED',
+          },
+          {
+            date: '2026-12-31 10:00:00',
+            status: 'UD',
+            activity: 'Consignee unavailable',
+            'sr-status-label': 'UNDELIVERED',
+          },
+        ],
+      },
+    })
+    expect(t.status).toBe('rto')
+    expect(t.events.map((e) => e.status)).toEqual(['in_transit', 'rto'])
+  })
+
   it('still reads the AWB-keyed shape of the bulk endpoint', async () => {
     const keyed = await track({
       SR999: {
@@ -715,6 +740,23 @@ describe('mapShiprocketStatus', () => {
     expect(mapShiprocketStatus('Picked Up')).toBe('picked_up')
     expect(mapShiprocketStatus('Shipped')).toBe('in_transit')
     expect(mapShiprocketStatus('Canceled')).toBe('cancelled')
+  })
+
+  it('reads returns and failed attempts before delivered', () => {
+    expect(mapShiprocketStatus('RTO Delivered')).toBe('rto')
+    expect(mapShiprocketStatus('RTO DELIVERED')).toBe('rto')
+    expect(mapShiprocketStatus('RTO INITIATED')).toBe('rto')
+    expect(mapShiprocketStatus('RTO In Transit')).toBe('rto')
+    expect(mapShiprocketStatus('rto_ofd')).toBe('rto')
+    expect(mapShiprocketStatus('Returned')).toBe('rto')
+    // A failed attempt (NDR) is still on its way, as RapidShyp and Shipway map it.
+    expect(mapShiprocketStatus('UNDELIVERED')).toBe('in_transit')
+    expect(mapShiprocketStatus('Undelivered')).toBe('in_transit')
+    expect(mapShiprocketStatus('Not Delivered')).toBe('in_transit')
+    expect(mapShiprocketStatus('Delivered')).toBe('delivered')
+    expect(mapShiprocketStatus('DELIVERED')).toBe('delivered')
+    // "rto" inside another word is not a return.
+    expect(mapShiprocketStatus('Reached Sorto Hub')).toBe('in_transit')
   })
 })
 

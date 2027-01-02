@@ -712,11 +712,16 @@ pub fn map_shiprocket(status: Option<&str>) -> &'static str {
     if regex::Regex::new(r"\blost\b").unwrap().is_match(&text) {
         return "lost";
     }
+    // Before "delivered": "RTO Delivered" is a return, "UNDELIVERED" a failed attempt (NDR).
+    // "rto" only as a word ("RTO Initiated", "rto_ofd"), never inside another word.
+    if regex::Regex::new(r"(^|[^a-z0-9])rto([^a-z0-9]|$)").unwrap().is_match(&text) || text.contains("returned") {
+        return "rto";
+    }
+    if text.contains("undelivered") || text.contains("not delivered") {
+        return "in_transit";
+    }
     if text.contains("delivered") {
         return "delivered";
-    }
-    if text.contains("rto") || text.contains("returned") {
-        return "rto";
     }
     if text.contains("cancel") {
         return "cancelled";
@@ -999,6 +1004,18 @@ mod tests {
         // The bulk endpoint's AWB-keyed shape still reads.
         let keyed = serde_json::json!({ "SR1": { "tracking_data": { "current_status": "Out For Delivery", "shipment_track_activities": [] } } });
         assert_eq!(shiprocket_tracking("SR1", &keyed).unwrap().status, "out_for_delivery");
+    }
+
+    #[test]
+    fn shiprocket_returns_and_failed_attempts_before_delivered() {
+        for t in ["RTO Delivered", "RTO DELIVERED", "RTO INITIATED", "RTO In Transit", "rto_ofd", "Returned"] {
+            assert_eq!(map_shiprocket(Some(t)), "rto", "{t}");
+        }
+        for t in ["UNDELIVERED", "Undelivered", "Not Delivered", "Reached Sorto Hub"] {
+            assert_eq!(map_shiprocket(Some(t)), "in_transit", "{t}");
+        }
+        assert_eq!(map_shiprocket(Some("Delivered")), "delivered");
+        assert_eq!(map_shiprocket(Some("DELIVERED")), "delivered");
     }
 
     #[test]

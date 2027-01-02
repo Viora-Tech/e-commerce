@@ -488,6 +488,14 @@ fn has_word_lost(text: &str) -> bool {
     text.match_indices("lost").any(|(i, _)| !word(i.checked_sub(1).and_then(|j| bytes.get(j))) && !word(bytes.get(i + 4)))
 }
 
+/// `/(^|[^a-z0-9])rto([^a-z0-9]|$)/`: "rto" as a word ("RTO Initiated", "rto_ofd"), never inside
+/// another word.
+fn has_word_rto(text: &str) -> bool {
+    let sep = |b: Option<&u8>| !b.is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+    let bytes = text.as_bytes();
+    text.match_indices("rto").any(|(i, _)| sep(i.checked_sub(1).and_then(|j| bytes.get(j))) && sep(bytes.get(i + 3)))
+}
+
 /// `mapShiprocketStatus`.
 fn map_status(status: Option<&Value>) -> CResult<&'static str> {
     let text = match status {
@@ -495,12 +503,15 @@ fn map_status(status: Option<&Value>) -> CResult<&'static str> {
         Some(Value::String(s)) => s.to_lowercase(),
         Some(_) => return Err(port("tracking status is not text")),
     };
+    // Before "delivered": "RTO Delivered" is a return, "UNDELIVERED" a failed attempt (NDR).
     Ok(if has_word_lost(&text) {
         "lost"
+    } else if has_word_rto(&text) || text.contains("returned") {
+        "rto"
+    } else if text.contains("undelivered") || text.contains("not delivered") {
+        "in_transit"
     } else if text.contains("delivered") {
         "delivered"
-    } else if text.contains("rto") || text.contains("returned") {
-        "rto"
     } else if text.contains("cancel") {
         "cancelled"
     } else if text.contains("out for delivery") {
@@ -1377,6 +1388,33 @@ mod track_tests {
         let long = message(tracking_from("SR1", &json!({ "tracking_data": { "track_status": 0, "error": "x".repeat(500) } })));
         assert_eq!(long.encode_utf16().count(), 200);
         assert!(long.ends_with('\u{2026}'));
+    }
+
+    #[test]
+    fn reads_returns_and_failed_attempts_before_delivered() {
+        let m = |t: &str| map_status(Some(&json!(t))).unwrap();
+        for t in ["RTO Delivered", "RTO DELIVERED", "RTO INITIATED", "RTO In Transit", "rto_ofd", "Returned"] {
+            assert_eq!(m(t), "rto", "{t}");
+        }
+        for t in ["UNDELIVERED", "Undelivered", "Not Delivered", "Reached Sorto Hub"] {
+            assert_eq!(m(t), "in_transit", "{t}");
+        }
+        assert_eq!(m("Delivered"), "delivered");
+        assert_eq!(m("DELIVERED"), "delivered");
+        let t = tracking_from(
+            "SR1",
+            &json!({ "tracking_data": {
+                "track_status": 1,
+                "shipment_track": [{ "current_status": "RTO Delivered" }],
+                "shipment_track_activities": [
+                    { "date": "2027-01-01 10:00:00", "status": "000-T-DL", "activity": "RTO DELIVERED", "sr-status-label": "RTO DELIVERED" },
+                    { "date": "2026-12-31 10:00:00", "status": "UD", "activity": "Consignee unavailable", "sr-status-label": "UNDELIVERED" }
+                ]
+            }}),
+        )
+        .unwrap();
+        assert_eq!(t["status"], "rto");
+        assert_eq!(statuses(&t), ["in_transit", "rto"]);
     }
 
     #[test]

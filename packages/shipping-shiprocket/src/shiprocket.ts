@@ -225,8 +225,11 @@ type NdrResponse = { message?: string; ndr_raised?: boolean; error?: string }
 export function mapShiprocketStatus(status: string | undefined): ShipmentStatus {
   const text = (status ?? '').toLowerCase()
   if (/\blost\b/.test(text)) return 'lost'
+  // Before "delivered": "RTO Delivered" is a return, "UNDELIVERED" a failed attempt (NDR).
+  // "rto" only as a word ("RTO Initiated", "rto_in_transit"), never inside another word.
+  if (/(^|[^a-z0-9])rto([^a-z0-9]|$)/.test(text) || text.includes('returned')) return 'rto'
+  if (text.includes('undelivered') || text.includes('not delivered')) return 'in_transit'
   if (text.includes('delivered')) return 'delivered'
-  if (text.includes('rto') || text.includes('returned')) return 'rto'
   if (text.includes('cancel')) return 'cancelled'
   if (text.includes('out for delivery')) return 'out_for_delivery'
   if (text.includes('pickup generated') || text.includes('manifest') || text.includes('label'))

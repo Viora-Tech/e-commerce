@@ -26,6 +26,12 @@ Our tests and the courier fakes used the wrong keyed shape, so nothing caught it
 - Each scan's status uses Shiprocket's `sr-status-label` ("PICKED UP", "DELIVERED") when present
   and not "NA"; the `status` field is often a courier code (Blue Dart "000-T-DL") that maps to
   nothing. The scan description is unchanged (`activity || status`).
+- Status words (`mapShiprocketStatus`, Rust `map_status` / `map_shiprocket`): "rto" (as a word:
+  start, or not next to a letter/digit, so "RTO Initiated", "rto_ofd", not "Sorto") and
+  "returned" are checked BEFORE "delivered", so "RTO Delivered" is `rto`. "undelivered" /
+  "not delivered" (Shiprocket's failed attempt, NDR) map to `in_transit`, as RapidShyp and
+  Shipway map it (there is no failed-attempt status in `ShipmentStatus`); this is also checked
+  before "delivered", which used to swallow both.
 
 Files:
 - `packages/shipping-shiprocket/src/shiprocket.ts` (`trackingDataOf`, `track`) and its tests.
@@ -37,11 +43,10 @@ Files:
 
 ## Checks
 
-- `packages/shipping-shiprocket`: vitest 74/74 and tsc (TS 7) clean; biome format + lint clean.
-- api-rs: `cargo test -- courier_shiprocket` 6/6 (new `track_tests`); full `cargo test` 500
-  passed, 7 ignored.
-- worker-rs `cargo test -- shipping_tracker` 13 passed (2 new); storefront-rs
-  `cargo test -- couriers` 14 passed (6 new shiprocket track tests).
+- `packages/shipping-shiprocket`: vitest 76/76 and tsc (TS 7) clean; biome format + lint clean.
+- api-rs: full `cargo test` 501 passed, 7 ignored (7 in `courier_shiprocket::track_tests`).
+- storefront-rs `cargo test -- couriers` 15 passed (7 shiprocket); worker-rs
+  `cargo test -- shipping_tracker` 14 passed (3 new shiprocket).
 - No real calls to Shiprocket: TS tests use `fakeFetch`, Rust tests call the pure parse function.
 
 ## Left
@@ -49,6 +54,4 @@ Files:
 - `apps/api-rs/tools/courier_fakes/shiprocket.ts` and `apps/worker-rs/tools/parity/run.py` still
   answer in the keyed shape. That still parses (fallback), so parity runs are unaffected; move them
   to the top-level shape when next touched.
-- `mapShiprocketStatus` checks "delivered" before "rto", so a Shiprocket "RTO Delivered" status
-  would map to delivered. Not changed here; worth a look now that tracking actually works.
 - After release, the next tracker tick should fill the stuck Shiprocket shipments; nothing to run.
