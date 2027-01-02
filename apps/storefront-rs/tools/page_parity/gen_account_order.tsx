@@ -10,7 +10,8 @@
  * the return window and the returns so far), `orderAftercare` (warranty cover; exchanges stay
  * off) and `shopperOrderActions`. Rust reads the same inputs from the database and must write the
  * same bytes. The parts Rust hands back (balance due, reviews, requests, the self-service forms,
- * a returns list, document links) are throwing stubs here: no case reaches them.
+ * a returns list) are throwing stubs here: no case reaches them. Document links come from the
+ * case (`links`, through the `getRegistries` stub).
  *
  *   apps/storefront-rs/tools/page_parity/account_order_stubs/setup.sh <dir>
  *   cd <dir> && bun --no-env-file gen-account-order.tsx <account_order_cases.json>
@@ -48,6 +49,8 @@ type Case = {
   } | null
   selfService: { cancel: { why: string; mode: string }; address: { why: string } } | null
   loyalty?: { account: boolean }
+  /** The GST invoices app's signed downloads (`getRegistries().orderLinks`), as the page gets them. */
+  links?: { label: string; url: string }[]
 }
 
 const branding = {
@@ -387,9 +390,21 @@ const cases: Case[] = [
     returns: { policy: { enabled: true, exchanges: false, warranty: { enabled: false } }, eligibility: notDelivered, returns: [] },
     aftercare: null,
   },
+  {
+    // The GST invoices app's invoice and credit note: the Documents card under Address and payment.
+    ...base,
+    name: 'gst-documents',
+    order: order({ fulfillmentStatus: 'shipped', shipment: 'in_transit' }),
+    returns: { policy: { enabled: true, exchanges: false, warranty: { enabled: false } }, eligibility: notDelivered, returns: [] },
+    aftercare: null,
+    links: [
+      { label: 'Download invoice INV/26-27/0003', url: '/documents/d1?e=1801463182&t=abcDEF_-0123456789abcdefghijklmn' },
+      { label: 'Download credit note CN/26-27/0001', url: '/documents/d2?e=1801463182&t=zyx-_9876543210ZYXWVUTSRQPONMLKJ' },
+    ],
+  },
 ]
 
-const g = globalThis as { __acct?: Case }
+const g = globalThis as { __acct?: Case; __links?: { label: string; url: string }[] }
 
 /** The tree with every async component awaited in its place (`AccountFrame`). */
 async function resolve(node: ReactNode): Promise<ReactNode> {
@@ -409,6 +424,7 @@ async function resolve(node: ReactNode): Promise<ReactNode> {
 const rows = []
 for (const c of cases) {
   g.__acct = c
+  g.__links = c.links ?? []
   const params = Promise.resolve({ storeId: 'store', number: String(c.order.number) })
   const page = await AccountOrderPage({ params, searchParams: Promise.resolve(c.query) })
   const layout = await SignedInLayout({ children: page, params })
