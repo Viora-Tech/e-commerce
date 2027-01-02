@@ -21,6 +21,7 @@ mod secrets;
 mod order_notify;
 mod payment_settings;
 mod rls;
+mod store_changes;
 
 use bull::{Job, JobError, Processor, Worker, WorkerOpts};
 use futures_util::FutureExt;
@@ -186,6 +187,11 @@ async fn main() -> anyhow::Result<()> {
             let theme_convert = allow.contains("theme-convert");
             let worker = Worker::new(&client, &prefix, SWEEPS_RS_QUEUE, opts, jobs::sweep_processor(ctx.clone(), allow.clone())).await?;
             let mut workers = vec![worker];
+            // Edge purge and the storefront warm-up: listeners, not queues (jobs::listener_jobs).
+            let listening = jobs::start_listeners(&ctx, &allow)?;
+            if !listening.is_empty() {
+                println!("worker-rs: listening on storefront_cache for {listening:?}");
+            }
             if heartbeat {
                 // Like createHeartbeat: nothing to do, the finished job is the liveness signal.
                 let beat: Processor = Arc::new(|_job: Job| async { Ok(Json::Null) }.boxed());

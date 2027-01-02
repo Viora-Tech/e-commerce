@@ -983,10 +983,13 @@ pub async fn theme_import_report(ctx: &Ctx<'_>, i: In) -> R<V> {
 
 /// `themes.import.editor` (`liquidEditorInfo`): null for our own themes (no `theme_import` row).
 /// An imported theme needs its Liquid layout rendered: TS answers.
+/// "editor" is no read name in TS's action catalogue, so the activity middleware records every
+/// successful call (`recordChange`, note `{}`): the input as the change, `themeId` as the id.
 pub async fn theme_import_editor(ctx: &Ctx<'_>, i: In) -> R<V> {
     i.object(false)?;
     let t = id(&i.uuid("themeId")?)?;
     if query_opt_c(ctx, r#"select 1 from "theme_import" where "theme_import"."theme_id" = $1"#, &[&t]).await?.is_none() {
+        super::writes::record_change(ctx, "themes.import.editor", &i, &V::Null).await;
         return Ok(V::Null);
     }
     Err(hand_back("imported theme: the Liquid layout render (TS answers)".to_string()))

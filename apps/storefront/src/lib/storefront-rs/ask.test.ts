@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { HONO_FORWARD_HEADER, HONO_HOST_HEADER, honoForwardNonce } from '../hono-island/route'
+import { RUST_FORWARD_HEADER, RUST_HOST_HEADER, rustForwardNonce } from '../rust-forward'
 import { askRust, type RustAsk } from './ask'
 
 const SECRET = 'test-secret-test-secret-test-secret'
@@ -44,11 +44,11 @@ describe('askRust', () => {
     const sent = new Headers(init?.headers)
     expect(sent.get('host')).toBeNull()
     expect(sent.get('cookie')).toBe('a=1')
-    expect(sent.get(HONO_HOST_HEADER)).toBe('shop.example')
-    const nonce = honoForwardNonce(
+    expect(sent.get(RUST_HOST_HEADER)).toBe('shop.example')
+    const nonce = rustForwardNonce(
       SECRET,
       { storeId: 'store-1', host: 'shop.example' },
-      sent.get(HONO_FORWARD_HEADER),
+      sent.get(RUST_FORWARD_HEADER),
     )
     expect(nonce).toBe('nonce12345')
   })

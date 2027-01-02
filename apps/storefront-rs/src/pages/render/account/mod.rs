@@ -27,6 +27,11 @@ pub mod frame;
 pub mod loyalty;
 pub mod addresses;
 pub mod order;
+pub mod points;
+pub mod privacy;
+pub mod request;
+pub mod profile;
+pub mod forms;
 pub mod store_credit;
 pub mod warranty;
 #[cfg(test)]
@@ -240,7 +245,14 @@ pub const REORDER_ACTION: &str = "/theme-actions/reorder";
 
 /// `CheckoutIcon`: a 24-unit line drawing in the current text colour.
 pub(crate) fn icon(name: &str, class: &str) -> String {
-    let inner = match name {
+    format!("<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 {class}\">{}</svg>", icon_inner(name))
+}
+
+/// The drawing inside a `CheckoutIcon`, for scripts that draw icons themselves.
+pub(crate) fn icon_inner(name: &str) -> &'static str {
+    match name {
+        "star" => "<path d=\"M12 3.25l2.7 5.47 6.04.88-4.37 4.26 1.03 6.01L12 17.03l-5.4 2.84 1.03-6.01-4.37-4.26 6.04-.88L12 3.25Z\"></path>",
+        "camera" => "<path d=\"M4 8.5A1.5 1.5 0 0 1 5.5 7h2.2l1.5-2.25h5.6L16.3 7h2.2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z\"></path><circle cx=\"12\" cy=\"12.75\" r=\"3.25\"></circle>",
         "bag" => "<path d=\"M5.5 8h13l-1 12h-11z\"></path><path d=\"M9 10V7a3 3 0 0 1 6 0v3\"></path>",
         "pin" => "<path d=\"M12 21s7-6.1 7-11.5a7 7 0 1 0-14 0C5 14.9 12 21 12 21z\"></path><circle cx=\"12\" cy=\"9.5\" r=\"2.5\"></circle>",
         "user" => "<circle cx=\"12\" cy=\"8.5\" r=\"3.5\"></circle><path d=\"M5 19.5c1.2-3.2 3.8-5 7-5s5.8 1.8 7 5\"></path>",
@@ -262,9 +274,9 @@ pub(crate) fn icon(name: &str, class: &str) -> String {
         "spinner" => "<path d=\"M12 3.5a8.5 8.5 0 1 1-8.5 8.5\"></path>",
         "search" => "<circle cx=\"11\" cy=\"11\" r=\"6.5\"></circle><path d=\"M16 16l4.5 4.5\"></path>",
         "trash" => "<path d=\"M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6\"></path>",
+        "lock" => "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\"></rect><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"></path>",
         _ => "<path d=\"M5 12h14M13 6l6 6-6 6\"></path>",
-    };
-    format!("<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\" class=\"inline-block! h-auto shrink-0 {class}\">{inner}</svg>")
+    }
 }
 
 // ---- Drawing ----

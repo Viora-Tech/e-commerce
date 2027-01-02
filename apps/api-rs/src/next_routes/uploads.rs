@@ -56,7 +56,7 @@ fn key_belongs_to_store(key: &str, store_id: &str) -> bool {
 // ---- localStoragePath ------------------------------------------------------------------------
 
 /// JS `decodeURIComponent`: None where it throws (a bad escape, or bytes that are not UTF-8).
-fn decode_uri_component(s: &str) -> Option<String> {
+pub(super) fn decode_uri_component(s: &str) -> Option<String> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;

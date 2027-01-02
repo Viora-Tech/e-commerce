@@ -157,8 +157,41 @@ async function claimAttempt(
     )
     .returning()
   if (!claimed) return null
-  const [o] = await ctx.tx.select().from(order).where(eq(order.id, claimed.orderId))
-  if (!o) throw new Error(`order ${claimed.orderId} missing for payment ${attemptId}`)
+  const request = await paymentRequestFor(ctx, claimed, {
+    methods: methodsOverride,
+    shopperIp,
+    chargesPresentment,
+  })
+  // Markets: an order placed on /us is charged in dollars, as its checkout showed it, by a
+  // provider that can (Razorpay, a bank transfer abroad); the row records what was asked.
+  if (request.presentment) {
+    await ctx.tx
+      .update(payment)
+      .set({ currency: request.presentment.currency, amountMinor: request.presentment.amountMinor })
+      .where(eq(payment.id, claimed.id))
+  }
+  return { attempt: claimed, request }
+}
+
+/**
+ * What the gateway is asked to start for this attempt, from the order as it is now: read only
+ * (no claim, no write). `claimAttempt` sends exactly this; the Pay-press shadow (storefront,
+ * `STOREFRONT_RS_PLACE_ORDER_SHADOW`) reads it back after TS started the attempt, to compare it
+ * with Rust's (checkout step 11).
+ */
+export async function paymentRequestFor(
+  ctx: StoreContext,
+  attempt: PaymentAttempt,
+  options: {
+    /** What the gateway's window offers instead of the store's routing (a fallback try). */
+    methods?: OnlineMethodId[] | undefined
+    shopperIp?: string | undefined
+    /** The provider charges in a market's currency (`PaymentProvider.chargesPresentment`). */
+    chargesPresentment?: boolean | undefined
+  } = {},
+): Promise<CreatePaymentInput> {
+  const [o] = await ctx.tx.select().from(order).where(eq(order.id, attempt.orderId))
+  if (!o) throw new Error(`order ${attempt.orderId} missing for payment ${attempt.id}`)
   const lines = await ctx.tx
     .select({ line: orderLine, sku: variant.sku })
     .from(orderLine)
@@ -179,38 +212,31 @@ async function claimAttempt(
   )
   // A gateway's window offers only the methods the merchant turned on and routed to it, in
   // their order; a fallback try offers what the gateway that failed was going to.
-  const gateway = isGatewayProvider(claimed.provider)
-    ? await gatewayOptions(ctx, claimed.provider)
+  const gateway = isGatewayProvider(attempt.provider)
+    ? await gatewayOptions(ctx, attempt.provider)
     : null
-  const methods = methodsOverride ?? gateway?.methods
+  const methods = options.methods ?? gateway?.methods
   // Payment capture (#150): an order's checkout payment only authorises when the store chose
   // manual capture for this gateway; a pre-order balance is always captured at once.
   const capture =
-    gateway?.capture === 'manual' && claimed.purpose !== 'balance' ? 'manual' : undefined
-  // Markets: an order placed on /us is charged in dollars, as its checkout showed it, by a
-  // provider that can (Razorpay, a bank transfer abroad); the row records what was asked.
-  const presentment = chargesPresentment ? attemptPresentment(o, claimed.amountPaise) : null
-  if (presentment) {
-    await ctx.tx
-      .update(payment)
-      .set({ currency: presentment.currency, amountMinor: presentment.amountMinor })
-      .where(eq(payment.id, claimed.id))
-  }
-  const request: CreatePaymentInput = {
+    gateway?.capture === 'manual' && attempt.purpose !== 'balance' ? 'manual' : undefined
+  const presentment =
+    options.chargesPresentment === true ? attemptPresentment(o, attempt.amountPaise) : null
+  return {
     orderId: o.id,
     // A checkout draft has no order number yet: the gateway shows its draft number (#D57).
     orderNumber: o.status === 'draft' ? undefined : o.number,
     draftNumber: o.status === 'draft' ? (o.draftNumber ?? undefined) : undefined,
-    amountPaise: claimed.amountPaise,
+    amountPaise: attempt.amountPaise,
     currency: 'INR',
     ...(presentment ? { presentment } : {}),
-    idempotencyKey: claimed.idempotencyKey ?? attemptKey(o.id, claimed.attempt),
+    idempotencyKey: attempt.idempotencyKey ?? attemptKey(o.id, attempt.attempt),
     customer: {
       email: o.email ?? undefined,
       phone: o.phone ?? undefined,
       name: ship?.name,
       // The browser that placed the order; a retry from another place passes its own.
-      ip: shopperIp ?? o.tracking?.ip ?? undefined,
+      ip: options.shopperIp ?? o.tracking?.ip ?? undefined,
     },
     shipping: ship ? paymentAddress(ship) : undefined,
     billing: bill ? paymentAddress(bill) : undefined,
@@ -228,7 +254,6 @@ async function claimAttempt(
     methods,
     ...(capture ? { capture } : {}),
   }
-  return { attempt: claimed, request }
 }
 
 /**

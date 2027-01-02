@@ -102,6 +102,13 @@ vi.mock('@/lib/affiliate-link', () => ({}))
 vi.mock('@/lib/dev-otp', () => ({}))
 vi.mock('@/lib/rate-limit', () => ({}))
 vi.mock('@/lib/shopper-login', () => ({}))
+vi.mock('@/lib/account-review-actions', () => ({}))
+vi.mock('@/lib/self-service-actions', () => ({}))
+vi.mock('@/lib/return-actions', () => ({}))
+vi.mock('@/lib/claim-message-actions', () => ({}))
+vi.mock('@/lib/aftercare-actions', () => ({}))
+vi.mock('@/lib/return-request-body', () => ({}))
+vi.mock('@/lib/balance-actions', () => ({}))
 vi.mock('@/lib/buy-now', () => ({}))
 vi.mock('@/lib/cart-actions', () => ({}))
 vi.mock('@/lib/cart-refusal', () => ({}))
@@ -109,7 +116,7 @@ vi.mock('@/lib/cart-upsell-actions', () => ({ cartUpsellDrawerAction: async () =
 vi.mock('@/lib/contact-actions', () => ({}))
 vi.mock('@/lib/discount-actions', () => ({}))
 vi.mock('@/lib/hono-island/actions', () => ({ islandAction: async () => null }))
-vi.mock('@/lib/hono-island/route', () => ({ sameOrigin: () => false }))
+vi.mock('@/lib/same-origin-json', () => ({ sameOrigin: () => false }))
 vi.mock('@/lib/liquid-editor-sections', () => ({}))
 vi.mock('@/lib/liquid-shim', () => ({ CART_REFUSED_COOKIE: 'x' }))
 vi.mock('@/lib/liquid-static-section', () => ({}))
@@ -124,13 +131,16 @@ vi.mock('@/lib/plain-form-actions', () => ({
 // The address book's plain forms (their own test: `address.test.ts`).
 vi.mock('@/lib/account-form-actions', () => ({
   ACCOUNT_FORM_ACTIONS: new Set<string>(),
+  ACCOUNT_JSON_ACTIONS: new Set<string>(),
   accountFormAction: async () => null,
+  accountJsonAction: async () => null,
 }))
 vi.mock('@/lib/privacy-actions', () => ({}))
 vi.mock('@/lib/quantity-break-actions', () => ({}))
 vi.mock('@/lib/recommendations-route', () => ({}))
 vi.mock('@/lib/section-rendering', () => ({}))
 vi.mock('@/lib/storefront-rs/cart', () => ({}))
+vi.mock('@/lib/storefront-rs/theme', () => ({}))
 
 const { POST, GET } = await import('./route')
 const { reorderAction } = await import('@/lib/account-actions')

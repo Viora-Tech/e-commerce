@@ -70,6 +70,12 @@ fn param<'a>(p: &'a Params, k: &str) -> Option<&'a str> {
     KEYS.iter().position(|x| *x == k).and_then(|i| p[i].as_deref())
 }
 
+/// A string's length as zod 4.6 checks `.min`/`.max`: Unicode code points (`util.codePointLength`),
+/// not UTF-16 units, so an emoji counts 1 as it does in TS.
+fn zod_len(s: &str) -> usize {
+    s.chars().count()
+}
+
 /// `authorizeInput`: each key `z.string().max(2000).optional()` (other keys dropped).
 fn params_of(v: Option<&Value>) -> R<Params> {
     let Some(Value::Object(o)) = v else { return Err(bad_input("params not an object")) };
@@ -77,7 +83,7 @@ fn params_of(v: Option<&Value>) -> R<Params> {
     for (i, k) in KEYS.iter().enumerate() {
         out[i] = match o.get(*k) {
             None => None,
-            Some(Value::String(s)) if s.encode_utf16().count() <= 2000 => Some(s.clone()),
+            Some(Value::String(s)) if zod_len(s) <= 2000 => Some(s.clone()),
             Some(_) => return Err(bad_input(k)),
         };
     }
@@ -324,7 +330,7 @@ async fn decide(st: &AppState, headers: &HeaderMap, input: &Value) -> R<V> {
     let Value::Object(o) = input else { return Err(bad_input("not an object")) };
     let p = params_of(o.get("params"))?;
     let slug = match o.get("slug") {
-        Some(Value::String(s)) if s.encode_utf16().count() <= 100 => s.clone(),
+        Some(Value::String(s)) if zod_len(s) <= 100 => s.clone(),
         _ => return Err(bad_input("slug")),
     };
     let Some(Value::Bool(allow)) = o.get("allow") else { return Err(bad_input("allow")) };
@@ -361,7 +367,7 @@ async fn decide(st: &AppState, headers: &HeaderMap, input: &Value) -> R<V> {
         return Ok(not_ok());
     };
     // issueAuthCode: `AuthorizeSchema.parse` (a ZodError is `{ ok: false }` too).
-    let len = |s: &str| s.encode_utf16().count();
+    let len = zod_len;
     let scopes = scopes.unwrap_or_default();
     if !(1..=200).contains(&len(&r.client_id)) || !(1..=2000).contains(&len(&r.redirect_uri)) || !(43..=128).contains(&len(&r.code_challenge)) {
         return Ok(not_ok());
@@ -392,6 +398,16 @@ mod tests {
 
     fn set(uri: &str, params: &[(&str, Option<&str>)]) -> String {
         redirect_with(uri, params).expect("parses")
+    }
+
+    #[test]
+    fn lengths_in_code_points_like_zod() {
+        assert_eq!(zod_len("😀"), 1);
+        let mut o = serde_json::Map::new();
+        o.insert("client_id".into(), Value::String("😀".repeat(2000)));
+        assert!(params_of(Some(&Value::Object(o.clone()))).is_ok());
+        o.insert("client_id".into(), Value::String("😀".repeat(2001)));
+        assert!(params_of(Some(&Value::Object(o))).is_err());
     }
 
     #[test]

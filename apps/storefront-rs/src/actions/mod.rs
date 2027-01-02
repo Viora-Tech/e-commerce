@@ -16,6 +16,14 @@
 //! - `POST /rs/actions/theme/delivery`: `estimateDeliveryAction` (delivery_estimate.rs).
 //! - `POST /rs/actions/forms/<slug>/submit`: a built form's post (`submitCustomForm`, forms.rs).
 //! - `GET  /rs/actions/theme/cart-drawer`: `cartUpsellDrawerAction`'s drawer data (drawer/).
+//! - `POST /rs/actions/theme/contact`, `theme/newsletter`: a theme's contact and signup forms
+//!   (theme_forms.rs).
+//! - `POST /rs/actions/theme/notify`: Back in stock's Notify me (`notifyMeAction`, notify.rs).
+//! - `POST /rs/actions/theme/unsubscribe`, `theme/resubscribe`, `theme/track-order`: the
+//!   unsubscribe page's buttons and the track-order form (theme_links.rs); `theme/cod-answer`
+//!   the COD confirm page's confirm button (cancel is Next's).
+//! - `POST /rs/actions/theme/localization`, `GET theme/market-suggestion`: the country and
+//!   language selector and the "Shopping from …?" banner (localization.rs).
 //!
 //! Adds read `wc_attr` / `wc_ref` / `wc_vid` and Buy it now / checkout-session carts (visitor.rs).
 //! Anything that needs a piece of Next not ported here answers `501` with
@@ -35,9 +43,13 @@ pub mod delivery_estimate;
 pub mod discounts;
 pub mod drawer;
 pub mod forms;
+pub mod localization;
+pub mod notify;
 pub mod preorder;
 pub mod redis;
 pub mod segments;
+pub mod theme_forms;
+pub mod theme_links;
 pub mod tier;
 pub mod visitor;
 pub mod webhooks;
@@ -187,6 +199,8 @@ struct Ctx {
     headers: HeaderMap,
     market: Option<Uuid>,
     catalog: Option<Uuid>,
+    /// The request's query (`GET theme/market-suggestion?path=`), without the `?`.
+    query: String,
 }
 
 /// Entry from main.rs for every `/rs/actions/` path (any method).
@@ -194,6 +208,7 @@ pub async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>)
     let mut headers = req.headers().clone();
     let method = req.method().clone();
     let path = req.uri().path().to_string();
+    let query = req.uri().query().unwrap_or("").to_string();
     let forwarded = match forward::check(&st.secret, st.allow_unsigned, &mut headers) {
         Check::Forwarded(f) => Some(f.store),
         Check::Direct => None,
@@ -226,7 +241,7 @@ pub async fn handle(st: Arc<AppState>, req: Request) -> (Response, Option<Uuid>)
         };
         let (market, _) = market::resolve(&st, store, &headers, "/", forwarded.is_some()).await?;
         let catalog = market::catalog_for(&st, store, market).await?;
-        let ctx = Ctx { st, store, headers, market, catalog };
+        let ctx = Ctx { st, store, headers, market, catalog, query };
         let res = route(&ctx, &method, &path[PREFIX.len()..], &body).await?;
         Ok::<_, AnyErr>((res, Some(store)))
     });
@@ -270,6 +285,25 @@ async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<
         ("POST", "theme/delivery") => delivery_estimate::estimate(ctx, body).await,
         // The Cart drawer & upsells app's drawer data (Next's `theme-actions/cart-drawer`).
         ("GET", "theme/cart-drawer") => drawer::drawer(ctx).await,
+        // An imported theme's contact and newsletter forms (Next's `theme-actions/contact`,
+        // `theme-actions/newsletter`, theme_forms.rs).
+        ("POST", "theme/contact") => theme_forms::contact(ctx, body).await,
+        ("POST", "theme/newsletter") => theme_forms::newsletter(ctx, body).await,
+        // Back in stock's Notify me on a page drawn without React (Next's
+        // `theme-actions/island-notify`, notify.rs).
+        ("POST", "theme/notify") => notify::notify(ctx, body).await,
+        // The stop-review-emails button (Next's `theme-actions/review-stop`, theme_forms.rs).
+        ("POST", "theme/review-stop") => theme_forms::review_stop(ctx, body).await,
+        // The unsubscribe page's buttons and the track-order form (Next's `theme-actions/unsubscribe`,
+        // `resubscribe`, `track-order`, theme_links.rs).
+        ("POST", "theme/unsubscribe") => theme_links::subscription(ctx, body, true).await,
+        ("POST", "theme/resubscribe") => theme_links::subscription(ctx, body, false).await,
+        ("POST", "theme/track-order") => theme_links::track_order(ctx, body).await,
+        ("POST", "theme/cod-answer") => theme_links::cod_answer(ctx, body).await,
+        // The theme's country and language selector and the "Shopping from …?" banner (Next's
+        // `theme-actions/localization`, `market-suggestion`, localization.rs).
+        ("POST", "theme/localization") => localization::localization(ctx, body).await,
+        ("GET", "theme/market-suggestion") => localization::market_suggestion_get(ctx, &ctx.query).await,
         // The account pages' plain forms (Next's `theme-actions/address-*`, account.rs).
         ("POST", "account/address-save" | "account/address-delete" | "account/address-default") => {
             account::address(ctx, &action["account/".len()..], body).await

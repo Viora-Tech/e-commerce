@@ -21,8 +21,10 @@
 //!   - `runAction`: every refusal (unknown path, too large, outside the grant, changes off) with
 //!     its `blocked` row; a read that `/api/v1` also answers (`v1_list.rs`, ported as a read) runs
 //!     through `v1::run` as the token's member (no headers, like TS's `new Headers()`), its
-//!     answer shaped like `shape()`, a procedure refusal logged `blocked`. Writes and sensitive
-//!     actions (run now, queue in Approvals or AI approvals) hand back.
+//!     answer shaped like `shape()`, a procedure refusal logged `blocked`. A write api-rs has
+//!     ported as a write runs now the same way (`run_write`, 3 Jan 2027: shaped before the commit,
+//!     so a hand-back writes nothing). Sensitive actions (AI approvals queue), the two
+//!     `SENSITIVE_WHEN` writes and a role with approval ticks hand back.
 //!   - The read tools (`salesSummary` … `analyticsQuery`): the Ask AI tools of
 //!     `procs::askai_reads_*`, input through the tool's zod program, then the read row.
 //!   - `customerDetails` while "Let clients read customer details" is off: the `blocked` row; on,
@@ -53,6 +55,9 @@ const SEARCH_LIMIT: usize = 20;
 const MAX_INPUT_CHARS: usize = 32_000;
 const MAX_RESULT_CHARS: usize = 20_000;
 const CHANGES_OFF: &str = "\"Allow AI clients to make changes\" is off in Settings → MCP & API.";
+/// `SENSITIVE_WHEN` (packages/api/src/mcp/action-catalogue.ts): writes `kindForInput` turns
+/// sensitive for some inputs (cancelling an order, deleting products). They always hand back.
+const SENSITIVE_WHEN: &[&str] = &["orders.setStatus", "products.bulk"];
 const CUSTOMERS_OFF: &str = "\"Let clients read customer details\" is off in Settings → MCP & API.";
 const CORS: [(&str, &str); 4] = [
     ("access-control-allow-origin", "*"),
@@ -637,7 +642,8 @@ fn js_space(c: char) -> bool {
     matches!(c, '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
 }
 
-fn entry(path: &str) -> Option<&'static Value> {
+/// The catalogue row for a procedure path (`mcp.json`), if MCP lists it.
+pub(super) fn entry(path: &str) -> Option<&'static Value> {
     static BY: std::sync::OnceLock<std::collections::HashMap<String, usize>> = std::sync::OnceLock::new();
     let cat = data()["catalogue"].as_array()?;
     let by = BY.get_or_init(|| cat.iter().enumerate().map(|(i, e)| (e["path"].as_str().unwrap_or_default().to_string(), i)).collect());
@@ -865,8 +871,11 @@ async fn run_action(st: &AppState, p: &Principal, env: &Env, a: &Map<String, Val
         log_row(st, p, "blocked", &path, &summary, &format!("{} · {r}", p.user_name)).await?;
         return Ok(refused(r));
     }
-    if kind != "read" {
-        return Err(format!("runAction {path}: changes run (or queue) on TS"));
+    if kind == "sensitive" {
+        return Err(format!("runAction {path}: sensitive, it waits in AI approvals (queued on TS)"));
+    }
+    if kind == "write" && SENSITIVE_WHEN.contains(&path.as_str()) {
+        return Err(format!("runAction {path}: sensitive for some inputs (kindForInput is TS's)"));
     }
     // TS parses the input with the procedure's schema before the procedure (and its permission
     // check) runs. Rust's procedures read no input and null alike and check permissions first, so
@@ -884,18 +893,30 @@ async fn run_action(st: &AppState, p: &Principal, env: &Env, a: &Map<String, Val
     if matches!(input, Some(Value::Object(m)) if m.is_empty()) && e["acceptsEmpty"] != true {
         return Err("runAction: zod refuses {} (TS words it)".into());
     }
+    if kind == "write" {
+        if !v1::api_writes_on() {
+            return Err(format!("runAction {path}: changes run on TS (RS_ADMIN_API_WRITES off)"));
+        }
+        return run_write(st, p, &path, input, known_ok).await;
+    }
     if super::v1_list::V1_READS.binary_search(&path.as_str()).is_err() {
         return Err(format!("runAction {path}: not a read /api/v1 answers"));
     }
+    // A read api-rs files as a write (it calls a courier, or TS once logged it) runs the same:
+    // `record_change` skips every `V1_READS` path, and `v1::run` asks for no approval for one.
     let Some(spec) = crate::procs::spec(&path) else { return Err(format!("runAction {path}: not ported")) };
-    if spec.write {
-        return Err(format!("runAction {path}: api-rs has it as a write"));
+    if spec.write && !v1::api_writes_on() {
+        return Err(format!("runAction {path}: api-rs files it as a write (RS_ADMIN_API_WRITES off)"));
     }
-    match v1::run(st, &path, spec, p, &HeaderMap::new(), input.cloned().unwrap_or(Value::Null)).await {
+    // Shaped before the commit: a read that writes (a courier's label) hands back with nothing kept.
+    let ok = |v: &V| shape(v).err();
+    let err = |e: &rpc::RpcError| refusal_back(e, known_ok);
+    let check = v1::Check { ok: &ok, err: &err };
+    match v1::run_checked(st, &path, spec, p, &HeaderMap::new(), input.cloned().unwrap_or(Value::Null), Some(check)).await {
         Out::Ok(v) => shape(&v),
         Out::Err(err) => {
-            if err.message == "Input validation failed" || !known_ok {
-                return Err("runAction: refused where TS may first refuse the input".into());
+            if let Some(why) = refusal_back(&err, known_ok) {
+                return Err(format!("runAction {path}: {why}"));
             }
             let summary = format!("{} tried {path} → refused", p.name);
             log_row(st, p, "blocked", &path, &summary, &format!("{} · {}", p.user_name, err.message)).await?;
@@ -903,6 +924,62 @@ async fn run_action(st: &AppState, p: &Principal, env: &Env, a: &Map<String, Val
         }
         Out::Fallback(why) => Err(format!("runAction {path}: {why}")),
     }
+}
+
+/// `runNow` for a change (`kind` write, "Allow AI clients to make changes" on): the procedure as
+/// the token's member, exactly like `/api/v1`'s writes (`v1::run`: the role capped by the grant,
+/// `recordChange` with source `mcp`/`api`, the token's `change` row), with no request headers
+/// (TS's `new Headers()`). A role that ticks "Needs approval" hands back before anything (TS
+/// may queue it). The answer is shaped before the commit: one api-rs cannot write like TS rolls
+/// the call back and hands it over, so nothing is written twice. A refusal is TS's `blocked` row
+/// and the procedure's message, but only when TS's zod parse is known to pass (`known_ok`);
+/// otherwise, and for a failure TS would throw (5xx), the call rolls back and hands back.
+async fn run_write(st: &AppState, p: &Principal, path: &str, input: Option<&Value>, known_ok: bool) -> Result<CallResult, Back> {
+    let Some(spec) = crate::procs::spec(path) else { return Err(format!("runAction {path}: not ported")) };
+    if !spec.write {
+        return Err(format!("runAction {path}: api-rs has it as a read (TS logs it as a change)"));
+    }
+    let ok = |v: &V| shape_write(v).err();
+    let err = |e: &rpc::RpcError| refusal_back(e, known_ok);
+    let check = v1::Check { ok: &ok, err: &err };
+    match v1::run_checked(st, path, spec, p, &HeaderMap::new(), input.cloned().unwrap_or(Value::Null), Some(check)).await {
+        Out::Ok(v) => shape_write(&v),
+        Out::Err(e) => {
+            if let Some(why) = refusal_back(&e, known_ok) {
+                return Err(format!("runAction {path}: {why}"));
+            }
+            let summary = format!("{} tried {path} → refused", p.name);
+            log_row(st, p, "blocked", path, &summary, &format!("{} · {}", p.user_name, e.message)).await?;
+            Ok(refused(e.message))
+        }
+        Out::Fallback(why) => Err(format!("runAction {path}: {why}")),
+    }
+}
+
+/// Why a write's refusal is TS's to answer, or None when TS answers it with the same message.
+fn refusal_back(e: &rpc::RpcError, known_ok: bool) -> Option<String> {
+    if e.status >= 500 {
+        return Some(format!("{} (TS logs \"The action failed.\" and throws)", e.code));
+    }
+    if e.message == "Input validation failed" || !known_ok {
+        return Some("refused where TS may first refuse the input".into());
+    }
+    None
+}
+
+/// `shape()` for a change: a file answer is "Done. It produced the file …" (a download link is
+/// only made for reads), the rest like a read's answer.
+fn shape_write(v: &V) -> Result<CallResult, Back> {
+    if let V::File(f) = v {
+        let file = json!({ "name": f.name, "type": f.mime, "size": f.bytes.len(), "url": Value::Null });
+        let brand = data()["brand"].as_str().unwrap_or_default();
+        return Ok(CallResult {
+            text: format!("Done. It produced the file {}; open it from the {brand} admin.", f.name),
+            data: json!({ "file": file }),
+            is_error: false,
+        });
+    }
+    shape(v)
 }
 
 fn has_file_or_undefined(v: &V, top: bool) -> bool {
@@ -963,6 +1040,65 @@ mod tests {
         assert!(entry("orders.nope").is_none());
         assert_eq!(exclusion_reason("zzz.x").unwrap().as_deref(), Some("no MCP & API area covers it yet"));
         assert!(exclusion_reason("constructor").is_err());
+    }
+
+    /// Every write TS's catalogue lists (MCP `kind` write, `/api/v1` `V1_WRITES`) is a write in
+    /// `procs::spec` when api-rs routes it: the role's "Needs approval" tick and the grant's write
+    /// access apply, and neither route hands it back as "api-rs has it as a read". The twenty
+    /// listed in docs/handoff/changes/2027-01-03-rs-admin-reads-as-writes.md were reads before.
+    #[test]
+    fn catalogue_writes_are_spec_writes() {
+        let mut reads = vec![];
+        for e in data()["catalogue"].as_array().unwrap() {
+            let (Some(path), Some(kind)) = (e["path"].as_str(), e["kind"].as_str()) else { continue };
+            if kind == "write" && crate::procs::spec(path).is_some_and(|s| !s.write) {
+                reads.push(path.to_string());
+            }
+        }
+        for path in super::super::v1_list::V1_WRITES {
+            if crate::procs::spec(path).is_some_and(|s| !s.write) {
+                reads.push(format!("v1 {path}"));
+            }
+        }
+        assert!(reads.is_empty(), "catalogue writes api-rs files as reads: {reads:?}");
+        for p in ["marketing.automations.mode", "markets.suggestions", "social.captionPreview", "themes.import.editor", "themes.webPerformance", "orders.editPreview", "media.usedIn"] {
+            assert!(crate::procs::spec(p).is_some_and(|s| s.write), "{p}");
+        }
+        // `canDetached` on TS: never held for approval, so no `required` for main.rs's check.
+        for (p, perm) in [("social.captionPreview", "marketing.write"), ("inbox.aiAvailable", "inbox.read")] {
+            let s = crate::procs::spec(p).unwrap();
+            assert!(s.required.is_none() && s.any == [perm], "{p}");
+        }
+        assert_eq!(crate::procs::spec("orders.editPreview").unwrap().required, Some("orders.write"));
+    }
+
+    #[test]
+    fn write_refusals_answered_only_when_ts_words_them_the_same() {
+        let e = |code: &'static str, status: u16, m: &str| rpc::RpcError::new(code, status, m);
+        assert_eq!(refusal_back(&e("NOT_FOUND", 404, "Order not found"), true), None);
+        assert!(refusal_back(&e("NOT_FOUND", 404, "Order not found"), false).is_some());
+        assert!(refusal_back(&e("BAD_REQUEST", 400, "Input validation failed"), true).is_some());
+        assert!(refusal_back(&e("INTERNAL_SERVER_ERROR", 500, "Internal server error"), true).is_some());
+        // The two writes kindForInput can turn sensitive are in the catalogue as writes.
+        for p in SENSITIVE_WHEN {
+            assert_eq!(entry(p).map(|e| e["kind"].as_str() == Some("write")), Some(true), "{p}");
+        }
+    }
+
+    #[test]
+    fn write_answers_shaped_like_ts() {
+        let f = V::file("label.pdf", "application/pdf", vec![1, 2, 3]);
+        let r = shape_write(&f).unwrap();
+        let brand = data()["brand"].as_str().unwrap();
+        assert_eq!(r.text, format!("Done. It produced the file label.pdf; open it from the {brand} admin."));
+        assert_eq!(r.data, json!({ "file": { "name": "label.pdf", "type": "application/pdf", "size": 3, "url": null } }));
+        assert!(!r.is_error);
+        let done = shape_write(&rpc::undefined()).unwrap();
+        assert_eq!((done.text.as_str(), done.data.clone()), ("Done.", Value::Null));
+        let obj = shape_write(&rpc::V::O(vec![("id".into(), V::S("a".into()))])).unwrap();
+        assert_eq!((obj.text.as_str(), obj.data.clone()), (r#"{"id":"a"}"#, json!({ "id": "a" })));
+        // A file inside an object is TS's (`JSON.stringify` of a File).
+        assert!(shape_write(&rpc::V::O(vec![("f".into(), f)])).is_err());
     }
 
     #[test]

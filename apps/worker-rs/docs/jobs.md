@@ -116,7 +116,7 @@ with the port: what each ported job does is written at the top of its Rust file 
 
 Also inside the worker process, not BullMQ: the Hono webhook server (payments, shipments, SES
 feedback, Meta/Shopify/GitHub), `edge-purge.ts` (Postgres LISTEN → Cloudflare purge),
-`storefront-warmup.ts`, `memory-guard.ts`, and `trimFinishedJobs` at boot. All stay on TS for now.
+`storefront-warmup.ts`, `memory-guard.ts`, and `trimFinishedJobs` at boot. Edge purge and the warm-up are in worker-rs since 3 Jan (`src/jobs/edge_purge.rs`, `src/jobs/storefront_warmup.rs`, one shared listener in `src/store_changes.rs`; off unless listed); the rest stay on TS.
 
 ## Message rendering (class B): decision
 
@@ -279,6 +279,8 @@ Risk: what a fault would hit. "Check" is what to look at on live after the switc
 | channel-sync | queue | R | med | Google / Meta catalog sync time moves |
 | store-export | queue | R, storage | med | an export finishes and downloads |
 | ai-bulk-write, inbox-ai-reply, purchase-documents | queue | R, AI, storage (documents) | med | a bulk AI run finishes; Inbox AI answers; a bill reads |
+| edge-purge | listener (`storefront_cache` + 1 s tick; 3 Jan) | `CLOUDFLARE_CACHE_PURGE_TOKEN`, `CLOUDFLARE_ZONE_ID`, `DATABASE_URL_DIRECT` | low (edge cache freshness) | log `edge cache purged store <id> hosts <n>` after a product save; without the two Cloudflare variables it logs that it is off |
+| storefront-warmup | listener (`storefront-start`; 3 Jan) | `NODE_ENV=production`, `DATABASE_URL_DIRECT` | low | after a storefront deploy, log `storefront warmed hosts <n> ok <n> failed <n>` about 15 s later |
 
 Rollback for every row: steps 3 above. Extra for `outbox-relay`: while both workers restart, rows
 wait at most a few seconds (they stay in `outbox_event` until dispatched), nothing is lost.
@@ -292,4 +294,4 @@ wait at most a few seconds (they stay in `outbox_event` until dispatched), nothi
 | media-video | ffmpeg, not in the worker-rs image. |
 | theme-screenshot | Chromium (Playwright), not in the worker-rs image. |
 | app-events, app-jobs | every installed app's own code in the TS plugin host, with its own outside calls (imports, social publishing, Search Console ...). A Rust consumer would only forward each job to the render step's plugin host; imports there would also bring sharp work into the shared render child. |
-| webhook server, edge purge, storefront warm-up, memory guard, finished-job trimming | not queue jobs; part of the TS worker process. |
+| webhook server, memory guard, finished-job trimming | not queue jobs; part of the TS worker process. The webhook routes (payments, shipments, SES feedback, Meta/Shopify/GitHub) are HTTP and belong with api-rs; worker-rs applies `KEEP_FINISHED` itself, so it needs no boot trim. Edge purge and the storefront warm-up moved to worker-rs on 3 Jan (listeners, `edge-purge` / `storefront-warmup`). |

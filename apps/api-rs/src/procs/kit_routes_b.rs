@@ -28,7 +28,7 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("serials.checkPackScan", read("orders.read")),
     ("shipments.listUnpicked", read("orders.read")),
     ("returns.list", read("orders.read")),
-    ("products.generateHandle", read("products.read")),
+    ("products.generateHandle", Spec { required: Some("products.read"), any: &[], write: true }),
     ("returns.forOrder", read("orders.read")),
     ("returns.get", read("orders.read")),
 ];

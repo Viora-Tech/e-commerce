@@ -17,20 +17,41 @@
 //! - `POST /rs/actions/checkout/place-plan` `{...placeOrder input}`: placeOrder as a plan that
 //!   writes nothing (place_plan.rs), for Next's shadow compare (`STOREFRONT_RS_PLACE_SHADOW`).
 //!
+//! - `POST /rs/actions/checkout/place-decision` `{...placeOrder input}`: what the Pay press would
+//!   decide (order / draft / refused / replay, money, refusal reason, the gateway attempt), read
+//!   only (place_decision.rs, step 11), for `STOREFRONT_RS_PLACE_ORDER_SHADOW`.
+//!
 //! - `POST /rs/actions/checkout/place` `{...placeOrder input}`: placeOrder that writes, in one
 //!   transaction (place_write.rs): `{placed}` committed, `{refused}` or 501 nothing written.
 //!   Next asks it only with `STOREFRONT_RS_PLACE=1`; the gateway is still started by Next.
 //!
+//! - `POST /rs/actions/checkout/return-plan` and `checkout/recover-plan`: the redirects of
+//!   `/checkout/return/<provider>` and `/checkout/recover/<token>` as read-only plans for Next's
+//!   shadow compare (`STOREFRONT_RS_CHECKOUT_ROUTES_SHADOW`, step 9, return_routes.rs).
+//!
+//! - `POST /rs/actions/checkout/back-plan` and `checkout/start-plan`: the redirects of
+//!   `/checkout/back/<number>` and `/checkout/start`, the same way (back_start.rs, step 9b).
+//!
+//! - `POST /rs/actions/checkout/page-plan` `{path, marketPricing, props}`: the checkout form page
+//!   drawn from the props Next gave it, with Rust's own ways to pay and discount line compared,
+//!   for Next's shadow compare (`STOREFRONT_RS_CHECKOUT_PAGE_SHADOW`, step 10, page_plan.rs).
+//!
 //! See docs/actions-plan.md.
+pub mod back_start;
 pub mod delivery_db;
 pub mod discount_view;
+pub mod gateway_start;
+pub mod handoff;
 pub mod gst;
 pub mod live;
 pub mod methods;
+pub mod page_plan;
 pub mod pay_settings;
 pub mod pay_actions;
+pub mod place_decision;
 pub mod place_plan;
 pub mod place_write;
+pub mod return_routes;
 pub mod split;
 pub mod quote;
 pub mod store_credit;
@@ -56,9 +77,15 @@ pub(super) async fn route(ctx: &Ctx, method: &str, action: &str, body: &[u8]) ->
         ("POST", "checkout/methods") => methods_route(ctx, body).await,
         ("POST", "checkout/discount") => discount_route(ctx, body).await,
         ("POST", "checkout/place-plan") => place_plan_route(ctx, body).await,
+        ("POST", "checkout/place-decision") => place_decision_route(ctx, body).await,
         ("POST", "checkout/place") => place_route(ctx, body).await,
         ("POST", "checkout/pay-plan") => pay_plan_route(ctx, body).await,
         ("POST", "checkout/pay") => pay_route(ctx, body).await,
+        ("POST", "checkout/return-plan") => return_plan_route(ctx, body).await,
+        ("POST", "checkout/recover-plan") => recover_plan_route(ctx, body).await,
+        ("POST", "checkout/back-plan") => back_plan_route(ctx, body).await,
+        ("POST", "checkout/start-plan") => start_plan_route(ctx, body).await,
+        ("POST", "checkout/page-plan") => page_plan::route(ctx, body).await,
         _ => return None,
     })
 }
@@ -390,6 +417,20 @@ async fn place_plan_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     })
 }
 
+/// `POST checkout/place-decision`: what the Pay press would decide (place_decision.rs), on one
+/// read-only snapshot that is always rolled back; or 501 + `x-rs-fallback`.
+async fn place_decision_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(super::fallback("body not an object")) };
+    let c = ctx.st.pool.get().await?;
+    let tx = super::db::WTx::begin_snapshot(&c, ctx.store, ctx.catalog).await?;
+    let r = place_decision::place_decision(&tx, &input).await;
+    tx.rollback().await;
+    Ok(match r? {
+        place_plan::Plan::Answer(v) => json_res(StatusCode::OK, &v),
+        place_plan::Plan::Fallback(why) => super::fallback(why),
+    })
+}
+
 /// `POST checkout/place`: placeOrder that writes (place_write.rs), in one transaction committed
 /// only when the order is placed. `{placed}` = committed; `{refused}` and 501 + `x-rs-fallback`
 /// = nothing written (Next places the order itself). An error before the commit is handed back
@@ -437,4 +478,75 @@ async fn place_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
             Ok(super::fallback("rust error"))
         }
     }
+}
+
+/// `POST checkout/return-plan`: the redirect `/checkout/return/<provider>` chose
+/// (return_routes.rs), on one read-only snapshot that is always rolled back.
+async fn return_plan_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(super::fallback("body not an object")) };
+    let c = ctx.st.pool.get().await?;
+    let tx = super::db::WTx::begin_snapshot(&c, ctx.store, ctx.catalog).await?;
+    let r = return_routes::return_plan(&tx, &input, &ctx.st.secret, pay_now_ms()).await;
+    tx.rollback().await;
+    Ok(match r? {
+        return_routes::Plan::Answer(v) => json_res(StatusCode::OK, &v),
+        return_routes::Plan::Fallback(why) => super::fallback(&why),
+    })
+}
+
+/// `POST checkout/recover-plan`: the redirect `/checkout/recover/<token>` chose, reading the
+/// forwarded `wc_cart` cookie; read-only, always rolled back.
+async fn recover_plan_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(super::fallback("body not an object")) };
+    let c = ctx.st.pool.get().await?;
+    let tx = super::db::WTx::begin_snapshot(&c, ctx.store, ctx.catalog).await?;
+    let own = super::cookie(&ctx.headers, super::CART_COOKIE);
+    let r = return_routes::recover_plan(&tx, &input, own, &ctx.st.secret, pay_now_ms() as f64).await;
+    tx.rollback().await;
+    Ok(match r? {
+        return_routes::Plan::Answer(v) => json_res(StatusCode::OK, &v),
+        return_routes::Plan::Fallback(why) => super::fallback(&why),
+    })
+}
+
+/// `POST checkout/back-plan`: the redirect `/checkout/back/<number>` chose, from the stored rows
+/// and the forwarded `wc_ov` / `wc_customer` cookies (back_start.rs); read-only, always rolled back.
+async fn back_plan_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(super::fallback("body not an object")) };
+    let c = ctx.st.pool.get().await?;
+    let tx = super::db::WTx::begin_snapshot(&c, ctx.store, ctx.catalog).await?;
+    let cookies = back_start::Cookies {
+        order_view: super::cookie(&ctx.headers, "wc_ov"),
+        customer: super::cookie(&ctx.headers, "wc_customer"),
+        cart: None,
+    };
+    let r = back_start::back_plan(&tx, &input, &cookies, &ctx.st.secret, pay_now_ms()).await;
+    tx.rollback().await;
+    Ok(match r? {
+        return_routes::Plan::Answer(v) => json_res(StatusCode::OK, &v),
+        return_routes::Plan::Fallback(why) => super::fallback(&why),
+    })
+}
+
+/// `POST checkout/start-plan`: the redirect `/checkout/start` chose, from the forwarded `wc_cart`
+/// and `wc_customer` cookies (back_start.rs); read-only, always rolled back.
+async fn start_plan_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(super::fallback("body not an object")) };
+    let c = ctx.st.pool.get().await?;
+    let tx = super::db::WTx::begin_snapshot(&c, ctx.store, ctx.catalog).await?;
+    let cookies = back_start::Cookies {
+        order_view: None,
+        customer: super::cookie(&ctx.headers, "wc_customer"),
+        cart: return_routes::own_cart_cookie(super::cookie(&ctx.headers, super::CART_COOKIE)),
+    };
+    let r = back_start::start_plan(&tx, &input, &cookies, &ctx.st.secret, pay_now_ms()).await;
+    tx.rollback().await;
+    Ok(match r? {
+        return_routes::Plan::Answer(v) => json_res(StatusCode::OK, &v),
+        return_routes::Plan::Fallback(why) => super::fallback(&why),
+    })
+}
+
+fn pay_now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64)
 }

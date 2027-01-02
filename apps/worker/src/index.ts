@@ -176,14 +176,17 @@ const orderPusher = createOrderPusher(db, { settingsSecret: env.SETTINGS_SECRET 
 const dokploy = dokployConfigFrom(env)
 const cloudflare = env.DOMAIN_PROVIDER === 'cloudflare' ? cloudflareConfigFrom(env) : null
 // Cloudflare cache purge after a store's pages change: off without CLOUDFLARE_CACHE_PURGE_TOKEN.
+// `edge-purge` / `storefront-warmup` on RUST_WORKER_JOBS: the Rust worker runs that listener instead.
+const rustListeners = rustWorkerJobs(process.env.RUST_WORKER_JOBS)
 const purgeConfig = cloudflarePurgeConfigFrom(env)
-const edgePurge = purgeConfig
-  ? startEdgePurge(db, env.DATABASE_URL_DIRECT ?? env.DATABASE_URL, purgeConfig)
-  : null
+const edgePurge =
+  purgeConfig && !rustListeners.has('edge-purge')
+    ? startEdgePurge(db, env.DATABASE_URL_DIRECT ?? env.DATABASE_URL, purgeConfig)
+    : null
 // After a storefront deploy, load each live store's front pages once so shoppers never meet a cold
 // process. Production only: a dev worker must not load the live stores.
 const warmup =
-  process.env.NODE_ENV === 'production'
+  process.env.NODE_ENV === 'production' && !rustListeners.has('storefront-warmup')
     ? startStorefrontWarmup(db, env.DATABASE_URL_DIRECT ?? env.DATABASE_URL)
     : null
 const domainTargets = { aRecord: env.STOREFRONT_A_RECORD, cnameTarget: env.STOREFRONT_CNAME_TARGET }

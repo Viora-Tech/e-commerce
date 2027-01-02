@@ -174,6 +174,75 @@ type CfRefundResponse = {
 }
 
 /**
+ * The create-order call's body and headers (`POST /orders`), without calling Cashfree: the order
+ * id, rupees, the shopper, `order_meta`, tags and the idempotency header. Throws when there is no
+ * 10-digit phone (Cashfree refuses it). Pure, so the Pay-press shadow can read what a start sends.
+ */
+export function buildCashfreeOrder(
+  input: CreatePaymentInput,
+  /** `CashfreeConfig.notifyUrl`. */
+  notifyUrl?: string | undefined,
+): { body: Record<string, unknown>; extraHeaders: Record<string, string> } {
+  const orderId = buildCashfreeOrderId(input)
+  const orderAmount = Number((input.amountPaise / 100).toFixed(2))
+
+  const phoneDigits = digitsOnly(input.customer.phone ?? '')
+  if (phoneDigits.length < 10) throw new Error('Cashfree needs a 10-digit phone number')
+  const last10 = phoneDigits.slice(-10)
+
+  const customerDetails: Record<string, string> = {
+    customer_id: `c${last10}`,
+    customer_phone: last10,
+  }
+  const email = input.customer.email
+  if (email && email.length >= 3 && email.length <= 100) customerDetails.customer_email = email
+  const name = input.customer.name
+  if (name && name.length >= 3 && name.length <= 100) customerDetails.customer_name = name
+
+  const orderMeta: Record<string, string> = {}
+  if (input.returnUrl && input.returnUrl.length <= RETURN_URL_MAX_LEN) {
+    orderMeta.return_url = input.returnUrl
+  }
+  // Cashfree only accepts an https notify_url; a local dev worker (http) is left out and
+  // the order is confirmed by asking Cashfree instead.
+  if (notifyUrl?.startsWith('https://') && notifyUrl.length <= RETURN_URL_MAX_LEN) {
+    orderMeta.notify_url = notifyUrl
+  }
+  if (input.methods?.length) {
+    orderMeta.payment_methods = input.methods
+      .flatMap((m) => CASHFREE_METHOD_CODES[m] ?? [])
+      .join(',')
+  }
+
+  const tagCandidates: Record<string, string | undefined> = {
+    orderId: input.orderId,
+    orderNumber: input.orderNumber != null ? String(input.orderNumber) : undefined,
+    idempotencyKey: input.idempotencyKey,
+  }
+  const orderTags: Record<string, string> = {}
+  for (const [key, value] of Object.entries(tagCandidates)) {
+    if (value) orderTags[key] = clip(value, TAG_MAX_LEN)
+  }
+
+  const body: Record<string, unknown> = {
+    order_id: orderId,
+    order_amount: orderAmount,
+    order_currency: input.currency,
+    customer_details: customerDetails,
+  }
+  if (Object.keys(orderMeta).length) body.order_meta = orderMeta
+  if (Object.keys(orderTags).length) body.order_tags = orderTags
+  if (input.orderNumber != null) {
+    body.order_note = clip(`Order ${input.orderNumber}`, ORDER_NOTE_MAX_LEN)
+  }
+
+  const extraHeaders: Record<string, string> = {}
+  if (input.idempotencyKey)
+    extraHeaders['x-idempotency-key'] = idempotencyUuid(input.idempotencyKey)
+  return { body, extraHeaders }
+}
+
+/**
  * Cashfree Payment Gateway adapter. Order-first flow: we create a Cashfree
  * order for the amount, the browser opens Cashfree Checkout with the
  * returned payment session id, and the webhook (or a status poll) is the
@@ -203,66 +272,7 @@ export class CashfreeProvider implements PaymentProvider {
   }
 
   async createPayment(input: CreatePaymentInput): Promise<CreatePaymentResult> {
-    const orderId = buildCashfreeOrderId(input)
-    const orderAmount = Number((input.amountPaise / 100).toFixed(2))
-
-    const phoneDigits = digitsOnly(input.customer.phone ?? '')
-    if (phoneDigits.length < 10) throw new Error('Cashfree needs a 10-digit phone number')
-    const last10 = phoneDigits.slice(-10)
-
-    const customerDetails: Record<string, string> = {
-      customer_id: `c${last10}`,
-      customer_phone: last10,
-    }
-    const email = input.customer.email
-    if (email && email.length >= 3 && email.length <= 100) customerDetails.customer_email = email
-    const name = input.customer.name
-    if (name && name.length >= 3 && name.length <= 100) customerDetails.customer_name = name
-
-    const orderMeta: Record<string, string> = {}
-    if (input.returnUrl && input.returnUrl.length <= RETURN_URL_MAX_LEN) {
-      orderMeta.return_url = input.returnUrl
-    }
-    // Cashfree only accepts an https notify_url; a local dev worker (http) is left out and
-    // the order is confirmed by asking Cashfree instead.
-    if (
-      this.config.notifyUrl?.startsWith('https://') &&
-      this.config.notifyUrl.length <= RETURN_URL_MAX_LEN
-    ) {
-      orderMeta.notify_url = this.config.notifyUrl
-    }
-    if (input.methods?.length) {
-      orderMeta.payment_methods = input.methods
-        .flatMap((m) => CASHFREE_METHOD_CODES[m] ?? [])
-        .join(',')
-    }
-
-    const tagCandidates: Record<string, string | undefined> = {
-      orderId: input.orderId,
-      orderNumber: input.orderNumber != null ? String(input.orderNumber) : undefined,
-      idempotencyKey: input.idempotencyKey,
-    }
-    const orderTags: Record<string, string> = {}
-    for (const [key, value] of Object.entries(tagCandidates)) {
-      if (value) orderTags[key] = clip(value, TAG_MAX_LEN)
-    }
-
-    const body: Record<string, unknown> = {
-      order_id: orderId,
-      order_amount: orderAmount,
-      order_currency: input.currency,
-      customer_details: customerDetails,
-    }
-    if (Object.keys(orderMeta).length) body.order_meta = orderMeta
-    if (Object.keys(orderTags).length) body.order_tags = orderTags
-    if (input.orderNumber != null) {
-      body.order_note = clip(`Order ${input.orderNumber}`, ORDER_NOTE_MAX_LEN)
-    }
-
-    const extraHeaders: Record<string, string> = {}
-    if (input.idempotencyKey)
-      extraHeaders['x-idempotency-key'] = idempotencyUuid(input.idempotencyKey)
-
+    const { body, extraHeaders } = buildCashfreeOrder(input, this.config.notifyUrl)
     const order = await this.request<CfOrderResponse>('POST', '/orders', body, extraHeaders)
 
     return {

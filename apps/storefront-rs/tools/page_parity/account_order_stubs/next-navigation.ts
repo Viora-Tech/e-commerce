@@ -10,3 +10,5 @@ export function notFound(): never {
 export function redirect(to: string): never {
   throw new Error(`redirect ${to}`)
 }
+// The review sheet's router: it only refreshes after a review is sent, which never happens here.
+export const useRouter = () => ({ refresh() {}, push() {}, replace() {} })

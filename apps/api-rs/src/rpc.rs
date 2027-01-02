@@ -351,6 +351,36 @@ pub fn error(e: &RpcError) -> Response {
     )
 }
 
+/// A single GET through oRPC's `RPCHandler` (`@orpc/server` 1.15, `/api/rpc` and `/api/v1`):
+/// the input is decoded first (`parseEmptyableJSON` of the last `?data=`, then
+/// `deserialize(data.json, data.meta ?? [])`; a throw there is a 400 "Malformed request"), then
+/// `StrictGetMethodPlugin` (on by default) refuses every procedure not marked `method: 'GET'` with
+/// 405; no procedure in `appRouter` is marked GET. Err: a `data` value api-rs cannot decode
+/// exactly like TS (hand back).
+pub fn strict_get_refusal(query: Option<&str>) -> Result<RpcError, String> {
+    let data = url::form_urlencoded::parse(query.unwrap_or("").as_bytes())
+        .filter(|(k, _)| k == "data")
+        .map(|(_, v)| v.into_owned())
+        .last();
+    let refused = RpcError::new("METHOD_NOT_SUPPORTED", 405, "Method Not Supported");
+    let Some(text) = data.filter(|t| !t.is_empty()) else {
+        return Ok(refused);
+    };
+    let v: Value = serde_json::from_str(&text).map_err(|_| "GET data JSON.parse may read differently".to_string())?;
+    match &v {
+        // `null.json` throws inside decode: oRPC's 400.
+        Value::Null => Ok(RpcError::new(
+            "BAD_REQUEST",
+            400,
+            "Malformed request. Ensure the request body is properly formatted and the 'Content-Type' header is set correctly.",
+        )),
+        Value::Object(o) if o.get("meta").is_some_and(|m| !m.is_null() && m.as_array().map_or(true, |a| !a.is_empty())) => {
+            Err("GET data with meta (oRPC's deserialize is TS's)".into())
+        }
+        _ => Ok(refused),
+    }
+}
+
 /// What api-rs answers when it cannot answer exactly like TS: an unported procedure, an input
 /// it does not take, or a call whose TS path would write (session refresh, membership heal,
 /// approval queue). The proxy then sends the same request to the TS route; nothing was done.
@@ -503,7 +533,7 @@ pub fn multipart_input(content_type: &str, body: &[u8]) -> Result<Value, String>
     }
     let data = fields.iter().find(|f| f.0 == "data" && f.1.is_none()).ok_or("multipart: no data field")?;
     let v: Value = serde_json::from_slice(&data.3).map_err(|_| "multipart data is not JSON")?;
-    if v.get("meta").is_some_and(|m| m.as_array().is_none_or(|a| !a.is_empty())) {
+    if v.get("meta").is_some_and(|m| m.as_array().map_or(true, |a| !a.is_empty())) {
         return Err("input meta".into());
     }
     let mut json = v.get("json").cloned().unwrap_or(Value::Null);

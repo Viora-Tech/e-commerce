@@ -1,4 +1,4 @@
-import { type Breaker, honoBreaker } from '../hono-island/route'
+import { type Breaker, rustBreaker } from '../rust-forward'
 import type { RustVerdict } from './route'
 
 /**
@@ -68,8 +68,8 @@ function breakerState(): Breaker {
 }
 
 /** The breaker is open: these files stay on Next for now (5 failures in a row rest it 30 s). */
-export const rustResting = (): boolean => honoBreaker(breakerState(), Date.now()).resting()
+export const rustResting = (): boolean => rustBreaker(breakerState(), Date.now()).resting()
 
 /** Counts one answer toward the breaker. */
 export const noteRust = (verdict: RustVerdict): void =>
-  honoBreaker(breakerState(), Date.now()).note(verdict)
+  rustBreaker(breakerState(), Date.now()).note(verdict)

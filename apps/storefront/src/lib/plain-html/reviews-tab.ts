@@ -3,7 +3,7 @@ import {
   reviewsWidgetsContent as copy,
   reviewDate,
   reviewsContent as starsCopy,
-} from '@commerce/blocks/parts/reviews-plain'
+} from '@commerce/blocks/reviews-plain'
 
 /**
  * The Reviews app's floating tab on a plain HTML page: what `ReviewsFloatingTab` draws on the

@@ -14,16 +14,27 @@
 //! | `channels` | `GET /api/channels/{provider}/callback`: every outcome before the partner call (`channels.rs`) | `apps/admin/src/app/api/channels/[provider]/callback/route.ts` |
 //! | `github-webhook` | `POST /api/github/webhook`: signature, rate limit and seen ids in Redis, replies and status moves that need no outside call (`github.rs`) | `apps/admin/src/app/api/github/webhook/route.ts` |
 //!
+//!
+//! The sensitive routes have their own switch each (exactly `1` turns it on; `API_RS_ROUTES=all`
+//! does not): `RS_ADMIN_OAUTH` (`admin_oauth.rs`: `/api/oauth/register`, `/token`, `/revoke`),
+//! `RS_ADMIN_MCP_DOWNLOAD` (`mcp_download.rs`: `GET /api/mcp/{store}/download`),
+//! `RS_ADMIN_SHOPIFY_INSTALL` (`shopify_install.rs`: the Shopify app's launch, callback and claim routes,
+//! plus the `completeAppInstall` / `claimAppInstall` procedures in `procs/shopify_app_install.rs`)),
+//! `RS_ADMIN_API_WRITES` (`v1.rs`: MCP `runAction` writes and the listed reads api-rs files as writes).
+//!
 //! A group that is off, and any request Rust cannot answer exactly like TS, gets the usual
 //! hand-back (`501`, `x-api-rs: fallback`): the admin-spa server (`apps/admin-spa/scripts/serve.ts`)
 //! replays it on the Next admin with the same body, and nothing was done here.
+pub mod admin_oauth;
 pub mod autopay;
 pub mod channels;
 pub mod github;
 pub mod label;
 pub mod mcp;
+pub mod mcp_download;
 pub mod meta_deletion;
 pub mod oauth;
+pub mod shopify_install;
 pub mod uploads;
 pub mod v1;
 pub mod v1_list;
@@ -38,6 +49,16 @@ pub fn enabled(group: &str) -> bool {
 
 fn listed(list: &str, group: &str) -> bool {
     list.split(',').map(str::trim).any(|g| g == group || g == "all")
+}
+
+/// Whether a sensitive group's own env switch is exactly `1` (read on every call).
+pub fn switch(var: &str) -> bool {
+    std::env::var(var).is_ok_and(|v| v == "1")
+}
+
+/// The hand-back for a sensitive group whose switch is off.
+pub fn off_switch(var: &str) -> Response {
+    crate::rpc::fallback(&format!("{var} is not 1"))
 }
 
 /// The hand-back for a group that is off.

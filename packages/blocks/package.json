@@ -19,6 +19,7 @@
     "./section-settings": "./src/section-settings.ts",
     "./video-url": "./src/video-url.ts",
     "./loyalty": "./src/loyalty.ts",
+    "./reviews-plain": "./src/reviews-plain.ts",
     "./cart-upsell": "./src/cart-upsell.ts",
     "./quantity-breaks": "./src/quantity-breaks.ts",
     "./styles.css": "./src/styles/index.css",

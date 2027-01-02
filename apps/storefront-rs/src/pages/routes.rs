@@ -39,11 +39,21 @@ pub enum Kind {
     /// drawn by Rust on a Blocks theme only, inside the plain `account` template; the order's
     /// forms and self-service parts stay Next's.
     AccountOrder(i64),
+    /// `/account/orders/<n>/return` (and the other request forms): one of the order's request
+    /// forms (`render/account/forms.rs`), on a Blocks theme only, inside the plain `account`
+    /// template.
+    AccountForm(i64, Form),
+    /// `/account/orders/<n>/requests/<r>`: one of the order's exchanges or warranty claims
+    /// (`render/account/request.rs`), on a Blocks theme only, inside the plain `account` template.
+    AccountRequest(i64, i64),
     /// `/account/store-credit`: the signed-in shopper's store credit balance and history
     /// (`render/account/store_credit.rs`), read-only, on a Blocks theme only.
     AccountStoreCredit,
     /// `/account/addresses`: the shopper's address book (`account::addresses`).
     AccountAddresses,
+    /// The account's other signed-in pages (`account::points`...), each its own
+    /// `STOREFRONT_RS_PAGES` kind; on a Blocks theme only.
+    AccountPage(AccountPage),
     /// `/checkout/thank-you/<n>`: the order confirmation page of a settled order
     /// (`render/thank_you/`), drawn by Rust on a Blocks theme only; a draft's `D57`, an unpaid or
     /// failed payment and every state with a form stay Next's.
@@ -57,6 +67,61 @@ pub enum Kind {
     Balance(String),
 }
 
+/// A signed-in account page drawn from one JSON input (`render/account/`), by its path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccountPage {
+    /// `/account/points`: the Loyalty points app's page (`account::points`).
+    Points,
+    /// `/account/profile`: name, mobile and offers (`account::profile`).
+    Profile,
+    /// `/account/privacy`: "Your data", data requests and account deletion (`account::privacy`).
+    Data,
+}
+
+impl AccountPage {
+    /// Its exact path (as `kind_of` reads it).
+    pub fn of(path: &str) -> Option<AccountPage> {
+        match path {
+            "/account/points" => Some(AccountPage::Points),
+            "/account/profile" => Some(AccountPage::Profile),
+            "/account/privacy" => Some(AccountPage::Data),
+            _ => None,
+        }
+    }
+
+    /// The page's `metadata.title`.
+    pub fn title(self) -> &'static str {
+        match self {
+            AccountPage::Points => "Points",
+            AccountPage::Profile => "Profile",
+            AccountPage::Data => "Your data",
+        }
+    }
+}
+
+/// The account order's request forms Rust draws (`STOREFRONT_RS_PAGES`: `account-<name>`).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Form {
+    /// `/return`: `ReturnForm`.
+    Return,
+    /// `/exchange`: `ExchangeForm`.
+    Exchange,
+    /// `/warranty`: `WarrantyForm`.
+    Warranty,
+}
+
+impl Form {
+    /// The form of the path's last segment.
+    fn of(seg: &str) -> Option<Form> {
+        match seg {
+            "return" => Some(Form::Return),
+            "exchange" => Some(Form::Exchange),
+            "warranty" => Some(Form::Warranty),
+            _ => None,
+        }
+    }
+}
+
 impl Kind {
     /// The template row key (`TemplateKey`); `None` when themes keep no template for it
     /// (`/collections` is drawn by Next's own list page).
@@ -65,7 +130,7 @@ impl Kind {
             Kind::Home => "home",
             Kind::Product(_) => "product",
             Kind::Collection(_) => "collection",
-            Kind::Collections | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountStoreCredit | Kind::AccountAddresses | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => return None,
+            Kind::Collections | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountForm(..) | Kind::AccountRequest(..) | Kind::AccountStoreCredit | Kind::AccountAddresses | Kind::AccountPage(_) | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => return None,
             Kind::Page(_) => "page",
             Kind::Blog(_) => "blog",
             Kind::Article(..) => "article",
@@ -87,7 +152,7 @@ impl Kind {
             Kind::Article(..) => "article",
             Kind::Search => "search",
             Kind::Cart => "cart",
-            Kind::NotFound | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountStoreCredit | Kind::AccountAddresses | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => "404",
+            Kind::NotFound | Kind::Policy(_) | Kind::Help | Kind::Token(_) | Kind::Account | Kind::AccountOrder(_) | Kind::AccountForm(..) | Kind::AccountRequest(..) | Kind::AccountStoreCredit | Kind::AccountAddresses | Kind::AccountPage(_) | Kind::ThankYou(_) | Kind::Invoice(_) | Kind::Balance(_) => "404",
         }
     }
 
@@ -167,6 +232,12 @@ pub fn kind_of(path: &str) -> Option<Kind> {
         return POLICY_TYPES.contains(&t).then(|| Kind::Policy(t.to_string()));
     }
     if let Some(rest) = path.strip_prefix("/account/orders/") {
+        if let Some((number, form)) = rest.split_once('/') {
+            if let Some(request) = form.strip_prefix("requests/") {
+                return Some(Kind::AccountRequest(account_order_number(number)?, account_order_number(request)?));
+            }
+            return Some(Kind::AccountForm(account_order_number(number)?, Form::of(form)?));
+        }
         return account_order_number(rest).map(Kind::AccountOrder);
     }
     if let Some(rest) = path.strip_prefix("/checkout/thank-you/") {
@@ -185,7 +256,7 @@ pub fn kind_of(path: &str) -> Option<Kind> {
         "/account" => Some(Kind::Account),
         "/account/store-credit" => Some(Kind::AccountStoreCredit),
         "/account/addresses" => Some(Kind::AccountAddresses),
-        _ => TokenPage::of(path).map(Kind::Token),
+        _ => AccountPage::of(path).map(Kind::AccountPage).or_else(|| TokenPage::of(path).map(Kind::Token)),
     }
 }
 
@@ -213,11 +284,24 @@ mod tests {
         assert_eq!(kind_of("/account/orders/2441"), Some(Kind::AccountOrder(2441)));
         assert_eq!(kind_of("/account/store-credit"), Some(Kind::AccountStoreCredit));
         assert_eq!(kind_of("/account/addresses"), Some(Kind::AccountAddresses));
+        assert_eq!(kind_of("/account/points"), Some(Kind::AccountPage(AccountPage::Points)));
+        assert_eq!(kind_of("/account/points/"), None);
+        assert_eq!(kind_of("/account/profile"), Some(Kind::AccountPage(AccountPage::Profile)));
+        assert_eq!(kind_of("/account/privacy"), Some(Kind::AccountPage(AccountPage::Data)));
         assert_eq!(kind_of("/account/store-credit/"), None);
         assert_eq!(kind_of("/account/orders/2441/"), None);
         assert_eq!(kind_of("/account/orders/0012"), None);
         assert_eq!(kind_of("/account/orders/1234567890"), None);
-        assert_eq!(kind_of("/account/orders/12/return"), None);
+        assert_eq!(kind_of("/account/orders/12/return"), Some(Kind::AccountForm(12, Form::Return)));
+        assert_eq!(kind_of("/account/orders/12/exchange"), Some(Kind::AccountForm(12, Form::Exchange)));
+        assert_eq!(kind_of("/account/orders/12/warranty"), Some(Kind::AccountForm(12, Form::Warranty)));
+        assert_eq!(kind_of("/account/orders/12/return/"), None);
+        assert_eq!(kind_of("/account/orders/012/return"), None);
+        assert_eq!(kind_of("/account/orders/12/requests"), None);
+        assert_eq!(kind_of("/account/orders/12/requests/1007"), Some(Kind::AccountRequest(12, 1007)));
+        assert_eq!(kind_of("/account/orders/12/requests/1007/"), None);
+        assert_eq!(kind_of("/account/orders/12/requests/01"), None);
+        assert_eq!(kind_of("/account/orders/012/requests/1"), None);
         assert_eq!(kind_of("/account/orders/"), None);
         assert_eq!(kind_of("/checkout/thank-you/2441"), Some(Kind::ThankYou(2441)));
         assert_eq!(kind_of("/checkout/thank-you/2441/"), Some(Kind::ThankYou(2441)));

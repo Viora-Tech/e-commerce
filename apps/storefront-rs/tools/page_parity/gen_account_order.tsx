@@ -7,10 +7,13 @@
  * Each case is the page's inputs as the page reads them: the signed-in shopper, the query
  * (`reorder`, `return`), the checkout branding, the store's time zone, `getCustomerOrder`'s answer,
  * the store's checkout methods (for the payment label), `orderReturnState` (its policy switches,
- * the return window and the returns so far), `orderAftercare` (warranty cover; exchanges stay
- * off) and `shopperOrderActions`. Rust reads the same inputs from the database and must write the
- * same bytes. The parts Rust hands back (balance due, reviews, requests, the self-service forms,
- * a returns list, document links) are throwing stubs here: no case reaches them.
+ * the return window and the returns so far), `orderAftercare` (the exchange window, warranty
+ * cover, the exchanges and claims) and `shopperOrderActions`; for a balance still owed, the order
+ * row and `store.preorder` the page reads for `balanceView` (`balanceOrder`, `preorder`: the real
+ * `balanceView` and `BalanceDue` run on them). Rust reads the same inputs from the database and
+ * must write the same bytes. Nothing on this page is handed back any more
+ * are throwing stubs here: no case reaches them. Document links come from the
+ * case (`links`, through the `getRegistries` stub).
  *
  *   apps/storefront-rs/tools/page_parity/account_order_stubs/setup.sh <dir>
  *   cd <dir> && bun --no-env-file gen-account-order.tsx <account_order_cases.json>
@@ -33,13 +36,14 @@ type Case = {
   timeZone: string
   order: Json
   methods: { id: string; label: string }[]
+  reviews?: { items: { lineId: string; productId: string; reviewed: number | null }[]; maxPhotos: number; knownName: string }
   returns: {
     policy: { enabled: boolean; exchanges: boolean; warranty: { enabled: boolean } }
     eligibility: { open: boolean; why: string; closesAt: string | null; daysLeft: number | null }
     returns: unknown[]
   }
   aftercare: {
-    exchange: null
+    exchange: { why: string; closesAt: string | null } | null
     cover: {
       open: boolean
       lines: { endsAt: string | null; covered: boolean; claimable: number }[]
@@ -48,6 +52,22 @@ type Case = {
   } | null
   selfService: { cancel: { why: string; mode: string }; address: { why: string } } | null
   loyalty?: { account: boolean }
+  /** The order row `balanceView` reads when `order.balanceDuePaise > 0`. */
+  balanceOrder?: {
+    totalPaise: number
+    checkoutPaidAt: string | null
+    status: string
+    balanceDuePaise: number | null
+    balancePaidAt: string | null
+    depositPaise: number | null
+    balanceRequestedAt: string | null
+  } | null
+  /** `store.preorder` (valid settings only: the stub's `parsePreorderStoreSettings` fills defaults). */
+  preorder?: Json | null
+  /** The GST invoices app's signed downloads (`getRegistries().orderLinks`), as the page gets them. */
+  links?: { label: string; url: string }[]
+  /** The market's language (`x-market-locale`, through the `next/headers` stub); English without. */
+  locale?: string
 }
 
 const branding = {
@@ -387,9 +407,327 @@ const cases: Case[] = [
     returns: { policy: { enabled: true, exchanges: false, warranty: { enabled: false } }, eligibility: notDelivered, returns: [] },
     aftercare: null,
   },
+  {
+    // The GST invoices app's invoice and credit note: the Documents card under Address and payment.
+    ...base,
+    name: 'gst-documents',
+    order: order({ fulfillmentStatus: 'shipped', shipment: 'in_transit' }),
+    returns: { policy: { enabled: true, exchanges: false, warranty: { enabled: false } }, eligibility: notDelivered, returns: [] },
+    aftercare: null,
+    links: [
+      { label: 'Download invoice INV/26-27/0003', url: '/documents/d1?e=1801463182&t=abcDEF_-0123456789abcdefghijklmn' },
+      { label: 'Download credit note CN/26-27/0001', url: '/documents/d2?e=1801463182&t=zyx-_9876543210ZYXWVUTSRQPONMLKJ' },
+    ],
+  },
 ]
 
-const g = globalThis as { __acct?: Case }
+
+/** A shopper's return as `orderReturnState` gives it (`returnsWithLines`), only the fields the card reads. */
+const ret = (over: Json): Json => ({
+  id: 'r1',
+  label: 'R-12',
+  kind: 'return',
+  status: 'requested',
+  resolution: null,
+  refundAmountPaise: null,
+  decisionNote: null,
+  pickupMethod: null,
+  pickupWaybill: null,
+  requestedAt: '2026-12-20T06:30:00.000Z',
+  approvedAt: null,
+  rejectedAt: null,
+  pickupArrangedAt: null,
+  receivedAt: null,
+  resolvedAt: null,
+  lines: [{ returnLineId: 'rl1', title: 'Hachiware Elisa Glasspad', variantTitle: 'Default', returnQuantity: 1 }],
+  ...over,
+})
+const delivered = { open: true, why: 'ok', closesAt: '2027-01-05T18:29:59.000Z', daysLeft: 3 }
+cases.push(
+  {
+    // Returns turned off since: no help column, the plain card with its window line and every return so far.
+    ...cases[0]!,
+    name: 'returns-list-plain',
+    order: order({ fulfillmentStatus: 'fulfilled', shipment: 'delivered' }),
+    returns: {
+      policy: returnsOff,
+      eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null },
+      returns: [
+        ret({ id: 'r2', label: 'R-14', status: 'in_transit', approvedAt: '2026-12-21T04:00:00.000Z', pickupArrangedAt: '2026-12-21T05:00:00.000Z', pickupMethod: 'courier', pickupWaybill: 'DL998877', lines: [{ returnLineId: 'rl2', title: 'Wooting 80HE', variantTitle: 'ISO / Black', returnQuantity: 2 }] }),
+        ret({ id: 'r3', label: 'R-13', status: 'resolved', resolution: 'refund', refundAmountPaise: 1299900, approvedAt: '2026-12-20T07:00:00.000Z', pickupArrangedAt: '2026-12-20T08:00:00.000Z', receivedAt: '2026-12-22T09:00:00.000Z', resolvedAt: '2026-12-22T10:00:00.000Z' }),
+        ret({ id: 'r4', label: 'R-12', status: 'rejected', decisionNote: 'Used & scratched <pad>', rejectedAt: '2026-12-20T09:00:00.000Z' }),
+        ret({ id: 'r5', label: 'R-11', status: 'cancelled', resolvedAt: '2026-12-19T09:00:00.000Z' }),
+        ret({ id: 'r6', label: 'R-10', status: 'approved', approvedAt: '2026-12-18T09:00:00.000Z', pickupMethod: 'customer' }),
+        ret({ id: 'r7', label: 'R-9', status: 'resolved', resolution: 'store_credit', refundAmountPaise: 50000, resolvedAt: '2026-12-17T09:00:00.000Z' }),
+        ret({ id: 'r8', label: 'R-8', status: 'received', receivedAt: '2026-12-16T09:00:00.000Z' }),
+        ret({ id: 'rto', label: 'R-7', kind: 'rto' }),
+      ],
+    },
+    aftercare: null,
+  },
+  {
+    // A return so far beside the help column (returns on): the card only lists, no window line.
+    ...cases[0]!,
+    name: 'returns-list-with-help',
+    order: order({ fulfillmentStatus: 'fulfilled', shipment: 'delivered' }),
+    returns: {
+      policy: { enabled: true, exchanges: false, warranty: { enabled: false } },
+      eligibility: delivered,
+      returns: [ret({ status: 'resolved', resolution: 'exchange', resolvedAt: '2026-12-21T09:00:00.000Z' })],
+    },
+    aftercare: null,
+  },
+  {
+    // Just sent: the thank-you line over the list.
+    ...cases[0]!,
+    name: 'returns-list-just-sent',
+    query: { return: 'sent' },
+    order: order({ fulfillmentStatus: 'fulfilled', shipment: 'delivered' }),
+    returns: {
+      policy: { enabled: true, exchanges: false, warranty: { enabled: false } },
+      eligibility: { open: false, why: 'nothing_left', closesAt: '2027-01-05T18:29:59.000Z', daysLeft: 3 },
+      returns: [ret({})],
+    },
+    aftercare: null,
+  },
+)
+
+/** A long journey: seven scans, newest first ("Show all updates (7)" under the latest five). */
+const longJourney = [
+  { at: '2026-12-26T09:12:00.000Z', status: 'delivered', description: 'Delivered', location: 'Pune' },
+  { at: '2026-12-26T03:40:00.000Z', status: 'out_for_delivery', description: 'Out for delivery' },
+  { at: '2026-12-25T18:05:00.000Z', status: 'in_transit', description: 'Reached Pune hub', location: 'Pune Hub' },
+  { at: '2026-12-24T11:00:00.000Z', status: 'in_transit', description: 'Left Mumbai hub', location: 'Mumbai' },
+  { at: '2026-12-23T20:30:00.000Z', status: 'in_transit', description: 'Reached Mumbai hub' },
+  { at: '2026-12-23T08:15:00.000Z', status: 'in_transit', description: 'Left New Delhi', location: 'New Delhi' },
+  { at: '2026-12-22T06:30:00.000Z', status: 'picked_up', description: 'Picked up', location: 'New Delhi' },
+]
+cases.push({
+  ...cases[0]!,
+  name: 'tracking-seven-scans',
+  order: order({
+    shipment: 'delivered',
+    fulfillmentStatus: 'delivered',
+    tracking: { waybill: 'DL0099887766', provider: 'delhivery', trackingUrl: null, expectedDate: null, events: longJourney },
+  }),
+  returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
+  aftercare: null,
+})
+
+// "Leave a review" (the Reviews app): a button under an item not reviewed yet, the stars under
+// one already reviewed, nothing under an item it does not offer (`orderReviews`).
+const reviewBase = cases.find((c) => c.name === 'delivered-return-open')!
+cases.push({
+  ...reviewBase,
+  name: 'reviews-mixed',
+  order: order({
+    shipment: 'delivered',
+    fulfillmentStatus: 'delivered',
+    subtotalPaise: 649700,
+    totalPaise: 649700,
+    lines: [line(1), line(2, { variantTitle: 'Black / Large' }), line(3, { imageUrl: null })],
+  }),
+  reviews: {
+    items: [
+      { lineId: 'l1', productId: 'p1', reviewed: null },
+      { lineId: 'l2', productId: 'p2', reviewed: 4 },
+    ],
+    maxPhotos: 5,
+    knownName: 'Asha Rao',
+  },
+})
+cases.push({
+  ...reviewBase,
+  name: 'reviews-all-done',
+  order: order({ shipment: 'delivered', fulfillmentStatus: 'delivered', lines: [line(1)] }),
+  reviews: { items: [{ lineId: 'l1', productId: 'p1', reviewed: 1 }], maxPhotos: 5, knownName: '' },
+})
+// The same in a Hindi market: the button, the stars' label and "You reviewed this" in Hindi
+// (`accountReviewWords('hi')`); the rest of the page stays English, as React draws it.
+cases.push({ ...cases.find((c) => c.name === 'reviews-mixed')!, name: 'reviews-mixed-hindi', locale: 'hi' })
+cases.push({ ...cases.find((c) => c.name === 'reviews-all-done')!, name: 'reviews-all-done-hindi', locale: 'hi' })
+
+// "Cancel order" (shop self-service): open, with its button; then already asked for (no button).
+const placed = cases.find((c) => c.name === 'processing-not-delivered')!
+cases.push({
+  ...placed,
+  name: 'cancel-open',
+  selfService: { cancel: { why: 'ok', mode: 'now' }, address: { why: 'off' } },
+})
+cases.push({
+  ...placed,
+  name: 'cancel-requested',
+  selfService: { cancel: { why: 'requested', mode: 'request' }, address: { why: 'requested' } },
+})
+cases.push({
+  ...placed,
+  name: 'cancel-open-returns-off',
+  returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
+  aftercare: null,
+  selfService: { cancel: { why: 'ok', mode: 'request' }, address: { why: 'shipped' } },
+})
+// "Change address": with Cancel open too, then alone (its button only; the form opens client side).
+cases.push({
+  ...placed,
+  name: 'address-and-cancel-open',
+  selfService: { cancel: { why: 'ok', mode: 'now' }, address: { why: 'ok' } },
+})
+cases.push({
+  ...placed,
+  name: 'address-open',
+  returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
+  aftercare: null,
+  selfService: { cancel: { why: 'off', mode: 'request' }, address: { why: 'ok' } },
+})
+
+// Exchanges on: the Exchange block with its window (open, ended, nothing to swap to).
+const delivered2 = order({ shipment: 'delivered', fulfillmentStatus: 'delivered' })
+const swapOn = { enabled: true, exchanges: true, warranty: { enabled: false } }
+const returnOpen = { open: true, why: 'ok', closesAt: '2026-12-31T09:12:00.000Z', daysLeft: 3 }
+cases.push({
+  ...base,
+  name: 'exchange-open',
+  order: delivered2,
+  returns: { policy: swapOn, eligibility: returnOpen, returns: [] },
+  aftercare: { exchange: { why: 'ok', closesAt: '2027-01-07T09:12:00.000Z' }, cover: null, requests: [] },
+  selfService: shut,
+})
+cases.push({
+  // Every option shut: the short list, Exchange with its own icon.
+  ...base,
+  name: 'exchange-closed',
+  order: delivered2,
+  returns: { policy: swapOn, eligibility: { open: false, why: 'window_closed', closesAt: '2026-12-10T09:12:00.000Z', daysLeft: 0 }, returns: [] },
+  aftercare: { exchange: { why: 'window_closed', closesAt: '2026-12-17T09:12:00.000Z' }, cover: null, requests: [] },
+  selfService: shut,
+})
+cases.push({
+  ...base,
+  name: 'exchange-nothing-to-swap',
+  order: delivered2,
+  returns: { policy: { ...swapOn, warranty: { enabled: true } }, eligibility: returnOpen, returns: [] },
+  aftercare: {
+    exchange: { why: 'nothing_to_swap', closesAt: '2027-01-07T09:12:00.000Z' },
+    cover: { open: true, lines: [{ endsAt: '2027-12-24T18:29:59.999Z', covered: true, claimable: 1 }] },
+    requests: [],
+  },
+  selfService: shut,
+})
+
+/** An exchange or claim as `shopperRequests` gives it, only the fields `RequestsCard` reads. */
+const request = (over: Json): Json => ({
+  id: 'q1',
+  number: 21,
+  label: 'R-21',
+  kind: 'exchange',
+  status: 'requested',
+  requestedAt: '2026-12-26T05:00:00.000Z',
+  offer: null,
+  ...over,
+})
+cases.push({
+  // Exchanges asked for (one waiting on the shopper's answer), the parcel then sent back: the
+  // page reads it as delivered. The returns card lists only (none so far: not drawn).
+  ...base,
+  name: 'exchange-requests-rto',
+  order: order({ shipment: 'rto', fulfillmentStatus: 'returned' }),
+  returns: { policy: swapOn, eligibility: { open: false, why: 'nothing_left', closesAt: '2026-12-31T09:12:00.000Z', daysLeft: 3 }, returns: [] },
+  aftercare: {
+    exchange: { why: 'nothing_left', closesAt: '2027-01-07T09:12:00.000Z' },
+    cover: null,
+    requests: [
+      request({ id: 'q2', number: 22, label: 'R-22', offer: { choice: 'variant', variant: 'Large', expectedOn: null } }),
+      request({ status: 'approved', requestedAt: '2026-12-25T20:00:00.000Z' }),
+    ],
+  },
+  selfService: shut,
+})
+cases.push({
+  // A warranty claim with returns and claims since turned off: no help column, no returns card.
+  ...base,
+  name: 'warranty-request-only',
+  order: delivered2,
+  returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
+  aftercare: {
+    exchange: null,
+    cover: null,
+    requests: [
+      request({ id: 'q3', number: 31, label: 'R-31', kind: 'warranty', status: 'resolved' }),
+      request({ id: 'q4', number: 30, label: 'R-30', kind: 'warranty', status: 'rejected', requestedAt: '2026-12-21T10:00:00.000Z' }),
+    ],
+  },
+  selfService: shut,
+})
+cases.push({
+  // A claim and a return so far, with the help column: requests, then the returns list.
+  ...base,
+  name: 'warranty-request-with-return',
+  order: delivered2,
+  returns: { policy: { enabled: true, exchanges: false, warranty: { enabled: true } }, eligibility: returnOpen, returns: [ret({ status: 'cancelled', resolvedAt: '2026-12-23T09:00:00.000Z' })] },
+  aftercare: {
+    exchange: null,
+    cover: { open: false, lines: [{ endsAt: '2027-12-24T18:29:59.999Z', covered: true, claimable: 0 }] },
+    requests: [request({ id: 'q5', number: 40, label: 'R-40', kind: 'warranty', status: 'in_transit' })],
+  },
+  selfService: shut,
+})
+
+// A deposit pre-order with its balance owed (`BalanceDue` under the items, its "Pay balance"
+// form beside Buy again): no rules; a store that keeps the deposit (pay-by day in the store's
+// zone, the next day in India); one that refunds it (pay-by day only); an order edit's balance
+// (no deposit: no deadline); a balance already paid (no card).
+const preorderOrder = (requestedAt: string | null, over: Json = {}) => ({
+  totalPaise: 249900,
+  checkoutPaidAt: '2026-12-20T18:46:00.000Z',
+  status: 'open',
+  balanceDuePaise: 175000,
+  balancePaidAt: null,
+  depositPaise: 74900,
+  balanceRequestedAt: requestedAt,
+  ...over,
+})
+const owing = {
+  ...placed,
+  order: order({ balanceDuePaise: 175000 }),
+  selfService: { cancel: { why: 'preorder', mode: 'request' }, address: { why: 'preorder' } },
+}
+cases.push({ ...owing, name: 'balance-due-plain', balanceOrder: preorderOrder(null), preorder: null })
+cases.push({
+  ...owing,
+  name: 'balance-due-keeps-deposit',
+  balanceOrder: preorderOrder('2026-12-28T20:00:00.000Z'),
+  preorder: { unpaidAction: 'cancel_keep', payWithinDays: 7 },
+})
+cases.push({
+  ...owing,
+  name: 'balance-due-keeps-deposit-abroad-zone',
+  timeZone: 'America/New_York',
+  balanceOrder: preorderOrder('2026-12-28T20:00:00.000Z'),
+  preorder: { unpaidAction: 'cancel_keep', payWithinDays: 7, reminderDays: [2] },
+})
+cases.push({
+  ...owing,
+  name: 'balance-due-refunds-deposit',
+  returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
+  aftercare: null,
+  balanceOrder: preorderOrder('2026-12-29T05:00:00.000Z'),
+  preorder: { unpaidAction: 'cancel_refund', payWithinDays: 10 },
+})
+cases.push({
+  ...owing,
+  name: 'balance-due-order-edit',
+  order: order({ balanceDuePaise: 50000, totalPaise: 299900, lines: [line(1, { purchasable: false })] }),
+  balanceOrder: preorderOrder('2026-12-29T05:00:00.000Z', { totalPaise: 299900, balanceDuePaise: 50000, depositPaise: null }),
+  preorder: { unpaidAction: 'cancel_keep', payWithinDays: 5 },
+})
+cases.push({
+  ...owing,
+  name: 'balance-due-paid-meanwhile',
+  balanceOrder: preorderOrder(null, { balancePaidAt: '2026-12-30T10:00:00.000Z' }),
+  preorder: null,
+})
+
+const g = globalThis as { __acct?: Case; __links?: { label: string; url: string }[] }
 
 /** The tree with every async component awaited in its place (`AccountFrame`). */
 async function resolve(node: ReactNode): Promise<ReactNode> {
@@ -409,6 +747,7 @@ async function resolve(node: ReactNode): Promise<ReactNode> {
 const rows = []
 for (const c of cases) {
   g.__acct = c
+  g.__links = c.links ?? []
   const params = Promise.resolve({ storeId: 'store', number: String(c.order.number) })
   const page = await AccountOrderPage({ params, searchParams: Promise.resolve(c.query) })
   const layout = await SignedInLayout({ children: page, params })

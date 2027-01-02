@@ -77,7 +77,7 @@ fn utf16_len(s: &str) -> usize {
 }
 
 /// `s.slice(0, max)` in UTF-16 units; Unsure when the cut splits a surrogate pair.
-fn js_slice(s: &str, max: usize) -> Result<&str, Unsure> {
+pub(crate) fn js_slice(s: &str, max: usize) -> Result<&str, Unsure> {
     let mut units = 0;
     for (i, c) in s.char_indices() {
         let w = c.len_utf16();
@@ -95,7 +95,7 @@ fn js_slice(s: &str, max: usize) -> Result<&str, Unsure> {
 /// JS `\s` (WhiteSpace + LineTerminator) as a regex class body.
 const JS_SPACE: &str = r"\t\n\x0B\x0C\r \x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}";
 
-fn email_re() -> &'static Regex {
+pub(crate) fn email_re() -> &'static Regex {
     static R: OnceLock<Regex> = OnceLock::new();
     R.get_or_init(|| {
         let c = format!("[^{JS_SPACE}@]+");
@@ -115,7 +115,7 @@ fn blank_re() -> &'static Regex {
 
 /// The JSON text of an object with these keys in JavaScript's own order: array-index keys
 /// first (ascending), then the rest as inserted.
-fn js_object(map: &IndexMap<String, String>) -> String {
+pub(crate) fn js_object(map: &IndexMap<String, String>) -> String {
     let index = |k: &str| -> Option<u64> {
         let canonical = k == "0" || (!k.is_empty() && !k.starts_with('0') && k.bytes().all(|b| b.is_ascii_digit()));
         if !canonical || k.len() > 10 {

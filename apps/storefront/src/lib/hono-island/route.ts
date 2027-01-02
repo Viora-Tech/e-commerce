@@ -1,5 +1,19 @@
-import { createHmac, timingSafeEqual } from 'node:crypto'
 import { HONO_PREFIX } from '../routing'
+
+// The signing and breaker the Rust path shares now live in `../rust-forward.ts` and the JSON
+// same-origin check in `../same-origin-json.ts`; re-exported under the Hono names while the Hono
+// service (`./forward.ts`, `./state.ts`, `./actions.ts`) still reads them from here.
+export {
+  BREAKER_FAILURES,
+  BREAKER_REST_MS,
+  type Breaker,
+  RUST_FORWARD_HEADER as HONO_FORWARD_HEADER,
+  RUST_HOST_HEADER as HONO_HOST_HEADER,
+  rustBreaker as honoBreaker,
+  rustForwardNonce as honoForwardNonce,
+  rustForwardToken as honoForwardToken,
+} from '../rust-forward'
+export { sameOrigin } from '../same-origin-json'
 
 /**
  * Which requests the proxy sends to the Bun + Hono product page service (`apps/storefront-hono`),
@@ -24,12 +38,6 @@ const HONO_PREVIEW_PARAM = 'hono'
 
 /** How long a preview (`on`) or an opt-out (`off`) lasts in that browser. */
 export const HONO_COOKIE_MAX_AGE = 7 * 24 * 60 * 60
-
-/** Marks a request the Next storefront forwards to the service; carries the outer nonce, signed. */
-export const HONO_FORWARD_HEADER = 'x-hono-forward'
-
-/** The Host the shopper asked for (fetch sets its own `host`); covered by the signature. */
-export const HONO_HOST_HEADER = 'x-hono-host'
 
 /** What the service answers in `x-storefront-render` for a page it drew. */
 export const HONO_RENDER = 'hono'
@@ -124,39 +132,6 @@ export function honoPath(storeId: string, pathname: string): string {
   return `${HONO_PREFIX}/${storeId}${pathname}`
 }
 
-/** What a forward is signed for: the store, the shopper's host and the outer nonce. */
-type HonoForward = { storeId: string; host: string; nonce: string }
-
-const sign = (secret: string, f: HonoForward) =>
-  createHmac('sha256', secret)
-    .update(`hono-forward|${f.storeId}|${f.host}|${f.nonce}`)
-    .digest('base64url')
-
-/** The forward header's value: the outer request's nonce, signed for this store and host. */
-export function honoForwardToken(secret: string, f: HonoForward): string {
-  return `${f.nonce}.${sign(secret, f)}`
-}
-
-/**
- * The nonce a verified forward carries, so the service writes the page with the nonce the
- * outer response's CSP names and trusts the store and market headers beside it; null otherwise.
- */
-export function honoForwardNonce(
-  secret: string,
-  to: { storeId: string | null; host: string | null },
-  value: string | null,
-): string | null {
-  const { storeId, host } = to
-  if (!secret || !storeId || !host || !value) return null
-  const dot = value.lastIndexOf('.')
-  if (dot <= 0) return null
-  const nonce = value.slice(0, dot)
-  if (!/^[A-Za-z0-9+/=_-]{8,64}$/.test(nonce)) return null
-  const given = Buffer.from(value.slice(dot + 1))
-  const want = Buffer.from(sign(secret, { storeId, host, nonce }))
-  return given.length === want.length && timingSafeEqual(given, want) ? nonce : null
-}
-
 /** What came back from the service, as far as the fallback decision needs it. */
 export type HonoAnswer =
   | { status: number; render: string | null; contentType: string | null; skip: string | null }
@@ -182,50 +157,4 @@ export function honoVerdict(answer: HonoAnswer): HonoVerdict {
     return { use: false, reason: 'not-html', failure: true }
   }
   return { use: true }
-}
-
-/** Failures in a row before the service rests, and for how long. */
-export const BREAKER_FAILURES = 5
-export const BREAKER_REST_MS = 30_000
-
-export type Breaker = { failures: number; restUntil: number }
-
-/**
- * A small circuit breaker: after `BREAKER_FAILURES` failures in a row, no page goes to the
- * service for `BREAKER_REST_MS`, so a down service costs shoppers one timeout each only five
- * times, not on every product page. One good answer closes it again.
- */
-export function honoBreaker(state: Breaker, now: number) {
-  return {
-    resting: () => state.restUntil > now,
-    note: (verdict: HonoVerdict) => {
-      if (verdict.use) {
-        state.failures = 0
-        state.restUntil = 0
-        return
-      }
-      if (!verdict.failure) return
-      state.failures += 1
-      if (state.failures >= BREAKER_FAILURES) {
-        state.failures = 0
-        state.restUntil = now + BREAKER_REST_MS
-      }
-    },
-  }
-}
-
-/**
- * A buy box island call (`./actions.ts`) comes from a page on this host: the body is JSON (a
- * cross-site page cannot send that without a preflight the route never answers) and a present
- * `Origin` is this host, as Next checks for its server actions.
- */
-export function sameOrigin(req: Request): boolean {
-  if (!(req.headers.get('content-type') ?? '').includes('application/json')) return false
-  const origin = req.headers.get('origin')
-  if (!origin) return true
-  try {
-    return new URL(origin).host === req.headers.get('host')
-  } catch {
-    return false
-  }
 }

@@ -93,6 +93,18 @@ export async function logRow(path: string, reason: string): Promise<void> {
     })
 }
 
+/** Fields that hold the shopper's own words or contact: logged as differing, never shown. */
+const PRIVATE_FIELDS = new Set([
+  'order.email',
+  'order.phone',
+  'order.customerNote',
+  'order.buyerBusinessName',
+  'order.buyerGstin',
+  'order.checkoutDeviceId',
+  // The courier-request note quotes what the shopper typed.
+  'notes',
+])
+
 /** The rows for one compared order: a tally, then one per differing field. */
 export function shadowRows(ask: ShadowAsk, diffs: PlanDiff[] | null): [string, string][] {
   if (!ask.plan) return [['place-plan', ask.fallback ?? 'no plan']]
@@ -100,7 +112,10 @@ export function shadowRows(ask: ShadowAsk, diffs: PlanDiff[] | null): [string, s
   if (diffs.length === 0) return [['place-plan', 'same']]
   return [
     ['place-plan', 'differs'],
-    ...diffs.map((d): [string, string] => [`place-plan:${d.field}`, `ts=${d.ts} rs=${d.rs}`]),
+    ...diffs.map((d): [string, string] => [
+      `place-plan:${d.field}`,
+      PRIVATE_FIELDS.has(d.field) ? 'ts=* rs=*' : `ts=${d.ts} rs=${d.rs}`,
+    ]),
   ]
 }
 

@@ -29,9 +29,34 @@ pub struct Policy {
     pub enabled: bool,
     pub window_days: i64,
     pub exchanges: bool,
+    /// `exchange.windowDays`: days after delivery a shopper can ask for a swap.
+    pub exchange_window_days: i64,
+    /// The rest of `exchange`: the free ones, the fee, when the new item goes and how long it is kept.
+    pub exchange_rules: ExchangeRules,
     pub warranty: Warranty,
     pub self_cancel: bool,
     pub self_address: bool,
+    /// `reasons`: the built-in codes the store takes, in `RETURN_REASONS` order.
+    pub reasons: Vec<String>,
+    /// `customReasons`: the store's own words, trimmed, each once.
+    pub custom_reasons: Vec<String>,
+}
+
+/// `ExchangeRules` past `windowDays`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExchangeRules {
+    pub free_per_order: i64,
+    pub fee_paise: i64,
+    /// `arrives`, `picked_up` or `straight_away`.
+    pub send_when: &'static str,
+    pub hold_days: i64,
+}
+
+impl ExchangeRules {
+    /// `exchangeFeePaise`: what the next exchange costs after `used` earlier ones.
+    pub fn fee_after(&self, used: i64) -> i64 {
+        if used < self.free_per_order { 0 } else { self.fee_paise }
+    }
 }
 
 /// `WarrantyRules` as the order page reads them.
@@ -41,24 +66,42 @@ pub struct Warranty {
     pub length: i64,
     pub unit: String,
     pub ask_serial: bool,
+    /// `proof.photos` / `proof.video`: what a claim must carry.
+    pub proof_photos: bool,
+    pub proof_video: bool,
+    /// `limit`: at most `claims` claims in `months` months, when on.
+    pub limit: Option<(i64, i64)>,
 }
 
 pub const DEFAULT_POLICY: Policy = Policy {
     enabled: true,
     window_days: 7,
     exchanges: false,
-    warranty: Warranty { enabled: false, length: 12, unit: String::new(), ask_serial: true },
+    exchange_window_days: 7,
+    exchange_rules: ExchangeRules { free_per_order: 1, fee_paise: 9900, send_when: "arrives", hold_days: 7 },
+    warranty: Warranty { enabled: false, length: 12, unit: String::new(), ask_serial: true, proof_photos: true, proof_video: true, limit: None },
     self_cancel: false,
     self_address: false,
+    reasons: Vec::new(),
+    custom_reasons: Vec::new(),
 };
 
 fn default_policy() -> Policy {
     let mut p = DEFAULT_POLICY;
     p.warranty.unit = "months".into();
+    p.reasons = DEFAULT_REASONS.iter().map(|r| r.to_string()).collect();
     p
 }
 
 const RETURN_REASONS: [&str; 7] = ["damaged", "wrong_item", "not_as_described", "quality", "size", "changed_mind", "other"];
+
+/// `DEFAULT_RETURN_REASONS`.
+const DEFAULT_REASONS: [&str; 5] = ["damaged", "wrong_item", "not_as_described", "quality", "other"];
+
+/// JavaScript's `trim()` on a reason `custom_reasons` already let through (no unusual white space).
+fn js_trim(s: &str) -> &str {
+    s.trim_matches(|c: char| c == ' ' || c == '\t' || c == '\n' || c == '\r')
+}
 
 /// `z.number().int().min(lo).max(hi)`.
 fn int_in(v: &Json, lo: f64, hi: f64) -> bool {
@@ -100,7 +143,7 @@ fn custom_reasons(v: &Json) -> Result<bool, Unsure> {
     }
     for r in a {
         let Some(s) = r.as_str() else { return Ok(false) };
-        let t = s.trim_matches(|c: char| c == ' ' || c == '\t' || c == '\n' || c == '\r');
+        let t = js_trim(s);
         if t.chars().next().is_some_and(char::is_whitespace) || t.chars().last().is_some_and(char::is_whitespace) || t.contains('\u{feff}') {
             return Err(Unsure("account-order:returns-policy"));
         }
@@ -190,14 +233,50 @@ pub fn parse_policy(raw: Option<&Json>) -> Result<Policy, Unsure> {
         enabled: b(o.get("enabled"), true),
         window_days: o.get("windowDays").and_then(Json::as_f64).map_or(7, |n| n as i64),
         exchanges: b(o.get("exchanges"), false),
+        exchange_window_days: o.get("exchange").and_then(|x| x.get("windowDays")).and_then(Json::as_f64).map_or(7, |n| n as i64),
+        exchange_rules: {
+            let x = o.get("exchange");
+            let int = |k: &str, d: i64| x.and_then(|x| x.get(k)).and_then(Json::as_f64).map_or(d, |n| n as i64);
+            ExchangeRules {
+                free_per_order: int("freePerOrder", 1),
+                fee_paise: int("feePaise", 9900),
+                send_when: match x.and_then(|x| x.get("sendWhen")).and_then(Json::as_str) {
+                    Some("picked_up") => "picked_up",
+                    Some("straight_away") => "straight_away",
+                    _ => "arrives",
+                },
+                hold_days: int("holdDays", 7),
+            }
+        },
         warranty: Warranty {
             enabled: b(w.and_then(|w| w.get("enabled")), false),
             length: w.and_then(|w| w.get("length")).and_then(Json::as_f64).map_or(12, |n| n as i64),
             unit: w.and_then(|w| w.get("unit")).and_then(Json::as_str).unwrap_or("months").to_string(),
             ask_serial: b(w.and_then(|w| w.get("askSerial")), true),
+            proof_photos: b(w.and_then(|w| w.get("proof")).and_then(|p| p.get("photos")), true),
+            proof_video: b(w.and_then(|w| w.get("proof")).and_then(|p| p.get("video")), true),
+            limit: {
+                let l = w.and_then(|w| w.get("limit"));
+                let int = |k: &str, d: i64| l.and_then(|l| l.get(k)).and_then(Json::as_f64).map_or(d, |n| n as i64);
+                b(l.and_then(|l| l.get("enabled")), false).then(|| (int("claims", 3), int("months", 12)))
+            },
         },
         self_cancel: b(ss.and_then(|s| s.get("cancel")), false),
         self_address: b(ss.and_then(|s| s.get("changeAddress")), false),
+        reasons: match o.get("reasons").and_then(Json::as_array) {
+            Some(a) => RETURN_REASONS.iter().filter(|c| a.iter().any(|r| r.as_str() == Some(**c))).map(|c| c.to_string()).collect(),
+            None => DEFAULT_REASONS.iter().map(|r| r.to_string()).collect(),
+        },
+        custom_reasons: {
+            let mut out: Vec<String> = Vec::new();
+            for r in o.get("customReasons").and_then(Json::as_array).map_or(&[][..], Vec::as_slice) {
+                let t = js_trim(r.as_str().unwrap_or("")).to_string();
+                if !out.contains(&t) {
+                    out.push(t);
+                }
+            }
+            out
+        },
     })
 }
 
@@ -283,7 +362,7 @@ pub struct OrderFacts {
     pub import_meta: Option<Json>,
 }
 
-async fn facts(tx: &Tx<'_>, id: Uuid) -> Result<Option<OrderFacts>, AnyErr> {
+pub(crate) async fn facts(tx: &Tx<'_>, id: Uuid) -> Result<Option<OrderFacts>, AnyErr> {
     let rows = tx.query("select id, status::text, delivered_at, placed_at, imported_from is not null, import_meta from \"order\" where id = $1", &[&id]).await?;
     Ok(rows.first().map(|r| OrderFacts { id: r.get(0), status: r.get(1), delivered_at: r.get(2), placed_at: r.get(3), imported: r.get(4), import_meta: r.get(5) }))
 }
@@ -312,7 +391,7 @@ pub async fn delivered_at(tx: &Tx<'_>, o: &OrderFacts) -> Result<Result<Option<D
 }
 
 /// `alreadyReturning`: units of each line in a live return, exchange or claim.
-async fn already_returning(tx: &Tx<'_>, order: Uuid) -> Result<HashMap<Uuid, i64>, AnyErr> {
+pub(crate) async fn already_returning(tx: &Tx<'_>, order: Uuid) -> Result<HashMap<Uuid, i64>, AnyErr> {
     let rows = tx
         .query(
             "select l.order_line_id, l.quantity::int8 from return_request_line l join return_request r on r.id = l.return_request_id \
@@ -329,7 +408,7 @@ async fn already_returning(tx: &Tx<'_>, order: Uuid) -> Result<HashMap<Uuid, i64
     Ok(out)
 }
 
-async fn lines(tx: &Tx<'_>, order: Uuid) -> Result<Vec<Line>, AnyErr> {
+pub(crate) async fn lines(tx: &Tx<'_>, order: Uuid) -> Result<Vec<Line>, AnyErr> {
     Ok(tx
         .query(
             "select l.id, v.product_id, l.quantity::int8, l.fulfilled_quantity::int8, l.gift_card from order_line l \
@@ -354,16 +433,7 @@ pub struct Eligibility {
 }
 
 pub fn eligibility(policy: &Policy, status: &str, delivered: Option<DateTime<Utc>>, lines: &[Line], returning: &HashMap<Uuid, i64>, now: DateTime<Utc>) -> Eligibility {
-    let left: Vec<i64> = lines
-        .iter()
-        .map(|l| {
-            if l.gift_card {
-                return 0;
-            }
-            let shipped = l.fulfilled.min(l.quantity).max(0);
-            (shipped - returning.get(&l.id).copied().unwrap_or(0)).max(0)
-        })
-        .collect();
+    let left: Vec<i64> = lines.iter().map(|l| returnable(l, returning)).collect();
     let closes_at = delivered.map(|d| from_ms(d.timestamp_millis() + policy.window_days * DAY_MS));
     let days_left = closes_at.map(|c| ((c.timestamp_millis() - now.timestamp_millis()) as f64 / DAY_MS as f64).floor().max(0.0) as i64);
     let closed = |why| Eligibility { open: false, why, closes_at, days_left };
@@ -388,6 +458,9 @@ pub fn eligibility(policy: &Policy, status: &str, delivered: Option<DateTime<Utc
 /// One item's cover as the help column reads it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CoverLine {
+    pub id: Uuid,
+    /// The rule's (or the store's) "Ask for the serial number".
+    pub ask_serial: bool,
     pub ends_at: Option<DateTime<Utc>>,
     pub covered: bool,
     pub claimable: i64,
@@ -396,6 +469,8 @@ pub struct CoverLine {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cover {
     pub open: bool,
+    /// No delivery day on record: cover counts from the order day (`startFrom === 'ordered'`).
+    pub from_order: bool,
     pub lines: Vec<CoverLine>,
 }
 
@@ -408,28 +483,35 @@ pub struct Rule {
     pub collection: Option<Uuid>,
     pub length: Option<i64>,
     pub unit: Option<String>,
+    pub ask_serial: bool,
 }
 
 /// `aftercareRuleFor(...).term`: (length, unit) or no warranty.
 pub fn term_for(w: &Warranty, rules: &[Rule], product: Uuid, brand: Option<&str>, collections: &[Uuid]) -> Option<(i64, String)> {
+    rule_for(w, rules, product, brand, collections).0
+}
+
+/// `warrantyFor`: the term and whether the serial number is asked.
+pub fn rule_for(w: &Warranty, rules: &[Rule], product: Uuid, brand: Option<&str>, collections: &[Uuid]) -> (Option<(i64, String)>, bool) {
     let brand = brand.map(|b| b.trim().to_lowercase());
     let rule = rules
         .iter()
         .find(|r| r.kind == "product" && r.product == Some(product))
         .or_else(|| rules.iter().find(|r| r.kind == "collection" && r.collection.is_some_and(|c| collections.contains(&c))))
         .or_else(|| brand.as_ref().filter(|b| !b.is_empty()).and_then(|b| rules.iter().find(|r| r.kind == "brand" && r.brand.as_ref().map(|x| x.trim().to_lowercase()).as_ref() == Some(b))));
-    let (length, unit) = match rule {
-        Some(r) => (r.length, r.unit.clone()),
-        None => (Some(w.length), Some(w.unit.clone())),
+    let (length, unit, ask) = match rule {
+        Some(r) => (r.length, r.unit.clone(), r.ask_serial),
+        None => (Some(w.length), Some(w.unit.clone()), w.ask_serial),
     };
-    match (length, unit) {
+    let term = match (length, unit) {
         (Some(l), Some(u)) if l > 0 && !u.is_empty() => Some((l, u)),
         _ => None,
-    }
+    };
+    (term, ask)
 }
 
 /// `firstOrderOf`: the order this one replaced, back to the first (at most 10 steps).
-async fn first_order_of(tx: &Tx<'_>, order: Uuid) -> Result<Uuid, AnyErr> {
+pub(crate) async fn first_order_of(tx: &Tx<'_>, order: Uuid) -> Result<Uuid, AnyErr> {
     let mut seen = vec![order];
     let mut at = order;
     for _ in 0..10 {
@@ -463,10 +545,10 @@ pub async fn cover(tx: &Tx<'_>, policy: &Policy, o: &OrderFacts, now: DateTime<U
     };
     let (starts_at, from_delivery) = (delivered.unwrap_or(start.placed_at), delivered.is_some());
     let rules: Vec<Rule> = tx
-        .query("select kind, brand, product_id, collection_id, length::int8, unit from warranty_rule where store_id = $1 order by created_at asc, id asc", &[&tx.store])
+        .query("select kind, brand, product_id, collection_id, length::int8, unit, ask_serial from warranty_rule where store_id = $1 order by created_at asc, id asc", &[&tx.store])
         .await?
         .iter()
-        .map(|r| Rule { kind: r.get(0), brand: r.get(1), product: r.get(2), collection: r.get(3), length: r.get(4), unit: r.get(5) })
+        .map(|r| Rule { kind: r.get(0), brand: r.get(1), product: r.get(2), collection: r.get(3), length: r.get(4), unit: r.get(5), ask_serial: r.get(6) })
         .collect();
     let lines = lines(tx, o.id).await?;
     let returning = already_returning(tx, o.id).await?;
@@ -500,21 +582,72 @@ pub async fn cover(tx: &Tx<'_>, policy: &Policy, o: &OrderFacts, now: DateTime<U
         .filter(|l| !l.gift_card)
         .map(|l| {
             let brand = brands.get(&l.product_id).cloned().flatten().filter(|b| !b.is_empty());
-            let term = term_for(&policy.warranty, &rules, l.product_id, brand.as_deref(), collections.get(&l.product_id).map_or(&[][..], |v| v.as_slice()));
+            let (term, ask_serial) = rule_for(&policy.warranty, &rules, l.product_id, brand.as_deref(), collections.get(&l.product_id).map_or(&[][..], |v| v.as_slice()));
             let ends_at = term.map(|(len, unit)| warranty_ends_at(starts_at, len, &unit, tz));
             let sent = if o.imported { l.quantity } else { l.fulfilled.min(l.quantity) };
-            CoverLine { ends_at, covered: ends_at.is_some_and(|e| now <= e), claimable: (sent - returning.get(&l.id).copied().unwrap_or(0)).max(0) }
+            CoverLine { id: l.id, ask_serial, ends_at, covered: ends_at.is_some_and(|e| now <= e), claimable: (sent - returning.get(&l.id).copied().unwrap_or(0)).max(0) }
         })
         .collect();
     let live = o.status != "cancelled" && o.status != "draft";
     let arrived = if inherited { reached.is_some() } else { from_delivery };
     let open = policy.warranty.enabled && live && (arrived || (o.imported && imported_delivered(o.import_meta.as_ref()))) && views.iter().any(|l| l.covered && l.claimable > 0);
-    Ok(Ok(Cover { open, lines: views }))
+    Ok(Ok(Cover { open, from_order: !from_delivery, lines: views }))
 }
 
-/// The order's facts, return window and (warranty claims on) cover.
+// ---- The exchange window (`exchangeState`) ----
+
+/// `ExchangeState` as the help column reads it (`why`, `closesAt`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Exchange {
+    pub why: &'static str,
+    pub closes_at: Option<DateTime<Utc>>,
+}
+
+/// `returnEligibility`'s per-line `returnable`: units sent and not already in a live request
+/// (gift cards never go back).
+pub(crate) fn returnable(l: &Line, returning: &HashMap<Uuid, i64>) -> i64 {
+    if l.gift_card {
+        return 0;
+    }
+    let shipped = l.fulfilled.min(l.quantity).max(0);
+    (shipped - returning.get(&l.id).copied().unwrap_or(0)).max(0)
+}
+
+/// `exchangeState` (`returns/exchange.ts`) without what only the exchange form reads: the return
+/// window over `exchange.windowDays`, on only while exchanges are on and the order was not brought
+/// over from elsewhere; `nothing_to_swap` when no line left to send back has a swap
+/// (`swapChoices`).
+pub fn exchange(policy: &Policy, o: &OrderFacts, delivered: Option<DateTime<Utc>>, lines: &[Line], returning: &HashMap<Uuid, i64>, swappable: &[Uuid], now: DateTime<Utc>) -> Exchange {
+    let mut p = policy.clone();
+    p.enabled = policy.exchanges && !o.imported;
+    p.window_days = policy.exchange_window_days;
+    let e = eligibility(&p, &o.status, delivered, lines, returning, now);
+    let open = lines.iter().any(|l| swappable.contains(&l.id) && returnable(l, returning) > 0);
+    let why = if e.why == "ok" && !open { "nothing_to_swap" } else { e.why };
+    Exchange { why, closes_at: e.closes_at }
+}
+
+/// `swapChoices`' lines: the order's lines (not gift cards, product active) whose product has
+/// another variant, not archived, at the current variant's price (a null price matches nothing).
+async fn swappable(tx: &Tx<'_>, order: Uuid) -> Result<Vec<Uuid>, AnyErr> {
+    Ok(tx
+        .query(
+            "select l.id from order_line l join variant v on v.id = l.variant_id join product p on p.id = v.product_id \
+             where l.order_id = $1 and l.gift_card = false and p.status = 'active' \
+             and exists (select 1 from variant w where w.product_id = v.product_id and w.archived_at is null \
+             and w.id <> l.variant_id and w.price_paise is not null and w.price_paise = v.price_paise)",
+            &[&order],
+        )
+        .await?
+        .iter()
+        .map(|r| r.get(0))
+        .collect())
+}
+
+/// The order's facts, return window, (exchanges on) exchange window and (warranty claims on) cover.
 pub struct Aftercare {
     pub eligibility: Eligibility,
+    pub exchange: Option<Exchange>,
     pub cover: Option<Cover>,
 }
 
@@ -527,6 +660,12 @@ pub async fn load(tx: &Tx<'_>, policy: &Policy, order: Uuid, now: DateTime<Utc>)
     let lines = lines(tx, order).await?;
     let returning = already_returning(tx, order).await?;
     let eligibility = eligibility(policy, &o.status, delivered, &lines, &returning, now);
+    let exchange = if policy.exchanges {
+        let swaps = swappable(tx, order).await?;
+        Some(exchange(policy, &o, delivered, &lines, &returning, &swaps, now))
+    } else {
+        None
+    };
     let cover = if policy.warranty.enabled {
         match cover(tx, policy, &o, now).await? {
             Ok(c) => Some(c),
@@ -535,7 +674,7 @@ pub async fn load(tx: &Tx<'_>, policy: &Policy, order: Uuid, now: DateTime<Utc>)
     } else {
         None
     };
-    Ok(Ok(Aftercare { eligibility, cover }))
+    Ok(Ok(Aftercare { eligibility, exchange, cover }))
 }
 
 #[cfg(test)]
@@ -606,10 +745,32 @@ mod tests {
     }
 
     #[test]
+    fn exchange_rules() {
+        let mut p = default_policy();
+        p.exchanges = true;
+        p.exchange_window_days = 14;
+        let id = Uuid::from_u128(7);
+        let l = |q, f| Line { id, product_id: Uuid::nil(), quantity: q, fulfilled: f, gift_card: false };
+        let o = |imported| OrderFacts { id: Uuid::nil(), status: "open".into(), delivered_at: None, placed_at: at("2026-12-20T00:00:00Z"), imported, import_meta: None };
+        let none = HashMap::new();
+        let now = at("2026-12-28T10:00:00Z");
+        let d = Some(at("2026-12-20T09:00:00Z"));
+        // 14 days, not the return window's 7.
+        let e = exchange(&p, &o(false), d, &[l(1, 1)], &none, &[id], now);
+        assert_eq!(e, Exchange { why: "ok", closes_at: Some(at("2027-01-03T09:00:00Z")) });
+        assert_eq!(exchange(&p, &o(false), d, &[l(1, 1)], &none, &[], now).why, "nothing_to_swap");
+        assert_eq!(exchange(&p, &o(true), d, &[l(1, 1)], &none, &[id], now).why, "disabled");
+        // Nothing left to send back reads as such, not as nothing to swap.
+        assert_eq!(exchange(&p, &o(false), d, &[l(1, 0)], &none, &[id], now).why, "nothing_left");
+        assert_eq!(exchange(&p, &o(false), Some(at("2026-12-01T00:00:00Z")), &[l(1, 1)], &none, &[], now).why, "window_closed");
+        assert_eq!(parse_policy(Some(&json!({"exchanges": true, "exchange": {"windowDays": 30}}))).unwrap().exchange_window_days, 30);
+    }
+
+    #[test]
     fn rule_order() {
-        let w = Warranty { enabled: true, length: 12, unit: "months".into(), ask_serial: true };
+        let w = Warranty { enabled: true, length: 12, unit: "months".into(), ask_serial: true, proof_photos: true, proof_video: true, limit: None };
         let (p, c) = (Uuid::from_u128(1), Uuid::from_u128(2));
-        let rule = |kind: &str, len: Option<i64>| Rule { kind: kind.into(), brand: Some(" ZeRo ".into()), product: Some(p), collection: Some(c), length: len, unit: Some("years".into()) };
+        let rule = |kind: &str, len: Option<i64>| Rule { kind: kind.into(), brand: Some(" ZeRo ".into()), product: Some(p), collection: Some(c), length: len, unit: Some("years".into()), ask_serial: false };
         assert_eq!(term_for(&w, &[], p, None, &[]), Some((12, "months".into())));
         assert_eq!(term_for(&w, &[rule("brand", Some(2))], p, Some("zero"), &[]), Some((2, "years".into())));
         assert_eq!(term_for(&w, &[rule("brand", Some(2)), rule("collection", Some(3))], p, Some("zero"), &[c]), Some((3, "years".into())));

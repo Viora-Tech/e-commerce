@@ -138,7 +138,7 @@ fn cookie_value<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
 }
 
 /// Every market of the store (`store_markets`, SECURITY DEFINER like Next's proxy reads it).
-async fn load_routes(pool: &Pool, store: Uuid) -> Result<Vec<Route>, AnyErr> {
+pub(crate) async fn load_routes(pool: &Pool, store: Uuid) -> Result<Vec<Route>, AnyErr> {
     let c = pool.get().await?;
     let st = c
         .prepare_cached(

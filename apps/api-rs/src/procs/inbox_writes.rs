@@ -44,7 +44,7 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("inbox.training.choose", write("inbox.manage")),
     ("inbox.knowledge.bringOver", write("inbox.manage")),
     // canDetached on TS: never queued for approval.
-    ("inbox.aiAvailable", read("inbox.read")),
+    ("inbox.aiAvailable", Spec { required: None, any: &["inbox.read"], write: true }),
 ];
 
 /// The paths TS's activity log keeps (`recordedPath`): the rest are reads or `NOT_A_CHANGE`.

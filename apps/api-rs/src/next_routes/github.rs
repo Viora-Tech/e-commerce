@@ -3,7 +3,8 @@
 //! (`packages/core/src/bug-reports/github-sync.ts`, `sync.ts`).
 //!
 //! In TS order:
-//! 1. No `GITHUB_WEBHOOK_SECRET` (or one TS's env schema refuses): hand back (TS answers 404).
+//! 1. No `GITHUB_WEBHOOK_SECRET` (unset or blank): 404 `Not found`, like TS. One TS's env schema
+//!    refuses (shorter than 16): hand back.
 //! 2. The rate limit, 300 a minute, in Redis (`ratelimit:github-webhook:deliveries`, the same
 //!    pipeline as `createRedisRateLimitStore`), else 429 `Too many requests`.
 //! 3. A delivery id already in `github-webhook:seen` (500 newest, `webhook-state.ts`):
@@ -462,6 +463,21 @@ async fn remember(redis: &crate::redis::Redis, id: &str, now: i64) -> Result<(),
     redis.pipeline(&cmds).await.map(|_| ()).map_err(|e| format!("github redis: {e}"))
 }
 
+/// `GITHUB_WEBHOOK_SECRET` as `loadEnv` sees it: `Some(None)` when unset or blank (only ASCII
+/// whitespace, which `String.prototype.trim` and Rust agree on), `Some(Some(s))` when set,
+/// `None` when it is not UTF-8 or blank only by other whitespace (hand back).
+fn secret_env(v: Option<std::ffi::OsString>) -> Option<Option<String>> {
+    let Some(v) = v else { return Some(None) };
+    let s = v.into_string().ok()?;
+    if s.bytes().all(|b| matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c)) {
+        return Some(None);
+    }
+    if s.chars().all(|c| c.is_whitespace() || c == '\u{feff}') {
+        return None;
+    }
+    Some(Some(s))
+}
+
 /// `/api/github/webhook`, every method.
 pub async fn handle(State(st): State<Arc<AppState>>, method: Method, headers: HeaderMap, body: Bytes) -> Response {
     if !enabled(GROUP) {
@@ -470,8 +486,12 @@ pub async fn handle(State(st): State<Arc<AppState>>, method: Method, headers: He
     if method != Method::POST {
         return rpc::fallback("github: only POST is answered here (Next answers the rest)");
     }
-    let Some(secret) = std::env::var("GITHUB_WEBHOOK_SECRET").ok().filter(|s| !s.is_empty()) else {
-        return rpc::fallback("github: no GITHUB_WEBHOOK_SECRET on api-rs (TS answers 404 without one)");
+    let Some(secret) = secret_env(std::env::var_os("GITHUB_WEBHOOK_SECRET")) else {
+        return rpc::fallback("github: GITHUB_WEBHOOK_SECRET blank in a way String.trim reads differently");
+    };
+    let Some(secret) = secret else {
+        // `loadEnv` drops a blank value (`withoutBlanks`), then the route answers 404.
+        return super::text(404, "Not found");
     };
     if secret.encode_utf16().count() < 16 {
         return rpc::fallback("github: GITHUB_WEBHOOK_SECRET shorter than TS's env schema takes");
@@ -545,6 +565,16 @@ pub async fn handle(State(st): State<Arc<AppState>>, method: Method, headers: He
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blank_secret_like_load_env() {
+        assert_eq!(secret_env(None), Some(None));
+        assert_eq!(secret_env(Some("".into())), Some(None));
+        assert_eq!(secret_env(Some(" \t\n".into())), Some(None));
+        assert_eq!(secret_env(Some("0123456789abcdef".into())), Some(Some("0123456789abcdef".into())));
+        assert_eq!(secret_env(Some("\u{a0}".into())), None);
+        assert_eq!(secret_env(Some("\u{feff}".into())), None);
+    }
 
     #[test]
     fn hex_like_node_buffer() {

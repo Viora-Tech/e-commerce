@@ -27,7 +27,7 @@ mod zissues;
 
 use axum::{
     body::Bytes,
-    extract::{Path, Query, State},
+    extract::{Path, State},
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -35,7 +35,6 @@ use axum::{
 };
 use deadpool_postgres::{Manager, ManagerConfig, Pool, RecyclingMethod};
 use rpc::Out;
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Instant;
 use tokio_postgres::NoTls;
@@ -70,6 +69,9 @@ async fn rpc_post(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    if cross_origin(&headers) {
+        return next_routes::text(403, "Forbidden");
+    }
     let input = match rpc::input_of(&body) {
         Ok(v) => v,
         Err(r) => return rpc::fallback(&r),
@@ -88,6 +90,9 @@ async fn rpc_upload(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
+    if cross_origin(&headers) {
+        return next_routes::text(403, "Forbidden");
+    }
     let ct = headers.get("content-type").and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
     let input = if ct.to_ascii_lowercase().starts_with("multipart/form-data") {
         rpc::multipart_input(&ct, &body)
@@ -100,18 +105,60 @@ async fn rpc_upload(
     }
 }
 
-/// oRPC sends GET for procedures marked `method: 'GET'`; the input is `?data=<json body>`.
-async fn rpc_get(
-    State(st): State<Arc<AppState>>,
-    Path(rest): Path<String>,
-    Query(q): Query<HashMap<String, String>>,
-    headers: HeaderMap,
-) -> Response {
-    // TS's StrictGetMethodPlugin refuses a single GET to a procedure not marked GET (405) and
-    // none of the ported ones is; TS answers every single GET. (Inside a batch the plugin sees the
-    // batch's POST, so a GET item runs like a POST: `rpc_batch` does the same.)
-    let _ = (st, rest, headers, q);
-    rpc::fallback("single GET (TS checks the method)")
+/// A single GET (`GET /api/rpc/<path>?data=<json body>`). TS's `StrictGetMethodPlugin` refuses a
+/// procedure not marked `method: 'GET'` with 405, and none is (`rpc::strict_get_refusal`), so a
+/// GET to a procedure api-rs lists is answered here without running it. A path api-rs does not
+/// list (TS may answer 404 "Not found" or 405) hands back. Inside a batch the plugin sees the
+/// batch's POST, so a GET item runs like a POST: `rpc_batch` does the same.
+async fn rpc_get(uri: axum::http::Uri, headers: HeaderMap) -> Response {
+    if cross_origin(&headers) {
+        return next_routes::text(403, "Forbidden");
+    }
+    match get_answer(uri.path(), uri.query()) {
+        Ok(e) => rpc::error(&e),
+        Err(r) => rpc::fallback(&r),
+    }
+}
+
+/// `rpc_get`'s outcome: the oRPC error TS answers, or why TS has to answer.
+fn get_answer(raw_path: &str, query: Option<&str>) -> Result<rpc::RpcError, String> {
+    // oRPC matches `/${pathname.replace(/^\/|\/$/g, '')}` on the raw (still encoded) path and
+    // decodes each segment; only plain segments read the same without decoding.
+    let rest = raw_path.strip_prefix("/api/rpc/").ok_or("single GET outside /api/rpc/")?;
+    let rest = rest.strip_suffix('/').unwrap_or(rest);
+    let plain = !rest.is_empty() && rest.split('/').all(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_'));
+    if !plain {
+        return Err("single GET to a path that is not plain".into());
+    }
+    let path = rest.replace('/', ".");
+    if procs::spec(&path).is_none() {
+        return Err("single GET to a procedure api-rs does not list (TS answers 404 or 405)".into());
+    }
+    rpc::strict_get_refusal(query)
+}
+
+fn trim_http(v: &[u8]) -> &[u8] {
+    let ws = |b: &u8| *b == b' ' || *b == b'\t';
+    let start = v.iter().position(|b| !ws(b)).unwrap_or(v.len());
+    let end = v.iter().rposition(|b| !ws(b)).map_or(start, |i| i + 1);
+    &v[start..end]
+}
+
+/// `isCrossOriginBrowserRequest` (apps/admin/src/lib/request-site.ts): the admin's `/api/rpc`
+/// route answers `403 Forbidden` before oRPC when the browser says the call came from another
+/// origin (`Sec-Fetch-Site` other than `same-origin` / `none`; no header: not a browser call).
+/// `Headers.get` joins a repeated header with ", ", which is never one of the two.
+fn cross_origin(headers: &HeaderMap) -> bool {
+    let vals: Vec<&[u8]> = headers.get_all("sec-fetch-site").iter().map(|v| v.as_bytes()).collect();
+    match vals.as_slice() {
+        [] => false,
+        [v] => {
+            // Fetch strips HTTP whitespace (tab, space; CR/LF cannot be in a value) from the ends.
+            let t = trim_http(v);
+            t != b"same-origin" && t != b"none"
+        }
+        _ => true,
+    }
 }
 
 async fn handle(
@@ -273,6 +320,9 @@ async fn run_inner(st: &AppState, path: &str, headers: &HeaderMap, input: serde_
 /// TS. Streaming answers as an event stream (`event: message` per item), buffered as JSON; the
 /// outer status is 207 and an item's status is left out when it equals it, like oRPC.
 async fn rpc_batch(State(st): State<Arc<AppState>>, headers: HeaderMap, body: Bytes) -> Response {
+    if cross_origin(&headers) {
+        return next_routes::text(403, "Forbidden");
+    }
     let mode = match headers.get("x-orpc-batch").and_then(|v| v.to_str().ok()) {
         None => return rpc::fallback("batch without x-orpc-batch"),
         Some("buffered") => "buffered",
@@ -528,8 +578,17 @@ async fn main() {
         .route("/api/github/webhook", axum::routing::any(next_routes::github::handle))
         .route("/.well-known/oauth-authorization-server", axum::routing::any(next_routes::mcp::authorization_server))
         .route("/.well-known/oauth-protected-resource/api/mcp/{store}", axum::routing::any(next_routes::mcp::protected_resource))
+        .route("/api/apps/shopify-import/launch", axum::routing::any(next_routes::shopify_install::launch))
+        .route("/api/apps/shopify-import/oauth/callback", axum::routing::any(next_routes::shopify_install::callback))
+        .route("/api/apps/shopify-import/oauth/claim", axum::routing::any(next_routes::shopify_install::claim))
+        .route("/api/mcp/{store}/download", axum::routing::any(next_routes::mcp_download::handle))
         .route("/api/mcp/{store}", axum::routing::any(next_routes::mcp::handle).layer(axum::extract::DefaultBodyLimit::disable()))
         // Development sign-in code readback (404 unless DEV_LOGIN_OTP=1, never in production).
+        // The MCP OAuth endpoints: every method, so a switched-off route hands back (501) instead
+        // of axum's 405; bodies are capped inside (the default limit's 413 would not hand back).
+        .route("/api/oauth/register", axum::routing::any(next_routes::admin_oauth::register_route).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/api/oauth/token", axum::routing::any(next_routes::admin_oauth::token_route).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/api/oauth/revoke", axum::routing::any(next_routes::admin_oauth::revoke_route).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/api/dev/otp", get(ba::devotp::handle))
         // axum's 2 MB default would answer 413 to a profile photo near its limit
         // (`AVATAR_DATA_URL_MAX` is 2,796,227 characters); 4 MiB covers it with its JSON.
@@ -553,6 +612,47 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn single_get_refused_like_strict_get_method_plugin() {
+        let e = get_answer("/api/rpc/orders/list", None).unwrap();
+        assert_eq!((e.code, e.status, e.message.as_str()), ("METHOD_NOT_SUPPORTED", 405, "Method Not Supported"));
+        assert_eq!(get_answer("/api/rpc/orders/list/", Some("data=")).unwrap().status, 405);
+        let q = "data=%7B%22json%22%3A%7B%22page%22%3A1%7D%7D";
+        assert_eq!(get_answer("/api/rpc/orders/list", Some(q)).unwrap().status, 405);
+        // The last `data` counts; `null` throws in decode (400), bad JSON and meta go to TS.
+        assert_eq!(get_answer("/api/rpc/orders/list", Some("data=x&data=null")).unwrap().status, 400);
+        assert_eq!(get_answer("/api/rpc/orders/list", Some("data=null&data=")).unwrap().status, 405);
+        assert!(get_answer("/api/rpc/orders/list", Some("data=%7B")).is_err());
+        assert!(get_answer("/api/rpc/orders/list", Some("data=%7B%22json%22%3A1%2C%22meta%22%3A%5B%5B1%5D%5D%7D")).is_err());
+        assert_eq!(get_answer("/api/rpc/orders/list", Some("data=%7B%22json%22%3A1%2C%22meta%22%3A%5B%5D%7D")).unwrap().status, 405);
+        // Paths api-rs cannot match exactly like oRPC, or does not list.
+        assert!(get_answer("/api/rpc/orders%2Flist", None).is_err());
+        assert!(get_answer("/api/rpc/orders//list", None).is_err());
+        assert!(get_answer("/api/rpc/orders/nope", None).is_err());
+        assert!(get_answer("/api/rpc/", None).is_err());
+        assert!(get_answer("/api/rpc/__batch__", None).is_err());
+    }
+
+    #[test]
+    fn cross_origin_like_request_site() {
+        let h = |vals: &[&str]| {
+            let mut m = HeaderMap::new();
+            for v in vals {
+                m.append("sec-fetch-site", v.parse().unwrap());
+            }
+            m
+        };
+        assert!(!cross_origin(&h(&[])));
+        assert!(!cross_origin(&h(&["same-origin"])));
+        assert!(!cross_origin(&h(&["none"])));
+        assert!(!cross_origin(&h(&[" same-origin\t"])));
+        assert!(cross_origin(&h(&["same-site"])));
+        assert!(cross_origin(&h(&["cross-site"])));
+        assert!(cross_origin(&h(&["Same-Origin"])));
+        assert!(cross_origin(&h(&[""])));
+        assert!(cross_origin(&h(&["same-origin", "same-origin"])));
+    }
 
     #[tokio::test]
     async fn api_health_body_like_the_admin() {

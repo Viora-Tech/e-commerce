@@ -60,7 +60,21 @@ pub struct Loaded {
 /// balance forfeits the deposit (`cancel_keep`), the days to pay it. A field that breaks the
 /// schema gives the defaults (no note, refundable), as zod's `safeParse` does.
 pub(crate) fn store_preorder(raw: Option<&Json>) -> (Option<String>, Option<i64>) {
-    let defaults = (None, None);
+    let (note, unpaid, days) = preorder_settings(raw);
+    (note, (unpaid == "cancel_keep").then_some(days))
+}
+
+/// `parsePreorderStoreSettings`' balance rules: `unpaidAction` and `payWithinDays` (defaults
+/// `none` and 10 when a field breaks the schema), for `balancePayBy` / `depositIsNonRefundable`.
+pub(crate) fn preorder_balance_rules(raw: Option<&Json>) -> (&'static str, i64) {
+    let (_, unpaid, days) = preorder_settings(raw);
+    (unpaid, days)
+}
+
+/// The note, `unpaidAction` and `payWithinDays` as zod reads them; the defaults when any field
+/// breaks the schema.
+fn preorder_settings(raw: Option<&Json>) -> (Option<String>, &'static str, i64) {
+    let defaults = (None, "none", 10);
     let empty = serde_json::Map::new();
     let o = match raw {
         None | Some(Json::Null) => &empty,
@@ -79,9 +93,12 @@ pub(crate) fn store_preorder(raw: Option<&Json>) -> (Option<String>, Option<i64>
             _ => return defaults,
         }
     }
-    let unpaid = match o.get("unpaidAction") {
+    let unpaid: &'static str = match o.get("unpaidAction") {
         None => "none",
-        Some(Json::String(a)) if ["none", "cancel_refund", "cancel_keep"].contains(&a.as_str()) => a.as_str(),
+        Some(Json::String(a)) => match ["none", "cancel_refund", "cancel_keep"].into_iter().find(|k| k == a) {
+            Some(k) => k,
+            None => return defaults,
+        },
         Some(_) => return defaults,
     };
     let days = match o.get("payWithinDays") {
@@ -100,7 +117,7 @@ pub(crate) fn store_preorder(raw: Option<&Json>) -> (Option<String>, Option<i64>
         }
         Some(_) => return defaults,
     };
-    (note, (unpaid == "cancel_keep").then_some(days))
+    (note, unpaid, days)
 }
 
 /// A variant's pre-order terms outside a campaign (`resolvePreorderSettings`): the product's,

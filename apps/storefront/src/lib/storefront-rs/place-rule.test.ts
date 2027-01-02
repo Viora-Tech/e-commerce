@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { HONO_FORWARD_HEADER, HONO_HOST_HEADER } from '../hono-island/route'
+import { RUST_FORWARD_HEADER, RUST_HOST_HEADER } from '../rust-forward'
 import {
   askRustPlace,
   CheckingOrderError,
@@ -114,8 +114,8 @@ describe('askRustPlace', () => {
     expect(seen.init.method).toBe('POST')
     expect(JSON.parse(String(seen.init.body))).toEqual({ cartId: 'c1' })
     const h = seen.init.headers as Headers
-    expect(h.get(HONO_HOST_HEADER)).toBe('shop.test')
-    expect(h.get(HONO_FORWARD_HEADER)).toBeTruthy()
+    expect(h.get(RUST_HOST_HEADER)).toBe('shop.test')
+    expect(h.get(RUST_FORWARD_HEADER)).toBeTruthy()
     expect(h.get('cookie')).toBe('wc_cart=1')
     expect(h.get('accept-encoding')).toBeNull()
     expect(h.get('content-type')).toBe('application/json')

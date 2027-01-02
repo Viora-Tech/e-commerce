@@ -1,0 +1,107 @@
+{
+  "_about": "One fake gateway start (order #1042, attempt 2, ₹1,234.50) as both sides must view it: gateway_start.rs (Rust) and gateway-start-view.test.ts (Next) check against this file. The fake's contact is in the tests, never here.",
+  "start": {
+    "provider": "razorpay",
+    "amountPaise": 123450,
+    "currency": "INR",
+    "presentment": null,
+    "ref": "order",
+    "key": "uuid:2",
+    "customer": {
+      "email": "*",
+      "phone": "*",
+      "name": "*",
+      "ip": "*"
+    },
+    "shipping": {
+      "name": "*",
+      "line1": "*",
+      "line2": null,
+      "city": "*",
+      "state": "*",
+      "stateName": "*",
+      "postalCode": "*",
+      "country": "*"
+    },
+    "billing": null,
+    "storefrontOrigin": "https://shop.example.in",
+    "lines": [
+      "1x Kunai mouse / Black @100000 KUN-BLK",
+      "2x Glass pad @10000 -"
+    ],
+    "merchantName": "Waimers",
+    "methods": "upi,card",
+    "capture": null
+  },
+  "params": {
+    "razorpay": {
+      "amount": 123450,
+      "currency": "INR",
+      "receipt": "order-#-2",
+      "paymentCapture": true,
+      "notes": {
+        "orderId": "uuid",
+        "orderNumber": "#",
+        "idempotencyKey": "uuid:2",
+        "shipping_name": "*",
+        "shipping_line1": "*",
+        "shipping_city": "*",
+        "shipping_state": "*",
+        "shipping_postal_code": "*",
+        "shipping_country": "*",
+        "basket": "1x Kunai mouse / Black @1000.00; 2x Glass pad @100.00"
+      }
+    },
+    "cashfree": {
+      "orderId": "o#_hex8_2",
+      "orderAmount": "1234.5",
+      "orderCurrency": "INR",
+      "customer": "customer_id,customer_phone,customer_email,customer_name",
+      "returnUrl": null,
+      "paymentMethods": "upi,cc,dc,ccc,ppc",
+      "tags": "orderId,orderNumber,idempotencyKey",
+      "orderNote": "Order #",
+      "idempotencyHeader": true
+    },
+    "snapmint": {
+      "merchantOrderId": "o#_hex8_2",
+      "orderValue": "1234.50",
+      "ip": "*",
+      "products": [
+        "KUN-BLK|Kunai mouse / Black|1000|1",
+        "|Glass pad|100|2"
+      ],
+      "merchantConfirmationUrl": "https://shop.example.in/checkout/return/snapmint?outcome=success",
+      "merchantFailureUrl": "https://shop.example.in/checkout/return/snapmint?outcome=failure",
+      "mobile": "*",
+      "firstName": "*",
+      "middleName": "*",
+      "lastName": "*",
+      "email": "*",
+      "billingAddress": "shipping",
+      "shippingAddress": "*"
+    },
+    "velocity": {
+      "orderId": "o#_hex32_2_123450",
+      "customer": {
+        "name": "*",
+        "phone": "*",
+        "email": "*",
+        "address": "*"
+      },
+      "totalPrice": "1234.5",
+      "totalDiscount": "0",
+      "lineItems": [
+        "Glass pad|100|2|200",
+        "Kunai mouse / Black|1000|1|1000",
+        "Shipping and other charges|34.5|1|34.5"
+      ]
+    },
+    "decentro": {
+      "referenceId": "uuid-2",
+      "amount": "1234.5",
+      "purposeMessage": "Order #",
+      "expiryMinutes": 30
+    }
+  }
+}

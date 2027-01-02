@@ -13,6 +13,8 @@ export {
 } from './oauth'
 export { razorpayPlugin } from './plugin'
 export {
+  buildOrderNotes,
+  buildReceipt,
   isOAuthConfig,
   type RazorpayConfig,
   RazorpayProvider,

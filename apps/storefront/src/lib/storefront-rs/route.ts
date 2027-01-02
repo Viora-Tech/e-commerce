@@ -91,6 +91,12 @@ const OWN_RUST_PAGES: ReadonlyMap<string, string> = new Map([
   // The account's read-only Store credit page (`render/account/store_credit.rs`).
   ['/account/store-credit', 'account-store-credit'],
   ['/account/addresses', 'account-addresses'],
+  // The Loyalty points page for a shopper outside the program (`render/account/points.rs`).
+  ['/account/points', 'account-points'],
+  // The Profile page while it has no Security card (`render/account/profile.rs`).
+  ['/account/profile', 'account-profile'],
+  // "Your data": data requests and account deletion (`render/account/privacy.rs`).
+  ['/account/privacy', 'account-privacy'],
   // Stop review emails (`?t=<token>`) and the guest order lookup (signed in: Next's).
   ['/reviews/unsubscribe', 'review-emails'],
   ['/track-order', 'track'],
@@ -120,9 +126,18 @@ const TOKEN_RUST_PAGES: readonly (readonly [RegExp, string])[] = [
   // answered no-store; a draft's `D57` and every state with a form stay Next's.
   [/^\/checkout\/thank-you\/[1-9]\d{0,8}$/, 'thank-you'],
   // One of the signed-in shopper's orders (`render/account/order.rs`): private, answered
-  // no-store; another shopper's order, the return and claim forms and every part with a form
-  // stay Next's (`account-order:*`). No leading zero: Next reads `0012` as 12, Rust leaves it.
+  // no-store; another shopper's order and every part with a form stay Next's
+  // (`account-order:*`). No leading zero: Next reads `0012` as 12, Rust leaves it.
   [/^\/account\/orders\/[1-9]\d{0,8}$/, 'account-order'],
+  // The order's return, exchange and warranty claim forms (`render/account/forms.rs`): the same
+  // rules; a closed window, a shopper closed to claims and every other request page stay Next's
+  // (`account-return:*`, `account-exchange:*`, `account-warranty:*`).
+  [/^\/account\/orders\/[1-9]\d{0,8}\/return$/, 'account-return'],
+  [/^\/account\/orders\/[1-9]\d{0,8}\/exchange$/, 'account-exchange'],
+  [/^\/account\/orders\/[1-9]\d{0,8}\/warranty$/, 'account-warranty'],
+  // One exchange or claim of the order (`render/account/request.rs`): the same rules; a claim with
+  // the shop's unread messages (opening it marks them read) stays Next's (`account-request:*`).
+  [/^\/account\/orders\/[1-9]\d{0,8}\/requests\/[1-9]\d{0,8}$/, 'account-request'],
   // A draft invoice's signed link (`render/thank_you/invoice.rs`): Rust draws the expired link's
   // page and sends a paid invoice to its order; a payable invoice (the Pay button) stays Next's.
   [/^\/checkout\/invoice\/[^/]+$/, 'invoice'],

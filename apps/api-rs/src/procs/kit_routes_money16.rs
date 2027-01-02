@@ -32,7 +32,7 @@ pub const ROUTES: &[(&str, Spec)] = &[
     ("orders.convertDraft", write("drafts.write")),
     // Round 19. TS logs orders.replacement as a change (not in the read list).
     ("orders.replacement", write("orders.read")),
-    ("orders.editPreview", read("orders.write")),
+    ("orders.editPreview", Spec { required: Some("orders.write"), any: &[], write: true }),
     ("orders.edit", write("orders.write")),
     ("orders.quoteDraftShipping", read("drafts.write")),
 ];

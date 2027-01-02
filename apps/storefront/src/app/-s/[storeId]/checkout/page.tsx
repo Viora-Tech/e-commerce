@@ -48,16 +48,24 @@ import { isPrefetch } from '@/lib/referral-click'
 import { storeSignIn } from '@/lib/sign-in-methods'
 import { inStore } from '@/lib/store-context'
 import { checkoutMethodsFromRust, discountViewFromRust } from '@/lib/storefront-rs/checkout'
+import {
+  checkoutPageShadowOn,
+  shadowCheckoutPage,
+} from '@/lib/storefront-rs/checkout-page-shadow'
 
 type Params = {
   params: Promise<{ storeId: string }>
-  /** `pay`: the way to pay to open on, from the EMI sheet's "Buy with this plan" (`checkout-pay.ts`). */
-  searchParams: Promise<{ pay?: string | string[] }>
+  /**
+   * `pay`: the way to pay to open on, from the EMI sheet's "Buy with this plan" (`checkout-pay.ts`).
+   * `step`: the step the link asks for (`checkout-sections.ts`); only the shadow reads it here.
+   */
+  searchParams: Promise<{ pay?: string | string[]; step?: string | string[] }>
 }
 
 export default async function CheckoutPage({ params, searchParams }: Params) {
   const { storeId } = await params
-  const pay = parseCheckoutPay((await searchParams).pay)
+  const query = await searchParams
+  const pay = parseCheckoutPay(query.pay)
   // On the checkout origin the cart rides in the host-only checkout session; on the store origin it
   // rides in the cart cookie. With a branded checkout origin configured (D-01 phase B) and no
   // session yet, this is the store origin, so bounce through the hand-off rather than serve the
@@ -211,6 +219,44 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
           cart.id,
           requestHeaders.get(MARKET_HEADERS.locale) ?? 'en',
         ).catch(() => null)
+  const formProps = {
+    cart,
+    methods,
+    discount,
+    customer: me,
+    addresses,
+    storeCreditPaise,
+    deposit,
+    settings,
+    text,
+    priceChangedNote: priceChangedNote(requestHeaders.get(MARKET_HEADERS.locale)),
+    methodRules,
+    phoneCode,
+    countries: market.countries,
+    defaultCountry,
+    abroadStore,
+    orderSharing,
+    policies,
+    look,
+    emiMinPaise,
+    emiOffers,
+    pay: market.abroad ? null : pay,
+    returned: reopened?.why
+      ? {
+          provider: reopened.provider,
+          why: reopened.why,
+          locale: requestHeaders.get(MARKET_HEADERS.locale) ?? 'en',
+        }
+      : null,
+    signIn: { methods: signIn.methods, checkout: signIn.checkout, options: signIn.options },
+  }
+  // Step 10 in shadow (off unless STOREFRONT_RS_CHECKOUT_PAGE_SHADOW=1): Rust draws the same page
+  // from these props after the shopper has it; nothing here waits on it.
+  if (checkoutPageShadowOn() && !isPrefetch(requestHeaders)) {
+    // `useSearchParams().get('step')`: the first value.
+    const step = Array.isArray(query.step) ? query.step[0] : query.step
+    after(() => shadowCheckoutPage(storeId, requestHeaders, formProps, step ?? null))
+  }
   return (
     <>
       {/* Pixels app: InitiateCheckout, one per cart (`ic_<cartId>`). */}
@@ -226,37 +272,7 @@ export default async function CheckoutPage({ params, searchParams }: Params) {
       <CheckoutForm
         // Signing in on the contact step comes back here as a different shopper: start afresh.
         key={me?.id ?? 'guest'}
-        cart={cart}
-        methods={methods}
-        discount={discount}
-        customer={me}
-        addresses={addresses}
-        storeCreditPaise={storeCreditPaise}
-        deposit={deposit}
-        settings={settings}
-        text={text}
-        priceChangedNote={priceChangedNote(requestHeaders.get(MARKET_HEADERS.locale))}
-        methodRules={methodRules}
-        phoneCode={phoneCode}
-        countries={market.countries}
-        defaultCountry={defaultCountry}
-        abroadStore={abroadStore}
-        orderSharing={orderSharing}
-        policies={policies}
-        look={look}
-        emiMinPaise={emiMinPaise}
-        emiOffers={emiOffers}
-        pay={market.abroad ? null : pay}
-        returned={
-          reopened?.why
-            ? {
-                provider: reopened.provider,
-                why: reopened.why,
-                locale: requestHeaders.get(MARKET_HEADERS.locale) ?? 'en',
-              }
-            : null
-        }
-        signIn={{ methods: signIn.methods, checkout: signIn.checkout, options: signIn.options }}
+        {...formProps}
       />
     </>
   )

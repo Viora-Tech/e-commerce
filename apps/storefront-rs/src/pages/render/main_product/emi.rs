@@ -997,6 +997,16 @@ fn cheapest(offers: &[Offer]) -> Option<&Offer> {
     best
 }
 
+/// `emiOfferFor(config, price)?.monthlyPaise`: the cheapest monthly amount the line names, or
+/// None where `line` draws nothing (the checkout summary's "Or pay in EMIs from ₹X/month").
+pub fn cheapest_monthly(e: &Emi, price: i64) -> Option<i64> {
+    if price <= 0 || price < e.min {
+        return None;
+    }
+    let offers: Vec<Offer> = e.providers.iter().filter_map(|p| plan_for(price, p, e)).collect();
+    cheapest(&offers).map(|o| o.monthly)
+}
+
 /// `EmiOffersBlock` with `layout="line"` for a cart total (`emiOfferFor` + `offerLineText`), as
 /// React's server render writes it: "or ₹X/month with EMI · View plans" and the closed sheet.
 /// '' where React draws nothing (below the minimum, no plan for the price).
