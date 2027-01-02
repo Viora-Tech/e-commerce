@@ -55,6 +55,20 @@ sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_privacy.tsx" > "$d
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_return.tsx" > "$dir/gen-account-return.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_exchange.tsx" > "$dir/gen-account-exchange.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_warranty.tsx" > "$dir/gen-account-warranty.tsx"
+sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_request.tsx" > "$dir/gen-account-request.tsx"
+# The request page: the real `feeDue` and `aftercareTimeline` (with their types and `step`), and
+# the claim chat's `CLAIM_MESSAGE_MAX` and `claimStatusLines`, alone.
+awk '/^export const feeDue/{on=1} on{print} on&&/^export function aftercareTimeline/{fn=1} fn&&/^}$/{exit}' "$repo/packages/core/src/returns/aftercare-rules.ts" > "$dir/stubs/aftercare-timeline.ts"
+grep -q "export function aftercareTimeline" "$dir/stubs/aftercare-timeline.ts" || { echo "aftercareTimeline not found"; exit 1; }
+{
+  grep '^export const CLAIM_MESSAGE_MAX' "$repo/packages/core/src/returns/claim-message-rules.ts"
+  awk '/^const SETTLED/,/^}$/' "$repo/packages/core/src/returns/claim-message-rules.ts"
+  awk '/^export function claimStatusLines/,/^}$/' "$repo/packages/core/src/returns/claim-message-rules.ts"
+} > "$dir/stubs/claim-rules.ts"
+grep -q "export function claimStatusLines" "$dir/stubs/claim-rules.ts" || { echo "claimStatusLines not found"; exit 1; }
+# The chat's "Today" and "Yesterday" read the case's clock (`now`), not the machine's.
+sed -i "s#groupByDay(entries, timeZone, new Date(), copy)#groupByDay(entries, timeZone, new Date((globalThis as { __acct?: { now?: string } }).__acct?.now ?? Date.now()), copy)#" "$dir/sf/components/account/claim-messages.tsx"
+grep -q "__acct?.now" "$dir/sf/components/account/claim-messages.tsx" || { echo "claim-messages: clock not found"; exit 1; }
 # The return form's upload limit (`RETURN_PHOTO_MAX_BYTES`), alone.
 grep '^export const RETURN_PHOTO_MAX_BYTES' "$repo/packages/storage/src/keys.ts" > "$dir/stubs/storage-keys.ts"
 # The address book opens with the case's form open (`editing`), as a click would leave it.
@@ -124,6 +138,8 @@ cat > "$dir/tsconfig.json" <<JSON
       "@simplewebauthn/browser": ["./stubs/never.tsx"],
       "@/lib/return-actions": ["./stubs/never.tsx"],
       "@/lib/aftercare-actions": ["./stubs/never.tsx"],
+      "@/lib/claim-message-actions": ["./stubs/never.tsx"],
+      "@commerce/core/claim-messages": ["./stubs/claim-rules.ts"],
       "@/lib/returns-view": ["./stubs/never.tsx"],
       "@commerce/storage/keys": ["./stubs/storage-keys.ts"],
       "@commerce/ui/shadcn/checkbox": ["$nm/@commerce/ui/src/components/shadcn/checkbox.tsx"],

@@ -40,3 +40,6 @@ export const submitWarrantyAction = async () => ({ error: '' })
 export const startClaimVideoAction = async () => ({ ok: false, error: '' })
 // `lib/returns-view` (server only): the claims-closed page's contact, never drawn here.
 export const returnsContact = async () => ({ whatsapp: null, email: null })
+// The request page's offer answer and claim reply (`lib/aftercare-actions`, `lib/claim-message-actions`): nothing posts.
+export const answerOfferAction = async () => undefined
+export const sendClaimMessageAction = async () => ({ ok: true })

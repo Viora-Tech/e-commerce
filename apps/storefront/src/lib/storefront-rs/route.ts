@@ -135,6 +135,9 @@ const TOKEN_RUST_PAGES: readonly (readonly [RegExp, string])[] = [
   [/^\/account\/orders\/[1-9]\d{0,8}\/return$/, 'account-return'],
   [/^\/account\/orders\/[1-9]\d{0,8}\/exchange$/, 'account-exchange'],
   [/^\/account\/orders\/[1-9]\d{0,8}\/warranty$/, 'account-warranty'],
+  // One exchange or claim of the order (`render/account/request.rs`): the same rules; a claim with
+  // the shop's unread messages (opening it marks them read) stays Next's (`account-request:*`).
+  [/^\/account\/orders\/[1-9]\d{0,8}\/requests\/[1-9]\d{0,8}$/, 'account-request'],
   // A draft invoice's signed link (`render/thank_you/invoice.rs`): Rust draws the expired link's
   // page and sends a paid invoice to its order; a payable invoice (the Pay button) stays Next's.
   [/^\/checkout\/invoice\/[^/]+$/, 'invoice'],

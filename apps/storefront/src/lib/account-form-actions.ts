@@ -8,6 +8,8 @@ import {
   saveShopperBirthday,
   saveShopperProfile,
 } from './account-answers'
+import { answerOfferAction } from './aftercare-actions'
+import { sendClaimMessageAction } from './claim-message-actions'
 import { currentCustomer } from './customer-session'
 import {
   confirmDeletionAction,
@@ -33,8 +35,8 @@ export const ACCOUNT_FORM_ACTIONS = new Set(['address-save', 'address-delete', '
 
 /**
  * The account pages' script-only twins (JSON answers, no plain-form 303): the Points page's
- * birthday card, the Profile form and the "Your data" page's buttons. Next does them; the Rust
- * server is not asked.
+ * birthday card, the Profile form, the "Your data" page's buttons and the request page's offer
+ * answer and claim message. Next does them; the Rust server is not asked.
  */
 export const ACCOUNT_JSON_ACTIONS = new Set([
   'birthday-save',
@@ -42,7 +44,12 @@ export const ACCOUNT_JSON_ACTIONS = new Set([
   'data-copy',
   'delete-code',
   'delete-confirm',
+  'offer-answer',
+  'claim-message',
 ])
+
+/** The request page's actions: the server actions themselves, called as they are. */
+const REQUEST_ACTIONS = new Set(['offer-answer', 'claim-message'])
 
 /** The "Your data" page's actions: the server actions themselves, called as they are. */
 const PRIVACY_ACTIONS = new Set(['data-copy', 'delete-code', 'delete-confirm'])
@@ -76,6 +83,38 @@ async function privacyJson(action: string, form: FormData): Promise<Response> {
   }
 }
 
+/**
+ * One of the request page's server actions (`OfferAnswer`'s yes or no: `answerOfferAction`;
+ * `ClaimReplyBox`: `sendClaimMessageAction`), its answer as JSON (nothing back is `{}`); where its
+ * `redirect()` goes (signed out) as `{ location }`. They read the session and check the request
+ * is the shopper's themselves; the ids are only passed on.
+ */
+async function requestJson(action: string, form: FormData): Promise<Response> {
+  try {
+    if (action === 'offer-answer') {
+      const r = await answerOfferAction(
+        field(form, 'requestId'),
+        Number(field(form, 'orderNumber')),
+        field(form, 'yes') === 'true',
+      )
+      return Response.json(r ?? {})
+    }
+    return Response.json(
+      await sendClaimMessageAction({
+        claimId: field(form, 'claimId'),
+        orderNumber: Number(field(form, 'orderNumber')),
+        requestNumber: Number(field(form, 'requestNumber')),
+        // Longer than a message may be, so the action's own length check still answers.
+        body: longField(form, 'body'),
+      }),
+    )
+  } catch (err) {
+    const to = redirectTarget(err)
+    if (!to) throw err
+    return Response.json({ location: to })
+  }
+}
+
 /** The longest value read from a field; the checks refuse anything near it anyway. */
 const MAX_FIELD = 2000
 
@@ -92,6 +131,12 @@ function go(req: Request, location: string, extra: Record<string, unknown> = {})
 const field = (form: FormData, name: string): string => {
   const v = form.get(name)
   return typeof v === 'string' ? v.slice(0, MAX_FIELD) : ''
+}
+
+/** A claim message's text: cut only well past `CLAIM_MESSAGE_MAX`, so the action refuses it. */
+const longField = (form: FormData, name: string): string => {
+  const v = form.get(name)
+  return typeof v === 'string' ? v.slice(0, MAX_FIELD * 2) : ''
 }
 
 /**
@@ -163,6 +208,7 @@ export async function accountJsonAction(
   const form = (await req.formData().catch(() => null)) ?? new FormData()
   // They read the session themselves and keep every check (rate limits, the code, the channels).
   if (PRIVACY_ACTIONS.has(action)) return privacyJson(action, form)
+  if (REQUEST_ACTIONS.has(action)) return requestJson(action, form)
   const me = await currentCustomer(storeId)
   if (!me) return Response.json({ ok: false, location: '/account/login' })
   if (action === 'profile-save') {

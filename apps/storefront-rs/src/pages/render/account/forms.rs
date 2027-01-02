@@ -149,7 +149,7 @@ fn ck_input() -> &'static str {
 // ---- Shared parts ----
 
 /// `AftercareHead`: back to the order, the title and a line.
-fn head_html(number: i64, title: &str, intro: &str) -> String {
+pub(super) fn head_html(number: i64, title: &str, intro: &str) -> String {
     format!(
         "<header class=\"flex flex-col gap-1.5\"><a class=\"{ACCOUNT_LINK} -my-2 self-start text-ck-muted!\" href=\"/account/orders/{number}\">{}Back to order</a><h1 class=\"{HEADING} {ACCOUNT_TITLE}\">{}</h1><p class=\"{ACCOUNT_INTRO}\">{}</p></header>",
         icon("back", "size-3.5"),
@@ -176,7 +176,7 @@ fn section_html(id: &str, title: &str, group: bool, body: &str) -> String {
 }
 
 /// `ItemPicture`: the item's small square picture, or a bag.
-fn picture_html(src: Option<&str>) -> String {
+pub(super) fn picture_html(src: Option<&str>) -> String {
     let inner = match src.filter(|u| !u.is_empty()) {
         Some(u) => format!("<img src=\"{}\" alt=\"\" class=\"size-full! object-cover\"/>", esc(u)),
         None => icon("bag", "size-5"),

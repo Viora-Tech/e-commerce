@@ -29,6 +29,7 @@ pub mod addresses;
 pub mod order;
 pub mod points;
 pub mod privacy;
+pub mod request;
 pub mod profile;
 pub mod forms;
 pub mod store_credit;

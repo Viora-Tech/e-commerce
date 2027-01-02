@@ -56,6 +56,7 @@ vi.mock('@/lib/return-actions', () => ({
     throw new Redirected(`/account/orders/${input.orderNumber}?return=sent`)
   },
 }))
+vi.mock('@/lib/claim-message-actions', () => ({}))
 vi.mock('@/lib/aftercare-actions', () => ({
   submitExchangeAction: async (input: { orderNumber: number }) => {
     if (state.signedOut) throw new Redirected('/account/login')
