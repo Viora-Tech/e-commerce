@@ -137,17 +137,34 @@ export function createAppEventWorker(connection: IORedis, db: Db, opts: AppOpts)
     },
   )
   // A hook that threw on every retry shows as the app's problem on the Installed apps list.
-  worker.on('failed', (job, error) => {
-    if (!job?.data || !isFinalJobFailure(job, error)) return
-    recordAppEventFailure(deps, job.data, error?.message ?? 'failed').catch((err) =>
-      logger.warn('app event failure could not be recorded', {
-        storeId: job.data.storeId,
-        pluginId: job.data.pluginId,
-        error: err,
-      }),
-    )
-  })
+  worker.on('failed', (job, error) => void onAppEventFailed(deps, job, error))
   return worker
+}
+
+/** What the two `failed` listeners read of the BullMQ job. */
+type FailedJob<T> =
+  | { data: T; attemptsMade: number; opts: { attempts?: number | undefined } }
+  | undefined
+
+/**
+ * `{apps}-events`' `failed` listener: after the last attempt (or a stall-out) the hook's error is
+ * recorded as the app's problem. Returns the handler's promise, or undefined when it was skipped
+ * (not final); the handler's own error is only logged.
+ */
+export function onAppEventFailed(
+  deps: DispatchDeps,
+  job: FailedJob<AppEventJob>,
+  error: { message: string } | undefined,
+): Promise<void> | undefined {
+  if (!job?.data || !isFinalJobFailure(job, error)) return undefined
+  const data = job.data
+  return recordAppEventFailure(deps, data, error?.message ?? 'failed').catch((err) =>
+    logger.warn('app event failure could not be recorded', {
+      storeId: data.storeId,
+      pluginId: data.pluginId,
+      error: err,
+    }),
+  )
 }
 
 /**
@@ -185,17 +202,7 @@ export function createAppJobWorker(connection: IORedis, db: Db, opts: AppOpts) {
   const { concurrency, perStore } = QUEUE_LIMITS.appJobs
   const worker = new Worker<AppJobData>(
     APP_JOBS_QUEUE,
-    fairProcessor(connection, APP_JOBS_QUEUE, { perStore }, async (job) => {
-      const started = Date.now()
-      try {
-        const result = await dispatchAppJob(deps, job.data)
-        appJobRun(job.data, job.attemptsMade, started, result.ran ? 'ok' : 'no handler')
-        return result
-      } catch (error) {
-        appJobRun(job.data, job.attemptsMade, started, 'failed')
-        throw error
-      }
-    }),
+    fairProcessor(connection, APP_JOBS_QUEUE, { perStore }, (job) => runAppJob(deps, job)),
     {
       connection,
       concurrency,
@@ -204,18 +211,45 @@ export function createAppJobWorker(connection: IORedis, db: Db, opts: AppOpts) {
       autorun: !rustWorkerJobs(process.env.RUST_WORKER_JOBS).has('app-jobs'),
     },
   )
-  worker.on('failed', (job, error) => {
-    if (!job?.data || !isFinalJobFailure(job, error)) return
-    dispatchAppJobFailure(deps, job.data, error?.message ?? 'failed').catch((err) =>
-      logger.warn('app job failure handler failed', {
-        storeId: job.data.storeId,
-        pluginId: job.data.pluginId,
-        jobName: job.data.name,
-        error: err,
-      }),
-    )
-  })
+  worker.on('failed', (job, error) => void onAppJobFailed(deps, job, error))
   return worker
+}
+
+/** `{apps}-jobs`' processor body: the app's job handler and one `appJobRun` line. */
+export async function runAppJob(
+  deps: DispatchDeps,
+  job: { data: AppJobData; attemptsMade: number },
+): Promise<{ ran: boolean }> {
+  const started = Date.now()
+  try {
+    const result = await dispatchAppJob(deps, job.data)
+    appJobRun(job.data, job.attemptsMade, started, result.ran ? 'ok' : 'no handler')
+    return result
+  } catch (error) {
+    appJobRun(job.data, job.attemptsMade, started, 'failed')
+    throw error
+  }
+}
+
+/**
+ * `{apps}-jobs`' `failed` listener: after the last attempt (or a stall-out) the app's `jobFailed`
+ * handler runs. Returns its promise, or undefined when skipped; its own error is only logged.
+ */
+export function onAppJobFailed(
+  deps: DispatchDeps,
+  job: FailedJob<AppJobData>,
+  error: { message: string } | undefined,
+): Promise<unknown> | undefined {
+  if (!job?.data || !isFinalJobFailure(job, error)) return undefined
+  const data = job.data
+  return dispatchAppJobFailure(deps, data, error?.message ?? 'failed').catch((err) =>
+    logger.warn('app job failure handler failed', {
+      storeId: data.storeId,
+      pluginId: data.pluginId,
+      jobName: data.name,
+      error: err,
+    }),
+  )
 }
 
 /** Links and attachments installed apps add to one order email. */

@@ -235,6 +235,11 @@ pub async fn harness(ctx: &Ctx, queue: &str, cases: &[Json]) -> Json {
     let render = Arc::new(Renderer::default());
     let mut out = vec![];
     for c in cases {
+        // The app queues also run their `failed` listener and report the worker's log lines.
+        if queue == APP_EVENTS_QUEUE || queue == APP_JOBS_QUEUE {
+            out.push(app_events::harness_case(&render, queue, c).await);
+            continue;
+        }
         let data = c.get("data").cloned().unwrap_or(json!({}));
         let attempt = Attempt {
             id: c.get("id").and_then(Json::as_str).unwrap_or("").to_string(),

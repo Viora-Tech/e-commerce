@@ -81,3 +81,9 @@ Rollback in reverse order.
   harness `queue-jobs` runs the processor only, not the `failed` listener). Before switching on, a
   `queue:app-jobs` parity case with an invoices PDF job and a failing import job would prove the
   rows and the recorded problem.
+- **Done later the same day** (branch `agent-wparity`, note `2027-01-02-rs-worker-app-queues-parity.md`):
+  the harness now runs the `failed` listener after a failed attempt for both app queues, and
+  `queue:app-events` (6 jobs) and `queue:app-jobs` (8 jobs) are the same as TS: results, error
+  text, listener ran / skipped, the worker's log lines, `app_installation`, `invoice`,
+  `shopify_import_run`. Still not run: a real BullMQ consumer end to end (the harness calls the
+  processor and listener directly) and a PDF actually drawn.

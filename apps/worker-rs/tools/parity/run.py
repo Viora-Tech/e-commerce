@@ -3674,6 +3674,86 @@ TABLES.update(TABLES_AI)
 
 
 
+# ---- The app queues (src/jobs/queue_workers/app_events.rs): `{apps}-events`, `{apps}-jobs`. The
+# handlers are each app's TS plugin code (the render step on the Rust side); each case also runs the
+# `failed` listener as BullMQ calls it after a failed attempt (retry left: skipped; last attempt or
+# a stall-out: the app's problem recorded, the app's `jobFailed` handler run) and reports the
+# worker's own log lines (`app job done` / `app job failed`), so both the rows and the lines are
+# compared. AP["on"] has GST invoices and the Shopify importer installed; AP["none"] no app. ----
+
+AP = {k: u("store-ap-" + k) for k in ("on", "none")}
+AP_RECORDED = u("ap-inv-recorded")
+AP_RUN = {k: u("ap-run-" + k) for k in ("running", "cancelled")}
+AP_STALLED = "job stalled more than allowable limit"
+
+
+def ap_fixtures():
+    """AP on: a GST invoice recorded outside Koomerce (no PDF of ours, so `render` returns it as is)
+    and two Shopify import runs, one `running` (its worker died: the stall-out ends it `failed`) and
+    one `cancelled` (the `run` job drops it)."""
+    sql = [insert("store", [
+        {"id": AP["on"], "slug": "wrs-ap-on", "name": "WRS Apps On", "apps": {"installed": ["gst-invoices", "shopify-import"]}},
+        {"id": AP["none"], "slug": "wrs-ap-none", "name": "WRS Apps None", "apps": {"installed": []}},
+    ])]
+    sql.append(insert("invoice", [{
+        "id": AP_RECORDED, "store_id": AP["on"], "order_id": u("ap-order"), "kind": "tax_invoice", "number": "EXT/0001",
+        "snapshot": {}, "buyer_name": "AP", "taxable_paise": 84746, "cgst_paise": 7627, "sgst_paise": 7627, "igst_paise": 0,
+        "total_paise": 100000, "issued_at": ago(1), "source": "external", "pdf_status": "none",
+        # Fixed times: a now() default written just before the run could read as written by it.
+        "created_at": ago(1), "updated_at": ago(1)}]))
+    run = lambda k, status: {"id": AP_RUN[k], "store_id": AP["on"], "mode": "api", "resources": "{products}", "dry_run": False, "status": status, "created_at": ago(0, 3), "updated_at": ago(0, 3)}
+    sql.append(insert("shopify_import_run", [run("running", "running"), run("cancelled", "cancelled")]))
+    return "set session_replication_role = replica;\n" + "\n".join(sql) + "\nset session_replication_role = origin;\n"
+
+
+AP_EVENT = lambda store, event, order, **kw: {"storeId": store, "event": event, "orderId": order, **kw}
+AP_JOB = lambda store, plugin, name, data: {"storeId": store, "pluginId": plugin, "name": name, "data": data}
+AP_CASES = {
+    "queue:app-events": ("{apps}-events", [
+        # GST invoices' order.cancelled hook for an order it never invoiced: runs, nothing to undo.
+        {"data": AP_EVENT(AP["on"], "order.cancelled", u("ap-order-none")), "attempts": 3},
+        # No app installed: no hook.
+        {"data": AP_EVENT(AP["none"], "order.paid", u("ap-order-none")), "attempts": 3},
+        # A hook that throws (an order id the database refuses): a retry left, then the last attempt.
+        {"data": AP_EVENT(AP["on"], "order.paid", "not-a-uuid", pluginId="gst-invoices"), "attemptsMade": 0, "attempts": 3},
+        {"data": AP_EVENT(AP["on"], "order.paid", "not-a-uuid", pluginId="gst-invoices"), "attemptsMade": 2, "attempts": 3},
+        # The last attempt of a fan-out job (no pluginId): the listener runs but has no app to blame.
+        {"data": AP_EVENT(AP["on"], "order.paid", "not-a-uuid"), "attemptsMade": 0},
+        # Stalled out on the first try, whatever the attempts left.
+        {"data": AP_EVENT(AP["on"], "order.fulfilled", u("ap-order-none"), pluginId="shopify-import"), "attemptsMade": 0, "attempts": 5, "failedReason": AP_STALLED},
+    ]),
+    "queue:app-jobs": ("{apps}-jobs", [
+        # Invoice PDF job on a recorded invoice: ok (`ran`), the run line `ok`.
+        {"data": AP_JOB(AP["on"], "gst-invoices", "render", {"invoiceId": AP_RECORDED}), "attempts": 3},
+        # A missing invoice: the render throws; retry left (skipped), then the last attempt (problem recorded,
+        # GST invoices has no jobFailed handler).
+        {"data": AP_JOB(AP["on"], "gst-invoices", "render", {"invoiceId": u("ap-inv-missing")}), "attemptsMade": 0, "attempts": 3},
+        {"data": AP_JOB(AP["on"], "gst-invoices", "render", {"invoiceId": u("ap-inv-missing")}), "attemptsMade": 2, "attempts": 3},
+        # Bad job data, no attempts option (1): final at once, the zod message recorded.
+        {"data": AP_JOB(AP["on"], "gst-invoices", "render", {"invoiceId": "bad"})},
+        # No handler: a job name the app lacks, and an app the store has not installed.
+        {"data": AP_JOB(AP["on"], "gst-invoices", "nope", {}), "attempts": 3},
+        {"data": AP_JOB(AP["none"], "meilisearch", "reindex", {}), "attempts": 3},
+        # The importer's run job on a stopped run: dropped, ok.
+        {"data": AP_JOB(AP["on"], "shopify-import", "run", {"runId": AP_RUN["cancelled"]}), "attempts": 1},
+        # The import's worker died under it (stall-out): jobFailed ends the run `failed`, the problem recorded.
+        {"data": AP_JOB(AP["on"], "shopify-import", "run", {"runId": AP_RUN["running"]}), "attempts": 1, "failedReason": AP_STALLED},
+    ]),
+}
+AP_INSTALL = ("app_installation", "select store_id, plugin_id, last_error, last_error_at, last_activity, last_activity_at from app_installation order by store_id, plugin_id")
+TABLES_AP = {
+    "queue:app-events": [AP_INSTALL, ("invoice", "select id, store_id, status, pdf_status, updated_at from invoice order by id")],
+    "queue:app-jobs": [
+        AP_INSTALL,
+        ("invoice", "select id, status, pdf_status, pdf_key, pdf_error, updated_at from invoice order by id"),
+        ("shopify_import_run", "select id, status, error, finished_at, updated_at from shopify_import_run order by id"),
+    ],
+}
+QW_CASES.update(AP_CASES)
+CASE_SQL.update({k: (lambda: ap_fixtures()) for k in AP_CASES})
+OUTGOING |= set(AP_CASES)
+TABLES.update(TABLES_AP)
+
 # ---- review-summaries (src/jobs/review_summaries.rs): Rust lists the stores and checks the
 # Reviews app, each store's `refreshStore` runs in the render step. AI_PROVIDER=mock on both sides
 # (the SDK's own fake model, offline): the fake server must record no request. ----
