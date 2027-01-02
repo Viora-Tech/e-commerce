@@ -18,10 +18,10 @@ Sensitive = moves money, sends to customers or merchants, books couriers, or ans
 | group | total | ported | partial | missing |
 |---|---|---|---|---|
 | sweeps (`{system}-sweeps`) | 41 | 34 | 5 | 2 |
-| queue workers | 23 | 12 | 5 | 6 |
+| queue workers | 23 | 12 | 7 | 4 |
 | process listeners (not BullMQ) | 2 | 2 (new here) | 0 | 0 |
 | webhook server (HTTP, not jobs) | 4 route groups | 0 | 0 | 4 |
-| **all** | 70 | 48 | 10 | 12 |
+| **all** | 70 | 48 | 12 | 10 |
 
 Plus `theme-convert`, a Rust-only queue with no TS twin. Not counted (no port needed): the TS
 schedulers (heartbeat 60 s, outbox 5 s, channel-sync 6 h / 24 h, the sweep schedulers; they only
@@ -56,12 +56,13 @@ automations-trigger, automations-step (sensitive; actions other than tags/notes/
 plain fields are handed to TS mid-run), pixels-order, back-in-stock (sensitive: customer messages),
 inbox-whatsapp-send (sensitive), push, mobile-push, store-export.
 
-Partial (5): pixels-send (Conversions API body in TS), channel-sync (catalog syncs in TS),
-ai-bulk-write, inbox-ai-reply, purchase-documents (model calls in TS).
+Partial (7): pixels-send (Conversions API body in TS), channel-sync (catalog syncs in TS),
+ai-bulk-write, inbox-ai-reply, purchase-documents (model calls in TS), app-events and app-jobs
+(2 Jan, batch 2: Rust consumes the queues, the apps' own handlers run in the render step's plugin
+host; see `2027-01-02-rs-worker-batch-2.md`).
 
-Missing (6): app-events and app-jobs (sensitive: every installed app's handlers in the TS plugin
-host, courier bookings and imports among them), domain-route (sensitive/infra: Dokploy + Cloudflare
-for SaaS), media-process (sharp), media-video (ffmpeg), theme-screenshot (Chromium).
+Missing (4): domain-route (sensitive/infra: Dokploy + Cloudflare for SaaS), media-process (sharp),
+media-video (ffmpeg), theme-screenshot (Chromium).
 
 ## Process listeners: ported in this change
 
@@ -102,7 +103,7 @@ restart, then on the TS worker and restart. Between the two restarts both purge 
 | job | sensitive | why not ported | what a port needs |
 |---|---|---|---|
 | domain-verify, domain-certificate, domain-route | yes (merchants' domains) | live DNS lookups, TLS handshakes, Cloudflare for SaaS and Dokploy APIs | a DNS resolver (hickory, new crate), a TLS probe (rustls is in via reqwest but no raw handshake API used yet), Cloudflare custom-hostname and Dokploy clients, fakes for each to prove parity |
-| app-events, app-jobs | yes (app handlers book couriers, import, publish) | the code is each app's TS plugin code | either a render-step `appEvent` op (the `appJob` op exists) with per-app parity cases, or each app rewritten in Rust; imports would bring sharp work into the shared render child |
+| app-events, app-jobs (partial since 2 Jan) | yes (app handlers book couriers, import, publish) | the handlers are each app's TS plugin code; Rust now consumes both queues and forwards each job to the render step (ops `appEventRun` / `appJobRun`, failure ops after the last attempt) | the handlers rewritten in Rust app by app, with per-app parity cases |
 | media-process | no | sharp/libvips | an image crate (new) or a separate media container; no memory saved either way |
 | media-video | no | ffmpeg | ffmpeg in the worker-rs image |
 | theme-screenshot | no | Chromium | Chromium in the image, or keep on TS |

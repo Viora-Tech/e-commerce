@@ -1,6 +1,6 @@
 import { platformActorQuery } from '@spa/lib/platform-queries'
 import RouteError from '@spa/pages/route-error'
-import ShellPending from '@spa/pages/shell-pending'
+import ShellPendingPlain from '@spa/pages/shell-pending-plain'
 import PlatformLayout from '@spa/shell/platform-layout'
 import { createFileRoute, notFound } from '@tanstack/react-router'
 import Missing from '@/app/(admin)/not-found'
@@ -22,7 +22,7 @@ export const Route = createFileRoute('/platform')({
   loader: async () => ({ title: (await getCopy(platformContent)).brand }),
   head: ({ loaderData }) => ({ meta: [{ title: loaderData?.title ?? platformContent.brand }] }),
   component: PlatformLayout,
-  pendingComponent: ShellPending,
+  pendingComponent: ShellPendingPlain,
   notFoundComponent: Missing,
   errorComponent: RouteError,
 })

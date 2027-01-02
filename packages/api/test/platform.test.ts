@@ -88,6 +88,7 @@ const CALLS = [
     ),
   (c: ApiContext) => call(appRouter.platform.users.list, {}, { context: c }),
   (c: ApiContext) => call(appRouter.platform.audit.list, {}, { context: c }),
+  (c: ApiContext) => call(appRouter.platform.checkoutShadow, undefined, { context: c }),
 ]
 
 async function expectAllNotFound(c: ApiContext) {

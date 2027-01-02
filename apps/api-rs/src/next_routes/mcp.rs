@@ -894,8 +894,8 @@ async fn run_action(st: &AppState, p: &Principal, env: &Env, a: &Map<String, Val
         return Err("runAction: zod refuses {} (TS words it)".into());
     }
     if kind == "write" {
-        if !v1::api_writes_on() {
-            return Err(format!("runAction {path}: changes run on TS (RS_ADMIN_API_WRITES off)"));
+        if !v1::api_writes_on_for(area) {
+            return Err(format!("runAction {path}: changes run on TS (RS_ADMIN_API_WRITES off, or {area} not in RS_ADMIN_API_WRITES_AREAS)"));
         }
         return run_write(st, p, &path, input, known_ok).await;
     }
@@ -905,25 +905,11 @@ async fn run_action(st: &AppState, p: &Principal, env: &Env, a: &Map<String, Val
     // A read api-rs files as a write (it calls a courier, or TS once logged it) runs the same:
     // `record_change` skips every `V1_READS` path, and `v1::run` asks for no approval for one.
     let Some(spec) = crate::procs::spec(&path) else { return Err(format!("runAction {path}: not ported")) };
-    if spec.write && !v1::api_writes_on() {
-        return Err(format!("runAction {path}: api-rs files it as a write (RS_ADMIN_API_WRITES off)"));
+    if spec.write && !v1::api_writes_on_for(area) {
+        return Err(format!("runAction {path}: api-rs files it as a write (RS_ADMIN_API_WRITES off, or {area} not in RS_ADMIN_API_WRITES_AREAS)"));
     }
     // Shaped before the commit: a read that writes (a courier's label) hands back with nothing kept.
-    let ok = |v: &V| shape(v).err();
-    let err = |e: &rpc::RpcError| refusal_back(e, known_ok);
-    let check = v1::Check { ok: &ok, err: &err };
-    match v1::run_checked(st, &path, spec, p, &HeaderMap::new(), input.cloned().unwrap_or(Value::Null), Some(check)).await {
-        Out::Ok(v) => shape(&v),
-        Out::Err(err) => {
-            if let Some(why) = refusal_back(&err, known_ok) {
-                return Err(format!("runAction {path}: {why}"));
-            }
-            let summary = format!("{} tried {path} → refused", p.name);
-            log_row(st, p, "blocked", &path, &summary, &format!("{} · {}", p.user_name, err.message)).await?;
-            Ok(refused(err.message))
-        }
-        Out::Fallback(why) => Err(format!("runAction {path}: {why}")),
-    }
+    run_now(st, p, &path, spec, input, known_ok, shape).await
 }
 
 /// `runNow` for a change (`kind` write, "Allow AI clients to make changes" on): the procedure as
@@ -939,11 +925,31 @@ async fn run_write(st: &AppState, p: &Principal, path: &str, input: Option<&Valu
     if !spec.write {
         return Err(format!("runAction {path}: api-rs has it as a read (TS logs it as a change)"));
     }
-    let ok = |v: &V| shape_write(v).err();
+    run_now(st, p, path, spec, input, known_ok, shape_write).await
+}
+
+/// `runNow` for a read or a change, as the token's member (`v1::run_checked_sent`): the answer is
+/// shaped by `shaper` before the commit, and a refusal TS may word differently rolls back; both
+/// hand the call to TS with nothing written. Once the procedure sent a request that may change
+/// something outside (`procs::sent_out`), nothing hands back any more: see [`answer_sent`].
+async fn run_now(
+    st: &AppState,
+    p: &Principal,
+    path: &str,
+    spec: crate::procs::Spec,
+    input: Option<&Value>,
+    known_ok: bool,
+    shaper: fn(&V) -> Result<CallResult, Back>,
+) -> Result<CallResult, Back> {
+    let ok = |v: &V| shaper(v).err();
     let err = |e: &rpc::RpcError| refusal_back(e, known_ok);
     let check = v1::Check { ok: &ok, err: &err };
-    match v1::run_checked(st, path, spec, p, &HeaderMap::new(), input.cloned().unwrap_or(Value::Null), Some(check)).await {
-        Out::Ok(v) => shape_write(&v),
+    let (out, sent) = v1::run_checked_sent(st, path, spec, p, &HeaderMap::new(), input.cloned().unwrap_or(Value::Null), Some(check)).await;
+    if sent {
+        return Ok(answer_sent(st, p, path, out).await);
+    }
+    match out {
+        Out::Ok(v) => shaper(&v),
         Out::Err(e) => {
             if let Some(why) = refusal_back(&e, known_ok) {
                 return Err(format!("runAction {path}: {why}"));
@@ -954,6 +960,40 @@ async fn run_write(st: &AppState, p: &Principal, path: &str, input: Option<&Valu
         }
         Out::Fallback(why) => Err(format!("runAction {path}: {why}")),
     }
+}
+
+/// The change was made (its answer could not be shaped like TS's `JSON.stringify`).
+const SENT_DONE: &str = "Done. The change was made, but its answer cannot be shown here; check it in the admin.";
+/// The procedure sent a request outside, then could not finish in api-rs (its rows rolled back):
+/// the same words `/api/rpc` and `/api/v1` answer with (`procs::sent_out::settle`).
+const SENT_UNFINISHED: &str = crate::procs::sent_out::UNFINISHED;
+
+/// The answer for a call that already sent a request that may change something outside (a
+/// courier booking, a message, a gateway call): it is never handed back, since TS's replay would
+/// send it a second time (a second parcel, a second email). Worded like TS's `runNow` where Rust
+/// can: an answer shaped as a change's, a refusal's message, "The action failed." for a 5xx, each
+/// refusal with its `blocked` row (a row that cannot be written is only reported).
+async fn answer_sent(st: &AppState, p: &Principal, path: &str, out: Out) -> CallResult {
+    let message = match out {
+        Out::Ok(v) => return sent_ok(&v),
+        Out::Err(e) if e.status < 500 => e.message,
+        Out::Err(_) => "The action failed.".to_string(),
+        Out::Fallback(why) => {
+            eprintln!("[mcp] runAction {path}: sent outside, then {why}; answered, not handed back");
+            crate::gaps::record(path, &format!("sent outside, then: {why} (MCP answered, not replayed)"));
+            SENT_UNFINISHED.to_string()
+        }
+    };
+    let summary = format!("{} tried {path} → refused", p.name);
+    if let Err(e) = log_row(st, p, "blocked", path, &summary, &format!("{} · {message}", p.user_name)).await {
+        eprintln!("[mcp] runAction {path}: blocked row not written ({e})");
+    }
+    refused(message)
+}
+
+/// A successful answer after a request went outside: shaped as a change's, else [`SENT_DONE`].
+fn sent_ok(v: &V) -> CallResult {
+    shape_write(v).unwrap_or_else(|_| CallResult { text: SENT_DONE.into(), data: Value::Null, is_error: false })
 }
 
 /// Why a write's refusal is TS's to answer, or None when TS answers it with the same message.
@@ -1099,6 +1139,19 @@ mod tests {
         assert_eq!((obj.text.as_str(), obj.data.clone()), (r#"{"id":"a"}"#, json!({ "id": "a" })));
         // A file inside an object is TS's (`JSON.stringify` of a File).
         assert!(shape_write(&rpc::V::O(vec![("f".into(), f)])).is_err());
+    }
+
+    #[test]
+    fn answers_after_a_request_went_out_are_never_hand_backs() {
+        // After `sent_out` marked a request, an answer TS would shape differently is still
+        // answered here (a hand-back would make TS book or send a second time).
+        let f = V::file("label.pdf", "application/pdf", vec![1]);
+        let nested = rpc::V::O(vec![("f".into(), f.clone())]);
+        assert!(shape_write(&nested).is_err());
+        let r = sent_ok(&nested);
+        assert_eq!((r.text.as_str(), r.data.clone(), r.is_error), (SENT_DONE, Value::Null, false));
+        assert!(sent_ok(&f).text.starts_with("Done. It produced the file label.pdf"));
+        assert_eq!(sent_ok(&rpc::V::O(vec![("id".into(), V::S("a".into()))])).text, r#"{"id":"a"}"#);
     }
 
     #[test]

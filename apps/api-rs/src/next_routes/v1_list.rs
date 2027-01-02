@@ -1312,6 +1312,7 @@ pub const V1_REFUSED: &[(&str, &str)] = &[
     ("pixels.clearToken", "Access tokens cannot use this"),
     ("pixels.setToken", "Access tokens cannot use this"),
     ("platform.audit.list", "Access tokens cannot use this"),
+    ("platform.checkoutShadow", "Access tokens cannot use this"),
     ("platform.overview", "Access tokens cannot use this"),
     ("platform.rustHandbacks", "Access tokens cannot use this"),
     ("platform.stores.get", "Access tokens cannot use this"),

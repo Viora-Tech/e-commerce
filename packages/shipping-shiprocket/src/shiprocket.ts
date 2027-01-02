@@ -172,16 +172,44 @@ type LabelResponse = {
   response?: { label_url?: string }
 }
 
-type TrackScan = { date?: string; status?: string; activity?: string; location?: string }
+type TrackScan = {
+  date?: string
+  status?: string
+  activity?: string
+  location?: string
+  /** Shiprocket's own word for the scan ("PICKED UP", "DELIVERED"); `status` is often a courier code. */
+  'sr-status-label'?: string
+}
 
 type TrackActivity = {
+  /** 0 when Shiprocket has nothing to show yet (no scans, or the AWB was cancelled). */
+  track_status?: number
+  error?: string
+  /** One row per shipment; `current_status` lives here, not on tracking_data. */
+  shipment_track?: { current_status?: string }[]
   current_status?: string
   shipment_track_activities?: TrackScan[]
   etd?: string
   track_url?: string
 }
 
-type TrackResponse = Record<string, { tracking_data?: TrackActivity } | undefined>
+/**
+ * GET /courier/track/awb/{awb} returns `{ tracking_data }` at the top level
+ * (apidocs.shiprocket.in trackAwb). Only the bulk POST /courier/track/awbs is
+ * keyed by AWB (`{ [awb]: { tracking_data } }`); that shape is still read as a fallback.
+ */
+type TrackResponse = Record<string, unknown>
+
+const NO_TRACK_MESSAGE_MAX = 200
+
+/** The `tracking_data` object of a track reply, top level first, then keyed by AWB. */
+function trackingDataOf(data: unknown, waybill: string): TrackActivity | undefined {
+  const rec = data && typeof data === 'object' ? (data as TrackResponse) : {}
+  const of = (v: unknown) =>
+    v && typeof v === 'object' ? (v as { tracking_data?: unknown }).tracking_data : undefined
+  const found = rec.tracking_data ?? of(rec[waybill]) ?? of(Object.values(rec)[0])
+  return found && typeof found === 'object' ? (found as TrackActivity) : undefined
+}
 
 type WalletResponse = { data?: { balance_amount?: number | string } }
 
@@ -197,8 +225,11 @@ type NdrResponse = { message?: string; ndr_raised?: boolean; error?: string }
 export function mapShiprocketStatus(status: string | undefined): ShipmentStatus {
   const text = (status ?? '').toLowerCase()
   if (/\blost\b/.test(text)) return 'lost'
+  // Before "delivered": "RTO Delivered" is a return, "UNDELIVERED" a failed attempt (NDR).
+  // "rto" only as a word ("RTO Initiated", "rto_in_transit"), never inside another word.
+  if (/(^|[^a-z0-9])rto([^a-z0-9]|$)/.test(text) || text.includes('returned')) return 'rto'
+  if (text.includes('undelivered') || text.includes('not delivered')) return 'in_transit'
   if (text.includes('delivered')) return 'delivered'
-  if (text.includes('rto') || text.includes('returned')) return 'rto'
   if (text.includes('cancel')) return 'cancelled'
   if (text.includes('out for delivery')) return 'out_for_delivery'
   if (text.includes('pickup generated') || text.includes('manifest') || text.includes('label'))
@@ -627,22 +658,40 @@ export class ShiprocketProvider implements ShippingProvider {
     const data = await this.getJson<TrackResponse>(
       `/courier/track/awb/${encodeURIComponent(waybill)}`,
     )
-    const entry = Object.values(data)[0]?.tracking_data
+    const entry = trackingDataOf(data, waybill)
     if (!entry) {
       throw new CourierError('bad_response', this.id, 'Shiprocket has no record of this AWB.')
     }
-    const events: TrackingEvent[] = (entry.shipment_track_activities ?? [])
-      .map((s) => ({
-        // India time with no offset; an unreadable date sorts first instead of failing the poll.
-        at: courierTimeToIso(s.date) ?? new Date(0).toISOString(),
-        status: mapShiprocketStatus(s.status),
-        description: s.activity || s.status || '',
-        location: s.location,
-      }))
+    const scans = entry.shipment_track_activities
+    const hasScans = Array.isArray(scans) && scans.length > 0
+    if (entry.track_status === 0 || (!hasScans && entry.error)) {
+      // "Aahh! There is no activities found in our DB..." or "Ohh! AWB has been cancelled."
+      const said = typeof entry.error === 'string' ? entry.error.trim() : ''
+      const message = !said
+        ? 'Shiprocket has no tracking scans for this AWB yet.'
+        : said.length > NO_TRACK_MESSAGE_MAX
+          ? `${said.slice(0, NO_TRACK_MESSAGE_MAX - 1)}…`
+          : said
+      throw new CourierError('bad_response', this.id, message)
+    }
+    const events: TrackingEvent[] = (scans ?? [])
+      .map((s) => {
+        const label = s['sr-status-label']
+        return {
+          // India time with no offset; an unreadable date sorts first instead of failing the poll.
+          at: courierTimeToIso(s.date) ?? new Date(0).toISOString(),
+          status: mapShiprocketStatus(
+            typeof label === 'string' && label && label !== 'NA' ? label : s.status,
+          ),
+          description: s.activity || s.status || '',
+          location: s.location,
+        }
+      })
       .sort((a, b) => a.at.localeCompare(b.at))
+    const first = Array.isArray(entry.shipment_track) ? entry.shipment_track[0] : undefined
     return {
       waybill,
-      status: mapShiprocketStatus(entry.current_status),
+      status: mapShiprocketStatus(first?.current_status || entry.current_status),
       events,
       trackingUrl: entry.track_url,
       expectedDate: entry.etd?.slice(0, 10),

@@ -1,12 +1,14 @@
 /**
  * The shell's one query: session, stores and `store.shell` together, so the sidebar paints
  * with its counts on the first frame. React-free query options (a plain object): the router
- * loader and a SolidJS build use the same definition.
+ * loader and a SolidJS build use the same definition. Each fresh answer is kept for the next
+ * visit (shell-cache.ts); the page may already carry one (shell-boot.ts).
  */
 import { queryClient } from './query-client'
 import { queryKeys } from './query-keys'
 import { fetchSession, fetchStores, type Session, type StoreOption } from './session'
 import { activeStoreId, fetchShell, type Shell } from './shell'
+import { clearShellCache, saveShellCache } from './shell-cache'
 
 export type ShellData = {
   session: Session
@@ -23,12 +25,17 @@ export function shellQuery() {
     queryKey: queryKeys.shell,
     queryFn: async (): Promise<ShellData> => {
       const session = await fetchSession()
-      if (!session) throw new SignedOut('Not signed in')
+      if (!session) {
+        clearShellCache()
+        throw new SignedOut('Not signed in')
+      }
       const [stores, { shell, storefrontUrl }] = await Promise.all([
         fetchStores(),
         fetchShell(activeStoreId(session)),
       ])
-      return { session, stores, shell, storefrontUrl }
+      const data = { session, stores, shell, storefrontUrl }
+      saveShellCache(data)
+      return data
     },
     staleTime: 60_000,
   }

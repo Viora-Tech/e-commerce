@@ -189,6 +189,31 @@ fn tabs_with_accessories_write_up_and_box() {
     check("tabs_addons");
 }
 
+/// The write-up over descriptions whose text runs meet (`testdata/product_write_up_cases.json`,
+/// from `tools/page_parity/gen_blocks_write_up.tsx`): React's `<!-- -->` between bare runs, around
+/// formats, links, lists, tables, code and lost nodes, on the `tabs_addons` fixture's product.
+#[test]
+fn write_up_with_text_runs_matches_react() {
+    let path = format!("{}/src/pages/render/blocks/testdata/product_write_up_cases.json", env!("CARGO_MANIFEST_DIR"));
+    let cases: Vec<Json> = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(cases.len() >= 20);
+    let (mut case, _) = fixture("tabs_addons");
+    let mut bad = vec![];
+    for c in &cases {
+        let name = c["name"].as_str().unwrap();
+        case["product"]["description"] = c["description"].clone();
+        case["product"]["fields"] = json!({ "package_contents": { "text": c["contents"], "html": "" } });
+        case["item"] = json!({ "type": "KitProductWriteUp", "props": { "id": "KitProductWriteUp-t", "contents": true } });
+        let (got, skips) = render_case(&case, false);
+        if !skips.is_empty() {
+            bad.push(format!("{name}: handed back {skips:?}"));
+        } else if got != c["html"].as_str().unwrap() {
+            bad.push(format!("{name}:\n got: {got}\nwant: {}", c["html"].as_str().unwrap()));
+        }
+    }
+    assert!(bad.is_empty(), "{} of {} differ:\n{}", bad.len(), cases.len(), bad.join("\n\n"));
+}
+
 #[test]
 fn tabs_every_look() {
     for name in ["tabs_plain", "tabs_underline", "tabs_outline", "tabs_joined", "tabs_one"] {

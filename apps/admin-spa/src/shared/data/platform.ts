@@ -181,4 +181,39 @@ export const platformContent = {
     },
     empty: 'Nothing was handed back in this period.',
   },
+  checkoutShadow: {
+    title: 'Checkout shadow: Rust against Next',
+    summary:
+      'Next still answers every checkout and takes every payment. Rust works out the same answer beside it and the two are compared. Let Rust take payments only when every step agrees.',
+    columns: {
+      step: 'Step',
+      what: 'What',
+      today: 'Today',
+      week: 'Last 7 days',
+      agree: 'Agree (7 days)',
+      last: 'Last',
+    },
+    steps: {
+      'place-plan': 'Order plan (first shadow)',
+      'start-plan': 'Checkout start link',
+      'return-plan': 'Back from the gateway',
+      'recover-plan': 'Saved cart link',
+      'back-plan': 'Back to an unpaid order',
+      'page-plan': 'Checkout page',
+      'place-order': 'Pay button: order and gateway start',
+    } as Record<string, string>,
+    payStep: (action: string) => `Payment button: ${action}`,
+    stepNumber: (n: string) => `Step ${n}`,
+    counts: (same: number, differs: number) =>
+      `${same.toLocaleString('en-IN')} same · ${differs.toLocaleString('en-IN')} differ`,
+    other: (skipped: number, noAnswer: number) =>
+      `${skipped.toLocaleString('en-IN')} not compared · ${noAnswer.toLocaleString('en-IN')} no answer`,
+    percent: (p: number) => `${p}%`,
+    notCompared: 'Nothing compared',
+    differences: 'Top differences',
+    noAnswer: 'Why Rust gave no answer',
+    times: (n: number) => `${n.toLocaleString('en-IN')} times`,
+    empty:
+      'No checkout shadow rows in the last 7 days. Check that the STOREFRONT_RS_*_SHADOW switches are on.',
+  },
 }

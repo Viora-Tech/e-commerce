@@ -14,6 +14,7 @@ pub mod emi_plans;
 pub mod reviews_widget;
 pub mod reviews;
 pub mod html;
+pub mod lexical;
 pub mod load;
 pub mod notify;
 pub mod seo;

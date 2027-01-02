@@ -154,6 +154,7 @@ mod courier_book_fixtures;
 mod courier_parcels_fixtures;
 mod courier_quotes;
 pub mod after_rollback;
+pub mod sent_out;
 mod courier_fake;
 mod courier_delhivery;
 mod courier_shiprocket;

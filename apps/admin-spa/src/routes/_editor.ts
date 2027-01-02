@@ -1,6 +1,6 @@
 import { SignedOut, shellQuery } from '@spa/lib/shell-queries'
 import RouteError from '@spa/pages/route-error'
-import ShellPending from '@spa/pages/shell-pending'
+import ShellPendingPlain from '@spa/pages/shell-pending-plain'
 import EditorLayout from '@spa/shell/editor-layout'
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { routes } from '@/lib/routes'
@@ -16,6 +16,6 @@ export const Route = createFileRoute('/_editor')({
     }
   },
   component: EditorLayout,
-  pendingComponent: ShellPending,
+  pendingComponent: ShellPendingPlain,
   errorComponent: RouteError,
 })

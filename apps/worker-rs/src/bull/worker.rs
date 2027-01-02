@@ -39,6 +39,18 @@ impl<E: std::fmt::Display> From<E> for JobError {
 
 pub type Processor = Arc<dyn Fn(Job) -> BoxFuture<'static, Result<Json, JobError>> + Send + Sync>;
 
+/// BullMQ's `worker.on('failed', (job, error) => ...)`: called after every failed attempt (retried
+/// or not) with the job, its `attemptsMade` after this failure (BullMQ counts the attempt before it
+/// emits), and the error message. Runs in its own task, as a Node listener runs beside the worker.
+#[derive(Clone)]
+pub struct FailHook(pub Arc<dyn Fn(Job, i64, String) -> BoxFuture<'static, ()> + Send + Sync>);
+
+impl std::fmt::Debug for FailHook {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("FailHook")
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct WorkerOpts {
     pub concurrency: usize,
@@ -52,6 +64,8 @@ pub struct WorkerOpts {
     pub name: Option<String>,
     /// Per-store fairness (`fairProcessor`); None runs every job without a slot.
     pub fair: Option<FairOpts>,
+    /// `worker.on('failed')`; None for queues whose TS worker only logs (the log is printed anyway).
+    pub on_failed: Option<FailHook>,
 }
 
 impl Default for WorkerOpts {
@@ -67,6 +81,7 @@ impl Default for WorkerOpts {
             keep_failed: P::map(vec![("count", P::n(1000)), ("age", P::n(14 * 86_400))]),
             name: None,
             fair: None,
+            on_failed: None,
         }
     }
 }
@@ -209,9 +224,10 @@ impl Worker {
         if let Some(msg) = job.deferred_failure.clone() {
             eprintln!("{} {} {} failed: {msg}", self.keys.name, job.name, job.id);
             let mut conn = self.conn.clone();
-            if let Err(e) = self.fail(&mut conn, &job, &token, msg, true).await {
+            if let Err(e) = self.fail(&mut conn, &job, &token, msg.clone(), true).await {
                 eprintln!("worker-rs: {} could not finish job {}: {e}", self.keys.name, job.id);
             }
+            self.failed(&job, msg);
             return;
         }
         // Per-store fairness: a slot for the job's store, or back to delayed for a short wait
@@ -248,6 +264,7 @@ impl Worker {
                     if let Err(e) = self.fail(&mut conn, &job, &token, e.to_string(), false).await {
                         eprintln!("worker-rs: {} could not finish job {}: {e}", self.keys.name, job.id);
                     }
+                    self.failed(&job, e.to_string());
                     return;
                 }
             }
@@ -297,11 +314,20 @@ impl Worker {
                     JobError::Unrecoverable(m) => (m, true),
                 };
                 eprintln!("{} {} {} failed {ms}ms: {msg}", self.keys.name, job.name, job.id);
-                self.fail(&mut conn, &job, &token, msg, unrecoverable).await
+                let out = self.fail(&mut conn, &job, &token, msg.clone(), unrecoverable).await;
+                self.failed(&job, msg);
+                out
             }
         };
         if let Err(e) = out {
             eprintln!("worker-rs: {} could not finish job {}: {e}", self.keys.name, job.id);
+        }
+    }
+
+    /// Emits `failed` to the queue's hook, if any (BullMQ's attemptsMade is one higher by then).
+    fn failed(&self, job: &Job, msg: String) {
+        if let Some(FailHook(hook)) = &self.opts.on_failed {
+            tokio::spawn(hook(job.clone(), job.attempts_made + 1, msg));
         }
     }
 

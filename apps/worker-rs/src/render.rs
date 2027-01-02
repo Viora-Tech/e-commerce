@@ -71,7 +71,21 @@ impl Renderer {
         self.call_for(req, 30).await
     }
 
-    async fn call_for(&self, mut req: Json, secs: u64) -> anyhow::Result<Json> {
+    async fn call_for(&self, req: Json, secs: u64) -> anyhow::Result<Json> {
+        let out = self.call_raw(req, secs).await?;
+        if out.get("ok").and_then(Json::as_bool) != Some(true) {
+            anyhow::bail!("render step: {}", out.get("error").and_then(Json::as_str).unwrap_or("failed"));
+        }
+        Ok(out)
+    }
+
+    /// The answer as the render step wrote it, `ok: false` included (the caller reads `error`, the
+    /// TS error's own message); only a dead child or a timeout is an Err here.
+    pub async fn queue_op_raw(&self, req: Json, secs: u64) -> anyhow::Result<Json> {
+        self.call_raw(req, secs).await
+    }
+
+    async fn call_raw(&self, mut req: Json, secs: u64) -> anyhow::Result<Json> {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         req["id"] = json!(id);
         let (tx, rx) = oneshot::channel();
@@ -92,9 +106,6 @@ impl Renderer {
             r.stdin.flush().await?;
         }
         let out = tokio::time::timeout(std::time::Duration::from_secs(secs), rx).await.map_err(|_| anyhow::anyhow!("render step timed out"))??;
-        if out.get("ok").and_then(Json::as_bool) != Some(true) {
-            anyhow::bail!("render step: {}", out.get("error").and_then(Json::as_str).unwrap_or("failed"));
-        }
         Ok(out)
     }
 

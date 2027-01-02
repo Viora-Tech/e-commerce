@@ -184,5 +184,39 @@ export default [
       },
       empty: 'इस समय में कुछ भी Next को नहीं भेजा गया।',
     },
+    checkoutShadow: {
+      title: 'चेकआउट शैडो: Rust बनाम Next',
+      summary:
+        'हर चेकआउट का जवाब और हर पेमेंट अभी भी Next देता है। Rust साथ में वही जवाब निकालता है और दोनों मिलाए जाते हैं। Rust को पेमेंट तभी लेने दें जब हर स्टेप मेल खाए।',
+      columns: {
+        step: 'स्टेप',
+        what: 'क्या',
+        today: 'आज',
+        week: 'पिछले 7 दिन',
+        agree: 'मेल (7 दिन)',
+        last: 'आखिरी',
+      },
+      steps: {
+        'place-plan': 'ऑर्डर प्लान (पहला शैडो)',
+        'start-plan': 'चेकआउट शुरू करने का लिंक',
+        'return-plan': 'गेटवे से वापसी',
+        'recover-plan': 'सेव किए कार्ट का लिंक',
+        'back-plan': 'बिना पेमेंट वाले ऑर्डर पर वापसी',
+        'page-plan': 'चेकआउट पेज',
+        'place-order': 'पे बटन: ऑर्डर और गेटवे शुरू',
+      },
+      payStep: (action) => `पेमेंट बटन: ${action}`,
+      stepNumber: (n) => `स्टेप ${n}`,
+      counts: (same, differs) =>
+        `${same.toLocaleString('en-IN')} एक जैसे · ${differs.toLocaleString('en-IN')} अलग`,
+      other: (skipped, noAnswer) =>
+        `${skipped.toLocaleString('en-IN')} मिलाए नहीं · ${noAnswer.toLocaleString('en-IN')} बिना जवाब`,
+      percent: (p) => `${p}%`,
+      notCompared: 'कुछ मिलाया नहीं गया',
+      differences: 'सबसे ज़्यादा अंतर',
+      noAnswer: 'Rust ने जवाब क्यों नहीं दिया',
+      times: (n) => `${n.toLocaleString('en-IN')} बार`,
+      empty: 'पिछले 7 दिनों में कोई चेकआउट शैडो रो नहीं। देखें कि STOREFRONT_RS_*_SHADOW स्विच चालू हैं।',
+    },
   }),
 ]

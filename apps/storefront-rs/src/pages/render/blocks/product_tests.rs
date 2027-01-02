@@ -114,9 +114,12 @@ fn hands_back_what_is_not_ported() {
         let (out, skips) = render(&item, &l);
         assert!(skips.is_empty() && out.len() > 200, "{skips:?}");
     }
-    // Lexical JSON (the retired field) is still Next's; other JSON-looking text is text.
+    // Lexical JSON (the retired field) draws (`lexical_cases_match_react`) unless the TS would
+    // throw on it; other JSON-looking text is text.
     let lexical = r#"{"root":{"type":"root","children":[]}}"#;
-    assert_eq!(skips(leaf("KitProductFolds", json!({ "id": "f", "rows": [{ "title": "A", "field": "", "text": lexical }] })), &l), vec!["blocks:KitProductFolds:richtext"]);
+    assert!(skips(leaf("KitProductFolds", json!({ "id": "f", "rows": [{ "title": "A", "field": "", "text": lexical }] })), &l).is_empty());
+    let throws = r#"{"root":{"type":"root","children":[null]}}"#;
+    assert_eq!(skips(leaf("KitProductFolds", json!({ "id": "f", "rows": [{ "title": "A", "field": "", "text": throws }] })), &l), vec!["blocks:KitProductFolds:richtext"]);
     assert!(skips(leaf("KitProductFolds", json!({ "id": "f", "rows": [{ "title": "A", "field": "", "text": "{\"root\":{}}" }] })), &l).is_empty());
     // Off a product page the section draws nothing.
     let page = Page { browse: None, money_format: None, skips: RefCell::new(vec![]), chrome: None, product: None, pricing: None, content: None };
@@ -232,7 +235,28 @@ fn share_and_pieces_draw_as_inside_a_product_block() {
 /// page. Every case is drawn equal or handed back on purpose (listed).
 #[test]
 fn page_cases_match_react() {
-    let path = format!("{}/src/pages/render/blocks/testdata/product_page_cases.json", env!("CARGO_MANIFEST_DIR"));
+    let (equal, handed, bad, total) = run_page_cases("product_page_cases.json");
+    println!("product page cases: {equal} of {total} equal, {} handed back:\n{}", handed.len(), handed.join("\n"));
+    assert!(bad.is_empty(), "{} of {total} differ:\n{}", bad.len(), bad.join("\n\n"));
+}
+
+/// Folds rows and the UPI sheet over copy saved by the retired Lexical field, as a JSON string
+/// and as an object (`testdata/product_lexical_cases.json`, from
+/// `tools/page_parity/gen_blocks_lexical.tsx`): paragraphs, formats, headings, lists, links
+/// (unsafe ones dropped), quote, rule, images, YouTube, table, code, collapsible, unicode.
+/// Every case draws in Rust, byte-equal.
+#[test]
+fn lexical_cases_match_react() {
+    let (equal, handed, bad, total) = run_page_cases("product_lexical_cases.json");
+    assert!(handed.is_empty(), "{handed:?}");
+    assert!(bad.is_empty(), "{} of {total} differ:\n{}", bad.len(), bad.join("\n\n"));
+    assert!(equal >= 43, "{equal}");
+}
+
+/// Draws each `{ name, base, item, html }` case of a `testdata` file on its fixture's product:
+/// (equal, handed back, differing, total).
+fn run_page_cases(file: &str) -> (usize, Vec<String>, Vec<String>, usize) {
+    let path = format!("{}/src/pages/render/blocks/testdata/{file}", env!("CARGO_MANIFEST_DIR"));
     let cases: Vec<Json> = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     let (mut equal, mut handed, mut bad) = (0, vec![], vec![]);
     for c in &cases {
@@ -265,8 +289,7 @@ fn page_cases_match_react() {
             bad.push(format!("{name}: {}", diff(&norm(&got), &norm(want))));
         }
     }
-    println!("product page cases: {equal} of {} equal, {} handed back:\n{}", cases.len(), handed.len(), handed.join("\n"));
-    assert!(bad.is_empty(), "{} of {} differ:\n{}", bad.len(), cases.len(), bad.join("\n\n"));
+    (equal, handed, bad, cases.len())
 }
 
 /// With `PDP_DOM_OUT=<dir>`: writes a product section in the other looks (framed gallery, button

@@ -712,11 +712,16 @@ pub fn map_shiprocket(status: Option<&str>) -> &'static str {
     if regex::Regex::new(r"\blost\b").unwrap().is_match(&text) {
         return "lost";
     }
+    // Before "delivered": "RTO Delivered" is a return, "UNDELIVERED" a failed attempt (NDR).
+    // "rto" only as a word ("RTO Initiated", "rto_ofd"), never inside another word.
+    if regex::Regex::new(r"(^|[^a-z0-9])rto([^a-z0-9]|$)").unwrap().is_match(&text) || text.contains("returned") {
+        return "rto";
+    }
+    if text.contains("undelivered") || text.contains("not delivered") {
+        return "in_transit";
+    }
     if text.contains("delivered") {
         return "delivered";
-    }
-    if text.contains("rto") || text.contains("returned") {
-        return "rto";
     }
     if text.contains("cancel") {
         return "cancelled";
@@ -733,25 +738,56 @@ pub fn map_shiprocket(status: Option<&str>) -> &'static str {
     "in_transit"
 }
 
-fn shiprocket_tracking(waybill: &str, data: &Json) -> R<Tracking> {
-    let entry = data.as_object().and_then(|o| o.values().next()).and_then(|v| v.get("tracking_data")).filter(|e| truthy(Some(e)));
-    let Some(entry) = entry else { return Err(err("Shiprocket has no record of this AWB.")) };
-    let mut events: Vec<Event> = entry
-        .get("shipment_track_activities")
-        .and_then(Json::as_array)
+/// `trackingDataOf`: GET /courier/track/awb/{awb} puts `tracking_data` at the top level; only the
+/// bulk endpoint keys it by AWB, still read as a fallback (`data[waybill]`, then the first value).
+fn shiprocket_tracking_data<'a>(data: &'a Json, waybill: &str) -> Option<&'a Json> {
+    let of = |v: Option<&'a Json>| v.filter(|v| v.is_object()).and_then(|v| v.get("tracking_data"));
+    let o = data.as_object()?;
+    [o.get("tracking_data"), of(o.get(waybill)), of(o.values().next())]
         .into_iter()
         .flatten()
-        .map(|a| Event {
-            at: courier_time_to_iso(s(a, "date")).unwrap_or_else(|| EPOCH.into()),
-            status: map_shiprocket(s(a, "status")),
-            description: or_str(&[s(a, "activity"), s(a, "status")]),
-            location: a.get("location").cloned(),
+        .find(|v| !v.is_null())
+        .filter(|v| v.is_object() || v.is_array())
+}
+
+fn shiprocket_tracking(waybill: &str, data: &Json) -> R<Tracking> {
+    let Some(entry) = shiprocket_tracking_data(data, waybill) else { return Err(err("Shiprocket has no record of this AWB.")) };
+    let scans = entry.get("shipment_track_activities").and_then(Json::as_array);
+    let has_scans = scans.is_some_and(|a| !a.is_empty());
+    let no_track = entry.get("track_status").and_then(Json::as_f64) == Some(0.0);
+    if no_track || (!has_scans && truthy(entry.get("error"))) {
+        // "Aahh! There is no activities found in our DB..." or "Ohh! AWB has been cancelled."
+        let said = s(entry, "error").map(str::trim).unwrap_or("");
+        let message = if said.is_empty() {
+            "Shiprocket has no tracking scans for this AWB yet.".to_string()
+        } else if said.encode_utf16().count() > 200 {
+            format!("{}\u{2026}", String::from_utf16_lossy(&said.encode_utf16().take(199).collect::<Vec<u16>>()))
+        } else {
+            said.to_string()
+        };
+        return Err(err(message));
+    }
+    let mut events: Vec<Event> = scans
+        .into_iter()
+        .flatten()
+        .map(|a| {
+            // Shiprocket's own word for the scan; `status` is often a courier code.
+            let label = s(a, "sr-status-label").filter(|l| !l.is_empty() && *l != "NA");
+            Event {
+                at: courier_time_to_iso(s(a, "date")).unwrap_or_else(|| EPOCH.into()),
+                status: map_shiprocket(label.or(s(a, "status"))),
+                description: or_str(&[s(a, "activity"), s(a, "status")]),
+                location: a.get("location").cloned(),
+            }
         })
         .collect();
     sort_events(&mut events);
+    // `current_status` lives on `shipment_track[0]`; tracking_data's own is the fallback.
+    let first = entry.get("shipment_track").and_then(Json::as_array).and_then(|a| a.first());
+    let current = first.and_then(|f| s(f, "current_status")).filter(|c| !c.is_empty()).or(s(entry, "current_status"));
     Ok(Tracking {
         waybill: waybill.to_string(),
-        status: map_shiprocket(s(entry, "current_status")),
+        status: map_shiprocket(current),
         events,
         tracking_url: entry.get("track_url").cloned(),
         expected_date: s(entry, "etd").map(first10),
@@ -949,6 +985,47 @@ mod tests {
         assert_eq!(map_shiprocket(Some("Shipment Lost")), "lost");
         assert_eq!(map_xpressbees(None, Some("out for delivery")), "out_for_delivery");
         assert_eq!(known_shipway(Some(" rto-int ")), Some("rto"));
+    }
+
+    #[test]
+    fn shiprocket_reads_the_documented_top_level_shape() {
+        let data = serde_json::json!({ "tracking_data": {
+            "track_status": 1,
+            "shipment_track": [{ "awb_code": "141123221084922", "current_status": "Delivered" }],
+            "shipment_track_activities": [
+                { "date": "2026-12-31 11:37:00", "status": "000-T-DL", "activity": "SHIPMENT DELIVERED", "sr-status-label": "DELIVERED" },
+                { "date": "2026-12-30 20:28:00", "status": "015-S-PU", "activity": "PICKUP DONE", "sr-status-label": "PICKED UP" },
+                { "date": "2026-12-30 19:00:00", "status": "X", "activity": "Manifested", "sr-status-label": "NA" }
+            ]
+        }});
+        let t = shiprocket_tracking("141123221084922", &data).unwrap();
+        assert_eq!(t.status, "delivered");
+        assert_eq!(t.events.iter().map(|e| e.status).collect::<Vec<_>>(), ["in_transit", "picked_up", "delivered"]);
+        // The bulk endpoint's AWB-keyed shape still reads.
+        let keyed = serde_json::json!({ "SR1": { "tracking_data": { "current_status": "Out For Delivery", "shipment_track_activities": [] } } });
+        assert_eq!(shiprocket_tracking("SR1", &keyed).unwrap().status, "out_for_delivery");
+    }
+
+    #[test]
+    fn shiprocket_returns_and_failed_attempts_before_delivered() {
+        for t in ["RTO Delivered", "RTO DELIVERED", "RTO INITIATED", "RTO In Transit", "rto_ofd", "Returned"] {
+            assert_eq!(map_shiprocket(Some(t)), "rto", "{t}");
+        }
+        for t in ["UNDELIVERED", "Undelivered", "Not Delivered", "Reached Sorto Hub"] {
+            assert_eq!(map_shiprocket(Some(t)), "in_transit", "{t}");
+        }
+        assert_eq!(map_shiprocket(Some("Delivered")), "delivered");
+        assert_eq!(map_shiprocket(Some("DELIVERED")), "delivered");
+    }
+
+    #[test]
+    fn shiprocket_no_scans_passes_on_its_words() {
+        let msg = |d: serde_json::Value| shiprocket_tracking("SR1", &d).unwrap_err().message;
+        assert_eq!(msg(serde_json::json!({ "tracking_data": { "track_status": 0, "error": "Ohh! AWB has been cancelled." } })), "Ohh! AWB has been cancelled.");
+        assert_eq!(msg(serde_json::json!({ "tracking_data": { "track_status": 0 } })), "Shiprocket has no tracking scans for this AWB yet.");
+        assert_eq!(msg(serde_json::json!({ "tracking_data": { "track_status": 0, "error": "x".repeat(500) } })).chars().count(), 200);
+        assert_eq!(msg(serde_json::json!({})), "Shiprocket has no record of this AWB.");
+        assert_eq!(msg(serde_json::json!({ "tracking_data": null })), "Shiprocket has no record of this AWB.");
     }
 
     #[test]

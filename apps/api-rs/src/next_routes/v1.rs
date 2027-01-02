@@ -171,7 +171,7 @@ pub async fn handle(
             return rpc::fallback("v1: api-rs has it as a read (TS logs it as a change)");
         }
         // A read api-rs files as a write (it may call a courier) runs in Rust only with the switch.
-        if !write && spec.write && !api_writes_on() {
+        if !write && spec.write && !api_writes_on_for(super::mcp::entry(&path).and_then(|e| e["area"].as_str()).unwrap_or("")) {
             return rpc::fallback("v1: api-rs files this read as a write (RS_ADMIN_API_WRITES off)");
         }
         if body.len() > BODY_MAX {
@@ -558,7 +558,9 @@ pub(super) fn js_slice(s: &str, n: usize) -> Option<String> {
 
 /// The store procedure as the token's member: `memberProcedure` + `storeProcedureWith`.
 pub(super) async fn run(st: &AppState, path: &str, spec: crate::procs::Spec, p: &Principal, headers: &HeaderMap, input: Value) -> Out {
-    run_checked(st, path, spec, p, headers, input, None).await
+    // A hand-back after something was sent outside is a 500, never a replay (procs::sent_out).
+    let (out, sent) = run_checked_sent(st, path, spec, p, headers, input, None).await;
+    crate::procs::sent_out::settle(path, out, sent)
 }
 
 /// Switch `RS_ADMIN_API_WRITES=1` (off by default): MCP `runAction` writes, and the listed reads
@@ -569,17 +571,42 @@ pub(super) fn api_writes_on() -> bool {
     super::switch(API_WRITES_SWITCH)
 }
 
+/// Optional, with the switch on: the MCP & API areas (`products`, `orders`, `content`, … as in
+/// `AREAS`, the catalogue's `area`) whose changes run in Rust, comma-separated. Unset or blank:
+/// every area. For turning the writes on one area at a time.
+pub const API_WRITES_AREAS: &str = "RS_ADMIN_API_WRITES_AREAS";
+
+/// [`api_writes_on`] for a call in `area` (see [`API_WRITES_AREAS`]).
+pub(super) fn api_writes_on_for(area: &str) -> bool {
+    api_writes_on() && area_listed(std::env::var(API_WRITES_AREAS).ok().as_deref(), area)
+}
+
+fn area_listed(list: Option<&str>, area: &str) -> bool {
+    match list.map(str::trim).filter(|l| !l.is_empty()) {
+        None => true,
+        Some(l) => !area.is_empty() && l.split(',').map(str::trim).any(|a| a == area),
+    }
+}
+
 /// A caller's say before the call's outcome is final (MCP `runAction`): `ok` sees a successful
 /// answer before anything is committed, `err` a refusal before its after-rollback notes are
 /// written. A reason from either rolls everything back and hands the call to TS with nothing
-/// written, so TS's replay is the only run.
+/// written, so TS's replay is the only run. Not asked once the call sent a request that may
+/// change something outside (`procs::sent_out`: a courier booking, a message, a gateway call):
+/// TS's replay would send it again, so the outcome stands and the caller answers it.
 pub(super) struct Check<'a> {
     pub ok: &'a (dyn Fn(&crate::rpc::V) -> Option<String> + Sync),
     pub err: &'a (dyn Fn(&RpcError) -> Option<String> + Sync),
 }
 
-/// `run`, with the caller's `check` (see [`Check`]).
-pub(super) async fn run_checked(st: &AppState, path: &str, spec: crate::procs::Spec, p: &Principal, headers: &HeaderMap, input: Value, check: Option<Check<'_>>) -> Out {
+/// `run` with the caller's `check` (see [`Check`]), and whether the procedure sent a request that may change something outside
+/// (`procs::sent_out`); then `check` was not asked and the outcome stands.
+pub(super) async fn run_checked_sent(st: &AppState, path: &str, spec: crate::procs::Spec, p: &Principal, headers: &HeaderMap, input: Value, check: Option<Check<'_>>) -> (Out, bool) {
+    let (out, sent) = crate::procs::sent_out::watch(run_checked_inner(st, path, spec, p, headers, input, check)).await;
+    (out, sent)
+}
+
+async fn run_checked_inner(st: &AppState, path: &str, spec: crate::procs::Spec, p: &Principal, headers: &HeaderMap, input: Value, check: Option<Check<'_>>) -> Out {
     let session = Session {
         user_id: p.user_id.clone(),
         email: p.email.clone(),
@@ -637,7 +664,9 @@ pub(super) async fn run_checked(st: &AppState, path: &str, spec: crate::procs::S
     }
     let ctx = crate::Ctx { tx: &tx, scope: &scope, session: &session, headers, keys: &st.keys, redis: st.redis.as_ref() };
     let ((out, jobs), undo) = crate::procs::after_rollback::scope(crate::procs::run_with_after_commit(crate::procs::call(&ctx, path, input))).await;
-    if let Some(c) = &check {
+    // Once something left for the outside, handing back would send it twice (see `Check`).
+    let sent = crate::procs::sent_out::sent();
+    if let Some(c) = check.as_ref().filter(|_| !sent) {
         let why = match &out {
             Out::Ok(v) => (c.ok)(v),
             Out::Err(e) => (c.err)(e),
@@ -776,6 +805,16 @@ mod tests {
         let mut r: Vec<&str> = super::super::v1_list::V1_REFUSED.iter().map(|x| x.0).collect();
         r.sort_unstable();
         assert_eq!(r, super::super::v1_list::V1_REFUSED.iter().map(|x| x.0).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn write_areas_listed() {
+        assert!(area_listed(None, "orders"));
+        assert!(area_listed(Some("  "), "orders"));
+        assert!(area_listed(Some("content, marketing"), "marketing"));
+        assert!(!area_listed(Some("content,marketing"), "orders"));
+        assert!(!area_listed(Some("content"), ""));
+        assert!(!area_listed(Some("online"), "online_store"));
     }
 
     #[test]

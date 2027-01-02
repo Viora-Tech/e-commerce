@@ -2,6 +2,7 @@
 import type { Db } from '@commerce/db'
 import { sql } from 'drizzle-orm'
 import { platformRead } from './access'
+import { CHECKOUT_SHADOW_PATHS, type CheckoutShadowRow } from './checkout-shadow'
 import type { RustHandbackService } from './client'
 import { date, num } from './sql'
 
@@ -64,6 +65,47 @@ export async function listRustHandbacks(
       })),
       totalHits: num(sum?.hits),
       total: num(sum?.total),
+    }
+  })
+}
+
+/** Checkout shadow rows read at most; tallies sort first, so only difference rows can be cut. */
+const CHECKOUT_SHADOW_LIMIT = 2000
+
+/**
+ * The storefront's Rust checkout shadow rows (apps/storefront/src/lib/storefront-rs/*-shadow.ts,
+ * `logRow`) of the last 7 days (India days, today included), per path and reason, with today's
+ * hits apart. Grouped into steps by `summarizeCheckoutShadow` (checkout-shadow.ts). api-rs
+ * platform_rs.rs `checkout_shadow` runs the same read.
+ */
+export async function listCheckoutShadow(owner: Db): Promise<{ rows: CheckoutShadowRow[] }> {
+  return platformRead(owner, async (tx) => {
+    const today = sql`(now() at time zone 'Asia/Kolkata')::date`
+    const rows = await tx.execute<{
+      path: string
+      reason: string
+      today: string
+      week: string
+      last_at: string | Date | null
+    }>(sql`
+      select path, reason,
+        coalesce(sum(hits) filter (where day = ${today}), 0) as today,
+        sum(hits) as week, max(last_at) as last_at
+      from rust_handback
+      where service = 'storefront-rs' and day > ${today} - 7
+        and path ~ ${CHECKOUT_SHADOW_PATHS}
+      group by path, reason
+      order by (path ~ ${CHECKOUT_SHADOW_PATHS.replace('(:|$)', '$')}) desc,
+        sum(hits) desc, path, reason
+      limit ${CHECKOUT_SHADOW_LIMIT}`)
+    return {
+      rows: rows.map((r) => ({
+        path: r.path,
+        reason: r.reason,
+        today: num(r.today),
+        week: num(r.week),
+        lastAt: date(r.last_at),
+      })),
     }
   })
 }

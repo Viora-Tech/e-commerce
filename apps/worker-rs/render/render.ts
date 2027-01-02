@@ -55,6 +55,13 @@
  *     events = [{ channel, message }], message the exact JSON.stringify(event) TS would publish)
  *   { id, op: 'reviewSummaries', storeId }          -> { id, ok, written } (the review-summaries sweep's
  *     `refreshStore` for one store, apps/worker/src/review-summaries.ts)
+ *   { id, op: 'appEventRun', data }                 -> { id, ok, result } (`{apps}-events`: `dispatchAppEvent`
+ *     with the deps `createAppEventWorker` builds; result = { ran: [pluginId...] })
+ *   { id, op: 'appEventFailed', data, reason }      -> { id, ok } (`recordAppEventFailure`, the worker's
+ *     'failed' handler after the last attempt; worker-rs decides `isFinalJobFailure`)
+ *   { id, op: 'appJobRun', data }                   -> { id, ok, result } (`{apps}-jobs`: `dispatchAppJob` with
+ *     the deps `createAppJobWorker` builds, the media-process queue included; result = { ran })
+ *   { id, op: 'appJobFailed', data, reason }        -> { id, ok, result } (`dispatchAppJobFailure`)
  *   The AI SDK picks its provider from env as in TS (AI_PROVIDER, the gateway keys).
  *   { id, op: 'storagePut', storeId, key, file, contentType } / { id, op: 'storageDelete', storeId, key }
  *     -> { id, ok } (render/storage.ts: the store's own storage, for the store export's zip)
@@ -105,7 +112,7 @@ const db = createDb(url, { max: 2 })
 
 type Request = {
   id: number
-  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert' | 'marketingMessage' | 'automationSteps' | 'automationFacts' | 'marketingEmail' | 'marketingWhatsapp' | 'notificationJob' | 'giftCards' | 'notificationDeliver' | 'pushMessage' | 'webPushRequest' | 'inboxTemplate' | 'pixelSend' | 'channelSync' | 'aiBulkWrite' | 'purchaseDocument' | 'inboxAiReply' | 'reviewSummaries' | 'storagePut' | 'storageDelete'
+  op: 'email' | 'whatsapp' | 'switchable' | 'returnsLink' | 'emailExtras' | 'appJob' | 'composeReport' | 'automationStep' | 'automationAlert' | 'marketingMessage' | 'automationSteps' | 'automationFacts' | 'marketingEmail' | 'marketingWhatsapp' | 'notificationJob' | 'giftCards' | 'notificationDeliver' | 'pushMessage' | 'webPushRequest' | 'inboxTemplate' | 'pixelSend' | 'channelSync' | 'aiBulkWrite' | 'purchaseDocument' | 'inboxAiReply' | 'reviewSummaries' | 'appEventRun' | 'appEventFailed' | 'appJobRun' | 'appJobFailed' | 'storagePut' | 'storageDelete'
   runId?: string
   outboxId?: string
   period?: unknown
@@ -589,6 +596,57 @@ async function reviewSummaries(req: Request) {
   return { ok: true, written: await refreshStore(db as never, req.storeId) }
 }
 
+/**
+ * The deps of the two app queues exactly as apps/worker/src/index.ts passes them: the settings
+ * secret and STOREFRONT_URL (loadEnv's default when unset), plus for `{apps}-jobs` the media-process
+ * queue (the Shopify importer queues the images it stores). Made once, on the first app-queue request.
+ */
+let appQueueDeps: Promise<{ events: unknown; jobs: unknown }> | null = null
+
+function appQueues() {
+  appQueueDeps ??= (async () => {
+    const { appDeps } = await import('../../worker/src/app-events.ts')
+    const { mediaProcessQueue } = await import('../../../packages/queue/src/index.ts')
+    const settingsSecret = process.env.SETTINGS_SECRET ?? ''
+    const storefrontUrl = process.env.STOREFRONT_URL ?? 'http://localhost:3100'
+    const mediaProcess = mediaProcessQueue(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379')
+    return {
+      events: appDeps(db, { settingsSecret, storefrontUrl }),
+      jobs: appDeps(db, { settingsSecret, storefrontUrl, mediaProcess }),
+    }
+  })()
+  return appQueueDeps
+}
+
+/** `createAppEventWorker`'s processor: the installed apps' hooks for one event. */
+async function appEventRun(req: Request) {
+  const { dispatchAppEvent } = await import('../../../packages/core/src/plugins/events.ts')
+  const { events } = await appQueues()
+  return { ok: true, result: await dispatchAppEvent(events as never, req.data as never) }
+}
+
+/** `createAppEventWorker`'s 'failed' handler body (worker-rs checked the failure is final). */
+async function appEventFailed(req: Request & { reason?: string }) {
+  const { recordAppEventFailure } = await import('../../../packages/core/src/plugins/events.ts')
+  const { events } = await appQueues()
+  await recordAppEventFailure(events as never, req.data as never, req.reason ?? 'failed')
+  return { ok: true }
+}
+
+/** `createAppJobWorker`'s processor body: one app job (the run line is logged by worker-rs). */
+async function appJobRun(req: Request) {
+  const { dispatchAppJob } = await import('../../../packages/core/src/plugins/events.ts')
+  const { jobs } = await appQueues()
+  return { ok: true, result: await dispatchAppJob(jobs as never, req.data as never) }
+}
+
+/** `createAppJobWorker`'s 'failed' handler body: the app's `jobFailed` handler. */
+async function appJobFailed(req: Request & { reason?: string }) {
+  const { dispatchAppJobFailure } = await import('../../../packages/core/src/plugins/events.ts')
+  const { jobs } = await appQueues()
+  return { ok: true, result: await dispatchAppJobFailure(jobs as never, req.data as never, req.reason ?? 'failed') }
+}
+
 async function composeReportOp(req: Request) {
   const { composeReport } = await import('../../../packages/core/src/member-account/report-compose.ts')
   return { ok: true, report: composeReport(req.period as never, req.figures as never, req.adminUrl ?? '') }
@@ -619,6 +677,10 @@ async function answer(req: Request): Promise<Record<string, unknown>> {
   if (req.op === 'purchaseDocument') return purchaseDocument(req)
   if (req.op === 'inboxAiReply') return inboxAiReply(req)
   if (req.op === 'reviewSummaries') return reviewSummaries(req)
+  if (req.op === 'appEventRun') return appEventRun(req)
+  if (req.op === 'appEventFailed') return appEventFailed(req)
+  if (req.op === 'appJobRun') return appJobRun(req)
+  if (req.op === 'appJobFailed') return appJobFailed(req)
   if (req.op === 'storagePut' || req.op === 'storageDelete') return storageOp(db, req as never)
   if (req.op === 'switchable') {
     return { ok: true, templates: MESSAGE_CATALOGUE.map((m) => m.id).filter((id) => messageSwitchable(id)) }

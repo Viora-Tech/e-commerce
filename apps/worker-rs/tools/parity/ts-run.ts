@@ -749,7 +749,7 @@ async function queueCase(queueName: string) {
   }
   const queues: Record<string, InstanceType<typeof Queue>> = {}
   const queue = (n: string) => (queues[n] ??= new Queue(n, { connection, prefix }))
-  type Case = { data: Record<string, unknown> & { storeId: string }; attemptsMade?: number; attempts?: number }
+  type Case = { data: Record<string, unknown> & { storeId: string }; attemptsMade?: number; attempts?: number; failedReason?: string }
   let run: (c: Case) => Promise<unknown>
   if (queueName === '{notifications}-send') {
     const { notificationJobRunner } = await import('../../../worker/src/notifications.ts')
@@ -894,6 +894,53 @@ async function queueCase(queueName: string) {
     run = async (c) => {
       await readPurchaseDocument({ db: db as never, storeId: c.data.storeId, documentId: String(c.data.documentId) })
       return null
+    }
+  } else if (queueName === '{apps}-events' || queueName === '{apps}-jobs') {
+    // createAppEventWorker / createAppJobWorker (apps/worker/src/app-events.ts): the processor body
+    // and, on a failure, the `failed` listener as BullMQ calls it (attemptsMade counted, the job's
+    // `attempts`). The deps as the render step builds them. `failedReason` is a job failed without
+    // running (a stall-out). Same output as worker-rs's `harness_case`: `{ result }` or
+    // `{ error, listener }`, plus the worker-level log lines (`ms` as "<ms>", an Error as its message).
+    const events = queueName === '{apps}-events'
+    const app = await import('../../../worker/src/app-events.ts')
+    const { dispatchAppEvent } = await import('../../../../packages/core/src/plugins/events.ts')
+    const { logger } = await import('../../../../packages/observability/src/logger.ts')
+    const WORKER_LINES = new Set(['app job done', 'app job failed', 'app event failure could not be recorded', 'app job failure handler failed'])
+    const lines: unknown[] = []
+    for (const level of ['info', 'warn'] as const) {
+      const real = logger[level]
+      logger[level] = (message, fields) => {
+        if (!WORKER_LINES.has(message)) return real(message, fields)
+        const shown: Record<string, unknown> = { ...fields }
+        if (typeof shown.ms === 'number') shown.ms = '<ms>'
+        if (shown.error instanceof Error) shown.error = shown.error.message
+        lines.push([message, shown])
+      }
+    }
+    const deps = app.appDeps(db as never, {
+      settingsSecret,
+      storefrontUrl: process.env.STOREFRONT_URL ?? 'http://localhost:3100',
+      ...(events ? {} : { mediaProcess: queue('{media}-process') as never }),
+    })
+    run = async (c) => {
+      const job = { data: c.data as never, attemptsMade: c.attemptsMade ?? 0, opts: { attempts: c.attempts } }
+      let out: Record<string, unknown> = {}
+      let error: Error | undefined = c.failedReason === undefined ? undefined : new Error(c.failedReason)
+      if (!error) {
+        try {
+          out = { result: events ? await dispatchAppEvent(deps, job.data) : await app.runAppJob(deps, job) }
+        } catch (err) {
+          error = err instanceof Error ? err : new Error(String(err))
+        }
+      }
+      if (error) {
+        // BullMQ counts the attempt before it emits 'failed'.
+        const failed = { ...job, attemptsMade: job.attemptsMade + 1 }
+        const listener = events ? app.onAppEventFailed(deps, failed, error) : app.onAppJobFailed(deps, failed, error)
+        if (listener) await listener
+        out = { error: error.message, listener: listener ? 'ran' : 'skipped' }
+      }
+      return { ...out, log: lines.splice(0) }
     }
   } else throw new Error(`no queue ${queueName}`)
   const out: unknown[] = []
@@ -1306,6 +1353,8 @@ const QUEUE_OF: Record<string, string> = {
   'queue:ai-bulk-write': '{ai}-bulk-write',
   'queue:inbox-ai-reply': '{inbox}-ai-reply',
   'queue:purchase-documents': '{ai}-purchase-documents',
+  'queue:app-events': '{apps}-events',
+  'queue:app-jobs': '{apps}-jobs',
 }
 const run = name?.startsWith('queue:')
   ? () => queueCase(QUEUE_OF[name] ?? '')

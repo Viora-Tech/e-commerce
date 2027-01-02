@@ -526,8 +526,12 @@ pub fn emi_block(pdp: &Pdp, out: &mut String) {
 }
 
 /// `richtextNode` + `hasCopy`: None for blank copy; else the sanitised HTML (possibly empty),
-/// or Err when the sanitiser here is unsure.
+/// or Err when the sanitiser here is unsure. Lexical JSON (a string or a saved object) goes
+/// through `lexicalToHtml` first, as `richtextHtml` does.
 fn rich_node(v: Option<&Json>) -> Result<Option<String>, ()> {
+    if let Some(doc) = v.and_then(crate::pages::render::main_product::lexical::as_lexical_value) {
+        return sanitize::lexical_html(doc).map(Some).ok_or(());
+    }
     let Some(t) = v.and_then(Json::as_str) else { return Ok(None) };
     if t.trim().is_empty() {
         return Ok(None);

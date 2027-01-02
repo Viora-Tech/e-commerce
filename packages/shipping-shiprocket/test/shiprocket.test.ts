@@ -358,37 +358,39 @@ describe('ShiprocketProvider reverse pickup', () => {
 })
 
 describe('ShiprocketProvider tracking', () => {
-  it('normalises tracking activities into ordered events and a status', async () => {
-    const f = fakeFetch(
-      withLogin({
-        '/v1/external/courier/track/awb/': () =>
-          json({
-            SR999: {
-              tracking_data: {
-                current_status: 'In Transit',
-                track_url: 'https://track/SR999',
-                etd: '2026-09-28',
-                shipment_track_activities: [
-                  {
-                    date: '2026-09-22 08:00:00',
-                    status: 'In Transit',
-                    activity: 'In Transit',
-                    location: 'Delhi Hub',
-                  },
-                  {
-                    date: '2026-09-21 18:00:00',
-                    status: 'Picked Up',
-                    activity: 'Picked Up',
-                    location: 'Sonipat',
-                  },
-                ],
-              },
-            },
-          }),
-      }),
-    )
-    const p = new ShiprocketProvider({ ...config, fetchImpl: f.impl })
-    const t = await p.track('SR999')
+  const TRACK = '/v1/external/courier/track/awb/'
+  const track = async (body: unknown, awb = 'SR999') => {
+    const f = fakeFetch(withLogin({ [TRACK]: () => json(body) }))
+    return new ShiprocketProvider({ ...config, fetchImpl: f.impl }).track(awb)
+  }
+
+  it('reads the documented top-level tracking_data into ordered events and a status', async () => {
+    // Shape from apidocs.shiprocket.in trackAwb: no AWB key, current_status inside shipment_track.
+    const t = await track({
+      tracking_data: {
+        track_status: 1,
+        shipment_status: 18,
+        shipment_track: [
+          { awb_code: 'SR999', courier_company_id: 51, current_status: 'In Transit' },
+        ],
+        track_url: 'https://track/SR999',
+        etd: '2026-09-28 12:00:00',
+        shipment_track_activities: [
+          {
+            date: '2026-09-22 08:00:00',
+            status: 'In Transit',
+            activity: 'In Transit',
+            location: 'Delhi Hub',
+          },
+          {
+            date: '2026-09-21 18:00:00',
+            status: 'Picked Up',
+            activity: 'Picked Up',
+            location: 'Sonipat',
+          },
+        ],
+      },
+    })
     expect(t.status).toBe('in_transit')
     expect(t.expectedDate).toBe('2026-09-28')
     expect(t.events.map((e) => e.status)).toEqual(['picked_up', 'in_transit'])
@@ -397,22 +399,132 @@ describe('ShiprocketProvider tracking', () => {
     expect(t.events[1]?.at).toBe('2026-09-22T02:30:00.000Z')
   })
 
-  it('keeps tracking when a scan date cannot be read', async () => {
-    const f = fakeFetch(
-      withLogin({
-        '/v1/external/courier/track/awb/': () =>
-          json({
-            SR999: {
-              tracking_data: {
-                current_status: 'In Transit',
-                shipment_track_activities: [{ date: 'not a date', status: 'In Transit' }],
-              },
+  it('takes the status from shipment_track and scan words from sr-status-label', async () => {
+    // A delivered Blue Dart parcel: courier codes in `status`, Shiprocket's words in the label.
+    const t = await track(
+      {
+        tracking_data: {
+          track_status: 1,
+          shipment_status: 7,
+          shipment_track: [{ awb_code: '141123221084922', current_status: 'Delivered' }],
+          shipment_track_activities: [
+            {
+              date: '2026-12-31 11:37:00',
+              status: '000-T-DL',
+              activity: 'SHIPMENT DELIVERED',
+              location: 'DELHI',
+              'sr-status': 7,
+              'sr-status-label': 'DELIVERED',
             },
-          }),
-      }),
+            {
+              date: '2026-12-30 20:28:00',
+              status: '015-S-PU',
+              activity: 'PICKUP DONE',
+              location: 'SONIPAT',
+              'sr-status': 42,
+              'sr-status-label': 'PICKED UP',
+            },
+            {
+              date: '2026-12-30 19:00:00',
+              status: 'X',
+              activity: 'Manifested',
+              'sr-status-label': 'NA',
+            },
+          ],
+        },
+      },
+      '141123221084922',
     )
-    const p = new ShiprocketProvider({ ...config, fetchImpl: f.impl })
-    const t = await p.track('SR999')
+    expect(t.status).toBe('delivered')
+    expect(t.events.map((e) => e.status)).toEqual(['in_transit', 'picked_up', 'delivered'])
+    expect(t.events[2]?.description).toBe('SHIPMENT DELIVERED')
+  })
+
+  it('marks an RTO Delivered parcel as a return, not delivered', async () => {
+    const t = await track({
+      tracking_data: {
+        track_status: 1,
+        shipment_track: [{ current_status: 'RTO Delivered' }],
+        shipment_track_activities: [
+          {
+            date: '2027-01-01 10:00:00',
+            status: '000-T-DL',
+            activity: 'RTO DELIVERED',
+            'sr-status-label': 'RTO DELIVERED',
+          },
+          {
+            date: '2026-12-31 10:00:00',
+            status: 'UD',
+            activity: 'Consignee unavailable',
+            'sr-status-label': 'UNDELIVERED',
+          },
+        ],
+      },
+    })
+    expect(t.status).toBe('rto')
+    expect(t.events.map((e) => e.status)).toEqual(['in_transit', 'rto'])
+  })
+
+  it('still reads the AWB-keyed shape of the bulk endpoint', async () => {
+    const keyed = await track({
+      SR999: {
+        tracking_data: { current_status: 'Out For Delivery', shipment_track_activities: [] },
+      },
+    })
+    expect(keyed.status).toBe('out_for_delivery')
+    const otherKey = await track({
+      SR111: { tracking_data: { current_status: 'Delivered', shipment_track_activities: [] } },
+    })
+    expect(otherKey.status).toBe('delivered')
+  })
+
+  it('passes on Shiprocket’s own words when it has no scans yet', async () => {
+    const err = await track({
+      tracking_data: {
+        track_status: 0,
+        error:
+          'Aahh! There is no activities found in our DB. Please have some patience it will be updated soon.',
+      },
+    }).catch((e) => e)
+    expect(err).toBeInstanceOf(CourierError)
+    expect(err).toMatchObject({ kind: 'bad_response' })
+    expect(err.message).toBe(
+      'Aahh! There is no activities found in our DB. Please have some patience it will be updated soon.',
+    )
+
+    const cancelled = await track({
+      tracking_data: { track_status: 0, error: 'Ohh! AWB has been cancelled.' },
+    }).catch((e) => e)
+    expect(cancelled.message).toBe('Ohh! AWB has been cancelled.')
+
+    const quiet = await track({ tracking_data: { track_status: 0 } }).catch((e) => e)
+    expect(quiet.message).toBe('Shiprocket has no tracking scans for this AWB yet.')
+
+    const long = await track({ tracking_data: { track_status: 0, error: 'x'.repeat(500) } }).catch(
+      (e) => e,
+    )
+    expect(long.message).toHaveLength(200)
+    expect(long.message.endsWith('…')).toBe(true)
+  })
+
+  it('says no record only when there is no tracking_data at all', async () => {
+    const err = await track({}).catch((e) => e)
+    expect(err).toMatchObject({
+      kind: 'bad_response',
+      message: 'Shiprocket has no record of this AWB.',
+    })
+    const nulled = await track({ tracking_data: null }).catch((e) => e)
+    expect(nulled.message).toBe('Shiprocket has no record of this AWB.')
+  })
+
+  it('keeps tracking when a scan date cannot be read', async () => {
+    const t = await track({
+      tracking_data: {
+        track_status: 1,
+        shipment_track: [{ current_status: 'In Transit' }],
+        shipment_track_activities: [{ date: 'not a date', status: 'In Transit' }],
+      },
+    })
     expect(t.status).toBe('in_transit')
     expect(t.events).toHaveLength(1)
   })
@@ -628,6 +740,23 @@ describe('mapShiprocketStatus', () => {
     expect(mapShiprocketStatus('Picked Up')).toBe('picked_up')
     expect(mapShiprocketStatus('Shipped')).toBe('in_transit')
     expect(mapShiprocketStatus('Canceled')).toBe('cancelled')
+  })
+
+  it('reads returns and failed attempts before delivered', () => {
+    expect(mapShiprocketStatus('RTO Delivered')).toBe('rto')
+    expect(mapShiprocketStatus('RTO DELIVERED')).toBe('rto')
+    expect(mapShiprocketStatus('RTO INITIATED')).toBe('rto')
+    expect(mapShiprocketStatus('RTO In Transit')).toBe('rto')
+    expect(mapShiprocketStatus('rto_ofd')).toBe('rto')
+    expect(mapShiprocketStatus('Returned')).toBe('rto')
+    // A failed attempt (NDR) is still on its way, as RapidShyp and Shipway map it.
+    expect(mapShiprocketStatus('UNDELIVERED')).toBe('in_transit')
+    expect(mapShiprocketStatus('Undelivered')).toBe('in_transit')
+    expect(mapShiprocketStatus('Not Delivered')).toBe('in_transit')
+    expect(mapShiprocketStatus('Delivered')).toBe('delivered')
+    expect(mapShiprocketStatus('DELIVERED')).toBe('delivered')
+    // "rto" inside another word is not a return.
+    expect(mapShiprocketStatus('Reached Sorto Hub')).toBe('in_transit')
   })
 })
 

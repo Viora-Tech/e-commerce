@@ -1,0 +1,3499 @@
+[
+ {
+  "name": "two-runs",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "two-runs-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "two-runs-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "A light mouse ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "for fast games.",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"two-runs-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p>A light mouse <!-- -->for fast games.</p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "three-runs-and-bold",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "three-runs-and-bold-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "three-runs-and-bold-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "One ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "two ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "bold",
+          "format": 1,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": " three",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": " four",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"three-runs-and-bold-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p>One <!-- -->two <strong>bold</strong> three<!-- --> four</p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "every-format-between",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "every-format-between-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "every-format-between-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "a",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "b",
+          "format": 2,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "c",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "d",
+          "format": 8,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "e",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "f",
+          "format": 4,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "g",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "h",
+          "format": 16,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "i",
+          "format": 32,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "j",
+          "format": 64,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "k",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "l",
+          "format": 3,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "m",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "n",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"every-format-between-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p>a<em>b</em>c<u>d</u>e<s>f</s>g<code>h</code><sub>i</sub><sup>j</sup>k<em><strong>l</strong></em>m<!-- -->n</p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "highlight-is-bare",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "highlight-is-bare-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "highlight-is-bare-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "Plain ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "marked",
+          "format": 128,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": " again",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "!",
+          "format": 129,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "end",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"highlight-is-bare-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p>Plain <!-- -->marked<!-- --> again<strong>!</strong>end</p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "empty-run-between",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "empty-run-between-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "empty-run-between-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "Left",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "Right",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "",
+          "format": 1,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "After",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"empty-run-between-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p>Left<!-- -->Right<strong></strong>After</p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "escaping",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "escaping-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "escaping-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "5 < 6 & \"quotes\" ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "it's <b>bold</b>",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": " & more",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"escaping-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p>5 &lt; 6 &amp; &quot;quotes&quot; <!-- -->it&#x27;s &lt;b&gt;bold&lt;/b&gt;<!-- --> &amp; more</p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "link-runs",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "link-runs-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "link-runs-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "See ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "link",
+          "url": "https://example.com/a?b=1&c=2",
+          "children": [
+           {
+            "type": "text",
+            "text": "our ",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           },
+           {
+            "type": "text",
+            "text": "guide",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": " and ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "more",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "link",
+          "url": "/x",
+          "children": [
+           {
+            "type": "text",
+            "text": "here",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"link-runs-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p>See <a href=\"https://example.com/a?b=1&amp;c=2\">our <!-- -->guide</a> and <!-- -->more<a href=\"/x\">here</a></p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "linebreak-and-tab",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "linebreak-and-tab-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "linebreak-and-tab-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "Before",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "linebreak",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "after",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": " joined",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "tab",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "tabbed",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": " too",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"linebreak-and-tab-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p>Before<br/>after<!-- --> joined<span style=\"white-space:pre\">\t</span>tabbed<!-- --> too</p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "lost-nodes-between",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "lost-nodes-between-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "lost-nodes-between-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "Left",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "mystery",
+          "text": "x"
+         },
+         {
+          "type": "text",
+          "text": "Right",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "image",
+          "src": "javascript:x"
+         },
+         {
+          "type": "text",
+          "text": "End",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"lost-nodes-between-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><div>Left<!-- -->Right<!-- -->End</div></div></div></div></div></div></section>"
+ },
+ {
+  "name": "list-runs",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "list-runs-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "list-runs-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "list",
+        "listType": "bullet",
+        "children": [
+         {
+          "type": "listitem",
+          "children": [
+           {
+            "type": "text",
+            "text": "One ",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           },
+           {
+            "type": "text",
+            "text": "item",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         },
+         {
+          "type": "listitem",
+          "children": [
+           {
+            "type": "text",
+            "text": "Two",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           },
+           {
+            "type": "text",
+            "text": " bits",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           },
+           {
+            "type": "text",
+            "text": " here",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"list-runs-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><ul><li>One <!-- -->item</li><li>Two<!-- --> bits<!-- --> here</li></ul></div></div></div></div></div></section>"
+ },
+ {
+  "name": "numbered-list-runs",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "numbered-list-runs-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "numbered-list-runs-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "list",
+        "listType": "number",
+        "children": [
+         {
+          "type": "listitem",
+          "children": [
+           {
+            "type": "text",
+            "text": "First",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           },
+           {
+            "type": "text",
+            "text": " step",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         },
+         {
+          "type": "listitem",
+          "children": [
+           {
+            "type": "text",
+            "text": "Second",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"numbered-list-runs-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><ol><li>First<!-- --> step</li><li>Second</li></ol></div></div></div></div></div></section>"
+ },
+ {
+  "name": "checklist-runs",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "checklist-runs-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "checklist-runs-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "list",
+        "listType": "check",
+        "children": [
+         {
+          "type": "listitem",
+          "children": [
+           {
+            "type": "text",
+            "text": "Done ",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           },
+           {
+            "type": "text",
+            "text": "thing",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1,
+          "checked": true
+         },
+         {
+          "type": "listitem",
+          "children": [
+           {
+            "type": "text",
+            "text": "Open",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           },
+           {
+            "type": "text",
+            "text": " thing",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1,
+          "checked": false
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"checklist-runs-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><ul class=\"richtext-checklist\"><li data-checked=\"true\" class=\"richtext-check richtext-check--done\"><input type=\"checkbox\" readOnly=\"\" tabindex=\"-1\" checked=\"\"/>Done <!-- -->thing</li><li data-checked=\"false\" class=\"richtext-check\"><input type=\"checkbox\" readOnly=\"\" tabindex=\"-1\"/>Open<!-- --> thing</li></ul></div></div></div></div></div></section>"
+ },
+ {
+  "name": "nested-list-runs",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "nested-list-runs-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "nested-list-runs-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "list",
+        "listType": "number",
+        "children": [
+         {
+          "type": "listitem",
+          "children": [
+           {
+            "type": "text",
+            "text": "Outer ",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           },
+           {
+            "type": "text",
+            "text": "item",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           },
+           {
+            "type": "list",
+            "listType": "bullet",
+            "children": [
+             {
+              "type": "listitem",
+              "children": [
+               {
+                "type": "text",
+                "text": "In",
+                "format": 0,
+                "detail": 0,
+                "mode": "normal",
+                "style": "",
+                "version": 1
+               },
+               {
+                "type": "text",
+                "text": "ner",
+                "format": 0,
+                "detail": 0,
+                "mode": "normal",
+                "style": "",
+                "version": 1
+               }
+              ],
+              "version": 1
+             }
+            ],
+            "version": 1
+           }
+          ]
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"nested-list-runs-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><ol><li class=\"richtext-nested\">Outer <!-- -->item<ul><li>In<!-- -->ner</li></ul></li></ol></div></div></div></div></div></section>"
+ },
+ {
+  "name": "quote-runs",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "quote-runs-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "quote-runs-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "quote",
+        "children": [
+         {
+          "type": "text",
+          "text": "Said ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "so",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": ".",
+          "format": 1,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ]
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"quote-runs-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><blockquote>Said <!-- -->so<strong>.</strong></blockquote></div></div></div></div></div></section>"
+ },
+ {
+  "name": "code-block-runs",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "code-block-runs-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "code-block-runs-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "code",
+        "language": "js",
+        "children": [
+         {
+          "type": "code-highlight",
+          "text": "let",
+          "highlightType": "keyword"
+         },
+         {
+          "type": "code-highlight",
+          "text": " x"
+         },
+         {
+          "type": "code-highlight",
+          "text": " = 1"
+         },
+         {
+          "type": "linebreak",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "tail",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": " end",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ]
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"code-block-runs-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><pre data-language=\"js\"><code><span class=\"richtext-token-keyword\">let</span> x<!-- --> = 1<br/>tail<!-- --> end</code></pre></div></div></div></div></div></section>"
+ },
+ {
+  "name": "table-runs",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "table-runs-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "table-runs-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "table",
+        "children": [
+         {
+          "type": "tablerow",
+          "children": [
+           {
+            "type": "tablecell",
+            "headerState": 1,
+            "children": [
+             {
+              "type": "paragraph",
+              "children": [
+               {
+                "type": "text",
+                "text": "Head",
+                "format": 0,
+                "detail": 0,
+                "mode": "normal",
+                "style": "",
+                "version": 1
+               },
+               {
+                "type": "text",
+                "text": "er",
+                "format": 0,
+                "detail": 0,
+                "mode": "normal",
+                "style": "",
+                "version": 1
+               }
+              ],
+              "version": 1
+             }
+            ]
+           },
+           {
+            "type": "tablecell",
+            "children": [
+             {
+              "type": "paragraph",
+              "children": [
+               {
+                "type": "text",
+                "text": "Ce",
+                "format": 0,
+                "detail": 0,
+                "mode": "normal",
+                "style": "",
+                "version": 1
+               },
+               {
+                "type": "text",
+                "text": "ll",
+                "format": 0,
+                "detail": 0,
+                "mode": "normal",
+                "style": "",
+                "version": 1
+               }
+              ],
+              "version": 1
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"table-runs-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><div class=\"richtext-table-wrap\"><table class=\"richtext-table\"><tbody><tr><th><p>Head<!-- -->er</p></th><td><p>Ce<!-- -->ll</p></td></tr></tbody></table></div></div></div></div></div></div></section>"
+ },
+ {
+  "name": "collapsible-runs",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "collapsible-runs-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "collapsible-runs-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "collapsible-container",
+        "open": true,
+        "children": [
+         {
+          "type": "collapsible-title",
+          "children": [
+           {
+            "type": "text",
+            "text": "Ti",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           },
+           {
+            "type": "text",
+            "text": "tle",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ]
+         },
+         {
+          "type": "collapsible-content",
+          "children": [
+           {
+            "type": "paragraph",
+            "children": [
+             {
+              "type": "text",
+              "text": "Body ",
+              "format": 0,
+              "detail": 0,
+              "mode": "normal",
+              "style": "",
+              "version": 1
+             },
+             {
+              "type": "text",
+              "text": "text",
+              "format": 0,
+              "detail": 0,
+              "mode": "normal",
+              "style": "",
+              "version": 1
+             }
+            ],
+            "version": 1
+           }
+          ]
+         }
+        ]
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"collapsible-runs-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><details class=\"richtext-details\" open=\"\"><summary>Title</summary><div><p>Body <!-- -->text</p></div></details></div></div></div></div></div></section>"
+ },
+ {
+  "name": "headings-with-runs",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "headings-with-runs-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "headings-with-runs-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "Intro ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "line",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       },
+       {
+        "type": "heading",
+        "tag": "h2",
+        "children": [
+         {
+          "type": "text",
+          "text": "Shape ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "& feel",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       },
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "Small ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "and flat.",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       },
+       {
+        "type": "heading",
+        "tag": "h3",
+        "children": [
+         {
+          "type": "text",
+          "text": "Specs",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       },
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "Weight",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": ": 60 g",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"headings-with-runs-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p>Intro <!-- -->line</p><h2>Shape <!-- -->&amp; feel</h2><p>Small <!-- -->and flat.</p><h3>Specs</h3><p>Weight<!-- -->: 60 g</p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "aligned-runs",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "aligned-runs-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "aligned-runs-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "Centre ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "text",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1,
+        "format": "center",
+        "indent": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"aligned-runs-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p style=\"text-align:center;padding-inline-start:2rem\">Centre <!-- -->text</p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "runs-in-formatted-nesting",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "runs-in-formatted-nesting-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "runs-in-formatted-nesting-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "link",
+          "url": "/a",
+          "children": [
+           {
+            "type": "text",
+            "text": "x",
+            "format": 1,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           },
+           {
+            "type": "text",
+            "text": "y",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           },
+           {
+            "type": "text",
+            "text": "z",
+            "format": 0,
+            "detail": 0,
+            "mode": "normal",
+            "style": "",
+            "version": 1
+           }
+          ],
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "w",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"runs-in-formatted-nesting-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p><a href=\"/a\"><strong>x</strong>y<!-- -->z</a>w</p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "runs-short-clamp",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": true,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "runs-short-clamp-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "runs-short-clamp-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "Short ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "& sweet.",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"runs-short-clamp-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p>Short <!-- -->&amp; sweet.</p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "runs-long-clamp",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": true,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "runs-long-clamp-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "runs-long-clamp-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "A long line about the pad & its \"cloth\" <surface>, which goes on past the cut. ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "A long line about the pad & its \"cloth\" <surface>, which goes on past the cut. ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "A long line about the pad & its \"cloth\" <surface>, which goes on past the cut. ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       },
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "A long line about the pad & its \"cloth\" <surface>, which goes on past the cut. ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "A long line about the pad & its \"cloth\" <surface>, which goes on past the cut. ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       },
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "Tail",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": ".",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"runs-long-clamp-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc line-clamp-5\"><p>A long line about the pad &amp; its &quot;cloth&quot; &lt;surface&gt;, which goes on past the cut. <!-- -->A long line about the pad &amp; its &quot;cloth&quot; &lt;surface&gt;, which goes on past the cut. <!-- -->A long line about the pad &amp; its &quot;cloth&quot; &lt;surface&gt;, which goes on past the cut. </p><p>A long line about the pad &amp; its &quot;cloth&quot; &lt;surface&gt;, which goes on past the cut. <!-- -->A long line about the pad &amp; its &quot;cloth&quot; &lt;surface&gt;, which goes on past the cut. </p><p>Tail<!-- -->.</p></div><button type=\"button\" class=\"w-fit border-0! bg-transparent! p-0 text-sm text-(--foreground) underline underline-offset-4\">Read more</button></div></div></div></div></section>"
+ },
+ {
+  "name": "runs-long-no-clamp",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "runs-long-no-clamp-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "runs-long-no-clamp-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "A long line about the pad & its \"cloth\" <surface>, which goes on past the cut. ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "A long line about the pad & its \"cloth\" <surface>, which goes on past the cut. ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "A long line about the pad & its \"cloth\" <surface>, which goes on past the cut. ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "A long line about the pad & its \"cloth\" <surface>, which goes on past the cut. ",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"runs-long-no-clamp-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p>A long line about the pad &amp; its &quot;cloth&quot; &lt;surface&gt;, which goes on past the cut. <!-- -->A long line about the pad &amp; its &quot;cloth&quot; &lt;surface&gt;, which goes on past the cut. <!-- -->A long line about the pad &amp; its &quot;cloth&quot; &lt;surface&gt;, which goes on past the cut. <!-- -->A long line about the pad &amp; its &quot;cloth&quot; &lt;surface&gt;, which goes on past the cut. </p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "empty-paragraph-runs",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "empty-paragraph-runs-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "empty-paragraph-runs-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": {
+     "root": {
+      "type": "root",
+      "children": [
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": "",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       },
+       {
+        "type": "paragraph",
+        "children": [
+         {
+          "type": "text",
+          "text": "Only",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         },
+         {
+          "type": "text",
+          "text": " this",
+          "format": 0,
+          "detail": 0,
+          "mode": "normal",
+          "style": "",
+          "version": 1
+         }
+        ],
+        "version": 1
+       }
+      ],
+      "version": 1
+     }
+    },
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"empty-paragraph-runs-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p></p><p>Only<!-- --> this</p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "plain-text-description",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": false,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "plain-text-description-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "plain-text-description-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": "First line\nSecond & <line>\n\nThird",
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"plain-text-description-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc \"><p>First line</p><p>Second &amp; &lt;line&gt;</p><p><br/></p><p>Third</p></div></div></div></div></div></section>"
+ },
+ {
+  "name": "plain-text-long-clamp",
+  "item": {
+   "type": "BlocksMainProduct",
+   "props": {
+    "direction": "row",
+    "align": "start",
+    "justify": "start",
+    "gap": 48,
+    "wrap": false,
+    "stackOnPhone": true,
+    "contentWidth": "page",
+    "paddingTop": 32,
+    "paddingBottom": 64,
+    "content": [
+     {
+      "type": "BlocksProductDescription",
+      "props": {
+       "clamp": true,
+       "width": "fit",
+       "alignment": "left",
+       "colours": {
+        "text": ""
+       },
+       "padding": {
+        "top": 0,
+        "bottom": 0,
+        "left": 0,
+        "right": 0
+       },
+       "id": "plain-text-long-clamp-1"
+      }
+     }
+    ],
+    "colours": {
+     "background": "",
+     "text": ""
+    },
+    "id": "plain-text-long-clamp-0"
+   }
+  },
+  "meta": {
+   "grids": {},
+   "inject": {},
+   "pageProduct": {
+    "id": "p-d",
+    "handle": "desc",
+    "title": "Desc",
+    "description": "A long line about the pad & its \"cloth\" <surface>, which goes on past the cut. A long line about the pad & its \"cloth\" <surface>, which goes on past the cut. A long line about the pad & its \"cloth\" <surface>, which goes on past the cut. A long line about the pad & its \"cloth\" <surface>, which goes on past the cut. ",
+    "vendor": "Brand",
+    "productType": "Pad",
+    "launchAt": null,
+    "preorder": null,
+    "fields": {},
+    "images": [],
+    "options": [],
+    "variants": [
+     {
+      "id": "v-one",
+      "title": "Default",
+      "sku": null,
+      "barcode": null,
+      "pricePaise": 499900,
+      "mrpPaise": null,
+      "available": 3,
+      "purchasable": true,
+      "optionValueIds": [],
+      "imageUrl": null,
+      "imageUrls": [],
+      "preorder": false,
+      "preorderRoom": null
+     }
+    ]
+   }
+  },
+  "html": "<section data-block-id=\"plain-text-long-clamp-0\" data-slot=\"blocks-main-product\" data-bk-root=\"\" class=\"relative bg-(--background) font-(family-name:--font-body) text-(--foreground) \"><div class=\"relative\"><div class=\"w-full max-w-[90rem] px-5 md:px-10 lg:px-20\" style=\"margin-inline:auto;padding-top:2rem;padding-bottom:4rem\"><div class=\"flex flex-col md:flex-row items-start\" style=\"gap:3rem\"><div class=\"flex flex-col gap-2\"><div class=\"font-(family-name:--font-body) text-(--foreground) text-sm leading-relaxed [&amp;_a]:underline [&amp;_li]:ml-5 [&amp;_ol]:list-decimal [&amp;_p]:m-0 [&amp;_p+p]:mt-3 [&amp;_ul]:list-disc line-clamp-5\"><p>A long line about the pad &amp; its &quot;cloth&quot; &lt;surface&gt;, which goes on past the cut. A long line about the pad &amp; its &quot;cloth&quot; &lt;surface&gt;, which goes on past the cut. A long line about the pad &amp; its &quot;cloth&quot; &lt;surface&gt;, which goes on past the cut. A long line about the pad &amp; its &quot;cloth&quot; &lt;surface&gt;, which goes on past the cut.</p></div><button type=\"button\" class=\"w-fit border-0! bg-transparent! p-0 text-sm text-(--foreground) underline underline-offset-4\">Read more</button></div></div></div></div></section>"
+ }
+]

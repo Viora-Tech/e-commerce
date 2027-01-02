@@ -119,6 +119,7 @@ pub(super) async fn safe_send(method: &str, raw: &str, body: Option<&str>, o: &O
     let mut hop = 0;
     loop {
         assert_public(&url, o.allow_http).await?;
+        super::sent_out::mark_method(&m);
         let mut req = client().request(m.clone(), url.as_str());
         if url.origin() == origin {
             for (k, v) in o.headers {
@@ -148,6 +149,7 @@ pub(super) async fn safe_send(method: &str, raw: &str, body: Option<&str>, o: &O
 /// A plain request that never follows a redirect (a trusted origin or a fixed partner API).
 pub(super) async fn plain_send(method: &str, raw: &str, body: Option<&str>, o: &Opts<'_>) -> Result<Fetched, FetchFailed> {
     let m = reqwest::Method::from_bytes(method.to_ascii_uppercase().as_bytes()).map_err(|e| FetchFailed(e.to_string()))?;
+    super::sent_out::mark_method(&m);
     let mut req = client().request(m, raw);
     for (k, v) in o.headers {
         req = req.header(*k, v);

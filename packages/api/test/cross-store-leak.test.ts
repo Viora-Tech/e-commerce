@@ -67,6 +67,7 @@ const SKIP: Record<string, string> = {
   'platform.stores.get': PLATFORM,
   'platform.users.list': PLATFORM,
   'platform.audit.list': PLATFORM,
+  'platform.checkoutShadow': PLATFORM,
   'store.estimateDelivery': 'courier serviceability API',
   'store.verifyShipping': 'courier API',
   'store.testDelhiveryConnection': 'courier API',
