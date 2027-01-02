@@ -302,14 +302,6 @@ pub(super) fn description_doc(stored: &str) -> Option<Json> {
     })
 }
 
-/// Whether React would put `<!-- -->` between two text runs somewhere in these nodes. `rich`
-/// writes those markers now (the write-up's parity cases); the Description block still hands
-/// these back until it has cases of its own.
-pub(super) fn adjacent_text(nodes: &[Json]) -> bool {
-    let plain = |n: &Json| ty(n) == "text" && n.get("format").and_then(Json::as_f64).is_none_or(|f| f == 0.0);
-    nodes.windows(2).any(|w| plain(&w[0]) && plain(&w[1])) || nodes.iter().any(|n| adjacent_text(n.get("children").and_then(Json::as_array).map(|a| a.as_slice()).unwrap_or(&[])))
-}
-
 pub(super) fn rich(nodes: &[Json]) -> String {
     crate::pages::render::own::richtext::nodes_ssr(nodes)
 }

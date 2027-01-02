@@ -189,10 +189,6 @@ fn description(p: &Props, cx: Cx<'_>, out: &mut String) {
     };
     let Some(doc) = super::product_below_parts::description_doc(&product.description) else { return };
     let nodes: Vec<Json> = doc.pointer("/root/children").and_then(Json::as_array).cloned().unwrap_or_default();
-    if super::product_below_parts::adjacent_text(&nodes) {
-        cx.skip("BlocksProductDescription:text-runs");
-        return;
-    }
     let long = yes(p, "clamp") && plain_len(&doc) > 280;
     out.push_str(&format!(
         "<div class=\"flex flex-col gap-2\"><div class=\"{}\">{}</div>",

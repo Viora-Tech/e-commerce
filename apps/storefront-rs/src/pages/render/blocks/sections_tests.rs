@@ -70,6 +70,18 @@ fn sections_match_react() {
     assert!(failed.is_empty(), "{} cases differ:\n{}", failed.len(), failed.join("\n"));
 }
 
+/// The product Description over descriptions whose text runs meet
+/// (`testdata/description_cases.json`, from `tools/page_parity/gen_blocks_description.tsx`):
+/// React's `<!-- -->` between bare runs, around formats, links, lists, tables, code and lost
+/// nodes, with and without the Read more cut, in a Main product section on a product page.
+#[test]
+fn description_with_text_runs_matches_react() {
+    let (equal, handed, failed) = run_cases(include_str!("testdata/description_cases.json"), |_, _| {});
+    assert!(handed.is_empty(), "{handed:?}");
+    assert!(failed.is_empty(), "{} cases differ:\n{}", failed.len(), failed.join("\n"));
+    assert!(equal >= 26, "{equal}");
+}
+
 #[test]
 fn script_carries_popups() {
     let items = vec![serde_json::json!({ "type": "KitPopup", "props": { "id": "pp", "trigger": "exit", "delay": 500 } })];
