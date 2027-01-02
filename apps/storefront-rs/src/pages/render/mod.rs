@@ -1039,15 +1039,17 @@ async fn render_in(
     };
     // The account's other pages (`Kind::AccountPage`: `account::points`...): the same rules as the
     // Orders page; each drawn whole here from its input, or why Next draws it (`<page>:*`).
-    let account_page_view: Option<(&'static str, String, Option<String>)> = if let Kind::AccountPage(p) = kind {
-        let name = match p {
-            crate::pages::routes::AccountPage::Points => "points",
-        };
+    let account_page_view: Option<(&'static str, String, Option<String>)> = if let Kind::AccountPage(p) = &kind {
+        let p = *p;
+        use crate::pages::routes::AccountPage as Ap;
         let why = |rest: &str| -> &'static str {
-            match (name, rest) {
-                ("points", "liquid") => "points:liquid",
-                ("points", "staff") => "points:staff",
-                _ => "points:template",
+            match (p, rest) {
+                (Ap::Points, "liquid") => "points:liquid",
+                (Ap::Points, "staff") => "points:staff",
+                (Ap::Points, _) => "points:template",
+                (Ap::Profile, "liquid") => "profile:liquid",
+                (Ap::Profile, "staff") => "profile:staff",
+                (Ap::Profile, _) => "profile:template",
             }
         };
         if !blocks_theme {
@@ -1067,8 +1069,12 @@ async fn render_in(
         }
         let bits = account::StoreBits { preferences: &store.prefs, installed: &store.apps };
         let drawn = match p {
-            crate::pages::routes::AccountPage::Points => match account::points::load(tx, shopper.as_ref(), req.query, &bits, &theme_settings).await? {
+            Ap::Points => match account::points::load(tx, shopper.as_ref(), req.query, &bits, &theme_settings).await? {
                 Ok((input, style)) => account::points::main_html(&input, &style).map(|h| (h, account::points::script(&input))),
+                Err(why) => Err(why),
+            },
+            Ap::Profile => match account::profile::load(tx, shopper.as_ref(), &bits, &theme_settings).await? {
+                Ok((input, style)) => account::profile::main_html(&input, &style).map(|h| (h, Some(account::profile::script()))),
                 Err(why) => Err(why),
             },
         };

@@ -50,6 +50,7 @@ sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_order.tsx" > "$dir
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_store_credit.tsx" > "$dir/gen-account-store-credit.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_addresses.tsx" > "$dir/gen-account-addresses.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_points.tsx" > "$dir/gen-account-points.tsx"
+sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_profile.tsx" > "$dir/gen-account-profile.tsx"
 # The address book opens with the case's form open (`editing`), as a click would leave it.
 sed -i "s#useState<string | 'new' | null>(null)#useState<string | 'new' | null>((globalThis as { __acct?: { editing?: string } }).__acct?.editing ?? null)#" "$dir/sf/components/account/address-book.tsx"
 grep -q "__acct?.editing" "$dir/sf/components/account/address-book.tsx" || { echo "address-book: editing hook not found"; exit 1; }

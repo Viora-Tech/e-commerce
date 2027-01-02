@@ -10,7 +10,6 @@ import {
   otpLimiterId,
   requestLoginCode,
   revokeCustomerSession,
-  updateProfile,
   verifyLoginCode,
 } from '@commerce/core'
 import { registriesForStore } from '@commerce/core/registries'
@@ -25,6 +24,7 @@ import {
   type FormResult,
   saveShopperAddress,
   saveShopperBirthday,
+  saveShopperProfile,
 } from './account-answers'
 import { linkAffiliateByProvenEmail } from './affiliate-link'
 import {
@@ -198,9 +198,7 @@ export async function defaultAddressAction(addressId: string): Promise<void> {
 export async function saveProfileAction(input: Record<string, unknown>): Promise<FormResult> {
   const sid = await storeId()
   const c = await me(sid)
-  const r = await inStore(sid, (tx) =>
-    updateProfile({ storeId: sid, tx }, c.id, input, settingsSecret()),
-  )
+  const r = await saveShopperProfile(sid, c.id, input)
   if (!r.ok) return r
   revalidatePath('/account', 'layout')
   return { ok: true }

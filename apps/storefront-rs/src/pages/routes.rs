@@ -65,6 +65,8 @@ pub enum Kind {
 pub enum AccountPage {
     /// `/account/points`: the Loyalty points app's page (`account::points`).
     Points,
+    /// `/account/profile`: name, mobile and offers (`account::profile`).
+    Profile,
 }
 
 impl AccountPage {
@@ -72,6 +74,7 @@ impl AccountPage {
     pub fn of(path: &str) -> Option<AccountPage> {
         match path {
             "/account/points" => Some(AccountPage::Points),
+            "/account/profile" => Some(AccountPage::Profile),
             _ => None,
         }
     }
@@ -80,6 +83,7 @@ impl AccountPage {
     pub fn title(self) -> &'static str {
         match self {
             AccountPage::Points => "Points",
+            AccountPage::Profile => "Profile",
         }
     }
 }
@@ -242,6 +246,7 @@ mod tests {
         assert_eq!(kind_of("/account/addresses"), Some(Kind::AccountAddresses));
         assert_eq!(kind_of("/account/points"), Some(Kind::AccountPage(AccountPage::Points)));
         assert_eq!(kind_of("/account/points/"), None);
+        assert_eq!(kind_of("/account/profile"), Some(Kind::AccountPage(AccountPage::Profile)));
         assert_eq!(kind_of("/account/store-credit/"), None);
         assert_eq!(kind_of("/account/orders/2441/"), None);
         assert_eq!(kind_of("/account/orders/0012"), None);

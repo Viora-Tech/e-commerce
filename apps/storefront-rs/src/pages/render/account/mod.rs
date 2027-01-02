@@ -28,6 +28,7 @@ pub mod loyalty;
 pub mod addresses;
 pub mod order;
 pub mod points;
+pub mod profile;
 pub mod store_credit;
 pub mod warranty;
 #[cfg(test)]
@@ -270,6 +271,7 @@ pub(crate) fn icon_inner(name: &str) -> &'static str {
         "spinner" => "<path d=\"M12 3.5a8.5 8.5 0 1 1-8.5 8.5\"></path>",
         "search" => "<circle cx=\"11\" cy=\"11\" r=\"6.5\"></circle><path d=\"M16 16l4.5 4.5\"></path>",
         "trash" => "<path d=\"M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 12.5h9l1-12.5M10 10.5v6M14 10.5v6\"></path>",
+        "lock" => "<rect x=\"5\" y=\"11\" width=\"14\" height=\"9\" rx=\"2\"></rect><path d=\"M8 11V8a4 4 0 0 1 8 0v3\"></path>",
         _ => "<path d=\"M5 12h14M13 6l6 6-6 6\"></path>",
     }
 }

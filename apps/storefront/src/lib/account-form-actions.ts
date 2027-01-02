@@ -6,6 +6,7 @@ import {
   deleteShopperAddress,
   saveShopperAddress,
   saveShopperBirthday,
+  saveShopperProfile,
 } from './account-answers'
 import { currentCustomer } from './customer-session'
 import { sameOriginForm } from './same-origin-form'
@@ -27,9 +28,9 @@ export const ACCOUNT_FORM_ACTIONS = new Set(['address-save', 'address-delete', '
 
 /**
  * The account pages' script-only twins (JSON answers, no plain-form 303): the Points page's
- * birthday card. Next does them; the Rust server is not asked.
+ * birthday card and the Profile form. Next does them; the Rust server is not asked.
  */
-export const ACCOUNT_JSON_ACTIONS = new Set(['birthday-save'])
+export const ACCOUNT_JSON_ACTIONS = new Set(['birthday-save', 'profile-save'])
 
 /** The longest value read from a field; the checks refuse anything near it anyway. */
 const MAX_FIELD = 2000
@@ -118,6 +119,18 @@ export async function accountJsonAction(
   const form = (await req.formData().catch(() => null)) ?? new FormData()
   const me = await currentCustomer(storeId)
   if (!me) return Response.json({ ok: false, location: '/account/login' })
+  if (action === 'profile-save') {
+    // `saveProfileAction`, with the values `ProfileForm` sends (the offers as `true`/`false`).
+    const r = await saveShopperProfile(storeId, me.id, {
+      name: field(form, 'name'),
+      phone: field(form, 'phone'),
+      acceptsMarketing: field(form, 'acceptsMarketing') === 'true',
+      acceptsWhatsapp: field(form, 'acceptsWhatsapp') === 'true',
+      acceptsSms: field(form, 'acceptsSms') === 'true',
+    })
+    if (r.ok) revalidatePath('/account', 'layout')
+    return Response.json(r)
+  }
   // `saveBirthdayAction`.
   const r = await saveShopperBirthday(storeId, me.id, field(form, 'birthday'))
   if (r.ok) revalidatePath('/account/points')

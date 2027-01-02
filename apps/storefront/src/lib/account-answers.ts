@@ -1,10 +1,18 @@
 import 'server-only'
 
-import { createAddress, deleteAddress, setCustomerBirthday, setDefaultAddress, updateAddress } from '@commerce/core'
+import { settingsSecret } from '@commerce/config'
+import {
+  createAddress,
+  deleteAddress,
+  setCustomerBirthday,
+  setDefaultAddress,
+  updateAddress,
+  updateProfile,
+} from '@commerce/core'
 import { inStore } from './store-context'
 
 /*
- * The bodies of the account pages' address and birthday server actions (`account-actions.ts`), shared with
+ * The bodies of the account pages' address, profile and birthday server actions (`account-actions.ts`), shared with
  * their plain-form twins under `/theme-actions/<name>` (`account-form-actions.ts`), so a page
  * drawn without React (storefront-rs) runs exactly the same writes. The caller has already read
  * the store from the hostname and the shopper from the session; nothing here trusts the form
@@ -61,4 +69,16 @@ export async function saveShopperBirthday(
     setCustomerBirthday({ storeId, tx }, customerId, birthday, 'shopper'),
   )
   return r.ok ? { ok: true, birthday: r.birthday } : { ok: false, reason: r.reason }
+}
+
+/** Name, mobile and the three offers (`updateProfile`: it checks every field again). */
+export async function saveShopperProfile(
+  storeId: string,
+  customerId: string,
+  input: Record<string, unknown>,
+): Promise<FormResult> {
+  const r = await inStore(storeId, (tx) =>
+    updateProfile({ storeId, tx }, customerId, input, settingsSecret()),
+  )
+  return r.ok ? { ok: true } : r
 }
