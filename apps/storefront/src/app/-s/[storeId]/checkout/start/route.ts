@@ -1,6 +1,6 @@
 import { loadEnv, settingsSecret } from '@commerce/config'
 import { checkoutOriginFor, storefrontOriginFor } from '@commerce/core'
-import { type NextRequest, NextResponse } from 'next/server'
+import { after, type NextRequest, NextResponse } from 'next/server'
 import { readCartId } from '@/lib/cart-cookie'
 import { checkoutHandoffTarget } from '@/lib/checkout-handoff'
 import { parseCheckoutPay } from '@/lib/checkout-pay'
@@ -9,6 +9,7 @@ import { applyDiscountAction } from '@/lib/discount-actions'
 import { redirectTo } from '@/lib/redirect'
 import { withEvlog } from '@/lib/request-log'
 import { inStore } from '@/lib/store-context'
+import { routesShadowOn, shadowStart } from '@/lib/storefront-rs/routes-shadow'
 
 type Params = { params: Promise<{ storeId: string }> }
 
@@ -46,5 +47,15 @@ export const GET = withEvlog(async (request: NextRequest, { params }: Params) =>
     // The EMI sheet's "Buy with this plan": checkout opens on that way to pay.
     pay: parseCheckoutPay(request.nextUrl.searchParams.get('pay')),
   })
-  return target.startsWith('http') ? NextResponse.redirect(target, 303) : redirectTo(target, 303)
+  const res = target.startsWith('http')
+    ? NextResponse.redirect(target, 303)
+    : redirectTo(target, 303)
+  // Step 9 shadow (off unless STOREFRONT_RS_CHECKOUT_ROUTES_SHADOW=1): after the shopper has this
+  // answer, Rust's plan for the same visit is asked and the two redirects compared. Changes nothing.
+  if (routesShadowOn()) {
+    const location = res.headers.get('location')
+    const query = request.nextUrl.search
+    after(() => shadowStart(storeId, request.headers, { query }, { location }))
+  }
+  return res
 })

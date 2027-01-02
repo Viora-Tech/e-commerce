@@ -8,7 +8,7 @@ import {
 } from '@commerce/core'
 import { order } from '@commerce/db'
 import { eq } from 'drizzle-orm'
-import { type NextRequest, NextResponse } from 'next/server'
+import { after, type NextRequest, NextResponse } from 'next/server'
 import { writeBuyNowCartId } from '@/lib/buy-now-cookie'
 import { checkoutHandoffTarget } from '@/lib/checkout-handoff'
 import { currentCustomer } from '@/lib/customer-session'
@@ -22,6 +22,7 @@ import { clientIp, rateLimited } from '@/lib/rate-limit'
 import { redirectTo } from '@/lib/redirect'
 import { withEvlog } from '@/lib/request-log'
 import { inStore } from '@/lib/store-context'
+import { type BackLeft, routesShadowOn, shadowBack } from '@/lib/storefront-rs/routes-shadow'
 
 type Params = { params: Promise<{ storeId: string; number: string }> }
 
@@ -40,9 +41,21 @@ const BACK_IP_RULE = { limit: 20, windowMs: 60_000 }
  */
 export const GET = withEvlog(async (request: NextRequest, { params }: Params) => {
   const { storeId, number } = await params
+  // Step 9 shadow (off unless STOREFRONT_RS_CHECKOUT_ROUTES_SHADOW=1): after the shopper has this
+  // answer, Rust's plan for the same visit is asked and the two redirects compared. Changes nothing.
+  const answer = (res: NextResponse, left: BackLeft, limited: boolean): NextResponse => {
+    if (routesShadowOn()) {
+      const location = res.headers.get('location')
+      const query = request.nextUrl.search
+      after(() =>
+        shadowBack(storeId, request.headers, { number, query }, { location, left, limited }),
+      )
+    }
+    return res
+  }
   const token = await orderPageToken(request.nextUrl.searchParams.get('t') ?? undefined)
   const orderId = await accessibleOrderId(storeId, number, token)
-  if (!orderId) return redirectTo('/', 303)
+  if (!orderId) return answer(redirectTo('/', 303), null, false)
   const env = loadEnv(process.env)
   const secret = settingsSecret()
 
@@ -61,7 +74,11 @@ export const GET = withEvlog(async (request: NextRequest, { params }: Params) =>
     const [o] = await inStore(storeId, (tx) =>
       tx.select({ number: order.number }).from(order).where(eq(order.id, orderId)),
     )
-    return redirectTo(o ? thankYouPath(o.number, orderViewToken(orderId, secret)) : '/', 303)
+    return answer(
+      redirectTo(o ? thankYouPath(o.number, orderViewToken(orderId, secret)) : '/', 303),
+      left?.kind ?? null,
+      !limit.ok,
+    )
   }
 
   const { checkoutOrigin, storeOrigin } = await inStore(storeId, async (tx) => ({
@@ -82,10 +99,10 @@ export const GET = withEvlog(async (request: NextRequest, { params }: Params) =>
     secret,
     buyNow: true,
   })
-  if (target.startsWith('http')) return NextResponse.redirect(target, 303)
+  if (target.startsWith('http')) return answer(NextResponse.redirect(target, 303), 'reopen', false)
   const secure =
     request.headers.get('x-forwarded-proto') === 'https' || process.env.NODE_ENV === 'production'
   await writeBuyNowCartId(left.cartId, request.headers.get(MARKET_HEADERS.prefix), secure)
   // The typed details are still in this tab, so checkout opens where the shopper left it.
-  return redirectTo(`${target}?step=payment`, 303)
+  return answer(redirectTo(`${target}?step=payment`, 303), 'reopen', false)
 })

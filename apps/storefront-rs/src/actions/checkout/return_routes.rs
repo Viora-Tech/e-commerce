@@ -17,13 +17,15 @@
 //! - `POST /rs/actions/checkout/recover-plan` `{token}`: the redirect
 //!   `GET /checkout/recover/<token>` chose (`.../checkout/recover/[token]/route.ts`): the
 //!   recovery token checked as `verifyRecoveryToken` (HMAC-SHA256 over `recovery:<cart>.<expiry>`),
-//!   the basket and the shopper's own `wc_cart` read as `getCart` counts their lines.
+//!   the basket and the shopper's own `wc_cart` read as `getCart` counts their lines, and the
+//!   redirect's `location`: `/`, `/checkout`, or Buy it now's `checkoutHandoffTarget` (handoff.rs).
 //!
 //! Secrets: the store's gateway keys are decrypted in memory (`webhooks_pay::providers::resolve`,
 //! as the Rust webhooks do) and never logged or returned; the gateway's fields (a name and an
 //! email for Snapmint) are never echoed back either.
 
 use super::super::db::WTx;
+use super::handoff::Origins;
 use crate::actions::webhooks::safe_equal;
 use crate::pages::render::token_pages::{sign_order_token, verify_order_token};
 use crate::webhooks_pay::gw;
@@ -269,6 +271,17 @@ pub fn recover_go(recovered: Option<(&str, i64)>, own_cart: Option<(&str, i64)>)
     }
 }
 
+/// The recover route's `Location` for each branch: `/`, `/checkout`, or Buy it now's
+/// `checkoutHandoffTarget({ cartId, customerId: null, buyNow: true })` (handoff.rs): same-origin
+/// `/checkout/now`, else the branded origin's `/c/<token>` with no shopper in it.
+pub fn recover_location(go: &str, store: &str, cart: &str, origins: &Origins, secret: &str, now_ms: i64) -> String {
+    match go {
+        "buy-now" => super::handoff::handoff_target(store, Some(cart), None, origins, secret, None, true, now_ms),
+        "checkout" => "/checkout".into(),
+        _ => "/".into(),
+    }
+}
+
 /// `getCart`'s status and line count (lines joined to a variant and its product, as it lists them).
 async fn cart_state(tx: &WTx<'_>, id: Uuid) -> Result<Option<(String, i64)>, AnyErr> {
     let rows = tx
@@ -288,7 +301,7 @@ pub async fn recover_plan(tx: &WTx<'_>, input: &Value, own_cookie: Option<&str>,
     if secret.is_empty() {
         return Ok(Plan::Fallback("no settings secret".into()));
     }
-    let home = || Plan::Answer(json!({ "go": "home", "cartId": null }));
+    let home = || Plan::Answer(json!({ "go": "home", "cartId": null, "location": "/" }));
     let Some(cart) = verify_order_token("recovery", s(input, "token"), secret, now_ms) else { return Ok(home()) };
     // Only a token we signed gets here; TS would hand a non-uuid id to SQL and fail (a 500).
     let Ok(cart_id) = Uuid::parse_str(&cart) else { return Ok(Plan::Fallback("recover: cart id not a uuid".into())) };
@@ -302,7 +315,17 @@ pub async fn recover_plan(tx: &WTx<'_>, input: &Value, own_cookie: Option<&str>,
         None => None,
     };
     let go = recover_go(recovered.as_ref().map(|(s, n)| (s.as_str(), *n)), own.as_ref().map(|(s, n)| (s.as_str(), *n)));
-    Ok(Plan::Answer(json!({ "go": go, "cartId": if go == "home" { Value::Null } else { json!(cart) } })))
+    // The origins only matter for Buy it now.
+    let origins = if go == "buy-now" {
+        match super::handoff::store_origins(tx).await? {
+            Ok(o) => o,
+            Err(why) => return Ok(Plan::Fallback(format!("recover: {why}"))),
+        }
+    } else {
+        Origins::Same
+    };
+    let location = recover_location(go, &tx.store.to_string(), &cart, &origins, secret, now_ms as i64);
+    Ok(Plan::Answer(json!({ "go": go, "cartId": if go == "home" { Value::Null } else { json!(cart) }, "location": location })))
 }
 
 #[cfg(test)]
@@ -609,6 +632,20 @@ mod tests {
         assert_eq!(own_cart_cookie(Some("0190bbbb00007000800000000000000002xx")), None);
         assert_eq!(own_cart_cookie(Some("'; drop table cart; --")), None);
         assert_eq!(own_cart_cookie(None), None);
+    }
+
+    #[test]
+    fn recover_locations() {
+        let cart = "0190bbbb-0000-7000-8000-000000000002";
+        let store = "0190cccc-0000-7000-8000-000000000003";
+        assert_eq!(recover_location("home", store, cart, &Origins::Same, SECRET, NOW), "/");
+        assert_eq!(recover_location("checkout", store, cart, &Origins::Same, SECRET, NOW), "/checkout");
+        assert_eq!(recover_location("buy-now", store, cart, &Origins::Same, SECRET, NOW), "/checkout/now");
+        let split = Origins::Split { store: "https://shop.in".into(), checkout: "https://checkout.shop.in".into() };
+        let loc = recover_location("buy-now", store, cart, &split, SECRET, NOW);
+        // The email link never carries a shopper: `customerId: null`.
+        assert!(loc.starts_with(&format!("https://checkout.shop.in/c/{store}.{cart}.-.")), "{loc}");
+        assert_eq!(loc, format!("https://checkout.shop.in/c/{}", super::super::handoff::sign_handoff_token(store, cart, None, SECRET, NOW)));
     }
 
     #[test]

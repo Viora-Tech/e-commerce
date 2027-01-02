@@ -1,0 +1,500 @@
+{
+  "secret": "settings-secret",
+  "nowMs": 1767225600000,
+  "store": "0190cccc-0000-7000-8000-000000000003",
+  "origins": [
+    {
+      "primary": "shop.in",
+      "subdomain": "checkout",
+      "fallback": "https://shops.koomerce.app",
+      "store": "https://shop.in",
+      "checkout": "https://checkout.shop.in"
+    },
+    {
+      "primary": "shop.in",
+      "subdomain": null,
+      "fallback": "https://shops.koomerce.app",
+      "store": "https://shop.in",
+      "checkout": "https://shop.in"
+    },
+    {
+      "primary": null,
+      "subdomain": "checkout",
+      "fallback": "https://shops.koomerce.app/x?y=1",
+      "store": "https://shops.koomerce.app",
+      "checkout": "https://shops.koomerce.app"
+    },
+    {
+      "primary": "shop.in",
+      "subdomain": "checkout",
+      "fallback": "http://localhost:3100",
+      "store": "http://localhost:3100",
+      "checkout": "http://localhost:3100"
+    },
+    {
+      "primary": "shop.in",
+      "subdomain": "checkout",
+      "fallback": "http://waimers.localhost:3100/",
+      "store": "http://waimers.localhost:3100",
+      "checkout": "http://waimers.localhost:3100"
+    },
+    {
+      "primary": "shop.in",
+      "subdomain": "checkout",
+      "fallback": "http://notlocalhost:3100",
+      "store": "https://shop.in",
+      "checkout": "https://checkout.shop.in"
+    },
+    {
+      "primary": "",
+      "subdomain": "checkout",
+      "fallback": "https://shops.koomerce.app:443",
+      "store": "https://shops.koomerce.app",
+      "checkout": "https://shops.koomerce.app"
+    },
+    {
+      "primary": "www.shop.in",
+      "subdomain": "pay",
+      "fallback": "https://shops.koomerce.app",
+      "store": "https://www.shop.in",
+      "checkout": "https://pay.www.shop.in"
+    }
+  ],
+  "handoff": [
+    {
+      "cart": null,
+      "customer": null,
+      "storeOrigin": "https://shop.in",
+      "checkoutOrigin": "https://checkout.shop.in",
+      "pay": "snapmint",
+      "buyNow": true,
+      "target": "/cart"
+    },
+    {
+      "cart": "0190bbbb-0000-7000-8000-000000000002",
+      "customer": null,
+      "storeOrigin": "https://shop.in",
+      "checkoutOrigin": "https://shop.in",
+      "pay": null,
+      "buyNow": false,
+      "target": "/checkout"
+    },
+    {
+      "cart": "0190bbbb-0000-7000-8000-000000000002",
+      "customer": "0190dddd-0000-7000-8000-000000000004",
+      "storeOrigin": "https://shop.in",
+      "checkoutOrigin": "https://shop.in",
+      "pay": null,
+      "buyNow": true,
+      "target": "/checkout/now"
+    },
+    {
+      "cart": "0190bbbb-0000-7000-8000-000000000002",
+      "customer": null,
+      "storeOrigin": "https://shop.in",
+      "checkoutOrigin": "https://shop.in",
+      "pay": "razorpay_emi",
+      "buyNow": false,
+      "target": "/checkout?pay=razorpay_emi"
+    },
+    {
+      "cart": "0190bbbb-0000-7000-8000-000000000002",
+      "customer": null,
+      "storeOrigin": "https://shop.in",
+      "checkoutOrigin": "https://shop.in",
+      "pay": "velocity",
+      "buyNow": true,
+      "target": "/checkout/now?pay=velocity"
+    },
+    {
+      "cart": "0190bbbb-0000-7000-8000-000000000002",
+      "customer": null,
+      "storeOrigin": "https://shop.in",
+      "checkoutOrigin": "https://checkout.shop.in",
+      "pay": null,
+      "buyNow": false,
+      "target": "https://checkout.shop.in/c/0190cccc-0000-7000-8000-000000000003.0190bbbb-0000-7000-8000-000000000002.-.1767225720000.CVYhh8U4CCFKQ2Ajrs0A49NzpGe2M304Z7TPr5SCHCs"
+    },
+    {
+      "cart": "0190bbbb-0000-7000-8000-000000000002",
+      "customer": "0190dddd-0000-7000-8000-000000000004",
+      "storeOrigin": "https://shop.in",
+      "checkoutOrigin": "https://checkout.shop.in",
+      "pay": "cashfree_emi",
+      "buyNow": true,
+      "target": "https://checkout.shop.in/c/0190cccc-0000-7000-8000-000000000003.0190bbbb-0000-7000-8000-000000000002.0190dddd-0000-7000-8000-000000000004.1767225720000.GunuYHPd2-pavEy3ezlbKLmk4O6klHd77i7YtVIyBrU?pay=cashfree_emi"
+    },
+    {
+      "cart": "0190BBBB-0000-7000-8000-000000000002",
+      "customer": null,
+      "storeOrigin": "https://shop.in",
+      "checkoutOrigin": "https://checkout.shop.in",
+      "pay": null,
+      "buyNow": true,
+      "target": "https://checkout.shop.in/c/0190cccc-0000-7000-8000-000000000003.0190BBBB-0000-7000-8000-000000000002.-.1767225720000.8kFF4CjIoowviBTg2u9Yyzsd177B0xkltZWAY1eEQhM"
+    }
+  ],
+  "unpaid": [
+    {
+      "name": "latest gateway try",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "snapmint",
+          "status": "failed",
+          "purpose": "order"
+        },
+        {
+          "provider": "razorpay",
+          "status": "cancelled",
+          "purpose": "order"
+        }
+      ],
+      "latest": 0
+    },
+    {
+      "name": "balance first, then order try",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "razorpay",
+          "status": "created",
+          "purpose": "balance"
+        },
+        {
+          "provider": "velocity",
+          "status": "pending",
+          "purpose": "order"
+        }
+      ],
+      "latest": 1
+    },
+    {
+      "name": "no cart",
+      "order": {
+        "cartId": null,
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "snapmint",
+          "status": "failed",
+          "purpose": "order"
+        }
+      ],
+      "latest": null
+    },
+    {
+      "name": "paid at checkout",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": true,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "snapmint",
+          "status": "failed",
+          "purpose": "order"
+        }
+      ],
+      "latest": null
+    },
+    {
+      "name": "fulfilled",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "fulfilled"
+      },
+      "pays": [
+        {
+          "provider": "snapmint",
+          "status": "failed",
+          "purpose": "order"
+        }
+      ],
+      "latest": null
+    },
+    {
+      "name": "cancelled order",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "cancelled",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "snapmint",
+          "status": "failed",
+          "purpose": "order"
+        }
+      ],
+      "latest": null
+    },
+    {
+      "name": "open checkout draft",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "draft",
+        "draftSource": "checkout",
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "snapmint",
+          "status": "created",
+          "purpose": "order"
+        }
+      ],
+      "latest": 0
+    },
+    {
+      "name": "expired checkout draft",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "draft",
+        "draftSource": "checkout",
+        "draftExpired": true,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "snapmint",
+          "status": "created",
+          "purpose": "order"
+        }
+      ],
+      "latest": null
+    },
+    {
+      "name": "staff draft",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "draft",
+        "draftSource": "staff",
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "snapmint",
+          "status": "created",
+          "purpose": "order"
+        }
+      ],
+      "latest": null
+    },
+    {
+      "name": "gift card on it",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "snapmint",
+          "status": "failed",
+          "purpose": "order"
+        },
+        {
+          "provider": "gift_card",
+          "status": "failed",
+          "purpose": "order"
+        }
+      ],
+      "latest": null
+    },
+    {
+      "name": "store credit on it",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "snapmint",
+          "status": "failed",
+          "purpose": "order"
+        },
+        {
+          "provider": "store_credit",
+          "status": "created",
+          "purpose": "order"
+        }
+      ],
+      "latest": null
+    },
+    {
+      "name": "money held",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "snapmint",
+          "status": "failed",
+          "purpose": "order"
+        },
+        {
+          "provider": "razorpay",
+          "status": "authorized",
+          "purpose": "order"
+        }
+      ],
+      "latest": null
+    },
+    {
+      "name": "money taken",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "razorpay",
+          "status": "captured",
+          "purpose": "order"
+        }
+      ],
+      "latest": null
+    },
+    {
+      "name": "refunded",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "razorpay",
+          "status": "refunded",
+          "purpose": "order"
+        }
+      ],
+      "latest": null
+    },
+    {
+      "name": "cash on delivery",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "cod",
+          "status": "created",
+          "purpose": "order"
+        }
+      ],
+      "latest": null
+    },
+    {
+      "name": "manual",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "manual",
+          "status": "pending",
+          "purpose": "order"
+        }
+      ],
+      "latest": null
+    },
+    {
+      "name": "no attempts",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [],
+      "latest": null
+    },
+    {
+      "name": "only a balance try",
+      "order": {
+        "cartId": "0190bbbb-0000-7000-8000-000000000002",
+        "status": "open",
+        "draftSource": null,
+        "draftExpired": false,
+        "checkoutPaid": false,
+        "fulfillmentStatus": "unfulfilled"
+      },
+      "pays": [
+        {
+          "provider": "razorpay",
+          "status": "failed",
+          "purpose": "balance"
+        }
+      ],
+      "latest": null
+    }
+  ]
+}

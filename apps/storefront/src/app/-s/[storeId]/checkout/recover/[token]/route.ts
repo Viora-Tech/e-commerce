@@ -33,8 +33,10 @@ export const GET = withEvlog(async (request: NextRequest, { params }: Params) =>
   // Step 9 shadow (off unless STOREFRONT_RS_CHECKOUT_ROUTES_SHADOW=1): after the shopper has this
   // answer, Rust's plan for the same link is asked and the two choices compared. Changes nothing.
   const answer = (res: NextResponse, go: RecoverGo, cartId: string | null): NextResponse => {
-    if (routesShadowOn())
-      after(() => shadowRecover(storeId, request.headers, token, { go, cartId }))
+    if (routesShadowOn()) {
+      const location = res.headers.get('location')
+      after(() => shadowRecover(storeId, request.headers, token, { go, cartId, location }))
+    }
     return res
   }
   const verified = verifyRecoveryToken(token, settingsSecret())

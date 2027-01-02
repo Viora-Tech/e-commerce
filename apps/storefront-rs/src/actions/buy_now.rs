@@ -12,6 +12,7 @@
 //! `STOREFRONT_URL` (only needed with a subdomain; unset then hands back), `NODE_ENV` for the
 //! cookie's `Secure`. They must be the same as the Next storefront's.
 use super::cart::{self, CartErr};
+use super::checkout::handoff::subdomain_env;
 use super::checkout::store_credit;
 use super::db::write_tx;
 use super::{
@@ -21,17 +22,13 @@ use super::{
 use crate::{text, AnyErr};
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::Response;
-use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use chrono::Utc;
-use hmac::{Hmac, Mac};
 use serde_json::{json, Value};
-use sha2::Sha256;
 use uuid::Uuid;
 
 const BUY_NOW_COOKIE: &str = "wc_buy_now";
 const BUY_NOW_PATH: &str = "/checkout/now";
 const BUY_NOW_MAX_AGE: i64 = 60 * 60 * 24;
-const HANDOFF_TTL_MS: i64 = 2 * 60_000;
 /// `EMI_PAY_CHOICES` (blocks app-blocks/emi-offers-view.ts).
 const PAY_CHOICES: [&str; 4] = ["snapmint", "velocity", "razorpay_emi", "cashfree_emi"];
 
@@ -52,13 +49,10 @@ fn cookie_paths(prefix: Option<&str>) -> Vec<String> {
     }
 }
 
-/// `signHandoffToken`: `<store>.<cart>.<customer|->.<expiresMs>.<mac>`.
+/// `signHandoffToken` (checkout/handoff.rs, shared with the step 9 plans).
 fn handoff_token(store: Uuid, cart: Uuid, customer: Option<Uuid>, secret: &str, now_ms: i64) -> String {
-    let customer = customer.map_or("-".to_string(), |c| c.to_string());
-    let body = format!("{store}.{cart}.{customer}.{}", now_ms + HANDOFF_TTL_MS);
-    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("any key length");
-    mac.update(format!("checkout-handoff:{body}").as_bytes());
-    format!("{body}.{}", URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes()))
+    let customer = customer.map(|c| c.to_string());
+    super::checkout::handoff::sign_handoff_token(&store.to_string(), &cart.to_string(), customer.as_deref(), secret, now_ms)
 }
 
 /// `(^|\.)localhost$`
@@ -84,22 +78,6 @@ fn origins(primary: Option<&str>, subdomain: Option<&str>, fallback_url: Option<
         _ => store.clone(),
     };
     Ok((store, checkout))
-}
-
-/// `CHECKOUT_SUBDOMAIN`: blank is unset; anything not one DNS label makes Next refuse to start,
-/// so Rust hands back rather than guess.
-fn subdomain_env() -> Result<Option<String>, &'static str> {
-    let Ok(v) = std::env::var("CHECKOUT_SUBDOMAIN") else { return Ok(None) };
-    if v.is_empty() {
-        return Ok(None);
-    }
-    let b = v.as_bytes();
-    let label = b.iter().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'-') && b[0] != b'-' && b[b.len() - 1] != b'-';
-    if label {
-        Ok(Some(v))
-    } else {
-        Err("bad CHECKOUT_SUBDOMAIN")
-    }
 }
 
 /// What opening the cart did.

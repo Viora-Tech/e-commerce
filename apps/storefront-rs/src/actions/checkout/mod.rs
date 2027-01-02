@@ -25,9 +25,14 @@
 //!   `/checkout/return/<provider>` and `/checkout/recover/<token>` as read-only plans for Next's
 //!   shadow compare (`STOREFRONT_RS_CHECKOUT_ROUTES_SHADOW`, step 9, return_routes.rs).
 //!
+//! - `POST /rs/actions/checkout/back-plan` and `checkout/start-plan`: the redirects of
+//!   `/checkout/back/<number>` and `/checkout/start`, the same way (back_start.rs, step 9b).
+//!
 //! See docs/actions-plan.md.
+pub mod back_start;
 pub mod delivery_db;
 pub mod discount_view;
+pub mod handoff;
 pub mod gst;
 pub mod live;
 pub mod methods;
@@ -66,6 +71,8 @@ pub(super) async fn route(ctx: &Ctx, method: &str, action: &str, body: &[u8]) ->
         ("POST", "checkout/pay") => pay_route(ctx, body).await,
         ("POST", "checkout/return-plan") => return_plan_route(ctx, body).await,
         ("POST", "checkout/recover-plan") => recover_plan_route(ctx, body).await,
+        ("POST", "checkout/back-plan") => back_plan_route(ctx, body).await,
+        ("POST", "checkout/start-plan") => start_plan_route(ctx, body).await,
         _ => return None,
     })
 }
@@ -468,6 +475,44 @@ async fn recover_plan_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> 
     let tx = super::db::WTx::begin_snapshot(&c, ctx.store, ctx.catalog).await?;
     let own = super::cookie(&ctx.headers, super::CART_COOKIE);
     let r = return_routes::recover_plan(&tx, &input, own, &ctx.st.secret, pay_now_ms() as f64).await;
+    tx.rollback().await;
+    Ok(match r? {
+        return_routes::Plan::Answer(v) => json_res(StatusCode::OK, &v),
+        return_routes::Plan::Fallback(why) => super::fallback(&why),
+    })
+}
+
+/// `POST checkout/back-plan`: the redirect `/checkout/back/<number>` chose, from the stored rows
+/// and the forwarded `wc_ov` / `wc_customer` cookies (back_start.rs); read-only, always rolled back.
+async fn back_plan_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(super::fallback("body not an object")) };
+    let c = ctx.st.pool.get().await?;
+    let tx = super::db::WTx::begin_snapshot(&c, ctx.store, ctx.catalog).await?;
+    let cookies = back_start::Cookies {
+        order_view: super::cookie(&ctx.headers, "wc_ov"),
+        customer: super::cookie(&ctx.headers, "wc_customer"),
+        cart: None,
+    };
+    let r = back_start::back_plan(&tx, &input, &cookies, &ctx.st.secret, pay_now_ms()).await;
+    tx.rollback().await;
+    Ok(match r? {
+        return_routes::Plan::Answer(v) => json_res(StatusCode::OK, &v),
+        return_routes::Plan::Fallback(why) => super::fallback(&why),
+    })
+}
+
+/// `POST checkout/start-plan`: the redirect `/checkout/start` chose, from the forwarded `wc_cart`
+/// and `wc_customer` cookies (back_start.rs); read-only, always rolled back.
+async fn start_plan_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(super::fallback("body not an object")) };
+    let c = ctx.st.pool.get().await?;
+    let tx = super::db::WTx::begin_snapshot(&c, ctx.store, ctx.catalog).await?;
+    let cookies = back_start::Cookies {
+        order_view: None,
+        customer: super::cookie(&ctx.headers, "wc_customer"),
+        cart: return_routes::own_cart_cookie(super::cookie(&ctx.headers, super::CART_COOKIE)),
+    };
+    let r = back_start::start_plan(&tx, &input, &cookies, &ctx.st.secret, pay_now_ms()).await;
     tx.rollback().await;
     Ok(match r? {
         return_routes::Plan::Answer(v) => json_res(StatusCode::OK, &v),
