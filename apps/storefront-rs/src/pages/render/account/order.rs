@@ -22,9 +22,9 @@
 //! - Cancel and Change address are drawn: their forms are `order_cancel.js` (posting to
 //!   `/theme-actions/order-cancel`) and `order_address.js` (the account's address form, posting to
 //!   `/theme-actions/order-address`);
-//! - `:reviews-hindi`: the Reviews app offers "Leave a review" in a Hindi market (the sheet's
-//!   words are English here; elsewhere `order_review.js` draws the sheet and posts to
-//!   `/theme-actions/review-leave`);
+//! - "Leave a review" (the Reviews app) is drawn in English or Hindi (`review_words`, React's
+//!   `accountReviewWords`); `order_review.js` draws the sheet and posts to
+//!   `/theme-actions/review-leave`;
 //! - `:order-links`: Affiliates' "Share and earn" invite is on, or the GST invoices app says
 //!   `storefrontLink: false` (its signed downloads are drawn here otherwise);
 //! - `:methods`: the checkout methods could not be read without a write or a call;
@@ -630,6 +630,7 @@ fn review_script(input: &Json) -> Option<String> {
         "order": n(&input["order"], "number"),
         "name": s(reviews, "knownName").unwrap_or(""),
         "max": reviews["maxPhotos"].as_i64().unwrap_or(5),
+        "t": review_words(hindi(input)),
         "icons": icons,
         "cls": {
             "popup": format!("fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 rounded-xl ring-1 outline-none {REVIEW_SURFACE}"),
@@ -820,23 +821,96 @@ fn summary_html(o: &Json) -> Result<String, &'static str> {
 
 /// `OrderLineReview` under a delivered item: the stars already given ("You reviewed this"), or
 /// the "Leave a review" button (its sheet is `review_script`'s; React's stays closed on the server).
-fn review_extra(item: &Json) -> String {
+fn review_extra(item: &Json, hi: bool) -> String {
     match item["reviewed"].as_i64() {
         Some(r) => {
             let stars: String = (1..=5).map(|k| icon("star", if k <= r { "size-3.5 text-ck-star fill-current" } else { "size-3.5 text-ck-star opacity-60" })).collect();
-            format!("<p class=\"flex items-center gap-2 pt-1 text-[0.8125rem] text-ck-muted\"><span role=\"img\" aria-label=\"You gave it {r} of 5 stars\" class=\"inline-flex items-center gap-0.5\">{stars}</span>You reviewed this</p>")
+            let (label, said) = if hi { (format!("आपने 5 में से {r} स्टार दिए"), "आपने रिव्यू दिया") } else { (format!("You gave it {r} of 5 stars"), "You reviewed this") };
+            format!("<p class=\"flex items-center gap-2 pt-1 text-[0.8125rem] text-ck-muted\"><span role=\"img\" aria-label=\"{label}\" class=\"inline-flex items-center gap-0.5\">{stars}</span>{said}</p>")
         }
-        None => format!("<div class=\"pt-1.5\"><button type=\"button\" class=\"{CK_BUTTON_SECONDARY} h-10! self-start whitespace-nowrap\">{}Leave a review</button></div>", icon("star", "size-4")),
+        None => format!(
+            "<div class=\"pt-1.5\"><button type=\"button\" class=\"{CK_BUTTON_SECONDARY} h-10! self-start whitespace-nowrap\">{}{}</button></div>",
+            icon("star", "size-4"),
+            if hi { "रिव्यू लिखें" } else { "Leave a review" }
+        ),
+    }
+}
+
+/// The market's language is Hindi (`x-market-locale: hi`, the input's `locale`).
+fn hindi(input: &Json) -> bool {
+    s(input, "locale") == Some("hi")
+}
+
+/// `accountReviewWords(locale)` (`data/account-reviews.ts`, Hindi over it from
+/// `data/hi/account-reviews.ts`) as the sheet's script reads them: `{n}` is a number and `{name}`
+/// the rating's name; `order` is `meta`'s words before the number.
+fn review_words(hi: bool) -> Json {
+    if hi {
+        json!({
+            "title": "रिव्यू लिखें", "close": "बंद करें", "delivered": "डिलीवर हो गया", "order": "ऑर्डर #",
+            "question": "कैसा लगा?", "questionHint": "स्टार चुनें। कुछ शब्द दूसरे खरीदारों को चुनने में मदद करते हैं।",
+            "rating": "आपकी रेटिंग", "star1": "{n} स्टार", "starN": "{n} स्टार",
+            "ratingNames": ["", "खराब", "ठीक-ठाक", "ठीक", "अच्छा", "बहुत बढ़िया"],
+            "ratingValue": "5 में से {n} · {name}", "ratingNone": "अभी कोई स्टार नहीं चुना",
+            "reviewTitle": "शीर्षक (ज़रूरी नहीं)", "reviewTitlePlaceholder": "कुछ शब्दों में बताएं",
+            "body": "आपका रिव्यू", "bodyPlaceholder": "क्या अच्छा लगा, क्या नहीं?",
+            "name": "रिव्यू के साथ दिखने वाला नाम", "nameHint": "पहला नाम और उपनाम का पहला अक्षर दिखेगा।",
+            "photos": "फ़ोटो जोड़ें (ज़रूरी नहीं)", "photosLeft": "फ़ोटो जोड़ें ({n} और)", "uploading": "फ़ोटो जुड़ रही है…",
+            "removePhoto": "फ़ोटो हटाएं", "cancel": "रद्द करें", "submit": "रिव्यू भेजें", "sending": "भेज रहे हैं…",
+            "thanksLive": "धन्यवाद! आपका रिव्यू दिख रहा है", "thanksHeld": "धन्यवाद! दुकान की मंज़ूरी के बाद आपका रिव्यू दिखेगा", "done": "हो गया",
+            "errors": {
+                "rating": "1 से 5 स्टार चुनें।",
+                "body": "इसके बारे में कुछ शब्द लिखें।",
+                "name": "रिव्यू के साथ दिखने वाला नाम लिखें।",
+                "title": "शीर्षक छोटा करें।",
+                "photo": "यह फ़ोटो नहीं जुड़ी। JPG, PNG या WebP फ़ोटो आज़माएं।",
+                "already": "आप इस सामान का रिव्यू पहले ही दे चुके हैं।",
+                "not_bought": "आप सिर्फ़ डिलीवर हुए ऑर्डर के सामान का रिव्यू दे सकते हैं।",
+                "off": "इस दुकान में अभी रिव्यू बंद हैं।",
+                "limit": "आज आपने कई रिव्यू भेजे हैं। कल फिर कोशिश करें।",
+                "busy": "बहुत ज़्यादा कोशिशें। कुछ मिनट रुककर फिर कोशिश करें।",
+                "signin": "रिव्यू भेजने के लिए फिर से साइन इन करें।",
+                "generic": "आपका रिव्यू नहीं भेजा जा सका। कृपया फिर कोशिश करें।",
+            },
+        })
+    } else {
+        json!({
+            "title": "Leave a review", "close": "Close", "delivered": "Delivered", "order": "Order #",
+            "question": "How was it?", "questionHint": "Tap a star. A few words help other shoppers choose.",
+            "rating": "Your rating", "star1": "{n} star", "starN": "{n} stars",
+            "ratingNames": ["", "Poor", "Fair", "Okay", "Good", "Excellent"],
+            "ratingValue": "{n} of 5 · {name}", "ratingNone": "No stars picked yet",
+            "reviewTitle": "Title (optional)", "reviewTitlePlaceholder": "Sum it up in a few words",
+            "body": "Your review", "bodyPlaceholder": "What did you like or not like?",
+            "name": "Name shown with your review", "nameHint": "Shown as first name and last initial.",
+            "photos": "Add photos (optional)", "photosLeft": "Add photos (up to {n} more)", "uploading": "Adding photo…",
+            "removePhoto": "Remove photo", "cancel": "Cancel", "submit": "Submit review", "sending": "Sending…",
+            "thanksLive": "Thanks! Your review is live", "thanksHeld": "Thanks! Your review shows once the shop approves it", "done": "Done",
+            "errors": {
+                "rating": "Pick 1 to 5 stars.",
+                "body": "Write a few words about it.",
+                "name": "Add the name to show with your review.",
+                "title": "Shorten the title.",
+                "photo": "That photo could not be added. Try a JPG, PNG or WebP picture.",
+                "already": "You have already reviewed this item.",
+                "not_bought": "You can review items from your delivered orders only.",
+                "off": "Reviews are not open in this shop right now.",
+                "limit": "You have sent a lot of reviews today. Try again tomorrow.",
+                "busy": "Too many tries. Wait a few minutes and try again.",
+                "signin": "Sign in again to send your review.",
+                "generic": "Your review could not be sent. Please try again.",
+            },
+        })
     }
 }
 
 /// The items card, with the Reviews app's line under each item it offers (`reviews.items`).
-fn items_html(o: &Json, reviews: &Json) -> String {
+fn items_html(o: &Json, reviews: &Json, hi: bool) -> String {
     let offered = arr(reviews, "items");
     let mut rows = String::new();
     for l in arr(o, "lines") {
         let extra = match offered.iter().find(|i| i["lineId"] == l["id"]) {
-            Some(i) => review_extra(i),
+            Some(i) => review_extra(i, hi),
             None => String::new(),
         };
         let pic = match s(l, "imageUrl").filter(|u| !u.is_empty()) {
@@ -958,8 +1032,8 @@ fn balance_html(input: &Json, tz: Tz) -> Result<String, &'static str> {
 }
 
 /// Why Next must draw this input once it is loaded (the parts only React or a write can do).
-/// Nothing left on this page needs React; loader-time hand-backs (unsure values, Hindi reviews,
-/// links) come back from `load`.
+/// Nothing left on this page needs React; loader-time hand-backs (unsure values, links) come
+/// back from `load`.
 pub fn hand_back(_input: &Json) -> Option<&'static str> {
     None
 }
@@ -1058,7 +1132,7 @@ pub fn main_html(input: &Json, style: &str) -> Result<String, &'static str> {
         steps_html(o),
         tracking_html(o, tz)?,
         parcels_html(o)?,
-        items_html(o, &input["reviews"]),
+        items_html(o, &input["reviews"], hindi(input)),
         balance_html(input, tz)?,
         summary_html(o)?,
         if panel { help_html(&help) } else { String::new() }
@@ -1371,10 +1445,6 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
     };
     // The Reviews app's "Leave a review" (`orderReviews`: a delivered order not cancelled).
     let reviews = if store.installed.iter().any(|a| a == "reviews") && status != "cancelled" && shipment == "delivered" {
-        // The sheet's words are English here; Hindi ones are React's (`accountReviewWords`).
-        if store.locale == Some("hi") {
-            return Ok(Err("account-order:reviews-hindi"));
-        }
         let email = me.email.clone().or_else(|| order["email"].as_str().map(str::to_string));
         let known = me.name.clone().or_else(|| order["address"]["name"].as_str().map(str::to_string)).unwrap_or_default();
         order_reviews(tx, me.id, email.as_deref(), order["lines"].as_array().map(Vec::as_slice).unwrap_or(&[]), &known).await?
@@ -1469,6 +1539,8 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
         "preorder": preorder,
         "loyalty": { "account": points_nav },
         "reviews": reviews,
+        // The market's language (`x-market-locale`): only "Leave a review" reads it.
+        "locale": store.locale,
     });
     if let Some(why) = hand_back(&input) {
         return Ok(Err(why));
@@ -1701,7 +1773,12 @@ mod tests {
         assert!(js.contains("\"productId\":\"p1\"") && !js.contains("\"p2\""), "{js}");
         assert!(js.contains("\"name\":\"Asha Rao\"") && js.contains("/theme-actions/review-leave"));
         assert!(!js.contains("__DATA__"));
+        assert!(js.contains("\"title\":\"Leave a review\"") && js.contains("\"order\":\"Order #\""));
         assert_eq!(script(find("reviews-all-done")), None);
+        // A Hindi market: the sheet's words are `accountReviewWords('hi')`.
+        let hi = script(find("reviews-mixed-hindi")).expect("a review to leave");
+        assert!(hi.contains("\"title\":\"रिव्यू लिखें\"") && hi.contains("\"order\":\"ऑर्डर #\"") && hi.contains("\"submit\":\"रिव्यू भेजें\""), "{hi}");
+        assert!(!hi.contains("Submit review") && !hi.contains("How was it?"));
     }
 
     #[test]

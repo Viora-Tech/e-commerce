@@ -66,6 +66,8 @@ type Case = {
   preorder?: Json | null
   /** The GST invoices app's signed downloads (`getRegistries().orderLinks`), as the page gets them. */
   links?: { label: string; url: string }[]
+  /** The market's language (`x-market-locale`, through the `next/headers` stub); English without. */
+  locale?: string
 }
 
 const branding = {
@@ -540,6 +542,10 @@ cases.push({
   order: order({ shipment: 'delivered', fulfillmentStatus: 'delivered', lines: [line(1)] }),
   reviews: { items: [{ lineId: 'l1', productId: 'p1', reviewed: 1 }], maxPhotos: 5, knownName: '' },
 })
+// The same in a Hindi market: the button, the stars' label and "You reviewed this" in Hindi
+// (`accountReviewWords('hi')`); the rest of the page stays English, as React draws it.
+cases.push({ ...cases.find((c) => c.name === 'reviews-mixed')!, name: 'reviews-mixed-hindi', locale: 'hi' })
+cases.push({ ...cases.find((c) => c.name === 'reviews-all-done')!, name: 'reviews-all-done-hindi', locale: 'hi' })
 
 // "Cancel order" (shop self-service): open, with its button; then already asked for (no button).
 const placed = cases.find((c) => c.name === 'processing-not-delivered')!
