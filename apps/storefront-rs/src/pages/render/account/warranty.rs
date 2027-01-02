@@ -29,6 +29,8 @@ pub struct Policy {
     pub enabled: bool,
     pub window_days: i64,
     pub exchanges: bool,
+    /// `exchange.windowDays`: days after delivery a shopper can ask for a swap.
+    pub exchange_window_days: i64,
     pub warranty: Warranty,
     pub self_cancel: bool,
     pub self_address: bool,
@@ -47,6 +49,7 @@ pub const DEFAULT_POLICY: Policy = Policy {
     enabled: true,
     window_days: 7,
     exchanges: false,
+    exchange_window_days: 7,
     warranty: Warranty { enabled: false, length: 12, unit: String::new(), ask_serial: true },
     self_cancel: false,
     self_address: false,
@@ -190,6 +193,7 @@ pub fn parse_policy(raw: Option<&Json>) -> Result<Policy, Unsure> {
         enabled: b(o.get("enabled"), true),
         window_days: o.get("windowDays").and_then(Json::as_f64).map_or(7, |n| n as i64),
         exchanges: b(o.get("exchanges"), false),
+        exchange_window_days: o.get("exchange").and_then(|x| x.get("windowDays")).and_then(Json::as_f64).map_or(7, |n| n as i64),
         warranty: Warranty {
             enabled: b(w.and_then(|w| w.get("enabled")), false),
             length: w.and_then(|w| w.get("length")).and_then(Json::as_f64).map_or(12, |n| n as i64),
@@ -354,16 +358,7 @@ pub struct Eligibility {
 }
 
 pub fn eligibility(policy: &Policy, status: &str, delivered: Option<DateTime<Utc>>, lines: &[Line], returning: &HashMap<Uuid, i64>, now: DateTime<Utc>) -> Eligibility {
-    let left: Vec<i64> = lines
-        .iter()
-        .map(|l| {
-            if l.gift_card {
-                return 0;
-            }
-            let shipped = l.fulfilled.min(l.quantity).max(0);
-            (shipped - returning.get(&l.id).copied().unwrap_or(0)).max(0)
-        })
-        .collect();
+    let left: Vec<i64> = lines.iter().map(|l| returnable(l, returning)).collect();
     let closes_at = delivered.map(|d| from_ms(d.timestamp_millis() + policy.window_days * DAY_MS));
     let days_left = closes_at.map(|c| ((c.timestamp_millis() - now.timestamp_millis()) as f64 / DAY_MS as f64).floor().max(0.0) as i64);
     let closed = |why| Eligibility { open: false, why, closes_at, days_left };
@@ -512,9 +507,60 @@ pub async fn cover(tx: &Tx<'_>, policy: &Policy, o: &OrderFacts, now: DateTime<U
     Ok(Ok(Cover { open, lines: views }))
 }
 
-/// The order's facts, return window and (warranty claims on) cover.
+// ---- The exchange window (`exchangeState`) ----
+
+/// `ExchangeState` as the help column reads it (`why`, `closesAt`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Exchange {
+    pub why: &'static str,
+    pub closes_at: Option<DateTime<Utc>>,
+}
+
+/// `returnEligibility`'s per-line `returnable`: units sent and not already in a live request
+/// (gift cards never go back).
+fn returnable(l: &Line, returning: &HashMap<Uuid, i64>) -> i64 {
+    if l.gift_card {
+        return 0;
+    }
+    let shipped = l.fulfilled.min(l.quantity).max(0);
+    (shipped - returning.get(&l.id).copied().unwrap_or(0)).max(0)
+}
+
+/// `exchangeState` (`returns/exchange.ts`) without what only the exchange form reads: the return
+/// window over `exchange.windowDays`, on only while exchanges are on and the order was not brought
+/// over from elsewhere; `nothing_to_swap` when no line left to send back has a swap
+/// (`swapChoices`).
+pub fn exchange(policy: &Policy, o: &OrderFacts, delivered: Option<DateTime<Utc>>, lines: &[Line], returning: &HashMap<Uuid, i64>, swappable: &[Uuid], now: DateTime<Utc>) -> Exchange {
+    let mut p = policy.clone();
+    p.enabled = policy.exchanges && !o.imported;
+    p.window_days = policy.exchange_window_days;
+    let e = eligibility(&p, &o.status, delivered, lines, returning, now);
+    let open = lines.iter().any(|l| swappable.contains(&l.id) && returnable(l, returning) > 0);
+    let why = if e.why == "ok" && !open { "nothing_to_swap" } else { e.why };
+    Exchange { why, closes_at: e.closes_at }
+}
+
+/// `swapChoices`' lines: the order's lines (not gift cards, product active) whose product has
+/// another variant, not archived, at the current variant's price (a null price matches nothing).
+async fn swappable(tx: &Tx<'_>, order: Uuid) -> Result<Vec<Uuid>, AnyErr> {
+    Ok(tx
+        .query(
+            "select l.id from order_line l join variant v on v.id = l.variant_id join product p on p.id = v.product_id \
+             where l.order_id = $1 and l.gift_card = false and p.status = 'active' \
+             and exists (select 1 from variant w where w.product_id = v.product_id and w.archived_at is null \
+             and w.id <> l.variant_id and w.price_paise is not null and w.price_paise = v.price_paise)",
+            &[&order],
+        )
+        .await?
+        .iter()
+        .map(|r| r.get(0))
+        .collect())
+}
+
+/// The order's facts, return window, (exchanges on) exchange window and (warranty claims on) cover.
 pub struct Aftercare {
     pub eligibility: Eligibility,
+    pub exchange: Option<Exchange>,
     pub cover: Option<Cover>,
 }
 
@@ -527,6 +573,12 @@ pub async fn load(tx: &Tx<'_>, policy: &Policy, order: Uuid, now: DateTime<Utc>)
     let lines = lines(tx, order).await?;
     let returning = already_returning(tx, order).await?;
     let eligibility = eligibility(policy, &o.status, delivered, &lines, &returning, now);
+    let exchange = if policy.exchanges {
+        let swaps = swappable(tx, order).await?;
+        Some(exchange(policy, &o, delivered, &lines, &returning, &swaps, now))
+    } else {
+        None
+    };
     let cover = if policy.warranty.enabled {
         match cover(tx, policy, &o, now).await? {
             Ok(c) => Some(c),
@@ -535,7 +587,7 @@ pub async fn load(tx: &Tx<'_>, policy: &Policy, order: Uuid, now: DateTime<Utc>)
     } else {
         None
     };
-    Ok(Ok(Aftercare { eligibility, cover }))
+    Ok(Ok(Aftercare { eligibility, exchange, cover }))
 }
 
 #[cfg(test)]
@@ -603,6 +655,28 @@ mod tests {
         let mut off = default_policy();
         off.enabled = false;
         assert_eq!(eligibility(&off, "cancelled", None, &[], &none, now).why, "disabled");
+    }
+
+    #[test]
+    fn exchange_rules() {
+        let mut p = default_policy();
+        p.exchanges = true;
+        p.exchange_window_days = 14;
+        let id = Uuid::from_u128(7);
+        let l = |q, f| Line { id, product_id: Uuid::nil(), quantity: q, fulfilled: f, gift_card: false };
+        let o = |imported| OrderFacts { id: Uuid::nil(), status: "open".into(), delivered_at: None, placed_at: at("2026-12-20T00:00:00Z"), imported, import_meta: None };
+        let none = HashMap::new();
+        let now = at("2026-12-28T10:00:00Z");
+        let d = Some(at("2026-12-20T09:00:00Z"));
+        // 14 days, not the return window's 7.
+        let e = exchange(&p, &o(false), d, &[l(1, 1)], &none, &[id], now);
+        assert_eq!(e, Exchange { why: "ok", closes_at: Some(at("2027-01-03T09:00:00Z")) });
+        assert_eq!(exchange(&p, &o(false), d, &[l(1, 1)], &none, &[], now).why, "nothing_to_swap");
+        assert_eq!(exchange(&p, &o(true), d, &[l(1, 1)], &none, &[id], now).why, "disabled");
+        // Nothing left to send back reads as such, not as nothing to swap.
+        assert_eq!(exchange(&p, &o(false), d, &[l(1, 0)], &none, &[id], now).why, "nothing_left");
+        assert_eq!(exchange(&p, &o(false), Some(at("2026-12-01T00:00:00Z")), &[l(1, 1)], &none, &[], now).why, "window_closed");
+        assert_eq!(parse_policy(Some(&json!({"exchanges": true, "exchange": {"windowDays": 30}}))).unwrap().exchange_window_days, 30);
     }
 
     #[test]

@@ -7,9 +7,9 @@
  * Each case is the page's inputs as the page reads them: the signed-in shopper, the query
  * (`reorder`, `return`), the checkout branding, the store's time zone, `getCustomerOrder`'s answer,
  * the store's checkout methods (for the payment label), `orderReturnState` (its policy switches,
- * the return window and the returns so far), `orderAftercare` (warranty cover; exchanges stay
- * off) and `shopperOrderActions`. Rust reads the same inputs from the database and must write the
- * same bytes. The parts Rust hands back (balance due, requests, Change address)
+ * the return window and the returns so far), `orderAftercare` (the exchange window, warranty
+ * cover, the exchanges and claims) and `shopperOrderActions`. Rust reads the same inputs from the
+ * database and must write the same bytes. The parts Rust hands back (balance due, Change address)
  * are throwing stubs here: no case reaches them. Document links come from the
  * case (`links`, through the `getRegistries` stub).
  *
@@ -41,7 +41,7 @@ type Case = {
     returns: unknown[]
   }
   aftercare: {
-    exchange: null
+    exchange: { why: string; closesAt: string | null } | null
     cover: {
       open: boolean
       lines: { endsAt: string | null; covered: boolean; claimable: number }[]
@@ -545,6 +545,98 @@ cases.push({
   returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
   aftercare: null,
   selfService: { cancel: { why: 'ok', mode: 'request' }, address: { why: 'shipped' } },
+})
+
+// Exchanges on: the Exchange block with its window (open, ended, nothing to swap to).
+const delivered2 = order({ shipment: 'delivered', fulfillmentStatus: 'delivered' })
+const swapOn = { enabled: true, exchanges: true, warranty: { enabled: false } }
+const returnOpen = { open: true, why: 'ok', closesAt: '2026-12-31T09:12:00.000Z', daysLeft: 3 }
+cases.push({
+  ...base,
+  name: 'exchange-open',
+  order: delivered2,
+  returns: { policy: swapOn, eligibility: returnOpen, returns: [] },
+  aftercare: { exchange: { why: 'ok', closesAt: '2027-01-07T09:12:00.000Z' }, cover: null, requests: [] },
+  selfService: shut,
+})
+cases.push({
+  // Every option shut: the short list, Exchange with its own icon.
+  ...base,
+  name: 'exchange-closed',
+  order: delivered2,
+  returns: { policy: swapOn, eligibility: { open: false, why: 'window_closed', closesAt: '2026-12-10T09:12:00.000Z', daysLeft: 0 }, returns: [] },
+  aftercare: { exchange: { why: 'window_closed', closesAt: '2026-12-17T09:12:00.000Z' }, cover: null, requests: [] },
+  selfService: shut,
+})
+cases.push({
+  ...base,
+  name: 'exchange-nothing-to-swap',
+  order: delivered2,
+  returns: { policy: { ...swapOn, warranty: { enabled: true } }, eligibility: returnOpen, returns: [] },
+  aftercare: {
+    exchange: { why: 'nothing_to_swap', closesAt: '2027-01-07T09:12:00.000Z' },
+    cover: { open: true, lines: [{ endsAt: '2027-12-24T18:29:59.999Z', covered: true, claimable: 1 }] },
+    requests: [],
+  },
+  selfService: shut,
+})
+
+/** An exchange or claim as `shopperRequests` gives it, only the fields `RequestsCard` reads. */
+const request = (over: Json): Json => ({
+  id: 'q1',
+  number: 21,
+  label: 'R-21',
+  kind: 'exchange',
+  status: 'requested',
+  requestedAt: '2026-12-26T05:00:00.000Z',
+  offer: null,
+  ...over,
+})
+cases.push({
+  // Exchanges asked for (one waiting on the shopper's answer), the parcel then sent back: the
+  // page reads it as delivered. The returns card lists only (none so far: not drawn).
+  ...base,
+  name: 'exchange-requests-rto',
+  order: order({ shipment: 'rto', fulfillmentStatus: 'returned' }),
+  returns: { policy: swapOn, eligibility: { open: false, why: 'nothing_left', closesAt: '2026-12-31T09:12:00.000Z', daysLeft: 3 }, returns: [] },
+  aftercare: {
+    exchange: { why: 'nothing_left', closesAt: '2027-01-07T09:12:00.000Z' },
+    cover: null,
+    requests: [
+      request({ id: 'q2', number: 22, label: 'R-22', offer: { choice: 'variant', variant: 'Large', expectedOn: null } }),
+      request({ status: 'approved', requestedAt: '2026-12-25T20:00:00.000Z' }),
+    ],
+  },
+  selfService: shut,
+})
+cases.push({
+  // A warranty claim with returns and claims since turned off: no help column, no returns card.
+  ...base,
+  name: 'warranty-request-only',
+  order: delivered2,
+  returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
+  aftercare: {
+    exchange: null,
+    cover: null,
+    requests: [
+      request({ id: 'q3', number: 31, label: 'R-31', kind: 'warranty', status: 'resolved' }),
+      request({ id: 'q4', number: 30, label: 'R-30', kind: 'warranty', status: 'rejected', requestedAt: '2026-12-21T10:00:00.000Z' }),
+    ],
+  },
+  selfService: shut,
+})
+cases.push({
+  // A claim and a return so far, with the help column: requests, then the returns list.
+  ...base,
+  name: 'warranty-request-with-return',
+  order: delivered2,
+  returns: { policy: { enabled: true, exchanges: false, warranty: { enabled: true } }, eligibility: returnOpen, returns: [ret({ status: 'cancelled', resolvedAt: '2026-12-23T09:00:00.000Z' })] },
+  aftercare: {
+    exchange: null,
+    cover: { open: false, lines: [{ endsAt: '2027-12-24T18:29:59.999Z', covered: true, claimable: 0 }] },
+    requests: [request({ id: 'q5', number: 40, label: 'R-40', kind: 'warranty', status: 'in_transit' })],
+  },
+  selfService: shut,
 })
 
 const g = globalThis as { __acct?: Case; __links?: { label: string; url: string }[] }

@@ -25,7 +25,7 @@ awk '/^export function gstRowsToShow/,/^}$/' "$repo/packages/core/src/tax/gst.ts
 awk '/^export function returnTimeline/,/^}$/' "$repo/packages/core/src/returns/policy.ts" | sed 's/(r: ReturnTimes): TimelineStep\[\]/(r: any): { key: string; at: Date | string | null; done: boolean }[]/; s/: TimelineStep = /: { key: string; at: Date | string | null; done: boolean } = /' > "$dir/stubs/returns-timeline.ts"
 grep -q "export function returnTimeline" "$dir/stubs/returns-timeline.ts" || { echo "returnTimeline not found"; exit 1; }
 # Client parts only on pages Rust hands back: swapped for a throwing stub.
-for f in components/account/requests-card.tsx components/checkout/balance-due.tsx; do
+for f in components/checkout/balance-due.tsx; do
   cp "$here/never.tsx" "$dir/sf/$f"
 done
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_order.tsx" > "$dir/gen-account-order.tsx"

@@ -1,10 +1,11 @@
 //! The account's order page (`/account/orders/<n>`) on a Blocks theme: React's
 //! `AccountOrderPage` (`app/-s/[storeId]/account/(signed-in)/orders/[number]/page.tsx`: `OrderDetail`
-//! with `OrderHelpPanel` and `ReturnsCard`) inside its layout's `MainAccount`, byte-equal with its
+//! with `OrderHelpPanel`, `RequestsCard` and `ReturnsCard`) inside its layout's `MainAccount`, byte-equal with its
 //! server render on `testdata/account_order_cases.json` (`tools/page_parity/gen_account_order.tsx`).
 //!
 //! The page is drawn from one JSON input in the shape of a parity case (the inputs the page reads:
-//! `getCustomerOrder`, the checkout methods, `orderReturnState`, `orderAftercare`,
+//! `getCustomerOrder`, the checkout methods, `orderReturnState`, `orderAftercare` (the exchange
+//! window as `exchangeState`, warranty cover, the exchanges and claims as `shopperRequests`),
 //! `shopperOrderActions`, the query, the shopper, the time zone); `load` reads it from the
 //! database for the `wc_customer` session's shopper, exactly as `getCustomerOrder` filters
 //! (number, this customer, not a draft). Another customer's order, an unknown number or a draft
@@ -18,8 +19,6 @@
 //!   `:template` (as the Orders page);
 //! - `:self-service`: Change address may show (the account's address form on a server action);
 //!   Cancel is drawn, its form is `order_cancel.js` posting to `/theme-actions/order-cancel`;
-//! - `:exchange`: exchanges on (the exchange window is not ported yet);
-//! - `:requests`: the order has an exchange or a warranty claim (`RequestsCard`);
 //! - `:reviews-hindi`: the Reviews app offers "Leave a review" in a Hindi market (the sheet's
 //!   words are English here; elsewhere `order_review.js` draws the sheet and posts to
 //!   `/theme-actions/review-leave`);
@@ -177,8 +176,8 @@ fn warranty_reason(open: bool, cancelled: bool, lines: &[Json], tz: Tz) -> Strin
     format!("Warranty ended on {}.", account_date(ends, tz))
 }
 
-/// `orderHelpBlocks` (Change address hands back, and no exchange window): Cancel first while it
-/// can be used or has been asked for (`selfServiceBlocks`), then Return and Warranty.
+/// `orderHelpBlocks` (Change address hands back): Cancel first while it can be used or has been
+/// asked for (`selfServiceBlocks`), then Return, Exchange (exchanges on) and Warranty.
 fn blocks(input: &Json, tz: Tz) -> Vec<Block> {
     let o = &input["order"];
     let number = n(o, "number");
@@ -212,6 +211,19 @@ fn blocks(input: &Json, tz: Tz) -> Vec<Block> {
             });
         }
     }
+    let exchange = &input["aftercare"]["exchange"];
+    if exchange.is_object() {
+        let why = s(exchange, "why").unwrap_or("");
+        out.push(Block {
+            id: "exchange",
+            title: "Exchange",
+            available: why == "ok",
+            reason: window_reason("Exchange", why, instant(&exchange["closesAt"]), tz),
+            href: format!("{base}/exchange"),
+            button: "Start exchange",
+            action: false,
+        });
+    }
     let cover = &input["aftercare"]["cover"];
     if cover.is_object() {
         let open = cover["open"] == true;
@@ -235,6 +247,7 @@ fn help_html(blocks: &[Block]) -> String {
     let head = format!("<section class=\"{}\" aria-labelledby=\"order-help\"><h2 id=\"order-help\" class=\"{}\">Need help with this order?</h2>", card(), title());
     let icon_of = |id: &str| match id {
         "return" => "back",
+        "exchange" => "refresh",
         "cancel" => "trash",
         _ => "shield",
     };
@@ -305,6 +318,53 @@ fn returns_card(input: &Json, just_sent: bool, list_only: bool, tz: Tz) -> Strin
     }
     out.push_str("</section>");
     out
+}
+
+/// `RequestsCard`: the order's exchanges and warranty claims, each opening its own page.
+fn requests_card(input: &Json, tz: Tz) -> String {
+    let number = n(&input["order"], "number");
+    let rows: String = arr(&input["aftercare"], "requests")
+        .iter()
+        .map(|r| {
+            let status = s(r, "status").unwrap_or("");
+            // `r.offer`: waiting for the shopper's yes or no.
+            let offer = r["offer"].is_object();
+            let kind = if s(r, "kind") == Some("warranty") { "Warranty claim" } else { "Exchange" };
+            let sub = if offer {
+                "Your answer is needed".to_string()
+            } else {
+                instant(&r["requestedAt"]).map(|d| account_date(d, tz)).unwrap_or_default()
+            };
+            let label = if offer {
+                "Waiting for you"
+            } else {
+                match status {
+                    "requested" => "Waiting for the shop",
+                    "approved" => "Approved",
+                    "rejected" => "Not accepted",
+                    "in_transit" => "On its way back",
+                    "received" => "Received by the shop",
+                    "resolved" => "Done",
+                    "cancelled" => "Cancelled",
+                    _ => "",
+                }
+            };
+            let tone = match status {
+                "rejected" | "cancelled" => "bad",
+                "resolved" => "good",
+                _ => "neutral",
+            };
+            format!(
+                "<li><a class=\"flex min-h-14 items-center justify-between gap-3 rounded-sm py-3 text-ck-ink! no-underline outline-none focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)]\" href=\"/account/orders/{number}/requests/{}\"><span class=\"flex min-w-0 flex-col gap-0.5\"><span class=\"text-[0.9375rem] font-medium\">{kind}<!-- --> <!-- -->{}</span><span class=\"text-[0.8125rem] text-ck-muted\">{}</span></span><span class=\"flex shrink-0 items-center gap-2\">{}{}</span></a></li>",
+                n(r, "number"),
+                esc(s(r, "label").unwrap_or("")),
+                esc(&sub),
+                pill(label, tone),
+                icon("chevron", "size-4 -rotate-90 text-ck-muted")
+            )
+        })
+        .collect();
+    format!("<section class=\"{}\" aria-labelledby=\"order-requests\"><h2 id=\"order-requests\" class=\"{}\">Your requests</h2><ul class=\"flex flex-col divide-y divide-ck-line\">{rows}</ul></section>", card(), title())
 }
 
 /// One return in `ReturnsCard`'s list: label, count, status, items, outcome and `ReturnTimeline`.
@@ -810,13 +870,6 @@ pub fn hand_back(input: &Json) -> Option<&'static str> {
     if s(&input["selfService"]["address"], "why") == Some("ok") {
         return Some("account-order:self-service");
     }
-    let after = &input["aftercare"];
-    if after.is_object() && !after["exchange"].is_null() {
-        return Some("account-order:exchange");
-    }
-    if !arr(after, "requests").is_empty() {
-        return Some("account-order:requests");
-    }
     None
 }
 
@@ -845,7 +898,18 @@ pub fn main_html(input: &Json, style: &str) -> Result<String, &'static str> {
     if let Some(why) = hand_back(input) {
         return Err(why);
     }
-    let o = &input["order"];
+    // An exchanged or claimed item reached the shopper first: its way back is not a failed
+    // delivery (`shown`: `OrderDetail` reads the order as delivered).
+    let asked = !arr(&input["aftercare"], "requests").is_empty();
+    let shown;
+    let o = if asked && s(&input["order"], "shipment") == Some("rto") {
+        let mut copy = input["order"].clone();
+        copy["shipment"] = json!("delivered");
+        shown = copy;
+        &shown
+    } else {
+        &input["order"]
+    };
     let tz: Tz = s(input, "timeZone").unwrap_or("Asia/Kolkata").parse().map_err(|_| "account-order:time-zone")?;
     let number = n(o, "number");
     let status = s(o, "status").unwrap_or("");
@@ -889,10 +953,13 @@ pub fn main_html(input: &Json, style: &str) -> Result<String, &'static str> {
     let help = blocks(input, tz);
     let panel = !help.is_empty();
     let just_sent = query_value(input, "return") == Some("sent");
-    // No requests reach here (those hand back); a return so far always shows the list.
+    // With no actions column and no requests the returns card keeps its window line; a return so
+    // far always shows the list.
     let has_return = arr(&input["returns"], "returns").iter().any(|r| s(r, "kind") == Some("return"));
-    let plain = !panel || just_sent || has_return;
-    let returns = if plain { returns_card(input, just_sent, panel, tz) } else { String::new() };
+    let plain = (!panel && !asked) || just_sent || has_return;
+    let requests = if asked { requests_card(input, tz) } else { String::new() };
+    let returns = if plain { returns_card(input, just_sent, panel || asked, tz) } else { String::new() };
+    let returns = format!("{requests}{returns}");
     let left = format!(
         "<section class=\"{}\" aria-labelledby=\"order-tracking\"><h2 id=\"order-tracking\" class=\"{}\">Tracking</h2>{}{}</section>{}{}{}{}{returns}",
         card(),
@@ -1212,13 +1279,10 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
     };
     // Cancel / Change address (`shopperOrderActions`).
     let self_service = self_service_state(tx, id, &policy).await?;
-    if policy.exchanges {
-        return Ok(Err("account-order:exchange"));
-    }
     let kinds: Vec<String> = tx.query("select distinct kind from return_request where order_id = $1", &[&id]).await?.iter().map(|k| k.get(0)).collect();
-    if kinds.iter().any(|k| k == "exchange" || k == "warranty") {
-        return Ok(Err("account-order:requests"));
-    }
+    // `orderAftercare`'s `has`: an exchange or a claim on this order.
+    let has_requests = kinds.iter().any(|k| k == "exchange" || k == "warranty");
+    let requests = if has_requests { shopper_requests(tx, id).await? } else { vec![] };
     let returns = if kinds.iter().any(|k| k == "return") { return_views(tx, id, order["lines"].as_array().map(Vec::as_slice).unwrap_or(&[])).await? } else { vec![] };
     let now = Utc::now();
     let after = match warranty::load(tx, &policy, id, now).await? {
@@ -1270,9 +1334,15 @@ pub async fn load(tx: &Tx<'_>, secret: &str, shopper: Option<&CustomerData>, num
             "eligibility": { "open": e.open, "why": e.why, "closesAt": e.closes_at.map(iso), "daysLeft": e.days_left },
             "returns": returns,
         },
-        "aftercare": match &after.cover {
-            Some(c) => json!({ "exchange": null, "cover": { "open": c.open, "lines": c.lines.iter().map(|l| json!({ "endsAt": l.ends_at.map(iso), "covered": l.covered, "claimable": l.claimable })).collect::<Vec<_>>() }, "requests": [] }),
-            None => Json::Null,
+        // `orderAftercare`: null when the shop takes neither exchanges nor claims and the order has none.
+        "aftercare": if policy.exchanges || policy.warranty.enabled || has_requests {
+            json!({
+                "exchange": after.exchange.as_ref().map(|x| json!({ "why": x.why, "closesAt": x.closes_at.map(iso) })),
+                "cover": after.cover.as_ref().map(|c| json!({ "open": c.open, "lines": c.lines.iter().map(|l| json!({ "endsAt": l.ends_at.map(iso), "covered": l.covered, "claimable": l.claimable })).collect::<Vec<_>>() })),
+                "requests": requests,
+            })
+        } else {
+            Json::Null
         },
         "selfService": self_service,
         "loyalty": { "account": points_nav },
@@ -1298,6 +1368,48 @@ fn calendar_day(raw: &str) -> Result<Option<String>, &'static str> {
         return Err("account-order:date");
     }
     Ok(None)
+}
+
+/// `shopperRequests` (`returns/shopper-aftercare.ts`): the order's exchanges and warranty claims,
+/// newest first, with the fields `RequestsCard` reads. `offer` is set only while it waits for the
+/// shopper (`offer && status === 'requested' && !offer.answer`).
+async fn shopper_requests(tx: &Tx<'_>, order: Uuid) -> Result<Vec<Json>, AnyErr> {
+    let rows = tx
+        .query(
+            "select id, number::int8, kind, status, requested_at, offer from return_request \
+             where store_id = $1 and order_id = $2 and kind in ('exchange', 'warranty') order by requested_at desc",
+            &[&tx.store, &order],
+        )
+        .await?;
+    Ok(rows
+        .iter()
+        .map(|r| {
+            let number: i64 = r.get(1);
+            let kind: String = r.get(2);
+            let status: String = r.get(3);
+            let offer: Option<Json> = r.get(5);
+            // JavaScript truthiness, for `offer && ... && !offer.answer`.
+            let truthy = |v: Option<&Json>| match v {
+                None | Some(Json::Null) | Some(Json::Bool(false)) => false,
+                Some(Json::String(a)) => !a.is_empty(),
+                Some(Json::Number(x)) => x.as_f64().is_some_and(|f| f != 0.0),
+                Some(_) => true,
+            };
+            let waiting = offer
+                .as_ref()
+                .filter(|o| truthy(Some(o)) && status == "requested" && !truthy(o.get("answer")))
+                .map(|o| json!({ "choice": o.get("choice").cloned().unwrap_or(Json::Null) }));
+            json!({
+                "id": r.get::<_, Uuid>(0).to_string(),
+                "number": number,
+                "label": format!("R-{number}"),
+                "kind": if kind == "warranty" { "warranty" } else { "exchange" },
+                "status": status,
+                "requestedAt": iso(r.get(4)),
+                "offer": waiting,
+            })
+        })
+        .collect())
 }
 
 /// `returnsWithLines` for one order: its returns newest first, each with the order lines it sends back.
@@ -1450,8 +1562,8 @@ mod tests {
         assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "ok", "mode": "now"}, "address": {"why": "off"}})), None);
         assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "requested", "mode": "now"}, "address": {"why": "off"}})), None);
         assert_eq!(with(&|c| c["selfService"] = json!({"cancel": {"why": "off", "mode": "now"}, "address": {"why": "ok"}})), Some("account-order:self-service"));
-        assert_eq!(with(&|c| c["aftercare"]["exchange"] = json!({"why": "ok", "closesAt": null})), Some("account-order:exchange"));
-        assert_eq!(with(&|c| c["aftercare"]["requests"] = json!([{}])), Some("account-order:requests"));
+        assert_eq!(with(&|c| c["aftercare"]["exchange"] = json!({"why": "ok", "closesAt": null})), None);
+        assert_eq!(with(&|c| c["aftercare"]["requests"] = json!([{}])), None);
         assert_eq!(with(&|c| c["returns"]["returns"] = json!([{"kind": "return"}])), None);
         assert_eq!(with(&|c| c["returns"]["returns"] = json!([{"kind": "rto"}])), None);
         let six: Vec<Json> = (0..6).map(|i| json!({"at": format!("2026-12-2{i}T00:00:00Z"), "status": "in_transit", "description": "x"})).collect();
