@@ -453,6 +453,13 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
   // Their script-only twins (the Points page's birthday card...): JSON answers.
   const accountJson = await accountJsonAction(req, storeId, action)
   if (accountJson) return accountJson
+  // Back in stock's Notify me on a Rust-drawn or plain product page: the Rust server answers it
+  // while `STOREFRONT_RS_ACTIONS` names `theme` (`storefront-rs` `actions/notify.rs`, the same
+  // answer as `notifyMeAction`); null means Next answers it below.
+  if (action === 'island-notify' && sameOrigin(req)) {
+    const rust = await themeActionFromRust(req, 'theme/notify')
+    if (rust) return rust
+  }
   // The buy box island on a Hono product page (`lib/hono-island/actions.ts`).
   const island = await islandAction(req, action)
   if (island) return island

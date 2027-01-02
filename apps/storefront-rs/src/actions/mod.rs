@@ -18,6 +18,7 @@
 //! - `GET  /rs/actions/theme/cart-drawer`: `cartUpsellDrawerAction`'s drawer data (drawer/).
 //! - `POST /rs/actions/theme/contact`, `theme/newsletter`: a theme's contact and signup forms
 //!   (theme_forms.rs).
+//! - `POST /rs/actions/theme/notify`: Back in stock's Notify me (`notifyMeAction`, notify.rs).
 //!
 //! Adds read `wc_attr` / `wc_ref` / `wc_vid` and Buy it now / checkout-session carts (visitor.rs).
 //! Anything that needs a piece of Next not ported here answers `501` with
@@ -37,6 +38,7 @@ pub mod delivery_estimate;
 pub mod discounts;
 pub mod drawer;
 pub mod forms;
+pub mod notify;
 pub mod preorder;
 pub mod redis;
 pub mod segments;
@@ -277,6 +279,9 @@ async fn route(ctx: &Ctx, method: &Method, action: &str, body: &[u8]) -> Result<
         // `theme-actions/newsletter`, theme_forms.rs).
         ("POST", "theme/contact") => theme_forms::contact(ctx, body).await,
         ("POST", "theme/newsletter") => theme_forms::newsletter(ctx, body).await,
+        // Back in stock's Notify me on a page drawn without React (Next's
+        // `theme-actions/island-notify`, notify.rs).
+        ("POST", "theme/notify") => notify::notify(ctx, body).await,
         // The account pages' plain forms (Next's `theme-actions/address-*`, account.rs).
         ("POST", "account/address-save" | "account/address-delete" | "account/address-default") => {
             account::address(ctx, &action["account/".len()..], body).await

@@ -64,6 +64,19 @@ describe('themeActionFromRust', () => {
     expect(m.nudge).not.toHaveBeenCalled()
   })
 
+  it('passes Notify me JSON on as it is', async () => {
+    m.ask.mockResolvedValue({ response: Response.json({ status: 'done' }), reason: null })
+    const req = new Request('http://shop.test/theme-actions/island-notify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{"variantId":"v","email":"a@b.co"}',
+    })
+    const out = await themeActionFromRust(req, 'theme/notify')
+    expect(await out?.json()).toEqual({ status: 'done' })
+    expect(m.ask.mock.calls[0]?.[0].action).toBe('theme/notify')
+    expect(m.nudge).not.toHaveBeenCalled()
+  })
+
   it('hands back to Next', async () => {
     m.ask.mockResolvedValue({ response: null, reason: 'theme:redis' })
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined)
