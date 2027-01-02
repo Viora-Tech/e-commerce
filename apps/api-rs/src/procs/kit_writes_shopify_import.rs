@@ -14,7 +14,8 @@
 //! saved token's expiry is the exchange's own clock), Test connection for a client-credentials or
 //! app connection (a refresh writes the new token), Stop on a waiting run (its BullMQ job is taken
 //! off the queue), a stale run (`failStaleRuns` writes), and every call whose work is the import
-//! engine or Shopify's OAuth: completeAppInstall, claimAppInstall, createCsvRun, preflight,
+//! engine or Shopify's OAuth: completeAppInstall, claimAppInstall (in procs/shopify_app_install.rs
+//! when RS_ADMIN_SHOPIFY_INSTALL=1), createCsvRun, preflight,
 //! status, importTraffic, settingsPreview, importSettings.
 use super::bull_writer::{self, OwnedJob, P};
 use super::input::js_trim;
@@ -35,12 +36,12 @@ type At = DateTime<Utc>;
 
 const APP_ID: &str = "shopify-import";
 const NOT_INSTALLED: &str = "Install the Shopify importer first";
-const ERR_DOMAIN: &str = "Enter your store address, like your-store.myshopify.com";
+pub(super) const ERR_DOMAIN: &str = "Enter your store address, like your-store.myshopify.com";
 const ERR_TOKEN: &str = "That does not look like an Admin API access token (it starts with shpat_)";
 const NO_CONNECTION: &str = "Connect your Shopify store first";
 /// `ShopifyClient`'s `SHOPIFY_API_VERSION`.
 const API_VERSION: &str = "2026-10";
-const SHOP_QUERY: &str = "{ shop { name myshopifyDomain } }";
+pub(super) const SHOP_QUERY: &str = "{ shop { name myshopifyDomain } }";
 /// shopify-api.ts `SCOPES_QUERY`.
 const SCOPES_QUERY: &str = "{ shop { name } currentAppInstallation { accessScopes { handle } } }";
 /// app-install.ts `STATE_TTL_MS`.
@@ -56,7 +57,7 @@ const IMPORT_RESOURCES: [&str; 14] = [
 ];
 
 /// client.ts `ALL_SCOPE_HANDLES`, in order.
-const ALL_SCOPE_HANDLES: [&str; 20] = [
+pub(super) const ALL_SCOPE_HANDLES: [&str; 20] = [
     "read_products",
     "read_inventory",
     "read_customers",
@@ -79,32 +80,32 @@ const ALL_SCOPE_HANDLES: [&str; 20] = [
     "read_store_credit_accounts",
 ];
 
-fn bad(msg: impl Into<String>) -> Out {
+pub(super) fn bad(msg: impl Into<String>) -> Out {
     Out::Err(RpcError::new("BAD_REQUEST", 400, msg))
 }
 
 /// An exception TS does not map (a network failure, a body that is not JSON): oRPC's 500.
-fn internal() -> Out {
+pub(super) fn internal() -> Out {
     Out::Err(RpcError::new("INTERNAL_SERVER_ERROR", 500, "Internal server error"))
 }
 
-async fn installed(ctx: &Ctx<'_>) -> R<()> {
+pub(super) async fn installed(ctx: &Ctx<'_>) -> R<()> {
     super::kit::require_app(ctx, APP_ID, NOT_INSTALLED).await
 }
 
 /// `settingsSecret()`.
-fn secret(ctx: &Ctx<'_>) -> R<String> {
+pub(super) fn secret(ctx: &Ctx<'_>) -> R<String> {
     ctx.keys.current.clone().ok_or_else(|| back("no SETTINGS_SECRET"))
 }
 
 /// `shopifyAppFromEnv(process.env)`: (clientId, clientSecret), both trimmed and set.
-fn app_from_env() -> Option<(String, String)> {
+pub(super) fn app_from_env() -> Option<(String, String)> {
     let v = |k: &str| std::env::var(k).ok().map(|s| js_trim(&s).to_string()).filter(|s| !s.is_empty());
     Some((v("SHOPIFY_APP_CLIENT_ID")?, v("SHOPIFY_APP_CLIENT_SECRET")?))
 }
 
 /// `loadEnv(process.env).ADMIN_URL`.
-fn admin_url() -> R<String> {
+pub(super) fn admin_url() -> R<String> {
     match std::env::var("ADMIN_URL") {
         Err(_) => Ok("http://localhost:3200".into()),
         Ok(v) if url::Url::parse(&v).is_ok() && v.is_ascii() => Ok(v),
@@ -118,7 +119,7 @@ fn re(src: &str) -> regex::Regex {
 
 /// `normaliseShopDomain`: `waimers`, `waimers.myshopify.com` or a pasted admin URL →
 /// `waimers.myshopify.com`. Non-ASCII hands back (JS lower casing).
-fn normalise_shop(input: &str) -> R<Option<String>> {
+pub(super) fn normalise_shop(input: &str) -> R<Option<String>> {
     if !input.is_ascii() {
         return Err(back("a non-ASCII shop address (JS lower casing)"));
     }
@@ -138,7 +139,7 @@ fn normalise_shop(input: &str) -> R<Option<String>> {
 }
 
 /// `maskToken`: `shpat_••••1234`. None when the token is not ASCII (JS slices UTF-16 units).
-fn mask_token(token: &str) -> Option<String> {
+pub(super) fn mask_token(token: &str) -> Option<String> {
     if !token.is_ascii() {
         return None;
     }
@@ -147,7 +148,7 @@ fn mask_token(token: &str) -> Option<String> {
 }
 
 /// The Shopify address of `path` on `shop`: the real host, or the parity fake.
-fn shop_url(shop: &str, path: &str) -> String {
+pub(super) fn shop_url(shop: &str, path: &str) -> String {
     match std::env::var("API_RS_SHOPIFY_FAKE").ok().filter(|s| !s.is_empty()) {
         Some(fake) => format!("{}/{shop}{path}", fake.trim_end_matches('/')),
         None => format!("https://{shop}{path}"),
@@ -164,7 +165,7 @@ fn js_number(s: &str) -> f64 {
 }
 
 /// JS truthiness of a JSON value.
-fn truthy(v: Option<&Value>) -> bool {
+pub(super) fn truthy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) => false,
         Some(Value::Bool(b)) => *b,
@@ -187,7 +188,7 @@ fn join_part(v: Option<&Value>) -> String {
 
 /// `ShopifyClient.query(query, {}, cost)` with `maxAttempts`, for a static token (no refresh):
 /// Shopify's refusals are `ShopifyError`s, which the router answers 400 with their message.
-async fn gql(shop: &str, token: &str, query: &str, cost: f64, max_attempts: u32) -> R<Value> {
+pub(super) async fn gql(shop: &str, token: &str, query: &str, cost: f64, max_attempts: u32) -> R<Value> {
     let url = shop_url(shop, &format!("/admin/api/{API_VERSION}/graphql.json"));
     let body = json!({ "query": query, "variables": {} }).to_string();
     let headers = [("content-type", "application/json".to_string()), ("x-shopify-access-token", token.to_string())];
@@ -256,7 +257,7 @@ async fn gql(shop: &str, token: &str, query: &str, cost: f64, max_attempts: u32)
 }
 
 /// `data.shop.name` as saved: a string or null (anything else is a TS type error).
-fn shop_name_of(data: &Value) -> R<Option<String>> {
+pub(super) fn shop_name_of(data: &Value) -> R<Option<String>> {
     let shop = data.get("shop").filter(|s| !s.is_null()).ok_or_else(internal)?;
     match shop.get("name") {
         Some(Value::String(s)) => Ok(Some(s.clone())),
@@ -396,7 +397,7 @@ fn state_mac(payload: &str, secret: &str) -> R<String> {
 }
 
 /// `signInstallState({ storeId, shop }, secret)`.
-fn sign_install_state(store: &str, shop: &str, secret: &str) -> R<String> {
+pub(super) fn sign_install_state(store: &str, shop: &str, secret: &str) -> R<String> {
     use aes_gcm::aead::rand_core::RngCore;
     let mut n = [0u8; 12];
     aes_gcm::aead::OsRng.fill_bytes(&mut n);
@@ -824,8 +825,7 @@ pub async fn import_remaining(ctx: &Ctx<'_>, i: In) -> R<V> {
 /// (the `heavy` ones before their budget is spent, so TS counts the call once).
 pub async fn kept_on_ts(path: &str) -> R<V> {
     let why = match path {
-        "shopifyImport.completeAppInstall" => "Shopify's hmac, the signed state and the one-time code exchange stay on TS",
-        "shopifyImport.claimAppInstall" => "the sealed install grant and its shop check stay on TS",
+        "shopifyImport.completeAppInstall" | "shopifyImport.claimAppInstall" => "RS_ADMIN_SHOPIFY_INSTALL is not 1 (procs/shopify_app_install.rs)",
         "shopifyImport.createCsvRun" => "the CSV upload to file storage stays on TS",
         "shopifyImport.preflight" => "the store's file storage provider (storeRegistries) stays on TS",
         "shopifyImport.status" => "Shopify's counts, cached per store, stay on TS",

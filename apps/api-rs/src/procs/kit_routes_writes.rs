@@ -1104,6 +1104,8 @@ pub async fn call(ctx: &Ctx<'_>, path: &str, i: In) -> Option<R<V>> {
         "shopifyImport.stop" => super::kit_writes_shopify_import::stop(ctx, i).await,
         "shopifyImport.retryRun" => super::kit_writes_shopify_import::retry_run(ctx, i).await,
         "shopifyImport.importRemaining" => super::kit_writes_shopify_import::import_remaining(ctx, i).await,
+        "shopifyImport.completeAppInstall" if super::shopify_app_install::on() => super::shopify_app_install::complete_app_install(ctx, i).await,
+        "shopifyImport.claimAppInstall" if super::shopify_app_install::on() => super::shopify_app_install::claim_app_install(ctx, i).await,
         "shopifyImport.completeAppInstall" | "shopifyImport.claimAppInstall" | "shopifyImport.createCsvRun" | "shopifyImport.importTraffic" | "shopifyImport.importSettings" | "shopifyImport.preflight" | "shopifyImport.status" | "shopifyImport.settingsPreview" => {
             super::kit_writes_shopify_import::kept_on_ts(path).await
         }

@@ -188,6 +188,7 @@ mod kit_writes_aftercare1;
 mod kit_writes_loyalty;
 mod domains_rs;
 mod kit_writes_shopify_import;
+pub(crate) mod shopify_app_install;
 // Ask AI (ai.assistant stream, read tools, proposals and approvals)
 pub mod askai;
 mod askai_kit;

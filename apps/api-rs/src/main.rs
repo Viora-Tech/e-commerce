@@ -528,6 +528,9 @@ async fn main() {
         .route("/api/github/webhook", axum::routing::any(next_routes::github::handle))
         .route("/.well-known/oauth-authorization-server", axum::routing::any(next_routes::mcp::authorization_server))
         .route("/.well-known/oauth-protected-resource/api/mcp/{store}", axum::routing::any(next_routes::mcp::protected_resource))
+        .route("/api/apps/shopify-import/launch", axum::routing::any(next_routes::shopify_install::launch))
+        .route("/api/apps/shopify-import/oauth/callback", axum::routing::any(next_routes::shopify_install::callback))
+        .route("/api/apps/shopify-import/oauth/claim", axum::routing::any(next_routes::shopify_install::claim))
         .route("/api/mcp/{store}/download", axum::routing::any(next_routes::mcp_download::handle))
         .route("/api/mcp/{store}", axum::routing::any(next_routes::mcp::handle).layer(axum::extract::DefaultBodyLimit::disable()))
         // Development sign-in code readback (404 unless DEV_LOGIN_OTP=1, never in production).
