@@ -24,7 +24,6 @@
 //! - `:balance`: a deposit pre-order with its balance owed (`BalanceDue`, a token and a form);
 //! - `:order-links`: Affiliates' "Share and earn" invite is on, or the GST invoices app says
 //!   `storefrontLink: false` (its signed downloads are drawn here otherwise);
-//! - `:tracking-more`: more than five courier scans (React's "Show all updates" toggle);
 //! - `:methods`: the checkout methods could not be read without a write or a call;
 //! - `:returns-policy`, `:date`, `:time-zone`, `:gst`, `:estimate`, `:branding`,
 //!   `:theme-colour`: a stored value Rust is unsure it reads as TS does.
@@ -453,12 +452,32 @@ fn tracking_html(o: &Json, tz: Tz) -> Result<String, &'static str> {
         None => String::new(),
     };
     let events = arr(t, "events");
-    if events.len() > 5 {
-        return Err("account-order:tracking-more");
-    }
     let body = if events.is_empty() {
         "<p class=\"text-[0.9375rem] text-ck-muted\">The courier has not reported any scans yet.</p>".to_string()
     } else {
+        // `TrackingEvents`: the latest five, then "Show all updates (N)" (the page script opens it).
+        let rows = event_rows(&events[..events.len().min(SHOWN_EVENTS)], tz)?;
+        let more = if events.len() > SHOWN_EVENTS {
+            format!(
+                "<button type=\"button\" aria-expanded=\"false\" aria-controls=\"tracking-events\" class=\"{ACCOUNT_LINK} -mb-2 self-start underline!\">Show all updates ({})</button>",
+                events.len()
+            )
+        } else {
+            String::new()
+        };
+        format!("<div class=\"flex flex-col gap-2\"><ol class=\"flex flex-col\" id=\"tracking-events\">{rows}</ol>{more}</div>")
+    };
+    Ok(format!(
+        "<div class=\"flex flex-col gap-4\"><div class=\"flex flex-wrap items-start justify-between gap-3\"><div class=\"flex min-w-0 flex-col gap-1\"><span class=\"text-[0.8125rem] break-all text-ck-muted slashed-zero\">Tracking number {}</span>{expected}</div>{link}</div>{body}</div>",
+        esc(s(t, "waybill").unwrap_or(""))
+    ))
+}
+
+/// How many scans `TrackingEvents` shows before "Show all updates".
+const SHOWN_EVENTS: usize = 5;
+
+/// `TrackingEvents`' rows for the scans shown (the rail stops at the last one shown).
+fn event_rows(events: &[Json], tz: Tz) -> Result<String, &'static str> {
         let mut rows = String::new();
         for (i, e) in events.iter().enumerate() {
             let at = match e.get("at") {
@@ -479,11 +498,25 @@ fn tracking_html(o: &Json, tz: Tz) -> Result<String, &'static str> {
                 esc(&format!("{}{place}", account_date_time(at, tz)))
             ));
         }
-        format!("<div class=\"flex flex-col gap-2\"><ol class=\"flex flex-col\" id=\"tracking-events\">{rows}</ol></div>")
-    };
-    Ok(format!(
-        "<div class=\"flex flex-col gap-4\"><div class=\"flex flex-wrap items-start justify-between gap-3\"><div class=\"flex min-w-0 flex-col gap-1\"><span class=\"text-[0.8125rem] break-all text-ck-muted slashed-zero\">Tracking number {}</span>{expected}</div>{link}</div>{body}</div>",
-        esc(s(t, "waybill").unwrap_or(""))
+        Ok(rows)
+}
+
+/// `TrackingEvents`' "Show all updates" / "Show less" (React state; no React on this page):
+/// swaps the list between the latest five and every scan. None when five or fewer.
+pub fn script(input: &Json) -> Option<String> {
+    let events = arr(&input["order"]["tracking"], "events");
+    if events.len() <= SHOWN_EVENTS {
+        return None;
+    }
+    let tz: Tz = s(input, "timeZone").unwrap_or("Asia/Kolkata").parse().ok()?;
+    let few = event_rows(&events[..SHOWN_EVENTS], tz).ok()?;
+    let all = event_rows(&events, tz).ok()?;
+    Some(format!(
+        "(function(){{var d=document,o=d.getElementById('tracking-events'),b=d.querySelector('[aria-controls=\"tracking-events\"]');if(!o||!b)return;var F={},A={},N={};\
+b.addEventListener('click',function(){{var open=b.getAttribute('aria-expanded')!=='true';o.innerHTML=open?A:F;b.setAttribute('aria-expanded',open?'true':'false');b.textContent=open?'Show less':N}})}})()",
+        super::addresses::js(&Json::from(few)),
+        super::addresses::js(&Json::from(all)),
+        super::addresses::js(&Json::from(format!("Show all updates ({})", events.len())))
     ))
 }
 
@@ -647,9 +680,6 @@ pub fn hand_back(input: &Json) -> Option<&'static str> {
     }
     if !arr(after, "requests").is_empty() {
         return Some("account-order:requests");
-    }
-    if arr(&o["tracking"], "events").len() > 5 {
-        return Some("account-order:tracking-more");
     }
     None
 }
@@ -1113,6 +1143,23 @@ mod tests {
     }
 
     #[test]
+    fn show_all_updates_script() {
+        let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
+        for c in &cases {
+            let js = script(c);
+            if c["name"] == "tracking-seven-scans" {
+                let js = js.expect("seven scans get the toggle");
+                assert!(js.contains("Show all updates (7)") && js.contains("Left New Delhi") && js.contains("Picked up"));
+                // The folded list is the page's own first five rows.
+                let few = event_rows(&arr(&c["order"]["tracking"], "events")[..SHOWN_EVENTS], "Asia/Kolkata".parse().unwrap()).unwrap();
+                assert!(c["html"].as_str().unwrap().contains(&few));
+            } else {
+                assert!(js.is_none(), "{}", c["name"]);
+            }
+        }
+    }
+
+    #[test]
     fn order_page_matches_react() {
         let cases: Vec<Json> = serde_json::from_str(CASES).unwrap();
         assert!(cases.len() >= 10);
@@ -1149,7 +1196,7 @@ mod tests {
         assert_eq!(with(&|c| c["returns"]["returns"] = json!([{"kind": "return"}])), None);
         assert_eq!(with(&|c| c["returns"]["returns"] = json!([{"kind": "rto"}])), None);
         let six: Vec<Json> = (0..6).map(|i| json!({"at": format!("2026-12-2{i}T00:00:00Z"), "status": "in_transit", "description": "x"})).collect();
-        assert_eq!(with(&|c| c["order"]["tracking"] = json!({"waybill": "W", "events": six.clone()})), Some("account-order:tracking-more"));
+        assert_eq!(with(&|c| c["order"]["tracking"] = json!({"waybill": "W", "events": six.clone()})), None);
         // A scan time JavaScript may read another way.
         let mut c = base.clone();
         c["order"]["tracking"] = json!({"waybill": "W", "events": [{"at": "24-12-2026 10:00", "description": "x"}]});

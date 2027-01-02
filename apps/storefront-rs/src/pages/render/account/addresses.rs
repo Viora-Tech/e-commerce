@@ -265,7 +265,7 @@ pub async fn load(tx: &Tx<'_>, shopper: Option<&CustomerData>, query: &str, stor
 }
 
 /// `JSON.stringify` safe inside a `<script>`.
-fn js(v: &Json) -> String {
+pub(crate) fn js(v: &Json) -> String {
     v.to_string().replace('<', "\\u003c").replace('>', "\\u003e").replace('&', "\\u0026").replace('\u{2028}', "\\u2028").replace('\u{2029}', "\\u2029")
 }
 

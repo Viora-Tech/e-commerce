@@ -475,6 +475,28 @@ cases.push(
   },
 )
 
+/** A long journey: seven scans, newest first ("Show all updates (7)" under the latest five). */
+const longJourney = [
+  { at: '2026-12-26T09:12:00.000Z', status: 'delivered', description: 'Delivered', location: 'Pune' },
+  { at: '2026-12-26T03:40:00.000Z', status: 'out_for_delivery', description: 'Out for delivery' },
+  { at: '2026-12-25T18:05:00.000Z', status: 'in_transit', description: 'Reached Pune hub', location: 'Pune Hub' },
+  { at: '2026-12-24T11:00:00.000Z', status: 'in_transit', description: 'Left Mumbai hub', location: 'Mumbai' },
+  { at: '2026-12-23T20:30:00.000Z', status: 'in_transit', description: 'Reached Mumbai hub' },
+  { at: '2026-12-23T08:15:00.000Z', status: 'in_transit', description: 'Left New Delhi', location: 'New Delhi' },
+  { at: '2026-12-22T06:30:00.000Z', status: 'picked_up', description: 'Picked up', location: 'New Delhi' },
+]
+cases.push({
+  ...cases[0]!,
+  name: 'tracking-seven-scans',
+  order: order({
+    shipment: 'delivered',
+    fulfillmentStatus: 'delivered',
+    tracking: { waybill: 'DL0099887766', provider: 'delhivery', trackingUrl: null, expectedDate: null, events: longJourney },
+  }),
+  returns: { policy: returnsOff, eligibility: { open: false, why: 'disabled', closesAt: null, daysLeft: null }, returns: [] },
+  aftercare: null,
+})
+
 const g = globalThis as { __acct?: Case; __links?: { label: string; url: string }[] }
 
 /** The tree with every async component awaited in its place (`AccountFrame`). */

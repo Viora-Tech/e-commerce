@@ -1515,6 +1515,10 @@ async fn render_in(
                 parts.head.push_str(&format!("<link rel=\"preload\" as=\"image\" href=\"{}\"/>", document::escape_html(&href)));
             }
         }
+        // The order page's "Show all updates" (`TrackingEvents` state).
+        if let (Some(parts), Some(js)) = (blocks_parts.as_mut(), account_order_view.as_ref().and_then(|(input, _)| account::order::script(input))) {
+            parts.scripts.push(js);
+        }
         // The Addresses page's client parts (`AddressBook` / `AddressForm` state).
         if let (Some(parts), Some((input, _))) = (blocks_parts.as_mut(), addresses_view.as_ref()) {
             parts.scripts.push(account::addresses::script(input));
