@@ -34,3 +34,6 @@ export const confirmDeletionAction = async () => undefined
 // The return request form's server actions (`lib/return-actions`): drawn, nothing uploads or posts.
 export const uploadReturnPhotoAction = async () => ({ ok: false, error: '' })
 export const submitReturnAction = async () => undefined
+// The exchange and warranty forms' server actions (`lib/aftercare-actions`): nothing posts.
+export const submitExchangeAction = async () => ({ error: '' })
+export const submitWarrantyAction = async () => ({ error: '' })

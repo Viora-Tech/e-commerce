@@ -101,6 +101,8 @@ impl AccountPage {
 pub enum Form {
     /// `/return`: `ReturnForm`.
     Return,
+    /// `/exchange`: `ExchangeForm`.
+    Exchange,
 }
 
 impl Form {
@@ -108,6 +110,7 @@ impl Form {
     fn of(seg: &str) -> Option<Form> {
         match seg {
             "return" => Some(Form::Return),
+            "exchange" => Some(Form::Exchange),
             _ => None,
         }
     }
@@ -281,6 +284,7 @@ mod tests {
         assert_eq!(kind_of("/account/orders/0012"), None);
         assert_eq!(kind_of("/account/orders/1234567890"), None);
         assert_eq!(kind_of("/account/orders/12/return"), Some(Kind::AccountForm(12, Form::Return)));
+        assert_eq!(kind_of("/account/orders/12/exchange"), Some(Kind::AccountForm(12, Form::Exchange)));
         assert_eq!(kind_of("/account/orders/12/return/"), None);
         assert_eq!(kind_of("/account/orders/012/return"), None);
         assert_eq!(kind_of("/account/orders/12/requests"), None);

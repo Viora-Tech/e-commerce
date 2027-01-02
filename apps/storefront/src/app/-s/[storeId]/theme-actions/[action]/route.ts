@@ -8,6 +8,7 @@ import {
   accountJsonAction,
 } from '@/lib/account-form-actions'
 import { leaveReviewAction } from '@/lib/account-review-actions'
+import { submitExchangeAction } from '@/lib/aftercare-actions'
 import { payBalanceAction } from '@/lib/balance-actions'
 import { openBuyNow } from '@/lib/buy-now'
 import { addLineAction, cartCountAction, setQuantityAction } from '@/lib/cart-actions'
@@ -30,7 +31,7 @@ import { addBreakAction, buyBreakNowAction } from '@/lib/quantity-break-actions'
 import { recommendationsResponse } from '@/lib/recommendations-route'
 import { reorderToCart } from '@/lib/reorder'
 import { submitReturnAction, uploadReturnPhotoAction } from '@/lib/return-actions'
-import { returnRequestInput } from '@/lib/return-request-body'
+import { exchangeRequestInput, returnRequestInput } from '@/lib/return-request-body'
 import { sameOriginForm } from '@/lib/same-origin-form'
 import { shopperAddressAction, shopperCancelAction } from '@/lib/self-service-actions'
 import { withEvlog } from '@/lib/request-log'
@@ -341,6 +342,26 @@ export const POST = withEvlog(async (req: Request, { params }: Params) => {
     try {
       const r = await submitReturnAction(input)
       return Response.json({ ok: false, error: r?.error ?? RETURN_GENERIC })
+    } catch (err) {
+      const to = redirectTarget(err)
+      if (!to) throw err
+      return Response.json({ ok: true, to })
+    }
+  }
+  // The exchange form (`submitExchangeAction`: the window, the units, the stock, the shopper's own
+  // address). Sent, it redirects to the request's page (`to`); the wanted size gone meanwhile
+  // comes back as `soldOut` with the variant's title, as React's form reads it.
+  if (action === 'exchange-request') {
+    if (!sameOriginForm(req)) return new Response('Forbidden', { status: 403 })
+    const input = exchangeRequestInput(await req.json().catch(() => null))
+    if (!input) return Response.json({ ok: false, error: RETURN_GENERIC })
+    try {
+      const r = await submitExchangeAction(input)
+      return Response.json(
+        r?.soldOut
+          ? { ok: false, error: r.error, soldOut: r.soldOut }
+          : { ok: false, error: r?.error || RETURN_GENERIC },
+      )
     } catch (err) {
       const to = redirectTarget(err)
       if (!to) throw err

@@ -1,17 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 /*
- * `POST /theme-actions/return-photo` and `/theme-actions/return-request`: the return request form
- * on an account page the Rust storefront draws (`render/account/return_form.js`). They call the
- * React form's own server actions (`uploadReturnPhotoAction`, `submitReturnAction`, faked here:
- * their rules have their own tests) with what the script posts, read by the real
- * `returnRequestInput`. Compared: what reaches the action and the JSON answer. Then the refusals the
+ * `POST /theme-actions/return-photo`, `/theme-actions/return-request` and
+ * `/theme-actions/exchange-request`: the return and exchange forms on account pages the Rust
+ * storefront draws (`render/account/return_form.js`, `exchange_form.js`). They call the React
+ * forms' own server actions (`uploadReturnPhotoAction`, `submitReturnAction`,
+ * `submitExchangeAction`, faked here: their rules have their own tests) with what the scripts
+ * post, read by the real `returnRequestInput` / `exchangeRequestInput`. Compared: what reaches the action and the JSON answer. Then the refusals the
  * route adds: another site, no Origin, a body of the wrong shape.
  */
 
 const STORE = '0b6c2f4e-7d1a-4c3b-9e8f-1a2b3c4d5e6f'
 const HOST = 'shop.example.in'
 const LINE = '01a2a000-0000-7000-8000-000000000002'
+const VARIANT = '01a2a000-0000-7000-8000-00000000000a'
+const ADDRESS = '01a2a000-0000-7000-8000-00000000000b'
 
 class Redirected extends Error {
   readonly digest: string
@@ -26,9 +29,10 @@ const state = {
     | { ok: true; url: string }
     | { ok: false; error: string },
   submit: null as { error: string } | null,
+  exchange: null as { error: string; soldOut?: string } | null,
   signedOut: false,
 }
-const log = { uploads: [] as (File | null)[], submits: [] as unknown[] }
+const log = { uploads: [] as (File | null)[], submits: [] as unknown[], exchanges: [] as unknown[] }
 
 vi.mock('@/lib/return-actions', () => ({
   uploadReturnPhotoAction: async (form: FormData) => {
@@ -42,6 +46,14 @@ vi.mock('@/lib/return-actions', () => ({
     log.submits.push(input)
     if (state.submit) return state.submit
     throw new Redirected(`/account/orders/${input.orderNumber}?return=sent`)
+  },
+}))
+vi.mock('@/lib/aftercare-actions', () => ({
+  submitExchangeAction: async (input: { orderNumber: number }) => {
+    if (state.signedOut) throw new Redirected('/account/login')
+    log.exchanges.push(input)
+    if (state.exchange) return state.exchange
+    throw new Redirected(`/account/orders/${input.orderNumber}/requests/14?sent=1`)
   },
 }))
 vi.mock('next/headers', () => ({ headers: async () => new Headers({ 'x-store-id': STORE }) }))
@@ -123,9 +135,11 @@ const request = (over: Record<string, unknown> = {}) =>
 beforeEach(() => {
   state.upload = { ok: true, url: 'https://cdn.shop.in/r/1.jpg' }
   state.submit = null
+  state.exchange = null
   state.signedOut = false
   log.uploads = []
   log.submits = []
+  log.exchanges = []
 })
 
 describe('POST /theme-actions/return-request', () => {
@@ -206,5 +220,79 @@ describe('POST /theme-actions/return-photo', () => {
       to: '/account/login',
     })
     expect(log.uploads).toEqual([])
+  })
+})
+
+const exchange = (over: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    orderNumber: 2441,
+    orderLineId: LINE,
+    quantity: 2,
+    variantId: VARIANT,
+    wantedPickup: 'customer',
+    addressId: ADDRESS,
+    ...over,
+  })
+
+describe('POST /theme-actions/exchange-request', () => {
+  it("hands submitExchangeAction the swap and answers the request's page", async () => {
+    const r = await post('exchange-request', exchange({ note: 'ignored' }))
+    expect(r).toEqual({ status: 200, json: { ok: true, to: '/account/orders/2441/requests/14?sent=1' } })
+    // No note: the account form has none.
+    expect(log.exchanges).toEqual([
+      {
+        orderNumber: 2441,
+        orderLineId: LINE,
+        quantity: 2,
+        variantId: VARIANT,
+        wantedPickup: 'customer',
+        addressId: ADDRESS,
+      },
+    ])
+    await post('exchange-request', exchange({ addressId: null, wantedPickup: 'courier' }))
+    expect(log.exchanges[1]).toMatchObject({ addressId: null, wantedPickup: 'courier' })
+  })
+
+  it('answers a refusal, and a size that sold out meanwhile with its title', async () => {
+    state.exchange = { error: 'The time to exchange this order has passed.' }
+    expect((await post('exchange-request', exchange())).json).toEqual({
+      ok: false,
+      error: 'The time to exchange this order has passed.',
+    })
+    state.exchange = { error: 'L / Black just sold out. Choose another size.', soldOut: 'L / Black' }
+    expect((await post('exchange-request', exchange())).json).toEqual({
+      ok: false,
+      error: 'L / Black just sold out. Choose another size.',
+      soldOut: 'L / Black',
+    })
+  })
+
+  it('sends a signed-out shopper to sign in, and refuses another site', async () => {
+    state.signedOut = true
+    expect((await post('exchange-request', exchange())).json).toEqual({ ok: true, to: '/account/login' })
+    state.signedOut = false
+    expect((await post('exchange-request', exchange(), { origin: 'https://evil.example' })).status).toBe(403)
+    expect((await post('exchange-request', exchange(), {})).status).toBe(403)
+    expect(log.exchanges).toEqual([])
+  })
+
+  it('refuses a body of the wrong shape, without calling the action', async () => {
+    const bad = [
+      'not json',
+      exchange({ orderNumber: 2441.5 }),
+      exchange({ orderLineId: 'l1; drop' }),
+      exchange({ variantId: 7 }),
+      exchange({ quantity: 0 }),
+      exchange({ wantedPickup: 'drone' }),
+      exchange({ addressId: 'x y' }),
+      exchange({ addressId: 5 }),
+    ]
+    for (const body of bad) {
+      expect((await post('exchange-request', body)).json).toEqual({
+        ok: false,
+        error: 'Something went wrong. Please try again.',
+      })
+    }
+    expect(log.exchanges).toEqual([])
   })
 })

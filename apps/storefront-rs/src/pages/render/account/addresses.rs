@@ -83,7 +83,7 @@ fn s<'a>(v: &'a Json, k: &str) -> Option<&'a str> {
     v.get(k).and_then(Json::as_str)
 }
 
-fn state_name(code: &str) -> &str {
+pub(crate) fn state_name(code: &str) -> &str {
     STATES.iter().find(|(c, _)| *c == code).map_or(code, |(_, n)| n)
 }
 

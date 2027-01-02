@@ -53,6 +53,7 @@ sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_points.tsx" > "$di
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_profile.tsx" > "$dir/gen-account-profile.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_privacy.tsx" > "$dir/gen-account-privacy.tsx"
 sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_return.tsx" > "$dir/gen-account-return.tsx"
+sed 's#../../../storefront/src/#./sf/#' "$here/../gen_account_exchange.tsx" > "$dir/gen-account-exchange.tsx"
 # The return form's upload limit (`RETURN_PHOTO_MAX_BYTES`), alone.
 grep '^export const RETURN_PHOTO_MAX_BYTES' "$repo/packages/storage/src/keys.ts" > "$dir/stubs/storage-keys.ts"
 # The address book opens with the case's form open (`editing`), as a click would leave it.
@@ -118,6 +119,7 @@ cat > "$dir/tsconfig.json" <<JSON
       "@/lib/privacy-actions": ["./stubs/never.tsx"],
       "@simplewebauthn/browser": ["./stubs/never.tsx"],
       "@/lib/return-actions": ["./stubs/never.tsx"],
+      "@/lib/aftercare-actions": ["./stubs/never.tsx"],
       "@commerce/storage/keys": ["./stubs/storage-keys.ts"],
       "@commerce/ui/shadcn/checkbox": ["$nm/@commerce/ui/src/components/shadcn/checkbox.tsx"],
       "@/*": ["./sf/*"]

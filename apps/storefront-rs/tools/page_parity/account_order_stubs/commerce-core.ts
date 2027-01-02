@@ -61,3 +61,9 @@ export const customerDataRequests = async () =>
   }))
 // The return form's reason codes: the real `customReasonCode`.
 export { customReasonCode } from '../core/reasons'
+// The exchange form: the case's `exchangeState` and `exchangesUsed`.
+export const exchangeState = async () => {
+  const x = (globalThis as unknown as { __acct: { exchange: { closesAt: string | null } } }).__acct.exchange
+  return { ...x, closesAt: date(x.closesAt) }
+}
+export const exchangesUsed = async () => (globalThis as unknown as { __acct: { used: number } }).__acct.used

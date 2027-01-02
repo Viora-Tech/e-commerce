@@ -31,6 +31,8 @@ pub struct Policy {
     pub exchanges: bool,
     /// `exchange.windowDays`: days after delivery a shopper can ask for a swap.
     pub exchange_window_days: i64,
+    /// The rest of `exchange`: the free ones, the fee, when the new item goes and how long it is kept.
+    pub exchange_rules: ExchangeRules,
     pub warranty: Warranty,
     pub self_cancel: bool,
     pub self_address: bool,
@@ -38,6 +40,23 @@ pub struct Policy {
     pub reasons: Vec<String>,
     /// `customReasons`: the store's own words, trimmed, each once.
     pub custom_reasons: Vec<String>,
+}
+
+/// `ExchangeRules` past `windowDays`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExchangeRules {
+    pub free_per_order: i64,
+    pub fee_paise: i64,
+    /// `arrives`, `picked_up` or `straight_away`.
+    pub send_when: &'static str,
+    pub hold_days: i64,
+}
+
+impl ExchangeRules {
+    /// `exchangeFeePaise`: what the next exchange costs after `used` earlier ones.
+    pub fn fee_after(&self, used: i64) -> i64 {
+        if used < self.free_per_order { 0 } else { self.fee_paise }
+    }
 }
 
 /// `WarrantyRules` as the order page reads them.
@@ -54,6 +73,7 @@ pub const DEFAULT_POLICY: Policy = Policy {
     window_days: 7,
     exchanges: false,
     exchange_window_days: 7,
+    exchange_rules: ExchangeRules { free_per_order: 1, fee_paise: 9900, send_when: "arrives", hold_days: 7 },
     warranty: Warranty { enabled: false, length: 12, unit: String::new(), ask_serial: true },
     self_cancel: false,
     self_address: false,
@@ -209,6 +229,20 @@ pub fn parse_policy(raw: Option<&Json>) -> Result<Policy, Unsure> {
         window_days: o.get("windowDays").and_then(Json::as_f64).map_or(7, |n| n as i64),
         exchanges: b(o.get("exchanges"), false),
         exchange_window_days: o.get("exchange").and_then(|x| x.get("windowDays")).and_then(Json::as_f64).map_or(7, |n| n as i64),
+        exchange_rules: {
+            let x = o.get("exchange");
+            let int = |k: &str, d: i64| x.and_then(|x| x.get(k)).and_then(Json::as_f64).map_or(d, |n| n as i64);
+            ExchangeRules {
+                free_per_order: int("freePerOrder", 1),
+                fee_paise: int("feePaise", 9900),
+                send_when: match x.and_then(|x| x.get("sendWhen")).and_then(Json::as_str) {
+                    Some("picked_up") => "picked_up",
+                    Some("straight_away") => "straight_away",
+                    _ => "arrives",
+                },
+                hold_days: int("holdDays", 7),
+            }
+        },
         warranty: Warranty {
             enabled: b(w.and_then(|w| w.get("enabled")), false),
             length: w.and_then(|w| w.get("length")).and_then(Json::as_f64).map_or(12, |n| n as i64),
@@ -453,7 +487,7 @@ pub fn term_for(w: &Warranty, rules: &[Rule], product: Uuid, brand: Option<&str>
 }
 
 /// `firstOrderOf`: the order this one replaced, back to the first (at most 10 steps).
-async fn first_order_of(tx: &Tx<'_>, order: Uuid) -> Result<Uuid, AnyErr> {
+pub(crate) async fn first_order_of(tx: &Tx<'_>, order: Uuid) -> Result<Uuid, AnyErr> {
     let mut seen = vec![order];
     let mut at = order;
     for _ in 0..10 {
@@ -547,7 +581,7 @@ pub struct Exchange {
 
 /// `returnEligibility`'s per-line `returnable`: units sent and not already in a live request
 /// (gift cards never go back).
-fn returnable(l: &Line, returning: &HashMap<Uuid, i64>) -> i64 {
+pub(crate) fn returnable(l: &Line, returning: &HashMap<Uuid, i64>) -> i64 {
     if l.gift_card {
         return 0;
     }

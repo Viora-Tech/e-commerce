@@ -3,21 +3,24 @@
 //!
 //! - `/account/orders/<n>/return`: `AccountReturnPage` (`ReturnForm`), on
 //!   `testdata/account_return_cases.json` (`tools/page_parity/gen_account_return.tsx`).
+//! - `/account/orders/<n>/exchange`: `AccountExchangePage` (`ExchangeForm`, `SwapPicker`,
+//!   `SendBackFields`), on `testdata/account_exchange_cases.json` (`gen_account_exchange.tsx`).
 //!
 //! Each page is drawn from one JSON input in the shape of its parity case (what the React page
 //! reads); `load_*` reads it from the database for the `wc_customer` session's shopper, as
 //! `getCustomerOrder` filters (number, this customer, not a draft).
 //!
-//! The client parts are vanilla scripts (`return_form.js`): React's state without React. Their
-//! posts go to JSON theme actions that call the same server actions for the session's shopper:
-//! photos to `/theme-actions/return-photo` (`uploadReturnPhotoAction`), the request to
-//! `/theme-actions/return-request` (`submitReturnAction`, which checks every rule again).
+//! The client parts are vanilla scripts (`return_form.js`, `exchange_form.js`): React's state
+//! without React. Their posts go to JSON theme actions that call the same server actions for the
+//! session's shopper: photos to `/theme-actions/return-photo` (`uploadReturnPhotoAction`), the
+//! return to `/theme-actions/return-request` (`submitReturnAction`, which checks every rule
+//! again), the exchange to `/theme-actions/exchange-request` (`submitExchangeAction`).
 //!
-//! Hands back (`x-plain-skip-reason`): `account-return:signed-out` (Next sends the shopper to sign
-//! in), `:not-found` (another shopper's order, a draft, an unknown number: Next's 404), `:closed`
-//! (the return window is not open: Next redirects to the order), and the stored values Rust is
-//! unsure it reads as TS does (`:returns-policy`, `:date`, `:time-zone`, `:branding`,
-//! `:theme-colour`).
+//! Hands back (`x-plain-skip-reason`, `account-return:*` / `account-exchange:*`): `:signed-out`
+//! (Next sends the shopper to sign in), `:not-found` (another shopper's order, a draft, an
+//! unknown number: Next's 404), `:closed` (the window is not open: Next redirects to the order),
+//! and the stored values Rust is unsure it reads as TS does (`:returns-policy`, `:date`,
+//! `:time-zone`, `:branding`, `:theme-colour`).
 //!
 //! The ids React's `useId` gives the form's choices (`_R_…_`) come from the element tree: `TreeId`
 //! is React's tree context (`pushTreeContext` / `getTreeId`), started from the form's left column.
@@ -196,11 +199,12 @@ fn tick_row(at: &TreeId, name: &str, label: &str, hint: Option<&str>, picture: &
     format!("<label for=\"{id}\" class=\"{CHOICE} {align}\">{tick}{picture}{}</label>", words_html(label, hint))
 }
 
-/// `ChoiceRow` with a dot (not picked), at tree context `at`.
-fn radio_row(at: &TreeId, name: &str, label: &str, hint: Option<&str>, picture: &str) -> String {
+/// `ChoiceRow` with a dot, at tree context `at`.
+fn radio_row(at: &TreeId, name: &str, label: &str, hint: Option<&str>, picture: &str, checked: bool) -> String {
     let id = at.use_id();
     let align = if picture.is_empty() { "items-start py-1.5" } else { "items-center" };
-    format!("<label for=\"{id}\" class=\"{CHOICE} {align}\"><input id=\"{id}\" type=\"radio\" class=\"{RADIO}\" name=\"{name}\"/>{picture}{}</label>", words_html(label, hint))
+    let on = if checked { " checked=\"\"" } else { "" };
+    format!("<label for=\"{id}\" class=\"{CHOICE} {align}\"><input id=\"{id}\" type=\"radio\" class=\"{RADIO}\" name=\"{name}\"{on}/>{picture}{}</label>", words_html(label, hint))
 }
 
 /// The form inside `MainAccount`.
@@ -316,7 +320,7 @@ pub fn return_html(input: &Json, style: &str) -> Result<String, &'static str> {
     let items = section_html("return-items", "What do you want to return?", true, &format!("<ul class=\"flex flex-col divide-y divide-ck-line\">{rows}</ul>"));
 
     let reasons_at = RETURN_LEFT.push(3, 1).push(4, 2).push(4, 0);
-    let radios: String = reasons.iter().enumerate().map(|(i, code)| radio_row(&reasons_at.push(reasons.len(), i), "reason", reason_label(code), None, "")).collect();
+    let radios: String = reasons.iter().enumerate().map(|(i, code)| radio_row(&reasons_at.push(reasons.len(), i), "reason", reason_label(code), None, "", false)).collect();
     let note = format!(
         "<label class=\"flex flex-col gap-2\" for=\"return-note\"><span class=\"{}\">Tell us what happened (required)</span><textarea id=\"return-note\" class=\"{} min-h-24 py-3\" rows=\"4\" maxLength=\"1000\" required=\"\" aria-required=\"true\" placeholder=\"For example: the corner was torn when it arrived.\"></textarea></label>",
         super::addresses::CK_LABEL,
@@ -378,6 +382,381 @@ pub fn return_script(input: &Json) -> String {
     include_str!("return_form.js").replacen("__DATA__", &super::addresses::js(&data), 1)
 }
 
+// ---- Exchange (`ExchangeForm`, `SwapPicker`, `SendBackFields`) ----
+
+/// The form's tree context (root to the `<form>`): its eleven children each push from here.
+const EXCHANGE_FORM: TreeId = TreeId::at(6);
+
+/// `formatPaise`: rupees as the shop shows them (`formatMoney(paise, 'INR')`).
+fn rupees(paise: i64) -> String {
+    super::super::main_product::html::store_money(paise, None)
+}
+
+/// `Intl.ListFormat('en-IN')` as a conjunction: "A", "A and B", "A, B and C".
+fn and_list(items: &[&str]) -> String {
+    match items {
+        [] => String::new(),
+        [one] => one.to_string(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+/// `aftercareContent.exchange.later[sendWhen]`.
+fn later(send_when: &str) -> &'static str {
+    match send_when {
+        "picked_up" => "We send your new item once the courier has picked up the old one.",
+        "straight_away" => "We send your new item as soon as the shop approves.",
+        _ => "We send your new item after the old one reaches us.",
+    }
+}
+
+/// `SwapVariant.values` of a variant.
+fn values_of(v: &Json) -> Vec<&str> {
+    arr(v, "values").iter().map(|x| x.as_str().unwrap_or("")).collect()
+}
+
+/// `pickedVariant`: the variant made of the picked values.
+fn picked_variant<'a>(variants: &'a [Json], picked: &[&str]) -> Option<&'a Json> {
+    variants.iter().find(|v| values_of(v).iter().enumerate().all(|(i, x)| picked.get(i) == Some(x)))
+}
+
+/// `canSwapTo` with nothing gone yet: exists, in stock, not the one the customer has.
+fn can_swap_to(v: Option<&Json>) -> bool {
+    v.is_some_and(|v| v["current"] != true && v["soldOut"] != true)
+}
+
+/// `swapButtons`: (value, picked, current, gone) for option `index`.
+fn swap_buttons<'a>(variants: &'a [Json], picked: &[&str], index: usize) -> Vec<(&'a str, bool, bool, bool)> {
+    let mut values: Vec<&str> = vec![];
+    for v in variants {
+        let x = arr(v, "values").get(index).and_then(Json::as_str).unwrap_or("");
+        if !x.is_empty() && !values.contains(&x) {
+            values.push(x);
+        }
+    }
+    values
+        .into_iter()
+        .map(|value| {
+            let want: Vec<&str> = picked.iter().enumerate().map(|(i, p)| if i == index { value } else { *p }).collect();
+            let v = picked_variant(variants, &want);
+            let current = v.is_some_and(|v| v["current"] == true);
+            (value, picked.get(index) == Some(&value) && !current, current, !current && !can_swap_to(v))
+        })
+        .collect()
+}
+
+/// The values of the variant the customer has (`currentValues`).
+fn current_values(line: &Json) -> Vec<&str> {
+    arr(line, "variants").iter().find(|v| v["current"] == true).map(values_of).unwrap_or_default()
+}
+
+/// `ExchangeLine`s: each swappable line with its price and product page.
+fn exchange_lines(input: &Json) -> Vec<Json> {
+    let own = arr(&input["order"], "lines");
+    arr(&input["exchange"], "lines")
+        .iter()
+        .map(|l| {
+            let o = own.iter().find(|x| x["id"] == l["lineId"]);
+            json!({
+                "lineId": l["lineId"],
+                "title": s(l, "title").unwrap_or(""),
+                "variantTitle": s(l, "variantTitle").filter(|v| !v.is_empty() && *v != "Default"),
+                "imageUrl": l["imageUrl"],
+                "pricePaise": o.map_or(0, |o| n(o, "unitPricePaise")),
+                "returnable": n(l, "returnable"),
+                "productHref": o.and_then(|o| s(o, "productHandle")).filter(|h| !h.is_empty()).map(|h| format!("/products/{h}")),
+                "options": l["options"],
+                "variants": l["variants"],
+            })
+        })
+        .collect()
+}
+
+/// A line's quiet line: its size and price.
+fn line_hint(l: &Json) -> String {
+    let price = rupees(n(l, "pricePaise"));
+    match s(l, "variantTitle") {
+        Some(v) => format!("{v} · {price}"),
+        None => price,
+    }
+}
+
+/// `oneLine`: an address on one line.
+fn one_line(a: &Json) -> String {
+    let place = format!("{}, {} {}", s(a, "city").unwrap_or(""), super::addresses::state_name(s(a, "stateCode").unwrap_or("")), s(a, "pincode").unwrap_or(""));
+    [s(a, "line1"), s(a, "line2"), Some(place.as_str())].into_iter().flatten().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ")
+}
+
+/// The parts of the `<address>` block: name, street, city, state, PIN, phone.
+fn address_lines(a: &Json) -> Json {
+    let street = [s(a, "line1"), s(a, "line2")].into_iter().flatten().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ");
+    json!([
+        s(a, "name").unwrap_or(""),
+        street,
+        s(a, "city").unwrap_or(""),
+        super::addresses::state_name(s(a, "stateCode").unwrap_or("")),
+        s(a, "pincode").unwrap_or(""),
+        s(a, "phone").unwrap_or(""),
+    ])
+}
+
+const SWAP_BUTTON: &str = "flex min-h-11 min-w-14 items-center justify-center rounded-ck! border! px-3 text-[0.9375rem]! outline-none touch-manipulation transition-colors duration-150 focus-visible:[box-shadow:0_0_0_3px_var(--ck-ring)] motion-reduce:transition-none";
+const SWAP_PICKED: &str = "border-ck-ink! bg-ck-bg! font-medium! text-ck-ink! [box-shadow:inset_0_0_0_1px_var(--ck-ink)]";
+const SWAP_IDLE: &str = "border-ck-line! bg-ck-soft! text-ck-ink!";
+
+/// `SwapPicker` for a line with `picked`.
+fn swap_html(line: &Json, picked: &[&str]) -> String {
+    let options: Vec<&str> = arr(line, "options").iter().map(|o| o.as_str().unwrap_or("")).collect();
+    let variants = arr(line, "variants");
+    let groups: Vec<&str> = if options.is_empty() { vec![""] } else { options.clone() };
+    let size = options.iter().any(|o| o.to_lowercase().contains("size"));
+    let mut h = format!(
+        "<section class=\"{}\" aria-labelledby=\"swap-title\"><h2 id=\"swap-title\" class=\"{HEADING} {CARD_TITLE}\">{}</h2>",
+        account_card(),
+        if size { "Choose your new size" } else { "Choose what you want instead" }
+    );
+    for (index, name) in groups.iter().enumerate() {
+        let buttons = swap_buttons(variants, picked, index);
+        let mut row = String::new();
+        for (value, on, current, gone) in &buttons {
+            let off = *current || *gone;
+            let dead = off && !variants.iter().any(|v| arr(v, "values").get(index).and_then(Json::as_str) == Some(value) && v["soldOut"] != true && v["current"] != true);
+            row.push_str(&format!(
+                "<button type=\"button\" aria-pressed=\"{on}\"{} class=\"{SWAP_BUTTON} {} {} {}\">{}{}</button>",
+                if dead { " disabled=\"\"" } else { "" },
+                if value.encode_utf16().count() > 5 { "col-span-2" } else { "" },
+                if *on { SWAP_PICKED } else { SWAP_IDLE },
+                if off { "text-ck-muted! line-through" } else { "" },
+                esc(value),
+                if *gone { "<span class=\"sr-only\"> (<!-- -->sold out<!-- -->)</span>" } else { "" }
+            ));
+        }
+        let have = buttons.iter().find(|b| b.2).map(|b| b.0);
+        let out: Vec<&str> = buttons.iter().filter(|b| b.3).map(|b| b.0).collect();
+        let words: Vec<String> = [
+            have.map(|v| format!("You have {v}.")),
+            (!out.is_empty()).then(|| format!("{} {} sold out.", and_list(&out), if out.len() == 1 { "is" } else { "are" })),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        h.push_str(&format!(
+            "<fieldset class=\"flex flex-col gap-2\"><legend class=\"{} mb-2! {}\">{}</legend><div class=\"grid grid-cols-[repeat(auto-fill,minmax(3.75rem,1fr))] gap-2\">{row}</div>{}</fieldset>",
+            super::addresses::CK_LABEL,
+            if groups.len() == 1 { "sr-only" } else { "" },
+            esc(if name.is_empty() { "Choose what you want instead" } else { name }),
+            if words.is_empty() { String::new() } else { format!("<p class=\"text-[0.8125rem] text-ck-muted\">{}</p>", esc(&words.join(" "))) }
+        ));
+    }
+    if let Some(href) = s(line, "productHref") {
+        h.push_str(&format!("<a class=\"{ACCOUNT_LINK} self-start underline!\" href=\"{}\">See sizes on the product page</a>", esc(href)));
+    }
+    h.push_str("</section>");
+    h
+}
+
+/// `CheckoutSelect` "How many?" for a line with more than one unit left, 1 picked.
+fn quantity_html(returnable: i64) -> String {
+    let opts: String = (1..=returnable).map(|k| format!("<option value=\"{k}\"{}>{k}</option>", if k == 1 { " selected=\"\"" } else { "" })).collect();
+    format!(
+        "<div class=\"relative flex min-w-0 flex-col gap-2\"><span id=\"exchange-quantity-label\" class=\"{}\">How many?</span><select aria-hidden=\"true\" tabindex=\"-1\" name=\"exchange-quantity\" class=\"sr-only\">{opts}</select><button id=\"exchange-quantity\" type=\"button\" aria-haspopup=\"listbox\" aria-expanded=\"false\" aria-labelledby=\"exchange-quantity-label exchange-quantity\" class=\"{} flex cursor-pointer items-center gap-2 text-left\"><span class=\"min-w-0 flex-1 truncate\">1</span>{}</button></div>",
+        super::addresses::CK_LABEL,
+        super::addresses::CK_INPUT,
+        icon("chevron", "size-4 shrink-0 text-ck-muted")
+    )
+}
+
+/// A `ChoiceRow` card: an sr-only legend, its title and the rows.
+fn choice_card(title: &str, body: &str) -> String {
+    format!(
+        "<fieldset class=\"{}\"><legend class=\"sr-only\">{t}</legend><p class=\"{HEADING} {CARD_TITLE}\" aria-hidden=\"true\">{t}</p>{body}</fieldset>",
+        account_card(),
+        t = esc(title)
+    )
+}
+
+/// The page's intro: until when, and what this exchange costs.
+fn exchange_intro(until: &str, fee: i64, used: i64) -> String {
+    if fee > 0 || used == 0 {
+        let cost = if fee > 0 { format!("This exchange costs {}.", rupees(fee)) } else { "Your first exchange is free.".to_string() };
+        format!("You can ask until {until}. {cost}")
+    } else {
+        format!("You can ask until {until}. This exchange is free.")
+    }
+}
+
+/// The exchange form inside the layout's `<main>`.
+pub fn exchange_html(input: &Json, style: &str) -> Result<String, &'static str> {
+    let tz: Tz = s(input, "timeZone").unwrap_or("Asia/Kolkata").parse().map_err(|_| "account-exchange:time-zone")?;
+    let number = n(&input["order"], "number");
+    let x = &input["exchange"];
+    let until = match &x["closesAt"] {
+        Json::Null => String::new(),
+        v => account_date(instant(v).ok_or("account-exchange:date")?, tz),
+    };
+    let fee = n(x, "feePaise");
+    let lines = exchange_lines(input);
+    let Some(line) = lines.first() else { return Err("account-exchange:closed") };
+    let picked = current_values(line);
+    let rules = &input["returns"]["policy"]["exchange"];
+    let return_open = input["returns"]["eligibility"]["open"] == true;
+    let at = |i: usize| EXCHANGE_FORM.push(11, i);
+
+    // What you send back: a choice of item, or the one item; then how many.
+    let items = if lines.len() > 1 {
+        let base = at(2).push(4, 2);
+        lines
+            .iter()
+            .enumerate()
+            .map(|(i, l)| radio_row(&base.push(lines.len(), i), "item", s(l, "title").unwrap_or(""), Some(&line_hint(l)), &picture_html(s(l, "imageUrl")), i == 0))
+            .collect::<String>()
+    } else {
+        format!(
+            "<div class=\"flex items-center gap-3\">{}<div class=\"flex min-w-0 flex-col gap-0.5\"><span class=\"text-[0.9375rem]\">{}</span><span class=\"text-[0.8125rem] text-ck-muted\">{}</span></div></div>",
+            picture_html(s(line, "imageUrl")),
+            esc(s(line, "title").unwrap_or("")),
+            esc(&line_hint(line))
+        )
+    };
+    let quantity = if n(line, "returnable") > 1 { quantity_html(n(line, "returnable")) } else { String::new() };
+    let send_back = choice_card("What you send back", &format!("{items}{quantity}"));
+
+    let outcome = if return_open {
+        let base = at(3).push(3, 2);
+        choice_card(
+            "What would you like?",
+            &format!(
+                "<div class=\"flex flex-col gap-2\">{}{}</div>",
+                radio_row(&base.push(2, 0), "outcome", "Another size or colour", Some("Same item, same price"), "", true),
+                radio_row(&base.push(2, 1), "outcome", "My money back", Some("Ask for a return instead"), "", false)
+            ),
+        )
+    } else {
+        String::new()
+    };
+
+    // Where: the order's address, else the saved ones to pick from.
+    let original = &input["order"]["address"];
+    let place = if original.is_object() {
+        format!(
+            "<address class=\"text-[0.9375rem] leading-relaxed text-ck-muted not-italic\">{}<br/>{}<br/>{}<!-- -->, <!-- -->{}<!-- --> <!-- -->{}<br/>{}</address><button type=\"button\" class=\"{ACCOUNT_LINK} -my-2 self-start underline!\">Change address</button>",
+            esc(s(original, "name").unwrap_or("")),
+            esc(&[s(original, "line1"), s(original, "line2")].into_iter().flatten().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(", ")),
+            esc(s(original, "city").unwrap_or("")),
+            esc(super::addresses::state_name(s(original, "stateCode").unwrap_or(""))),
+            esc(s(original, "pincode").unwrap_or("")),
+            esc(s(original, "phone").unwrap_or(""))
+        )
+    } else {
+        let base = at(5).push(2, 0).push(2, 1).push(3, 1);
+        let saved = arr(input, "addresses");
+        let rows: String = saved.iter().enumerate().map(|(i, a)| radio_row(&base.push(saved.len(), i), "address", s(a, "name").unwrap_or(""), Some(&one_line(a)), "", false)).collect();
+        format!("<div class=\"flex flex-col gap-2\">{rows}<a class=\"{ACCOUNT_LINK} self-start underline!\" href=\"/account/addresses\">Add an address to your account</a></div>")
+    };
+    let address = format!(
+        "<section class=\"{}\" aria-labelledby=\"send-back-address\"><h2 id=\"send-back-address\" class=\"{HEADING} {CARD_TITLE}\">Pick up and deliver here</h2>{place}</section>",
+        account_card()
+    );
+    let pick = at(5).push(2, 1).push(3, 2);
+    let pickup = choice_card(
+        "How will you send it back?",
+        &format!(
+            "<div class=\"flex flex-col gap-2\">{}{}</div>",
+            radio_row(&pick.push(2, 0), "pickup", "A courier picks it up", Some("From the address above. Keep it packed with the tags on."), "", true),
+            radio_row(&pick.push(2, 1), "pickup", "I will send it myself", Some("We will email you the address."), "", false)
+        ),
+    );
+
+    let money: String = [("Price difference", rupees(0)), ("Exchange fee", if fee > 0 { rupees(fee) } else { "Free".to_string() })]
+        .iter()
+        .map(|(k, v)| format!("<div class=\"flex justify-between gap-3 text-ck-muted\"><dt>{k}</dt><dd class=\"text-ck-ink tabular-nums\">{v}</dd></div>"))
+        .collect();
+    let pay = format!(
+        "<section class=\"{}\" aria-labelledby=\"exchange-pay\"><h2 id=\"exchange-pay\" class=\"{HEADING} {CARD_TITLE}\">What you pay</h2><dl class=\"flex flex-col gap-2.5 text-[0.9375rem]\">{money}<div class=\"flex justify-between gap-3 border-t border-ck-line pt-3 font-medium\"><dt>Total</dt><dd class=\"tabular-nums\">{}</dd></div></dl>{}</section>",
+        account_card(),
+        rupees(fee),
+        if fee > 0 { "<p class=\"text-[0.8125rem] text-ck-muted\">You do not pay now. The shop tells you how to pay the fee.</p>" } else { "" }
+    );
+
+    // Nothing is picked yet but what the customer has, so the button waits for a size. (A line
+    // without the customer's own variant still picks nothing: `pickedVariant` finds none.)
+    let variants = arr(line, "variants");
+    let wanted = picked_variant(variants, &picked);
+    let ready = can_swap_to(wanted);
+    let kept = match wanted.filter(|_| ready) {
+        Some(v) => {
+            let days = n(rules, "holdDays");
+            format!(" Once the shop approves, {} is kept for you for {days} {}.", s(v, "title").unwrap_or(""), if days == 1 { "day" } else { "days" })
+        }
+        None => String::new(),
+    };
+    let after = format!("<p class=\"text-[0.9375rem] text-ck-muted\">{}{}</p>", later(s(rules, "sendWhen").unwrap_or("arrives")), if kept.is_empty() { String::new() } else { format!("<!-- -->{}", esc(&kept)) });
+    let button = if ready {
+        format!("<button type=\"submit\" class=\"{CK_BUTTON_PRIMARY}\">Ask for exchange</button>")
+    } else {
+        format!("<button type=\"submit\" class=\"{CK_BUTTON_PRIMARY}\" disabled=\"\" aria-describedby=\"exchange-pick-first\">Ask for exchange</button><p id=\"exchange-pick-first\" class=\"text-[0.8125rem] text-ck-muted\">Choose a size first.</p>")
+    };
+    let page = format!(
+        "<form class=\"flex max-w-[40rem] flex-col gap-4 sm:gap-6\">{}{send_back}{outcome}{}{address}{pickup}{pay}{after}{button}</form>",
+        head_html(number, "Exchange an item", &exchange_intro(&until, fee, n(input, "used"))),
+        swap_html(line, &picked)
+    );
+    Ok(framed(input, style, &format!("/account/orders/{number}/exchange"), &page))
+}
+
+/// The item pictures React hoists into the head: every line's when there is a choice, else the one.
+pub fn exchange_preloads(input: &Json) -> Vec<String> {
+    let lines = exchange_lines(input);
+    let shown = if lines.len() > 1 { &lines[..] } else { &lines[..lines.len().min(1)] };
+    preloads_of(shown, "imageUrl")
+}
+
+/// Where the exchange form posts its request.
+pub const EXCHANGE_REQUEST_ACTION: &str = "/theme-actions/exchange-request";
+
+/// `ExchangeForm`'s state without React (`exchange_form.js`): the lines with their variants, the
+/// rules, the addresses and the pieces of markup the script draws.
+pub fn exchange_script(input: &Json) -> String {
+    let lines: Vec<Json> = exchange_lines(input)
+        .iter()
+        .map(|l| json!({ "id": l["lineId"], "returnable": l["returnable"], "options": l["options"], "variants": l["variants"], "productHref": l["productHref"] }))
+        .collect();
+    let original = &input["order"]["address"];
+    let number = n(&input["order"], "number");
+    let saved: Vec<Json> = arr(input, "addresses")
+        .iter()
+        .map(|a| json!({ "id": a["id"], "name": s(a, "name").unwrap_or(""), "hint": one_line(a), "lines": address_lines(a) }))
+        .collect();
+    let rules = &input["returns"]["policy"]["exchange"];
+    let data = json!({
+        "number": number,
+        "lines": lines,
+        "holdDays": n(rules, "holdDays"),
+        "original": if original.is_object() { json!({ "hint": one_line(original), "lines": address_lines(original) }) } else { Json::Null },
+        "saved": saved,
+        "returnHref": if input["returns"]["eligibility"]["open"] == true { json!(format!("/account/orders/{number}/return")) } else { Json::Null },
+        "requestAction": EXCHANGE_REQUEST_ACTION,
+        "card": account_card(),
+        "title": format!("{HEADING} {CARD_TITLE}"),
+        "label": super::addresses::CK_LABEL,
+        "input": super::addresses::CK_INPUT,
+        "link": ACCOUNT_LINK,
+        "choice": CHOICE,
+        "radio": RADIO,
+        "button": SWAP_BUTTON,
+        "picked": SWAP_PICKED,
+        "idle": SWAP_IDLE,
+        "err": ACCOUNT_ERROR,
+        "icons": {
+            "alert": icon("alert", "mt-0.5! size-4"),
+            "spinner": icon("spinner", "size-4 animate-spin motion-reduce:animate-none"),
+            "chevron": icon("chevron", "size-4 shrink-0 text-ck-muted"),
+            "check": icon("check", "size-4 shrink-0 text-ck-accent-lift"),
+        },
+    });
+    include_str!("exchange_form.js").replacen("__DATA__", &super::addresses::js(&data), 1)
+}
+
 // ---- Data ----
 
 /// What the store row gives the forms.
@@ -403,7 +782,9 @@ struct Common {
 fn skip(page: &str, why: &str) -> &'static str {
     const WHYS: [&str; 8] = ["signed-out", "not-found", "closed", "branding", "theme-colour", "time-zone", "returns-policy", "date"];
     const RETURN: [&str; 8] = ["account-return:signed-out", "account-return:not-found", "account-return:closed", "account-return:branding", "account-return:theme-colour", "account-return:time-zone", "account-return:returns-policy", "account-return:date"];
+    const EXCHANGE: [&str; 8] = ["account-exchange:signed-out", "account-exchange:not-found", "account-exchange:closed", "account-exchange:branding", "account-exchange:theme-colour", "account-exchange:time-zone", "account-exchange:returns-policy", "account-exchange:date"];
     let table = match page {
+        "exchange" => &EXCHANGE,
         _ => &RETURN,
     };
     WHYS.iter().position(|w| *w == why).map_or("account-form:unknown", |i| table[i])
@@ -532,11 +913,186 @@ pub async fn load_return(tx: &Tx<'_>, shopper: Option<&CustomerData>, number: i6
     Ok(Ok((Json::Object(input), c.style)))
 }
 
+/// `swapChoices` (`returns/swap-options.ts`): per order line (not a gift card, product active),
+/// the product's variants (not archived) at the current variant's price, the current one included
+/// and marked, with their option values and free units; a line with nothing else is left out.
+async fn swap_choices(tx: &Tx<'_>, order: Uuid) -> Result<Vec<(Uuid, Json)>, AnyErr> {
+    let lines = tx
+        .query(
+            "select l.id, l.variant_id, v.product_id, v.price_paise from order_line l join variant v on v.id = l.variant_id \
+             join product p on p.id = v.product_id where l.order_id = $1 and l.gift_card = false and p.status = 'active'",
+            &[&order],
+        )
+        .await?;
+    let mut products: Vec<Uuid> = lines.iter().map(|r| r.get::<_, Uuid>(2)).collect();
+    products.sort();
+    products.dedup();
+    if products.is_empty() {
+        return Ok(vec![]);
+    }
+    let variants = tx
+        .query(
+            "select v.id, v.product_id, v.title, v.price_paise, v.track_inventory, \
+             coalesce((select sum(i.on_hand - i.reserved) from inventory_level i where i.variant_id = v.id), 0)::int \
+             from variant v where v.product_id = any($1) and v.archived_at is null order by v.position asc",
+            &[&products],
+        )
+        .await?;
+    let options = tx.query("select id, product_id, name from product_option where product_id = any($1) order by position asc", &[&products]).await?;
+    let values = tx
+        .query(
+            "select vo.variant_id, pv.option_id, pv.value from variant_option_value vo join product_option_value pv on pv.id = vo.option_value_id \
+             join variant v on v.id = vo.variant_id where v.product_id = any($1)",
+            &[&products],
+        )
+        .await?;
+    let mut out = vec![];
+    for l in &lines {
+        let (line, current, product, price): (Uuid, Uuid, Uuid, Option<i32>) = (l.get(0), l.get(1), l.get(2), l.get(3));
+        let own: Vec<(Uuid, String)> = options.iter().filter(|o| o.get::<_, Uuid>(1) == product).map(|o| (o.get(0), o.get(2))).collect();
+        let list: Vec<Json> = variants
+            .iter()
+            .filter(|v| v.get::<_, Uuid>(1) == product)
+            .filter(|v| v.get::<_, Uuid>(0) == current || (v.get::<_, Option<i32>>(3).is_some() && v.get::<_, Option<i32>>(3) == price))
+            .map(|v| {
+                let id: Uuid = v.get(0);
+                let title: String = v.get(2);
+                let free = if v.get::<_, bool>(4) { Some(v.get::<_, i32>(5).max(0)) } else { None };
+                let named: Vec<String> = own
+                    .iter()
+                    .map(|(o, _)| values.iter().find(|x| x.get::<_, Uuid>(0) == id && x.get::<_, Uuid>(1) == *o).map_or(String::new(), |x| x.get(2)))
+                    .collect();
+                json!({
+                    "variantId": id.to_string(),
+                    "title": title,
+                    "values": if named.iter().any(|x| !x.is_empty()) { named } else { vec![title.clone()] },
+                    "free": free,
+                    "soldOut": free == Some(0),
+                    "current": id == current,
+                })
+            })
+            .collect();
+        if !list.iter().any(|v| v["current"] != true) {
+            continue;
+        }
+        out.push((line, json!({ "options": own.iter().map(|(_, n)| n.clone()).collect::<Vec<_>>(), "variants": list })));
+    }
+    Ok(out)
+}
+
+/// `exchangesUsed`: exchanges asked for on the first order of this chain and every order its
+/// exchanges and claims made, declined and cancelled ones aside.
+async fn exchanges_used(tx: &Tx<'_>, order: Uuid) -> Result<i64, AnyErr> {
+    let mut ids = vec![warranty::first_order_of(tx, order).await?];
+    let mut seen = ids.clone();
+    let mut used = 0;
+    for _ in 0..10 {
+        if ids.is_empty() {
+            break;
+        }
+        let rows = tx
+            .query(
+                "select kind::text, exchange_order_id from return_request where order_id = any($1) \
+                 and kind in ('exchange', 'warranty') and status not in ('rejected', 'cancelled')",
+                &[&ids],
+            )
+            .await?;
+        used += rows.iter().filter(|r| r.get::<_, String>(0) == "exchange").count() as i64;
+        ids = rows.iter().filter_map(|r| r.get::<_, Option<Uuid>>(1)).filter(|id| !seen.contains(id)).collect();
+        seen.extend(ids.iter().copied());
+    }
+    Ok(used)
+}
+
+/// The exchange form's input for the signed-in shopper, or why Next draws it.
+pub async fn load_exchange(tx: &Tx<'_>, shopper: Option<&CustomerData>, number: i64, store: &StoreBits<'_>, theme: &Json) -> Result<Result<(Json, String), &'static str>, AnyErr> {
+    let c = match common(tx, shopper, number, store, theme, "exchange").await? {
+        Ok(c) => c,
+        Err(w) => return Ok(Err(w)),
+    };
+    let Some(me) = shopper else { return Ok(Err("account-exchange:signed-out")) };
+    let Some(o) = warranty::facts(tx, c.order).await? else { return Ok(Err("account-exchange:not-found")) };
+    let delivered = match warranty::delivered_at(tx, &o).await? {
+        Ok(d) => d,
+        Err(_) => return Ok(Err("account-exchange:date")),
+    };
+    let lines = warranty::lines(tx, c.order).await?;
+    let returning = warranty::already_returning(tx, c.order).await?;
+    let now = Utc::now();
+    // `exchangeState`: the return window over the exchange rules, the swappable lines, the fee.
+    let choices = if c.policy.exchanges { swap_choices(tx, c.order).await? } else { vec![] };
+    let swappable: Vec<Uuid> = choices.iter().map(|(id, _)| *id).collect();
+    let x = warranty::exchange(&c.policy, &o, delivered, &lines, &returning, &swappable, now);
+    if x.why != "ok" {
+        return Ok(Err("account-exchange:closed"));
+    }
+    let open: Vec<Json> = line_views(tx, c.order)
+        .await?
+        .into_iter()
+        .filter_map(|v| {
+            let id: Uuid = s(&v, "id")?.parse().ok()?;
+            let (_, swap) = choices.iter().find(|(l, _)| *l == id)?;
+            let left = lines.iter().find(|l| l.id == id).map_or(0, |l| warranty::returnable(l, &returning));
+            (left > 0).then(|| {
+                json!({
+                    "lineId": v["id"], "title": v["title"], "variantTitle": v["variantTitle"], "imageUrl": v["imageUrl"],
+                    "returnable": left, "options": swap["options"], "variants": swap["variants"],
+                })
+            })
+        })
+        .collect();
+    let used = exchanges_used(tx, c.order).await?;
+    // `getCustomerOrder`'s address and line prices; `orderReturnState`'s window; `listAddresses`.
+    let address = tx
+        .query("select a.name, a.line1, a.line2, a.city, a.state_code, a.pincode, a.phone from \"order\" o join address a on a.id = o.shipping_address_id where o.id = $1", &[&c.order])
+        .await?
+        .first()
+        .map_or(Json::Null, |r| {
+            json!({ "name": r.get::<_, String>(0), "line1": r.get::<_, String>(1), "line2": r.get::<_, Option<String>>(2), "city": r.get::<_, String>(3), "stateCode": r.get::<_, String>(4), "pincode": r.get::<_, String>(5), "phone": r.get::<_, String>(6) })
+        });
+    let prices: Vec<Json> = tx
+        .query(
+            "select l.id, l.unit_price_paise, case when p.status = 'active' then p.handle end from order_line l \
+             join variant v on v.id = l.variant_id join product p on p.id = v.product_id where l.order_id = $1 order by l.id asc",
+            &[&c.order],
+        )
+        .await?
+        .iter()
+        .map(|r| json!({ "id": r.get::<_, Uuid>(0).to_string(), "unitPricePaise": r.get::<_, i32>(1), "productHandle": r.get::<_, Option<String>>(2) }))
+        .collect();
+    let saved: Vec<Json> = tx
+        .query(
+            "select id, name, line1, line2, city, state_code, pincode, phone from customer_address \
+             where customer_id = $1 order by is_default desc, created_at desc, id asc",
+            &[&me.id],
+        )
+        .await?
+        .iter()
+        .map(|r| json!({ "id": r.get::<_, Uuid>(0).to_string(), "name": r.get::<_, String>(1), "line1": r.get::<_, String>(2), "line2": r.get::<_, Option<String>>(3), "city": r.get::<_, String>(4), "stateCode": r.get::<_, String>(5), "pincode": r.get::<_, String>(6), "phone": r.get::<_, String>(7) }))
+        .collect();
+    let e = warranty::eligibility(&c.policy, &o.status, delivered, &lines, &returning, now);
+    let rules = &c.policy.exchange_rules;
+    let mut input = c.input;
+    input.insert("order".into(), json!({ "number": number, "address": address, "lines": prices }));
+    input.insert(
+        "exchange".into(),
+        json!({ "open": true, "why": "ok", "closesAt": x.closes_at.map(iso), "feePaise": rules.fee_after(used), "lines": open }),
+    );
+    input.insert("used".into(), json!(used));
+    input.insert(
+        "returns".into(),
+        json!({ "policy": { "exchange": { "sendWhen": rules.send_when, "holdDays": rules.hold_days } }, "eligibility": { "open": e.open, "closesAt": e.closes_at.map(iso) } }),
+    );
+    input.insert("addresses".into(), json!(saved));
+    Ok(Ok((Json::Object(input), c.style)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     const RETURN_CASES: &str = include_str!("testdata/account_return_cases.json");
+    const EXCHANGE_CASES: &str = include_str!("testdata/account_exchange_cases.json");
     const REACT_ACTION: &str = "action=\"javascript:throw new Error(&#x27;React form unexpectedly submitted.&#x27;)\"";
 
     /// React's page with its hoisted preloads and form-replay script taken off, and its
@@ -614,5 +1170,57 @@ mod tests {
         let e = line_eligibility(&lines, &returning);
         let got: Vec<(i64, &str)> = e.iter().map(|l| (n(l, "returnable"), s(l, "why").unwrap())).collect();
         assert_eq!(got, vec![(1, "ok"), (0, "gift_card"), (0, "not_shipped"), (0, "already_returning")]);
+    }
+
+    #[test]
+    fn exchange_form_matches_react() {
+        let cases: Vec<Json> = serde_json::from_str(EXCHANGE_CASES).unwrap();
+        assert!(cases.len() >= 3);
+        for c in &cases {
+            let name = c["name"].as_str().unwrap();
+            let style = frame::branding_style(&frame::branding_of(Some(&c["branding"])).unwrap());
+            let (want, want_preloads) = react(c["html"].as_str().unwrap());
+            same(name, &exchange_html(c, &style).unwrap(), &want);
+            assert_eq!(exchange_preloads(c), want_preloads, "{name}");
+        }
+    }
+
+    #[test]
+    fn exchange_tree_ids() {
+        let form = EXCHANGE_FORM;
+        assert_eq!(form.push(11, 2).push(4, 2).push(2, 1).use_id(), "_R_16e_");
+        assert_eq!(form.push(11, 3).push(3, 2).push(2, 1).use_id(), "_R_mi_");
+        assert_eq!(form.push(11, 5).push(2, 0).push(2, 1).push(3, 1).push(2, 1).use_id(), "_R_aiq_");
+        assert_eq!(form.push(11, 5).push(2, 1).push(3, 2).push(2, 0).use_id(), "_R_1sq_");
+    }
+
+    #[test]
+    fn swap_buttons_match_ts() {
+        let v = |id: &str, values: &[&str], sold: bool, current: bool| json!({ "variantId": id, "title": values.join(" / "), "values": values, "soldOut": sold, "current": current });
+        let variants = vec![v("a", &["M", "Black"], false, true), v("b", &["L", "Black"], false, false), v("c", &["M", "White"], true, false)];
+        // With what the customer has picked: M is theirs, L free; Black theirs, White gone.
+        assert_eq!(swap_buttons(&variants, &["M", "Black"], 0), vec![("M", false, true, false), ("L", false, false, false)]);
+        assert_eq!(swap_buttons(&variants, &["M", "Black"], 1), vec![("Black", false, true, false), ("White", false, false, true)]);
+        // L picked: L / White does not exist, so White counts as gone.
+        assert_eq!(swap_buttons(&variants, &["L", "Black"], 1), vec![("Black", true, false, false), ("White", false, false, true)]);
+        assert!(can_swap_to(picked_variant(&variants, &["L", "Black"])));
+        assert!(!can_swap_to(picked_variant(&variants, &["M", "White"])));
+        assert!(picked_variant(&variants, &[]).is_none());
+        assert_eq!(and_list(&["A"]), "A");
+        assert_eq!(and_list(&["A", "B", "C"]), "A, B and C");
+        assert_eq!(exchange_intro("3 Jan 2027", 0, 1), "You can ask until 3 Jan 2027. This exchange is free.");
+        assert_eq!(exchange_intro("3 Jan 2027", 0, 0), "You can ask until 3 Jan 2027. Your first exchange is free.");
+    }
+
+    #[test]
+    fn exchange_script_data() {
+        let cases: Vec<Json> = serde_json::from_str(EXCHANGE_CASES).unwrap();
+        let two = cases.iter().find(|c| c["name"] == "two-lines-fee").unwrap();
+        let js = exchange_script(two);
+        assert!(!js.contains("__DATA__") && js.contains(EXCHANGE_REQUEST_ACTION));
+        assert!(js.contains(r#""returnHref":"/account/orders/2441/return""#), "{js}");
+        assert!(js.contains(r#""hint":"12 MG Road, Near \"Big\" \u003cBazaar\u003e \u0026 Co, Bengaluru, Karnataka 560001""#), "{js}");
+        let one = cases.iter().find(|c| c["name"] == "one-line-free").unwrap();
+        assert!(exchange_script(one).contains(r#""returnHref":null"#));
     }
 }
