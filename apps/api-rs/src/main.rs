@@ -530,6 +530,11 @@ async fn main() {
         .route("/.well-known/oauth-protected-resource/api/mcp/{store}", axum::routing::any(next_routes::mcp::protected_resource))
         .route("/api/mcp/{store}", axum::routing::any(next_routes::mcp::handle).layer(axum::extract::DefaultBodyLimit::disable()))
         // Development sign-in code readback (404 unless DEV_LOGIN_OTP=1, never in production).
+        // The MCP OAuth endpoints: every method, so a switched-off route hands back (501) instead
+        // of axum's 405; bodies are capped inside (the default limit's 413 would not hand back).
+        .route("/api/oauth/register", axum::routing::any(next_routes::admin_oauth::register_route).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/api/oauth/token", axum::routing::any(next_routes::admin_oauth::token_route).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/api/oauth/revoke", axum::routing::any(next_routes::admin_oauth::revoke_route).layer(axum::extract::DefaultBodyLimit::disable()))
         .route("/api/dev/otp", get(ba::devotp::handle))
         // axum's 2 MB default would answer 413 to a profile photo near its limit
         // (`AVATAR_DATA_URL_MAX` is 2,796,227 characters); 4 MiB covers it with its JSON.
