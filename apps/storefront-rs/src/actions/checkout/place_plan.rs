@@ -246,6 +246,56 @@ fn share(total: f64, weights: &[f64]) -> Vec<f64> {
     }
 }
 
+/// A plain cart line `repriceCartLines` would change: no deal extra, a live price, and the line
+/// not at it. (Pre-order campaign lines are handed back before this is asked.)
+pub(crate) fn stale_line(unit: i64, live: Option<i64>, deal_extra: bool) -> bool {
+    !deal_extra && live.is_some_and(|p| p != unit)
+}
+
+/// `applyDiscount`'s discount: the rule's amount, never more than the subtotal.
+pub(crate) fn discount_capped(amount: Option<f64>, subtotal: i64) -> i64 {
+    amount.map_or(0, |a| (a as i64).min(subtotal))
+}
+
+/// Shipping after a free-shipping discount (`(free, cap)`): waived when the rate is within the
+/// cap (or there is none), else the rate as it is.
+pub(crate) fn shipping_after_waiver(free: Option<(bool, Option<f64>)>, ship: i64) -> i64 {
+    match free {
+        Some((true, cap)) if cap.is_none_or(|c| (ship as f64) <= c) => 0,
+        _ => ship,
+    }
+}
+
+/// `createOrder`'s total: goods after the discount plus the payment fee (or less its discount),
+/// never below zero, then shipping.
+pub(crate) fn order_total(discounted: i64, adjustment: i64, shipping: i64) -> i64 {
+    (discounted + adjustment).max(0) + shipping
+}
+
+/// `checkCheckoutRules`' cash on delivery part (only asked for COD with a checkout): the
+/// refusal's detail, or None. `cod` is the store's `checkout.cod` settings.
+pub(crate) fn cod_refusal(cod: Option<&Value>, pincode: &str, rule_subtotal: i64, shipping: i64) -> Option<Value> {
+    let blocked = cod.and_then(|c| c.get("blockedPincodes")).and_then(Value::as_array).is_some_and(|a| a.iter().any(|p| p.as_str() == Some(pincode)));
+    if blocked {
+        return Some(json!({ "rule": "cod_blocked_pincode" }));
+    }
+    let max = cod.and_then(|c| c.get("maxOrderPaise")).and_then(Value::as_f64).unwrap_or(0.0) as i64;
+    (max > 0 && rule_subtotal + shipping > max).then(|| json!({ "rule": "cod_over_limit", "amountPaise": max }))
+}
+
+/// `checkShownTotal` (shown-total.ts): the `TOTAL_WENT_UP` detail when more would be charged
+/// than the page showed; None when the shown figures are not safe whole paise (nothing checked).
+pub(crate) fn shown_total_refusal(shown: Option<&Value>, total: i64) -> Option<Value> {
+    let sh = shown.filter(|v| v.is_object())?;
+    let amount = |v: Option<&Value>| v.and_then(Value::as_f64).filter(|n| *n >= 0.0 && n.fract() == 0.0 && *n <= 9_007_199_254_740_991.0);
+    let (t, p) = (amount(sh.get("totalPaise"))?, amount(sh.get("payNowPaise"))?);
+    let pay_now = total.max(0) as f64;
+    if total as f64 > t {
+        return Some(json!({ "rose": "total", "totalPaise": total }));
+    }
+    (pay_now > p).then(|| json!({ "rose": "payNow", "payNowPaise": pay_now }))
+}
+
 pub async fn place_plan(tx: &WTx<'_>, input: &Value) -> Result<Plan, AnyErr> {
     match plan(tx, input, None).await {
         Err(e) if e.to_string() == NOT_PORTED_SEGMENTS => Ok(Plan::Fallback("discount segments")),
@@ -422,6 +472,14 @@ async fn plan(tx: &WTx<'_>, input: &Value, facts: Option<&mut Facts>) -> Result<
         return Ok(refused("NOT_LAUNCHED_YET", json!({ "variantId": l.variant.to_string() })));
     }
 
+    // `repriceCartLines` (loadCart): TS first brings every plain line to the live price, and the
+    // discount engine below reads the cart rows itself, so a stale line cannot be priced here
+    // exactly: hand back. Checked only here because the refusals above never read a price.
+    // place_write.rs re-priced on its own transaction before asking, so it never sees one.
+    if rows.iter().any(|r| stale_line(i64::from(r.get::<_, i32>(3)), r.get::<_, Option<i32>>(6).map(i64::from), r.get::<_, Option<Value>>(5).is_some())) {
+        return Ok(Plan::Fallback("price changed since the cart"));
+    }
+
     // ---- resolveDiscount ----
     let code: Option<String> = match input.get("discountCode") {
         None => cart_code,
@@ -438,14 +496,7 @@ async fn plan(tx: &WTx<'_>, input: &Value, facts: Option<&mut Facts>) -> Result<
         return Ok(refused("DISCOUNT_CODE_REFUSED", json!({ "code": c, "reason": why })));
     }
     let applied: Option<Applied> = resolved.outcome;
-    let discount_of = |sub: i64| -> i64 { applied.as_ref().map_or(0, |a| (a.amount as i64).min(sub)) };
-    let waived = |ship: i64| -> i64 {
-        match &applied {
-            Some(a) if a.free_shipping && a.free_shipping_max.is_none_or(|cap| (ship as f64) <= cap) => 0,
-            _ => ship,
-        }
-    };
-    let discount = discount_of(subtotal);
+    let discount = discount_capped(applied.as_ref().map(|a| a.amount), subtotal);
     let discounted = subtotal - discount;
 
     // ---- resolveShipping (zone rates) ----
@@ -483,7 +534,7 @@ async fn plan(tx: &WTx<'_>, input: &Value, facts: Option<&mut Facts>) -> Result<
         }
     }
     let ship_list = shipping.as_ref().and_then(|o| o.get("pricePaise")).and_then(J::as_f64).unwrap_or(0.0) as i64;
-    let shipping_paise = waived(ship_list);
+    let shipping_paise = shipping_after_waiver(applied.as_ref().map(|a| (a.free_shipping, a.free_shipping_max)), ship_list);
 
     // ---- enforceCheckoutRules ----
     let st = tx.query("select preferences, payments, apps, address, gst_rate_percent::float8 from store where id = $1", &[&tx.store]).await?;
@@ -570,14 +621,8 @@ async fn plan(tx: &WTx<'_>, input: &Value, facts: Option<&mut Facts>) -> Result<
         return Ok(refused("CHECKOUT_RULE", json!({ "rule": "minimum_order", "amountPaise": minimum - rule_subtotal })));
     }
     if method == "cod" && checkout.is_some() {
-        let cod = settings.get("cod").cloned().unwrap_or(json!({}));
-        let blocked = cod.get("blockedPincodes").and_then(Value::as_array).is_some_and(|a| a.iter().any(|p| p.as_str() == Some(pincode.as_str())));
-        if blocked {
-            return Ok(refused("CHECKOUT_RULE", json!({ "rule": "cod_blocked_pincode" })));
-        }
-        let max = num(cod.get("maxOrderPaise"), 0.0) as i64;
-        if max > 0 && rule_subtotal + shipping_paise > max {
-            return Ok(refused("CHECKOUT_RULE", json!({ "rule": "cod_over_limit", "amountPaise": max })));
+        if let Some(detail) = cod_refusal(settings.get("cod"), &pincode, rule_subtotal, shipping_paise) {
+            return Ok(refused("CHECKOUT_RULE", detail));
         }
     }
     // The checkout draft decision (`planCheckoutDraft`) and repeats (`enforceCheckoutRepeats`).
@@ -741,7 +786,7 @@ async fn plan(tx: &WTx<'_>, input: &Value, facts: Option<&mut Facts>) -> Result<
         _ => store_adj,
     };
     let adjustment_paise = summary::adjustment_paise(discounted as f64, adjustment.as_ref()) as i64;
-    let total = (discounted + adjustment_paise).max(0) + shipping_paise;
+    let total = order_total(discounted, adjustment_paise, shipping_paise);
     let courier_request = checkout.as_ref().and_then(|c| clean_courier_request(c.get("courierRequest").and_then(Value::as_str)));
     let tags: Vec<&str> = if courier_request.is_some() { vec!["courier-request"] } else { vec![] };
     let comp = composition(apps.as_ref());
@@ -861,18 +906,8 @@ async fn plan(tx: &WTx<'_>, input: &Value, facts: Option<&mut Facts>) -> Result<
         .collect();
 
     // ---- checkShownTotal ----
-    let shown = input.get("shownTotal").filter(|v| v.is_object());
-    let amount = |v: Option<&Value>| v.and_then(Value::as_f64).filter(|n| *n >= 0.0 && n.fract() == 0.0 && *n <= 9_007_199_254_740_991.0);
-    if let Some(sh) = shown {
-        if let (Some(t), Some(p)) = (amount(sh.get("totalPaise")), amount(sh.get("payNowPaise"))) {
-            let pay_now = total.max(0) as f64;
-            if total as f64 > t {
-                return Ok(refused("TOTAL_WENT_UP", json!({ "rose": "total", "totalPaise": total })));
-            }
-            if pay_now > p {
-                return Ok(refused("TOTAL_WENT_UP", json!({ "rose": "payNow", "payNowPaise": pay_now })));
-            }
-        }
+    if let Some(detail) = shown_total_refusal(input.get("shownTotal"), total) {
+        return Ok(refused("TOTAL_WENT_UP", detail));
     }
 
     // ---- recordPaymentAttempt ----

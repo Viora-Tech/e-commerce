@@ -17,6 +17,10 @@
 //! - `POST /rs/actions/checkout/place-plan` `{...placeOrder input}`: placeOrder as a plan that
 //!   writes nothing (place_plan.rs), for Next's shadow compare (`STOREFRONT_RS_PLACE_SHADOW`).
 //!
+//! - `POST /rs/actions/checkout/place-decision` `{...placeOrder input}`: what the Pay press would
+//!   decide (order / draft / refused / replay, money, refusal reason, the gateway attempt), read
+//!   only (place_decision.rs, step 11), for `STOREFRONT_RS_PLACE_ORDER_SHADOW`.
+//!
 //! - `POST /rs/actions/checkout/place` `{...placeOrder input}`: placeOrder that writes, in one
 //!   transaction (place_write.rs): `{placed}` committed, `{refused}` or 501 nothing written.
 //!   Next asks it only with `STOREFRONT_RS_PLACE=1`; the gateway is still started by Next.
@@ -38,6 +42,7 @@ pub mod live;
 pub mod methods;
 pub mod pay_settings;
 pub mod pay_actions;
+pub mod place_decision;
 pub mod place_plan;
 pub mod place_write;
 pub mod return_routes;
@@ -66,6 +71,7 @@ pub(super) async fn route(ctx: &Ctx, method: &str, action: &str, body: &[u8]) ->
         ("POST", "checkout/methods") => methods_route(ctx, body).await,
         ("POST", "checkout/discount") => discount_route(ctx, body).await,
         ("POST", "checkout/place-plan") => place_plan_route(ctx, body).await,
+        ("POST", "checkout/place-decision") => place_decision_route(ctx, body).await,
         ("POST", "checkout/place") => place_route(ctx, body).await,
         ("POST", "checkout/pay-plan") => pay_plan_route(ctx, body).await,
         ("POST", "checkout/pay") => pay_route(ctx, body).await,
@@ -397,6 +403,20 @@ async fn place_plan_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
     let c = ctx.st.pool.get().await?;
     let tx = super::db::WTx::begin_snapshot(&c, ctx.store, ctx.catalog).await?;
     let r = place_plan::place_plan(&tx, &input).await;
+    tx.rollback().await;
+    Ok(match r? {
+        place_plan::Plan::Answer(v) => json_res(StatusCode::OK, &v),
+        place_plan::Plan::Fallback(why) => super::fallback(why),
+    })
+}
+
+/// `POST checkout/place-decision`: what the Pay press would decide (place_decision.rs), on one
+/// read-only snapshot that is always rolled back; or 501 + `x-rs-fallback`.
+async fn place_decision_route(ctx: &Ctx, body: &[u8]) -> Result<Response, AnyErr> {
+    let Some(input) = parse_json(body).filter(Value::is_object) else { return Ok(super::fallback("body not an object")) };
+    let c = ctx.st.pool.get().await?;
+    let tx = super::db::WTx::begin_snapshot(&c, ctx.store, ctx.catalog).await?;
+    let r = place_decision::place_decision(&tx, &input).await;
     tx.rollback().await;
     Ok(match r? {
         place_plan::Plan::Answer(v) => json_res(StatusCode::OK, &v),

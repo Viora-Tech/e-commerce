@@ -72,6 +72,7 @@ import { checkoutParcels, estimateForPincode, storeCourierQuoter } from './shipp
 import { storeSignIn } from './sign-in-methods'
 import { inStore } from './store-context'
 import { cartLineFromRust } from './storefront-rs/cart'
+import { finishPlaceOrderShadow, startPlaceOrderShadow } from './storefront-rs/place-order-shadow'
 import { CheckingOrderError } from './storefront-rs/place-rule'
 import { finishPlaceShadow, startPlaceShadow } from './storefront-rs/place-shadow'
 import { placeOrderMaybeRust, placeWriteOn } from './storefront-rs/place-write'
@@ -450,10 +451,17 @@ export async function checkoutAction(submitted: CheckoutForm): Promise<CheckoutR
       // With STOREFRONT_RS_PLACE=1 Rust writes the order (Next is the backup only while Rust
       // wrote nothing, storefront-rs/place-rule.ts); the shadow plan is then not asked.
       const shadow = placeWriteOn() ? null : startPlaceShadow(input)
-      const order = await placeOrderMaybeRust(storeId, input)
+      // Step 11 shadow (off unless STOREFRONT_RS_PLACE_ORDER_SHADOW=1): Rust's read-only decision
+      // for this Pay press, compared after TS placed, replayed or refused (place-order-shadow.ts).
+      const decision = placeWriteOn() ? null : startPlaceOrderShadow(input)
+      const order = await placeOrderMaybeRust(storeId, input).catch((err: unknown) => {
+        if (decision) after(() => finishPlaceOrderShadow(decision, storeId, { refused: err }))
+        throw err
+      })
       if (shadow && !order.replayed) {
         after(() => finishPlaceShadow(shadow, storeId, order.orderId))
       }
+      if (decision) after(() => finishPlaceOrderShadow(decision, storeId, { placed: order }))
       return order
     })
     .catch(async (err: unknown): Promise<NonNullable<CheckoutResult>> => {
